@@ -2,6 +2,7 @@ import express from "express";
 import { createNotification } from "./notifications.js";
 import { dispatchMessage } from "./messaging-router.js";
 import { churAiWrite } from "./routes.ai.js";
+import { remindUnansweredServing } from "./serving-reminders.js";
 // Any 8-4-4-4-12 hex id: older rows (members especially) carry ids that are not RFC version 1-5.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -198,6 +199,12 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       }
     })();
   };
+  // Remind the people on this service's teams who have not accepted or declined (2026-10-02). One notification each,
+  // all their teams in it; nobody twice within 12 hours. The 17:00 job does the same two days before the service.
+  admin("post", "/admin/planning/services/:serviceId/remind-unanswered", "volunteers.write", async (req, res) => {
+    const s = await service(db, req);
+    res.json(await remindUnansweredServing({ serviceId: s.id, churchId: s.church_id }));
+  });
   // Publish: the pastors app sees the order and every draft team for this service goes out to its people.
   admin("post", "/admin/planning/services/:serviceId/publish", "services.write", async (req, res) => {
     const publish = req.body.publish !== false;

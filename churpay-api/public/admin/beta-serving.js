@@ -72,13 +72,15 @@
       '<div class="plan-foot"><button type="button" class="chip dark" data-serve-new="LEADERSHIP"><i class="ti ti-plus"></i> New committee or board</button><span class="sp"></span><span class="tiny">Not put on service plans or Sunday rosters.</span></div></section>';
 
     var s = d.sunday;
+    // people asked on published teams who have neither accepted nor declined (2026-10-02 reminders)
+    var waiting = s ? s.teams.reduce(function (n, t) { return n + (t.status === 'PUBLISHED' ? Math.max(0, (Number(t.asked) || 0) - (Number(t.accepted) || 0)) : 0); }, 0) : 0;
     var sundayRows = s ? (s.teams.length ? s.teams.map(function (t) {
       var kind = !t.asked ? 'off' : t.accepted >= t.asked ? 'ok' : 'wait';
       var word = !t.asked ? 'Nobody yet' : t.accepted + ' of ' + t.asked + ' accepted';
       return '<div>' + svg(teamPic(t)) + '<span><b>' + esc(t.team_name) + '</b><small>' + esc(t.status === 'PUBLISHED' ? (t.declined ? plural(t.declined, 'decline', 'declines') : 'Asked in the app') : 'Not asked yet · publish the plan') + '</small></span>' + stw(kind, word) + '</div>';
     }).join('') : '<div class="quiet">' + svg('ob-people') + '<span><b>No teams on this service</b><small>Add them on the service plan</small></span>' + stw('off', 'Not yet') + '</div>') : '<div class="quiet">' + svg('ob-cal') + '<span><b>No service coming up</b><small>Services come from the weekly schedule and the calendar</small></span>' + stw('off', 'Not yet') + '</div>';
     var sundayCard = '<section class="card sunset"><h3>' + (s ? esc(s.service_name) + ' · ' + esc(dayWord(s.service_date)) : 'Next service') + '</h3><div class="sub">' + (s ? (s.plan_published_at ? 'Plan published · the team is asked in the app' : 'Plan not published yet') : 'Who is serving') + '</div>' +
-      '<div class="rows">' + sundayRows + '</div>' + (s ? '<div class="plan-foot"><button type="button" class="chip" data-serve-plan="' + esc(s.id) + '"><i class="ti ti-users"></i> Put people on this service</button></div>' : '') + '</section>';
+      '<div class="rows">' + sundayRows + '</div>' + (s ? '<div class="plan-foot"><button type="button" class="chip" data-serve-plan="' + esc(s.id) + '"><i class="ti ti-users"></i> Put people on this service</button>' + (waiting ? '<span class="sp"></span><button type="button" class="chip dark" data-serve-remind="' + esc(s.id) + '"><i class="ti ti-bell"></i> Remind the ' + waiting + ' who have not answered</button>' : '') + '</div>' : '') + '</section>';
 
     // Committees page: whose term ends soon, from the same reviews list, only the boards' people.
     var boardIds = {}; boards.forEach(function (t) { boardIds[t.id] = 1; });
@@ -150,6 +152,7 @@
       '<div class="plan-foot"><span class="sp"></span><button type="button" class="chip" data-serve-archive><i class="ti ti-archive"></i> Archive team</button></div></section>' + rolesCard(t);
   }
 
+  function remindToast(text) { var t = document.createElement('div'); t.className = 'band cal-toast'; t.textContent = text; document.body.appendChild(t); window.setTimeout(function () { t.remove(); }, 3600); }
   /* ---------- data ---------- */
   function load() {
     return api('/api/admin/serving').then(function (d) { state.data = d; state.error = ''; if (state.teamId && !currentTeam()) state.teamId = ''; render(); })
@@ -266,6 +269,13 @@
       if (t.closest('[data-serve-back]')) { state.teamId = ''; state.error = ''; render(); return; }
       if ((b = t.closest('[data-serve-new]'))) { nameModal(b.getAttribute('data-serve-new') === 'LEADERSHIP' ? 'New committee or board' : 'New team', 'People are added once it exists', '', 'Create', function (name, pic, kind) { return act(api('/api/admin/serving/teams', { method: 'POST', body: { name: name, illo: pic || null, kind: kind } }).then(function (d) { state.teamId = d.team.id; })); }, null, b.getAttribute('data-serve-new') === 'LEADERSHIP' ? 'LEADERSHIP' : 'SERVING'); return; }
       if ((b = t.closest('[data-serve-plan]'))) { goPlan(b.getAttribute('data-serve-plan')); return; }
+      if ((b = t.closest('[data-serve-remind]'))) {
+        b.disabled = true;
+        api('/api/admin/planning/services/' + b.getAttribute('data-serve-remind') + '/remind-unanswered', { method: 'POST', body: {} })
+          .then(function (r) { var n = Number(r && r.reminded) || 0; remindToast(n ? 'Reminded ' + n + (n === 1 ? ' person' : ' people') + ' in the app and on WhatsApp' : 'Everyone has been reminded in the last 12 hours'); load(); })
+          .catch(function (err) { b.disabled = false; remindToast((err && err.message) || 'Could not send the reminders'); });
+        return;
+      }
       if ((b = t.closest('[data-serve-renew]'))) { b.disabled = true; act(api('/api/admin/serving/terms/' + b.getAttribute('data-serve-renew'), { method: 'PATCH', body: { renew: true } })).catch(function () {}); return; }
       if ((b = t.closest('[data-serve-end]'))) { if (window.confirm('Take ' + b.getAttribute('data-name') + ' off ' + (team ? team.name : 'the team') + '? Services they are already on keep them.')) act(api('/api/admin/serving/terms/' + b.getAttribute('data-serve-end'), { method: 'DELETE' })).catch(function () {}); return; }
       if (!team) return;

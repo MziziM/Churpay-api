@@ -564,7 +564,7 @@
     var checkins = (l.liveCheckins && l.liveCheckins.summary) || {}; var checkedIn = first([checkins.total, checkins.checkedIn, checkins.count], 0);
     var rows = [];
     rows.push(next ? row('ob-church', dayWeek(serviceDate(next)) + ' · ' + serviceTime(next) + ' · ' + (next.serviceName || 'Service'), (next.location || next.campusName || churchName()) + (checkedIn ? ' · ' + checkedIn + ' checked in' : ''), 'ok', checkedIn ? 'Live' : 'Planned', go('life', 'Services')) : row('ob-church', 'No service planned yet', 'Add Sunday under Church Life › Calendar', 'wait', 'Add', go('life', 'Calendar')));
-    rows.push(row('ob-people', 'Serving teams', sched.length ? confirmed + ' of ' + rostered + ' confirmed' : 'No roster for this service yet', sched.length ? (confirmed >= rostered && rostered ? 'ok' : 'wait') : 'off', sched.length ? (confirmed >= rostered && rostered ? 'Ready' : (rostered - confirmed) + ' to confirm') : 'Not yet', go('life', 'Serving')));
+    rows.push(row('ob-people', 'Serving teams', sched.length ? confirmed + ' of ' + rostered + ' confirmed' : 'No roster for this service yet', sched.length ? (confirmed >= rostered && rostered ? 'ok' : 'wait') : 'off', sched.length ? (confirmed >= rostered && rostered ? 'Ready' : 'Remind ' + (rostered - confirmed)) : 'Not yet', sched.length && next && next.id && confirmed < rostered ? ' data-serving-remind="' + esc(next.id) + '"' : go('life', 'Serving')));
     rows.push(row('ob-child', 'Kids church', rooms.length ? rooms.length + (rooms.length === 1 ? ' room' : ' rooms') + (kids.present ? ' · ' + kids.present + ' in rooms now' : ' ready') : 'No rooms set up yet', rooms.length ? 'ok' : 'wait', rooms.length ? 'Ready' : 'Set up', go('life', 'Children')));
     var w = periodWindow(); var sundayIso = next ? isoDay(serviceDate(next)) : '';
     var onCal = calendarItems(w.from, w.to).filter(function (it) { return !(String(it.date || '').slice(0, 10) === sundayIso && (it.type === 'service' || it.type === 'schedule')); });
@@ -2112,6 +2112,17 @@
       }
       var pill = e.target.closest('[data-life-page]'); if (pill) { var btn = lifeButton(pill.getAttribute('data-life-page')); if (btn) btn.click(); return; }
       var fpill = e.target.closest('[data-fin-page]'); if (fpill) { var fbtn = finButton(fpill.getAttribute('data-fin-page')); if (fbtn) fbtn.click(); return; }
+      var srm = e.target.closest('[data-serving-remind]');
+      if (srm) {
+        e.preventDefault(); e.stopPropagation(); if (srm.getAttribute('aria-busy') === 'true') return; srm.setAttribute('aria-busy', 'true');
+        var tok = ''; try { tok = localStorage.getItem('churpay.admin.token') || ''; } catch (_e) {}
+        fetch('/api/admin/planning/services/' + encodeURIComponent(srm.getAttribute('data-serving-remind')) + '/remind-unanswered', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Could not send the reminders'); return j; }); })
+          .then(function (j) { var n = Number(j.reminded) || 0; ministryToast(n ? 'Reminded ' + n + (n === 1 ? ' person' : ' people') + ' who have not answered' : (Number(j.waiting) === 0 ? 'Everyone has been reminded in the last 12 hours, or the team is not published yet' : 'No reminders sent')); })
+          .catch(function (err) { ministryToast(err.message || 'Could not send the reminders'); })
+          .then(function () { srm.removeAttribute('aria-busy'); });
+        return;
+      }
       var fde = e.target.closest('[data-fund-edit]'); if (fde) { triggerRowAction('fund-edit', fde.getAttribute('data-fund-edit')); return; }
       var fe = e.target.closest('[data-form-edit]'); if (fe) { triggerRowAction('form-edit', fe.getAttribute('data-form-edit')); return; }
       var fn = e.target.closest('[data-form-new]'); if (fn) { triggerPageAction('createChurchForm'); return; }

@@ -1,4 +1,5 @@
 import { db } from "./db.js";
+import { runServingUnansweredReminders } from "./serving-reminders.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
 import { dispatchMessage, recordMessagingUsage } from "./messaging-router.js";
 import { sendEmail } from "./email-delivery.js";
@@ -1423,6 +1424,7 @@ export async function runNotificationJobs({ tz } = {}) {
     results.jobs.dayBeforeServiceReminder = await runDayBeforeServiceReminder({ tz: timezone });
     results.jobs.dayBeforeActivityReminder = await runDayBeforeCalendarActivityReminder({ tz: timezone });
     results.jobs.pastorDiaryReminders = await runPastorDiaryReminders({ tz: timezone });
+    results.jobs.servingUnanswered = await runServingUnansweredReminders({ tz: timezone }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
     results.jobs.sundayMorningServiceReminder = await runSundayMorningServiceReminder({ tz: timezone });
     results.jobs.connectGroupServiceReminder = await runConnectGroupServiceReminder({ tz: timezone });
     results.jobs.birthdays = await runBirthdayNotifications({ tz: timezone });
@@ -1558,6 +1560,9 @@ export async function runNotificationOutboxBatch() {
         status='RETRY',
         attempt_count=o.attempt_count + 1,
         last_attempted_at=now(),
+        -- a lease while this batch sends it: without it the next tick (every 10 s) picked the same row again while
+        -- Expo receipts were still being awaited, and people got one notification four times (2026-10-02)
+        next_attempt_at=now() + make_interval(secs => $3),
         updated_at=now()
       from picked
       where o.id = picked.id
@@ -1572,7 +1577,7 @@ export async function runNotificationOutboxBatch() {
         o.attempt_count as "attemptCount",
         o.created_at as "createdAt"
       `,
-      [batchSize, channels]
+      [batchSize, channels, Math.max(60, Math.trunc(parseIntEnv("NOTIFICATION_OUTBOX_LEASE_SECONDS", 300)))]
     );
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -1832,7 +1837,16 @@ export async function runNotificationOutboxBatch() {
   };
 }
 
+// One run at a time in this process: a run that is still sending (Expo receipts take seconds per person) is not joined
+// by the next tick or by a "send now" from the portal; the lease above covers other processes.
+let outboxRunning = null;
 export async function runNotificationOutboxJobs() {
+  if (outboxRunning) return outboxRunning;
+  outboxRunning = runNotificationOutboxJobsOnce().finally(() => { outboxRunning = null; });
+  return outboxRunning;
+}
+
+async function runNotificationOutboxJobsOnce() {
   const enabled = parseBool(process.env.NOTIFICATION_OUTBOX_ENABLED, true);
   if (!enabled) return { ok: true, skipped: true, reason: "disabled", processed: 0 };
 
