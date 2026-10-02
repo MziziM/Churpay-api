@@ -4327,6 +4327,14 @@
       node.appendChild(make('span','', formatMoney(deposit) + ' deposit - ' + formatMoney(recorded) + ' recorded - ' + formatMoney(explained) + ' explained'));
       return node;
     }
+    // A typed expense needs a second person: not whoever recorded or last prepared it. One the bank statement brought in
+    // or confirmed does not (founder 2026-10-02), so the portal only offers Approve where it can succeed.
+    function expenseNeedsOther(row){
+      var me = String(((live.profile || {}).id) || '');
+      if(!me || !row || row.fromBank) return false;
+      return String(row.createdBy || '') === me || String(row.preparedBy || '') === me;
+    }
+    window.betaExpenseNeedsOther = expenseNeedsOther;
     function transactionExplorerState(){
       if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', fundId:'', from:'', to:'', loaded:false, loading:false };
       if(!live.transactionExplorer.limit) live.transactionExplorer.limit = 25;
@@ -4594,8 +4602,9 @@
           {label:'Category', render:function(row){ return row.category || '-'; }},
           {label:'Amount', align:'right', render:function(row){ return formatMoney(firstNumber([row.amount],0)); }},
           {label:'Date', render:function(row){ return formatDateOnly(row.expenseDate || row.createdAt); }},
-          {label:'Actions', render:function(row){ return actionButtons([
-            {label:'Approve', action:'expense-approve', id:row.id},
+          {label:'Actions', render:function(row){ var other = expenseNeedsOther(row); return actionButtons([
+            {label:'Approve', action:'expense-approve', id:row.id, hidden:other},
+            {label:'Needs another person', action:'expense-needs-other', id:row.id, hidden:!other},
             {label:'Reject', action:'expense-reject', id:row.id, cls:'danger'}
           ]); }}
         ], pendingRows, 'Nothing waiting for review.');
@@ -4610,7 +4619,8 @@
         {label:'Date', render:function(row){ return formatDateOnly(row.expenseDate || row.createdAt); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Edit', action:'expense-edit', id:row.id, hidden:['VOIDED','REJECTED'].indexOf(String(row.status || '').toUpperCase()) >= 0},
-          {label:'Approve', action:'expense-approve', id:row.id, hidden:String(row.status || '').toUpperCase() === 'APPROVED'},
+          {label:'Approve', action:'expense-approve', id:row.id, hidden:String(row.status || '').toUpperCase() === 'APPROVED' || expenseNeedsOther(row)},
+          {label:'Needs another person', action:'expense-needs-other', id:row.id, hidden:String(row.status || '').toUpperCase() === 'APPROVED' || !expenseNeedsOther(row)},
           {label:'Reject', action:'expense-reject', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'REJECTED'},
           {label:'Attach receipt', action:'expense-receipt', id:row.id},
           {label:'Download receipt', action:'expense-open-receipt', id:row.id, extra:{ receipt:row.latestReceiptId }, hidden:!row.latestReceiptId},
@@ -13403,6 +13413,9 @@
           resultPromise = downloadAuthenticatedFile('/api/admin/expenses/' + encodeURIComponent(id) + '/receipts/' + encodeURIComponent(receiptId) + '/download?inline=1').then(function(){
             return { message:'Receipt opened.', refresh:false };
           });
+        }else if(action === 'expense-needs-other'){
+          showToast('You recorded this expense, so someone else approves it: another admin, a treasurer or finance staff. Add one in Admin › Access. Expenses from the bank statement you can approve yourself.');
+          return;
         }else if(action === 'expense-approve'){
           var reviewedExpense = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; });
           if(!reviewedExpense) throw new Error('Refresh expenses and review this record again.');

@@ -49856,6 +49856,8 @@ router.get(
           e.description,
           e.reference,
           e.source,
+          (upper(coalesce(e.source,'')) = 'ADMIN_STATEMENT_IMPORT' or e.statement_import_row_id is not null
+            or upper(coalesce(e.reconciliation_status,'')) = 'CLEARED') as "fromBank",
           coalesce(e.vat_amount,0)::numeric(12,2) as "vatAmount",
           e.vat_rate as "vatRate",
           coalesce(e.status,'ACTIVE') as status,
@@ -50387,7 +50389,10 @@ router.post(
         // A bank statement line is money that already left the account, cleared against the bank: approving it confirms
         // what it was spent on, so whoever imported it may (founder 2026-10-02: "but the expense comes from bank
         // statement"). A typed expense is a claim, and still needs a second person.
-        const fromBankStatement = String(before.source || "").toUpperCase() === ADMIN_STATEMENT_IMPORT_SOURCE;
+        // ...and so is a typed expense the bank statement matched afterwards (statement_import_row_id / CLEARED)
+        const fromBankStatement = String(before.source || "").toUpperCase() === ADMIN_STATEMENT_IMPORT_SOURCE
+          || Boolean(before.statement_import_row_id)
+          || String(before.reconciliation_status || "").toUpperCase() === "CLEARED";
         if (!fromBankStatement && [before.created_by, before.prepared_by].some((id) => String(id || '') === String(req.user.id))) throw Object.assign(new Error("A different authorised person from the creator and latest preparer must approve this expense."), { status: 403 });
         const beforeStatus = String(before.status || "ACTIVE").trim().toUpperCase();
         if (!["PENDING", "REJECTED"].includes(beforeStatus)) {
