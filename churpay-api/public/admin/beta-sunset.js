@@ -1311,7 +1311,7 @@
     var l = live(); var rows = arr(l.expenses && l.expenses.expenses); var month = rows.filter(function (r) { return thisMonth(r.expenseDate || r.createdAt) && !/void|reject/i.test(String(r.status || '')); });
     var total = month.reduce(function (s, r) { return s + num(r.amount); }, 0); var byCat = {}; month.forEach(function (r) { var k = r.category || 'Uncategorised'; byCat[k] = (byCat[k] || 0) + num(r.amount); });
     var cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).slice(0, 4);
-    var pending = rows.filter(function (r) { return /pending|review|submitted/i.test(String(r.status || '')); }).slice(0, 4);
+    var pending = (Array.isArray(l.expenses && l.expenses.pending) ? l.expenses.pending : rows.filter(function (r) { return /pending|review|submitted/i.test(String(r.status || '')); })).slice(0, 4);
     var recent = rows.slice().sort(function (a, b) { return dt(b.expenseDate || b.createdAt) - dt(a.expenseDate || a.createdAt); }).slice(0, 4);
     var es = (l.expenses && l.expenses.summary) || {}; var allCount = first([es.totalCount], rows.length); var allTotal = first([es.totalAmount], rows.reduce(function (t, r) { return t + num(r.amount); }, 0)); var pendingTotal = first([es.pendingTotal], pending.reduce(function (t, r) { return t + num(r.amount); }, 0));
     return subwrap('giving:expenses', '<div class="nv-grid hy">' +

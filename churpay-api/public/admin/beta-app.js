@@ -4332,9 +4332,11 @@
     function expenseNeedsOther(row){
       var me = String(((live.profile || {}).id) || '');
       if(!me || !row || row.fromBank) return false;
+      if(live.expenses && live.expenses.soleApprover) return false; // the church's only approver approves their own
       return String(row.createdBy || '') === me || String(row.preparedBy || '') === me;
     }
     window.betaExpenseNeedsOther = expenseNeedsOther;
+    function expenseRowsAll(){ return firstArrayValue(live.expenses, ['expenses']).concat(arrayOf(live.expenses && live.expenses.pending)); }
     function transactionExplorerState(){
       if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', fundId:'', from:'', to:'', loaded:false, loading:false };
       if(!live.transactionExplorer.limit) live.transactionExplorer.limit = 25;
@@ -4594,7 +4596,9 @@
         ['Awaiting review', formatCount(firstNumber([expenseSummary.pendingCount], rows.filter(function(row){ return ['PENDING','SUBMITTED'].indexOf(String(row.status || '').toUpperCase()) >= 0; }).length))],
         ['Awaiting review total', formatMoney(firstNumber([expenseSummary.pendingTotal], 0))]
       ]);
-      var pendingRows = rows.filter(function(row){ return ['PENDING','SUBMITTED'].indexOf(String(row.status || '').toUpperCase()) >= 0; });
+      // every expense still waiting (the server sends them all, not only those among the newest 50), so the next ones
+      // come up by themselves as the first page is approved
+      var pendingRows = Array.isArray(live.expenses && live.expenses.pending) ? live.expenses.pending.slice() : rows.filter(function(row){ return ['PENDING','SUBMITTED'].indexOf(String(row.status || '').toUpperCase()) >= 0; });
       if(pendingRows.length){
         appendPageSubhead(card, 'Awaiting review', 'Bank-confirmed and submitted expenses that still need approval. They already count in money out.');
         appendGeneratedTable(card, [
@@ -13389,7 +13393,7 @@
             return 'Statement match cleared.';
           });
         }else if(action === 'expense-edit'){
-          var expenseRow = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; }) || {};
+          var expenseRow = expenseRowsAll().find(function(row){ return String(row.id || '') === id; }) || {};
           openInlineActionCard('editExpense', 'Edit expense', 'Update this expense and return it to the approval queue.', actionFields('editExpense', {
             expenseId:id,
             version:String(expenseRow.version || ''),
@@ -13417,14 +13421,14 @@
           showToast('You recorded this expense, so someone else approves it: another admin, a treasurer or finance staff. Add one in Admin › Access. Expenses from the bank statement you can approve yourself.');
           return;
         }else if(action === 'expense-approve'){
-          var reviewedExpense = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; });
+          var reviewedExpense = expenseRowsAll().find(function(row){ return String(row.id || '') === id; });
           if(!reviewedExpense) throw new Error('Refresh expenses and review this record again.');
           var reviewedExpenseVersion = reviewedExpense.version;
           var approveReason = await betaPrompt('Optional approval note:', { title:'Approve expense', confirmText:'Approve', placeholder:'Optional note' });
           if(approveReason === null) return;
           resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/approve', { method:'POST', body:{ version:reviewedExpenseVersion, reason:String(approveReason || '').trim() } }).then(function(){ return 'Expense approved.'; });
         }else if(action === 'expense-reject'){
-          var reviewedExpense = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; });
+          var reviewedExpense = expenseRowsAll().find(function(row){ return String(row.id || '') === id; });
           if(!reviewedExpense) throw new Error('Refresh expenses and review this record again.');
           var reviewedExpenseVersion = reviewedExpense.version;
           var rejectReason = await betaPrompt('Reason for rejecting this expense:', { title:'Reject expense', confirmText:'Reject', placeholder:'Enter rejection reason', required:true, requiredMessage:'A rejection reason is required.', danger:true });
@@ -13433,7 +13437,7 @@
           if(!rejectReason) throw new Error('A rejection reason is required.');
           resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/reject', { method:'POST', body:{ version:reviewedExpenseVersion, reason:rejectReason } }).then(function(){ return 'Expense rejected.'; });
         }else if(action === 'expense-void'){
-          var reviewedExpense = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; });
+          var reviewedExpense = expenseRowsAll().find(function(row){ return String(row.id || '') === id; });
           if(!reviewedExpense) throw new Error('Refresh expenses and review this record again.');
           var reviewedExpenseVersion = reviewedExpense.version;
           var voidReason = await betaPrompt('Reason for voiding this expense:', { title:'Void expense', confirmText:'Void', placeholder:'Enter void reason', danger:true });

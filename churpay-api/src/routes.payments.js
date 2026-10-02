@@ -711,6 +711,19 @@ const CHURCH_CAMPUS_STATUSES = new Set(["ACTIVE", "INACTIVE"]);
 const EXTERNAL_GIVING_SOURCE = "EXTERNAL_GIVE";
 const ADMIN_MANUAL_DONATION_SOURCE = "ADMIN_MANUAL";
 const ADMIN_STATEMENT_IMPORT_SOURCE = "ADMIN_STATEMENT_IMPORT";
+
+// The people besides this one who could approve an expense: the church's admins, finance staff and accountants.
+// None = this person is the church's only approver, and the two-person rule would leave their expenses stuck forever
+// (founder 2026-10-02: "allow me to approve if I'm one admin").
+async function otherExpenseApprovers(client, churchId, userId) {
+  const row = await client.oneOrNone(
+    `select count(*)::int as n from members
+      where church_id = $1 and deleted_at is null and id::text <> $2
+        and lower(coalesce(role, '')) in ('admin', 'finance', 'accountant')`,
+    [churchId, String(userId || "")]
+  );
+  return Number(row?.n || 0);
+}
 const DONOR_ADMIN_ROLES = new Set(["super", "admin", "finance"]);
 const FINANCE_REPORT_ROLES = new Set(["super", "admin", "finance"]);
 const MANUAL_DONATION_MODES = new Set(["ANONYMOUS", "UNATTRIBUTED", "NAMED"]);
@@ -49816,6 +49829,7 @@ router.get(
     try {
       const churchId = resolveChurchId(req, res, "me");
       if (!churchId) return;
+      const soleApprover = (await otherExpenseApprovers(db, churchId, req.user?.id)) === 0;
 
       const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 1000);
       const offset = Math.max(Number(req.query.offset || 0), 0);
@@ -49846,7 +49860,9 @@ router.get(
         params
       );
 
-      const rows = await db.manyOrNone(
+      // the page of the list, and every expense still waiting for review: approving the first page brings the next
+      // ones up by themselves, with no paging back and forth (founder 2026-10-02)
+      const expenseList = (extraWhere, lim, off) => db.manyOrNone(
         `
         select
           e.id, e.version, e.prepared_by as "preparedBy",
@@ -49894,12 +49910,14 @@ router.get(
           order by r.created_at desc
           limit 1
         ) latest_receipt on true
-        where ${where.join(" and ")}
+        where ${where.concat(extraWhere).join(" and ")}
         order by e.expense_date desc, e.created_at desc
         limit $${idx} offset $${idx + 1}
         `,
-        [...params, limit, offset]
+        [...params, lim, off]
       );
+      const rows = await expenseList([], limit, offset);
+      const pendingRows = offset === 0 ? await expenseList(["upper(coalesce(e.status,'ACTIVE')) in ('PENDING','SUBMITTED')"], 500, 0) : [];
 
       const summaryRow = await db.one(
         `
@@ -49915,6 +49933,8 @@ router.get(
       );
 
       return res.json({
+        soleApprover,
+        pending: pendingRows.map((row) => ({ ...row, amount: Number(row.amount || 0), vatAmount: Number(row.vatAmount || 0) })),
         expenses: rows.map((row) => ({
           ...row,
           amount: Number(row.amount || 0),
@@ -50369,6 +50389,7 @@ router.post(
       // branch teams: a person limited to some branches acts only on those branches' spending
       if (await refuseOutsideBranches(req, res, churchId, (await db.oneOrNone("select campus_id from church_expenses where id = $1 and church_id = $2", [expenseId, churchId]))?.campus_id || null)) return;
       const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 1000) : "";
+      let approvalNote = "";
 
       const row = await db.tx(async (t) => {
         const before = await t.oneOrNone(
@@ -50393,7 +50414,10 @@ router.post(
         const fromBankStatement = String(before.source || "").toUpperCase() === ADMIN_STATEMENT_IMPORT_SOURCE
           || Boolean(before.statement_import_row_id)
           || String(before.reconciliation_status || "").toUpperCase() === "CLEARED";
-        if (!fromBankStatement && [before.created_by, before.prepared_by].some((id) => String(id || '') === String(req.user.id))) throw Object.assign(new Error("A different authorised person from the creator and latest preparer must approve this expense."), { status: 403 });
+        const ownExpense = [before.created_by, before.prepared_by].some((id) => String(id || '') === String(req.user.id));
+        const soleApprover = ownExpense && !fromBankStatement && (await otherExpenseApprovers(t, churchId, req.user.id)) === 0;
+        if (soleApprover) approvalNote = "Approved by the person who recorded it: the church has no other admin, finance or accountant";
+        if (!fromBankStatement && !soleApprover && ownExpense) throw Object.assign(new Error("A different authorised person from the creator and latest preparer must approve this expense."), { status: 403 });
         const beforeStatus = String(before.status || "ACTIVE").trim().toUpperCase();
         if (!["PENDING", "REJECTED"].includes(beforeStatus)) {
           throw Object.assign(
@@ -50445,7 +50469,7 @@ router.post(
             $1,$2,'APPROVE',$3,$4::jsonb,$5::jsonb,nullif($6,'')
           )
           `,
-          [churchId, expenseId, req.user.id, JSON.stringify(before), JSON.stringify(updated), reason]
+          [churchId, expenseId, req.user.id, JSON.stringify(before), JSON.stringify(updated), [reason, approvalNote].filter(Boolean).join(" · ")]
         );
 
         return updated;
