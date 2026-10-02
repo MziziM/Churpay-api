@@ -566,20 +566,20 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .section-page-generated .page-table-wrap{background:var(--card);border-radius:22px;padding:8px 18px 14px;box-shadow:var(--shadow);margin:0;border:0;max-height:none;overflow:auto}
 .panel.has-sunset .section-page-generated .page-subhead + .page-table-wrap{border-radius:0 0 22px 22px;box-shadow:var(--shadow);margin-top:0}
 .panel.has-sunset .section-page-generated .page-table-wrap + .page-subhead{margin-top:12px}
-.panel.has-sunset .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0;width:100%}
-.panel.has-sunset .beta-app-list thead th{position:static;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;text-align:left}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0;width:100%}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{position:static;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;text-align:left}
 /* the rule above sets every header left, and it outranks dashboard.css's `thead th.r`, which left numeric
    headings (Qty, Book value, Amount, Gross, Net to church, Fees) sitting left over right-aligned figures */
-.panel.has-sunset .beta-app-list thead th.r,.panel.has-sunset .beta-app-list tbody td.r{text-align:right}
-.panel.has-sunset .beta-app-list thead th:first-child,.panel.has-sunset .beta-app-list tbody td:first-child{padding-left:0!important}
-.panel.has-sunset .beta-app-list thead th:last-child,.panel.has-sunset .beta-app-list tbody td:last-child{padding-right:0!important}
-.panel.has-sunset .beta-app-list tbody tr{filter:none;animation:none}
-.panel.has-sunset .beta-app-list tbody td{height:auto;padding:11px 10px!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;color:var(--ink);font-weight:400;vertical-align:middle}
-.panel.has-sunset .beta-app-list tbody tr:first-child td{border-top:0!important}
-.panel.has-sunset .beta-app-list tbody td:first-child{font-weight:500!important;color:var(--ink);box-shadow:none!important}
-.panel.has-sunset .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line)!important;box-shadow:none!important}
-.panel.has-sunset .beta-app-list td.beta-list-number{font-weight:500;font-variant-numeric:tabular-nums}
-.panel.has-sunset .beta-app-list tr.is-empty td{color:var(--muted);font-size:12.5px;padding:18px 0!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th.r,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td.r{text-align:right}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th:first-child,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child{padding-left:0!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th:last-child,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:last-child{padding-right:0!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr{filter:none;animation:none}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{height:auto;padding:11px 10px!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;color:var(--ink);font-weight:400;vertical-align:middle}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:first-child td{border-top:0!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child{font-weight:500!important;color:var(--ink);box-shadow:none!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line)!important;box-shadow:none!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list td.beta-list-number{font-weight:500;font-variant-numeric:tabular-nums}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tr.is-empty td{color:var(--muted);font-size:12.5px;padding:18px 0!important}
 .panel.has-sunset .section-page-generated .page-table-actions{gap:4px}
 .panel.has-sunset .section-page-generated .page-table-actions .btn{height:28px;padding:0 11px;font-size:11.5px}
 .panel.has-sunset .section-page-generated .pip,.panel.has-sunset .section-page-generated .badge,.panel.has-sunset .section-page-generated .status-pill,.panel.has-sunset .section-page-generated .tag{display:inline-flex;align-items:center;gap:5px;height:auto;padding:0;border:0;border-radius:0;background:transparent!important;font-size:12px;font-weight:500;text-transform:none!important;letter-spacing:0!important;color:var(--muted)}
@@ -616,11 +616,11 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .sunset-subview [data-reveal-page],.sunset-subview .tile[data-reveal-page]{cursor:pointer}
 .sunset-subview .kpis{margin-bottom:14px}
 /* status chips in generated tables become the lock's status words */
-.panel.has-sunset .beta-row-status{min-height:0;padding:0;border-radius:0;background:transparent!important;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
-.panel.has-sunset .beta-row-status::before{width:7px;height:7px;opacity:.85}
-.panel.has-sunset .beta-row-status.is-positive{color:var(--ok)}
-.panel.has-sunset .beta-row-status.is-attention{color:var(--warn)}
-.panel.has-sunset .beta-row-status.is-negative{color:var(--bad)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status{min-height:0;padding:0;border-radius:0;background:transparent!important;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status::before{width:7px;height:7px;opacity:.85}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-positive{color:var(--ok)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-attention{color:var(--warn)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-negative{color:var(--bad)}
 
 /* =====================================================================================================
    Forms, drawers, modals and the finance reports in the lock language
@@ -853,9 +853,9 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .page-table-actions.beta-row-actions.show-more .btn.beta-row-more{display:inline-flex!important}
 
 /* tables: the page scrolls, not the table; compact rows; paging footer */
-.panel.has-sunset .beta-app-list,.beta-app-list{max-height:none!important;overflow:visible!important}
-.panel.has-sunset .beta-app-list.is-wide{overflow-x:auto!important}
-.panel.has-sunset .beta-app-list thead th{padding:6px 10px!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list,.beta-app-list{max-height:none!important;overflow:visible!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list.is-wide{overflow-x:auto!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{padding:6px 10px!important}
 .beta-table-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0 2px;font-size:12px;color:var(--muted)}
 .beta-table-foot .btn{padding:6px 12px;font-size:12px}
 .beta-table-size{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:var(--muted)}
@@ -950,45 +950,45 @@ html:not(.icons-ready) .ti{visibility:hidden}
 @media (max-width:1100px){.cal .nv-grid.hy{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){.cal .nv-grid.hy{grid-template-columns:1fr}}
 /* ---------- generated tables in the lock language: .tbl rhythm, status words, quiet text actions, brick progress ---------- */
-.panel.has-sunset .beta-app-list table{font-size:12px}
-.panel.has-sunset .beta-app-list thead th{font-size:12px!important;font-weight:600!important;color:var(--muted)!important;padding:8px 8px!important;white-space:nowrap}
-.panel.has-sunset .beta-app-list tbody td{font-size:12px!important;padding:9px 8px!important;border-top:1px solid var(--line-2,var(--line))!important}
-.panel.has-sunset .beta-app-list .st{font-size:12px!important;font-weight:500!important;gap:4px!important;white-space:nowrap}
-.panel.has-sunset .beta-app-list .st i{width:auto!important;height:auto!important;border-radius:0!important;background:transparent!important;font-family:"tabler-icons"!important;font-style:normal;font-size:14px;line-height:1;display:inline-block}
-.panel.has-sunset .beta-app-list .st.ok i::before{content:"\ea67"}.panel.has-sunset .beta-app-list .st.warn i::before{content:"\ea6e"}.panel.has-sunset .beta-app-list .st.bad i::before{content:"\ea06"}.panel.has-sunset .beta-app-list .st.muted i::before,.panel.has-sunset .beta-app-list .st.neutral i::before{content:"\ea6b"}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions{gap:6px!important;flex-wrap:nowrap!important;justify-content:flex-start;width:auto!important;display:inline-flex!important}
-.panel.has-sunset .beta-app-list td.beta-list-actions{width:1%!important;white-space:nowrap!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list table{font-size:12px}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-size:12px!important;font-weight:600!important;color:var(--muted)!important;padding:8px 8px!important;white-space:nowrap}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{font-size:12px!important;padding:9px 8px!important;border-top:1px solid var(--line-2,var(--line))!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st{font-size:12px!important;font-weight:500!important;gap:4px!important;white-space:nowrap}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st i{width:auto!important;height:auto!important;border-radius:0!important;background:transparent!important;font-family:"tabler-icons"!important;font-style:normal;font-size:14px;line-height:1;display:inline-block}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.ok i::before{content:"\ea67"}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.warn i::before{content:"\ea6e"}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.bad i::before{content:"\ea06"}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.muted i::before,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.neutral i::before{content:"\ea6b"}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions{gap:6px!important;flex-wrap:nowrap!important;justify-content:flex-start;width:auto!important;display:inline-flex!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list td.beta-list-actions{width:1%!important;white-space:nowrap!important}
 /* Table actions are buttons, not coloured words (founder 2026-09-24): the row's main action solid, the rest outlined,
    destructive ones in the warm tone. Compact so a row's actions still sit on one line. */
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0!important;height:28px!important;padding:0 12px!important;border:0!important;border-radius:999px!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--ink)!important;font-size:12px!important;font-weight:600!important;transform:none!important;width:auto!important;display:inline-flex!important;align-items:center;gap:4px;cursor:pointer;transition:background .12s,color .12s,box-shadow .12s}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{background:var(--teal-deep)!important;color:var(--card)!important;box-shadow:none!important}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--art-dark)!important;box-shadow:inset 0 0 0 1px var(--art-pale)!important}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn:hover,.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn:focus-visible{box-shadow:inset 0 0 0 1.5px var(--teal-deep)!important;color:var(--teal-deep)!important;text-decoration:none}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:hover,.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:focus-visible{background:var(--teal)!important;color:var(--card)!important;box-shadow:none!important}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger:hover,.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger:focus-visible{background:var(--art-pale2)!important;color:var(--art-dark)!important;box-shadow:inset 0 0 0 1.5px var(--art-dark)!important}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn i{display:none!important}
-@media (max-width:860px),(pointer:coarse){.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{height:36px!important;padding:0 14px!important}}
-@media (prefers-reduced-motion:reduce){.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{transition:none}}
-.panel.has-sunset .beta-app-list td.beta-list-actions{text-align:right}
-.panel.has-sunset .beta-app-list td.beta-list-actions .page-table-actions.beta-row-actions{justify-content:flex-end}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0!important;height:28px!important;padding:0 12px!important;border:0!important;border-radius:999px!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--ink)!important;font-size:12px!important;font-weight:600!important;transform:none!important;width:auto!important;display:inline-flex!important;align-items:center;gap:4px;cursor:pointer;transition:background .12s,color .12s,box-shadow .12s}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{background:var(--teal-deep)!important;color:var(--card)!important;box-shadow:none!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--art-dark)!important;box-shadow:inset 0 0 0 1px var(--art-pale)!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn:hover,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn:focus-visible{box-shadow:inset 0 0 0 1.5px var(--teal-deep)!important;color:var(--teal-deep)!important;text-decoration:none}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:hover,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:focus-visible{background:var(--teal)!important;color:var(--card)!important;box-shadow:none!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.danger:hover,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.danger:focus-visible{background:var(--art-pale2)!important;color:var(--art-dark)!important;box-shadow:inset 0 0 0 1.5px var(--art-dark)!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn i{display:none!important}
+@media (max-width:860px),(pointer:coarse){:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn{height:36px!important;padding:0 14px!important}}
+@media (prefers-reduced-motion:reduce){:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn{transition:none}}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list td.beta-list-actions{text-align:right}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list td.beta-list-actions .page-table-actions.beta-row-actions{justify-content:flex-end}
 /* the list pills above force every row button visible, which beat the More rule (line ~798): the extra actions always showed and More did nothing */
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions:not(.show-more) .btn.beta-row-more{display:none!important}
-.panel.has-sunset .beta-app-list .money-progress{gap:4px;min-width:110px}
-.panel.has-sunset .beta-app-list .money-progress__bar{height:8px;border-radius:3px;background:var(--art-pale,#F6DCC8);-webkit-mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%);mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%);transform:skewX(-8deg)}
-.panel.has-sunset .beta-app-list .money-progress__bar span{background:var(--art,#E07A5F);border-radius:0}
-.panel.has-sunset .beta-app-list .money-progress__label{font-size:11px;font-weight:400;color:var(--muted)}
-.panel.has-sunset .beta-app-list .project-thumb{width:28px;height:28px;border:0;border-radius:8px;background:var(--tint)}
-.panel.has-sunset .beta-app-list .project-thumb.is-missing{min-width:0;width:28px;padding:0;border:0;border-style:none}
-.panel.has-sunset .beta-app-list .project-thumb.is-missing i,.panel.has-sunset .beta-app-list .project-thumb.is-missing span{display:none}
-.panel.has-sunset .beta-app-list .project-thumb svg{width:28px;height:26px;display:block;margin:1px auto 0}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions:not(.show-more) .btn.beta-row-more{display:none!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress{gap:4px;min-width:110px}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__bar{height:8px;border-radius:3px;background:var(--art-pale,#F6DCC8);-webkit-mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%);mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%);transform:skewX(-8deg)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__bar span{background:var(--art,#E07A5F);border-radius:0}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__label{font-size:11px;font-weight:400;color:var(--muted)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .project-thumb{width:28px;height:28px;border:0;border-radius:8px;background:var(--tint)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .project-thumb.is-missing{min-width:0;width:28px;padding:0;border:0;border-style:none}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .project-thumb.is-missing i,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .project-thumb.is-missing span{display:none}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .project-thumb svg{width:28px;height:26px;display:block;margin:1px auto 0}
 /* status words: an icon and a word, as the lock's stw, instead of a dot */
-.panel.has-sunset .beta-row-status{gap:4px;font-weight:500;color:var(--faint)}
-.panel.has-sunset .beta-row-status::before{content:"\ea6b";font-family:"tabler-icons";font-size:14px;line-height:1;width:auto!important;height:auto!important;border-radius:0;background:transparent!important;opacity:1}
-.panel.has-sunset .beta-row-status.is-positive::before{content:"\ea67"}
-.panel.has-sunset .beta-row-status.is-attention::before{content:"\ea6e"}
-.panel.has-sunset .beta-row-status.is-negative::before{content:"\ea06"}
-.panel.has-sunset .beta-row-status.is-positive{color:var(--teal-deep)}
-.panel.has-sunset .beta-row-status.is-attention,.panel.has-sunset .beta-row-status.is-negative{color:var(--art-dark)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status{gap:4px;font-weight:500;color:var(--faint)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status::before{content:"\ea6b";font-family:"tabler-icons";font-size:14px;line-height:1;width:auto!important;height:auto!important;border-radius:0;background:transparent!important;opacity:1}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-positive::before{content:"\ea67"}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-attention::before{content:"\ea6e"}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-negative::before{content:"\ea06"}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-positive{color:var(--teal-deep)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-attention,:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-negative{color:var(--art-dark)}
 /* ---------- project form in the lock language: two calm columns, cards not boxes, chips not buttons ---------- */
 :is(.panel.has-sunset,.beta-form-modal) .drawer-form.inline-action-form:has(.project-setup){max-width:none!important;width:100%!important;grid-template-columns:1fr!important}
 :is(.panel.has-sunset,.beta-form-modal) .project-setup{grid-template-columns:minmax(0,1.25fr) minmax(300px,380px)!important;gap:14px!important;align-items:start}
@@ -1160,7 +1160,7 @@ body.beta-form-modal-open{overflow:hidden}
   .panel.has-sunset .section-page-generated .beta-stat-card h3{font-size:12px}
   .panel.has-sunset .section-page-generated .beta-stat-card small{font-size:12px}
   .panel.has-sunset .section-page-generated .beta-stat-card p{font-size:12px}
-  .panel.has-sunset .beta-app-list thead th{font-size:12px!important}
+  :is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-size:12px!important}
   .panel.has-sunset .section-page-generated .page-table-actions .btn{font-size:12px}
   .panel.has-sunset .section-page-generated .field > span{font-size:12px}
   .panel.has-sunset .section-page-generated .field label{font-size:12px}
@@ -1196,7 +1196,7 @@ body.beta-form-modal-open{overflow:hidden}
   .person-sheet .ps-head span.sub{font-size:12px}
   .dir-kind button{font-size:12px}
   .panel.has-sunset .section-page-generated .beta-stat-card .sub{font-size:12px}
-  .panel.has-sunset .beta-app-list .money-progress__label{font-size:12px}
+  :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__label{font-size:12px}
   :is(.panel.has-sunset,.beta-form-modal) .project-setup__count{font-size:12px}
   :is(.panel.has-sunset,.beta-form-modal) .project-setup-add{font-size:12px}
   :is(.panel.has-sunset,.beta-form-modal) .project-setup-cover{font-size:12px}
@@ -1350,3 +1350,20 @@ body.beta-form-modal-open{overflow:hidden}
 /* the tab bar itself, measured off the owner portal: 10px corners all round, 4px padding (it was squared off at the
    bottom to join a hidden group panel, via dashboard.css .section-tabs:has(~ .grp)) */
 .panel.has-sunset > .section-tabs{border-radius:10px!important;padding:4px!important}
+
+/* Full views (owner and support portals: all transactions, payouts, church lists) open above the page, outside any
+   tab, so they missed the tab table style above and looked like the old portal. They take the same plain table
+   now, inside a centred sheet like every other portal modal, closed with the dark pill. The church detail page
+   (no beta-form-panel) stays a full page. */
+.beta-full-panel.beta-form-panel{background:rgba(20,27,34,.4);padding:28px 24px}
+.beta-full-panel.beta-form-panel .beta-full-shell{max-width:1180px;min-height:0;margin:0 auto;background:var(--card);border-radius:22px;box-shadow:0 24px 60px rgba(20,27,34,.2);padding:8px 10px 14px}
+.beta-full-panel.beta-form-panel .beta-full-head,.beta-full-panel.beta-form-panel .full-table-card{background:transparent;box-shadow:none;border:0;margin:0}
+.beta-full-panel.beta-form-panel .beta-full-head{padding:14px 14px 6px}
+.beta-full-panel .beta-full-title h2{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0}
+.beta-full-panel .beta-full-title p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.beta-full-panel .beta-full-actions .btn{border-radius:999px;font-weight:500}
+.beta-full-panel .beta-full-actions .btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.beta-full-panel.beta-form-panel .full-table-card{padding:0 14px}
+.beta-full-panel.beta-form-panel .full-table-scroll{max-height:calc(100dvh - 190px)}
+.beta-full-panel .beta-app-list thead th{position:sticky!important;top:0;background:var(--card)!important;z-index:2}
+@media (max-width:760px){.beta-full-panel.beta-form-panel{padding:8px}.beta-full-panel.beta-form-panel .beta-full-shell{border-radius:18px}}
