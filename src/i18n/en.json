@@ -2537,5 +2537,19 @@
   "{received} of {pledged}": "{received} of {pledged}",
   "{received} of {pledged} · by {date}": "{received} of {pledged} · by {date}",
   "Receipt in the app and by email after confirmation": "Receipt in the app and by email after confirmation",
-  "Ask first. It goes to their phone on WhatsApp.": "Ask first. It goes to their phone on WhatsApp."
+  "Ask first. It goes to their phone on WhatsApp.": "Ask first. It goes to their phone on WhatsApp.",
+  "12 months": "12 months",
+  "3 months": "3 months",
+  "6 months": "6 months",
+  "Amount you pledge (R)": "Amount you pledge (R)",
+  "Choose the fund you are pledging to.": "Choose the fund you are pledging to.",
+  "Could not save your pledge.": "Could not save your pledge.",
+  "Enter a pledge from R10.": "Enter a pledge from R10.",
+  "Give it by": "Give it by",
+  "Make a pledge": "Make a pledge",
+  "Make a pledge above, or ask your church to record one. It shows here with what you have given toward it.": "Make a pledge above, or ask your church to record one. It shows here with what you have given toward it.",
+  "Make my pledge": "Make my pledge",
+  "No date": "No date",
+  "Thank you. Your pledge is saved and the church can see it.": "Thank you. Your pledge is saved and the church can see it.",
+  "Which fund": "Which fund"
 }

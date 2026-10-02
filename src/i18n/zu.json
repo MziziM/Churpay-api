@@ -2537,5 +2537,19 @@
   "{received} of {pledged}": "{received} kokungu-{pledged}",
   "{received} of {pledged} · by {date}": "{received} kokungu-{pledged} · ngomhla ka-{date}",
   "Receipt in the app and by email after confirmation": "Irisidi ku-app nange-imeyili uma sekuqinisekisiwe",
-  "Ask first. It goes to their phone on WhatsApp.": "Buza kuqala. Kuya ocingweni lwakhe ku-WhatsApp."
+  "Ask first. It goes to their phone on WhatsApp.": "Buza kuqala. Kuya ocingweni lwakhe ku-WhatsApp.",
+  "12 months": "Izinyanga eziyi-12",
+  "3 months": "Izinyanga ezi-3",
+  "6 months": "Izinyanga eziyi-6",
+  "Amount you pledge (R)": "Inani olithembisayo (R)",
+  "Choose the fund you are pledging to.": "Khetha isikhwama othembisa kuso.",
+  "Could not save your pledge.": "Asikwazanga ukulondoloza isithembiso sakho.",
+  "Enter a pledge from R10.": "Faka isithembiso esiqala ku-R10.",
+  "Give it by": "Kunikele ngaphambi kwe",
+  "Make a pledge": "Yenza isithembiso",
+  "Make a pledge above, or ask your church to record one. It shows here with what you have given toward it.": "Yenza isithembiso ngenhla, noma ucele ibandla lakho lisirekhode. Sizovela lapha nokunikele kuso.",
+  "Make my pledge": "Yenza isithembiso sami",
+  "No date": "Alukho usuku",
+  "Thank you. Your pledge is saved and the church can see it.": "Siyabonga. Isithembiso sakho silondoloziwe futhi ibandla liyasibona.",
+  "Which fund": "Isiphi isikhwama"
 }

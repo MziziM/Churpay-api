@@ -3034,7 +3034,8 @@
       ] },
       recordPledge:{ title:'Record pledge', detail:'Capture a donor commitment against a fund and track giving received toward it.', cta:'Save pledge', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
-        {label:'Donor name', name:'donorName', placeholder:'Donor or family name', required:true},
+        {label:'Find the member', name:'memberId', type:'personSearch', fills:{ name:'donorName', email:'donorEmail', phone:'donorPhone' }},
+        {label:'Donor name', name:'donorName', placeholder:'Filled in when you pick a member · or type a visitor or company', required:true},
         {label:'Donor email', name:'donorEmail', inputType:'email', placeholder:'name@example.com'},
         {label:'Donor phone', name:'donorPhone', placeholder:'0820000000'},
         {label:'Pledge amount', name:'pledgedAmount', placeholder:'R 0.00', inputmode:'decimal', required:true},
@@ -8937,6 +8938,48 @@
     }
     window.betaSignOut = redirectToAdminLogin;
     window.betaBranchHelpers = { list:betaBranches, has:hasBranches, nameFor:branchNameFor, current:currentBranchFilter, set:setBranchFilter, limited:branchLimited };
+    // Find a member from the church's own records (founder 2026-10-02: pledges "should allow us to get names and details
+    // of members from our data than to write them"). Picking one sets the hidden member id and fills the name, email and
+    // phone fields named in field.fills; typing again clears the link, so a visitor or company can still be typed in.
+    function renderPersonSearchField(form, field){
+      var wrap = make('label'); wrap.className = 'field-wide';
+      wrap.appendChild(document.createTextNode(field.label + ' '));
+      var hidden = make('input'); hidden.type = 'hidden'; hidden.name = field.name || 'memberId';
+      var input = make('input'); input.type = 'search'; input.placeholder = 'Type a name, phone number or member number'; input.autocomplete = 'off';
+      var list = make('div'); list.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
+      var note = make('small','', 'Not a member? Leave this empty and type the name below.'); note.style.cssText = 'display:block;margin-top:6px;color:var(--muted)';
+      var fills = field.fills || {}; var timer = null; var asked = '';
+      var set = function(name, value){ var el = name && form.elements ? form.elements[name] : null; if(el) el.value = value || ''; };
+      input.addEventListener('input', function(){
+        hidden.value = '';
+        var q = input.value.trim();
+        window.clearTimeout(timer);
+        if(q.length < 2){ list.innerHTML = ''; return; }
+        timer = window.setTimeout(function(){
+          asked = q;
+          apiRequest('/api/admin/church-life/member-profiles?limit=8&search=' + encodeURIComponent(q)).then(function(d){
+            if(asked !== q) return;
+            var rows = arrayOf(d && d.profiles);
+            list.innerHTML = '';
+            if(!rows.length){ list.appendChild(make('small','', 'No member found · type the name below')); return; }
+            rows.forEach(function(r){
+              var b = make('button','chip', [r.fullName || 'Member', r.phone || r.email || r.memberId].filter(Boolean).join(' · '));
+              b.type = 'button';
+              b.addEventListener('click', function(){
+                hidden.value = String(r.memberPk || r.id || '');
+                input.value = r.fullName || '';
+                set(fills.name, r.fullName); set(fills.email, r.email); set(fills.phone, r.phone);
+                list.innerHTML = '';
+                note.textContent = 'Linked to ' + (r.fullName || 'this member') + ' · gifts they make to this fund count toward the pledge';
+              });
+              list.appendChild(b);
+            });
+          }).catch(function(){ list.innerHTML = ''; });
+        }, 250);
+      });
+      wrap.appendChild(input); wrap.appendChild(list); wrap.appendChild(note);
+      form.appendChild(hidden); form.appendChild(wrap);
+    }
     function renderDrawerForm(form, fields){
       if(!form) return;
       clear(form);
@@ -8961,6 +9004,10 @@
         }
         if(field.type === 'branchPicker'){
           renderBranchPickerField(form, field);
+          return;
+        }
+        if(field.type === 'personSearch'){
+          renderPersonSearchField(form, field);
           return;
         }
         if(field.type === 'ministryPicker'){
@@ -11534,6 +11581,7 @@
           method:'POST',
           body:{
             fundId:requirePayload(payload, 'fundId', 'Fund'),
+            memberId:String(payload.memberId || '').trim() || undefined,
             donorName:requirePayload(payload, 'donorName', 'Donor name'),
             donorEmail:String(payload.donorEmail || '').trim(),
             donorPhone:String(payload.donorPhone || '').trim(),

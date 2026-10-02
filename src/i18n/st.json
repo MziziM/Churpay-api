@@ -2537,5 +2537,19 @@
   "{received} of {pledged}": "{received} ho {pledged}",
   "{received} of {pledged} · by {date}": "{received} ho {pledged} · ka {date}",
   "Receipt in the app and by email after confirmation": "Rasiti ka app le ka imeili ha e netefaditswe",
-  "Ask first. It goes to their phone on WhatsApp.": "Botsa pele. E ya founung ya bona ka WhatsApp."
+  "Ask first. It goes to their phone on WhatsApp.": "Botsa pele. E ya founung ya bona ka WhatsApp.",
+  "12 months": "Dikgwedi tse 12",
+  "3 months": "Dikgwedi tse 3",
+  "6 months": "Dikgwedi tse 6",
+  "Amount you pledge (R)": "Chelete eo o e tshepisang (R)",
+  "Choose the fund you are pledging to.": "Kgetha letlole leo o le tshepisang.",
+  "Could not save your pledge.": "Ha re a kgona ho boloka tshepiso ya hao.",
+  "Enter a pledge from R10.": "Kenya tshepiso ho tloha ho R10.",
+  "Give it by": "E fane pele ho",
+  "Make a pledge": "Etsa tshepiso",
+  "Make a pledge above, or ask your church to record one. It shows here with what you have given toward it.": "Etsa tshepiso ka hodimo, kapa o kope kereke ya hao ho e ngola. E tla hlaha mona le seo o se fanneng ho yona.",
+  "Make my pledge": "Etsa tshepiso ya ka",
+  "No date": "Ha ho letsatsi",
+  "Thank you. Your pledge is saved and the church can see it.": "Re a leboha. Tshepiso ya hao e bolokilwe mme kereke e a e bona.",
+  "Which fund": "Letlole lefe"
 }

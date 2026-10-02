@@ -50774,6 +50774,57 @@ router.get("/church-life/pledges", requireAuth, async (req, res) => {
   }
 });
 
+// A member makes their own pledge in the app (founder 2026-10-02: "why not allow members to add their own pledges —
+// imagine a church of 500 and 5 admins writing them"). It lands in Finance › Pledges like one the office recorded, with
+// the member's own name, phone and email; finance staff and admins are told in the portal (no push, no WhatsApp).
+router.post("/church-life/pledges", requireAuth, async (req, res) => {
+  try {
+    const member = await db.oneOrNone("select id, church_id, full_name, email, phone from members where id=$1 and deleted_at is null", [req.user.id]);
+    if (!member?.church_id) return res.status(400).json({ error: "Join a church first." });
+    const fundId = String(req.body?.fundId || "").trim();
+    if (!UUID_REGEX.test(fundId)) return res.status(400).json({ error: "Choose the fund you are pledging to." });
+    const fund = await db.oneOrNone("select id, name, code from funds where id=$1 and church_id=$2 and coalesce(active, true)", [fundId, member.church_id]);
+    if (!fund) return res.status(400).json({ error: "That fund is not open in your church." });
+    const amount = Math.round(Number(String(req.body?.amount ?? "").replace(/[R\s,]/gi, "")) * 100) / 100;
+    if (!Number.isFinite(amount) || amount < 10 || amount > 10000000) return res.status(400).json({ error: "Enter a pledge from R10." });
+    const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+    let targetDate = String(req.body?.targetDate || "").trim().slice(0, 10) || null;
+    if (targetDate) {
+      const max = new Date(Date.now() + 5 * 366 * 86400000).toISOString().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || targetDate <= today || targetDate > max) return res.status(400).json({ error: "Choose a date in the next five years." });
+    }
+    // the same pledge sent twice (a double tap) is one pledge
+    const recent = await db.oneOrNone(
+      `select id from church_pledges where church_id=$1 and member_id=$2 and fund_id=$3 and pledged_amount=$4 and upper(status)='ACTIVE' and created_at > now() - interval '2 minutes' limit 1`,
+      [member.church_id, member.id, fund.id, amount]
+    );
+    const row = recent || await db.one(
+      `insert into church_pledges (church_id, fund_id, member_id, donor_name, donor_email, donor_phone, pledged_amount, start_date, target_date, status, notes, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'ACTIVE','Made in the app',$3) returning id`,
+      [member.church_id, fund.id, member.id, member.full_name || "Member", member.email || null, member.phone || null, amount, today, targetDate]
+    );
+    if (!recent) {
+      const staff = await db.manyOrNone(
+        `select id from members where church_id=$1 and deleted_at is null and lower(coalesce(role,'')) in ('admin','finance','accountant')`,
+        [member.church_id]
+      );
+      for (const s of staff) {
+        if (s.id === member.id) continue;
+        await createNotification({
+          churchId: member.church_id, memberId: s.id, type: "PLEDGE_MADE", title: "A new pledge",
+          body: `${member.full_name || "A member"} pledged R${amount.toLocaleString("en-ZA")} to ${fund.name}${targetDate ? ` by ${targetDate}` : ""}.`,
+          sendWhatsApp: false, sendPush: false, data: { kind: "pledge_made", pledgeId: row.id },
+        }).catch(() => {});
+      }
+    }
+    return res.status(201).json({ ok: true, pledgeId: row.id });
+  } catch (err) {
+    if (err?.code === "42P01") return res.status(503).json({ error: "Pledges are not set up yet." });
+    console.error("[church-life/pledges] create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not save your pledge." });
+  }
+});
+
 router.get(
   "/admin/pledges",
   requireStaff,
@@ -50950,6 +51001,10 @@ router.post(
 
       const fundId = typeof req.body?.fundId === "string" && UUID_REGEX.test(req.body.fundId.trim()) ? req.body.fundId.trim() : null;
       const memberId = typeof req.body?.memberId === "string" && UUID_REGEX.test(req.body.memberId.trim()) ? req.body.memberId.trim() : null;
+      // a linked member must be one of this church's people (the portal's member search sends their id, 2026-10-02)
+      if (memberId && !(await db.oneOrNone("select 1 from members where id=$1 and church_id=$2 and deleted_at is null", [memberId, churchId]))) {
+        return res.status(400).json({ error: "That member is not in this church." });
+      }
       const donorName = typeof req.body?.donorName === "string" ? req.body.donorName.trim().slice(0, 180) : "";
       const donorEmail = typeof req.body?.donorEmail === "string" ? req.body.donorEmail.trim().toLowerCase().slice(0, 180) : "";
       const donorPhone = typeof req.body?.donorPhone === "string" ? req.body.donorPhone.trim().slice(0, 80) : "";

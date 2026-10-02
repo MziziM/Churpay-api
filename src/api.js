@@ -2241,6 +2241,10 @@ export function revokeSessions() { return request("/auth/sessions/revoke", { met
 
 // Testimonies: yours, and the coming services with whether each is already taken (one testimony per service).
 // The member's own pledges with what has come in (every plan, 2026-10-01).
+// A member makes their own pledge (2026-10-02): fund, amount, optional date to finish by.
+export function makePledge({ fundId, amount, targetDate }) {
+  return request("/church-life/pledges", { method: "POST", body: { fundId, amount, targetDate: targetDate || null } });
+}
 export function getMyPledges() {
   return request("/church-life/pledges", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
