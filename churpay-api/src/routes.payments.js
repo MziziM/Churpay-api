@@ -50384,7 +50384,11 @@ router.post(
         if (!Number.isInteger(req.body?.version) || req.body.version !== before.version) {
           throw Object.assign(new Error("This expense changed or needs to be reloaded. Refresh and review it before trying again."), { status: 409 });
         }
-        if ([before.created_by, before.prepared_by].some((id) => String(id || '') === String(req.user.id))) throw Object.assign(new Error("A different authorised person from the creator and latest preparer must approve this expense."), { status: 403 });
+        // A bank statement line is money that already left the account, cleared against the bank: approving it confirms
+        // what it was spent on, so whoever imported it may (founder 2026-10-02: "but the expense comes from bank
+        // statement"). A typed expense is a claim, and still needs a second person.
+        const fromBankStatement = String(before.source || "").toUpperCase() === ADMIN_STATEMENT_IMPORT_SOURCE;
+        if (!fromBankStatement && [before.created_by, before.prepared_by].some((id) => String(id || '') === String(req.user.id))) throw Object.assign(new Error("A different authorised person from the creator and latest preparer must approve this expense."), { status: 403 });
         const beforeStatus = String(before.status || "ACTIVE").trim().toUpperCase();
         if (!["PENDING", "REJECTED"].includes(beforeStatus)) {
           throw Object.assign(
