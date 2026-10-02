@@ -50785,7 +50785,8 @@ router.post("/church-life/pledges", requireAuth, async (req, res) => {
     if (!UUID_REGEX.test(fundId)) return res.status(400).json({ error: "Choose the fund you are pledging to." });
     const fund = await db.oneOrNone("select id, name, code from funds where id=$1 and church_id=$2 and coalesce(active, true)", [fundId, member.church_id]);
     if (!fund) return res.status(400).json({ error: "That fund is not open in your church." });
-    const amount = Math.round(Number(String(req.body?.amount ?? "").replace(/[R\s,]/gi, "")) * 100) / 100;
+    // "1 200,50" (a South African comma for cents) is R1 200,50
+    const amount = Math.round(Number(String(req.body?.amount ?? "").replace(/[R\s]/gi, "").replace(",", ".")) * 100) / 100;
     if (!Number.isFinite(amount) || amount < 10 || amount > 10000000) return res.status(400).json({ error: "Enter a pledge from R10." });
     const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
     let targetDate = String(req.body?.targetDate || "").trim().slice(0, 10) || null;

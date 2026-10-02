@@ -54,7 +54,8 @@ export function PledgesScreen({ navigation }) {
   };
   const submit = async () => {
     setError(""); setNotice("");
-    const value = Number(String(amount).replace(/[^0-9.]/g, ""));
+    // the number pad's decimal key is a comma in South Africa: "1200,50" is R1 200,50, not R120 050
+    const value = Number(String(amount).replace(/\s/g, "").replace(",", ".").replace(/[^0-9.]/g, ""));
     if (!fundId) { setError(t("Choose the fund you are pledging to.")); return; }
     if (!(value >= 10)) { setError(t("Enter a pledge from R10.")); return; }
     setBusy(true);
