@@ -1341,6 +1341,28 @@ export async function runReminderExpiry() {
   }
 }
 
+/* The morning FICA review email: one row per church waiting, longest wait first. Exported so
+   scripts/send-fica-review-test.mjs sends exactly what the job sends. */
+export function buildOnboardingReviewNudgeEmail(rows) {
+  const waited = (h) => (h >= 48 ? `${Math.floor(h / 24)} days` : `${h} hours`);
+  const apiBase = String(process.env.PUBLIC_BASE_URL || process.env.API_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+  return buildBrandedInfoEmail({
+    subject: `${rows.length} church${rows.length === 1 ? "" : "es"} waiting for FICA review`,
+    recipientName: "Churpay team",
+    headline: "Churches waiting for FICA review",
+    intro: `${rows.length === 1 ? "This church" : `These ${rows.length} churches`} signed up more than a day ago and ${rows.length === 1 ? "is" : "are"} still waiting to be verified. The website promises verification in a day, so start with the longest wait.`,
+    statusPill: `${rows.length} WAITING`,
+    details: rows.map((r) => [
+      r.churchName || "Church",
+      `${[r.adminName, r.adminEmail].filter(Boolean).join(" · ")} · waiting ${waited(Number(r.hoursWaiting) || 0)} · ${String(r.status || "pending").replace(/_/g, " ")}`,
+    ]),
+    notes: ["Check the FICA documents and bank proof, then approve or ask the church for what is missing."],
+    actionLabel: "Open the FICA review queue",
+    actionUrl: `${apiBase}/super/onboarding`,
+    webBaseUrl: normalizeWebBaseUrl(),
+  });
+}
+
 /* Churches waiting for FICA review: one email a morning to the people who verify onboarding, listing
    every request older than a day. The website promises "verified in a day", so a request that has waited
    longer than that is the thing to look at first. Resend's idempotency key keeps it to one email per day
@@ -1378,23 +1400,7 @@ export async function runOnboardingReviewNudge({ tz } = {}) {
   const recipients = String(
     process.env.ONBOARDING_NOTIFICATION_EMAILS || process.env.CHURPAY_ONBOARDING_NOTIFICATION_EMAILS || process.env.SUPER_ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "super@churpay.com"
   ).split(/[,;\s]+/).map((v) => v.trim().toLowerCase()).filter(Boolean);
-  const waited = (h) => (h >= 48 ? `${Math.floor(h / 24)} days` : `${h} hours`);
-  const apiBase = String(process.env.PUBLIC_BASE_URL || process.env.API_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
-  const { subject, text, html } = buildBrandedInfoEmail({
-    subject: `${rows.length} church${rows.length === 1 ? "" : "es"} waiting for FICA review`,
-    recipientName: "Churpay team",
-    headline: "Churches waiting for FICA review",
-    intro: `${rows.length === 1 ? "This church" : `These ${rows.length} churches`} signed up more than a day ago and ${rows.length === 1 ? "is" : "are"} still waiting to be verified. The website promises verification in a day, so start with the longest wait.`,
-    statusPill: `${rows.length} WAITING`,
-    details: rows.map((r) => [
-      r.churchName || "Church",
-      `${[r.adminName, r.adminEmail].filter(Boolean).join(" · ")} · waiting ${waited(Number(r.hoursWaiting) || 0)} · ${String(r.status || "pending").replace(/_/g, " ")}`,
-    ]),
-    notes: ["Check the FICA documents and bank proof, then approve or ask the church for what is missing."],
-    actionLabel: "Open the FICA review queue",
-    actionUrl: `${apiBase}/super/onboarding`,
-    webBaseUrl: normalizeWebBaseUrl(),
-  });
+  const { subject, text, html } = buildOnboardingReviewNudgeEmail(rows);
   let sent = 0;
   for (const to of recipients) {
     try {
