@@ -1341,3 +1341,12 @@ body.beta-form-modal-open{overflow:hidden}
 .btn.ghost.sm,.toolbar .btn{border-radius:999px}
 /* row-action buttons outside a table (a bulk "Deposit selected counts" bar, Disconnect Paystack) keep the row size */
 @media (min-width:861px) and (hover:hover){.panel.has-sunset .section-page-generated .page-table-actions.beta-row-actions .btn{min-height:0}}
+/* 2026-10-02 founder: "subtabs of super ui/ux is cleaner than admin". The owner portal goes tab bar → gap → cards.
+   The church portal repeated the tab's name as a heading with a sentence under it, flush against the tab bar. The
+   active tab already names the page, so that heading goes; the page's buttons keep their row, with the same gap. */
+.panel.has-sunset > .section-page-generated > .card > .page-head{display:none!important}
+.panel.has-sunset > .section-tabs ~ .section-page-generated{margin-top:14px!important}
+.panel.has-sunset > .section-page-generated > .card > .page-actions:not(.directory-pager){margin:0 0 14px!important}
+/* the tab bar itself, measured off the owner portal: 10px corners all round, 4px padding (it was squared off at the
+   bottom to join a hidden group panel, via dashboard.css .section-tabs:has(~ .grp)) */
+.panel.has-sunset > .section-tabs{border-radius:10px!important;padding:4px!important}

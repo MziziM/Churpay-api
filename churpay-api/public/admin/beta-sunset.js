@@ -350,7 +350,7 @@
       forms: { 'Church forms': forms.churchForms, 'Organizer forms': forms.organiserForms, 'Submissions': forms.responses, 'Payments': forms.paymentsTotal ? money(forms.paymentsTotal) : 0 },
       admin: { 'Access': adminCount(), 'Projects': arr(l.projects).length, 'Church Jobs': arr(l.jobs).length }
     };
-    paintCounts(counts, 'life');
+    paintCounts(counts, ''); // zero counts stay off every tab, like the owner portal (founder 2026-10-02)
   }
 
   /* ---------- derived data ---------- */
