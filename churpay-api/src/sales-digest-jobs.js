@@ -94,9 +94,16 @@ export async function runSalesDailyDigest() {
     );
     if (!claimed) continue;
     try {
-      const digest = await buildSalesDigest(recipient);
-      if (!digest) continue;
-      await sendEmail({ to: recipient.email, ...digest.mail, idempotencyKey: `sales-digest:${recipient.email}:${claimed.id}` });
+      let digest;
+      try {
+        digest = await buildSalesDigest(recipient);
+        if (!digest) continue;
+        await sendEmail({ to: recipient.email, ...digest.mail, idempotencyKey: `sales-digest:${recipient.email}:${claimed.id}` });
+      } catch (err) {
+        // the email did not go: give the day back so the next run tries again instead of the rep getting nothing
+        await db.none(`delete from sales_digest_log where id = $1`, [claimed.id]).catch(() => {});
+        throw err;
+      }
       await db.none(`update sales_digest_log set items = $2 where id = $1`, [claimed.id, digest.items]);
       sent += 1;
       // A message to the same person when something is due: a rep in the field sees it before an email. WhatsApp

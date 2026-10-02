@@ -100,6 +100,11 @@ const LEAD_COLUMNS = `
   l.updated_at as "updatedAt"
 `;
 const LEAD_FROM = `from sales_leads l left join sales_reps r on lower(r.email) = lower(l.owner_email)`;
+// a demo booking or website message (m) from someone the pipeline already has: same email, or same phone (last nine digits)
+const MESSAGE_MATCH_SQL = `select 1 from sales_leads l where l.stage <> 'LOST' and l.contact_message_id is distinct from m.id and (
+    (nullif(lower(trim(coalesce(m.email, ''))), '') is not null and lower(coalesce(l.email, '')) = lower(trim(m.email)))
+    or (length(regexp_replace(coalesce(m.phone, ''), '\\D', '', 'g')) >= 9
+        and right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 9) = right(regexp_replace(m.phone, '\\D', '', 'g'), 9)))`;
 
 // SQL for each pill. "This week" is what needs doing now: due this week, overdue, or newly arrived.
 const VIEW_SQL = {
@@ -159,7 +164,9 @@ export function statementMonth(value, now = new Date()) {
 
 const csvCell = (v) => {
   const t = v instanceof Date ? v.toLocaleString("en-CA", { timeZone: "Africa/Johannesburg", hour12: false }).replace(",", "").slice(0, 16) : String(v == null ? "" : v);
-  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  // a cell that starts like a formula (=, +, -, @) is kept as text: Excel would run it, and lead names come from public forms
+  const safe = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 const csv = (headers, rows) => [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 // How likely an open lead is to become a paid church, by stage. Used for the month's forecast only.
@@ -191,7 +198,7 @@ export function calendarFile(name, leads, now = new Date()) {
 const TEMPLATE_CHANNELS = ["WHATSAPP", "EMAIL"];
 
 const digits = (v) => String(v || "").replace(/\D/g, "").slice(-9);
-const FILE_KINDS = { PHOTO: /^image\/(jpeg|png|webp|heic|heif)$/i, VOICE: /^audio\/(webm|ogg|mp4|mpeg|aac|m4a|x-m4a|wav)/i };
+const FILE_KINDS = { PHOTO: /^image\/(jpeg|png|webp|heic|heif)$/i, VOICE: /^audio\/(webm|ogg|mp4|mpeg|aac|m4a|x-m4a|wav)$/i };
 const MAX_FILE_BYTES = 6 * 1024 * 1024;
 export function sniffImage(head) {
   if (!head || head.length < 12) return null;
@@ -207,8 +214,8 @@ function decodeActivityFile(input) {
   if (!input || typeof input !== "object") return null;
   const kind = String(input.kind || "").toUpperCase();
   if (!FILE_KINDS[kind]) throw failure(400, "Attachments are a photo or a voice note.");
-  let mime = text(input.mime, 80).toLowerCase(); let raw = String(input.data || "");
-  const m = /^data:([^;]+);base64,(.+)$/s.exec(raw);
+  let mime = text(input.mime, 80).toLowerCase().split(";")[0].trim(); let raw = String(input.data || "");
+  const m = /^data:([^;,]+)(?:;[^,]*?)?;base64,(.+)$/s.exec(raw); // "data:audio/webm;codecs=opus;base64,…" too
   if (m) { mime = mime || m[1].toLowerCase(); raw = m[2]; }
   // phones sometimes send a photo with no type (application/octet-stream): read the first bytes instead
   if (kind === "PHOTO" && !FILE_KINDS.PHOTO.test(mime)) mime = sniffImage(Buffer.from(raw.slice(0, 64), "base64")) || mime;
@@ -300,6 +307,16 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const now = Date.now();
     if (!force && now - lastSyncAt < 60_000) return;
     lastSyncAt = now;
+    // the API runs several processes; two syncs at once could each make the same rep-link lead
+    const lock = await db.one(`select pg_try_advisory_lock(hashtext('churpay_sales_sync')) as ok`);
+    if (!lock.ok) return;
+    try {
+      await syncLeadsOnce();
+    } finally {
+      await db.none(`select pg_advisory_unlock(hashtext('churpay_sales_sync'))`).catch(() => {});
+    }
+  }
+  async function syncLeadsOnce() {
 
     await db.none(
       `
@@ -336,31 +353,72 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       from public_contact_messages m
       where (m.source = 'book-demo' or nullif(trim(m.church_name), '') is not null)
         and not exists (select 1 from sales_leads l where l.contact_message_id = m.id)
+        and not exists (select 1 from sales_activities a where a.client_ref = 'msg:' || m.id::text)
+        and not exists (${MESSAGE_MATCH_SQL})
       `
     );
+    // ...and the message goes on the lead that already has this contact (once: client_ref msg:<id>)
+    const onExisting = await db.any(
+      `
+      insert into sales_activities (lead_id, kind, note, actor_email, client_ref, created_at)
+      select distinct on (m.id) l.id, 'NOTE',
+             case when m.source = 'book-demo' then 'Booked a demo on churpay.com' || coalesce(' for ' || to_char(m.preferred_date, 'DD Mon') || coalesce(' ' || to_char(m.preferred_time, 'HH24:MI'), ''), '')
+                  else 'Sent a message on churpay.com' end
+               || coalesce(': ' || nullif(left(trim(m.message), 400), ''), ''),
+             'system', 'msg:' || m.id::text, m.created_at
+      from public_contact_messages m
+      join sales_leads l on ${MESSAGE_MATCH_SQL.replace("select 1 from sales_leads l where ", "")}
+      where (m.source = 'book-demo' or nullif(trim(m.church_name), '') is not null)
+        and not exists (select 1 from sales_leads x where x.contact_message_id = m.id)
+      order by m.id, l.created_at desc
+      on conflict (client_ref) where client_ref is not null do nothing
+      returning lead_id as "leadId", (select source from public_contact_messages where 'msg:' || id::text = client_ref) as source,
+                (select (preferred_date + coalesce(preferred_time, time '09:00')) at time zone '${SALES_TIMEZONE}' from public_contact_messages where 'msg:' || id::text = client_ref) as "demoAt"
+      `
+    );
+    for (const row of onExisting) {
+      await db.none(
+        `update sales_leads set last_activity_at = now(), updated_at = now(),
+           stage = case when $2 and stage in ('NEW', 'CONTACTED') then 'DEMO' else stage end,
+           next_step = case when $2 and stage in ('NEW', 'CONTACTED', 'DEMO') then 'Demo' else next_step end,
+           next_step_at = case when $2 and stage in ('NEW', 'CONTACTED', 'DEMO') then $3 else next_step_at end
+         where id = $1`,
+        [row.leadId, row.source === "book-demo" && Boolean(row.demoAt), row.demoAt || null]
+      );
+    }
 
     const linked = await db.any(
       `
-      update sales_leads l
-      set
-        onboarding_request_id = o.id,
-        stage = case when l.stage in ('NEW', 'CONTACTED', 'DEMO') then 'ONBOARDING' else l.stage end,
-        updated_at = now()
-      from church_onboarding_requests o
-      where l.onboarding_request_id is null
-        and l.stage not in ('WON', 'LOST')
-        and o.created_at >= l.created_at - interval '1 day'
-        and (
-          (l.email is not null and lower(l.email) in (lower(o.admin_email), lower(o.church_contact_email), lower(o.pastor_email)))
-          or (
-            length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 9
-            and right(regexp_replace(l.phone, '\\D', '', 'g'), 9) in (
-              right(regexp_replace(coalesce(o.admin_phone, ''), '\\D', '', 'g'), 9),
-              right(regexp_replace(coalesce(o.church_contact_phone, ''), '\\D', '', 'g'), 9),
-              right(regexp_replace(coalesce(o.pastor_phone, ''), '\\D', '', 'g'), 9)
+      with pick as (
+        select distinct on (o.id) o.id as request_id, l.id as lead_id
+        from church_onboarding_requests o
+        left join sales_reps lr on lower(lr.referral_code) = lower(o.sales_rep_code) and lr.active
+        join sales_leads l on l.onboarding_request_id is null
+          and l.stage not in ('WON', 'LOST')
+          and o.created_at >= l.created_at - interval '1 day'
+          and (
+            (l.email is not null and lower(l.email) in (lower(o.admin_email), lower(o.church_contact_email), lower(o.pastor_email)))
+            or (
+              length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 9
+              and right(regexp_replace(l.phone, '\\D', '', 'g'), 9) in (
+                right(regexp_replace(coalesce(o.admin_phone, ''), '\\D', '', 'g'), 9),
+                right(regexp_replace(coalesce(o.church_contact_phone, ''), '\\D', '', 'g'), 9),
+                right(regexp_replace(coalesce(o.pastor_phone, ''), '\\D', '', 'g'), 9)
+              )
             )
           )
-        )
+          -- signed up with a rep's link: only that rep's lead (or one nobody owns) may claim it
+          and (lr.email is null or l.owner_email is null or lower(l.owner_email) = lower(lr.email))
+        where not exists (select 1 from sales_leads x where x.onboarding_request_id = o.id)
+        order by o.id, (lower(coalesce(l.owner_email, '')) = lower(coalesce(lr.email, '-'))) desc, l.created_at asc
+      )
+      update sales_leads l
+      set
+        onboarding_request_id = p.request_id,
+        stage = case when l.stage in ('NEW', 'CONTACTED', 'DEMO') then 'ONBOARDING' else l.stage end,
+        updated_at = now()
+      from pick p
+      where l.id = p.lead_id and l.onboarding_request_id is null
       returning l.id
       `
     );
@@ -417,22 +475,26 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       update sales_leads l
       set
         church_id = f.church_id,
-        stage = case when upper(coalesce(f.sub_status, '')) = 'TRIALING' then 'TRIAL' else 'WON' end,
-        won_at = case when upper(coalesce(f.sub_status, '')) = 'TRIALING' then l.won_at else coalesce(l.won_at, now()) end,
-        -- a trial gets its own next step (the day it ends); a won church has nothing left to chase
-        next_step = case when upper(coalesce(f.sub_status, '')) <> 'TRIALING' then null when l.stage <> 'TRIAL' then 'Trial ends' else l.next_step end,
-        next_step_at = case when upper(coalesce(f.sub_status, '')) <> 'TRIALING' then null when l.stage <> 'TRIAL' then f.trial_ends_at else l.next_step_at end,
+        stage = f.target,
+        won_at = case when f.target = 'WON' then coalesce(l.won_at, now()) else l.won_at end,
+        -- a trial gets its own next step (the day it ends); a plan that did not pay is a call to make; won is done
+        next_step = case when f.target = 'WON' then null when f.trialing then 'Trial ends' else 'Plan not paid · call them' end,
+        next_step_at = case when f.target = 'WON' then null when f.trialing then f.trial_ends_at else now() end,
         updated_at = now()
-      from facts f
-      where f.id = l.id
-        and l.stage <> (case when upper(coalesce(f.sub_status, '')) = 'TRIALING' then 'TRIAL' else 'WON' end)
-      returning l.id, l.stage
+      from (
+        select facts.*, upper(coalesce(sub_status, '')) = 'TRIALING' as trialing,
+               -- won = paying (ACTIVE) or a free Starter church (no paid plan at all); late, suspended or cancelled is not won
+               case when sub_status is null or upper(sub_status) = 'ACTIVE' then 'WON' else 'TRIAL' end as target
+        from facts
+      ) f
+      where f.id = l.id and l.stage <> f.target
+      returning l.id, l.stage, f.trialing
       `
     );
     for (const row of moved) {
       await logActivity(db, row.id, {
         kind: "STAGE",
-        note: row.stage === "TRIAL" ? "Church approved; paid plan trial started" : "Church is live on Churpay",
+        note: row.stage === "WON" ? "Church is live on Churpay" : row.trialing ? "Church approved; paid plan trial started" : "Church approved, but its plan is not paid",
         actorEmail: "system",
       });
     }
@@ -440,40 +502,84 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     await accrueCommissions();
   }
 
-  // One commission per church, earned the moment its first paid subscription payment clears, for whoever owns the
-  // lead then. A church that was already paying before the lead existed earns nothing: nobody sold it.
+  // One commission per church, earned when its first paid plan payment clears (card or EFT invoice) and the free
+  // trial is over, for whoever owned the lead at the moment it was paid (sales_lead_owners). A church that was
+  // already paying before the lead existed earns nothing: nobody sold it. Demo churches never earn.
   async function accrueCommissions() {
     const due = await db.any(
       `
       select distinct on (l.church_id)
-        l.id as "leadId", l.church_id as "churchId", lower(l.owner_email) as "repEmail", p.first_paid_at as "earnedAt",
-        (select s.plan_code from church_subscriptions s where s.church_id = l.church_id order by s.updated_at desc limit 1) as "planCode",
+        l.id as "leadId", l.church_id as "churchId", p.at as "paidAt", p.plan_code as "paidPlan",
+        greatest(p.at, coalesce(sub.trial_ends_at, p.at)) as "earnedAt",
+        sub.plan_code as "planCode",
+        own.owner_email as "repEmail", r.earns_commission as "earns",
         r.commission_growth_cents as growth, r.commission_church_plus_cents as plus, r.commission_annual_cents as annual
       from sales_leads l
-      join sales_reps r on lower(r.email) = lower(l.owner_email) and r.earns_commission
+      join churches ch on ch.id = l.church_id and not coalesce(ch.is_demo, false)
       join lateral (
-        select min(coalesce(pi.updated_at, pi.created_at)) as first_paid_at
-        from payment_intents pi
-        where pi.church_id = l.church_id and ${PAID_SUBSCRIPTION_SQL}
-      ) p on p.first_paid_at is not null and p.first_paid_at >= l.created_at
+        select x.at, x.plan_code from (
+          select i.paid_at as at, i.plan_code
+          from church_subscription_invoices i
+          where i.church_id = l.church_id and i.status = 'PAID' and i.paid_at is not null and coalesce(i.kind, 'PLAN') = 'PLAN'
+          union all
+          select pi.created_at, null::text
+          from payment_intents pi
+          where pi.church_id = l.church_id and ${PAID_SUBSCRIPTION_SQL}
+        ) x
+        where x.at >= l.created_at
+        order by x.at asc limit 1
+      ) p on true
+      left join lateral (
+        select s.plan_code, s.trial_ends_at from church_subscriptions s where s.church_id = l.church_id order by s.updated_at desc limit 1
+      ) sub on true
+      left join lateral (
+        select lower(h.owner_email) as owner_email from sales_lead_owners h
+        where h.lead_id = l.id and h.from_at <= p.at order by h.from_at desc limit 1
+      ) own on true
+      left join sales_reps r on lower(r.email) = own.owner_email
       where l.church_id is not null
         and not exists (select 1 from sales_commissions c where c.church_id = l.church_id)
-      order by l.church_id, l.created_at asc
+        and greatest(p.at, coalesce(sub.trial_ends_at, p.at)) <= now()
+      order by l.church_id, (l.source = 'REP_LINK') desc, l.created_at asc
       `
     );
     for (const row of due) {
-      const kind = commissionKind(row.planCode);
+      const kind = commissionKind(row.paidPlan || row.planCode);
       if (!kind) continue;
-      const amount = kind === "ANNUAL" ? row.annual : kind === "CHURCH_PLUS_MONTHLY" ? row.plus : row.growth;
+      const earns = Boolean(row.repEmail && row.earns);
+      const amount = !earns ? 0 : kind === "ANNUAL" ? row.annual : kind === "CHURCH_PLUS_MONTHLY" ? row.plus : row.growth;
+      // a month already paid is closed: anything that lands in it late goes on this month's statement instead
       const inserted = await db.oneOrNone(
-        `insert into sales_commissions (rep_email, church_id, lead_id, plan_code, kind, amount_cents, earned_at)
-         values ($1,$2,$3,$4,$5,$6,$7) on conflict (church_id) do nothing returning id`,
-        [row.repEmail, row.churchId, row.leadId, row.planCode, kind, amount, row.earnedAt]
+        `insert into sales_commissions (rep_email, church_id, lead_id, plan_code, kind, amount_cents, earned_at, status, note)
+         select $1, $2, $3, $4, $5, $6,
+                case when exists (select 1 from sales_commission_statements st where lower(st.rep_email) = $1
+                                   and st.month = date_trunc('month', $7::timestamptz at time zone '${SALES_TIMEZONE}')::date)
+                     then now() else $7::timestamptz end,
+                $8, $9
+         on conflict (church_id) do nothing returning id`,
+        [row.repEmail || "", row.churchId, row.leadId, row.paidPlan || row.planCode, kind, amount, row.earnedAt,
+         earns ? "EARNED" : "NONE", earns ? null : row.repEmail ? "The lead's owner then does not earn commission" : "Nobody owned the lead when the church paid"]
       );
       if (inserted) {
-        await logActivity(db, row.leadId, { kind: "STAGE", note: `First paid invoice cleared · commission R${(amount / 100).toFixed(0)} earned`, actorEmail: "system" });
-        await db.none(`update sales_leads set stage = 'WON', won_at = coalesce(won_at, $2), next_step = null, next_step_at = null, updated_at = now() where id = $1 and stage <> 'WON'`, [row.leadId, row.earnedAt]);
+        const note = earns ? `First paid invoice cleared · commission R${(amount / 100).toFixed(0)} earned` : "First paid invoice cleared · no commission (nobody on commission owned the lead then)";
+        await logActivity(db, row.leadId, { kind: "STAGE", note, actorEmail: "system" });
+        await db.none(`update sales_leads set stage = 'WON', won_at = coalesce(won_at, $2), next_step = null, next_step_at = null, updated_at = now() where id = $1 and stage <> 'WON'`, [row.leadId, row.paidAt]);
       }
+    }
+    // A church refunded before it ever paid again: the commission comes back. Not yet paid out → REVERSED;
+    // already paid out → a minus line on this month's statement (reversed_at).
+    const reversed = await db.any(
+      `update sales_commissions c
+          set status = case when c.status = 'EARNED' then 'REVERSED' else c.status end,
+              reversed_at = now(), note = 'The church was refunded'
+        from sales_leads l
+        where l.id = c.lead_id and c.status in ('EARNED', 'PAID') and c.reversed_at is null
+          and not exists (select 1 from church_subscription_invoices i where i.church_id = c.church_id and i.status = 'PAID' and coalesce(i.kind, 'PLAN') = 'PLAN' and i.paid_at >= l.created_at)
+          and not exists (select 1 from payment_intents pi where pi.church_id = c.church_id and ${PAID_SUBSCRIPTION_SQL} and pi.created_at >= l.created_at)
+        returning c.lead_id as "leadId", c.amount_cents as "amountCents"`
+    );
+    for (const row of reversed) {
+      await logActivity(db, row.leadId, { kind: "STAGE", note: `The church's plan payment was refunded · commission R${(Number(row.amountCents) / 100).toFixed(0)} taken back`, actorEmail: "system" });
     }
   }
 
@@ -493,17 +599,18 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   const present = (lead) => ({ ...lead, status: leadStatus(lead) });
 
   // an open or won lead that looks like this one: same phone (last nine digits), same email, or the same church name
-  async function findDuplicate({ churchName, phone, email: mail }) {
+  async function findDuplicate({ churchName, phone, email: mail, area = "", exceptId = null }) {
     const row = await db.oneOrNone(
-      `select l.id, l.church_name as "churchName", l.stage, coalesce(r.full_name, l.owner_email) as "ownerName"
+      `select l.id, l.church_name as "churchName", l.stage, coalesce(r.full_name, l.owner_email) as "ownerName", lower(l.owner_email) as "ownerEmail"
        ${LEAD_FROM}
        where l.stage <> 'LOST' and (
          ($1 <> '' and right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 9) = $1)
          or ($2 <> '' and lower(coalesce(l.email, '')) = $2)
-         or lower(l.church_name) = lower($3)
+         or (lower(l.church_name) = lower($3) and lower(trim(coalesce(l.area, ''))) = lower(trim($4)))
        )
+       and ($5::uuid is null or l.id <> $5::uuid)
        order by l.created_at desc limit 1`,
-      [digits(phone), email(mail), text(churchName, 160)]
+      [digits(phone), email(mail), text(churchName, 160), text(area, 120), exceptId || null]
     );
     return row || null;
   }
@@ -713,19 +820,25 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!churchName) throw failure(400, "Church name is required.");
       const ownerEmail = await resolveOwner(req, body.ownerEmail, actor(req));
       const stage = oneOf(body.stage, OPEN_STAGES, "NEW");
+      const clientRef = text(body.clientRef, 80) || null;
+      if (clientRef) {
+        const params = [clientRef];
+        const already = await db.oneOrNone(`select l.id from sales_leads l where l.client_ref = $1 and ${scope(req, params)}`, params);
+        if (already) return res.status(200).json({ lead: present(await loadLead(req, already.id)), repeated: true });
+      }
       // The same church twice is the usual slip. Same phone, same email or the same name stops it unless forced.
       if (body.force !== true) {
-        const twin = await findDuplicate({ churchName, phone: body.phone, email: body.email });
-        if (twin) return res.status(409).json({ error: `${twin.churchName} is already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}.`, duplicateOf: twin });
+        const twin = await findDuplicate({ churchName, phone: body.phone, email: body.email, area: body.area });
+        if (twin) return res.status(409).json({ error: `${twin.churchName} is already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}.`, duplicateOf: { id: twin.id, churchName: twin.churchName, stage: twin.stage, ownerName: twin.ownerName } });
       }
       const lead = await db.tx(async (t) => {
         const row = await t.one(
           `insert into sales_leads (
              church_name, contact_name, contact_role, phone, email, area, size_band,
-             source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by
+             source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, client_ref
            ) values (
              $1, nullif($2,''), nullif($3,''), nullif($4,''), nullif($5,''), nullif($6,''), $7,
-             $8, nullif($9,''), $10, $11, nullif($12,''), $13, $14, $15
+             $8, nullif($9,''), $10, $11, nullif($12,''), $13, $14, $15, $16
            ) returning id`,
           [
             churchName,
@@ -743,6 +856,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             parseWhen(body.nextStepAt),
             ownerEmail,
             actor(req),
+            clientRef,
           ]
         );
         if (text(body.note, 2000)) {
@@ -769,7 +883,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         params
       );
       if (!file) throw failure(404, "Attachment not found.");
-      res.setHeader("Content-Type", file.mime);
+      res.setHeader("Content-Type", FILE_KINDS[file.kind]?.test(file.mime) ? file.mime : file.kind === "PHOTO" ? "image/jpeg" : "application/octet-stream");
+      res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Cache-Control", "private, max-age=3600");
       res.setHeader("Content-Disposition", `inline; filename="${String(file.filename || file.kind.toLowerCase()).replace(/[^\w.-]+/g, "_")}"`);
       res.end(file.bytes);
@@ -792,9 +907,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const r = rows[i] || {}; const churchName = text(r.churchName || r.church || r.name, 160);
         if (!churchName) { skipped.push({ row: i + 1, churchName: "", reason: "No church name" }); continue; }
         const key = [churchName.toLowerCase(), digits(r.phone), email(r.email)].join("|");
-        const inBatch = [churchName.toLowerCase(), digits(r.phone) ? "p:" + digits(r.phone) : "", email(r.email) ? "e:" + email(r.email) : ""].filter(Boolean);
+        const inBatch = [churchName.toLowerCase() + "@" + text(r.area || r.town || r.city, 120).toLowerCase(), digits(r.phone) ? "p:" + digits(r.phone) : "", email(r.email) ? "e:" + email(r.email) : ""].filter(Boolean);
         if (inBatch.some((k) => seen.has(k))) { skipped.push({ row: i + 1, churchName, reason: "Twice in this file" }); continue; }
-        const twin = await findDuplicate({ churchName, phone: r.phone, email: r.email });
+        const twin = await findDuplicate({ churchName, phone: r.phone, email: r.email, area: r.area || r.town || r.city });
         if (twin) { skipped.push({ row: i + 1, churchName, reason: `Already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}` }); inBatch.forEach((k) => seen.add(k)); continue; }
         await db.tx(async (t) => {
           const lead = await t.one(
@@ -841,7 +956,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         `select * from (
            select coalesce(r.full_name, c.rep_email) as rep, coalesce(ch.name, l.church_name, 'Church') as church, c.plan_code as plan, c.kind, c.amount_cents as cents, c.earned_at as "earnedAt", c.status, c.paid_at as "paidAt"
            from sales_commissions c left join sales_reps r on lower(r.email) = lower(c.rep_email) left join churches ch on ch.id = c.church_id left join sales_leads l on l.id = c.lead_id
-           where (c.earned_at at time zone '${SALES_TIMEZONE}')::date between $1::date and $2::date${repSql}
+           where c.status in ('EARNED', 'PAID') and (c.earned_at at time zone '${SALES_TIMEZONE}')::date between $1::date and $2::date${repSql}
            union all
            select coalesce(r.full_name, h.rep_email), coalesce(ch.name, l.church_name, 'Church'), h.quantity || ' × ' || h.item_label, 'CHURCH_KIT', h.commission_cents, h.paid_at, h.commission_status, h.commission_paid_at
            from sales_hardware_sales h join sales_leads l on l.id = h.lead_id left join sales_reps r on lower(r.email) = lower(h.rep_email) left join churches ch on ch.id = l.church_id
@@ -906,6 +1021,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       };
       if (!next.churchName) throw failure(400, "Church name is required.");
       if (next.stage === "LOST" && !next.lostReason) throw failure(400, "Say why this lead was lost.");
+      const contactChanged = ["churchName", "phone", "email", "area"].some((k) => has(k) && String(next[k] || "").toLowerCase() !== String(lead[k] || "").toLowerCase());
+      if (contactChanged && isRep(req)) {
+        const twin = await findDuplicate({ churchName: next.churchName, phone: has("phone") ? next.phone : "", email: has("email") ? next.email : "", area: next.area || "", exceptId: lead.id });
+        if (twin && twin.ownerEmail && twin.ownerEmail !== actor(req)) throw failure(409, `${twin.churchName} is already in the pipeline with ${twin.ownerName}. Ask the owner to hand it to you.`);
+      }
 
       const stageChanged = next.stage !== lead.stage;
       await db.tx(async (t) => {
@@ -958,6 +1078,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const note = text(body.note, 2000);
       if (kind === "NOTE" && !note) throw failure(400, "Write the note first.");
       const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+      const clientRef = text(body.clientRef, 80) || null;
+      if (clientRef && (await db.oneOrNone(`select 1 from sales_activities where client_ref = $1 and lead_id = $2`, [clientRef, lead.id]))) {
+        return res.status(200).json({ lead: present(await loadLead(req, lead.id)), repeated: true });
+      }
 
       const files = (Array.isArray(body.files) ? body.files.slice(0, 3) : []).map(decodeActivityFile).filter(Boolean);
       const loc = body.location && typeof body.location === "object" ? body.location : null;
@@ -967,8 +1091,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
       await db.tx(async (t) => {
         const activity = await t.one(
-          `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,'')) returning id`,
-          [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : ""]
+          `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place, client_ref) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,''),$9) returning id`,
+          [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : "", clientRef]
         );
         for (const file of files) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
@@ -1101,9 +1225,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const goal = await db.one(
         repFilter
           ? `select coalesce((select monthly_target from sales_reps where lower(email) = $1), 0)::int as target,
-                    (select count(*)::int from sales_leads l where lower(l.owner_email) = $1 and l.stage = 'WON' and (l.won_at at time zone '${SALES_TIMEZONE}')::date >= $2::date) as won`
+                    (select count(*)::int from sales_commissions c where lower(c.rep_email) = $1 and c.status in ('EARNED', 'PAID') and (c.earned_at at time zone '${SALES_TIMEZONE}')::date >= $2::date) as won`
           : `select coalesce((select sum(r.monthly_target) from sales_reps r where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')), 0)::int as target,
-                    (select count(*)::int from sales_leads l where l.stage = 'WON' and (l.won_at at time zone '${SALES_TIMEZONE}')::date >= $1::date) as won`,
+                    (select count(*)::int from sales_commissions c where c.status in ('EARNED', 'PAID', 'NONE') and (c.earned_at at time zone '${SALES_TIMEZONE}')::date >= $1::date) as won`,
         repFilter ? [repFilter, monthStart] : [monthStart]
       );
       const likely = Math.round(forecastChurches(stages) * 10) / 10;
@@ -1155,6 +1279,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
                   where upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), '')) = 'CHURPAY_GROWTH_SUBSCRIPTION'
                     and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED')
                     and t.church_id not in (select id from churches where coalesce(is_demo, false) = true)
+                    -- the same card payment also has a PAID card invoice (counted below): count it once
+                    and not exists (select 1 from church_subscription_invoices i where i.church_id = t.church_id and i.status = 'PAID'
+                                     and i.paid_method = 'CARD' and i.paid_at between t.created_at - interval '2 days' and t.created_at + interval '2 days')
                   group by 1
                 ),
                 invoices as (
@@ -1421,14 +1548,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
                 (select count(*)::int from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
                    where lower(l.owner_email) = lower(r.email)
                      and date_trunc('month', o.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as signups,
-                (select count(*)::int from sales_commissions c where lower(c.rep_email) = lower(r.email)
+                (select count(*)::int from sales_commissions c where lower(c.rep_email) = lower(r.email) and c.status in ('EARNED', 'PAID')
                    and date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as paying
          from sales_reps r
          where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`,
         [month]
       );
       const board = rows
-        .map((r) => ({ ...r, payingTarget: Number(r.payingTarget || 10) }))
+        .map((r) => ({ ...r, payingTarget: Number(r.payingTarget ?? 10) }))
         .sort((a, b) => b.paying - a.paying || b.signups - a.signups || b.demos - a.demos);
       const mine = board.find((r) => r.email === me.email) || null;
       // reps see the whole team's paying churches and signups (the leaderboard), not each other's activity counts
@@ -1499,8 +1626,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         `select ${LEAD_COLUMNS}, (${scope(req, params)}) as "canOpen" ${LEAD_FROM} where l.account_id = $1 order by l.stage = 'LOST', l.church_name`,
         params
       );
-      const health = await churchHealth(db, "l.account_id = $1", [account.id]);
-      res.json({ account, leads: leads.map(present), health });
+      // a rep sees which churches are under it and whose they are, never another rep's contacts, notes or giving
+      const shown = leads.map((l) => (l.canOpen ? present(l) : { id: l.id, churchName: l.churchName, area: l.area, stage: l.stage, ownerName: l.ownerName, canOpen: false, status: leadStatus(l) }));
+      const health = isRep(req)
+        ? await churchHealth(db, "l.account_id = $1 and lower(l.owner_email) = $2", [account.id, actor(req)])
+        : await churchHealth(db, "l.account_id = $1", [account.id]);
+      res.json({ account, leads: shown, health });
     })
   );
 
@@ -1511,6 +1642,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       const current = await db.oneOrNone(`select ${ACCOUNT_COLUMNS} from sales_accounts a where a.id = $1`, [uuid(req.params.accountId)]);
       if (!current) throw failure(404, "Account not found.");
+      if (isRep(req) && current.ownerEmail !== actor(req)) throw failure(403, "Only the person who added this denomination, or the owner, can change it.");
       const input = accountInput(req.body || {}, current);
       if (!input.name) throw failure(400, "Enter the denomination or network's name.");
       await db.none(
@@ -1797,13 +1929,22 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     if (!rep) throw failure(404, "Sales team member not found.");
     const rows = await db.any(
       `select c.id, c.church_id as "churchId", coalesce(ch.name, l.church_name, 'Church') as "churchName", c.plan_code as "planCode", c.kind,
-              c.amount_cents as "amountCents", c.earned_at as "earnedAt", c.status, c.paid_at as "paidAt"
+              c.amount_cents as "amountCents", c.earned_at as "earnedAt", c.status, c.paid_at as "paidAt", false as reversal
        from sales_commissions c
        left join churches ch on ch.id = c.church_id
        left join sales_leads l on l.id = c.lead_id
-       where lower(c.rep_email) = $1
+       where lower(c.rep_email) = $1 and c.status in ('EARNED', 'PAID')
          and date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}')::date = $2::date
-       order by c.earned_at asc`,
+       union all
+       -- paid out earlier, then the church was refunded: taken back in the month it happened
+       select c.id, c.church_id, coalesce(ch.name, l.church_name, 'Church') || ' · refunded', c.plan_code, c.kind,
+              -c.amount_cents, c.reversed_at, 'REVERSED', null, true
+       from sales_commissions c
+       left join churches ch on ch.id = c.church_id
+       left join sales_leads l on l.id = c.lead_id
+       where lower(c.rep_email) = $1 and c.status = 'PAID' and c.reversed_at is not null
+         and date_trunc('month', c.reversed_at at time zone '${SALES_TIMEZONE}')::date = $2::date
+       order by 7 asc`,
       [repEmail, month]
     );
     // church kit the church paid for in this month; commission is fixed when the sale is marked paid
@@ -1823,14 +1964,20 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
        from sales_commission_statements where lower(rep_email) = $1 and month = $2::date`,
       [repEmail, month]
     );
-    const commissionCents = rows.reduce((sum, r) => sum + Number(r.amountCents || 0), 0);
+    // a paid month is frozen: the totals are the ones that were paid, whatever arrives later
+    const liveChurches = rows.filter((r) => !r.reversal).length - rows.filter((r) => r.reversal).length;
+    const churches = paid ? Number(paid.churches || 0) : liveChurches;
+    const commissionCents = paid ? Number(paid.commissionCents || 0) : rows.reduce((sum, r) => sum + Number(r.amountCents || 0), 0);
     const hardwareCents = hardware.reduce((sum, r) => sum + Number(r.amountCents || 0), 0);
-    const reached = rows.length >= Number(rep.bonusTarget || 0) && Number(rep.bonusTarget || 0) > 0;
+    const reached = liveChurches >= Number(rep.bonusTarget || 0) && Number(rep.bonusTarget || 0) > 0;
     const bonusCents = paid ? Number(paid.bonusCents || 0) : reached ? Number(rep.bonusCents || 0) : 0;
     const history = await db.any(
       `with lines as (
          select date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}') as m, 1 as church, c.amount_cents as cents, c.status = 'PAID' as paid
-         from sales_commissions c where lower(c.rep_email) = $1
+         from sales_commissions c where lower(c.rep_email) = $1 and c.status in ('EARNED', 'PAID')
+         union all
+         select date_trunc('month', c.reversed_at at time zone '${SALES_TIMEZONE}'), -1, -c.amount_cents, true
+         from sales_commissions c where lower(c.rep_email) = $1 and c.status = 'PAID' and c.reversed_at is not null
          union all
          select date_trunc('month', h.paid_at at time zone '${SALES_TIMEZONE}'), 0, h.commission_cents, h.commission_status = 'PAID'
          from sales_hardware_sales h where lower(h.rep_email) = $1 and h.status = 'PAID'
@@ -1843,12 +1990,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       rep,
       month: month.slice(0, 7),
       rows,
-      churches: rows.length,
+      churches,
       commissionCents,
       hardware,
       hardwareCents: paid ? Number(paid.hardwareCents || 0) : hardwareCents,
       hardwareRate: Number(rep.hardwareBp ?? 1000) / 100,
-      bonus: { target: Number(rep.bonusTarget || 0), cents: bonusCents, reached: paid ? bonusCents > 0 : reached, toGo: Math.max(0, Number(rep.bonusTarget || 0) - rows.length) },
+      bonus: { target: Number(rep.bonusTarget || 0), cents: bonusCents, reached: paid ? bonusCents > 0 : reached, toGo: Math.max(0, Number(rep.bonusTarget || 0) - liveChurches) },
       totalCents: commissionCents + bonusCents + (paid ? Number(paid.hardwareCents || 0) : hardwareCents),
       paid: paid || null,
       history,
@@ -1875,6 +2022,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const repEmail = email(req.body?.repEmail);
       const month = statementMonth(req.body?.month);
       if (month >= statementMonth(null)) throw failure(400, "A month is paid after it has ended, so late payments are not missed.");
+      await syncLeads({ force: true }); // a payment that cleared a moment ago belongs on this statement
       const statement = await commissionStatement(repEmail, month);
       if (statement.paid) throw failure(409, "That month is already marked paid.");
       if (!statement.rows.length && !statement.hardware.length) throw failure(400, "Nothing was earned in that month.");
@@ -1884,7 +2032,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
            values ($1, $2::date, $3, $4, $5, $6, nullif($7,''), $8)`,
           [repEmail, month, statement.churches, statement.commissionCents, statement.bonus.cents, statement.hardwareCents, text(req.body?.note, 300), actor(req)]
         );
-        await t.none(`update sales_commissions set status = 'PAID', paid_at = now(), paid_by = $2 where id = any($1::uuid[])`, [statement.rows.map((r) => r.id), actor(req)]);
+        await t.none(`update sales_commissions set status = 'PAID', paid_at = now(), paid_by = $2 where id = any($1::uuid[]) and status = 'EARNED'`, [statement.rows.filter((r) => !r.reversal).map((r) => r.id), actor(req)]);
         await t.none(`update sales_hardware_sales set commission_status = 'PAID', commission_paid_at = now(), commission_paid_by = $2 where id = any($1::uuid[])`, [statement.hardware.map((r) => r.id), actor(req)]);
       });
       res.json(await commissionStatement(repEmail, month));

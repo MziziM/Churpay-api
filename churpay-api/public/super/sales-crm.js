@@ -95,21 +95,26 @@
   function outboxTx(mode, fn){ return outboxOpen().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction(OUTBOX_STORE,mode), out=fn(tx.objectStore(OUTBOX_STORE)); tx.oncomplete=function(){ res(out&&out.result); db.close(); }; tx.onerror=function(){ rej(tx.error); db.close(); }; }); }); }
   function outboxAll(){ return outboxTx('readonly',function(st){ return st.getAll(); }).catch(function(){ return []; }); }
   function outboxAdd(item){ return outboxTx('readwrite',function(st){ return st.add(item); }).then(function(v){ outboxChanged(); return v; }); }
+  function outboxPut(item){ return outboxTx('readwrite',function(st){ return st.put(item); }).then(outboxChanged); }
   function outboxRemove(id){ return outboxTx('readwrite',function(st){ return st.delete(id); }).then(outboxChanged); }
-  function outboxChanged(){ outboxAll().then(function(items){ outboxListeners.forEach(function(fn){ try{ fn(items); }catch(_e){} }); }); }
+  var outboxWho='';
+  function mine(item){ return !item.who||!outboxWho||item.who===outboxWho; }
+  function newRef(){ try{ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID(); }catch(_e){} return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
+  function outboxChanged(){ outboxAll().then(function(all){ var items=all.filter(mine); outboxListeners.forEach(function(fn){ try{ fn(items); }catch(_e){} }); }); }
   function isOfflineError(err){ return !err.status && (err instanceof TypeError || /Failed to fetch|NetworkError|Load failed|network/i.test(String(err&&err.message))); }
   /* send, or keep for later when there is no signal. Resolves {queued:true} when it was kept. */
   function sendOrQueue(item){
+    item.who=outboxWho; if(item.body&&!item.body.clientRef) item.body.clientRef=newRef();
     if(navigator.onLine===false) return outboxAdd(item).then(function(){ return {queued:true}; });
     return request(item.path,{method:'POST',body:item.body}).catch(function(err){ if(!isOfflineError(err)) throw err; return outboxAdd(item).then(function(){ return {queued:true}; }); });
   }
   var flushing=false;
   function flushOutbox(){
     if(flushing||navigator.onLine===false) return Promise.resolve(0); flushing=true; var sent=0;
-    return outboxAll().then(function(items){
+    return outboxAll().then(function(all){ var items=all.filter(function(i){ return mine(i)&&!i.failed; });
       return items.reduce(function(chain,item){ return chain.then(function(stop){ if(stop) return true;
         return request(item.path,{method:'POST',body:item.body}).then(function(){ sent++; return outboxRemove(item.id).then(function(){ return false; }); })
-          .catch(function(err){ if(isOfflineError(err)||err.status===401||err.status>=500) return true; /* refused for good (a duplicate, a deleted lead): tell them and let it go */ toast((item.label||'An entry')+' was not saved: '+(err.message||'refused')); return outboxRemove(item.id).then(function(){ return false; }); }); }); }, Promise.resolve(false));
+          .catch(function(err){ if(isOfflineError(err)||err.status===401||err.status>=500) return true; /* refused for good (a duplicate, a deleted lead): tell them and let it go */ item.failed=err.message||'Refused'; toast((item.label||'An entry')+' was not saved: '+item.failed+'. It is kept under "need attention".'); return outboxPut(item).then(function(){ return false; }); }); }); }, Promise.resolve(false));
     }).then(function(){ flushing=false; if(sent) toast(sent+' saved entr'+(sent===1?'y':'ies')+' sent'); return sent; },function(){ flushing=false; return sent; });
   }
   window.addEventListener('online',function(){ flushOutbox(); });
@@ -131,7 +136,7 @@
     if(dayKey(d)===dayKey(today)) day='Today'; else if(dayKey(d)===dayKey(tomorrow)) day='Tomorrow'; else if(dayKey(d)===dayKey(yesterday)) day='Yesterday';
     else if(Math.abs(d-today)<6*864e5) day=d.toLocaleDateString('en-ZA',{timeZone:ZONE,weekday:'short'});
     else day=d.toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short'});
-    return time==='00:00' ? day : day+' '+time;
+    return day+' '+time;
   }
   function nextStepText(lead){ var w=whenLabel(lead.nextStepAt); return [lead.nextStep||'',w].filter(Boolean).join(' · ')||'-'; }
   // <input type="datetime-local"> speaks local wall-clock; the portal is used in South Africa, so treat it as SAST.
@@ -265,7 +270,7 @@
   function statusNode(status){
     status=status||{}; var em=make('em','stw '+(status.tone||'wait')); em.appendChild(icon(TONE_ICON[status.tone]||'clock')); em.appendChild(document.createTextNode(status.label||'-')); return em;
   }
-  function waLink(phone){ var digits=String(phone||'').replace(/\D/g,''); if(digits.length<9) return ''; if(digits.charAt(0)==='0') digits='27'+digits.slice(1); return 'https://wa.me/'+digits; }
+  function waLink(phone){ var digits=String(phone||'').replace(/\D/g,''); if(digits.length<9) return ''; if(digits.charAt(0)==='0') digits='27'+digits.slice(1); else if(digits.length===9) digits='27'+digits; return 'https://wa.me/'+digits; }
 
   /* ---- full-panel form, same shell and classes as the portal's own formModal ---- */
   var panelStack=[], formSeq=0;
@@ -507,8 +512,19 @@
     var teamBtn=make('button','btn ghost'); teamBtn.type='button'; teamBtn.setAttribute('data-crm','team'); teamBtn.appendChild(icon('users')); teamBtn.appendChild(document.createTextNode(' Sales team')); teamBtn.hidden=true;
     var assignBtn=make('button','btn ghost'); assignBtn.type='button'; assignBtn.setAttribute('data-crm','assign'); assignBtn.appendChild(icon('user-check')); assignBtn.appendChild(document.createTextNode(' Assign leads')); assignBtn.hidden=true;
     var waitingBtn=make('button','btn ghost sales-crm-waiting'); waitingBtn.type='button'; waitingBtn.hidden=true;
-    outboxListeners.push(function(items){ waitingBtn.hidden=!items.length; clear(waitingBtn); waitingBtn.appendChild(icon('cloud-upload')); waitingBtn.appendChild(document.createTextNode(' '+items.length+' waiting to send')); });
-    waitingBtn.addEventListener('click',function(){ if(navigator.onLine===false){ toast('Still no signal. They are safe on this phone.'); return; } flushOutbox().then(function(n){ if(n) load(); }); });
+    var outboxItems=[];
+    outboxListeners.push(function(items){ outboxItems=items; var bad=items.filter(function(i){ return i.failed; }).length, wait=items.length-bad; waitingBtn.hidden=!items.length; clear(waitingBtn); waitingBtn.appendChild(icon(bad?'alert-triangle':'cloud-upload')); waitingBtn.appendChild(document.createTextNode(' '+(bad?bad+' need'+(bad===1?'s':'')+' attention'+(wait?' · '+wait+' waiting':''):wait+' waiting to send'))); });
+    waitingBtn.addEventListener('click',function(){
+      var bad=outboxItems.filter(function(i){ return i.failed; });
+      if(!bad.length){ if(navigator.onLine===false){ toast('Still no signal. They are safe on this phone.'); return; } flushOutbox().then(function(n){ if(n) load(); }); return; }
+      var p=openPanel('Not saved','Churpay refused '+(bad.length===1?'this entry':'these entries')+'. Read why, then try again or let it go.','Outbox'); var rows=make('div','rows');
+      bad.forEach(function(item){ var row=make('div','sales-crm-outbox-row'); row.appendChild(make('strong','',item.label||'An entry')); row.appendChild(make('div','sales-crm-fine',item.failed+(item.body&&item.body.note?' · “'+String(item.body.note).slice(0,140)+'”':'')));
+        var acts=make('div','sales-crm-quick'); var again=make('button','btn','Try again'); again.type='button'; var drop=make('button','btn','Let it go'); drop.type='button';
+        again.addEventListener('click',function(){ delete item.failed; if(item.path==='/leads'&&item.body) item.body.force=true; outboxPut(item).then(function(){ p.close(); return flushOutbox(); }).then(function(n){ if(n) load(); }); });
+        drop.addEventListener('click',function(){ outboxRemove(item.id).then(function(){ row.remove(); if(!rows.children.length) p.close(); }); });
+        acts.appendChild(again); acts.appendChild(drop); row.appendChild(acts); rows.appendChild(row); });
+      p.shell.appendChild(rows); if(p.focus) p.focus();
+    });
     var ratingsBtn=make('button','btn ghost'); ratingsBtn.type='button'; ratingsBtn.setAttribute('data-crm','ratings'); ratingsBtn.appendChild(icon('star')); ratingsBtn.appendChild(document.createTextNode(' Ask churches for ratings')); ratingsBtn.hidden=true;
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
@@ -720,7 +736,7 @@
         var tb=make('tbody'); parsed.leads.slice(0,12).forEach(function(l){ var tr=make('tr'); [l.churchName,l.contactName,l.phone,l.email,l.area,l.source].forEach(function(v){ tr.appendChild(make('td','',v||'-')); }); tb.appendChild(tr); });
         if(parsed.leads.length>12){ var mr=make('tr'); var md=make('td','','… and '+(parsed.leads.length-12)+' more'); md.colSpan=6; md.style.color='var(--muted)'; mr.appendChild(md); tb.appendChild(mr); }
         table.appendChild(tb); wrap.appendChild(table); card.appendChild(wrap);
-        var act=make('div','sales-crm-quick'); var go=make('button','btn primary'); go.type='button'; go.appendChild(icon('file-import')); go.appendChild(document.createTextNode(' Import '+parsed.leads.length+' lead'+(parsed.leads.length===1?'':'s'))); act.appendChild(go); card.appendChild(act); preview.appendChild(card);
+        var act=make('div','sales-crm-quick'); var go=make('button','btn primary'); go.type='button'; go.appendChild(icon('file-import')); var take=Math.min(parsed.leads.length,500); go.appendChild(document.createTextNode(' Import '+take+' lead'+(take===1?'':'s'))); act.appendChild(go); if(parsed.leads.length>500) act.appendChild(make('span','sales-crm-fine','Up to 500 at a time: rows 501 to '+parsed.leads.length+' stay out. Import the rest as a second file.')); card.appendChild(act); preview.appendChild(card);
         go.addEventListener('click',function(){ go.disabled=true; go.textContent='Importing…';
           request('/leads/import',{method:'POST',body:{rows:parsed.leads.slice(0,500),ownerEmail:ownerSel?ownerSel.value:undefined}}).then(function(res){ clear(preview);
             var done=cardEl(res.imported+' lead'+(res.imported===1?'':'s')+' imported', res.skipped.length?res.skipped.length+' row'+(res.skipped.length===1?'':'s')+' skipped':'Every row came in'); var rows=make('div','rows');
@@ -794,7 +810,7 @@
       var p=openPanel('Assign leads','Open leads nobody owns yet — demo bookings and website enquiries land here. Tick the ones to hand over.','Owner only'); p.focus(); p.onClose=function(){ load(); };
       var card=make('div','card sunset-overview'); card.appendChild(make('h3','','Leads with no owner')); var list=make('div','rows'); card.appendChild(list);
       var foot=make('div','beta-tools inline-action-card'); foot.style.marginTop='14px';
-      var field=make('label','field'); field.appendChild(make('span','','Give them to')); var sel=make('select'); state.reps.filter(function(r){ return r.active; }).sort(function(a,b){ return (b.canSignIn?1:0)-(a.canSignIn?1:0); }).forEach(function(r){ var o=make('option','',r.fullName); o.value=r.email; sel.appendChild(o); }); // reps first: handing over is the usual reason to be here field.appendChild(sel);
+      var field=make('label','field'); field.appendChild(make('span','','Give them to')); var sel=make('select'); state.reps.filter(function(r){ return r.active; }).sort(function(a,b){ return (b.canSignIn?1:0)-(a.canSignIn?1:0); }).forEach(function(r){ var o=make('option','',r.fullName); o.value=r.email; sel.appendChild(o); }); field.appendChild(sel); // reps first: handing over is the usual reason to be here
       var go=make('button','btn primary'); go.type='button'; go.appendChild(icon('user-check')); go.appendChild(document.createTextNode(' Assign')); foot.appendChild(field); foot.appendChild(go); card.appendChild(foot); p.shell.appendChild(card);
       request('/leads?view=all&owner=unassigned').then(function(data){
         var open=(data.leads||[]).filter(function(l){ return l.stage!=='WON'&&l.stage!=='LOST'; });
@@ -983,12 +999,12 @@
           {key:'note',label:kind==='NOTE'?'Note':'What was said',type:'textarea',wide:true,required:kind==='NOTE',value:presetNote||'',placeholder:noAnswer?'Optional':'What they use today, objections, who decides'},
           {type:'section',label:'Next step'},
           {key:'nextStep',label:'What happens next',value:noAnswer?'Call again':(lead.nextStep||''),placeholder:'Send onboarding link'},
-          {key:'nextStepAt',label:'When',type:'datetime-local',value:''},
+          {key:'nextStepAt',label:'When',type:'datetime-local',value:noAnswer?'':toLocalInput(lead.nextStepAt)},
           {type:'section',label:'Field notes',help:'A photo of the church or the meeting, a voice note when typing is slow'+(kind==='VISIT'||kind==='DEMO'?', and where you were':'')+'.'},
           {key:'photo',label:'Photo',type:'custom',build:photoField},
           {key:'voice',label:'Voice note',type:'custom',build:voiceField}
         ].concat(kind==='VISIT'||kind==='DEMO'?[{key:'location',label:'Location',type:'custom',build:locationField,wide:true}]:[])}).then(function(values){ if(!values) return;
-          var body={kind:kind,note:values.note}; if(outcome) body.outcome=outcome; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; body.nextStepAt=fromLocalInput(values.nextStepAt); }
+          var body={kind:kind,note:values.note}; if(outcome) body.outcome=outcome; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; if(values.nextStepAt||!noAnswer) body.nextStepAt=fromLocalInput(values.nextStepAt); }
           if(values.location) body.location=values.location;
           var jobs=[];
           if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));
@@ -1106,10 +1122,10 @@
     if(window.SalesCrm){ window.SalesCrm.openLead=openLead; window.SalesCrm.reload=load; }
     renderTabs();
     var ready=request('/me').then(function(data){
-      state.role=data.role; state.me=data.me||{};
+      state.role=data.role; state.me=data.me||{}; outboxWho=String(state.me.email||'').toLowerCase();
       if(state.role==='OWNER'){ teamBtn.hidden=false; ownerField.hidden=false; ratingsBtn.hidden=false; }
       else { headText.querySelector('h3').textContent='Your leads'; sub.textContent='Every church you are speaking to. Demo bookings the owner hands you land here too.'; }
-      if(opts.onReady) opts.onReady(state);
+      if(opts.onReady && opts.onReady(state)===false) return;
       outboxChanged(); flushOutbox().then(function(n){ if(n) load(); });
       return loadReps().then(load);
     }).catch(function(err){ meta.textContent=err.status===401||err.status===403?'Sign in again to see the pipeline.':"Couldn't load the pipeline."; if((err.status===401||err.status===403)&&opts.onSignedOut) opts.onSignedOut(); });

@@ -142,3 +142,8 @@
 .sales-crm-keep-row{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-size:13px}
 .sales-crm-keep-row img{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--page)}
 .sales-crm-keep-row input{width:18px;height:18px;margin:0;flex:none}
+/* 2026-10-02: plain help lines (import limit, refused entries) and the outbox's "need attention" list */
+.sales-crm-fine{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:6px}
+.sales-crm-outbox-row{padding:12px 0;border-bottom:1px solid var(--line)}
+.sales-crm-outbox-row:last-child{border-bottom:0}
+.sales-crm-outbox-row .sales-crm-quick{margin-top:8px}

@@ -10458,8 +10458,13 @@ router.get("/ai/usage", requireSuperRole("OWNER"), async (req, res) => {
   }
 });
 // CHUR AI for the owner, support and sales portals: each asks as itself and sends only what it has loaded.
-router.post("/ai/ask", requireSuperRole("OWNER", "SUPPORT", "SALES"), (req, res) => {
+router.post("/ai/ask", requireSuperRole("OWNER", "SUPPORT", "SALES"), async (req, res) => {
   const role = String(req.superAdmin?.superRole || "OWNER").toLowerCase();
+  // a rep switched off in Sales team stops at once, like every CRM route (their token lives 12 hours)
+  if (role === "sales") {
+    const rep = await loadSalesRepForSignIn(req.superAdmin?.email).catch(() => null);
+    if (!rep?.active) return res.status(403).json({ error: "This sales account is no longer active." });
+  }
   return churAiHandler(role === "owner" ? "super" : role, superSafetyIdentifier)(req, res);
 });
 

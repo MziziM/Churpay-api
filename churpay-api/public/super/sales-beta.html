@@ -186,7 +186,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     onSignedOut:redirectToLogin,
     onReady:function(state){
       // The owner has the whole portal; this page is the rep's.
-      if(state.role!=='SALES'){ window.location.replace('/super/beta.html'); return; }
+      // nothing of the owner's is fetched or cached here: the next rep on this phone must never see it offline
+      if(state.role!=='SALES'){ try{ if(navigator.serviceWorker&&navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:'CLEAR'}); }catch(_e){} window.location.replace('/super/beta.html'); return false; }
       var me=state.me||{};
       setText('betaUserName', me.fullName); setText('betaAvatar', initials(me.fullName)); setText('betaWho', me.fullName);
       setText('slName', me.fullName); setText('slEmail', me.email); setText('slPhone', me.phone);
