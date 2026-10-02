@@ -2144,4 +2144,7 @@
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') return; var t = e.target; if (!t || !t.matches || !t.matches('.rows>div.act, [data-home-customise], [data-reveal-page], [data-dir-page]')) return; e.preventDefault(); t.click(); });
   window.addEventListener('error', function (ev) { if (ev && ev.error && /beta-sunset/.test(String(ev.filename || ''))) sunsetFault('script', ev.error); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  // the pinned top bar gets its hairline only once the page has scrolled under it
+  (function () { var raf = 0; function mark() { raf = 0; var bar = document.querySelector('.nv-top'); if (bar) bar.classList.toggle('is-stuck', (window.scrollY || document.documentElement.scrollTop || 0) > 4); }
+    window.addEventListener('scroll', function () { if (!raf) raf = window.requestAnimationFrame(mark); }, { passive: true }); })();
 })();

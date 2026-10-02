@@ -1298,3 +1298,11 @@ body.beta-form-modal-open{overflow:hidden}
 .nv-msg-bar i{color:var(--art-dark)}
 .nv-msg-bar.is-paused{background:color-mix(in srgb,var(--bad) 12%,var(--card))}
 .nv-msg-bar.is-paused i{color:var(--bad)}
+
+/* 2026-10-02 founder: the bar with the logo and tabs stays put while the page scrolls (every portal on this shell).
+   It paints the page colour behind itself so rows slide under it; a hairline appears only once something is under it.
+   Below modals (80) and toasts (90); above in-page menus (40). Same spacing at rest as before (18px top, 22px below). */
+.nv-top{position:sticky;top:0;z-index:70;background:var(--page);margin-top:-18px;padding-top:18px;padding-bottom:12px;margin-bottom:10px;transition:box-shadow .15s ease}
+.nv-top.is-stuck{box-shadow:0 1px 0 var(--line),0 10px 18px -16px rgba(20,27,34,.35)}
+@media (max-width:760px){.nv-top{padding-top:12px;margin-top:-12px}}
+@media print{.nv-top{position:static;box-shadow:none}}
