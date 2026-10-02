@@ -37,3 +37,8 @@ test("money waiting for a second pair of eyes is rejected, never declined", () =
   assert.doesNotMatch(sunsetJs, /\['Decline', 'cash(-count)?-reject'/);
   assert.doesNotMatch(app, /\{label:'Decline', action:'cash-count-reject'/);
 });
+
+test("hiding a page's repeated heading never hides a heading that carries buttons (the CRM's Add lead lives in one)", () => {
+  assert.doesNotMatch(sunset, /\.card > \.page-head\{display:none/);
+  assert.match(sunset, /\.page-head:not\(:has\(button, a\.btn, \.page-head-actions\)\)\{display:none!important\}/);
+});
