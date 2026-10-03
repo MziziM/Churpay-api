@@ -1164,64 +1164,101 @@ async function ensureUniqueJobSlug(desiredSlug, excludeId = null) {
   }
 }
 
-async function sendOnboardingStatusEmailApproved({
+// "3 Oct 2026, 19:58" in church time, not an ISO stamp
+function sastDateTime(value, withTime = true) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", year: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) }).replace(/,(?=\s\d{2}:)/, ",");
+}
+
+// The church's own links: the app download with the church already chosen (the same link Admin › Church shows) and its
+// giving page.
+const churchAppLink = (joinCode) => (joinCode ? `https://churpay.com/app?church=${encodeURIComponent(joinCode)}` : "");
+const churchGivingLink = (joinCode) => (joinCode ? `${normalizeApiBaseUrl()}/g/${encodeURIComponent(joinCode)}` : "");
+
+// Approval email, rewritten 2026-10-03 (founder): no internal IDs or ISO stamps, the real Paystack state, and the
+// members' app link to share. Exported so the owner can resend it (resendOnboardingApprovalEmail).
+export async function sendOnboardingStatusEmailApproved({
   to,
   adminFullName,
   churchName,
-  churchId,
   joinCode,
-  churchSizeCategoryLabel,
   subscriptionPlanCode,
-  paymentsActivationRequested,
-  paymentSetupLabel,
-  requestId,
   approvedAt,
   temporaryPassword,
   trialLabel,
   trialEndsAt,
+  paystackConnected = null,
+  requestId,
 }) {
   const email = normalizeEmail(to);
   if (!email) return { ok: false, skipped: true };
 
   const portalUrl = adminPortalUrl();
-  const trackUrl = `${normalizeWebBaseUrl()}/onboarding?requestId=${encodeURIComponent(String(requestId || ""))}`;
-  const notes = temporaryPassword
-    ? [`Temporary password: ${temporaryPassword}`, "If this is a production account, change it immediately after sign-in."]
-    : [
-        "Use the password you chose during onboarding to sign in.",
-        "Your church can now complete setup, upload/update church details, create funds, and invite the team from the admin portal.",
-      ];
-  if (String(paymentSetupLabel || "").toLowerCase().includes("direct settlement")) {
-    notes.push("Direct settlement details were captured for review. Paystack settlement is active only after the subaccount is connected and verified.");
-  }
-  if (trialLabel) notes.push(`${trialLabel} is active. No subscription payment is due before the trial ends.`);
+  const appLink = churchAppLink(joinCode);
+  const givingLink = churchGivingLink(joinCode);
+  const notes = [
+    temporaryPassword
+      ? `Sign in with your email and this temporary password, then change it: ${temporaryPassword}`
+      : "Sign in to the admin portal with the email and password you chose when you signed up.",
+    appLink ? `Share your church's app link with your members on WhatsApp, in the notices or on Facebook. It opens the Churpay app download with ${churchName || "your church"} already chosen: ${appLink}` : null,
+    paystackConnected === true
+      ? "Your church is connected to Paystack: online gifts settle to the church's bank account."
+      : paystackConnected === false
+        ? "Online giving switches on once your Paystack connection is finished. We will let you know."
+        : null,
+    trialLabel ? `${trialLabel} is on. Nothing is due before ${trialEndsAt ? sastDateTime(trialEndsAt, false) : "the trial ends"}.` : null,
+  ].filter(Boolean);
   const mail = buildBrandedInfoEmail({
-    subject: "Your Churpay church onboarding was approved",
+    subject: `${churchName || "Your church"} is approved on Churpay`,
     recipientName: adminFullName || "there",
-    headline: "Onboarding Approved",
-    intro: `Good news. Your church onboarding for ${churchName || "your church"} was approved.`,
+    headline: "Your church is approved",
+    intro: `Good news: ${churchName || "your church"} is approved and ready to set up.`,
     statusPill: "APPROVED",
     details: [
       churchName ? ["Church", churchName] : null,
-      churchId ? ["Church ID", churchId] : null,
       joinCode ? ["Join code", joinCode] : null,
-      churchSizeCategoryLabel ? ["Church size", churchSizeCategoryLabel] : null,
-      subscriptionPlanCode ? ["Selected plan", onboardingSubscriptionPlanLabel(subscriptionPlanCode)] : null,
+      subscriptionPlanCode ? ["Plan", onboardingSubscriptionPlanLabel(subscriptionPlanCode)] : null,
       trialLabel ? ["Trial", trialLabel] : null,
-      trialEndsAt ? ["Trial ends", formatTimestamp(trialEndsAt)] : null,
-      ["Payments setup", paymentSetupLabel || (paymentsActivationRequested ? "Requested" : "Not requested")],
-      approvedAt ? ["Approved at", formatTimestamp(approvedAt)] : null,
+      trialEndsAt ? ["Trial ends", sastDateTime(trialEndsAt, false)] : null,
+      paystackConnected === null ? null : ["Online giving", paystackConnected ? "Connected to Paystack" : "Being connected"],
+      approvedAt ? ["Approved", sastDateTime(approvedAt)] : null,
+      appLink ? ["App for members", appLink] : null,
+      givingLink ? ["Giving page", givingLink] : null,
       ["Admin portal", portalUrl],
-      ["Track request", trackUrl],
     ].filter(Boolean),
     notes,
-    actionLabel: "Open Admin Portal",
+    actionLabel: "Open the admin portal",
     actionUrl: portalUrl,
     webBaseUrl: normalizeWebBaseUrl(),
   });
 
   const delivery = await sendEmail({ to: email, ...mail });
-  return { ok: true, delivery, portalUrl, trackUrl };
+  return { ok: true, delivery, portalUrl, appLink, requestId };
+}
+
+/** Send an approved church its approval email again, with what is true now (join code, Paystack, links). */
+export async function resendOnboardingApprovalEmail(requestId) {
+  const row = await db.oneOrNone(
+    `select o.id, o.admin_email, o.admin_full_name, o.subscription_plan_code, o.verified_at, o.verification_status,
+            c.id as church_id, c.name as church_name, c.join_code
+       from church_onboarding_requests o join churches c on c.id = o.approved_church_id
+      where o.id = $1`,
+    [requestId]
+  );
+  if (!row) throw Object.assign(new Error("No approved church for this request."), { statusCode: 404 });
+  const paystack = await getChurchPaystackStatus(row.church_id).catch(() => null);
+  return sendOnboardingStatusEmailApproved({
+    to: row.admin_email,
+    adminFullName: row.admin_full_name,
+    churchName: row.church_name,
+    joinCode: row.join_code,
+    subscriptionPlanCode: row.subscription_plan_code,
+    approvedAt: row.verified_at,
+    paystackConnected: paystack ? Boolean(paystack.connected) : null,
+    requestId: row.id,
+  });
 }
 
 async function sendOnboardingStatusEmailRejected({
@@ -5681,6 +5718,21 @@ router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify",
   }
 });
 
+router.post("/church-onboarding/:requestId/resend-approval", requireSuperOwner, async (req, res) => {
+  try {
+    const requestId = normalize(req.params.requestId);
+    if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
+    const sent = await resendOnboardingApprovalEmail(requestId);
+    await recordSuperAudit(req, { action: "church_onboarding.resend_approval", targetType: "church_onboarding_request", targetId: requestId, metadata: {} }).catch(() => {});
+    return res.json({ ok: Boolean(sent?.ok) });
+  } catch (err) {
+    const code = Number(err?.statusCode || 0);
+    if (code >= 400 && code < 500) return res.status(code).json({ error: err.message });
+    console.error("[super/church-onboarding/resend-approval]", err?.message || err);
+    return res.status(500).json({ error: "Could not send the email." });
+  }
+});
+
 router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (req, res) => {
   try {
     const requestId = normalize(req.params.requestId);
@@ -6431,6 +6483,15 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       }
     }
 
+    // Connect the church to Paystack now, with the verified bank account approval has just copied onto it.
+    // Outside the transaction, because this calls Paystack over the network. It never throws: if it cannot
+    // connect, approval still succeeds and both portals keep saying the church cannot receive gifts yet.
+    const paystackAutoConnect = await autoConnectChurchPaystackAfterApproval({
+      churchId: result?.church?.id || null,
+      churchName: result?.church?.name || null,
+      contactEmail: result?.meta?.adminEmail || null,
+    });
+
     let email = null;
     if (result?.meta?.originalStatus && result.meta.originalStatus !== "approved") {
       try {
@@ -6438,12 +6499,9 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           to: result.meta.adminEmail,
           adminFullName: result.meta.adminFullName,
           churchName: result.church?.name,
-          churchId: result.church?.id,
           joinCode: result.church?.joinCode,
-          churchSizeCategoryLabel: result.meta.churchSizeCategoryLabel,
           subscriptionPlanCode: result.meta.subscriptionPlanCode,
-          paymentsActivationRequested: result.meta.paymentsActivationRequested,
-          paymentSetupLabel: result.meta.paymentSetupLabel,
+          paystackConnected: Boolean(paystackAutoConnect?.connected),
           requestId,
           approvedAt: result.request?.verifiedAt,
           temporaryPassword: result.admin?.temporaryPassword || null,
@@ -6460,14 +6518,6 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       }
     }
 
-    // Connect the church to Paystack now, with the verified bank account approval has just copied onto it.
-    // Outside the transaction, because this calls Paystack over the network. It never throws: if it cannot
-    // connect, approval still succeeds and both portals keep saying the church cannot receive gifts yet.
-    const paystackAutoConnect = await autoConnectChurchPaystackAfterApproval({
-      churchId: result?.church?.id || null,
-      churchName: result?.church?.name || null,
-      contactEmail: result?.meta?.adminEmail || null,
-    });
 
     await recordSuperAudit(req, {
       action: "church_onboarding.approve",
