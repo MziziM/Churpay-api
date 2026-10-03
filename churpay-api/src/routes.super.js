@@ -2651,6 +2651,8 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         c.pastor_full_name as "pastorFullName",
         c.pastor_phone as "pastorPhone",
         c.pastor_email as "pastorEmail",
+        -- people on the church's books (not kiosk devices); the directory's Members column read 0 because this was missing
+        (select count(*)::int from members m where m.church_id = c.id and m.deleted_at is null and upper(coalesce(m.account_type, '')) <> 'DEVICE') as "memberCount",
         c.created_at as "createdAt"
       from churches c
       ${where.length ? `where ${where.join(" and ")}` : ""}
