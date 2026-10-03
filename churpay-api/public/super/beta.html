@@ -30,6 +30,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   .panel{display:none}.panel.active{display:block}
   .section-page{display:none}.section-page.active{display:block}
   .beta-full-panel[hidden]{display:none}
+  #suOnboardingDetail[hidden]{display:none!important}
   .beta-full-panel{position:fixed;inset:0;z-index:9997;background:var(--page);overflow:auto;padding:12px}
   .beta-full-shell{width:100%;min-height:100%;margin:0 auto}
   .beta-full-head{margin-bottom:16px}
@@ -242,7 +243,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="onboarding">
       <div class="row c-1"><div class="card"><i class="ti ti-file-certificate exp" aria-hidden="true"></i><h3>Onboarding requests</h3>
         <div id="suOnboardingBody" class="beta-table-host"></div>
-        <div id="suOnboardingDetail" class="lst" style="margin-top:12px"></div></div></div>
+        <div id="suOnboardingDetail" class="lst" style="margin-top:12px" hidden></div></div></div>
     </div>
     <div class="section-page" data-page="members">
       <div class="row c-1"><div class="card"><i class="ti ti-users exp" aria-hidden="true"></i><h3>Member directory</h3>
@@ -1917,13 +1918,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     titleWrap.appendChild(title); titleWrap.appendChild(make('p','','Documents, bank account and checks. Approve when every check is green.'));
     var actions=make('div','beta-full-actions'); var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button'; actions.appendChild(closeBtn);
     pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
-    var card=make('div','card beta-form-card'); node.style.marginTop='0'; card.appendChild(node);
+    var card=make('div','card beta-form-card'); node.style.marginTop='0'; node.hidden=false; card.appendChild(node);
     shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
     document.body.style.overflow='hidden';
     var release=activateDialog(panel,function(){ close(); });
     function close(){
       if(!onbSheet) return;
-      marker.parentNode.insertBefore(node,marker); marker.remove(); node.style.marginTop='12px';
+      // the review lives only in the sheet: back on the page it stays hidden (founder 2026-10-03: "why still have this below")
+      marker.parentNode.insertBefore(node,marker); marker.remove(); node.style.marginTop='12px'; node.hidden=true;
       if(panel.parentNode) panel.parentNode.removeChild(panel);
       document.body.style.overflow=previousOverflow; if(release){ release(); release=null; }
       onbSheet=null;

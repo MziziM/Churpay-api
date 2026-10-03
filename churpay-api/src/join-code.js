@@ -50,7 +50,9 @@ async function listExistingJoinCodesByPrefix(dbOrTx, prefix) {
     .filter(Boolean);
 }
 
-async function joinCodeExists(dbOrTx, joinCode) {
+// exceptRequestId: the onboarding request being approved holds the code it asked for; that is not someone else's claim
+// (it made approval skip the church's own code: Raise Tabernacle asked for RT-00001 and got RT-00003, 2026-10-03)
+async function joinCodeExists(dbOrTx, joinCode, exceptRequestId = null) {
   const row = await dbOrTx.oneOrNone(
     `
     select 1 as ok
@@ -61,9 +63,10 @@ async function joinCodeExists(dbOrTx, joinCode) {
     from church_onboarding_requests
     where requested_join_code is not null
       and upper(requested_join_code) = upper($1)
+      and ($2::uuid is null or id <> $2::uuid)
     limit 1
     `,
-    [joinCode]
+    [joinCode, exceptRequestId || null]
   );
   return !!row?.ok;
 }
@@ -95,10 +98,10 @@ async function generateSequentialJoinCode(dbOrTx, prefix, { minSequence = 1, pad
   throw new Error("Unable to generate unique join code");
 }
 
-async function ensureUniqueJoinCode({ db: dbOrTx, churchName, desiredJoinCode = null }) {
+async function ensureUniqueJoinCode({ db: dbOrTx, churchName, desiredJoinCode = null, exceptRequestId = null }) {
   const desired = normalizeJoinCode(desiredJoinCode);
   if (desired) {
-    const exists = await joinCodeExists(dbOrTx, desired);
+    const exists = await joinCodeExists(dbOrTx, desired, exceptRequestId);
     if (!exists) return desired;
   }
 

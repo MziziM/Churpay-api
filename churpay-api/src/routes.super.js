@@ -5761,6 +5761,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       "payfast_connect_requested"
     ).catch(() => false);
 
+    const approvalGate = (refusal) => Object.assign(new Error("approval refused"), { approvalRefusal: refusal });
     const result = await db.tx(async (t) => {
       const request = await t.oneOrNone(
         `
@@ -5990,6 +5991,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           db: t,
           churchName,
           desiredJoinCode: overrideJoinCode || request.requested_join_code || null,
+          exceptRequestId: request.id,
         });
         church = hasChurchActive
           ? await t.one(
@@ -6163,7 +6165,9 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             )
             .find((validation) => !validation.ok);
           if (mismatch) {
-            return {
+            // thrown, not returned: the church row above is already written, and a refused approval must leave nothing
+            // behind (a returned refusal committed a church - Raise Tabernacle RT-00002, 2026-10-03)
+            throw approvalGate({
               bankAccountNameMismatch: true,
               bankAccountNameMismatchReason: mismatch.reason,
               bankAccountNameMismatchCode: mismatch.code,
@@ -6171,15 +6175,15 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
                 churchName: mismatch.churchName || churchName,
                 accountName: mismatch.accountName || null,
               },
-            };
+            });
           }
           const unverified = accounts.find((account) => String(account.verification_status || "").toLowerCase() !== "verified");
           if (unverified) {
-            return {
+            throw approvalGate({
               bankAccountVerificationRequired: true,
               bankAccountVerificationStatus: unverified.verification_status || "pending",
               bankAccountVerificationError: unverified.verification_error || null,
-            };
+            });
           }
           bankAccountsCopied = true;
           // On approval, treat onboarding-provided bank accounts as the source of truth.
@@ -6330,7 +6334,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             : "Not requested",
         },
       };
-    });
+    }).catch((err) => { if (err?.approvalRefusal) return err.approvalRefusal; throw err; });
 
     if (result?.notFound) return res.status(404).json({ error: "Onboarding request not found" });
     if (result?.payfastFailed) {
