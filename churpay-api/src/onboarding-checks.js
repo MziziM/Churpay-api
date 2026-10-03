@@ -122,7 +122,9 @@ export function onboardingReadiness(request = {}, bankAccounts = []) {
   const r = request || {};
   const has = (...keys) => keys.some((k) => r[k] !== undefined && r[k] !== null && r[k] !== "" && r[k] !== false);
   const primary = (bankAccounts || []).find((b) => b && (b.isPrimary || b.is_primary)) || (bankAccounts || [])[0] || null;
-  const bankStatus = String(primary?.verificationStatus || primary?.verification_status || "").toLowerCase();
+  // a Paystack error left from before checks were switched off says nothing about the account: treat it as not checked
+  const staleError = /insufficient balance|Paystack South Africa bank verification needs/i.test(String(primary?.verificationError || primary?.verification_error || ""));
+  const bankStatus = staleError ? "" : String(primary?.verificationStatus || primary?.verification_status || "").toLowerCase();
   const authorityByResolution = String(r.representativeAuthorityType || r.representative_authority_type || "") === "authorized_by_resolution";
   const checks = [
     { key: "email", label: "Admin email confirmed", ok: Boolean(r.adminEmailVerified ?? r.admin_email_verified), fix: "The admin has not typed the emailed code yet. Resend verification." },
