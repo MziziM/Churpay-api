@@ -902,9 +902,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       title.id='betaFormTitleSuper';
       panel.setAttribute('aria-labelledby','betaFormTitleSuper');
       titleWrap.appendChild(title);
-      titleWrap.appendChild(make('p','',opts.detail||'Complete this action without leaving this portal.'));
+      if(opts.detail) titleWrap.appendChild(make('p','',opts.detail));
       var actions=make('div','beta-full-actions');
-      actions.appendChild(make('span','page-pill',opts.mode||'Live posting'));
+      if(opts.mode) actions.appendChild(make('span','page-pill',opts.mode));
       var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button';
       actions.appendChild(closeBtn);
       pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
@@ -1943,8 +1943,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   async function editOnboardingDetail(id){
     var request=await loadSuperOnboardingDetail(id);
     var payload=await formModal({
-      title:'Edit onboarding details',
-      detail:'Update the same onboarding profile fields classic uses before approval.',
+      title:'Edit details',
+      detail:'Correct what the church typed at sign-up before you approve.',
       submitText:'Save details',
       fields:[
         {type:'section',label:'Church'},

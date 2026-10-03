@@ -1377,3 +1377,11 @@ body.beta-form-modal-open{overflow:hidden}
 .onb-check.is-open i{color:var(--art-dark)}
 .onb-check b{font-weight:500;font-size:13px;color:var(--ink)}
 .onb-check small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+/* 2026-10-03 founder: "the edit details form looks like old ui/ux". The owner portal's form windows were drawn 1180px wide
+   (the CRM's record width) with a second card inside and an empty strip on the right. A form is the portal's standard
+   form sheet: 760px, centred, one surface, fields filling it. A record view (the church review) keeps the wide sheet. */
+.beta-full-panel.beta-form-panel{display:flex}
+.beta-full-panel.beta-form-panel .beta-full-shell{margin:auto}
+.beta-full-panel.beta-form-panel:not(.onb-review-sheet) .beta-full-shell{max-width:760px;width:100%}
+.beta-full-panel.beta-form-panel:not(.onb-review-sheet) .beta-form-card{background:transparent!important;box-shadow:none!important;border:0!important;padding:4px 14px 6px!important}
+.beta-full-panel.beta-form-panel:not(.onb-review-sheet) .inline-action-form{max-width:none;width:100%}
