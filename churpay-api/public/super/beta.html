@@ -1009,6 +1009,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   function churchFormFields(church){
     church=church||{};
     var settings=(church.adminPortalSettings&&typeof church.adminPortalSettings==='object')?church.adminPortalSettings:{};
+    // what the church gave at sign-up fills every empty field, so nothing is typed twice (founder 2026-10-03)
+    var raw=detailRaw(); var signup=(church.id && raw.church && String(raw.church.id)===String(church.id) && raw.signup) || {};
+    var v=function(key){ var own=church[key]; return (own!==undefined && own!==null && String(own).trim()!=='') ? own : (signup[key]||''); };
     return [
       {type:'section',label:'Identity',help:'Matches the classic church profile editor.'},
       {key:'name',label:'Church name',value:church.name||'',required:true,wide:true},
@@ -1020,18 +1023,27 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         {value:'CHURCH_PLUS',label:'Church+ - R2.50 + 1%'}
       ]},
       {type:'section',label:'Address and contacts',help:'Used by support and onboarding corrections.'},
-      {key:'addressLine1',label:'Address line 1',value:church.addressLine1||'',wide:true},
-      {key:'addressLine2',label:'Address line 2',value:church.addressLine2||'',wide:true},
-      {key:'city',label:'City',value:church.city||''},
-      {key:'province',label:'Province',value:church.province||''},
-      {key:'postalCode',label:'Postal code',value:church.postalCode||''},
-      {key:'country',label:'Country',value:church.country||'South Africa'},
-      {key:'contactName',label:'Church contact person',value:church.contactName||''},
-      {key:'contactPhone',label:'Church contact phone',type:'tel',value:church.contactPhone||''},
-      {key:'contactEmail',label:'Church contact email',type:'email',value:church.contactEmail||''},
-      {key:'pastorFullName',label:'Senior pastor',value:church.pastorFullName||''},
-      {key:'pastorPhone',label:'Pastor phone',type:'tel',value:church.pastorPhone||''},
-      {key:'pastorEmail',label:'Pastor email',type:'email',value:church.pastorEmail||''},
+      {key:'addressLine1',label:'Address line 1',value:v('addressLine1'),wide:true},
+      {key:'addressLine2',label:'Address line 2',value:v('addressLine2'),wide:true},
+      {key:'city',label:'City',value:v('city')},
+      {key:'province',label:'Province',value:v('province')},
+      {key:'postalCode',label:'Postal code',value:v('postalCode')},
+      {key:'country',label:'Country',value:v('country')||'South Africa'},
+      {key:'contactName',label:'Church contact person',value:v('contactName')},
+      {key:'contactPhone',label:'Church contact phone',type:'tel',value:v('contactPhone')},
+      {key:'contactEmail',label:'Church contact email',type:'email',value:v('contactEmail')},
+      {key:'pastorFullName',label:'Senior pastor',value:v('pastorFullName')},
+      {key:'pastorPhone',label:'Pastor phone',type:'tel',value:v('pastorPhone')},
+      {key:'pastorEmail',label:'Pastor email',type:'email',value:v('pastorEmail')},
+    ].concat(signup.requestId?[
+      {type:'section',label:'From sign-up',help:[
+        'Registration number: '+(signup.registrationNumber||'not given'),
+        'Representative ID: '+(signup.representativeIdNumberMasked||'not given'),
+        'Representative authority: '+(signup.representativeAuthorityType==='authorized_by_resolution'?'by church resolution':signup.representativeAuthorityType?'listed on the registration papers':'not given'),
+        'Admin at sign-up: '+[signup.adminFullName,signup.adminEmail,signup.adminPhone].filter(Boolean).join(' · '),
+        'Plan chosen: '+(signup.subscriptionPlanCode||'-')+(signup.churchSizeCategory?' · size '+signup.churchSizeCategory.replace(/_/g,'–'):'')
+      ].join(' · ')+'. The documents themselves are in Churches › Onboarding, under this church.'}
+    ]:[]).concat([
       {type:'section',label:'Activation and modules',help:'Same module switches classic saves into admin portal settings.'},
       {key:'active',label:'Active',type:'checkbox',value:church.id?pick(church,'active','isActive')!==false:true},
       {key:'moduleChurchLife',label:'Church Life',type:'checkbox',value:settings.churchLifeEnabled!==false},
@@ -1040,7 +1052,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       {key:'moduleProjects',label:'Projects',type:'checkbox',value:settings.projectsEnabled!==false},
       {key:'modulePayroll',label:'Payroll',type:'checkbox',value:settings.payrollEnabled===true},
       {key:'classicCutoverNudge',label:'Classic cut-over nudge',type:'checkbox',value:settings.classicCutoverNudgeEnabled!==false}
-    ];
+    ]);
   }
   async function showChurchProfileForm(church){
     var editing=!!(church&&church.id);

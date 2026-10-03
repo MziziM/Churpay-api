@@ -3439,7 +3439,25 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
       error: err?.message || "Paystack status unavailable",
     }));
 
-    res.json({ church, churchOperationsSubscription, funds, transactions, admins, bankAccounts, paystackStatus });
+    // what the church gave at sign-up, for the Edit church form: it fills any empty field and shows the registration
+    // number, representative and admin from the documents (founder 2026-10-03). The ID number stays masked.
+    const signupRow = await db.oneOrNone(
+      `select o.id as "requestId", o.church_address_line1 as "addressLine1", o.church_address_line2 as "addressLine2", o.church_city as "city",
+              o.church_province as "province", o.church_postal_code as "postalCode", o.church_country as "country",
+              o.church_contact_name as "contactName", o.church_contact_phone as "contactPhone", o.church_contact_email as "contactEmail",
+              o.pastor_full_name as "pastorFullName", o.pastor_phone as "pastorPhone", o.pastor_email as "pastorEmail",
+              o.admin_full_name as "adminFullName", o.admin_phone as "adminPhone", o.admin_email as "adminEmail",
+              o.registration_number as "registrationNumber", o.representative_id_number as "idRaw",
+              o.representative_authority_type as "representativeAuthorityType", o.church_size_category as "churchSizeCategory",
+              o.subscription_plan_code as "subscriptionPlanCode", o.verified_at as "approvedAt"
+         from church_onboarding_requests o
+        where o.approved_church_id = $1
+        order by o.verified_at desc nulls last, o.created_at desc limit 1`,
+      [church.id]
+    ).catch(() => null);
+    const signup = signupRow ? { ...signupRow, representativeIdNumberMasked: maskIdNumber(signupRow.idRaw), idRaw: undefined } : null;
+    if (signup) delete signup.idRaw;
+    res.json({ church, churchOperationsSubscription, funds, transactions, admins, bankAccounts, paystackStatus, signup });
   } catch (err) {
     console.error("[super/church] detail error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
