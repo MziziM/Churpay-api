@@ -61,7 +61,7 @@ import {
 } from "./platform-features.js";
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
-import { onboardingReadiness, onboardingDocumentFor, maskIdNumber, autoCheckOnboardingBank } from "./onboarding-checks.js";
+import { onboardingReadiness, onboardingDocumentFor, maskIdNumber, autoCheckOnboardingBank, normalizeRegistrationNumber, normalizeSaIdNumber } from "./onboarding-checks.js";
 import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
 import { listOpenEmailBounces, resolveEmailBounce } from "./email-bounces.js";
 import { listOpenAppErrors, resolveAppError } from "./error-tracking.js";
@@ -5248,6 +5248,20 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
         updates.push(`admin_email_verification_expires_at = null`);
         updates.push(`admin_email_verification_sent_at = null`);
         updates.push(`admin_email_verification_attempts = 0`);
+      }
+
+      // the numbers on the church's papers (founder 2026-10-03): typed or corrected in the review's Edit details
+      if (typeof req.body?.registrationNumber !== "undefined") {
+        const reg = normalizeRegistrationNumber(req.body.registrationNumber);
+        if (reg === null) throw Object.assign(new Error("Type the registration number exactly as it is on the certificate, for example 2019/123456/08 or 123-456 NPO."), { statusCode: 400 });
+        updates.push(`registration_number = nullif($${idx++}, '')`);
+        params.push(reg);
+      }
+      if (String(req.body?.representativeIdNumber || "").trim()) {
+        const idNumber = normalizeSaIdNumber(req.body.representativeIdNumber);
+        if (!idNumber) throw Object.assign(new Error("That ID number is not a valid South African ID. Check the 13 digits."), { statusCode: 400 });
+        updates.push(`representative_id_number = $${idx++}`);
+        params.push(idNumber);
       }
 
       if (shouldUpdateBankProofFreshness) {

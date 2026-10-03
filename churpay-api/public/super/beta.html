@@ -1967,13 +1967,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         {key:'adminFullName',label:'Admin full name',value:pick(request,'adminFullName')||'',required:true},
         {key:'adminPhone',label:'Admin phone',value:pick(request,'adminPhone')||'',required:true},
         {key:'adminEmail',label:'Admin email',type:'email',value:pick(request,'adminEmail')||'',required:true},
-        {type:'section',label:'Compliance'},
+        {type:'section',label:'Compliance',help:'The numbers on the church\'s papers. Verify checks the bank account against them.'},
+        {key:'registrationNumber',label:'Registration number (CIPC or NPO)',value:pick(request,'registrationNumber')||'',placeholder:'2019/123456/08 or 123-456 NPO',help:'As printed on the certificate in the documents.'},
+        {key:'representativeIdNumber',label:'Representative SA ID number',value:'',placeholder:pick(request,'representativeIdNumberMasked')?'On file: '+pick(request,'representativeIdNumberMasked')+' · type to replace':'13 digits',help:'Leave blank to keep what is on file.'},
         {key:'representativeAuthorityType',label:'Representative authority',type:'select',value:pick(request,'representativeAuthorityType')||'listed_on_registration',options:[{value:'listed_on_registration',label:'Listed on registration documents'},{value:'authorized_by_resolution',label:'Authorized by church resolution'}]},
         {key:'representativeAuthorityConfirmed',label:'Authority confirmed',type:'checkbox',value:!!pick(request,'representativeAuthorityConfirmedAt')},
         {key:'bankProofFreshnessConfirmed',label:'Bank proof reviewed and fresh',type:'checkbox',value:!!pick(request,'bankProofFreshnessConfirmedAt')}
       ].concat(bankAccountFields(arrayOf(request.bankAccounts)))
     });
     if(!payload) return;
+    if(!String(payload.requestedJoinCode||'').trim()) delete payload.requestedJoinCode; // blank keeps the one on file
+    if(!String(payload.representativeIdNumber||'').trim()) delete payload.representativeIdNumber;
     var existingBanks=arrayOf(request.bankAccounts);
     var editedBanks=bankAccountsFromPayload(payload, existingBanks.length);
     bankFieldKeys(payload).forEach(function(k){ delete payload[k]; });
