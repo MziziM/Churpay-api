@@ -5947,8 +5947,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           update churches
           set
             terms_accepted_at = coalesce(terms_accepted_at, $2),
-            terms_version = coalesce(terms_version, $3),
-            updated_at = now()
+            terms_version = coalesce(terms_version, $3)
           where id = $1
           `,
           [churchId, request.terms_accepted_at || null, request.terms_version || null]
@@ -5961,8 +5960,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           update churches
           set
             cookie_consent_at = coalesce(cookie_consent_at, $2),
-            cookie_consent_version = coalesce(cookie_consent_version, $3),
-            updated_at = now()
+            cookie_consent_version = coalesce(cookie_consent_version, $3)
           where id = $1
           `,
           [churchId, request.cookie_consent_at || null, request.cookie_consent_version || null]
@@ -5975,7 +5973,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           await t.none(
             `
             update churches
-            set logo_url = $2, updated_at = now()
+            set logo_url = $2
             where id = $1
             `,
             [churchId, logoUrl]
@@ -5999,8 +5997,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             contact_email = nullif($10, ''),
             pastor_full_name = nullif($11, ''),
             pastor_phone = nullif($12, ''),
-            pastor_email = nullif($13, ''),
-            updated_at = now()
+            pastor_email = nullif($13, '')
           where id = $1
           `,
           [
@@ -6031,8 +6028,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
               '{serviceSchedule}',
               coalesce($2::jsonb, '[]'::jsonb),
               true
-            ),
-            updated_at = now()
+            )
           where id = $1
           `,
           [churchId, JSON.stringify(request.service_schedule || [])]
@@ -6056,7 +6052,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           await t.none(
             `
             update churches
-            set ${updates.join(", ")}, updated_at = now()
+            set ${updates.join(", ")}
             where id = $1
             `,
             updateParams
