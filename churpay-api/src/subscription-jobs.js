@@ -1,4 +1,4 @@
-import { reconcileSubscriptions, sendSubscriptionLifecycleReminderEmails } from "./church-subscriptions.js";
+import { reconcileSubscriptions, sendSubscriptionLifecycleReminderEmails, syncLapsedSubscriptionFeeTiers } from "./church-subscriptions.js";
 import { sendSubscriptionFailureEmails } from "./subscription-failure-jobs.js";
 import { sendSubscriptionStageNotices } from "./subscription-notice-jobs.js";
 
@@ -7,8 +7,11 @@ export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit
   const reminderEmails = await sendSubscriptionLifecycleReminderEmails({ limit: reminderLimit });
   const failureEmails = await sendSubscriptionFailureEmails({ limit: reminderLimit });
   const stageNotices = await sendSubscriptionStageNotices({ limit: reminderLimit }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
+  // a plan that lapsed with time alone (grace or trial over) moves to Starter pricing until paid
+  const lapsedPricing = await syncLapsedSubscriptionFeeTiers().catch((err) => ({ ok: false, error: err?.message || String(err) }));
   return {
     ...reconcile,
+    lapsedPricing,
     reminderEmails,
     failureEmails,
     stageNotices,

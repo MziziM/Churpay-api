@@ -922,11 +922,60 @@ async function syncLegacyChurchSubscriptionColumns(client, subscription) {
   }
 }
 
+// A church whose paid plan has lapsed (suspended after grace, cancelled, trial over unpaid) pays Starter pricing: the
+// Starter per-gift fee and Starter's WhatsApp allowance, both read from platform_fee_tier. Paying again puts it straight
+// back on its plan below (founder 2026-10-03: "yes build it"). The demo church is never moved.
+async function dropLapsedChurchToStarter(client, churchId) {
+  try {
+    const moved = await client.oneOrNone(
+      `update churches set platform_fee_tier = 'STARTER'
+        where id = $1 and upper(coalesce(platform_fee_tier, '')) in ('GROWTH', 'CHURCH_PLUS') and not coalesce(is_demo, false)
+        returning id`,
+      [churchId]
+    );
+    if (moved) console.info("[church-subscriptions] lapsed plan: church moved to Starter pricing", churchId);
+    return Boolean(moved);
+  } catch (err) {
+    if (err?.code === "42703") return false;
+    throw err;
+  }
+}
+
+/** Sweep: paid plans that lapsed with time alone (grace or trial ran out) move to Starter pricing. */
+export async function syncLapsedSubscriptionFeeTiers({ limit = 500 } = {}) {
+  let rows = [];
+  try {
+    rows = await db.any(
+      `select s.church_id as "churchId", s.plan_code as "planCode", s.status, s.trial_starts_at as "trialStartsAt", s.trial_ends_at as "trialEndsAt",
+              s.current_period_start as "currentPeriodStart", s.current_period_end as "currentPeriodEnd", s.past_due_at as "pastDueAt",
+              s.grace_ends_at as "graceEndsAt", s.suspended_at as "suspendedAt", s.canceled_at as "canceledAt"
+         from church_subscriptions s join churches c on c.id = s.church_id
+        where upper(coalesce(c.platform_fee_tier, '')) in ('GROWTH', 'CHURCH_PLUS') and not coalesce(c.is_demo, false)
+        limit $1`,
+      [limit]
+    );
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return { ok: true, skipped: true, moved: 0 };
+    throw err;
+  }
+  let moved = 0;
+  for (const row of rows) {
+    if (computeSubscriptionAccess(normalizeChurchSubscriptionRow(row)).hasAccess) continue;
+    if (await dropLapsedChurchToStarter(db, row.churchId)) moved += 1;
+  }
+  return { ok: true, checked: rows.length, moved };
+}
+
 async function syncSubscriptionPlatformFeeTier(client, subscription) {
   const churchId = String(subscription?.churchId || "").trim();
   if (!churchId) return;
   const tierCode = platformFeeTierForSubscriptionPlan(subscription?.planCode);
   if (!tierCode) return;
+  // lapsed: Starter pricing until it is paid again (this used to raise the tier whatever the status)
+  if (!computeSubscriptionAccess(subscription).hasAccess) {
+    await dropLapsedChurchToStarter(client, churchId);
+    return;
+  }
   try {
     await client.none(
       `
