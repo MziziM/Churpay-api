@@ -1385,3 +1385,5 @@ body.beta-form-modal-open{overflow:hidden}
 .beta-full-panel.beta-form-panel:not(.onb-review-sheet) .beta-full-shell{max-width:760px;width:100%}
 .beta-full-panel.beta-form-panel:not(.onb-review-sheet) .beta-form-card{background:transparent!important;box-shadow:none!important;border:0!important;padding:4px 14px 6px!important}
 .beta-full-panel.beta-form-panel:not(.onb-review-sheet) .inline-action-form{max-width:none;width:100%}
+.beta-full-panel.beta-form-panel .beta-form-actions .btn{height:36px;min-height:0;padding:0 16px;font-size:12.5px}
+@media (max-width:860px),(pointer:coarse){.beta-full-panel.beta-form-panel .beta-form-actions .btn{height:40px}}
