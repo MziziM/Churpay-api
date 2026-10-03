@@ -459,6 +459,32 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await logActivity(db, row.id, { kind: "STAGE", note: "Applied through the rep's signup link", actorEmail: "system" });
     }
 
+    // Every other church that signs up on churpay.com is a lead too, nobody's until it is given to a rep (founder
+    // 2026-10-03: Raise Tabernacle signed up from a link the founder sent the pastor and never reached the CRM).
+    // Since the CRM went live; refused requests and test sign-ups stay out.
+    const signedUp = await db.any(
+      `
+      insert into sales_leads (
+        church_name, contact_name, phone, email, area, source, source_detail, interest, stage,
+        onboarding_request_id, created_by, created_at
+      )
+      select
+        o.church_name, o.admin_full_name, o.admin_phone, lower(o.admin_email), o.church_city, 'WEBSITE', 'Signed up on churpay.com',
+        case when upper(coalesce(o.subscription_plan_code, '')) like '%CHURCH_PLUS%' then 'CHURCH_PLUS'
+             when upper(coalesce(o.subscription_plan_code, '')) like '%GROWTH%' then 'GROWTH' else 'STARTER' end,
+        'ONBOARDING', o.id, 'system', o.created_at
+      from church_onboarding_requests o
+      where o.created_at >= '2026-09-17'
+        and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
+        and lower(coalesce(o.admin_email, '')) not like '%@example.com'
+        and not exists (select 1 from sales_leads l where l.onboarding_request_id = o.id)
+      returning id
+      `
+    );
+    for (const row of signedUp) {
+      await logActivity(db, row.id, { kind: "STAGE", note: "Signed up on churpay.com", actorEmail: "system" });
+    }
+
     const moved = await db.any(
       `
       with facts as (

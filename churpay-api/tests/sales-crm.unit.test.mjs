@@ -183,3 +183,14 @@ test("church health: the status after the sale reads the checklist and the last 
   assert.equal(healthy.status.key, "HEALTHY");
   assert.equal(healthy.done, 5);
 });
+
+test("every church that signs up on churpay.com reaches the CRM, rep link or not (founder 2026-10-03: Raise Tabernacle)", async () => {
+  const src = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const block = src.slice(src.indexOf("const signedUp = await db.any("), src.indexOf("const moved = await db.any("));
+  assert.match(block, /'WEBSITE', 'Signed up on churpay\.com'/);
+  assert.match(block, /'ONBOARDING', o\.id, 'system', o\.created_at/);
+  assert.match(block, /not exists \(select 1 from sales_leads l where l\.onboarding_request_id = o\.id\)/);
+  assert.match(block, /not in \('rejected', 'declined'\)/);
+  // it runs after the rep's link has had its chance to claim the sign-up, and before approval moves the stage
+  assert.ok(src.indexOf("const viaLink = await db.any(") < src.indexOf("const signedUp = await db.any("));
+});
