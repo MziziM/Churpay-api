@@ -2508,22 +2508,23 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
       from transactions t
       join churches c on c.id = t.church_id
       left join payment_intents pi on pi.id = t.payment_intent_id
-      where ${whereData.length ? whereData.join(" and ") + " and " : ""}
-        ${NON_TICKET_INTENT_SQL}
+      where ${churchId ? "t.church_id = $1" : `t.church_id not in ${NOT_DEMO_CHURCH}`}
+        and ${NON_TICKET_INTENT_SQL}
         and upper(coalesce(${PI_SOURCE_TEXT_SQL}, '')) <> 'CHURPAY_GROWTH_SUBSCRIPTION'
-        and upper(coalesce(
-          pi.status,
-          case
-            when t.provider in ('paystack', 'payfast', 'simulated', 'manual', 'cash') then 'PAID'
-            when t.provider is null then 'PAID'
-            else upper(t.provider)
-          end
-        )) in ('PAID', 'CONFIRMED', 'COMPLETED')
+        and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED', 'COMPLETED')
+        -- "payouts due" is money Paystack still has to settle to a church: online (Paystack) gifts not yet in a
+        -- successful payout, whenever they were given. It used to add every gift ever made - cash and manual ones too,
+        -- which never pass through Churpay - and showed R160 824 · 316 gifts when R3 128 · 4 were waiting (2026-10-03).
+        and lower(coalesce(t.provider, '')) = 'paystack'
+        and not exists (
+          select 1 from church_payout_transactions pt join church_payouts p on p.id = pt.payout_id
+          where pt.transaction_id = t.id and upper(coalesce(p.status, '')) = 'SUCCESS'
+        )
       group by c.id, c.name, lower(coalesce(nullif(t.provider, ''), 'manual'))
       order by "churchPayableAmount" desc, c.name asc
       limit 25
       `,
-      whereParams
+      churchId ? [churchId] : []
     );
 
     const providerPayoutSummary = providerPayoutRows.reduce(
