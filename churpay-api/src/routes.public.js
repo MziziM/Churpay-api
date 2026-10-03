@@ -2827,6 +2827,7 @@ router.post("/church-onboarding/bank-check", express.json({ limit: "20kb" }), as
     if (!documentNumber) return res.status(400).json({ status: "incomplete", message: "Add the registration number or the representative's ID number first." });
 
     const result = await checkChurchBankAccount({ churchName, bankCode, accountNumber, accountName, accountType, documentType, documentNumber });
+    if (result.status === "unavailable") return res.json({ status: "unavailable", message: "The bank check is not available right now." });
     const message = result.status === "verified"
       ? "Bank account checked: it is in the church's name."
       : result.status === "name_mismatch"

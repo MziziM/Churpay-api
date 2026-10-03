@@ -60,12 +60,19 @@ export async function checkChurchBankAccount({ churchName, bankCode, accountNumb
     return { status: "verified", error: null, bankCode: resolved?.bankCode || bankCode, accountNumber: resolved?.accountNumber || accountNumber, accountName: resolved?.accountName || accountName };
   } catch (err) {
     console.warn("[onboarding-checks] Paystack bank check refused", { bankCode, documentType, error: err?.message || err, details: err?.details || null });
+    // Paystack charges Churpay's own balance for each South African account check; an empty balance is ours to fix,
+    // never the church's, so it is "unavailable" (the sign-up form carries on) with words the owner can act on
+    if (isPaystackBalanceError(err)) return { status: "unavailable", error: PAYSTACK_BALANCE_MESSAGE, bankCode, accountNumber, accountName };
     return { status: "verification_failed", error: err?.message || "Paystack could not check this bank account.", bankCode, accountNumber, accountName };
   }
 }
 
+export const PAYSTACK_BALANCE_MESSAGE = "Churpay's Paystack balance is too low to check bank accounts. Paystack charges a small fee for each South African account check: top up the balance in the Paystack dashboard, then press Verify again.";
+export const isPaystackBalanceError = (err) => /insufficient balance/i.test(String(err?.message || err?.details?.message || err || ""));
+
 /** Save a check on an onboarding bank account, the same columns the owner's Verify writes. */
 export async function saveOnboardingBankCheck(client, { requestId, bankAccountId, result }) {
+  if (result?.status === "unavailable") return null; // nothing was checked; leave the account as it was
   return client.oneOrNone(
     `update church_onboarding_bank_accounts
         set verification_status = $3, verification_provider = 'paystack',

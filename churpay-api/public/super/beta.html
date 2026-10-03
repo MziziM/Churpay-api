@@ -2018,14 +2018,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         var quick=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:{}});
         toast(quick&&quick.ok?'Bank account verified with the numbers from sign-up':'Bank account checked');
         await loadSuperOnboardingDetail(id); await reloadSuperData(); return;
-      }catch(err){ refused=(err&&err.message)||'Paystack refused it.'; }
+      }catch(err){ refused=(err&&err.message)||'Paystack refused it.'; if(/Paystack balance/i.test(refused)){ await actionModal({title:'Top up Paystack to verify',body:refused,okText:'OK'}); return; } }
     }
     // Paystack checks a South African account against a document number: the church's registration (CIPC or NPO)
     // number, or the representative's ID or passport. Without one every check failed (founder 2026-10-03: "I can't
     // verify bank account for church to approve"). Read it off the CIPC certificate or ID in the documents above.
     var doc=await formModal({
       title:'Verify bank account',
-      detail:refused?('Paystack refused the number from sign-up: '+refused+' Check it against the certificate, or try the representative\'s ID.'):'Paystack checks the account against a registration or ID number.',
+      detail:refused?(/Paystack balance/i.test(refused)?refused:('Paystack refused the number from sign-up: '+refused+' Check it against the certificate, or try the representative\'s ID.')):'Paystack checks the account against a registration or ID number.',
       submitText:'Verify account',
       fields:[
         {key:'documentType',label:'Number from',type:'select',value:'businessRegistrationNumber',options:[{value:'businessRegistrationNumber',label:'Church registration (CIPC or NPO number)'},{value:'identityNumber',label:'Representative SA ID number'},{value:'passportNumber',label:'Representative passport number'}]},

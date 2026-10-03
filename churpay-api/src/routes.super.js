@@ -61,7 +61,7 @@ import {
 } from "./platform-features.js";
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
-import { onboardingReadiness, onboardingDocumentFor, maskIdNumber, autoCheckOnboardingBank, normalizeRegistrationNumber, normalizeSaIdNumber } from "./onboarding-checks.js";
+import { onboardingReadiness, onboardingDocumentFor, maskIdNumber, autoCheckOnboardingBank, normalizeRegistrationNumber, normalizeSaIdNumber, isPaystackBalanceError, PAYSTACK_BALANCE_MESSAGE } from "./onboarding-checks.js";
 import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
 import { listOpenEmailBounces, resolveEmailBounce } from "./email-bounces.js";
 import { listOpenAppErrors, resolveAppError } from "./error-tracking.js";
@@ -5608,6 +5608,7 @@ router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify",
     } catch (err) {
       verificationError = err?.message || "Bank account verification failed.";
       console.warn("[super/church-onboarding] Paystack bank check refused", { requestId, bankCode, documentType: doc.documentType, error: verificationError, details: err?.details || null });
+      if (isPaystackBalanceError(err)) verificationError = PAYSTACK_BALANCE_MESSAGE;
     }
 
     const updated = await db.one(
