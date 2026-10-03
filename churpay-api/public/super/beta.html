@@ -2011,30 +2011,36 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   }
   async function verifyOnboardingBankAccount(id, bankAccountId){
     if(!bankAccountId){ toast('Missing bank account ID'); return; }
+    // Verifying is the owner's own check of the church's bank letter: no Paystack call, no charge (founder 2026-10-03:
+    // "I don't want Paystack to verify accounts"). Churpay still refuses an account that is not in the church's name.
     var current=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)).then(function(d){ return (d&&d.request)||d||{}; }).catch(function(){ return {}; });
-    var refused='';
-    if(pick(current,'registrationNumber')||current.hasRepresentativeIdNumber){
-      try{
-        var quick=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:{}});
-        toast(quick&&quick.ok?'Bank account verified with the numbers from sign-up':'Bank account checked');
-        await loadSuperOnboardingDetail(id); await reloadSuperData(); return;
-      }catch(err){ refused=(err&&err.message)||'Paystack refused it.'; if(/Paystack balance/i.test(refused)){ await actionModal({title:'Top up Paystack to verify',body:refused,okText:'OK'}); return; } }
-    }
-    // Paystack checks a South African account against a document number: the church's registration (CIPC or NPO)
-    // number, or the representative's ID or passport. Without one every check failed (founder 2026-10-03: "I can't
-    // verify bank account for church to approve"). Read it off the CIPC certificate or ID in the documents above.
-    var doc=await formModal({
-      title:'Verify bank account',
-      detail:refused?(/Paystack balance/i.test(refused)?refused:('Paystack refused the number from sign-up: '+refused+' Check it against the certificate, or try the representative\'s ID.')):'Paystack checks the account against a registration or ID number.',
-      submitText:'Verify account',
-      fields:[
-        {key:'documentType',label:'Number from',type:'select',value:'businessRegistrationNumber',options:[{value:'businessRegistrationNumber',label:'Church registration (CIPC or NPO number)'},{value:'identityNumber',label:'Representative SA ID number'},{value:'passportNumber',label:'Representative passport number'}]},
-        {key:'documentNumber',label:'Number',required:true,value:pick(current,'registrationNumber')||'',placeholder:'e.g. 2019/123456/08 or 123-456 NPO',help:'Exactly as it appears on the CIPC certificate, NPO certificate or ID in this request.'}
-      ]
+    var acct=arrayOf(current.bankAccounts).filter(function(a){ return String(a.id)===String(bankAccountId); })[0]||{};
+    var ok=await actionModal({
+      title:'Confirm the bank account',
+      body:'Open the bank proof in this review and check it shows this account, in the church\'s name: '+[acct.bankName, acct.accountName, acct.accountNumber, acct.branchCode?('branch '+acct.branchCode):''].filter(Boolean).join(' · ')+'. Confirm only when the letter matches.',
+      okText:'The letter matches'
     });
-    if(!doc) return;
-    var result=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:{documentType:doc.documentType,documentNumber:String(doc.documentNumber||'').trim()}});
-    toast(result&&result.bankAccount&&result.bankAccount.verificationStatus==='verified'?'Bank account verified':'Bank account checked');
+    if(!ok) return;
+    var body={};
+    try{
+      var result=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:body});
+      toast(result&&result.ok?'Bank account confirmed':'Bank account checked');
+    }catch(err){
+      // only when Paystack checking is switched back on does it ask for a registration or ID number
+      if(!/registration number|ID\/passport|document/i.test(String(err&&err.message||''))) throw err;
+      var doc=await formModal({
+        title:'Registration or ID number',
+        detail:'Paystack checking is switched on, and it needs a number to check the account against.',
+        submitText:'Verify account',
+        fields:[
+          {key:'documentType',label:'Number from',type:'select',value:'businessRegistrationNumber',options:[{value:'businessRegistrationNumber',label:'Church registration (CIPC or NPO number)'},{value:'identityNumber',label:'Representative SA ID number'},{value:'passportNumber',label:'Representative passport number'}]},
+          {key:'documentNumber',label:'Number',required:true,value:pick(current,'registrationNumber')||'',placeholder:'e.g. 2019/123456/08 or 123-456 NPO'}
+        ]
+      });
+      if(!doc) return;
+      await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:{documentType:doc.documentType,documentNumber:String(doc.documentNumber||'').trim()}});
+      toast('Bank account verified');
+    }
     await loadSuperOnboardingDetail(id);
     await reloadSuperData();
   }

@@ -97,12 +97,15 @@ export async function autoCheckOnboardingBank(client, requestId) {
       [requestId]
     );
     if (!row || String(row.verification_status || "").toLowerCase() === "verified") return null;
-    const doc = onboardingDocumentFor({ registrationNumber: row.registration_number, representativeIdNumber: row.representative_id_number });
-    if (!doc) return null;
+    const doc = onboardingDocumentFor({ registrationNumber: row.registration_number, representativeIdNumber: row.representative_id_number }) || {};
     const result = await checkChurchBankAccount({
       churchName: row.church_name, bankCode: row.branch_code || row.bank_name, accountNumber: row.account_number,
       accountName: row.account_name, accountType: row.account_type || row.bank_name, ...doc,
     });
+    // without Paystack checking, a name that matches is not proof the account exists: that stays the owner's Verify
+    // from the bank letter, so only a mismatch is written here
+    const { paystackZaAccountValidationEnabled } = await import("./paystack-church.js");
+    if (result.status === "verified" && !paystackZaAccountValidationEnabled()) return result;
     await saveOnboardingBankCheck(client, { requestId, bankAccountId: row.bank_id, result });
     return result;
   } catch (err) {
@@ -125,9 +128,9 @@ export function onboardingReadiness(request = {}, bankAccounts = []) {
     { key: "email", label: "Admin email confirmed", ok: Boolean(r.adminEmailVerified ?? r.admin_email_verified), fix: "The admin has not typed the emailed code yet. Resend verification." },
     { key: "documents", label: "Registration, ID and address uploaded", ok: has("hasCipcDocument", "cipcFilename", "cipc_filename") && has("hasRepresentativeIdDocument", "representativeIdFilename", "representative_id_filename") && has("hasProofOfAddressDocument", "proofOfAddressFilename", "proof_of_address_filename"), fix: "A document is missing. Upload it from the review." },
     { key: "authority", label: "Representative may act for the church", ok: has("representativeAuthorityConfirmedAt", "representative_authority_confirmed_at") && (!authorityByResolution || has("representativeAuthorizationFilename", "representative_authorization_filename", "hasRepresentativeAuthorizationDocument")), fix: authorityByResolution ? "The church resolution or authorisation letter is missing." : "The representative's authority is not confirmed." },
-    { key: "numbers", label: "Registration or ID number given", ok: has("registrationNumber", "registration_number", "hasRepresentativeIdNumber", "representative_id_number"), fix: "Signed up before numbers were asked. Type one when you press Verify." },
+    { key: "numbers", label: "Registration or ID number given", ok: has("registrationNumber", "registration_number", "hasRepresentativeIdNumber", "representative_id_number"), fix: "Signed up before numbers were asked. Add it in Edit details from the certificate." },
     { key: "bankProof", label: "Bank proof is recent and in the church's name", ok: has("bankProofFreshnessConfirmedAt", "bank_proof_freshness_confirmed_at"), fix: "Confirm the bank proof from the review." },
-    { key: "bank", label: "Bank account checked with Paystack", ok: bankStatus === "verified", fix: !primary ? "No bank account yet. Add the bank details." : bankStatus === "name_mismatch" ? (primary.verificationError || primary.verification_error || "The account is not in the church's name.") : bankStatus === "verification_failed" ? (primary.verificationError || primary.verification_error || "Paystack could not check it. Press Verify.") : "Not checked yet. Press Verify." },
+    { key: "bank", label: "Bank account confirmed from the bank letter", ok: bankStatus === "verified", fix: !primary ? "No bank account yet. Add the bank details." : bankStatus === "name_mismatch" ? (primary.verificationError || primary.verification_error || "The account is not in the church's name.") : bankStatus === "verification_failed" ? (primary.verificationError || primary.verification_error || "Not confirmed. Press Verify.") : "Open the bank proof, check the account number and holder, then press Verify." },
   ];
   const open = checks.filter((c) => !c.ok);
   return { ready: open.length === 0, open: open.length, checks };

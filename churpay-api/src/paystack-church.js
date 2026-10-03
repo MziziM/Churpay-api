@@ -408,6 +408,14 @@ export async function listPaystackBanks({ country = "south africa", perPage = 10
     : [];
 }
 
+// Paystack charges Churpay's balance for every South African account check (/bank/validate). The founder does not want
+// Paystack checking accounts (2026-10-03: "I don't want Paystack to verify accounts"): off unless
+// PAYSTACK_ZA_ACCOUNT_VALIDATION is switched on. With it off the owner confirms the account from the church's bank letter,
+// and Churpay still requires the account to be in the church's name (settlement-kyb, free).
+export function paystackZaAccountValidationEnabled() {
+  return ["1", "true", "yes", "on"].includes(String(process.env.PAYSTACK_ZA_ACCOUNT_VALIDATION || "").trim().toLowerCase());
+}
+
 export async function resolvePaystackBankAccount({
   accountNumber,
   bankCode,
@@ -422,6 +430,20 @@ export async function resolvePaystackBankAccount({
   const safeCurrency = normalize(currency || paystackSettlementCurrency()).toUpperCase() || "ZAR";
   if (!safeAccountNumber) throw Object.assign(new Error("accountNumber is required"), { statusCode: 400 });
   if (!safeBankCode) throw Object.assign(new Error("bankCode is required"), { statusCode: 400 });
+
+  if (safeCurrency === "ZAR" && !paystackZaAccountValidationEnabled()) {
+    // no Paystack call, no charge: the details stand as the church gave them, confirmed by the owner from the bank letter
+    return {
+      accountNumber: safeAccountNumber,
+      accountName: normalize(accountName),
+      bankCode: safeBankCode,
+      currency: safeCurrency,
+      verified: true,
+      accountHolderMatch: true,
+      validatedByPaystack: false,
+      verificationMessage: "Confirmed by Churpay from the church's bank letter",
+    };
+  }
 
   if (safeCurrency === "ZAR") {
     const safeAccountName = normalize(accountName);

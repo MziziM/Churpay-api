@@ -109,7 +109,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       <div class="ob-head"><b>Prove the church is the church.</b><span>Paystack and our review need the church's papers and a recent bank proof in the church's name. PDF, JPG, PNG or WEBP, up to 10 MB each.</span></div>
       <label class="full ob-file">Church logo <em>optional</em><input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" /><small>Square PNG, JPG or WEBP for the app, portal and website. You can add it after activation.</small></label>
       <label class="ob-file">CIPC or NPO registration<input name="cipcDocument" type="file" accept={accept} required /></label>
-      <label>Registration number<input name="registrationNumber" type="text" autocomplete="off" required placeholder="2019/123456/08 or 123-456 NPO" /><small>As printed on the CIPC or NPO certificate. Paystack checks the bank account against it.</small></label>
+      <label>Registration number<input name="registrationNumber" type="text" autocomplete="off" required placeholder="2019/123456/08 or 123-456 NPO" /><small>As printed on the CIPC or NPO certificate.</small></label>
       <label class="ob-file">Representative's ID<input name="representativeIdDocument" type="file" accept={accept} required /><small>The person accountable for this application.</small></label>
       <label>Representative's SA ID number <em>optional</em><input name="representativeIdNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="13 digits" /><small>Leave it blank if the representative has a passport.</small></label>
       <label class="full ob-file">Proof of bank account<input name="bankProofDocument" type="file" accept={accept} required /><small>Bank letter or stamped statement in the church's name, not older than three months.</small></label>
@@ -320,7 +320,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       const rows = [
         ['Church', val('churchName')], ['Join code', joinCode || 'assigned on approval'], ['Size', (sizes.find((s) => s.code === val('churchSizeCategory')) || {}).label || ''],
         ['Admin', `${val('adminFullName')} · ${val('adminEmail')}`], ['Pastor', val('pastorFullName')], ['City', `${val('churchCity')}, ${val('churchProvince')}`],
-        ['Bank', `${val('settlementBankName')} · ${val('settlementAccountType')}${bankCheck.status === 'verified' && bankCheck.key === bankKey() ? ' · checked with Paystack' : ''}`], ['Services', readServices().map((s) => `${days[s.dayOfWeek]} ${s.startTime}`).join(', ')],
+        ['Bank', `${val('settlementBankName')} · ${val('settlementAccountType')}${bankCheck.status === 'verified' && bankCheck.key === bankKey() ? ' · in the church\'s name' : ''}`], ['Services', readServices().map((s) => `${days[s.dayOfWeek]} ${s.startTime}`).join(', ')],
       ];
       $('[data-summary]').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${String(v || '—').replace(/</g, '&lt;')}</b></div>`).join('');
     }
@@ -362,18 +362,18 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       }
       return true;
     };
-    // the numbers Paystack checks the bank account against (founder 2026-10-03)
+    // the numbers on the church's papers (founder 2026-10-03)
     const regOk = (v) => /^[A-Za-z0-9][A-Za-z0-9 /.\-]{4,38}[A-Za-z0-9]$/.test(String(v || '').trim()) && /\d{3}/.test(String(v || ''));
     const saIdOk = (v) => { const d = String(v || '').replace(/\D/g, ''); if (d.length !== 13) return false; let sum = 0; for (let i = 0; i < 13; i += 1) { let n = Number(d[i]); if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; } sum += n; } return sum % 10 === 0; };
-    // Before the last step the bank account is checked with Paystack, so a wrong number or an account in a person's name
-    // is fixed now, not discovered at approval. A check that cannot run (Paystack busy) never stops the church: a second
+    // Before the last step the bank details are checked (the account must be in the church's name), so an account in a
+    // person's name is fixed now, not discovered at approval. A check that cannot run never stops the church: a second
     // Continue carries on and Churpay checks it again before approval.
     let bankCheck = { key: '', status: '' };
     const bankKey = () => [val('churchName'), val('settlementBranchCode'), val('settlementAccountNumber'), val('settlementAccountName'), val('registrationNumber'), val('representativeIdNumber')].join('|');
     async function checkBank() {
       const key = bankKey();
       if (bankCheck.key === key && (bankCheck.status === 'verified' || bankCheck.status === 'skip')) return true;
-      say(4, 'Checking the bank account with Paystack…');
+      say(4, 'Checking the bank details…');
       let j = {};
       try {
         const r = await fetch(`${API}/api/public/church-onboarding/bank-check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({

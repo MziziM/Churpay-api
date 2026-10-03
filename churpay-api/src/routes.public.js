@@ -2829,7 +2829,7 @@ router.post("/church-onboarding/bank-check", express.json({ limit: "20kb" }), as
     const result = await checkChurchBankAccount({ churchName, bankCode, accountNumber, accountName, accountType, documentType, documentNumber });
     if (result.status === "unavailable") return res.json({ status: "unavailable", message: "The bank check is not available right now." });
     const message = result.status === "verified"
-      ? "Bank account checked: it is in the church's name."
+      ? "The account is in the church's name."
       : result.status === "name_mismatch"
         ? `${result.error || "This account is not in the church's name."} Gifts must settle to the church's own account.`
         : `Paystack could not check this account: ${result.error || "try again"}. Check the account number, branch code and registration number.`;
