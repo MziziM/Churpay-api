@@ -125,8 +125,17 @@ export function installErrorTracking({ source: src = "api" } = {}) {
   process.on("uncaughtExceptionMonitor", (err) => { try { recordError({ tag: "[process] crash", message: err?.message || String(err), stack: err?.stack || "" }); } catch { /* ignore */ } });
 }
 
+// An error that has not happened for this long is taken as fixed (founder 2026-10-03: errors that were fixed never
+// went away until someone pressed Mark fixed on each). If it happens again it reopens and the owner is emailed.
+export const AUTO_RESOLVE_QUIET_DAYS = 3;
+
 export async function listOpenAppErrors({ limit = 100 } = {}) {
   const { db } = await import("./db.js");
+  await db.none(
+    `update app_error_events set resolved_at = now(), resolved_by = $1
+      where resolved_at is null and last_seen_at < now() - make_interval(days => $2)`,
+    [`auto: quiet ${AUTO_RESOLVE_QUIET_DAYS} days`, AUTO_RESOLVE_QUIET_DAYS]
+  ).catch((err) => originalConsoleError("[error-tracking] auto-resolve skipped", err?.message || err));
   return db.manyOrNone(
     `select e.id, e.source, e.tag, e.message, e.route, e.status, e.occurrences, e.first_seen_at as "firstSeenAt", e.last_seen_at as "lastSeenAt",
             c.name as "churchName", left(coalesce(e.stack,''), 1200) as stack

@@ -3375,7 +3375,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   }
   function resolveAppError(id){
     return apiRequest('/api/super/app-errors/'+encodeURIComponent(id)+'/resolve', { method:'POST', body:{} })
-      .then(function(){ toast('Marked fixed'); return reloadSuperData(); })
+      .then(function(){
+        // the row goes at once; the full reload that follows can take a few seconds
+        var feed=window.betaLive&&window.betaLive.appErrors;
+        if(feed&&Array.isArray(feed.errors)){ feed.errors=feed.errors.filter(function(e){ return String(e.id)!==String(id); }); document.dispatchEvent(new CustomEvent('beta:live-rendered')); }
+        toast('Marked fixed'); return reloadSuperData();
+      })
       .catch(function(err){ toast((err&&err.message)||"Couldn't mark it fixed"); });
   }
   // Bounced emails (Admin › Alerts): the address is fixed, or the payout notice that never arrived goes out again.

@@ -46,3 +46,12 @@ test("portal secondary text passes 4.5:1 on every ground, and touch screens get 
   for (const ground of ["#FFFFFF", "#F1F2F3", "#EEF1F4", "#FBF0E6"]) { assert.ok(ratio(muted, ground) >= 4.5, `muted on ${ground}`); assert.ok(ratio(faint, ground) >= 4.5, `faint on ${ground}`); }
   assert.match(css, /@media \(max-width:860px\),\(pointer:coarse\)\{\s*\.nv-top \.nav button\{height:40px/);
 });
+
+test("an error quiet for 3 days clears itself, and Mark fixed removes the row at once (founder 2026-10-03)", async () => {
+  const tracking = await readFile(new URL("../src/error-tracking.js", import.meta.url), "utf8");
+  const beta = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
+  assert.match(tracking, /AUTO_RESOLVE_QUIET_DAYS = 3/);
+  assert.match(tracking, /where resolved_at is null and last_seen_at < now\(\) - make_interval\(days => \$2\)/);
+  assert.match(tracking, /const cameBack = !row\.inserted && row\.resolved_at;/);
+  assert.match(beta, /feed\.errors=feed\.errors\.filter\(function\(e\)\{ return String\(e\.id\)!==String\(id\); \}\)/);
+});
