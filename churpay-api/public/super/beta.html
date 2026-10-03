@@ -819,7 +819,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     opts = opts || {};
     return new Promise(function(resolve){
       var previousOverflow=document.body.style.overflow;
-      var panel=make('section','beta-full-panel beta-form-panel');
+      var panel=make('section','beta-full-panel beta-form-panel is-form');
       panel.setAttribute('role','dialog');
       panel.setAttribute('aria-modal','true');
       panel.setAttribute('aria-labelledby','betaActionTitleSuper');
@@ -891,7 +891,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     opts = opts || {};
     return new Promise(function(resolve){
       var previousOverflow=document.body.style.overflow;
-      var panel=make('section','beta-full-panel beta-form-panel');
+      var panel=make('section','beta-full-panel beta-form-panel is-form');
+      // a long form (more than eight fields, e.g. Edit details) opens wide in three columns; a short one stays compact
+      // (founder 2026-10-03: "why the modal is slim")
+      if(arrayOf(opts.fields).filter(function(f){ return f && f.type!=='section' && f.type!=='help'; }).length>8 || opts.wide) panel.classList.add('is-wide-form');
       panel.setAttribute('role','dialog');
       panel.setAttribute('aria-modal','true');
       var shell=make('div','beta-full-shell');
