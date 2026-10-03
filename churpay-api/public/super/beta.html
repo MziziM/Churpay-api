@@ -1887,6 +1887,35 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       input.click();
     });
   }
+  // Reviewing a church opens in the portal's centred sheet, like every other record (founder 2026-10-03: "why must I
+  // go down, why not open as our modal"). The review box itself moves into the sheet and back on close, so every button
+  // in it, and every reload after Verify or Approve, keeps working where it is.
+  var onbSheet=null;
+  function openOnboardingSheet(name){
+    var node=$('suOnboardingDetail'); if(!node) return;
+    if(onbSheet){ onbSheet.title.textContent='Review · '+(name||'church'); return; }
+    var home=node.parentNode, marker=document.createComment('onboarding-review-home'); home.insertBefore(marker,node);
+    var previousOverflow=document.body.style.overflow;
+    var panel=make('section','beta-full-panel beta-form-panel onb-review-sheet'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
+    var shell=make('div','beta-full-shell'), head=make('div','card beta-full-head'), pageHead=make('div','page-head'), titleWrap=make('div','beta-full-title');
+    var title=make('h2','','Review · '+(name||'church')); title.id='onbReviewTitle'; panel.setAttribute('aria-labelledby','onbReviewTitle');
+    titleWrap.appendChild(title); titleWrap.appendChild(make('p','','Documents, bank account and checks. Approve when every check is green.'));
+    var actions=make('div','beta-full-actions'); var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button'; actions.appendChild(closeBtn);
+    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+    var card=make('div','card beta-form-card'); node.style.marginTop='0'; card.appendChild(node);
+    shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
+    document.body.style.overflow='hidden';
+    var release=activateDialog(panel,function(){ close(); });
+    function close(){
+      if(!onbSheet) return;
+      marker.parentNode.insertBefore(node,marker); marker.remove(); node.style.marginTop='12px';
+      if(panel.parentNode) panel.parentNode.removeChild(panel);
+      document.body.style.overflow=previousOverflow; if(release){ release(); release=null; }
+      onbSheet=null;
+    }
+    closeBtn.addEventListener('click',close);
+    onbSheet={ title:title, close:close };
+  }
   async function loadSuperOnboardingDetail(id){
     var detail=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id));
     renderOnboardingDetailBox(detail);
@@ -2166,7 +2195,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       btn.disabled=true;
       if(action==='view'){
         await loadSuperOnboardingDetail(id);
-        toast('Loaded '+name);
+        openOnboardingSheet(name);
       } else if(action==='doc-preview'){
         await previewOnboardingDocument(id,docType);
       } else if(action==='doc-download'){
