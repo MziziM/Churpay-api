@@ -57,9 +57,25 @@ def fund_cost(t,ch):
 fund_h=[(0,'GP',4),(idx(2027,1),'KZN',2),(idx(2027,3),'EC',2),(idx(2027,5),'WC',1),(idx(2027,5),'LM',1),(idx(2028,1),'GP',4),(idx(2028,1),'KZN',2)]
 Fd=run(fund_h,fund_cost,denom_from=idx(2027,4),denom_per=10,name="Funded")
 
+
+# Path 3: funded, with offices and a full head-office team ("grow properly").
+HIRE_KIT=20000  # laptop and phone per new office hire, once
+def office_cost(t,ch):
+    y,m=MONTHS[t]; c=fund_cost(t,ch)
+    on=lambda yy,mm:(y,m)>=(yy,mm)
+    c['Offices']=(40000 if on(2027,1) else 0)+(15000 if on(2027,3) else 0)+(6000 if on(2027,3) else 0)+(6000 if on(2027,5) else 0)
+    c['Office fit-out and equipment']=(300000 if (y,m)==(2027,1) else 0)+(80000 if (y,m)==(2027,3) else 0)
+    staff=[((2027,1),55000,'Head of finance and operations'),((2027,1),12000,'Office administrator'),((2027,2),40000,'Marketing manager'),((2027,2),30000,'Customer success lead'),((2027,3),18000,'HR and admin officer'),((2027,7),40000,'Product designer')]
+    c['Head-office team']=sum(p for d,p,_ in staff if on(*d))
+    starts=[d for d,_,_ in staff]+[(2026,12),(2026,12),(2027,1),(2027,2),(2027,2)]
+    c['Laptops and phones']=HIRE_KIT*sum(1 for d in starts if d==(y,m))
+    c['Insurance, legal and audit']=20000 if on(2027,1) else 0
+    return c
 res={}
 for rate in (10,7,4,2):
   a=run(self_h,self_cost,name="S",rate=rate); b=run(fund_h,fund_cost,denom_from=idx(2027,4),denom_per=10,name="F",rate=rate)
-  res[rate]=(a,b)
+  p=run(fund_h,office_cost,denom_from=idx(2027,4),denom_per=10,name="P",rate=rate)
+  res[rate]=(a,b,p)
+  print(rate,'OFFICES low',p['low'],p['lowm'],'prof',p['first_profit'],'paying',p['rows'][-1]['paying'],'spend',p['cost'])
   print(rate,'SELF low',a['low'],a['lowm'],'prof',a['first_profit'],'paying',a['rows'][-1]['paying'],'mrr',a['rows'][-1]['rev'],'| FUND low',b['low'],b['lowm'],'prof',b['first_profit'],'paying',b['rows'][-1]['paying'],'mrr',b['rows'][-1]['rev'],'spend',b['cost'])
-json.dump({str(k):{'S':v[0],'F':v[1]} for k,v in res.items()}|{'labels':LBL},open('out.json','w'))
+json.dump({str(k):{'S':v[0],'F':v[1],'P':v[2]} for k,v in res.items()}|{'labels':LBL},open('out.json','w'))

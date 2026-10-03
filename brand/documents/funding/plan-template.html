@@ -1,0 +1,254 @@
+<title>Churpay Business Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+/* Layout: one reading column of cards; the two paths always sit side by side, self-funded first. */
+.wrap{max-width:1040px;margin:0 auto;padding-inline:24px;padding-block:24px 64px;display:grid;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{height:30px}
+.top .meta{font-size:12.5px;color:var(--muted);text-align:right}
+nav.page-pills{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--page);padding-block:10px}
+section{display:grid;gap:14px;scroll-margin-top:64px}
+section>h2{font-size:24px;margin-top:18px;text-wrap:balance}
+section>.lead{color:var(--muted);max-width:68ch}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.g2>*,.g4>*{min-width:0}
+.card p{font-size:14px;color:var(--muted);margin-top:6px}
+.card h3{font-size:16px;font-weight:600}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);display:grid;gap:4px}
+.kpi span{font-size:12px;color:var(--muted);display:block}
+.kpi b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.kpi em{font-style:normal;font-size:12.5px;color:var(--teal-deep);display:block;margin-top:2px}
+.num{font-variant-numeric:tabular-nums}
+.tbl tr.tot td{border-top:1.5px solid var(--line);background:var(--line-2)}
+.path-head{display:flex;align-items:center;gap:10px}
+.path-head .il{width:96px;height:68px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.ask{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.ask b.big{font-size:44px;font-weight:600;letter-spacing:-.03em;color:var(--teal-deep)}
+@media (max-width:860px){.g4{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.g2,.g4,.ask{grid-template-columns:1fr}.wrap{padding-inline:16px}.top .meta{text-align:left}}
+</style>
+{{SPRITE}}
+<div class="wrap">
+  <header class="top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="meta">Business plan · November 2026 – October 2028<br>Prepared October 2026 · confidential · for prospective investors</div>
+  </header>
+
+  <div class="greet">
+    <div>
+      <div class="eyebrow">Churpay (Pty) Ltd · Johannesburg</div>
+      <h1>Church giving and church admin, built for African churches.</h1>
+      <p>Churpay helps a South African church receive tithes and offerings digitally and run its whole operation, from members to books, in one affordable system. We are raising {{ASK}} to put sales teams in every major province, build a product team and open offices in Johannesburg and Durban.</p>
+    </div>
+    <svg class="il" aria-hidden="true"><use href="#il-growth"/></svg>
+  </div>
+
+  <nav class="page-pills" aria-label="Sections">
+    <a class="page-pill" href="#summary">Summary</a>
+    <a class="page-pill" href="#problem">Problem</a>
+    <a class="page-pill" href="#product">Product</a>
+    <a class="page-pill" href="#market">Market</a>
+    <a class="page-pill" href="#model">Business model</a>
+    <a class="page-pill" href="#gtm">Go to market</a>
+    <a class="page-pill" href="#competition">Competition</a>
+    <a class="page-pill" href="#operations">Team and offices</a>
+    <a class="page-pill" href="#financials">Financials</a>
+    <a class="page-pill" href="#ask">The ask</a>
+    <a class="page-pill" href="#risks">Risks</a>
+  </nav>
+
+  <section id="summary">
+    <h2>Executive summary</h2>
+    <div class="g4">
+      <div class="card kpi"><span>Raising</span><b class="num">{{ASK}}</b><em>for up to {{EQ}}%, in two tranches</em></div>
+      <div class="card kpi"><span>Paying churches, Oct 2028</span><b class="num">{{PAY}}</b><em>{{CH}} live churches in all</em></div>
+      <div class="card kpi"><span>Revenue a year, Oct 2028</span><b class="num">{{ARR}}</b><em>{{MRR}} a month</em></div>
+      <div class="card kpi"><span>Pays its own way from</span><b class="num">{{PROFIT}}</b><em>lowest cash {{LOW}} in {{LOWM}}</em></div>
+    </div>
+    <div class="card"><ul>
+      <li><b>The product is built and live:</b> member app on the App Store and Google Play, church portal, kiosk, pastors app and a sales CRM, on Johannesburg servers with a standby.</li>
+      <li><b>The first church pays:</b> Great Commission Church (146 members) is on the Growth plan and gives R10,000–R23,000 a month online through Churpay.</li>
+      <li><b>Money never touches us:</b> Paystack settles every gift into the church's own bank account. Churpay earns a subscription and a small fee per gift paid by the giver.</li>
+      <li><b>The raise buys speed:</b> 16 sales reps across five provinces, 4 developers and designers, a finance and operations lead, marketing and customer success, and offices.</li>
+    </ul></div>
+    <p class="fine">All financial figures are a planning model on our own prices and the sales plan's rep target, not a forecast. Assumptions are listed under Financials.</p>
+  </section>
+
+  <section id="problem">
+    <h2>The problem</h2>
+    <p class="lead">South African churches run on cash, paper and the trust of a few volunteers.</p>
+    <div class="g2">
+      <div class="card"><h3>For the church</h3><ul><li>Giving is mostly cash, counted by hand after the service and banked days later.</li><li>Members who do not carry cash cannot give, and visitors cannot give at all.</li><li>No report of this month's giving by fund, and no Section 18A tax certificates for givers.</li><li>Member, visitor and children's records on paper; people fall through the cracks as the church grows.</li></ul></div>
+      <div class="card"><h3>Why existing software does not fit</h3><ul><li>Global platforms are priced in dollars and built for American churches.</li><li>They do not count cash, speak isiZulu or Sesotho, or produce 18A certificates and the SARS IT3(d) file.</li><li>Local tools solve one piece: a giving link, or a spreadsheet, or an attendance app.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="product">
+    <h2>The product</h2>
+    <p class="lead">Giving comes first; the rest of the church runs on the same records.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Part</th><th>Who uses it</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><b>Member app</b></td><td>Members</td><td>Give by card or QR to any fund, once or monthly; receipts; church calendar, check-in, children, prayer, testimonies. English, isiZulu, Sesotho.</td></tr>
+        <tr><td><b>Giving page and QR</b></td><td>Visitors</td><td>The church's own web giving page. No app or account needed.</td></tr>
+        <tr><td><b>Church portal</b></td><td>Pastor, treasurer, administrator</td><td>Finance (giving by fund, cash counts, payouts, expenses, budgets, payroll, 18A, month-end summary), People, Church Life (services, service plans, events, forms, care), Admin.</td></tr>
+        <tr><td><b>Kiosk</b></td><td>Ushers, children's desk</td><td>Door check-in, children's drop-off and pickup codes, newcomers and first-time decisions, two-person cash counts.</td></tr>
+        <tr><td><b>Pastors app</b></td><td>Pastors</td><td>This Sunday, care, diary, finance at a glance, messages to the church.</td></tr>
+      </tbody>
+    </table></div></div>
+  </section>
+
+  <section id="market">
+    <h2>Market</h2>
+    <div class="g4">
+      <div class="card kpi"><span>People in South Africa</span><b class="num">62m</b><em>Census 2022</em></div>
+      <div class="card kpi"><span>Christian</span><b class="num">85.3%</b><em>about 53 million people, Census 2022</em></div>
+      <div class="card kpi"><span>Congregations</span><b class="num">~50,000</b><em>our estimate</em></div>
+      <div class="card kpi"><span>Every 1,000 paying churches</span><b class="num">R15m</b><em>a year</em></div>
+    </div>
+    <p class="fine">No official count of congregations exists. Our estimate assumes about one congregation per 1,000 Christians; independent (Zionist and Apostolic) churches alone are estimated in the thousands. Our plan reaches {{PAY}} paying churches by October 2028, about 5% of the estimate.</p>
+    <div class="g2">
+      <div class="card"><h3>Three kinds of buyer</h3><ul><li><b>Township and independent churches:</b> cash-heavy; buy cash counts, local languages and the free Starter plan.</li><li><b>Growing urban churches:</b> buy card giving, branches, check-in and children's safety.</li><li><b>Denominations and networks:</b> buy branch reporting, levies and 18A for every congregation.</li></ul></div>
+      <div class="card"><h3>After South Africa</h3><ul><li>SADC neighbours through South African denominations.</li><li>Nigeria, Ghana and Kenya, where Paystack already operates.</li><li>African churches abroad run from an African head office.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="model">
+    <h2>Business model</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th></th><th>Starter</th><th>Growth</th><th>Church+</th></tr></thead>
+      <tbody>
+        <tr><td><b>Subscription a month</b></td><td>R0</td><td>R499 (R4,999 a year)</td><td>R1,499 (R14,999 a year)</td></tr>
+        <tr><td><b>Fee per gift, paid by the giver</b></td><td>R2.50 + 1.5%</td><td>R2.50 + 1.25%</td><td>R2.50 + 1%</td></tr>
+        <tr><td><b>Branches · payroll staff · WhatsApp messages a month</b></td><td>1 · – · 50</td><td>2 · 5 · 300</td><td>4 · 15 · 1,000</td></tr>
+      </tbody>
+    </table></div></div>
+    <div class="g2">
+      <div class="card"><h3>About R1,280 a month per paying church</h3><p>R800 average subscription (70% Growth, 30% Church+) plus about R480 in fees on online giving, measured at our first paying church. Free Starter churches add about R400 a month in fees.</p></div>
+      <div class="card"><h3>Not VAT-registered</h3><p>Churpay is not yet VAT-registered, so no VAT is added to prices. Paystack's own processing fee is charged to the church separately and shown on every payout.</p></div>
+    </div>
+  </section>
+
+  <section id="gtm">
+    <h2>Go to market</h2>
+    <p class="lead">Church Growth Partners (sales reps) sell church by church in their own area; the founder and regional leads sell to denominations.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Region</th><th>Areas</th><th>Reps</th><th>From</th></tr></thead>
+      <tbody>
+        <tr><td><b>Gauteng North</b></td><td>Tshwane: Pretoria, Centurion, Soshanguve, Mamelodi, Atteridgeville</td><td>1, then 2</td><td>Nov 2026</td></tr>
+        <tr><td><b>Gauteng East</b></td><td>Ekurhuleni, Tembisa, Alexandra, Midrand</td><td>1, then 2</td><td>Nov 2026</td></tr>
+        <tr><td><b>Gauteng South</b></td><td>Soweto, Lenasia, Johannesburg south, the Vaal</td><td>1, then 2</td><td>Nov 2026</td></tr>
+        <tr><td><b>Gauteng West</b></td><td>Roodepoort, Randburg, Sandton, West Rand</td><td>1, then 2</td><td>Nov 2026</td></tr>
+        <tr><td><b>KwaZulu-Natal</b></td><td>Durban, Pietermaritzburg</td><td>2, then 4</td><td>Jan 2027</td></tr>
+        <tr><td><b>Eastern Cape</b></td><td>Gqeberha, East London</td><td>2</td><td>Mar 2027</td></tr>
+        <tr><td><b>Western Cape; Limpopo and Mpumalanga</b></td><td>Cape Town; Polokwane, Mbombela</td><td>1 each</td><td>May 2027</td></tr>
+      </tbody>
+    </table></div></div>
+    <div class="notes">
+      <div><b>Rep economics.</b><span>A rep costs about R19,000 a month (R10,000 base, R3,000 fuel, commission paid only after a church's first invoice clears) and signs 10 paying churches a month, adding about R12,800 of monthly revenue every month.</span></div>
+      <div><b>Hiring signal.</b><span>A region bringing 10 new paying churches a month gets another rep; under 5 after month 2 means coaching first.</span></div>
+      <div><b>Denominations.</b><span>From April 2027 a marketing budget for denomination deals, conferences and treasurer workshops; modelled at 10 extra paying churches a month.</span></div>
+    </div>
+  </section>
+
+  <section id="competition">
+    <h2>Competition</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th></th><th>Churpay</th><th>Global (Pushpay, Planning Center, Tithe.ly)</th><th>African (Asoriba, ChurchPad, ChurchPlus)</th></tr></thead>
+      <tbody>
+        <tr><td><b>Priced in rand, free start</b></td><td>Yes</td><td>Dollars</td><td>Partly</td></tr>
+        <tr><td><b>Cash counts and approval before banking</b></td><td>Yes</td><td>No</td><td>Limited</td></tr>
+        <tr><td><b>Section 18A certificates and IT3(d)</b></td><td>Yes, every plan</td><td>No</td><td>No</td></tr>
+        <tr><td><b>isiZulu and Sesotho</b></td><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><td><b>Kiosk, children's safety, payroll, branches</b></td><td>All included</td><td>Some, at extra cost</td><td>Some</td></tr>
+      </tbody>
+    </table></div></div>
+    <p class="fine">From our competitor review in June 2026. We found no South African church-giving platform of the same scope. Gaps we are closing: instant EFT and PayShap, mobile money for the rest of Africa.</p>
+  </section>
+
+  <section id="operations">
+    <h2>Team and offices</h2>
+    <div class="g2">
+      <div class="card"><h3>Team</h3><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Role</th><th>From</th><th class="r">Monthly cost</th></tr></thead>
+        <tbody>
+          <tr><td><b>Founder and CEO</b> · Mzwakhe Mzizi, pastor and developer</td><td>Now</td><td class="r num">R40,000</td></tr>
+          <tr><td>2 senior developers</td><td>Dec 2026</td><td class="r num">R120,000</td></tr>
+          <tr><td>App and testing developer</td><td>Jan 2027</td><td class="r num">R40,000</td></tr>
+          <tr><td>Head of finance and operations</td><td>Jan 2027</td><td class="r num">R55,000</td></tr>
+          <tr><td>Office administrator</td><td>Jan 2027</td><td class="r num">R12,000</td></tr>
+          <tr><td>Marketing manager</td><td>Feb 2027</td><td class="r num">R40,000</td></tr>
+          <tr><td>Customer success lead</td><td>Feb 2027</td><td class="r num">R30,000</td></tr>
+          <tr><td>2 regional leads</td><td>Feb 2027</td><td class="r num">R60,000</td></tr>
+          <tr><td>HR and admin officer</td><td>Mar 2027</td><td class="r num">R18,000</td></tr>
+          <tr><td>Product designer</td><td>Jul 2027</td><td class="r num">R40,000</td></tr>
+          <tr><td>Onboarding and support</td><td>2, then 1 per 300 churches</td><td class="r num">R12,000 each</td></tr>
+          <tr><td>Church Growth Partners</td><td>{{REPS}} by 2028</td><td class="r num">~R19,000 each</td></tr>
+        </tbody>
+      </table></div></div>
+      <div class="card"><h3>Offices</h3><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Office</th><th>From</th><th class="r">Monthly</th></tr></thead>
+        <tbody>
+          <tr><td><b>Johannesburg head office</b> · about 200 m² in Midrand (B-grade around R85–R154 per m²)</td><td>Jan 2027</td><td class="r num">R40,000</td></tr>
+          <tr><td><b>Durban office</b> · KZN team and denomination meetings</td><td>Mar 2027</td><td class="r num">R15,000</td></tr>
+          <tr><td>Gqeberha co-working desks</td><td>Mar 2027</td><td class="r num">R6,000</td></tr>
+          <tr><td>Cape Town co-working desks</td><td>May 2027</td><td class="r num">R6,000</td></tr>
+          <tr><td>Furniture and fit-out (once)</td><td>Jan – Mar 2027</td><td class="r num">R380,000</td></tr>
+          <tr><td>Laptop and phone per office hire (once)</td><td>On hiring</td><td class="r num">R20,000</td></tr>
+          <tr><td>Insurance, legal and audit</td><td>Jan 2027</td><td class="r num">R20,000</td></tr>
+        </tbody>
+      </table></div><p class="fine" style="margin-top:8px">Rents include services, parking and internet. Midrand is chosen for cost and for reaching Tshwane and Johannesburg reps.</p></div>
+    </div>
+  </section>
+
+  <section id="financials">
+    <h2>Financials</h2>
+    <p class="lead">End of each quarter, at the target of 10 paying churches per rep a month. Revenue and costs are per month; cash is cumulative from November 2026, before the raise.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Month</th><th class="r">Reps</th><th class="r">Paying churches</th><th class="r">All churches</th><th class="r">Revenue</th><th class="r">Costs</th><th class="r">Cash</th></tr></thead>
+      <tbody>{{QT}}</tbody>
+    </table></div></div>
+    <div class="g2">
+      <div class="card"><h3>Use of funds, 24 months</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th class="r">Spend</th><th class="r">Share</th></tr></thead><tbody>{{USES}}</tbody></table></div><p class="fine" style="margin-top:8px">Revenue over the same 24 months: {{REV}}. Cash at October 2028: {{CASH}} before the raise.</p></div>
+      <div class="card"><h3>Compared with staying self-funded</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th class="r">Self-funded</th><th class="r">With this raise</th></tr></thead><tbody>{{CMP}}</tbody></table></div></div>
+    </div>
+    <div class="card"><h3>Sensitivity: if reps sell less</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paying churches per rep a month</th><th class="r">Lowest cash</th><th>Pays its way from</th><th class="r">Paying churches Oct 2028</th><th class="r">Revenue a year Oct 2028</th></tr></thead><tbody>{{SENS}}</tbody></table></div></div>
+    <div class="card"><h3>Assumptions</h3><ul>
+      <li>Paying church R1,280 a month in Gauteng; KZN 86%, Western Cape 85%, Eastern Cape and Limpopo/Mpumalanga 80%. Free Starter church R400 a month.</li>
+      <li>A rep sells nothing in month 1, then 10 paying and 5 Starter churches a month. 1% of churches leave each month.</li>
+      <li>Denominations add 10 paying churches a month from April 2027.</li>
+      <li>Not included: VAT, tax on profit, Paystack's fee (paid by the church).</li>
+    </ul></div>
+  </section>
+
+  <section id="ask">
+    <h2>The ask</h2>
+    <div class="card ask"><b class="big num">{{ASK}}</b><div><h3>For up to {{EQ}}% of Churpay · proposed pre-money valuation {{PRE}}</h3><p>{{HALF}} at signing for Gauteng's four reps, KZN, the developers and the Johannesburg office. {{HALF}} when reps average 7 paying churches a month and Churpay passes 500 paying churches. The amount covers the slowest case we plan for ({{WORST}} at 2 paying churches per rep) with a 15% margin. Terms to agree.</p></div></div>
+    <div class="g4">
+      <div class="card kpi"><span>Milestone · Jun 2027</span><b class="num">10 reps</b><em>in five provinces</em></div>
+      <div class="card kpi"><span>Milestone · Dec 2027</span><b class="num">1,000+</b><em>paying churches</em></div>
+      <div class="card kpi"><span>Milestone · 2027</span><b class="num">Profitable</b><em>from {{PROFIT}}</em></div>
+      <div class="card kpi"><span>Milestone · Oct 2028</span><b class="num">{{ARR}}</b><em>revenue a year</em></div>
+    </div>
+  </section>
+
+  <section id="risks">
+    <h2>Risks and how we manage them</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Risk</th><th>What we do</th></tr></thead>
+      <tbody>
+        <tr><td><b>Reps sell less than planned</b></td><td>Second tranche only on milestones; hiring follows each region's results; ride-alongs and coaching under 5 a month.</td></tr>
+        <tr><td><b>The company depends on the founder</b></td><td>Three developers and a designer in the first months; a head of finance and operations; documented systems.</td></tr>
+        <tr><td><b>One payment provider</b></td><td>Paystack today; EFT and PayShap rails and a second provider are on the roadmap.</td></tr>
+        <tr><td><b>Data and children's safety</b></td><td>POPIA review and security testing in the first quarter; consent and child-data controls already in the product.</td></tr>
+        <tr><td><b>Churches give less in hard times</b></td><td>Subscription revenue does not depend on giving; free Starter keeps small churches with us.</td></tr>
+      </tbody>
+    </table></div></div>
+    <p class="fine">Contact: Mzwakhe Mzizi, founder · mzwakhe@churpay.com · churpay.com. Sources: Statistics South Africa, Census 2022; office rents from 2025 Johannesburg market reports; giving per church from Great Commission Church's online giving on Churpay. Model: brand/documents/funding/.</p>
+  </section>
+</div>

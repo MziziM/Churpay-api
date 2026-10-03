@@ -1,0 +1,35 @@
+<title>Churpay Investor Deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+{{DECK_CSS}}
+/* product slides: a real screen beside what it does */
+.tour{display:grid;grid-template-columns:1.55fr 1fr;gap:30px;flex:1;min-height:0;align-items:start}
+.shot{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 10px 30px rgba(20,27,34,.14);background:var(--page)}
+.shot-frame{border-radius:16px;overflow:hidden;max-height:396px}
+.say{display:grid;gap:12px;align-content:start}
+.say .card{padding:16px 18px}
+.say .card h3{font-size:16.5px}
+.say .card p{font-size:14.5px;margin-top:4px}
+.slide .tbl td,.slide .tbl th{padding-top:9px;padding-bottom:9px}
+.slide .bar{grid-template-columns:230px 1fr 170px}
+</style>
+{{SPRITE}}
+<div class="deck">
+  <div class="bar-top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="ctrl">
+      <button class="page-pill" id="prev" type="button">Back</button>
+      <span class="count num" id="count">1 / {{N}}</span>
+      <button class="page-pill" id="next" type="button">Next</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+{{SLIDES}}
+  </div>
+  <div class="dots" id="dots"></div>
+</div>
+<script>
+{{DECK_JS}}
+</script>

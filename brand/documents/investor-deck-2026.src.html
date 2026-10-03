@@ -1,0 +1,117 @@
+<title>Churpay Investor Deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+{{DECK_CSS}}
+/* product slides: a real screen beside what it does */
+.tour{display:grid;grid-template-columns:1.55fr 1fr;gap:30px;flex:1;min-height:0;align-items:start}
+.shot{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 10px 30px rgba(20,27,34,.14);background:var(--page)}
+.shot-frame{border-radius:16px;overflow:hidden;max-height:396px}
+.say{display:grid;gap:12px;align-content:start}
+.say .card{padding:16px 18px}
+.say .card h3{font-size:16.5px}
+.say .card p{font-size:14.5px;margin-top:4px}
+.slide .tbl td,.slide .tbl th{padding-top:9px;padding-bottom:9px}
+.slide .bar{grid-template-columns:230px 1fr 170px}
+</style>
+{{SPRITE}}
+<div class="deck">
+  <div class="bar-top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="ctrl">
+      <button class="page-pill" id="prev" type="button">Back</button>
+      <span class="count num" id="count">1 / 16</span>
+      <button class="page-pill" id="next" type="button">Next</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+<article class="slide warm"><div class="cover"><div><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><div class="eyebrow">Investor presentation · October 2026</div>
+<h1 style="margin-top:12px">Church giving and church admin, built for African churches.</h1>
+<p class="lede" style="margin-top:18px">Raising R12.0m to put a sales team in every major South African province, build a product team and open offices.</p></div>
+<svg class="il" aria-hidden="true"><use href="#il-growth"/></svg></div></article>
+<article class="slide "><div class="eyebrow">The problem</div><h2>Churches run on cash, paper and trust.</h2>
+<div class="cols c3">
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-coins"/></svg><h3>Giving is mostly cash</h3><p>Envelopes counted by hand after the service, banked days later. Members who do not carry cash cannot give at all.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-people"/></svg><h3>Records live in exercise books</h3><p>Members, visitors and children on paper and old phones. People fall through the cracks as a church grows.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-cert"/></svg><h3>Treasurers carry the risk</h3><p>No monthly report by fund, no Section 18A tax certificates, no proof for the council of where the money went.</p></div></div>
+<p class="lede" style="font-size:17px">Global platforms are priced in dollars and built for American churches: no cash counting, no isiZulu or Sesotho, no 18A.</p><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>2</span></div></article>
+<article class="slide "><div class="eyebrow">The product</div><h2>One system for giving and for running the church.</h2>
+<div class="tour"><div class="shot-frame"><img class="shot" src="{{IMG:portal-home}}" alt="Church portal home"></div>
+<div class="say"><div class="card"><h3>Members give in two taps</h3><p>Card or QR, to any fund, the fee shown before paying. Money settles in the church's own bank account.</p></div>
+<div class="card"><h3>The church portal</h3><p>Finance, people and church life for the pastor, treasurer and administrator.</p></div>
+<div class="card"><h3>Sundays at the building</h3><p>A kiosk for check-in, children's safety and two-person cash counts.</p></div></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>3</span></div></article>
+<article class="slide "><div class="eyebrow">The product · live today</div><h2>Four parts, one set of records.</h2>
+<div class="cols c4">
+<div class="card"><img class="shot" style="max-height:170px;object-fit:cover;object-position:top" src="{{IMG:app-give}}" alt=""><h3 style="margin-top:12px">Member app</h3><p>iPhone and Android. English, isiZulu, Sesotho.</p></div>
+<div class="card"><img class="shot" style="max-height:170px;object-fit:cover;object-position:top" src="{{IMG:portal-finance}}" alt=""><h3 style="margin-top:12px">Church portal</h3><p>Giving by fund, 18A, payroll, branches, people.</p></div>
+<div class="card"><img class="shot" style="max-height:170px;object-fit:cover;object-position:top" src="{{IMG:kiosk}}" alt=""><h3 style="margin-top:12px">Kiosk</h3><p>Check-in, kids pickup codes, cash counts.</p></div>
+<div class="card"><img class="shot" style="max-height:170px;object-fit:cover;object-position:top" src="{{IMG:pastors-app}}" alt=""><h3 style="margin-top:12px">Pastors app</h3><p>This Sunday, care, diary and finance on the phone.</p></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4</span></div></article>
+<article class="slide warm"><div class="eyebrow">Why we win</div><h2>We build what the big platforms don't.</h2>
+<div class="cols c4">
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-coins"/></svg><h3>Cash and card together</h3><p>Two-person cash counts and approval before banking, in the same books as card giving.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-cert"/></svg><h3>South African compliance</h3><p>Section 18A certificates and the SARS IT3(d) file on every plan, POPIA, payroll tax.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><h3>Branches and networks</h3><p>Multi-campus churches and denominations from one head office.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-people"/></svg><h3>Built by a pastor</h3><p>The founder is a practising pastor and the developer who built the platform.</p></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5</span></div></article>
+<article class="slide "><div class="eyebrow">Market</div><h2>53 million South African Christians. Gauteng first.</h2>
+<div class="stats"><div><b class="num">62m</b><span>people in South Africa (Census 2022)</span></div><div><b class="num">85.3%</b><span>Christian (Census 2022)</span></div><div><b class="num">~50,000</b><span>congregations, our estimate*</span></div><div><b class="num">R1,280</b><span>revenue per paying church a month</span></div></div>
+<p class="lede" style="font-size:17px">Every 1,000 paying churches is about R15m a year. Our plan reaches 2,563 paying churches by October 2028: about 5% of our estimate of the market.</p>
+<p class="fine">*No official count of congregations exists. Estimate: about one congregation per 1,000 Christians; independent churches alone number in the thousands.</p><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div></article>
+<article class="slide "><div class="eyebrow">Business model</div><h2>Free to start. Two ways we earn.</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Starter</th><th>Growth</th><th>Church+</th></tr></thead><tbody>
+<tr><td><b>Subscription a month</b></td><td>R0</td><td>R499</td><td>R1,499</td></tr>
+<tr><td><b>Fee per gift, paid by the giver</b></td><td>R2.50 + 1.5%</td><td>R2.50 + 1.25%</td><td>R2.50 + 1%</td></tr>
+<tr><td><b>Includes</b></td><td>Giving, funds, QR, pledges, 18A</td><td>Recurring giving, cash counts, payroll, month-end summary</td><td>Lowest fee, governance, audit history</td></tr></tbody></table></div>
+<div class="cols c2"><div class="card"><div class="big"><b class="num">R800</b><span>subscription</span></div><p>Average of 70% Growth and 30% Church+.</p></div><div class="card"><div class="big"><b class="num">R480</b><span>fees on giving</span></div><p>About R30,000 a month given online per church, at about 1.6%. Measured at our first paying church.</p></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>7</span></div></article>
+<article class="slide warm"><div class="eyebrow">Where we are</div><h2>Built, live, and selling.</h2>
+<div class="cols c3">
+<div class="card"><h3>Live in both app stores</h3><p>Member app 1.0.7 on the App Store and Google Play. Apple approved in-app giving on iPhone in September 2026.</p></div>
+<div class="card"><h3>First paying church</h3><p>Great Commission Church: 146 members on Growth, R10,000–R23,000 given online a month through Churpay.</p></div>
+<div class="card"><h3>Money never held by us</h3><p>Paystack settles every gift into the church's own bank account.</p></div>
+<div class="card"><h3>Full platform built</h3><p>Portal, kiosk, pastors app, CRM for reps, Johannesburg servers with a standby.</p></div>
+<div class="card"><h3>Sales started</h3><p>First Church Growth Partner selling in Gauteng since September 2026, with a demo church and training.</p></div>
+<div class="card"><h3>Low cost so far</h3><p>Built by the founder on own money. Every rand raised goes to growth.</p></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div></article>
+<article class="slide "><div class="eyebrow">Go to market</div><h2>Reps in every major province. Denominations on top.</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Where</th><th>Reps</th><th>From</th></tr></thead><tbody>
+<tr><td><b>Gauteng</b> · North, South, East, West</td><td>4, then 8</td><td>November 2026; 4 more January 2028</td></tr>
+<tr><td><b>KwaZulu-Natal</b> · Durban, Pietermaritzburg</td><td>2, then 4</td><td>January 2027</td></tr>
+<tr><td><b>Eastern Cape</b> · Gqeberha, East London</td><td>2</td><td>March 2027</td></tr>
+<tr><td><b>Western Cape; Limpopo and Mpumalanga</b></td><td>1 each</td><td>May 2027</td></tr></tbody></table></div>
+<div class="cols c2"><div class="card"><h3>A rep pays for themselves in 2 months</h3><p>A rep costs about R19,000 a month and signs 10 paying churches a month: R12,800 of new monthly revenue every month.</p></div><div class="card"><h3>Denominations</h3><p>One head office brings many congregations. From April 2027, a dedicated budget for denomination deals.</p></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div></article>
+<article class="slide "><div class="eyebrow">Competition</div><h2>The local all-in-one with cash, 18A and local languages.</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Churpay</th><th>Global platforms<br><span style="font-weight:400">Pushpay, Planning Center, Tithe.ly</span></th><th>African platforms<br><span style="font-weight:400">Asoriba, ChurchPad, ChurchPlus</span></th></tr></thead><tbody>
+<tr><td><b>Priced in rand, free start</b></td><td>Yes</td><td>Dollars</td><td>Partly</td></tr>
+<tr><td><b>Cash counts and approval</b></td><td>Yes</td><td>No</td><td>Limited</td></tr>
+<tr><td><b>Section 18A and IT3(d)</b></td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td><b>isiZulu and Sesotho</b></td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td><b>Kiosk, children's safety, payroll, branches</b></td><td>All</td><td>Some, extra cost</td><td>Some</td></tr></tbody></table></div>
+<p class="fine">From our competitor review, June 2026. No South African church-giving platform of this scope was found.</p><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>10</span></div></article>
+<article class="slide "><div class="eyebrow">Team</div><h2>A founder who is the customer, and the team we will hire.</h2>
+<div class="cols c3"><div class="card"><h3>Mzwakhe Mzizi · Founder and CEO</h3><p>Practising pastor and software developer. Built the whole platform and leads sales.</p></div>
+<div class="card"><h3>Hiring with this round</h3><p>3 developers and a product designer · head of finance and operations · marketing manager · customer success lead · HR and admin · 2 regional leads.</p></div>
+<div class="card"><h3>Sales</h3><p>16 Church Growth Partners by 2028. People with trust in the community: church administrators, deacons and treasurers.</p></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>11</span></div></article>
+<article class="slide warm"><div class="eyebrow">Offices</div><h2>A head office in Johannesburg. A base in each province.</h2>
+<div class="cols c4"><div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><h3>Johannesburg head office</h3><p>About 200 m² in Midrand, from January 2027. Product, finance, support and the Gauteng reps.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><h3>Durban office</h3><p>From March 2027, for the KZN team and denomination meetings.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-people"/></svg><h3>Gqeberha and Cape Town</h3><p>Co-working desks from 2027 for the reps there.</p></div>
+<div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-coins"/></svg><h3>About R67,000 a month</h3><p>All offices together, plus R380,000 once for furniture and fit-out.</p></div></div><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>12</span></div></article>
+<article class="slide "><div class="eyebrow">Financial plan</div><h2>2,563 paying churches and R41.3m a year by October 2028.</h2>
+<div class="bars" style="margin-top:6px"><div class="bar"><span class="k">Mar 27</span><div class="track"><div class="fill" style="width:8.0%"></div></div><span class="v num">R3.5m · 200</span></div><div class="bar"><span class="k">Jun 27</span><div class="track"><div class="fill" style="width:18.4%"></div></div><span class="v num">R7.9m · 482</span></div><div class="bar"><span class="k">Sep 27</span><div class="track"><div class="fill" style="width:29.8%"></div></div><span class="v num">R12.8m · 794</span></div><div class="bar"><span class="k">Dec 27</span><div class="track"><div class="fill" style="width:40.9%"></div></div><span class="v num">R17.6m · 1,097</span></div><div class="bar"><span class="k">Mar 28</span><div class="track"><div class="fill" style="width:56.4%"></div></div><span class="v num">R24.3m · 1,511</span></div><div class="bar"><span class="k">Jun 28</span><div class="track"><div class="fill" style="width:73.7%"></div></div><span class="v num">R31.7m · 1,971</span></div><div class="bar"><span class="k">Oct 28</span><div class="track"><div class="fill" style="width:96.0%"></div></div><span class="v num">R41.3m · 2,563</span></div></div>
+<p class="fine" style="font-size:14px">Revenue a year at each month's rate · paying churches. Lowest cash −R4.1m in Jul 27; pays its own way from Aug 27. Planning model, not a forecast.</p><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>13</span></div></article>
+<article class="slide "><div class="eyebrow">Use of funds</div><h2>Where the money goes over 24 months.</h2>
+<div class="bars" style="margin-top:6px"><div class="bar"><span class="k">Sales team</span><div class="track"><div class="fill" style="width:96.0%"></div></div><span class="v num">29% · R6.6m</span></div><div class="bar"><span class="k">Head office and governance</span><div class="track"><div class="fill" style="width:92.3%"></div></div><span class="v num">28% · R6.4m</span></div><div class="bar"><span class="k">Product and technology</span><div class="track"><div class="fill" style="width:63.0%"></div></div><span class="v num">19% · R4.4m</span></div><div class="bar"><span class="k">Offices and equipment</span><div class="track"><div class="fill" style="width:29.0%"></div></div><span class="v num">9% · R2.0m</span></div><div class="bar"><span class="k">Customer success</span><div class="track"><div class="fill" style="width:27.2%"></div></div><span class="v num">8% · R1.9m</span></div><div class="bar"><span class="k">Marketing and denominations</span><div class="track"><div class="fill" style="width:20.8%"></div></div><span class="v num">6% · R1.4m</span></div></div>
+<p class="fine" style="font-size:14px">Total spend R22.7m over 24 months. Revenue of R34.4m over the same period pays for most of it; the raise covers the gap until the churches carry the company.</p><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>14</span></div></article>
+<article class="slide "><div class="eyebrow">Sensitivity</div><h2>If reps sell less, the money still lasts.</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paying churches per rep a month</th><th class="r">Lowest cash</th><th>Pays its way from</th><th class="r">Paying churches Oct 2028</th><th class="r">Revenue a year Oct 2028</th></tr></thead><tbody><tr><td><b>10 a month · target</b></td><td class="r num">−R4.1m</td><td>Aug 27</td><td class="r num">2,563</td><td class="r num">R41.3m</td></tr><tr><td><b>7 a month</b></td><td class="r num">−R5.1m</td><td>Nov 27</td><td class="r num">1,795</td><td class="r num">R30.5m</td></tr><tr><td><b>4 a month</b></td><td class="r num">−R7.2m</td><td>Apr 28</td><td class="r num">1,027</td><td class="r num">R19.7m</td></tr><tr><td><b>2 a month · very slow</b></td><td class="r num">−R10.3m</td><td>Sep 28</td><td class="r num">514</td><td class="r num">R12.5m</td></tr></tbody></table></div>
+<p class="fine" style="font-size:14px">R12.0m covers the slowest case (R10.3m) with a 15% margin.</p><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>15</span></div></article>
+<article class="slide warm"><div class="eyebrow">The ask</div><h2>R12.0m for up to 20% of Churpay.</h2>
+<div class="cols c3"><div class="card"><div class="big"><b class="num">R6.0m</b><span>now</span></div><p>Gauteng 4 reps, KZN, developers, head office in Johannesburg.</p></div>
+<div class="card"><div class="big"><b class="num">R6.0m</b><span>on milestones</span></div><p>Released when reps average 7 paying churches a month and Churpay passes 500 paying churches.</p></div>
+<div class="card"><div class="big"><b class="num">R48.0m</b><span>pre-money</span></div><p>Proposed valuation at 20%. Terms to agree.</p></div></div>
+<p class="lede" style="font-size:17px">Contact: Mzwakhe Mzizi · mzwakhe@churpay.com · churpay.com</p><div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>16</span></div></article>
+  </div>
+  <div class="dots" id="dots"></div>
+</div>
+<script>
+{{DECK_JS}}
+</script>
