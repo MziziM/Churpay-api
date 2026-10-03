@@ -6,6 +6,8 @@ import { normalizeRegistrationNumber, normalizeSaIdNumber, onboardingDocumentFor
 test("registration numbers: CIPC and NPO formats pass, junk is refused, blank is allowed", () => {
   assert.equal(normalizeRegistrationNumber("2019/123456/08"), "2019/123456/08");
   assert.equal(normalizeRegistrationNumber(" 123-456 npo "), "123-456 NPO");
+  assert.equal(normalizeRegistrationNumber("2026 / 722471 / 08"), "2026/722471/08"); // as one church typed it
+  assert.deepEqual(onboardingDocumentFor({ registrationNumber: "2026 / 722471 / 08" }), { documentType: "businessRegistrationNumber", documentNumber: "2026/722471/08" });
   assert.equal(normalizeRegistrationNumber(""), "");
   assert.equal(normalizeRegistrationNumber("abc"), null);
   assert.equal(normalizeRegistrationNumber("<script>"), null);

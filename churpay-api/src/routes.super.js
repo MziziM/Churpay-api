@@ -5579,7 +5579,7 @@ router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify",
     }
 
     // the number Paystack checks against: typed in the Verify window, or the one the church gave at sign-up
-    let doc = { documentType: req.body?.documentType, documentNumber: req.body?.documentNumber };
+    let doc = { documentType: req.body?.documentType, documentNumber: req.body?.documentType === "businessRegistrationNumber" ? (normalizeRegistrationNumber(req.body?.documentNumber) || req.body?.documentNumber) : req.body?.documentNumber };
     if (!String(doc.documentNumber || "").trim()) {
       const numbers = await db.oneOrNone(
         `select registration_number as "registrationNumber", representative_id_number as "representativeIdNumber" from church_onboarding_requests where id = $1`,
@@ -5607,6 +5607,7 @@ router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify",
       verificationError = nameCheck.ok ? null : nameCheck.reason;
     } catch (err) {
       verificationError = err?.message || "Bank account verification failed.";
+      console.warn("[super/church-onboarding] Paystack bank check refused", { requestId, bankCode, documentType: doc.documentType, error: verificationError, details: err?.details || null });
     }
 
     const updated = await db.one(

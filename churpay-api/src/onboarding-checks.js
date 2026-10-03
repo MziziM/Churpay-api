@@ -10,7 +10,8 @@ const clean = (v, max = 60) => String(v ?? "").trim().slice(0, max);
 
 /** A CIPC (2019/123456/08), NPO (123-456 NPO) or similar registration number: letters, digits and / - . spaces. */
 export function normalizeRegistrationNumber(value) {
-  const v = clean(value, 40).toUpperCase().replace(/\s+/g, " ");
+  // the form Paystack and CIPC use: no spaces around / - . ("2026 / 722471 / 08" → "2026/722471/08")
+  const v = clean(value, 40).toUpperCase().replace(/\s+/g, " ").replace(/\s*([/\-.])\s*/g, "$1");
   if (!v) return "";
   if (!/^[A-Z0-9][A-Z0-9 /.\-]{4,38}[A-Z0-9]$/.test(v) || !/\d{3}/.test(v)) return null;
   return v;
@@ -36,7 +37,7 @@ export const maskIdNumber = (v) => (v ? `••••••••••${String(
 
 /** The document Paystack checks the account against: the registration number first, then the representative's ID. */
 export function onboardingDocumentFor({ registrationNumber, representativeIdNumber } = {}) {
-  if (registrationNumber) return { documentType: "businessRegistrationNumber", documentNumber: registrationNumber };
+  if (registrationNumber) return { documentType: "businessRegistrationNumber", documentNumber: normalizeRegistrationNumber(registrationNumber) || String(registrationNumber).trim() };
   if (representativeIdNumber) return { documentType: "identityNumber", documentNumber: representativeIdNumber };
   return null;
 }
@@ -58,6 +59,7 @@ export async function checkChurchBankAccount({ churchName, bankCode, accountNumb
     if (!recheck.ok) return { status: "name_mismatch", error: recheck.reason, bankCode, accountNumber, accountName: resolved?.accountName || accountName };
     return { status: "verified", error: null, bankCode: resolved?.bankCode || bankCode, accountNumber: resolved?.accountNumber || accountNumber, accountName: resolved?.accountName || accountName };
   } catch (err) {
+    console.warn("[onboarding-checks] Paystack bank check refused", { bankCode, documentType, error: err?.message || err, details: err?.details || null });
     return { status: "verification_failed", error: err?.message || "Paystack could not check this bank account.", bankCode, accountNumber, accountName };
   }
 }
