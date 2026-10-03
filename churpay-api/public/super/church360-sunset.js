@@ -47,13 +47,17 @@
     var d = f.detail || {}; var ps = d.paystackStatus || {}; var sub = subscription(f); var tx = arr(f.transactions); var pays = arr(f.payouts); var admins = arr(d.admins); var items = openItems(f);
     var monthGiving = tx.filter(function (t) { return txWord(t)[0] === 'ok' && sameMonth(t.createdAt); }).reduce(function (s, t) { return s + num(t.amount); }, 0);
     var paidOut = pays.filter(function (p) { return payoutWord(p)[0] === 'ok'; }).reduce(function (s, p) { return s + payoutNet(p); }, 0);
-    var subState = String(sub.status || c.operationsSubscriptionStatus || '').toUpperCase(); var price = num(sub.priceCents || c.operationsSubscriptionPriceCents) / 100; var renews = sub.currentPeriodEnd || c.operationsSubscriptionCurrentPeriodEnd;
+    var subState = String(sub.status || c.operationsSubscriptionStatus || '').toUpperCase();
+    // a plan with no subscription behind it (Starter) is free: no price, no renewal (the column default R499 is not a price)
+    var paying = /^(ACTIVE|TRIALING|PAST_DUE|GRACE)$/.test(subState) && !!(sub.planCode || sub.plan);
+    var noSub = !subState || subState === 'INACTIVE'; // never had a paid plan (Starter); a suspended or cancelled one still says so
+    var price = paying ? num(sub.priceCents || c.operationsSubscriptionPriceCents) / 100 : 0; var renews = paying ? (sub.currentPeriodEnd || c.operationsSubscriptionCurrentPeriodEnd) : null;
     var ob = f.onboarding; var obState = onbState(ob);
     var statusRows =
       row('ob-cert', 'FICA', ob ? 'Onboarding request · ' + K.dayShort(ob.createdAt || ob.created_at) : 'No onboarding record linked to this church', !ob ? 'off' : /APPROV|VERIFIED/.test(obState) ? 'ok' : /REJECT|DECLIN/.test(obState) ? 'late' : 'wait', !ob ? 'None' : /APPROV|VERIFIED/.test(obState) ? 'Complete' : label(obState)) +
       row('ob-coins', 'Settlement bank', ps.settlementBank ? ps.settlementBank + (ps.accountLast4 ? ' ····' + ps.accountLast4 : '') + (ps.accountName ? ' · ' + ps.accountName : '') : 'No settlement account yet', ps.settlementBank ? 'ok' : 'wait', ps.settlementBank ? 'On file' : 'Missing') +
       row('ob-qr', 'Paystack', ps.lastAttemptError ? String(ps.lastAttemptError).slice(0, 80) : ps.connected ? 'Subaccount live' + (ps.connectedAt ? ' · since ' + K.dayShort(ps.connectedAt) : '') : 'Subaccount not connected', ps.lastAttemptError ? 'late' : ps.connected ? 'ok' : 'wait', ps.lastAttemptError ? 'Error' : ps.connected ? 'Connected' : 'Not yet') +
-      row('ob-cal', 'Plan', [subPlanName(sub.plan) || planName(f), price ? money(price) : '', renews ? (subState === 'TRIALING' ? 'trial ends ' : 'renews ') + K.dayShort(renews) : ''].filter(Boolean).join(' · '), /PAST_DUE|SUSPENDED|CANCEL/.test(subState) ? 'late' : subState === 'TRIALING' || subState === 'GRACE' ? 'wait' : 'ok', subState ? label(subState === 'ACTIVE' ? 'Paid' : subState) : 'Free');
+      row('ob-cal', 'Plan', [(!noSub && subPlanName(sub.planCode || sub.plan)) || planName(f), price ? money(price) : (noSub ? 'no subscription' : ''), renews ? (subState === 'TRIALING' ? 'trial ends ' : 'renews ') + K.dayShort(renews) : ''].filter(Boolean).join(' · '), !noSub && /PAST_DUE|SUSPENDED|CANCEL/.test(subState) ? 'late' : subState === 'TRIALING' || subState === 'GRACE' ? 'wait' : 'ok', noSub ? 'Free' : label(subState === 'ACTIVE' ? 'Paid' : subState));
     var canRows = '<div class="rows" style="margin-top:8px"><div class="quiet">' + svg('ob-more') + '<span><b>Support can</b><small>resend onboarding email · request a refund · add a note · reply to the church</small></span></div><div class="quiet">' + svg('ob-cert') + '<span><b>Owner can also</b><small>trials and plan · settlement · bank accounts · pause the church</small></span><span class="owner"><i class="ti ti-lock"></i>Owner</span></div></div>';
     return '<div class="sunset-overview sunset-church360">' +
       '<div class="nv-grid hy">' +

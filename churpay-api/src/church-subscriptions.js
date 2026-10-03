@@ -767,12 +767,14 @@ export async function loadChurchSubscription(churchId, { client = db } = {}) {
       // 30-day trial. This avoids requiring an explicit subscription creation step for
       // brand-new churches — they get full Growth access for DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS
       // automatically, after which the standard gate applies.
+      // A church that chose Starter is on Starter: free, no trial (churpay.com says so). Only other new churches get the
+      // automatic Growth trial (founder 2026-10-03: "Plan Growth · R499 · renews 02 Nov but they are on Starter").
       const church = await client.oneOrNone(
-        "select created_at as \"createdAt\" from churches where id=$1 limit 1",
+        "select created_at as \"createdAt\", upper(coalesce(platform_fee_tier, '')) as tier from churches where id=$1 limit 1",
         [id]
-      ).catch(() => null);
+      ).catch(() => client.oneOrNone("select created_at as \"createdAt\" from churches where id=$1 limit 1", [id]).catch(() => null));
       const churchCreatedAt = toDateOrNull(church?.createdAt);
-      if (churchCreatedAt) {
+      if (churchCreatedAt && church?.tier !== "STARTER") {
         const trialEndsAt = addDays(churchCreatedAt, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS);
         if (trialEndsAt.getTime() >= Date.now()) {
           const synthetic = {
