@@ -61,6 +61,7 @@ import {
 } from "./platform-features.js";
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
+import { onboardingReadiness, onboardingDocumentFor, maskIdNumber, autoCheckOnboardingBank } from "./onboarding-checks.js";
 import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
 import { listOpenEmailBounces, resolveEmailBounce } from "./email-bounces.js";
 import { listOpenAppErrors, resolveAppError } from "./error-tracking.js";
@@ -4307,6 +4308,7 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
       "church_onboarding_requests",
       "payfast_connect_requested"
     ).catch(() => false);
+    const hasOnboardingNumbers = await hasColumn("church_onboarding_requests", "registration_number").catch(() => false);
 
     if (status && ["pending", "approved", "rejected"].includes(status)) {
       where.push(`r.verification_status = $${idx}`);
@@ -4427,11 +4429,16 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
           hasOnboardingBankAccounts
             ? `(select count(*)::int from church_onboarding_bank_accounts ba where ba.request_id = r.id) as "bankAccountsCount",
         (select ba.bank_name from church_onboarding_bank_accounts ba where ba.request_id = r.id and ba.is_primary = true order by ba.created_at asc limit 1) as "primaryBankName",
-        (select right(ba.account_number, 4) from church_onboarding_bank_accounts ba where ba.request_id = r.id and ba.is_primary = true order by ba.created_at asc limit 1) as "primaryAccountLast4",`
+        (select right(ba.account_number, 4) from church_onboarding_bank_accounts ba where ba.request_id = r.id and ba.is_primary = true order by ba.created_at asc limit 1) as "primaryAccountLast4",
+        (select ba.verification_status from church_onboarding_bank_accounts ba where ba.request_id = r.id and ba.is_primary = true order by ba.created_at asc limit 1) as "primaryBankStatus",
+        (select ba.verification_error from church_onboarding_bank_accounts ba where ba.request_id = r.id and ba.is_primary = true order by ba.created_at asc limit 1) as "primaryBankError",`
             : `0 as "bankAccountsCount",
         null::text as "primaryBankName",
-        null::text as "primaryAccountLast4",`
+        null::text as "primaryAccountLast4",
+        null::text as "primaryBankStatus",
+        null::text as "primaryBankError",`
         }
+        ${hasOnboardingNumbers ? `r.registration_number as "registrationNumber", (nullif(r.representative_id_number, '') is not null) as "hasRepresentativeIdNumber",` : `null::text as "registrationNumber", false as "hasRepresentativeIdNumber",`}
         ${
           hasOnboardingPayfastActivation
             ? `coalesce(r.payfast_connect_requested, false) as "payfastConnectRequested",
@@ -4461,6 +4468,8 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
         ...row,
         churchSizeCategory: normalizeOnboardingChurchSizeCategory(row.churchSizeCategory),
         churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(row.churchSizeCategory),
+        // what approval will ask, worked out ahead so the list says "Ready to approve" or what is left
+        readiness: onboardingReadiness(row, Number(row.bankAccountsCount) > 0 ? [{ isPrimary: true, verificationStatus: row.primaryBankStatus, verificationError: row.primaryBankError }] : []),
       })),
       meta: {
         limit,
@@ -4537,6 +4546,7 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
       "messaging_allowance_override"
     ).catch(() => false);
 
+    const hasOnboardingNumbersDetail = await hasColumn("church_onboarding_requests", "registration_number").catch(() => false);
     const row = await db.oneOrNone(
       `
       select
@@ -4616,6 +4626,7 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
         null::text as "proofOfAddressMime",
         null::int as "proofOfAddressBytes",`
         }
+        ${hasOnboardingNumbersDetail ? `r.registration_number as "registrationNumber", r.representative_id_number as "representativeIdNumberRaw",` : `null::text as "registrationNumber", null::text as "representativeIdNumberRaw",`}
         r.bank_confirmation_filename as "bankConfirmationFilename",
         r.bank_confirmation_mime as "bankConfirmationMime",
         octet_length(r.bank_confirmation_document) as "bankConfirmationBytes",
@@ -4806,6 +4817,11 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
     };
     delete request.payfastMerchantKeyEncrypted;
     delete request.payfastPassphraseEncrypted;
+    // the representative's ID number never leaves the server whole: the owner sees the last digits, Verify uses it
+    request.hasRepresentativeIdNumber = Boolean(request.representativeIdNumberRaw);
+    request.representativeIdNumberMasked = maskIdNumber(request.representativeIdNumberRaw);
+    delete request.representativeIdNumberRaw;
+    request.readiness = onboardingReadiness(request, bankAccounts);
 
     return res.json({ request });
   } catch (err) {
@@ -5530,6 +5546,15 @@ router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify",
       });
     }
 
+    // the number Paystack checks against: typed in the Verify window, or the one the church gave at sign-up
+    let doc = { documentType: req.body?.documentType, documentNumber: req.body?.documentNumber };
+    if (!String(doc.documentNumber || "").trim()) {
+      const numbers = await db.oneOrNone(
+        `select registration_number as "registrationNumber", representative_id_number as "representativeIdNumber" from church_onboarding_requests where id = $1`,
+        [requestId]
+      ).catch(() => null);
+      doc = onboardingDocumentFor(numbers || {}) || doc;
+    }
     let resolved = null;
     let verificationStatus = "verification_failed";
     let verificationError = null;
@@ -5539,8 +5564,8 @@ router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify",
         bankCode,
         accountName: row.account_name,
         accountType: row.account_type || row.bank_name,
-        documentType: req.body?.documentType,
-        documentNumber: req.body?.documentNumber,
+        documentType: doc.documentType,
+        documentNumber: doc.documentNumber,
       });
       const nameCheck = validateChurchSettlementAccountName({
         churchName: row.church_name,
@@ -5632,6 +5657,9 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const overrideAdminFullName = normalize(req.body?.adminFullName);
     const overrideAdminPhone = normalizePhone(req.body?.adminPhone);
     const overrideAdminEmail = normalizeEmail(req.body?.adminEmail);
+    // a bank account not yet checked is checked now with the church's sign-up numbers, so Approve never stops on a
+    // check nobody ran (founder 2026-10-03: "when I approve everything has already been checked")
+    if (isUuid(requestId)) await autoCheckOnboardingBank(db, requestId);
     const freeTrialMonths = resolveFreeTrialMonths(req.body);
     const grantAnchorChurchTrial = freeTrialMonths !== null;
     if (grantAnchorChurchTrial && normalizeSuperRole(req.superAdmin?.superRole) !== "OWNER") {

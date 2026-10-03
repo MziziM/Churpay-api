@@ -37,6 +37,7 @@ import {
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { listPaystackBanks } from "./paystack-church.js";
+import { normalizeRegistrationNumber, normalizeSaIdNumber, checkChurchBankAccount, autoCheckOnboardingBank } from "./onboarding-checks.js";
 import { resolveExistingChurchMemberByContact } from "./public-giving-member-link.js";
 import { platformTierSupportsAdvancedFinance } from "./platform-features.js";
 import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
@@ -2798,6 +2799,46 @@ router.get("/settlement-banks", async (req, res) => {
   }
 });
 
+// The sign-up form checks the bank account with Paystack before the church moves on, so a wrong number or an account in
+// a person's name is fixed while they are still on the page (founder 2026-10-03). A few tries per address an hour: each
+// one is a Paystack call.
+const bankCheckTries = new Map();
+router.post("/church-onboarding/bank-check", express.json({ limit: "20kb" }), async (req, res) => {
+  try {
+    const ip = String(req.ip || req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
+    const now = Date.now();
+    const tries = (bankCheckTries.get(ip) || []).filter((t) => now - t < 60 * 60 * 1000);
+    if (tries.length >= 8) return res.status(429).json({ status: "limited", message: "Too many bank checks from here. Carry on: Churpay checks the account again before your church is approved." });
+    tries.push(now); bankCheckTries.set(ip, tries);
+    if (bankCheckTries.size > 5000) bankCheckTries.clear();
+
+    const churchName = normalize(req.body?.churchName);
+    const bankCode = normalizeBranchCode(normalize(req.body?.settlementBranchCode ?? req.body?.branchCode));
+    const accountNumber = normalizeAccountNumber(req.body?.settlementAccountNumber ?? req.body?.accountNumber);
+    const accountName = normalize(req.body?.settlementAccountName ?? req.body?.accountName);
+    const accountType = normalize(req.body?.settlementAccountType ?? req.body?.accountType) || "Current";
+    const registrationNumber = normalizeRegistrationNumber(req.body?.registrationNumber);
+    const representativeIdNumber = normalizeSaIdNumber(req.body?.representativeIdNumber);
+    if (!churchName || !bankCode || !accountNumber || !accountName) return res.status(400).json({ status: "incomplete", message: "Fill in the church name and every bank field first." });
+    if (registrationNumber === null) return res.status(400).json({ status: "incomplete", field: "registrationNumber", message: "Type the registration number exactly as it is on the certificate, for example 2019/123456/08 or 123-456 NPO." });
+    if (representativeIdNumber === null) return res.status(400).json({ status: "incomplete", field: "representativeIdNumber", message: "That ID number is not a valid South African ID. Check the 13 digits." });
+    const documentType = registrationNumber ? "businessRegistrationNumber" : representativeIdNumber ? "identityNumber" : "";
+    const documentNumber = registrationNumber || representativeIdNumber || "";
+    if (!documentNumber) return res.status(400).json({ status: "incomplete", message: "Add the registration number or the representative's ID number first." });
+
+    const result = await checkChurchBankAccount({ churchName, bankCode, accountNumber, accountName, accountType, documentType, documentNumber });
+    const message = result.status === "verified"
+      ? "Bank account checked: it is in the church's name."
+      : result.status === "name_mismatch"
+        ? `${result.error || "This account is not in the church's name."} Gifts must settle to the church's own account.`
+        : `Paystack could not check this account: ${result.error || "try again"}. Check the account number, branch code and registration number.`;
+    return res.json({ status: result.status, message });
+  } catch (err) {
+    console.error("[public/church-onboarding/bank-check]", err?.message || err);
+    return res.status(500).json({ status: "error", message: "The bank check is not available right now. Carry on: Churpay checks it again before approval." });
+  }
+});
+
 router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
   try {
     const churchName = normalize(req.body?.churchName);
@@ -2872,6 +2913,13 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       req.body?.bankProofFreshnessConfirmed ?? req.body?.bankProofRecentConfirmed ?? req.body?.bankProofIsRecent,
       false
     );
+
+    // the numbers on the registration certificate and the representative's ID: Paystack checks the bank account against
+    // one of them. Optional for older forms still open in someone's browser; the site asks for both.
+    const registrationNumber = normalizeRegistrationNumber(req.body?.registrationNumber ?? req.body?.cipcNumber ?? req.body?.npoNumber);
+    if (registrationNumber === null) return res.status(400).json({ error: "Type the registration number exactly as it is on the CIPC or NPO certificate, for example 2019/123456/08 or 123-456 NPO.", field: "registrationNumber" });
+    const representativeIdNumber = normalizeSaIdNumber(req.body?.representativeIdNumber ?? req.body?.idNumber);
+    if (representativeIdNumber === null) return res.status(400).json({ error: "That ID number is not a valid South African ID. Check the 13 digits.", field: "representativeIdNumber" });
 
     const cipcDocument = parseUploadedDocument(req.body?.cipcDocument, "cipc-document");
     const bankProofDocument = parseUploadedDocument(
@@ -3431,6 +3479,13 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         [inserted.id, JSON.stringify(serviceSchedule)]
       );
 
+      if (registrationNumber || representativeIdNumber) {
+        await t.none(
+          `update church_onboarding_requests set registration_number = nullif($2, ''), representative_id_number = nullif($3, ''), updated_at = now() where id = $1`,
+          [inserted.id, registrationNumber || "", representativeIdNumber || ""]
+        );
+      }
+
       if (hasBankProofFreshnessConfirmed && paystackConnectRequested && bankProofFreshnessConfirmed) {
         await t.none(
           `
@@ -3447,6 +3502,10 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
 
     // The application is saved by now. If the code cannot be emailed (a mistyped or refused address), say so with the
     // 201 rather than a 500: a 500 here made people submit again and file the same church twice.
+    // check the bank account with Paystack now, with the numbers just given, so the owner's review opens on a result
+    // instead of a Verify button (runs after the reply; a Paystack hiccup leaves it for Verify, never fails sign-up)
+    setImmediate(() => { autoCheckOnboardingBank(db, row.id).catch(() => {}); });
+
     let emailDelivery = null;
     let emailDeliveryFailed = false;
     try {

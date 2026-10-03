@@ -109,8 +109,10 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       <div class="ob-head"><b>Prove the church is the church.</b><span>Paystack and our review need the church's papers and a recent bank proof in the church's name. PDF, JPG, PNG or WEBP, up to 10 MB each.</span></div>
       <label class="full ob-file">Church logo <em>optional</em><input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" /><small>Square PNG, JPG or WEBP for the app, portal and website. You can add it after activation.</small></label>
       <label class="ob-file">CIPC or NPO registration<input name="cipcDocument" type="file" accept={accept} required /></label>
-      <label class="ob-file">Proof of bank account<input name="bankProofDocument" type="file" accept={accept} required /><small>Bank letter or stamped statement in the church's name, not older than three months.</small></label>
+      <label>Registration number<input name="registrationNumber" type="text" autocomplete="off" required placeholder="2019/123456/08 or 123-456 NPO" /><small>As printed on the CIPC or NPO certificate. Paystack checks the bank account against it.</small></label>
       <label class="ob-file">Representative's ID<input name="representativeIdDocument" type="file" accept={accept} required /><small>The person accountable for this application.</small></label>
+      <label>Representative's SA ID number <em>optional</em><input name="representativeIdNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="13 digits" /><small>Leave it blank if the representative has a passport.</small></label>
+      <label class="full ob-file">Proof of bank account<input name="bankProofDocument" type="file" accept={accept} required /><small>Bank letter or stamped statement in the church's name, not older than three months.</small></label>
       <label class="ob-file">Proof of address<input name="proofOfAddressDocument" type="file" accept={accept} required /><small>Recent proof for the church address or the representative.</small></label>
       <h4 class="full">Your authority to act for the church</h4>
       <div class="full ob-choice">
@@ -230,7 +232,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
         return saved && Date.now() - saved.at < 60 * 864e5 ? String(saved.code || '') : '';
       } catch { return ''; }
     })();
-    const SECRET = new Set(['adminPassword', 'adminPasswordConfirm', 'settlementAccountNumber']);
+    const SECRET = new Set(['adminPassword', 'adminPasswordConfirm', 'settlementAccountNumber', 'representativeIdNumber']);
     let step = 1;
     let joinCode = '';
     let banks = [];
@@ -318,7 +320,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       const rows = [
         ['Church', val('churchName')], ['Join code', joinCode || 'assigned on approval'], ['Size', (sizes.find((s) => s.code === val('churchSizeCategory')) || {}).label || ''],
         ['Admin', `${val('adminFullName')} · ${val('adminEmail')}`], ['Pastor', val('pastorFullName')], ['City', `${val('churchCity')}, ${val('churchProvince')}`],
-        ['Bank', `${val('settlementBankName')} · ${val('settlementAccountType')}`], ['Services', readServices().map((s) => `${days[s.dayOfWeek]} ${s.startTime}`).join(', ')],
+        ['Bank', `${val('settlementBankName')} · ${val('settlementAccountType')}${bankCheck.status === 'verified' && bankCheck.key === bankKey() ? ' · checked with Paystack' : ''}`], ['Services', readServices().map((s) => `${days[s.dayOfWeek]} ${s.startTime}`).join(', ')],
       ];
       $('[data-summary]').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${String(v || '—').replace(/</g, '&lt;')}</b></div>`).join('');
     }
@@ -343,6 +345,8 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       }
       if (n === 4) {
         if (!fileOf('cipcDocument')) { say(4, 'Upload the CIPC or NPO registration.', 'err'); return false; }
+        if (!regOk(val('registrationNumber'))) { say(4, 'Type the registration number exactly as it is on the certificate, for example 2019/123456/08 or 123-456 NPO.', 'err'); form.elements.registrationNumber.focus(); return false; }
+        if (val('representativeIdNumber') && !saIdOk(val('representativeIdNumber'))) { say(4, "That ID number is not a valid South African ID. Check the 13 digits, or leave it blank for a passport.", 'err'); form.elements.representativeIdNumber.focus(); return false; }
         if (!fileOf('bankProofDocument')) { say(4, 'Upload proof of the bank account in the church name, not older than three months.', 'err'); return false; }
         if (!fileOf('representativeIdDocument')) { say(4, "Upload the representative's ID.", 'err'); return false; }
         if (!fileOf('proofOfAddressDocument')) { say(4, 'Upload proof of address.', 'err'); return false; }
@@ -358,7 +362,40 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       }
       return true;
     };
-    form.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', () => { if (valid(step)) show(step + 1); }));
+    // the numbers Paystack checks the bank account against (founder 2026-10-03)
+    const regOk = (v) => /^[A-Za-z0-9][A-Za-z0-9 /.\-]{4,38}[A-Za-z0-9]$/.test(String(v || '').trim()) && /\d{3}/.test(String(v || ''));
+    const saIdOk = (v) => { const d = String(v || '').replace(/\D/g, ''); if (d.length !== 13) return false; let sum = 0; for (let i = 0; i < 13; i += 1) { let n = Number(d[i]); if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; } sum += n; } return sum % 10 === 0; };
+    // Before the last step the bank account is checked with Paystack, so a wrong number or an account in a person's name
+    // is fixed now, not discovered at approval. A check that cannot run (Paystack busy) never stops the church: a second
+    // Continue carries on and Churpay checks it again before approval.
+    let bankCheck = { key: '', status: '' };
+    const bankKey = () => [val('churchName'), val('settlementBranchCode'), val('settlementAccountNumber'), val('settlementAccountName'), val('registrationNumber'), val('representativeIdNumber')].join('|');
+    async function checkBank() {
+      const key = bankKey();
+      if (bankCheck.key === key && (bankCheck.status === 'verified' || bankCheck.status === 'skip')) return true;
+      say(4, 'Checking the bank account with Paystack…');
+      let j = {};
+      try {
+        const r = await fetch(`${API}/api/public/church-onboarding/bank-check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          churchName: val('churchName'), settlementBranchCode: val('settlementBranchCode'), settlementAccountNumber: val('settlementAccountNumber').replace(/\s+/g, ''),
+          settlementAccountName: val('settlementAccountName'), settlementAccountType: val('settlementAccountType'),
+          registrationNumber: val('registrationNumber'), representativeIdNumber: val('representativeIdNumber'),
+        }) });
+        j = await r.json().catch(() => ({}));
+      } catch (_e) { j = { status: 'error', message: 'The bank check is not available right now.' }; }
+      if (j.status === 'verified') { bankCheck = { key, status: 'verified' }; say(4, j.message, 'ok'); return true; }
+      if (j.status === 'name_mismatch') { bankCheck = { key, status: 'mismatch' }; say(4, `${j.message} Go back to step 3 to change the account name or number.`, 'err'); return false; }
+      if (bankCheck.key === key && bankCheck.status === 'failed') { bankCheck = { key, status: 'skip' }; return true; }
+      bankCheck = { key, status: j.status === 'verification_failed' ? 'failed' : 'skip' };
+      if (bankCheck.status === 'skip') { say(4, (j.message || 'The bank check is not available right now.') + ' Carrying on.'); return true; }
+      say(4, `${j.message || 'Paystack could not check this account.'} Fix it in step 3 or above, or press Continue again to carry on.`, 'err');
+      return false;
+    }
+    form.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', async () => {
+      if (!valid(step)) return;
+      if (step === 4) { b.disabled = true; const ok = await checkBank().finally(() => { b.disabled = false; }); if (!ok) return; }
+      show(step + 1);
+    }));
     form.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(Math.max(1, step - 1))));
     stops.forEach((s, i) => s.addEventListener('click', () => { if (i + 1 < step) show(i + 1); }));
 
@@ -402,6 +439,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
           settlementBankName: val('settlementBankName'), settlementAccountName: val('settlementAccountName'), settlementAccountNumber: val('settlementAccountNumber').replace(/\s+/g, ''), settlementBranchCode: val('settlementBranchCode'), settlementAccountType: val('settlementAccountType'),
           bankProofFreshnessConfirmed: true, launchFunds,
           cipcDocument: cipc, churchLogoDocument: logo, representativeIdDocument: repId, proofOfAddressDocument: addr,
+          registrationNumber: val('registrationNumber'), representativeIdNumber: val('representativeIdNumber').replace(/\D/g, ''),
           representativeAuthorityType: val('representativeAuthorityType'), representativeAuthorityConfirmed: true, representativeAuthorizationDocument: resolution,
           bankProofDocument: bank, bankConfirmationDocument: bank,
           salesRepCode: repCode,

@@ -1368,3 +1368,12 @@ body.beta-form-modal-open{overflow:hidden}
 .beta-full-panel.beta-form-panel .full-table-scroll{max-height:calc(100dvh - 190px)}
 .beta-full-panel .beta-app-list thead th{position:sticky!important;top:0;background:var(--card)!important;z-index:2}
 @media (max-width:760px){.beta-full-panel.beta-form-panel{padding:8px}.beta-full-panel.beta-form-panel .beta-full-shell{border-radius:18px}}
+/* owner portal: the church review's checklist, everything approval asks worked out ahead (2026-10-03) */
+.onb-checks{margin-bottom:14px}
+.onb-checks .rows{display:grid;gap:6px;margin-top:10px}
+.onb-check{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:14px;background:var(--page)}
+.onb-check i{font-size:18px;line-height:1.2;flex:none}
+.onb-check.is-ok i{color:var(--teal-deep)}
+.onb-check.is-open i{color:var(--art-dark)}
+.onb-check b{font-weight:500;font-size:13px;color:var(--ink)}
+.onb-check small{display:block;color:var(--muted);font-size:12px;margin-top:2px}

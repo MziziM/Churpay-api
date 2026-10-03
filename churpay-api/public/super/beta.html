@@ -552,7 +552,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     suTxBody:[{label:'Church',key:'church'},{label:'Giver',key:'giver'},{label:'Method',key:'method'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'},{label:'Actions',render:refundActions}],
     suFundsBody:[{label:'Fund',key:'name'},{label:'Code',key:'code'},{label:'State',key:'state',status:true}],
     suDirectoryBody:[{label:'Church',render:txt(function(c){ return churchName(c); })},{label:'Plan',render:txt(function(c){ return churchPlan(c); })},{label:'Members',align:'right',render:txt(function(c){ return churchMembers(c); })},{label:'Payments',align:'right',render:txt(function(c){ return churchPayments(c); })},{label:'State',status:true,render:txt(function(c){ return churchState(c); })},{label:'Actions',render:directoryActions}],
-    suOnboardingBody:[{label:'Church',render:txt(function(r){ return onbName(r); })},{label:'Contact',render:txt(function(r){ return onbContact(r); })},{label:'Submitted',render:txt(function(r){ return onbDate(r); })},{label:'Documents',render:txt(function(r){ return onbDocsMini(r); })},{label:'Status',render:txt(function(r){ return onbStatus(r); })},{label:'Actions',render:superOnbActions}],
+    suOnboardingBody:[{label:'Church',render:txt(function(r){ return onbName(r); })},{label:'Contact',render:txt(function(r){ return onbContact(r); })},{label:'Submitted',render:txt(function(r){ return onbDate(r); })},{label:'Documents',render:txt(function(r){ return onbDocsMini(r); })},{label:'Checks',render:txt(function(r){ return onbReadyWord(r); })},{label:'Status',render:txt(function(r){ return onbStatus(r); })},{label:'Actions',render:superOnbActions}],
     suMembersBody:[{label:'Member',render:memberName},{label:'Church',render:function(m){ return String(pick(m,'churchName','church_name')||'-'); }},{label:'Role',render:function(m){ return labelize(pick(m,'role','type'),'Member'); }},{label:'Last active',align:'right',render:memberLastActive}],
     suJobsBody:[{label:'Title',render:jobTitleCell},{label:'Church',render:function(job){ return pick(job,'churchId')?String(pick(job,'churchName')||'-'):'ChurPay'; }},{label:'Type',render:function(job){ return labelize(pick(job,'employmentType'),'Full Time'); }},{label:'Status',render:function(job){ return jobStatusLabel(String(pick(job,'status')||'DRAFT').toUpperCase()); }},{label:'Published',render:function(job){ return formatDateShort(pick(job,'publishedAt')); }},{label:'Expires',render:function(job){ return formatDateShort(pick(job,'expiresAt')); }},{label:'Apply',render:jobApplyCell},{label:'Actions',render:jobActions}],
     suProjectsBody:[{label:'Project',render:projectTitleCell},{label:'Church',render:function(p){ return String(pick(p,'churchName')||'-'); }},{label:'Fund',render:function(p){ return String(pick(p,'fundName','fundCode')||'-'); }},{label:'Target',align:'right',render:function(p){ return formatMoney(pick(p,'targetAmount')||0); }},{label:'Raised',align:'right',render:function(p){ return formatMoney(pick(p,'raisedAmount')||0); }},{label:'Status',render:function(p){ return labelize(String(pick(p,'status')||'PENDING').toUpperCase(),'Pending'); }},{label:'Actions',render:projectActions}],
@@ -1992,6 +1992,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   }
   async function verifyOnboardingBankAccount(id, bankAccountId){
     if(!bankAccountId){ toast('Missing bank account ID'); return; }
+    var current=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)).then(function(d){ return (d&&d.request)||d||{}; }).catch(function(){ return {}; });
+    if(pick(current,'registrationNumber')||current.hasRepresentativeIdNumber){
+      try{
+        var quick=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:{}});
+        toast(quick&&quick.ok?'Bank account verified with the numbers from sign-up':'Bank account checked');
+        await loadSuperOnboardingDetail(id); await reloadSuperData(); return;
+      }catch(err){ toast((err&&err.message?err.message:'Paystack refused it')+' · try another number'); }
+    }
     // Paystack checks a South African account against a document number: the church's registration (CIPC or NPO)
     // number, or the representative's ID or passport. Without one every check failed (founder 2026-10-03: "I can't
     // verify bank account for church to approve"). Read it off the CIPC certificate or ID in the documents above.
@@ -2088,6 +2096,27 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     });
     container.appendChild(docs);
   }
+  // what approval will ask, worked out by the server ahead of time (founder 2026-10-03)
+  function onbReadyWord(r){
+    var rd=r&&r.readiness; if(!rd) return '-';
+    if(/approv/i.test(String(onbStatus(r)))) return 'Approved';
+    return rd.ready?'Ready to approve':(rd.open+' to fix');
+  }
+  function makeReadinessCard(request){
+    var rd=request&&request.readiness; if(!rd||!Array.isArray(rd.checks)) return null;
+    var card=make('div','card onb-checks'); var h=make('h3','',rd.ready?'Ready to approve':'Before you approve · '+rd.open+' to fix');
+    card.appendChild(h);
+    card.appendChild(make('p','sub',rd.ready?'Every check approval makes has passed. Approve when you have looked at the documents.':'Approval checks these in this order. Fix the open ones from this window.'));
+    var rows=make('div','rows');
+    rd.checks.forEach(function(c){
+      var row=make('div','onb-check '+(c.ok?'is-ok':'is-open'));
+      var icon=make('i','ti '+(c.ok?'ti-circle-check':'ti-alert-circle')); icon.setAttribute('aria-hidden','true');
+      var text=make('span',''); text.appendChild(make('b','',c.label)); if(!c.ok) text.appendChild(make('small','',c.fix||''));
+      row.appendChild(icon); row.appendChild(text); rows.appendChild(row);
+    });
+    card.appendChild(rows);
+    return card;
+  }
   function renderOnboardingDetailBox(detail){
     var node=$('suOnboardingDetail'); if(!node) return; clear(node);
     node.className='onboarding-review';
@@ -2097,6 +2126,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var bankAccounts=arrayOf(request.bankAccounts);
     var currentChurch=request.currentChurch&&typeof request.currentChurch==='object'?request.currentChurch:null;
     var representativeAuthority=pick(request,'representativeAuthorityType')==='authorized_by_resolution'?'Authorized by church resolution':pick(request,'representativeAuthorityType')==='listed_on_registration'?'Listed on registration documents':'-';
+    var checksCard=makeReadinessCard(request); if(checksCard) node.appendChild(checksCard);
     var summary=make('div','review-grid');
     summary.appendChild(makeReviewCard('Church',[
       ['Name', currentChurch&&currentChurch.name?currentChurch.name:onbName(request)],
@@ -2114,6 +2144,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       ['Review note', pick(request,'verificationNote')||'-']
     ]));
     summary.appendChild(makeReviewCard('Compliance',[
+      ['Registration number', pick(request,'registrationNumber')||'Not given at sign-up'],
+      ['Representative ID number', pick(request,'representativeIdNumberMasked')||'Not given at sign-up'],
       ['Representative authority', representativeAuthority],
       ['Authority confirmed', pick(request,'representativeAuthorityConfirmedAt')?formatDateShort(pick(request,'representativeAuthorityConfirmedAt')):'No'],
       ['Bank accounts', bankAccounts.length?formatCount(bankAccounts.length):'-'],
