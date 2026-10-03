@@ -2300,8 +2300,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           ]
         });
         if(!approve) return;
-        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:Number(approve.freeTrialMonths)>0?{verificationNote:'Approved from owner portal',grantAnchorChurchTrial:true,freeTrialMonths:Number(approve.freeTrialMonths)}:{verificationNote:'Approved from owner portal'}});
-        toast(Number(approve.freeTrialMonths)>0?'Anchor church approved · '+Number(approve.freeTrialMonths)+' months free':'Onboarding approved');
+        var approved=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:Number(approve.freeTrialMonths)>0?{verificationNote:'Approved from owner portal',grantAnchorChurchTrial:true,freeTrialMonths:Number(approve.freeTrialMonths)}:{verificationNote:'Approved from owner portal'}});
+        // say where Paystack stands: the church's subaccount is made at approval, so the owner can find it on Paystack
+        var ps=approved&&approved.paystack||{};
+        await actionModal({
+          title:(Number(approve.freeTrialMonths)>0?'Anchor church approved · '+Number(approve.freeTrialMonths)+' months free':'Church approved'),
+          body:ps.connected?('Connected to Paystack'+(ps.subaccountCode?' as subaccount '+ps.subaccountCode:'')+'. It is in your Paystack dashboard under Subaccounts, and gifts settle to the church\'s bank account.'):('Not connected to Paystack yet: '+(ps.reason||ps.error||'unknown reason')+'. Connect it from the church in Churches › Directory.'),
+          okText:'OK'
+        });
         await reloadSuperData();
         await loadSuperOnboardingDetail(id).catch(function(){});
       } else if(action==='reject'){
