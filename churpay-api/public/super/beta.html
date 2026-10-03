@@ -2178,7 +2178,19 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         await apiRequest('/api/public/church-onboarding/'+encodeURIComponent(id)+'/resend-verification',{method:'POST',body:{}});
         toast('Verification email sent');
       } else if(action==='approve'){
-        var approve=await formModal({
+        // Starter is free: there is no trial to start and nothing to pay, so the window says so instead of offering a
+        // 30-day trial the server would not start (founder 2026-10-02: "why when I approve Starter it shows 30 days trial")
+        var onbReq=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)).then(function(d){ return (d&&d.request)||d||{}; }).catch(function(){ return {}; });
+        var onbPlan=String(pick(onbReq,'subscriptionPlanCode','subscription_plan_code')||'').toUpperCase();
+        var onbStarter=/STARTER|FREE/.test(onbPlan);
+        var approve=await formModal(onbStarter?{
+          title:'Approve onboarding',
+          detail:'Approve '+name+' on Starter.',
+          submitText:'Approve church',
+          fields:[
+            {type:'help',label:'Starter is free: no trial and nothing to pay. If the church moves up to Growth or Church+ later, its 30-day trial starts then.'}
+          ]
+        }:{
           title:'Approve onboarding',
           detail:'Approve '+name+' and choose the trial entitlement.',
           submitText:'Approve church',
