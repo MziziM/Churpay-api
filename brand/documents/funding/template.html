@@ -1,0 +1,144 @@
+<title>Churpay Funding Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+/* Layout: one reading column of cards; the two paths always sit side by side, self-funded first. */
+.wrap{max-width:1040px;margin:0 auto;padding-inline:24px;padding-block:24px 64px;display:grid;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{height:30px}
+.top .meta{font-size:12.5px;color:var(--muted);text-align:right}
+nav.page-pills{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--page);padding-block:10px}
+section{display:grid;gap:14px;scroll-margin-top:64px}
+section>h2{font-size:24px;margin-top:18px;text-wrap:balance}
+section>.lead{color:var(--muted);max-width:68ch}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.g2>*,.g4>*{min-width:0}
+.card p{font-size:14px;color:var(--muted);margin-top:6px}
+.card h3{font-size:16px;font-weight:600}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);display:grid;gap:4px}
+.kpi span{font-size:12px;color:var(--muted);display:block}
+.kpi b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.kpi em{font-style:normal;font-size:12.5px;color:var(--teal-deep);display:block;margin-top:2px}
+.num{font-variant-numeric:tabular-nums}
+.tbl tr.tot td{border-top:1.5px solid var(--line);background:var(--line-2)}
+.path-head{display:flex;align-items:center;gap:10px}
+.path-head .il{width:96px;height:68px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.ask{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.ask b.big{font-size:44px;font-weight:600;letter-spacing:-.03em;color:var(--teal-deep)}
+@media (max-width:860px){.g4{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.g2,.g4,.ask{grid-template-columns:1fr}.wrap{padding-inline:16px}.top .meta{text-align:left}}
+</style>
+{{SPRITE}}
+<div class="wrap">
+  <header class="top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="meta">Funding plan · two paths to November 2026 – October 2028<br>Prepared 3 October 2026 · for the founder's decision · not an offer to anyone</div>
+  </header>
+
+  <div class="greet">
+    <div>
+      <div class="eyebrow">Should Churpay raise money?</div>
+      <h1>{{ASK}} buys two years of speed. The churches pay for the rest.</h1>
+      <p>Churpay can reach profit on its own money. Raising money only changes how fast: a bigger sales team in every major province, a real product team so Churpay does not depend on one person, and onboarding staff. This plan compares both paths on the same numbers.</p>
+    </div>
+    <svg class="il" aria-hidden="true"><use href="#il-growth"/></svg>
+  </div>
+
+  <nav class="page-pills" aria-label="Sections">
+    <a class="page-pill" href="#summary">Summary</a>
+    <a class="page-pill" href="#paths">Two paths</a>
+    <a class="page-pill" href="#spend">What it covers</a>
+    <a class="page-pill" href="#ask">How much</a>
+    <a class="page-pill" href="#months">Month by month</a>
+    <a class="page-pill" href="#cost">What it costs you</a>
+    <a class="page-pill" href="#rules">Assumptions</a>
+  </nav>
+
+  <section id="summary">
+    <h2>Summary</h2>
+    <div class="g4">
+      <div class="card kpi"><span>Money to raise</span><b class="num">{{ASK}}</b><em>covers the slowest case plus 15%</em></div>
+      <div class="card kpi"><span>Spent over 24 months</span><b class="num">{{FTOT}}</b><em>{{FREV}} of revenue pays for most of it</em></div>
+      <div class="card kpi"><span>Paying churches, Oct 2028</span><b class="num">{{FPAY}}</b><em>{{SPAY}} without raising</em></div>
+      <div class="card kpi"><span>Revenue a year, Oct 2028</span><b class="num">{{FRUN}}</b><em>{{SRUN}} without raising</em></div>
+    </div>
+    <p class="fine">A planning model on our own prices and the sales plan's rep target, not a forecast. Every number below comes from one model run with the same rules for both paths; small differences from the Growth Plan come from the 24-month window.</p>
+  </section>
+
+  <section id="paths">
+    <h2>Two paths, same rules</h2>
+    <p class="lead">Both paths sell the same way: reps at 10 paying churches a month from their second month, plus 5 free Starter churches. Only the size of the team changes.</p>
+    <div class="g2">
+      <div class="card"><div class="path-head"><svg class="il" aria-hidden="true"><use href="#ob-coins"/></svg><div><h3>Self-funded</h3><p>The plan we run today.</p></div></div>
+        <ul><li>Gauteng 2 reps, KZN 2 from January, Eastern Cape 2 from July 2027</li><li>Founder builds the product and leads every province in person</li><li>Keep about {{SLOW}} in the bank for the worst month ({{SLOWS}} if sales are very slow)</li><li>You keep 100% of Churpay</li></ul></div>
+      <div class="card"><div class="path-head"><svg class="il" aria-hidden="true"><use href="#ob-globe"/></svg><div><h3>Funded</h3><p>Go-to church software in two years.</p></div></div>
+        <ul><li>Gauteng 4 reps from November (North, South, East, West), then every major province by May 2027</li><li>3 developers and 2 regional leads; founder leads the company, not every visit</li><li>Denomination deals bring churches without a rep visit from April 2027</li><li>Investors own 15–25%</li></ul></div>
+    </div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th></th><th class="r">Self-funded</th><th class="r">Funded</th></tr></thead>
+      <tbody>{{CMP}}</tbody>
+    </table></div></div>
+    <div class="card"><h3>Cash in the bank, month by month</h3><p>Starting from zero. Below the zero line is money that has to come from somewhere.</p>{{CHART}}</div>
+  </section>
+
+  <section id="spend">
+    <h2>What the money covers</h2>
+    <p class="lead">Spending over the 24 months on each path. The raise does not pay for all of it: from mid-2027 the churches cover the monthly costs on both paths.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Area</th><th>What it pays for</th><th class="r">Funded</th><th class="r">Self-funded</th></tr></thead>
+      <tbody>{{SPEND}}</tbody>
+    </table></div></div>
+  </section>
+
+  <section id="ask">
+    <h2>How much to raise</h2>
+    <p class="lead">The amount to raise is the deepest the bank goes before the churches pay their way, in the slowest case we plan for, plus 15%. If reps sell less, more is needed and it takes longer.</p>
+    <div class="card ask"><b class="big num">{{ASK}}</b><div><h3>Raise {{ASK}}, not the full spend</h3><p>At the target the funded path dips to {{FLOW}} ({{FLOWM}}). At 2 paying churches per rep a month it dips to {{WORST}}. {{ASK}} covers that with a margin. Raising more only adds dilution.</p></div></div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Paying churches per rep</th><th class="r">Self-funded: lowest cash</th><th>Pays its way from</th><th class="r">Funded: lowest cash</th><th>Pays its way from</th><th class="r">Funded: paying churches Oct 2028</th></tr></thead>
+      <tbody>{{DOWN}}</tbody>
+    </table></div></div>
+    <div class="notes">
+      <div><b>Release the money in steps.</b><span>Take it in two tranches: half to hire Gauteng, KZN and the developers, half once reps average 7 paying churches a month. If they do not, keep the second half unspent and slow hiring.</span></div>
+      <div><b>Hiring signal stays the same.</b><span>10 new paying churches a month from a region means add a rep there. Under 5 after month 2 means coach first, not hire.</span></div>
+    </div>
+  </section>
+
+  <section id="months">
+    <h2>Month by month</h2>
+    <p class="lead">End of each quarter, at the target of 10 paying churches per rep. Funded revenue and costs are per month.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Month</th><th class="r">Self · reps</th><th class="r">Self · paying</th><th class="r">Self · cash</th><th class="r">Funded · reps</th><th class="r">Funded · paying</th><th class="r">Revenue</th><th class="r">Costs</th><th class="r">Funded · cash</th></tr></thead>
+      <tbody>{{QTR}}</tbody>
+    </table></div></div>
+  </section>
+
+  <section id="cost">
+    <h2>What it costs you</h2>
+    <div class="g2">
+      <div class="card"><h3>Ownership and control</h3><ul><li>An early South African round of this size usually sells 15–25% of the company. The final share depends on the valuation and terms you agree.</li><li>Investors expect a board seat, monthly reporting and a say in big decisions such as pricing and new countries.</li><li>They expect a sale or a bigger round within 5–7 years.</li></ul></div>
+      <div class="card"><h3>Ways to get speed without selling shares</h3><ul><li><b>Bank facility</b> against monthly subscription income, once there are a few hundred paying churches.</li><li><b>Revenue-based finance:</b> repaid as a share of monthly revenue, no shares sold.</li><li><b>Denomination partnership:</b> a denomination pays for rollout to its churches in return for a better price.</li><li><b>Stay self-funded</b> and hire on the hiring signal. Slower, and Churpay stays 100% yours.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <h2>Assumptions</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Item</th><th>Value used</th></tr></thead>
+      <tbody>
+        <tr><td><b>Paying church</b></td><td>R1,280 a month in Gauteng: R800 subscription (70% Growth, 30% Church+) plus R480 from the giver-paid fee per gift. KZN 86%, Western Cape 85%, Eastern Cape and Limpopo/Mpumalanga 80% of Gauteng.</td></tr>
+        <tr><td><b>Free Starter church</b></td><td>R400 a month from the fee per gift.</td></tr>
+        <tr><td><b>Rep</b></td><td>Sells nothing in month 1, then 10 paying and 5 Starter churches a month. Costs R13,000 a month (base and fuel) plus about R6,000 commission and bonus at target.</td></tr>
+        <tr><td><b>Churches leaving</b></td><td>1% a month.</td></tr>
+        <tr><td><b>Denominations</b> (funded only)</td><td>10 extra paying churches a month from April 2027, from the marketing and denomination budget.</td></tr>
+        <tr><td><b>Salaries</b></td><td>Founder R40,000. Senior developer R60,000, app developer R40,000, regional lead R30,000, support R12,000 (self-funded R10,000 from July 2027), national team leader R29,000 in 2028.</td></tr>
+        <tr><td><b>Not included</b></td><td>VAT (Churpay is not VAT-registered), tax on profit, the founder's own savings, Paystack fees (paid by the church).</td></tr>
+      </tbody>
+    </table></div></div>
+    <p class="fine">Model: brand/documents/funding/model.py. Change a rule, run model.py then gen.py, and rebuild to update this page.</p>
+  </section>
+</div>

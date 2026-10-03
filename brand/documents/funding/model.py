@@ -1,0 +1,65 @@
+# Churpay funding model: self-funded vs funded, same rules for both. Run this, then gen.py, then ../build.py.
+# Funding model: self-funded vs funded, Nov 2026 - Oct 2028, same rules for both.
+import json, os
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+MONTHS=[(2026,11),(2026,12)]+[(2027,m) for m in range(1,13)]+[(2028,m) for m in range(1,11)]
+LBL=["Nov 26","Dec 26"]+[f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]} 27" for m in range(1,13)]+[f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'][m-1]} 28" for m in range(1,11)]
+PAY=1280; STARTER=400; F={'GP':1.0,'KZN':0.86,'EC':0.80,'WC':0.85,'LM':0.80}
+CHURN=0.01; REP_FIXED=13000; REP_COMM=6000  # base+fuel; commission+bonus at 10 paying
+def idx(y,m): return MONTHS.index((y,m))
+def run(hires, extra_cost, denom_from=None, denom_per=0, name="", rate=10):
+    # hires: list of (month_index, region, count) ; negative count = promotion out
+    reps=[]  # [start, end, region]; a promoted rep stops selling from the month of promotion
+    for i,r,c in hires:
+        if c>0: reps += [[i,10**6,r] for _ in range(c)]
+        else:
+            for _ in range(-c):
+                for x in reps:
+                    if x[2]==r and x[0]<=i and x[1]==10**6: x[1]=i; break
+    paying={k:0.0 for k in F}; paying['GP']=3.0; starter={k:0.0 for k in F}
+    rows=[]; cash=0; low=0; lowm=None; cum_rev=0; cum_cost=0; first_profit=None
+    for t,(y,m) in enumerate(MONTHS):
+        active=[(x[0],x[2]) for x in reps if x[0]<=t<x[1]]
+        selling=[(s,r) for s,r in active if t-s>=1]
+        for k in F: paying[k]*= (1-CHURN); starter[k]*=(1-CHURN)
+        for s,r in selling: paying[r]+=rate; starter[r]+=5
+        if denom_from is not None and t>=denom_from: paying['GP']+=denom_per*0.5*rate/10; paying['KZN']+=denom_per*0.3*rate/10; paying['EC']+=denom_per*0.2*rate/10
+        rev=sum(paying[k]*PAY*F[k]+starter[k]*STARTER*F[k] for k in F)
+        churches=sum(paying.values())+sum(starter.values())
+        rep_cost=sum(REP_FIXED+(REP_COMM*rate/10 if t-s>=1 else 0) for s,r in active)
+        other=extra_cost(t, churches)
+        cost=rep_cost+sum(other.values())
+        cash+=rev-cost; cum_rev+=rev; cum_cost+=cost
+        if cash<low: low=cash; lowm=LBL[t]
+        rows.append(dict(m=LBL[t],reps=len(active),paying=round(sum(paying.values())),churches=round(churches),rev=round(rev),cost=round(cost),rep_cost=round(rep_cost),other={k:round(v) for k,v in other.items()},cash=round(cash)))
+    last_loss=max([i for i,r in enumerate(rows) if r['rev']<r['cost']],default=-1)
+    first_profit=LBL[last_loss+1] if last_loss+1<len(LBL) else 'after Oct 28'
+    return dict(name=name,rows=rows,low=round(low),lowm=lowm,rev=round(cum_rev),cost=round(cum_cost),first_profit=first_profit)
+
+def self_cost(t,ch):
+    y,m=MONTHS[t]
+    c={'Founder salary':40000,'Founder travel':23000 if (y,m)>=(2027,1) else 8000,'Servers and tools':20000,'Marketing':10000,'Accountant and admin':8000}
+    c['Support']=(10000*max(1,int(ch//300))) if (y,m)>=(2027,7) else 0
+    c['National team leader']=29000 if y==2028 else 0
+    return c
+self_h=[(0,'GP',1),(idx(2027,1),'GP',1),(idx(2027,1),'KZN',2),(idx(2027,7),'EC',2),(idx(2028,1),'GP',-1),(idx(2028,1),'GP',4),(idx(2028,1),'KZN',2),(idx(2028,7),'GP',3),(idx(2028,7),'KZN',1)]
+S=run(self_h,self_cost,name="Self-funded")
+
+def fund_cost(t,ch):
+    y,m=MONTHS[t]
+    c={'Founder salary':40000,'Founder travel':10000,'Regional leads':60000 if (y,m)>=(2027,2) else 0,
+       'Product team':(120000 if (y,m)>=(2026,12) else 0)+(40000 if (y,m)>=(2027,1) else 0),
+       'Onboarding and support':12000*(1+(1 if (y,m)>=(2027,2) else 0)+int(ch//300)),
+       'Denominations and marketing':60000,'Servers and tools':30000,
+       'Trust and compliance':150000 if (y,m) in [(2026,12),(2027,1),(2027,2)] else 0,
+       'Accountant, office and admin':25000}
+    return c
+fund_h=[(0,'GP',4),(idx(2027,1),'KZN',2),(idx(2027,3),'EC',2),(idx(2027,5),'WC',1),(idx(2027,5),'LM',1),(idx(2028,1),'GP',4),(idx(2028,1),'KZN',2)]
+Fd=run(fund_h,fund_cost,denom_from=idx(2027,4),denom_per=10,name="Funded")
+
+res={}
+for rate in (10,7,4,2):
+  a=run(self_h,self_cost,name="S",rate=rate); b=run(fund_h,fund_cost,denom_from=idx(2027,4),denom_per=10,name="F",rate=rate)
+  res[rate]=(a,b)
+  print(rate,'SELF low',a['low'],a['lowm'],'prof',a['first_profit'],'paying',a['rows'][-1]['paying'],'mrr',a['rows'][-1]['rev'],'| FUND low',b['low'],b['lowm'],'prof',b['first_profit'],'paying',b['rows'][-1]['paying'],'mrr',b['rows'][-1]['rev'],'spend',b['cost'])
+json.dump({str(k):{'S':v[0],'F':v[1]} for k,v in res.items()}|{'labels':LBL},open('out.json','w'))
