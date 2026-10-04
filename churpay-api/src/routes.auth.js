@@ -1103,6 +1103,9 @@ async function findAuthMember({ normalizedPhone, normalizedEmail, normalizedUser
     }
   }
 
+  // the old users table: production has none, and asking for it logged a schema error on every unknown sign-in
+  if (!(normalizedPhone || normalizedEmail) || !(await legacyUsersTableExists())) return null;
+
   if (normalizedPhone) {
     try {
       const row = await db.oneOrNone("select * from users where phone=$1 limit 1", [normalizedPhone]);
@@ -1122,6 +1125,16 @@ async function findAuthMember({ normalizedPhone, normalizedEmail, normalizedUser
   }
 
   return null;
+}
+
+let legacyUsersTable = null;
+function legacyUsersTableExists() {
+  if (!legacyUsersTable) {
+    legacyUsersTable = db.oneOrNone("select to_regclass('public.users') is not null as ok")
+      .then((row) => row?.ok === true)
+      .catch(() => { legacyUsersTable = null; return false; });
+  }
+  return legacyUsersTable;
 }
 
 async function findAuthMemberByAppleUserId(appleUserId) {

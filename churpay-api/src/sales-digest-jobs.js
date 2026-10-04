@@ -3,7 +3,7 @@
 import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
-import { sendProviderSms } from "./messaging-router.js";
+import { sendProviderSms, smsEnabled } from "./messaging-router.js";
 import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 import { churchHealth } from "./sales-church-health.js";
 
@@ -114,9 +114,10 @@ export async function runSalesDailyDigest() {
         if (resolveTwilioContentSid("sales_pipeline_reminder")) {
           result = await sendWhatsAppContentViaTwilio({ to: recipient.phone, templateKey: "sales_pipeline_reminder", vars }).catch((err) => ({ ok: false, error: err?.message }));
         }
-        if (!result?.ok) result = await sendProviderSms({ to: recipient.phone, templateKey: "sales_pipeline_reminder", vars }).catch((err) => ({ ok: false, error: err?.message }));
+        // SMS only while it is switched on (off since 2026-09-29); with WhatsApp not set up either, the email is enough
+        if (!result?.ok && smsEnabled()) result = await sendProviderSms({ to: recipient.phone, templateKey: "sales_pipeline_reminder", vars }).catch((err) => ({ ok: false, error: err?.message }));
         if (result?.ok) { smsSent += 1; await db.none(`update sales_digest_log set sms_sent = true where id = $1`, [claimed.id]); }
-        else console.error("[sales-digest] sms failed for", recipient.email, result?.error || "");
+        else if (result?.error && !result?.skipped) console.error("[sales-digest] message failed for", recipient.email, result.error);
       }
     } catch (err) {
       console.error("[sales-digest] failed for", recipient.email, err?.message || err);

@@ -13336,6 +13336,8 @@ function SuccessScreen({ navigation, route }) {
 function CashReceiptScreen({ navigation, route }) {
   const { spacing, palette, radius, typography } = useTheme();
   const { profile } = useContext(AuthContext);
+  // first: the labels below are translated (was declared after them, and the screen crashed on Android)
+  const { t } = useI18n();
   const cash = route.params?.cash || {};
   const receiptChurchName = cash?.church?.name || profile?.churchName || null;
   const status = String(cash?.status || "").toUpperCase() || "RECORDED";
@@ -13367,7 +13369,6 @@ function CashReceiptScreen({ navigation, route }) {
     await Share.share({ title: t("Churpay receipt"), message });
   };
 
-  const { t } = useI18n();
   const firstName = String(profile?.firstName || profile?.fullName || "").trim().split(/\s+/)[0] || "";
   const kind = status === "CONFIRMED" ? "ok" : status === "REJECTED" ? "fail" : "wait";
   const label = status === "CONFIRMED" ? (firstName ? t("Thank you, {name}", { name: firstName }) : t("Thank you")) : status === "PREPARED" ? t("Ready for Sunday") : status === "REJECTED" ? t("Not accepted") : t("Counted at church");

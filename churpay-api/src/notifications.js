@@ -155,7 +155,7 @@ async function insertOutboxRow(conn, { churchId, memberId, toPhone = null, chann
   }
 }
 
-async function enqueueOutbox(conn, { churchId, memberId, notification, payload, sendPush, sendWhatsApp }) {
+async function enqueueOutbox(conn, { churchId, memberId, notification, payload, sendPush, sendWhatsApp, whatsappContext = null }) {
   if (!churchId || !notification?.id) return null;
   const outbox = {
     inApp: null,
@@ -171,18 +171,6 @@ async function enqueueOutbox(conn, { churchId, memberId, notification, payload, 
   });
 
   if (sendWhatsApp !== true) return outbox;
-
-  let whatsappContext = null;
-  try {
-    whatsappContext = await resolveWhatsAppDeliveryContext({
-      churchId,
-      memberId,
-      payload,
-    });
-  } catch (err) {
-    console.error("[notifications] whatsapp context resolve failed", err?.message || err);
-    return outbox;
-  }
 
   if (!whatsappContext?.deliverable) return outbox;
   // this month's WhatsApp messages are used up: the in-app notification above still reaches the member
@@ -235,8 +223,24 @@ export async function sendInAppNotification(churchId, memberId, title, body, dat
   const sendPush = options?.sendPush !== false;
   const sendWhatsApp = options?.sendWhatsApp !== false;
 
+  // Looked up before the transaction opens. Inside it, these reads took a second pool connection while the
+  // transaction held the first; the workers have two, so two notifications at once each waited for the other's
+  // until both timed out ("whatsapp context resolve failed", Sunday mornings, 2026-09-27 and 2026-10-04).
+  const resolvedChurchId = String(churchId || "").trim() || (await resolveChurchIdForMember(cleanMemberId));
+  let whatsappContext = null;
+  if (sendWhatsApp && resolvedChurchId) {
+    try {
+      whatsappContext = await resolveWhatsAppDeliveryContext({
+        churchId: resolvedChurchId,
+        memberId: cleanMemberId,
+        payload: { churchId: resolvedChurchId, memberId: cleanMemberId, type: cleanType, title: cleanTitle, body: cleanBody, data: data || null, sendPush },
+      });
+    } catch (err) {
+      console.error("[notifications] whatsapp context resolve failed", err?.message || err);
+    }
+  }
+
   const notification = await db.tx(async (t) => {
-    const resolvedChurchId = String(churchId || "").trim() || (await resolveChurchIdForMember(cleanMemberId, t));
     const row = await insertNotification(t, {
       churchId: resolvedChurchId || null,
       memberId: cleanMemberId,
@@ -263,6 +267,7 @@ export async function sendInAppNotification(churchId, memberId, title, body, dat
       payload,
       sendPush,
       sendWhatsApp,
+      whatsappContext,
     });
     return row;
   });

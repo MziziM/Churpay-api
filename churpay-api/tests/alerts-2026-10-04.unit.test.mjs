@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+// The five errors that came back on Sunday 2026-10-04.
+const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+
+test("a notification looks up WhatsApp before its transaction, never a second connection inside it", async () => {
+  const src = await read("../src/notifications.js");
+  const send = src.slice(src.indexOf("export async function sendInAppNotification"), src.indexOf("export async function createNotification"));
+  assert.ok(send.indexOf("resolveWhatsAppDeliveryContext(") > 0 && send.indexOf("resolveWhatsAppDeliveryContext(") < send.indexOf("db.tx("));
+  const enqueue = src.slice(src.indexOf("async function enqueueOutbox"), src.indexOf("export async function sendInAppNotification"));
+  assert.doesNotMatch(enqueue, /resolveWhatsAppDeliveryContext\(/);
+});
+
+test("sign-in asks for the old users table only where it exists", async () => {
+  const src = await read("../src/routes.auth.js");
+  assert.match(src, /to_regclass\('public\.users'\)/);
+  assert.ok(src.indexOf("await legacyUsersTableExists()") < src.indexOf('select * from users where phone=$1'));
+});
+
+test("the sales digest sends no SMS while SMS is off", async () => {
+  const src = await read("../src/sales-digest-jobs.js");
+  assert.match(src, /if \(!result\?\.ok && smsEnabled\(\)\) result = await sendProviderSms/);
+});
+
+test("the app's cash receipt has its translator before the first label", async () => {
+  const app = await read("../../App.js");
+  const screen = app.slice(app.indexOf("function CashReceiptScreen("), app.indexOf("function MemberTransactionsScreen("));
+  assert.ok(screen.indexOf("const { t } = useI18n();") < screen.indexOf('t("Cash (Prepared)")'));
+});
