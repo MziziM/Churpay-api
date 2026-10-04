@@ -1715,6 +1715,10 @@ export function getAdminChurchLifeVolunteerTermAttention({ days = 30, campusId }
   return request(`/admin/church-life/volunteer-terms/attention${qs ? `?${qs}` : ""}`);
 }
 
+/** Who is on one roster (a team on a service), with their role and whether they confirmed. */
+export function listAdminScheduleAssignments(scheduleId) {
+  return request(`/admin/church-life/schedules/${encodeURIComponent(scheduleId)}/assignments`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
 export function listAdminChurchLifeSchedules({ status, ministryId, fromDate, toDate, campusId, limit = 120 } = {}) {
   const params = new URLSearchParams();
   if (status) params.append("status", String(status));

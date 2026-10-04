@@ -77,3 +77,12 @@ test("Back leaves a need opened from Care instead of reopening it; the phone's b
   assert.match(screen, /if \(navigation\.canGoBack\(\)\) navigation\.goBack\(\);/);
   assert.match(screen, /onPress=\{closeOpen\}/);
 });
+
+test("pastor app: a roster opens to who serves, their role and who confirmed", async () => {
+  const pastor = await read("../../src/screens/PastorScreens.js");
+  const api = await read("../../src/api.js");
+  assert.match(api, /export function listAdminScheduleAssignments\(scheduleId\)/);
+  assert.match(pastor, /onPress=\{\(\) => openRoster\(row\)\}/);
+  assert.match(pastor, /if \(roster\) \{/);
+  assert.doesNotMatch(pastor, /"Can't make it"\), "bad"/); // StatusWord has no "bad": it drew a green tick
+});

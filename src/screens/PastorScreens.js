@@ -17,6 +17,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  BackHandler,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path, Circle, Rect, Text as SvgText, G, Line } from "react-native-svg";
@@ -56,6 +57,7 @@ import {
   rateVolunteer,
   listChurchLifeVolunteerSchedules,
   listAdminChurchLifeSchedules,
+  listAdminScheduleAssignments,
   listAdminChurchLifeFollowups,
   updateAdminChurchLifeFollowup,
   listAdminChurchLifePrayerRequests,
@@ -2195,7 +2197,22 @@ function PastorVolunteersScreen({ navigation }) {
   const [serving, setServing] = useState(null);
   const [view, setView] = useState("teams");
   const [picked, setPicked] = useState(null);
+  // one roster opened: who serves, in what role, who confirmed (founder 2026-10-04: "roster pastor cant [be] clicked to view")
+  const [roster, setRoster] = useState(null);
+  const [rosterPeople, setRosterPeople] = useState(null);
+  const [rosterError, setRosterError] = useState("");
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const openRoster = useCallback((row) => {
+    setRoster(row); setRosterPeople(null); setRosterError("");
+    listAdminScheduleAssignments(row?.id)
+      .then((res) => setRosterPeople(Array.isArray(res?.assignments) ? res.assignments : []))
+      .catch((err) => { setRosterPeople([]); setRosterError(err?.message || t("Could not load who is serving.")); });
+  }, []);
+  useEffect(() => {
+    if (!roster) return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setRoster(null); return true; });
+    return () => sub.remove();
+  }, [roster]);
 
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!ready) return;
@@ -2227,6 +2244,40 @@ function PastorVolunteersScreen({ navigation }) {
     return Array.from(byDay.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [schedules]);
 
+  if (roster) {
+    const people = Array.isArray(rosterPeople) ? rosterPeople : [];
+    const word = (status) => {
+      const s = String(status || "").toUpperCase();
+      if (s === "CONFIRMED") return [t("Confirmed"), "ok"];
+      if (s === "SERVED") return [t("Served"), "ok"];
+      if (s === "DECLINED") return [t("Can't make it"), "late"];
+      if (s === "NO_SHOW") return [t("Did not come"), "late"];
+      return [t("Asked"), "wait"];
+    };
+    const confirmed = people.filter((p) => /CONFIRMED|SERVED/i.test(String(p?.status || ""))).length;
+    return (
+      <Screen tabletWide horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}>
+        <PTtl title={roster?.ministryName || roster?.title || t("Serving team")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setRoster(null)} />} />
+        <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>
+          {[roster?.serviceName, roster?.scheduleDate ? dayLabel(String(roster.scheduleDate).slice(0, 10)) : null, rosterPeople ? t("{a} of {b} confirmed", { a: confirmed, b: people.length }) : null].filter(Boolean).join(" \u00b7 ")}
+        </RNText>
+        {rosterPeople === null ? (
+          <LoadingCards count={3} />
+        ) : people.length ? (
+          <View style={{ gap: ui(8) }}>
+            {people.map((p) => {
+              const [label, kind] = word(p?.status);
+              return <PPersonRow key={String(p?.id || p?.memberPk)} name={p?.memberName || t("Member")} meta={p?.ministryRoleName || roster?.ministryName || ""} status={label} kind={kind} />;
+            })}
+          </View>
+        ) : (
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{t("Nobody scheduled yet")}</RNText>
+        )}
+        <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5), textAlign: "center" }}>{t("People are put on a service in the portal under Service plans.")}</RNText>
+        <ErrorBanner message={rosterError} />
+      </Screen>
+    );
+  }
   if (picked) {
     return (
       <Screen tabletWide horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}>
@@ -2299,7 +2350,8 @@ function PastorVolunteersScreen({ navigation }) {
                   title={row?.ministryName || row?.title || t("Serving team")}
                   meta={[row?.serviceName, assigned ? t("{a} of {b} confirmed", { a: confirmed, b: assigned }) : t("Nobody scheduled yet")].filter(Boolean).join(" \u00b7 ")}
                   status={ready_ ? t("Ready") : assigned ? t("{n} to confirm", { n: assigned - confirmed }) : t("Empty")}
-                  kind={ready_ ? "ok" : assigned ? "wait" : "bad"}
+                  kind={ready_ ? "ok" : assigned ? "wait" : "late"}
+                  onPress={() => openRoster(row)}
                 />
               );
             })}

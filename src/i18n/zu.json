@@ -2566,5 +2566,8 @@
   "Do they know?": "Bayazi?",
   "Going": "Oyayo",
   "Nobody yet": "Akekho okwamanje",
-  "They did not ask. Start gently when you visit.": "Abazange bacele. Qala kahle uma uvakashela."
+  "They did not ask. Start gently when you visit.": "Abazange bacele. Qala kahle uma uvakashela.",
+  "Could not load who is serving.": "Akukwazanga ukulayisha abasebenzayo.",
+  "Did not come": "Akezanga",
+  "People are put on a service in the portal under Service plans.": "Abantu babekwa enkonzweni ku-portal ngaphansi kwe-Service plans."
 }
