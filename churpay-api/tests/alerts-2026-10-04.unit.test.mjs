@@ -69,3 +69,11 @@ test("portal: service times have their own sheet, and a second Sunday service is
   assert.match(app, /body:\{ serviceSchedule:serviceSchedule \}/);
   assert.match(app, /saveChurchProfile:\{ title:'Edit church profile'/);
 });
+
+test("Back leaves a need opened from Care instead of reopening it; the phone's back closes the need first", async () => {
+  const screen = await read("../../src/screens/HelpNeededScreen.js");
+  assert.match(screen, /if \(!openId \|\| routeConsumed\.current\) return;/);
+  assert.match(screen, /BackHandler\.addEventListener\("hardwareBackPress"/);
+  assert.match(screen, /if \(navigation\.canGoBack\(\)\) navigation\.goBack\(\);/);
+  assert.match(screen, /onPress=\{closeOpen\}/);
+});

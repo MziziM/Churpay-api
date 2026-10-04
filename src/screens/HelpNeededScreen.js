@@ -7,8 +7,8 @@
 //
 // Pastors and admins also see what members reported (founder 2026-10-04: "someone needs help on pastor dont show
 // when members record"): the church's open needs, the same list as the portal's Care page, with I'll go / Helped.
-import React, { useCallback, useContext, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from "react-native";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Alert, BackHandler, Linking, Pressable, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { TextField } from "../components/ui/TextField";
 import { useTheme } from "../components/ui/theme";
@@ -84,17 +84,36 @@ export function HelpNeededScreen({ navigation, route }) {
   useEffect(() => { load(); }, [load]);
 
   const act = (r) => setOpen(r);
-  // the pastor app's Care tab opens a need straight away
+  // the pastor app's Care tab opens a need straight away, once: Back then returns to Care (founder 2026-10-04:
+  // "cant go back" — closing it let this open the same need again at once)
+  const openedFromRoute = useRef(false);
+  const routeConsumed = useRef(false);
   useEffect(() => {
-    if (!openId || open) return;
+    if (!openId || routeConsumed.current) return;
     const hit = church.find((r) => String(r.id) === String(openId));
-    if (hit) setOpen(hit);
-  }, [openId, church, open]);
+    if (hit) { routeConsumed.current = true; openedFromRoute.current = true; setOpen(hit); }
+  }, [openId, church]);
+  // opened from a notification there may be nothing behind this screen: go home rather than nowhere
+  const leave = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate("MemberTabs");
+  }, [navigation]);
+  const closeOpen = useCallback(() => {
+    if (openedFromRoute.current) { openedFromRoute.current = false; leave(); return; }
+    setOpen(null);
+  }, [leave]);
+  // the phone's own back button closes the need first, then the screen
+  useEffect(() => {
+    if (!open) return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { closeOpen(); return true; });
+    return () => sub.remove();
+  }, [open, closeOpen]);
   const update = async (r, body, done) => {
     setActing(body.status ? "helped" : "go");
     try {
       await updateChurchHelpRequest(r.id, body);
       setNotice(done);
+      openedFromRoute.current = false;
       setOpen(null);
       await load();
     } catch (e) {
@@ -144,7 +163,7 @@ export function HelpNeededScreen({ navigation, route }) {
     const wrapText = (v) => <Text style={[body, { flexShrink: 1, textAlign: "right" }]}>{v}</Text>;
     return (
       <Screen>
-        <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setOpen(null)} />} />
+        <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={closeOpen} />} />
         <View style={[cardStyle, { flexDirection: "row", alignItems: "center", gap: ui(12) }]}>
           <Illo id={NEED_ICON[r.needType] || "ob-house"} width={ui(48)} />
           <View style={{ flex: 1, gap: ui(4) }}>
@@ -230,7 +249,7 @@ export function HelpNeededScreen({ navigation, route }) {
 
   return (
     <Screen>
-      <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={leave} />} />
       {error ? <EmptyState icon="ob-people" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
       {notice ? <Text style={{ ...body, color: palette.primary, textAlign: "center" }}>{notice}</Text> : null}
 
