@@ -1945,7 +1945,7 @@ function PastorCareScreen({ navigation }) {
                     meta={[r.raisedByName ? t("from {name}", { name: r.raisedByName }) : null, r.suburb || r.area, r.assignedName ? t("Going: {name}", { name: r.assignedName }) : null].filter(Boolean).join(" · ")}
                     status={r.status === "NEW" ? (r.urgency === "URGENT" ? t("Urgent") : tk("New")) : t("Someone is going")}
                     kind={r.status === "NEW" ? (r.urgency === "URGENT" ? "late" : "new") : "wait"}
-                    onPress={() => navigation.navigate("HelpNeeded")}
+                    onPress={() => navigation.navigate("HelpNeeded", { openId: r.id })}
                   />
                 ))}
               </View>

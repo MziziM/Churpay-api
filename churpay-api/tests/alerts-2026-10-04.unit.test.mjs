@@ -53,3 +53,19 @@ test("portal: a help request opens in a sheet, and row actions from an overview 
   assert.match(sunset, /data-beta-row-action="help-open"/);
   assert.doesNotMatch(sunset, /esc\(h\.forWhom \|\| h\.householdName/); // the card showed "COMMUNITY" as the name
 });
+
+test("a need opens as the app's own page, not the phone's plain alert; Care opens it straight away", async () => {
+  const screen = await read("../../src/screens/HelpNeededScreen.js");
+  const pastor = await read("../../src/screens/PastorScreens.js");
+  assert.doesNotMatch(screen, /Alert\.alert\(r\.title/);
+  assert.match(screen, /const act = \(r\) => setOpen\(r\);/);
+  assert.match(pastor, /navigate\("HelpNeeded", \{ openId: r\.id \}\)/);
+});
+
+test("portal: service times have their own sheet, and a second Sunday service is its own line", async () => {
+  const app = await read("../public/admin/beta-app.js");
+  assert.match(app, /editServiceTimes:\{ title:'Service times'/);
+  assert.match(app, /actions:\['editServiceTimes','saveChurchProfile','saveCampus'\]/);
+  assert.match(app, /body:\{ serviceSchedule:serviceSchedule \}/);
+  assert.match(app, /saveChurchProfile:\{ title:'Edit church profile'/);
+});

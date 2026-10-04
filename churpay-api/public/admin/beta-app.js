@@ -3334,7 +3334,12 @@
         {label:'Description', name:'description', type:'textarea', placeholder:'Full job description', required:true},
         {label:'Requirements', name:'requirements', type:'textarea', placeholder:'Optional requirements'}
       ] },
-      saveChurchProfile:{ title:'Save church profile', detail:'Update the church profile members see.', cta:'Save church profile', mode:'Live posting', modeClass:'live', fields:[
+      // founder 2026-10-04: "i cant edit times of church in admin portal, no way to add other times if church happens to
+      // [have] more services per sunday" (the times were inside a form behind a pill named "Save church profile")
+      editServiceTimes:{ title:'Service times', detail:'Every service the church holds each week. A second Sunday service is its own line with its own time.', cta:'Save service times', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Weekly service times', type:'serviceSchedule'}
+      ] },
+      saveChurchProfile:{ title:'Edit church profile', detail:'Update the church profile members see.', cta:'Save church profile', mode:'Live posting', modeClass:'live', fields:[
         {label:'Church name', name:'name', value:function(){ return (live.church && live.church.name) || ''; }, required:true},
         {label:'Join code', name:'joinCode', value:function(){ return (live.church && live.church.joinCode) || ''; }},
         {label:'Logo URL', name:'logoUrl', placeholder:'https://example.com/church-logo.png', value:function(){ return (live.church && live.church.logoUrl) || ''; }},
@@ -3701,7 +3706,7 @@
         payments:{ title:'Form payments', detail:'Track fees, deposits, POP uploads, and reconciliation for form-based events.', render:renderFormPaymentsPage }
       },
       admin:{
-        'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['saveChurchProfile','saveCampus'] },
+        'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['editServiceTimes','saveChurchProfile','saveCampus'] },
         users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
         branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
@@ -7750,7 +7755,7 @@
       });
     }
     /* Big forms open as a centred modal over the page, the way the lock's modals do. */
-    var MODAL_ACTIONS = { createProject:true, editProject:true };
+    var MODAL_ACTIONS = { createProject:true, editProject:true, editServiceTimes:true };
     var MODAL_SIMPLE_FIELD_TYPES = { select:true, textarea:true, text:true, checkbox:true, number:true, radio:true, hidden:true, date:true, time:true, email:true, tel:true, password:true };
     function betaActionPrefersModal(action, cfg){
       if(MODAL_ACTIONS[action]) return true;
@@ -12225,6 +12230,14 @@
             visibility:String(payload.visibility || '').trim() || undefined
           }
         }).then(function(){ return 'Prayer request updated.'; });
+      },
+      editServiceTimes:function(payload){
+        var serviceSchedule = normalizeBetaServiceSchedule(payload.serviceSchedule, false);
+        if(!serviceSchedule.length) throw new Error('Add at least one weekly service time.');
+        if(serviceSchedule.some(function(s){ return !s.serviceName; })) throw new Error('Give each service a name, for example Sunday first service.');
+        return apiRequest('/api/auth/church/me', { method:'PATCH', body:{ serviceSchedule:serviceSchedule } }).then(function(){
+          return serviceSchedule.length === 1 ? 'Service time saved.' : serviceSchedule.length + ' service times saved.';
+        });
       },
       saveChurchProfile:function(payload){
         var serviceSchedule = normalizeBetaServiceSchedule(payload.serviceSchedule, false);

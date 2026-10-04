@@ -8,13 +8,13 @@
 // Pastors and admins also see what members reported (founder 2026-10-04: "someone needs help on pastor dont show
 // when members record"): the church's open needs, the same list as the portal's Care page, with I'll go / Helped.
 import React, { useCallback, useContext, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { TextField } from "../components/ui/TextField";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
-import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo } from "../components/ui/sunset";
+import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo, SumRows } from "../components/ui/sunset";
 import { raiseHelpRequest, listMyHelpRequests, listChurchHelpRequests, updateChurchHelpRequest } from "../api";
 import { AuthContext } from "../context/AuthContext";
 
@@ -41,7 +41,7 @@ const STATUS_WORD = {
 
 const EMPTY = { needType: "FOOD", title: "", householdName: "", addressLine1: "", suburb: "", city: "", directions: "", details: "", contactName: "", contactPhone: "" };
 
-export function HelpNeededScreen({ navigation }) {
+export function HelpNeededScreen({ navigation, route }) {
   const { palette, fonts, typography, radius, art } = useTheme();
   const { t } = useI18n();
   const [mode, setMode] = useState("list"); // list | report
@@ -58,6 +58,10 @@ export function HelpNeededScreen({ navigation }) {
   const profile = auth?.profile || null;
   const isStaff = STAFF_ROLES.test(String(profile?.role || ""));
   const [church, setChurch] = useState([]);
+  // one need, opened in full (founder 2026-10-04 sent the phone's plain alert: title cut off, not the app's look)
+  const [open, setOpen] = useState(null);
+  const [acting, setActing] = useState("");
+  const openId = route?.params?.openId || null;
 
   const load = useCallback(async () => {
     setError("");
@@ -79,23 +83,25 @@ export function HelpNeededScreen({ navigation }) {
   }, [t, isStaff]);
   useEffect(() => { load(); }, [load]);
 
-  const act = (r) => {
-    const meId = profile?.id || profile?.memberId || null;
-    const lines = [
-      r.raisedByName ? t("Reported by {name}", { name: r.raisedByName }) : null,
-      r.householdName, [r.addressLine1, r.suburb || r.area].filter(Boolean).join(", "), r.directions,
-      r.contactPhone, r.details,
-      r.assignedName ? t("Going: {name}", { name: r.assignedName }) : null,
-    ].filter(Boolean).join("\n");
-    const run = async (body, done) => {
-      try { await updateChurchHelpRequest(r.id, body); setNotice(done); await load(); }
-      catch (e) { Alert.alert(t("Someone needs help"), e?.message || t("Something went wrong.")); }
-    };
-    const buttons = [];
-    if (meId && String(r.assignedMemberPk || "") !== String(meId)) buttons.push({ text: t("I'll go"), onPress: () => run({ assignedMemberPk: meId }, t("You are going. It is in your list.")) });
-    buttons.push({ text: t("Helped"), onPress: () => run({ status: "HELPED" }, t("Marked helped.")) });
-    buttons.push({ text: t("Close"), style: "cancel" });
-    Alert.alert(r.title, lines, buttons);
+  const act = (r) => setOpen(r);
+  // the pastor app's Care tab opens a need straight away
+  useEffect(() => {
+    if (!openId || open) return;
+    const hit = church.find((r) => String(r.id) === String(openId));
+    if (hit) setOpen(hit);
+  }, [openId, church, open]);
+  const update = async (r, body, done) => {
+    setActing(body.status ? "helped" : "go");
+    try {
+      await updateChurchHelpRequest(r.id, body);
+      setNotice(done);
+      setOpen(null);
+      await load();
+    } catch (e) {
+      Alert.alert(t("Someone needs help"), e?.message || t("Something went wrong."));
+    } finally {
+      setActing("");
+    }
   };
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -127,6 +133,50 @@ export function HelpNeededScreen({ navigation }) {
     const meta = [onPress && r.raisedByName ? t("from {name}", { name: r.raisedByName }) : null, r.householdName, showWhere ? (r.addressLine1 || r.area) : r.area, onPress && r.urgency === "URGENT" ? t("Urgent") : null].filter(Boolean).join(" · ");
     return <Row key={r.id} icon={NEED_ICON[r.needType] || "ob-more"} title={r.title} meta={meta} trailing={<StatusWord kind={r.urgency === "URGENT" && r.status === "NEW" ? "late" : kind}>{t(word)}</StatusWord>} onPress={onPress ? () => onPress(r) : undefined} />;
   };
+
+  if (open) {
+    const r = open;
+    const meId = profile?.id || profile?.memberId || null;
+    const [kind, word] = STATUS_WORD[r.status] || ["wait", r.status];
+    const closed = ["HELPED", "DECLINED", "DUPLICATE"].includes(String(r.status || "").toUpperCase());
+    const where = [r.addressLine1, r.suburb, r.city].filter(Boolean).join(", ") || r.area || "";
+    const phone = String(r.contactPhone || "").trim();
+    const wrapText = (v) => <Text style={[body, { flexShrink: 1, textAlign: "right" }]}>{v}</Text>;
+    return (
+      <Screen>
+        <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setOpen(null)} />} />
+        <View style={[cardStyle, { flexDirection: "row", alignItems: "center", gap: ui(12) }]}>
+          <Illo id={NEED_ICON[r.needType] || "ob-house"} width={ui(48)} />
+          <View style={{ flex: 1, gap: ui(4) }}>
+            <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium || fonts.body, fontSize: ui(16), lineHeight: ui(21) }}>{r.title}</Text>
+            <StatusWord kind={r.urgency === "URGENT" && r.status === "NEW" ? "late" : kind}>{[t(word), r.urgency === "URGENT" ? t("Urgent") : null].filter(Boolean).join(" · ")}</StatusWord>
+          </View>
+        </View>
+        <SumRows
+          rows={[
+            r.raisedByName ? { label: t("Reported by"), value: r.raisedByName } : null,
+            r.householdName ? { label: t("The family or person"), value: wrapText(r.householdName) } : null,
+            where ? { label: t("Street address"), value: wrapText(where) } : null,
+            r.directions ? { label: t("How to find it"), value: wrapText(r.directions) } : null,
+            phone ? { label: t("Phone"), value: <Pressable onPress={() => Linking.openURL(`tel:${phone.replace(/[^0-9+]/g, "")}`)} accessibilityRole="link"><Text style={[body, { color: palette.primary }]}>{phone}</Text></Pressable> } : null,
+            { label: t("Do they know?"), value: wrapText(r.householdKnows ? t("Yes, they asked") : t("No, I noticed it")) },
+            { label: t("Going"), value: r.assignedName || t("Nobody yet") },
+          ]}
+        />
+        {r.details ? (
+          <View style={cardStyle}>
+            <Text style={label}>{t("Anything else the church should know")}</Text>
+            <Text style={body}>{r.details}</Text>
+          </View>
+        ) : null}
+        {!r.householdKnows ? <Text style={[label, { textAlign: "center" }]}>{t("They did not ask. Start gently when you visit.")}</Text> : null}
+        {!closed && meId && String(r.assignedMemberPk || "") !== String(meId) ? (
+          <WideButton label={t("I'll go")} onPress={() => update(r, { assignedMemberPk: meId }, t("You are going. It is in your list."))} loading={acting === "go"} disabled={!!acting} />
+        ) : null}
+        {!closed ? <WideButton label={t("Helped")} tone="ghost" onPress={() => update(r, { status: "HELPED" }, t("Marked helped."))} loading={acting === "helped"} disabled={!!acting} /> : null}
+      </Screen>
+    );
+  }
 
   if (mode === "report") {
     return (
