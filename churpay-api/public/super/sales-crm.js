@@ -388,13 +388,34 @@
     wrap.read=function(){ return boxes.filter(function(b){ return !b.checked; }).map(function(b){ return b.value; }); }; return wrap;
   }
   function mapLink(lat,lng){ return 'https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng); }
+  /* A photo opens over the CRM, not as its own page: on a phone or the installed app that page had no way back
+     (founder 2026-10-04). Close, Escape or the phone's back button return to the same place. */
+  function openPhoto(src,alt){
+    if(document.querySelector('.sales-crm-photo-view')) return;
+    // a <dialog> shown modally sits in the top layer, above the lead panel (itself a modal dialog)
+    var box=make('dialog','sales-crm-photo-view'); box.setAttribute('aria-label',alt||'Photo');
+    var close=make('button','btn sales-crm-photo-close'); close.type='button'; close.appendChild(icon('x')); close.appendChild(document.createTextNode(' Close'));
+    var img=make('img'); img.src=src; img.alt=alt||'Photo';
+    box.appendChild(close); box.appendChild(img); document.body.appendChild(box);
+    var done=false;
+    function remove(){ if(done) return; done=true; window.removeEventListener('popstate',remove); try{ box.close(); }catch(_e){} if(box.parentNode) box.parentNode.removeChild(box); }
+    function shut(){ if(done) return; if(history.state&&history.state.salesCrmPhoto) history.back(); else remove(); }
+    box.addEventListener('cancel',function(ev){ ev.preventDefault(); shut(); }); // Escape
+    close.addEventListener('click',shut);
+    try{ history.pushState({salesCrmPhoto:true},''); }catch(_e){}
+    window.addEventListener('popstate',remove);
+    if(box.showModal) box.showModal(); else box.setAttribute('open','');
+    close.focus();
+  }
+
   /* the attachments on a timeline row: thumbnails, a player, a map link */
   function attachmentStrip(a){
     var files=a.files||[]; var has=files.length||(a.lat!==null&&typeof a.lat!=='undefined'&&a.lat!==''); if(!has&&!a.place) return null;
     var strip=make('div','sales-crm-attach');
     files.forEach(function(f){ var path='/activities/'+a.id+'/files/'+f.id;
-      if(f.kind==='PHOTO'){ var link=make('a','sales-crm-thumb'); link.target='_blank'; link.rel='noopener'; link.href='#'; link.setAttribute('aria-label','Open photo'); var img=make('img'); img.alt=f.filename||'Photo'; link.appendChild(img); strip.appendChild(link);
-        blobUrl(path).then(function(u){ img.src=u; link.href=u; }).catch(function(){ link.textContent='Photo unavailable'; }); }
+      if(f.kind==='PHOTO'){ var link=make('a','sales-crm-thumb'); link.href='#'; link.setAttribute('aria-label','Open photo'); var img=make('img'); img.alt=f.filename||'Photo'; link.appendChild(img); strip.appendChild(link);
+        link.addEventListener('click',function(ev){ ev.preventDefault(); if(img.src) openPhoto(img.src,img.alt); });
+        blobUrl(path).then(function(u){ img.src=u; }).catch(function(){ link.textContent='Photo unavailable'; }); }
       else { var voice=make('span','sales-crm-voice'); voice.appendChild(illoEl('ob-mic')); var audio=make('audio'); audio.controls=true; audio.preload='none'; audio.setAttribute('aria-label','Voice note'); voice.appendChild(audio); strip.appendChild(voice); blobUrl(path).then(function(u){ audio.src=u; }).catch(function(){}); }
     });
     if(a.lat!==null&&typeof a.lat!=='undefined'&&a.lat!==''&&a.lng!==null){ var m=make('a','btn ghost sales-crm-map'); m.href=mapLink(a.lat,a.lng); m.target='_blank'; m.rel='noopener'; m.appendChild(icon('map-pin')); m.appendChild(document.createTextNode(' '+(a.place||'On the map'))); strip.appendChild(m); }

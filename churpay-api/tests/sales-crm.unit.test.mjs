@@ -194,3 +194,13 @@ test("every church that signs up on churpay.com reaches the CRM, rep link or not
   // it runs after the rep's link has had its chance to claim the sign-up, and before approval moves the stage
   assert.ok(src.indexOf("const viaLink = await db.any(") < src.indexOf("const signedUp = await db.any("));
 });
+
+test("a CRM photo opens over the lead, with Close and the phone's back button returning to it (founder 2026-10-04)", async () => {
+  const js = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../public/super/sales-crm.css", import.meta.url), "utf8");
+  assert.doesNotMatch(js, /sales-crm-thumb'\); link\.target='_blank'/);
+  assert.match(js, /make\('dialog','sales-crm-photo-view'\)/);
+  assert.match(js, /history\.pushState\(\{salesCrmPhoto:true\},''\)/);
+  assert.match(js, /window\.addEventListener\('popstate',remove\)/);
+  assert.match(css, /\.sales-crm-photo-view\[open\]\{display:flex\}/);
+});
