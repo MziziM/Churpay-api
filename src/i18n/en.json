@@ -2559,5 +2559,7 @@
   "I'll go": "I'll go",
   "Helped": "Helped",
   "You are going. It is in your list.": "You are going. It is in your list.",
-  "Marked helped.": "Marked helped."
+  "Marked helped.": "Marked helped.",
+  "Someone needs help · {n}": "Someone needs help · {n}",
+  "Someone is going": "Someone is going"
 }

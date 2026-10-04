@@ -37,3 +37,9 @@ test("pastors and admins see members' help reports in the app, not only their ow
   assert.match(screen, /isStaff \? listChurchHelpRequests\(\)\.catch\(\(\) => null\)/);
   assert.match(screen, /t\("Reported by members"\)/);
 });
+
+test("the pastor app's Care tab lists members' help reports", async () => {
+  const pastor = await read("../../src/screens/PastorScreens.js");
+  assert.match(pastor, /readPastorScreenData\(\(\) => listChurchHelpRequests\(\), \{ requests: \[\] \}\)/);
+  assert.match(pastor, /t\("Someone needs help · \{n\}", \{ n: helpNeeds\.length \}\)/);
+});

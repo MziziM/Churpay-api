@@ -61,6 +61,7 @@ import {
   listAdminChurchLifePrayerRequests,
   replyAdminChurchLifePrayerRequest,
   listAdminChurchLifeApologies,
+  listChurchHelpRequests,
   acknowledgeAdminChurchLifeApology,
   listAdminChurchLifeBroadcasts,
   listAdminChurchLifeBroadcastAudiences,
@@ -1704,6 +1705,8 @@ function PastorCareScreen({ navigation }) {
   const [followups, setFollowups] = useState([]);
   const [prayerRequests, setPrayerRequests] = useState([]);
   const [apologies, setApologies] = useState([]);
+  // members' "Someone needs help" reports (founder 2026-10-04: "not show on pastor app")
+  const [helpNeeds, setHelpNeeds] = useState([]);
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const loadScreen = useCallback(
@@ -1712,11 +1715,13 @@ function PastorCareScreen({ navigation }) {
       try {
         if (!silent) setLoading(true);
         setError("");
-        const [followupsRes, prayerRes, apologiesRes] = await Promise.all([
+        const [followupsRes, prayerRes, apologiesRes, helpRes] = await Promise.all([
           readPastorScreenData(() => listAdminChurchLifeFollowups({ limit: 80 }), { followups: [] }),
           readPastorScreenData(() => listAdminChurchLifePrayerRequests({ limit: 80 }), { prayerRequests: [] }),
           readPastorScreenData(() => listAdminChurchLifeApologies({ limit: 80 }), { apologies: [] }),
+          readPastorScreenData(() => listChurchHelpRequests(), { requests: [] }),
         ]);
+        setHelpNeeds(Array.isArray(helpRes?.requests) ? helpRes.requests : []);
         setFollowups(Array.isArray(followupsRes?.followups) ? followupsRes.followups : []);
         setPrayerRequests(Array.isArray(prayerRes?.prayerRequests) ? prayerRes.prayerRequests : []);
         setApologies(Array.isArray(apologiesRes?.apologies) ? apologiesRes.apologies : []);
@@ -1929,6 +1934,23 @@ function PastorCareScreen({ navigation }) {
           ) : (
             <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{t("Nobody is waiting on care this week.")}</RNText>
           )}
+          {helpNeeds.length ? (
+            <>
+              <PMon>{t("Someone needs help · {n}", { n: helpNeeds.length })}</PMon>
+              <View style={{ gap: ui(8) }}>
+                {helpNeeds.slice(0, showAllCare ? 50 : 5).map((r) => (
+                  <PPersonRow
+                    key={r.id}
+                    name={String(r.title || t("Someone needs help"))}
+                    meta={[r.raisedByName ? t("from {name}", { name: r.raisedByName }) : null, r.suburb || r.area, r.assignedName ? t("Going: {name}", { name: r.assignedName }) : null].filter(Boolean).join(" · ")}
+                    status={r.status === "NEW" ? (r.urgency === "URGENT" ? t("Urgent") : tk("New")) : t("Someone is going")}
+                    kind={r.status === "NEW" ? (r.urgency === "URGENT" ? "late" : "new") : "wait"}
+                    onPress={() => navigation.navigate("HelpNeeded")}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
           </>}
           right={!showAllCare ? (
             <>

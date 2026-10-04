@@ -2559,5 +2559,7 @@
   "I'll go": "Ngizohamba",
   "Helped": "Kusizakele",
   "You are going. It is in your list.": "Uyahamba. Kusohlwini lwakho.",
-  "Marked helped.": "Kumakwe ukuthi basizakele."
+  "Marked helped.": "Kumakwe ukuthi basizakele.",
+  "Someone needs help · {n}": "Umuntu udinga usizo · {n}",
+  "Someone is going": "Kukhona ohambayo"
 }
