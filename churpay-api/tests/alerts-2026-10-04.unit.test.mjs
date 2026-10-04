@@ -43,3 +43,13 @@ test("the pastor app's Care tab lists members' help reports", async () => {
   assert.match(pastor, /readPastorScreenData\(\(\) => listChurchHelpRequests\(\), \{ requests: \[\] \}\)/);
   assert.match(pastor, /t\("Someone needs help · \{n\}", \{ n: helpNeeds\.length \}\)/);
 });
+
+test("portal: a help request opens in a sheet, and row actions from an overview card open as a sheet", async () => {
+  const app = await read("../public/admin/beta-app.js");
+  const sunset = await read("../public/admin/beta-sunset.js");
+  assert.match(app, /function openHelpRequestSheet\(row\)/);
+  assert.match(app, /action === 'help-open'/);
+  assert.match(app, /if\(!page\) return openActionModal\(action, \{ title:title, detail:detail/);
+  assert.match(sunset, /data-beta-row-action="help-open"/);
+  assert.doesNotMatch(sunset, /esc\(h\.forWhom \|\| h\.householdName/); // the card showed "COMMUNITY" as the name
+});

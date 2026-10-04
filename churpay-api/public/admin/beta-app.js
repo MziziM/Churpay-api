@@ -6676,7 +6676,7 @@
         ['Helped', formatCount(firstNumber([helpCounts.helped], 0))]
       ]);
       appendGeneratedTable(card, [
-        {label:'Need', render:function(row){ return row.title || labelize(row.needType); }},
+        {label:'Need', render:function(row){ var b = make('button','table-link', row.title || labelize(row.needType)); b.type = 'button'; b.setAttribute('data-beta-row-action','help-open'); b.setAttribute('data-id', row.id); return b; }},
         {label:'Who', render:function(row){ return row.householdName || (row.forWhom === 'SELF' ? 'Themselves' : 'Not given'); }},
         {label:'Where', render:function(row){ return [row.addressLine1, row.suburb].filter(Boolean).join(', ') || row.area || '-'; }},
         {label:'How soon', render:function(row){ return labelize(row.urgency); }},
@@ -6684,6 +6684,7 @@
         {label:'Assigned', render:function(row){ return row.assignedName || 'Nobody yet'; }},
         {label:'Status', render:function(row){ return labelize(row.status); }},
         {label:'Actions', render:function(row){ return actionButtons([
+          {label:'Open', action:'help-open', id:row.id},
           {label:row.assignedMemberPk ? 'Reassign' : 'Assign', action:'help-assign', id:row.id},
           {label:'Helped', action:'help-helped', id:row.id, hidden:['HELPED','DECLINED','DUPLICATE'].indexOf(String(row.status || '').toUpperCase()) >= 0}
         ]); }}
@@ -7691,7 +7692,8 @@
     }
     function openInlineActionCard(action, title, detail, fields){
       var page = activeGeneratedCard();
-      if(!page) return null;
+      // a row action pressed on an overview card (no table page open) used to do nothing; it opens as the sheet
+      if(!page) return openActionModal(action, { title:title, detail:detail, fields:fields || betaActionConfig(action).fields || [] });
       var existing = page.querySelector('.row-action-panel');
       if(existing) existing.remove();
       var block = make('div','inline-action-card row-action-panel');
@@ -12974,6 +12976,46 @@
       if(pick.checked) selectedCashCountIds.add(id); else selectedCashCountIds.delete(id);
       updateCashPickNote();
     });
+    /* One reported need, in full (founder 2026-10-04: "on admin portal we cant open the someone needs help, it only
+       appears as text, no modal"). The portal's centred sheet; Assign and Helped are the row actions they always were. */
+    function openHelpRequestSheet(row){
+      if(!row) { showToast('That request is no longer open. Refresh the page.'); return; }
+      closeActionModal();
+      var status = String(row.status || 'NEW').toUpperCase();
+      var closed = ['HELPED','DECLINED','DUPLICATE'].indexOf(status) >= 0;
+      var backdrop = make('div','beta-modal-backdrop beta-form-backdrop open'); backdrop.id = 'betaFormModal';
+      var modal = make('div','beta-modal beta-form-modal'); modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true');
+      var head = make('div','beta-form-modal__head'); var titleWrap = make('div');
+      titleWrap.appendChild(make('h3','', row.title || labelize(row.needType) || 'Someone needs help'));
+      titleWrap.appendChild(make('p','', [labelize(row.needType), row.urgency === 'URGENT' ? 'Urgent' : row.urgency === 'LOW' ? 'When there is time' : 'Soon', labelize(status)].filter(Boolean).join(' · ')));
+      head.appendChild(titleWrap);
+      var x = make('button','beta-form-modal__close'); x.type = 'button'; x.setAttribute('aria-label','Close'); x.appendChild(make('i','ti ti-x')); x.addEventListener('click', closeActionModal); head.appendChild(x);
+      modal.appendChild(head);
+      var body = make('div','inline-action-card beta-form-modal__body');
+      var list = make('dl','help-sheet-facts');
+      function fact(label, value, href){ if(!value) return; list.appendChild(make('dt','',label)); var dd = make('dd'); if(href){ var a = make('a','',value); a.href = href; dd.appendChild(a); } else dd.textContent = value; list.appendChild(dd); }
+      fact('What they need', row.details || row.title);
+      fact('Who', row.householdName || (row.forWhom === 'SELF' ? 'The member themselves' : row.forWhom === 'MEMBER' ? 'A member' : null));
+      fact('Contact', row.contactName);
+      fact('Phone', row.contactPhone, row.contactPhone ? 'tel:' + String(row.contactPhone).replace(/[^0-9+]/g,'') : null);
+      fact('Address', [row.addressLine1, row.suburb, row.city, row.postalCode].filter(Boolean).join(', ') || row.area);
+      fact('How to find it', row.directions);
+      fact('Do they know?', row.householdKnows ? 'Yes, they asked for help' : 'No, the member noticed it. Start gently.');
+      fact('Reported by', [row.raisedByName, row.createdAt ? formatDateShort(row.createdAt) : null].filter(Boolean).join(' · '));
+      fact('Going', row.assignedName ? row.assignedName + (row.assignedAt ? ' · since ' + formatDateShort(row.assignedAt) : '') : 'Nobody yet');
+      fact('What was done', row.resolutionNote);
+      body.appendChild(list);
+      var acts = make('div','inline-page-actions');
+      var close = make('button','btn ghost','Close'); close.type = 'button'; close.addEventListener('click', closeActionModal); acts.appendChild(close);
+      if(!closed){
+        var assign = make('button','btn ghost', row.assignedMemberPk ? 'Send someone else' : 'Send someone'); assign.type = 'button'; assign.setAttribute('data-beta-row-action','help-assign'); assign.setAttribute('data-id', row.id); acts.appendChild(assign);
+        var helped = make('button','btn primary','Helped'); helped.type = 'button'; helped.setAttribute('data-beta-row-action','help-helped'); helped.setAttribute('data-id', row.id); helped.addEventListener('click', closeActionModal); acts.appendChild(helped);
+      }
+      body.appendChild(acts);
+      modal.appendChild(body); backdrop.appendChild(modal);
+      document.body.appendChild(backdrop); document.body.classList.add('beta-form-modal-open');
+      window.setTimeout(function(){ try{ close.focus(); }catch(_e){} }, 30);
+    }
     async function handleBetaRowAction(button){
       var action = String(button.getAttribute('data-beta-row-action') || '').trim();
       var id = String(button.getAttribute('data-id') || '').trim();
@@ -13289,12 +13331,16 @@
             sourceAccountName:countRow.deviceLabel || ''
           }));
           return;
+        }else if(action === 'help-open'){
+          openHelpRequestSheet(arrayOf(live.helpRequests && live.helpRequests.requests).find(function(r){ return String(r.id) === id; }));
+          return;
         }else if(action === 'help-assign'){
           // the people the pastor can send: the church's own members, by name
           var helpRow = arrayOf(live.helpRequests && live.helpRequests.requests).find(function(r){ return String(r.id) === id; }) || {};
-          openInlineActionCard('assignHelp', 'Send someone to ' + (helpRow.householdName || 'this family'),
-            [helpRow.title, [helpRow.addressLine1, helpRow.suburb].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
-            actionFields('assignHelp', { helpId:id, assignedMemberPk:helpRow.assignedMemberPk || '' }));
+          // always the centred sheet: it is also pressed from inside the request's own sheet
+          openActionModal('assignHelp', { title:'Send someone to ' + (helpRow.householdName || 'this family'),
+            detail:[helpRow.title, [helpRow.addressLine1, helpRow.suburb].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+            fields:actionFields('assignHelp', { helpId:id, assignedMemberPk:helpRow.assignedMemberPk || '' }) });
           return;
         }else if(action === 'help-helped'){
           var note = await betaPrompt('What was done? This is kept with the record.', { title:'Mark as helped', confirmText:'Save' });

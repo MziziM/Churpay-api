@@ -1400,3 +1400,11 @@ body.beta-form-modal-open{overflow:hidden}
 .beta-full-panel.beta-form-panel.is-form.is-wide-form .beta-full-shell{max-width:1040px}
 .beta-full-panel.beta-form-panel.is-form.is-wide-form .drawer-form{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 @media (max-width:900px){.beta-full-panel.beta-form-panel.is-form.is-wide-form .drawer-form{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important}}
+/* Someone needs help: a request opens in full (beta-app.js openHelpRequestSheet) */
+.help-sheet-facts{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:10px 16px;margin:0 0 16px}
+.help-sheet-facts dt{color:var(--muted);font-size:12px;padding-top:2px}
+.help-sheet-facts dd{margin:0;font-size:14px;line-height:1.45;white-space:pre-line}
+.help-sheet-facts a{color:var(--teal-deep);font-weight:600}
+.table-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.table-link:hover{text-decoration-color:currentColor}
+@media (max-width:560px){.help-sheet-facts{grid-template-columns:1fr;gap:2px}.help-sheet-facts dd{margin-bottom:8px}}
