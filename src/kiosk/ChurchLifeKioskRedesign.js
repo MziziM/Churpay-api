@@ -183,9 +183,10 @@ function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMen
         <Image source={wordmark} resizeMode="contain" style={{ height: k(30), width: k(118) }} accessibilityLabel={t("Churpay")} />
       </Pressable>
       {logo ? <Image source={{ uri: logo }} style={{ width: k(34), height: k(32), borderRadius: k(8) }} /> : <Illo id="ob-church" width={k(34)} />}
-      <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{profile?.churchName || profile?.organizationName || t("Your church")}</Text>
-      <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14), paddingLeft: k(14), borderLeftWidth: 1, borderLeftColor: C.line }}>{serviceText}</Text>
-      <View style={{ flex: 1 }} />
+      {/* a long church name gives way ("…"), never the chips and the menu button (founder 2026-10-04) */}
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{profile?.churchName || profile?.organizationName || t("Your church")}</Text>
+      <Text numberOfLines={1} style={{ flexShrink: 2, color: C.muted, fontFamily: F.regular, fontSize: k(14), paddingLeft: k(14), borderLeftWidth: 1, borderLeftColor: C.line }}>{serviceText}</Text>
+      <View style={{ flex: 1, minWidth: k(8) }} />
       {countText ? <Chip dot>{countText}</Chip> : null}
       <Chip neutral>{deviceLabel}</Chip>
       {onMenu ? (
