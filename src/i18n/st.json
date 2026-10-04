@@ -2551,5 +2551,13 @@
   "Make my pledge": "Etsa tshepiso ya ka",
   "No date": "Ha ho letsatsi",
   "Thank you. Your pledge is saved and the church can see it.": "Re a leboha. Tshepiso ya hao e bolokilwe mme kereke e a e bona.",
-  "Which fund": "Letlole lefe"
+  "Which fund": "Letlole lefe",
+  "Reported by members": "Tse tlalehilweng ke ditho",
+  "Reported by {name}": "Ho tlalehilwe ke {name}",
+  "from {name}": "ho tswa ho {name}",
+  "Going: {name}": "Ya yang: {name}",
+  "I'll go": "Ke tla ya",
+  "Helped": "Ba thusitswe",
+  "You are going. It is in your list.": "O a ya. E lenaneng la hao.",
+  "Marked helped.": "Ho tshwailwe hore ba thusitswe."
 }

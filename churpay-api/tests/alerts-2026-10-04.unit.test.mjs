@@ -29,3 +29,11 @@ test("the app's cash receipt has its translator before the first label", async (
   const screen = app.slice(app.indexOf("function CashReceiptScreen("), app.indexOf("function MemberTransactionsScreen("));
   assert.ok(screen.indexOf("const { t } = useI18n();") < screen.indexOf('t("Cash (Prepared)")'));
 });
+
+test("pastors and admins see members' help reports in the app, not only their own (founder 2026-10-04)", async () => {
+  const screen = await read("../../src/screens/HelpNeededScreen.js");
+  const api = await read("../../src/api.js");
+  assert.match(api, /"\/admin\/church-life\/help-requests\?open=1"/);
+  assert.match(screen, /isStaff \? listChurchHelpRequests\(\)\.catch\(\(\) => null\)/);
+  assert.match(screen, /t\("Reported by members"\)/);
+});

@@ -4,7 +4,10 @@
 // What a member sees here is only what they reported and what they have been asked to go and do. There is no
 // browsing of other people's needs: a need names a real household at a real address, often people who never
 // asked to be listed. Locked member-app language.
-import React, { useCallback, useEffect, useState } from "react";
+//
+// Pastors and admins also see what members reported (founder 2026-10-04: "someone needs help on pastor dont show
+// when members record"): the church's open needs, the same list as the portal's Care page, with I'll go / Helped.
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { TextField } from "../components/ui/TextField";
@@ -12,7 +15,10 @@ import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo } from "../components/ui/sunset";
-import { raiseHelpRequest, listMyHelpRequests } from "../api";
+import { raiseHelpRequest, listMyHelpRequests, listChurchHelpRequests, updateChurchHelpRequest } from "../api";
+import { AuthContext } from "../context/AuthContext";
+
+const STAFF_ROLES = /^(pastor|admin|super|secretary|staff|finance)$/i;
 
 const NEEDS = [
   { key: "FOOD", label: "Food" },
@@ -48,21 +54,49 @@ export function HelpNeededScreen({ navigation }) {
   const [form, setForm] = useState(EMPTY);
   const [urgency, setUrgency] = useState("NORMAL");
   const [knows, setKnows] = useState(false);
+  const auth = useContext(AuthContext);
+  const profile = auth?.profile || null;
+  const isStaff = STAFF_ROLES.test(String(profile?.role || ""));
+  const [church, setChurch] = useState([]);
 
   const load = useCallback(async () => {
     setError("");
     setLoading(true);
     try {
-      const out = await listMyHelpRequests();
+      const [out, queue] = await Promise.all([
+        listMyHelpRequests(),
+        // staff only; a role without the follow-ups permission just gets no list
+        isStaff ? listChurchHelpRequests().catch(() => null) : Promise.resolve(null),
+      ]);
       setRaised(Array.isArray(out?.raised) ? out.raised : []);
       setAssigned(Array.isArray(out?.assigned) ? out.assigned : []);
+      setChurch(Array.isArray(queue?.requests) ? queue.requests : []);
     } catch (e) {
       setError(e?.message || t("Could not load what you reported."));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, isStaff]);
   useEffect(() => { load(); }, [load]);
+
+  const act = (r) => {
+    const meId = profile?.id || profile?.memberId || null;
+    const lines = [
+      r.raisedByName ? t("Reported by {name}", { name: r.raisedByName }) : null,
+      r.householdName, [r.addressLine1, r.suburb || r.area].filter(Boolean).join(", "), r.directions,
+      r.contactPhone, r.details,
+      r.assignedName ? t("Going: {name}", { name: r.assignedName }) : null,
+    ].filter(Boolean).join("\n");
+    const run = async (body, done) => {
+      try { await updateChurchHelpRequest(r.id, body); setNotice(done); await load(); }
+      catch (e) { Alert.alert(t("Someone needs help"), e?.message || t("Something went wrong.")); }
+    };
+    const buttons = [];
+    if (meId && String(r.assignedMemberPk || "") !== String(meId)) buttons.push({ text: t("I'll go"), onPress: () => run({ assignedMemberPk: meId }, t("You are going. It is in your list.")) });
+    buttons.push({ text: t("Helped"), onPress: () => run({ status: "HELPED" }, t("Marked helped.")) });
+    buttons.push({ text: t("Close"), style: "cancel" });
+    Alert.alert(r.title, lines, buttons);
+  };
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -88,10 +122,10 @@ export function HelpNeededScreen({ navigation }) {
   const body = { color: palette.text, fontFamily: fonts.body, fontSize: typography.small, lineHeight: ui(19) };
   const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(10) };
 
-  const requestRow = (r, showWhere) => {
+  const requestRow = (r, showWhere, onPress) => {
     const [kind, word] = STATUS_WORD[r.status] || ["wait", r.status];
-    const meta = [r.householdName, showWhere ? (r.addressLine1 || r.area) : r.area].filter(Boolean).join(" · ");
-    return <Row key={r.id} icon={NEED_ICON[r.needType] || "ob-more"} title={r.title} meta={meta} trailing={<StatusWord kind={kind}>{t(word)}</StatusWord>} />;
+    const meta = [onPress && r.raisedByName ? t("from {name}", { name: r.raisedByName }) : null, r.householdName, showWhere ? (r.addressLine1 || r.area) : r.area, onPress && r.urgency === "URGENT" ? t("Urgent") : null].filter(Boolean).join(" · ");
+    return <Row key={r.id} icon={NEED_ICON[r.needType] || "ob-more"} title={r.title} meta={meta} trailing={<StatusWord kind={r.urgency === "URGENT" && r.status === "NEW" ? "late" : kind}>{t(word)}</StatusWord>} onPress={onPress ? () => onPress(r) : undefined} />;
   };
 
   if (mode === "report") {
@@ -159,6 +193,13 @@ export function HelpNeededScreen({ navigation }) {
         </View>
       ) : null}
 
+      {!loading && church.length ? (
+        <>
+          <SectionLabel>{t("Reported by members")}</SectionLabel>
+          {church.map((r) => requestRow(r, true, act))}
+        </>
+      ) : null}
+
       {!loading && assigned.length ? (
         <>
           <SectionLabel>{t("Your church asked you to go")}</SectionLabel>
@@ -173,7 +214,7 @@ export function HelpNeededScreen({ navigation }) {
         </>
       ) : null}
 
-      {!loading && !error && !raised.length && !assigned.length ? (
+      {!loading && !error && !raised.length && !assigned.length && !church.length ? (
         <EmptyState
           icon="ob-house"
           title={t("Nothing reported yet")}

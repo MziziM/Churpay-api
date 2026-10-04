@@ -2551,5 +2551,13 @@
   "Make my pledge": "Yenza isithembiso sami",
   "No date": "Alukho usuku",
   "Thank you. Your pledge is saved and the church can see it.": "Siyabonga. Isithembiso sakho silondoloziwe futhi ibandla liyasibona.",
-  "Which fund": "Isiphi isikhwama"
+  "Which fund": "Isiphi isikhwama",
+  "Reported by members": "Okubikwe amalungu",
+  "Reported by {name}": "Kubikwe ngu-{name}",
+  "from {name}": "kusuka ku-{name}",
+  "Going: {name}": "Oyayo: {name}",
+  "I'll go": "Ngizohamba",
+  "Helped": "Kusizakele",
+  "You are going. It is in your list.": "Uyahamba. Kusohlwini lwakho.",
+  "Marked helped.": "Kumakwe ukuthi basizakele."
 }

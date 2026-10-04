@@ -2551,5 +2551,13 @@
   "Make my pledge": "Make my pledge",
   "No date": "No date",
   "Thank you. Your pledge is saved and the church can see it.": "Thank you. Your pledge is saved and the church can see it.",
-  "Which fund": "Which fund"
+  "Which fund": "Which fund",
+  "Reported by members": "Reported by members",
+  "Reported by {name}": "Reported by {name}",
+  "from {name}": "from {name}",
+  "Going: {name}": "Going: {name}",
+  "I'll go": "I'll go",
+  "Helped": "Helped",
+  "You are going. It is in your list.": "You are going. It is in your list.",
+  "Marked helped.": "Marked helped."
 }

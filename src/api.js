@@ -1297,6 +1297,14 @@ export function raiseHelpRequest(body = {}) {
 export function listMyHelpRequests() {
   return request("/church-life/help-requests", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
+/** The church's open needs, for pastors and admins (staff only; a member gets 403). */
+export function listChurchHelpRequests() {
+  return request("/admin/church-life/help-requests?open=1", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+/** A pastor takes a need ("I'll go") or closes it ("Helped"). */
+export function updateChurchHelpRequest(id, body = {}) {
+  return request(`/admin/church-life/help-requests/${encodeURIComponent(id)}`, { method: "PATCH", body });
+}
 
 /** What is on at church this year: activities, services and events the church made visible to members. */
 // Pastors' diaries. Staff (pastors, secretary) read and edit /admin/church-life/pastor-diary; members read the
