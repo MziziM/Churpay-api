@@ -485,6 +485,16 @@ body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--fon
 .serve-picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.serve-picked .chip{height:28px;font-size:12px}.serve-picked .chip.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
 .fld.check{display:flex;align-items:center;gap:8px}.fld.check input{width:auto}
 @media (max-width:760px){.plans .plan-head .fld{min-width:0}.plans .team-person{padding-left:0}}
+/* the printed running order (beta-plans.js openPrint): its own heading, one page when it fits, no browser margins
+   so the browser leaves off its date and address lines */
+.plan-print-head{display:none}
+.plan-print-team{margin:16px 0 6px;font-size:13px}
+@media print{@page{size:A4;margin:0}html,body{height:auto!important;min-height:0!important;overflow:visible!important}
+.print-order .sunset-modal-backdrop{display:block!important;height:auto!important;min-height:0!important}
+.print-order .modal{height:auto!important;max-height:none!important;overflow:visible!important;padding:14mm 16mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.print-order .mh{display:none!important}
+.print-order .plan-print-head{display:grid;gap:2px;margin:0 0 12px}.print-order .plan-print-head small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5b6670}.print-order .plan-print-head b{font-size:20px}.print-order .plan-print-head span{font-size:12px;color:#5b6670}
+.print-order .plans .rows > div{break-inside:avoid}}
 @media print{body.print-order > *:not(.sunset-modal-backdrop){display:none!important}.print-order .sunset-modal-backdrop{position:static;background:none;padding:0}.print-order .modal{box-shadow:none;width:100%;max-height:none}.print-order .mf,.print-order .mh>i{display:none}}
 
 /* ---------- landing rule on every tab: the lock's cards only; card arrows reveal the beta page beneath ---------- */

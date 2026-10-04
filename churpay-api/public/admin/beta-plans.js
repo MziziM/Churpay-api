@@ -57,6 +57,55 @@
   function localInput(v) { if (!v) return ''; var d = new Date(v); if (isNaN(d.getTime())) return ''; return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function plannedSeconds() { return state.items.reduce(function (t, i) { return t + Number(i.durationSeconds || 0); }, 0); }
+  /* The time an item starts: the service's clock (08:30, 08:50…) when the service has a start, else minutes in. */
+  function startClock(elapsed) {
+    var base = state.service && state.service.starts_at ? new Date(state.service.starts_at) : null;
+    if (!base || isNaN(base.getTime())) return clock(elapsed);
+    return hhmm(new Date(base.getTime() + elapsed * 1000));
+  }
+  /* Who leads an item, from the team already on this service (founder 2026-10-04: "we dont have [to] add leaders
+     manually on service plans, we have selected them already"). An item named like a team (Intercession,
+     Announcements, Interlude) is led by that team's person; a song by the worship team's leader. One person on the
+     team is them; several, the leader or deputy; otherwise nobody is guessed and the leader stays as typed. */
+  function nameWords(v) { return String(v || '').toLowerCase().replace(/[^a-z ]+/g, ' ').split(/\s+/).filter(function (w) { return w.length > 2 && !/^(the|team|ministry|and|for)$/.test(w); }).map(function (w) { return w.replace(/s$/, ''); }); }
+  function teamPerson(t, leadOnly) {
+    var on = (t.people || []).filter(function (p) { return p.status !== 'DECLINED'; });
+    var leads = on.filter(function (p) {
+      return /LEADER|DEPUTY/.test(String(p.role_type || '')) || /lead|director/i.test(p.role_name || '') ||
+        (state.servingLeaders || []).some(function (x) { return x.team === t.ministry_name && x.name === p.full_name; }); // the team's leader on Serving
+    });
+    var p = leads.length ? leads[0] : (!leadOnly && on.length === 1 ? on[0] : null);
+    return p ? { name: p.full_name, team: t.ministry_name } : null;
+  }
+  function teamLeaderFor(item) {
+    var title = nameWords(item.title), i, t, hit;
+    for (i = 0; i < state.teams.length; i++) {
+      t = state.teams[i]; var tw = nameWords(t.ministry_name);
+      if (tw.length && tw.some(function (w) { return title.indexOf(w) >= 0; }) && (hit = teamPerson(t, false))) return hit;
+    }
+    if (item.kind === 'SONG' || /praise|worship|song|hymn/i.test(item.title || '')) {
+      for (i = 0; i < state.teams.length; i++) { t = state.teams[i]; if (/worship|praise|music|band|choir|vocal/i.test(t.ministry_name || '') && (hit = teamPerson(t, true))) return hit; }
+    }
+    return null;
+  }
+  /* Items whose leader came from the team follow the team; an empty leader takes it. True when anything changed. */
+  function loadServingLeaders() {
+    if (state.servingLeaders) return Promise.resolve();
+    return api('/api/admin/serving').then(function (d) {
+      state.servingLeaders = [];
+      ((d && d.teams) || []).forEach(function (t) { (t.members || []).forEach(function (m) { if (/LEADER|DEPUTY/.test(String(m.role_type || ''))) state.servingLeaders.push({ name: m.name, team: t.name }); }); });
+    }).catch(function () { state.servingLeaders = []; });
+  }
+  function applyTeamLeaders() {
+    var changed = false;
+    state.items.forEach(function (it) {
+      if (it.leader && !it.leaderFromTeam) return;
+      var a = teamLeaderFor(it);
+      if (a && a.name !== it.leader) { it.leader = a.name; it.leaderFromTeam = true; changed = true; }
+      else if (!a && it.leaderFromTeam) { it.leader = ''; it.leaderFromTeam = false; changed = true; }
+    });
+    return changed;
+  }
   function published() { return !!(state.plan && state.plan.published_at); }
   function peopleCount() { return state.teams.reduce(function (t, x) { return t + (x.people || []).filter(function (p) { return p.status !== 'DECLINED'; }).length; }, 0); }
 
@@ -127,7 +176,7 @@
 
     var elapsed = 0;
     var itemRows = state.items.map(function (item, i) {
-      var k = kindMeta(item.kind); var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0);
+      var k = kindMeta(item.kind); var start = startClock(elapsed); elapsed += Number(item.durationSeconds || 0);
       var meta = [Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader || null, item.key ? 'key ' + item.key : null, item.arrangement || null].filter(Boolean).join(' · ');
       return '<div data-plan-item="' + i + '">' + svg(itemIllo(item)) + '<span><b><em>' + start + '</em>' + esc(item.title || 'Untitled') + '</b><small>' + esc(meta) + '</small></span>' + stw(k[3], k[1]) +
         '<span class="rw-act"><button type="button" title="Move up" data-plan-up="' + i + '"><i class="ti ti-chevron-up"></i></button><button type="button" title="Move down" data-plan-down="' + i + '"><i class="ti ti-chevron-down"></i></button><button type="button" title="Edit" data-plan-edit="' + i + '"><i class="ti ti-pencil"></i></button><button type="button" title="Remove" data-plan-remove="' + i + '"><i class="ti ti-x"></i></button></span></div>';
@@ -192,12 +241,15 @@
       state.service = d.service; state.plan = d.plan || { items: [], version: 0, notes: '', rehearsal_at: null }; state.items = JSON.parse(JSON.stringify(state.plan.items || []));
       state.teams = d.teams || []; state.ministries = d.ministries || [];
       state.loading = false; render();
+      // empty leaders filled from the team already chosen
+      loadServingLeaders().then(function () { if (state.items.length && applyTeamLeaders()) savePlan(); });
     }).catch(function (err) { state.loading = false; state.error = err.message || 'Could not load the plan'; render(); });
   }
   function backToList() { state.serviceId = ''; state.error = ''; state.word = null; render(); loadCatalog().then(render).catch(function () {}); }
   function savePlan() {
     if (!state.serviceId || !state.plan) return Promise.resolve();
     var rehearsal = $('[data-plan-rehearsal]', state.host), notes = $('[data-plan-notes]', state.host);
+    applyTeamLeaders();
     state.items.forEach(function (it) { it.illo = itemIllo(it); it.illoPicked = !!it.illoPicked; });
     var body = { version: state.plan.version, items: state.items, rehearsalAt: rehearsal && rehearsal.value ? new Date(rehearsal.value).toISOString() : null, notes: notes ? notes.value : (state.plan.notes || '') };
     state.word = 'saving'; state.error = ''; render();
@@ -207,7 +259,7 @@
   }
   function teamCall(path, method, body) {
     state.error = ''; state.word = 'saving'; render();
-    return api('/api/admin/planning/services/' + state.serviceId + path, { method: method, body: body }).then(function (d) { state.teams = d.teams || []; state.word = 'saved'; render(); })
+    return api('/api/admin/planning/services/' + state.serviceId + path, { method: method, body: body }).then(function (d) { state.teams = d.teams || []; state.word = 'saved'; render(); if (applyTeamLeaders()) savePlan(); })
       .catch(function (err) { state.word = null; state.error = err.message || 'Could not save'; render(); throw err; });
   }
 
@@ -230,7 +282,7 @@
       '<div class="fopts" data-plan-kinds>' + KINDS.map(function (k) { return '<button type="button" class="chip' + (k[0] === (item.kind || 'OTHER') ? ' on' : '') + '" data-kind="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
       '<div class="fld"><span>Picture · follows the name unless you pick one</span><div class="illo-pick" data-plan-illos><button type="button" class="' + (item.illoPicked ? '' : 'on') + '" data-illo="" title="Follow the name">' + svg(autoIllo(item)) + '<em>Auto</em></button>' + CHURCH_ILLOS.map(function (id) { return '<button type="button" class="' + (item.illoPicked && item.illo === id ? 'on' : '') + '" data-illo="' + id + '" title="' + id.slice(3) + '">' + svg(id) + '</button>'; }).join('') + '</div></div>' +
       '<label class="fld half"><span>Minutes</span><input name="minutes" type="number" min="0" max="240" step="1" required value="' + esc(Math.round(Number(item.durationSeconds || 300) / 60)) + '"></label><label class="fld half"><span>Leader</span><input name="leader" maxlength="120" list="planLeaderList" autocomplete="off" placeholder="Pick below or type a name" value="' + esc(item.leader || '') + '"><datalist id="planLeaderList"></datalist></label>' +
-      '<div class="fld"><span>Who leads it · the people on this service and the team leaders, or type any member\u2019s name above</span><div class="fopts" data-plan-leaders><em class="tiny">Loading names…</em></div></div>' +
+      '<div class="fld"><span data-plan-leader-why>Who leads it · the people on this service and the team leaders, or type any member\u2019s name above</span><div class="fopts" data-plan-leaders><em class="tiny">Loading names…</em></div></div>' +
       (songs.length ? '<label class="fld"><span>From the song library</span><select name="songId"><option value="">Not a library song</option>' + songs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === item.songId ? ' selected' : '') + '>' + esc(g.title) + (g.author ? ' · ' + esc(g.author) : '') + '</option>'; }).join('') + '</select></label>' : '') +
       '<label class="fld half" style="margin-left:0"><span>Key</span><input name="key" maxlength="30" placeholder="G" value="' + esc(item.key || '') + '"></label><label class="fld half"><span>Arrangement</span><input name="arrangement" maxlength="120" placeholder="Standard" value="' + esc(item.arrangement || '') + '"></label>' +
       '<label class="fld"><span>Rehearsal links · one HTTPS link per line</span><textarea name="links" rows="2">' + esc((item.resources || []).map(function (r) { return r.url; }).join('\n')) + '</textarea></label>' +
@@ -266,16 +318,24 @@
       box.innerHTML = list.length ? list.slice(0, 12).map(function (x) { return '<button type="button" class="chip' + (x.name.toLowerCase() === current ? ' on' : '') + '" data-leader="' + esc(x.name) + '" title="' + esc(x.why) + '">' + esc(x.name) + ' <small style="opacity:.7">' + esc(x.why) + '</small></button>'; }).join('')
         : '<em class="tiny">Nobody on this service yet. Type a name above to search the members.</em>';
     }
-    if (state.servingLeaders) paintLeaders();
-    else api('/api/admin/serving').then(function (d) {
-      state.servingLeaders = [];
-      ((d && d.teams) || []).forEach(function (t) { (t.members || []).forEach(function (m) { if (/LEADER|DEPUTY/.test(String(m.role_type || ''))) state.servingLeaders.push({ name: m.name, team: t.name }); }); });
-      paintLeaders();
-    }).catch(function () { state.servingLeaders = []; paintLeaders(); });
+    loadServingLeaders().then(function () { paintLeaders(); fillFromTeam(); });
     wrap.addEventListener('click', function (e) {
       var lb = e.target.closest('[data-leader]'); if (!lb) return;
       form.leader.value = lb.getAttribute('data-leader'); paintLeaders();
     });
+    // the leader follows the team on this service: filled as the name is typed, until someone else is picked
+    var autoLeader = isEdit && item.leaderFromTeam ? item.leader : '';
+    function fillFromTeam() {
+      var kb2 = $('[data-kind].on', wrap);
+      var a = teamLeaderFor({ title: form.title.value, kind: kb2 ? kb2.getAttribute('data-kind') : 'OTHER' });
+      var why = $('[data-plan-leader-why]', wrap);
+      if (a && (!form.leader.value.trim() || form.leader.value.trim() === autoLeader)) { form.leader.value = a.name; autoLeader = a.name; paintLeaders(); }
+      if (why) why.textContent = a && form.leader.value.trim() === a.name ? 'Leads it · from the ' + a.team + (/\bteam$/i.test(a.team) ? '' : ' team') + ' on this service' : 'Who leads it · the people on this service and the team leaders, or type any member\u2019s name above';
+    }
+    form.title.addEventListener('input', fillFromTeam);
+    wrap.addEventListener('click', function (e) { if (e.target.closest('[data-kind]') || e.target.closest('[data-leader]')) fillFromTeam(); });
+    form.leader.addEventListener('input', function () { if (form.leader.value.trim() !== autoLeader) autoLeader = ''; });
+    fillFromTeam();
     var leaderTimer = null;
     form.leader.addEventListener('input', function () {
       window.clearTimeout(leaderTimer); var q = form.leader.value.trim();
@@ -306,7 +366,7 @@
       var kb = $('[data-kind].on', wrap);
       var next = {
         title: form.title.value.trim(), durationSeconds: Math.round(Number(form.minutes.value || 0) * 60), kind: kb ? kb.getAttribute('data-kind') : 'OTHER',
-        leader: form.leader.value.trim(), key: form.key.value.trim(), arrangement: form.arrangement.value.trim(), notes: form.notes.value.trim(),
+        leader: form.leader.value.trim(), leaderFromTeam: !!autoLeader && form.leader.value.trim() === autoLeader, key: form.key.value.trim(), arrangement: form.arrangement.value.trim(), notes: form.notes.value.trim(),
         songId: songSel && songSel.value ? songSel.value : null,
         testimonyId: item.testimonyId || null, // an approved testimony stays tied to its member's request
         illoPicked: !!($('[data-illo].on', wrap) && $('[data-illo].on', wrap).getAttribute('data-illo')), illo: ($('[data-illo].on', wrap) && $('[data-illo].on', wrap).getAttribute('data-illo')) || null,
@@ -411,14 +471,27 @@
     return api('/api/admin/planning/services/' + state.serviceId + '/publish', { method: 'POST', body: { publish: on } })
       .then(function () { return openService(state.serviceId); });
   }
+  /* The printed order (founder 2026-10-04, from a printout): the service's own clock (08:30, 08:50…) instead of
+     minutes in, the church on top, the leader once, no type labels (a plan's "Message" or "Reading" on Interlude
+     or Announcements only confused it), and who serves on each team under its own heading. */
   function openPrint() {
     var s = state.service; var elapsed = 0;
-    var rows = state.items.map(function (item) { var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0); var k = kindMeta(item.kind); return '<div>' + svg(itemIllo(item)) + '<span><b><em>' + start + '</em>' + esc(item.title) + '</b><small>' + esc([Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader, item.key ? 'key ' + item.key : null, item.arrangement, item.notes].filter(Boolean).join(' · ')) + '</small></span>' + stw(k[3], k[1]) + '</div>'; }).join('');
+    var rows = state.items.map(function (item) {
+      var start = startClock(elapsed); elapsed += Number(item.durationSeconds || 0);
+      var leader = item.leader && String(item.title || '').toLowerCase().indexOf(String(item.leader).toLowerCase()) < 0 ? item.leader : null;
+      return '<div>' + svg(itemIllo(item)) + '<span><b><em>' + start + '</em>' + esc(item.title) + '</b><small>' + esc([Math.round(Number(item.durationSeconds || 0) / 60) + ' min', leader, item.key ? 'key ' + item.key : null, item.arrangement, item.notes].filter(Boolean).join(' · ')) + '</small></span></div>';
+    }).join('');
     var serving = function (t) { return t.people.filter(function (p) { return p.status !== 'DECLINED'; }); };
-    var team = state.teams.filter(function (t) { return serving(t).length; }).map(function (t) { return '<p class="tiny"><b>' + esc(t.ministry_name) + '</b> · ' + esc(serving(t).map(function (p) { return p.full_name; }).join(', ')) + '</p>'; }).join('');
-    var wrap = modal(s ? s.service_name : 'Running order', s ? dayWord(s.service_date) + ' · ' + (hhmm(s.starts_at) || '') + ' · ' + Math.round(plannedSeconds() / 60) + ' min' : '', '<div class="sunset-overview plans"><div class="rows">' + rows + '</div>' + team + (state.plan && state.plan.notes ? '<p class="tiny">' + esc(state.plan.notes) + '</p>' : '') + '</div>',
+    var teams = state.teams.filter(function (t) { return serving(t).length; });
+    var team = teams.length ? '<h4 class="plan-print-team">Serving on this service</h4>' + teams.map(function (t) { return '<p class="tiny"><b>' + esc(t.ministry_name) + '</b> · ' + esc(serving(t).map(function (p) { return p.full_name; }).join(', ')) + '</p>'; }).join('') : '';
+    var total = plannedSeconds(); var mins = Math.round(total / 60);
+    var length = mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '') : mins + ' min';
+    var when = s ? [dayWord(s.service_date), hhmm(s.starts_at) ? hhmm(s.starts_at) + (total ? ' – ' + startClock(total) : '') : null, length].filter(Boolean).join(' · ') : '';
+    var church = (state.ctx && state.ctx.profile && state.ctx.profile.churchName) || '';
+    var head = '<div class="plan-print-head">' + (church ? '<small>' + esc(church) + '</small>' : '') + '<b>' + esc(s ? s.service_name : 'Running order') + '</b><span>' + esc(when) + '</span></div>';
+    var wrap = modal(s ? s.service_name : 'Running order', when, '<div class="sunset-overview plans plan-print">' + head + '<div class="rows">' + rows + '</div>' + team + (state.plan && state.plan.notes ? '<p class="tiny">' + esc(state.plan.notes) + '</p>' : '') + '</div>',
       '<button type="button" class="btn ghost sm" data-plan-close>Close</button><button type="button" class="chip dark" data-plan-do-print><i class="ti ti-printer"></i> Print</button>');
-    wrap.addEventListener('click', function (e) { if (e.target.closest('[data-plan-do-print]')) { document.body.classList.add('print-order'); window.print(); window.setTimeout(function () { document.body.classList.remove('print-order'); }, 500); } });
+    wrap.addEventListener('click', function (e) { if (e.target.closest('[data-plan-do-print]')) { var was = document.title; document.title = (s ? s.service_name + ' ' + dayWord(s.service_date) : 'Running order'); document.body.classList.add('print-order'); window.print(); window.setTimeout(function () { document.body.classList.remove('print-order'); document.title = was; }, 500); } });
   }
 
   /* ---------- events ---------- */

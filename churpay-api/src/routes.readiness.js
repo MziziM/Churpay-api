@@ -60,6 +60,8 @@ export function validatePlanItems(input) {
       key: text(item.key, 30),
       arrangement: text(item.arrangement, 120),
       leader: text(item.leader, 120),
+      // the leader came from the team on this service and follows it when the team changes
+      leaderFromTeam: item.leaderFromTeam === true && Boolean(text(item.leader, 120)),
       notes: text(item.notes),
       resources,
       illo: /^ob-[a-z-]{2,30}$/.test(String(item.illo || "")) ? item.illo : null,
