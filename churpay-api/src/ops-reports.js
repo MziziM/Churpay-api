@@ -150,11 +150,14 @@ export async function buildWeeklyReport() {
             count(*) filter (where upper(status) = 'FAILED')::int as failed
      from church_payouts where created_at > ${week} and church_id not in ${NOT_DEMO}`), { ok: 0, net: 0, failed: 0 });
   const trials = await safe(() => db.manyOrNone(
-    `select c.name, s.plan_code, (s.trial_ends_at at time zone '${TZ}')::date::text as ends from church_subscriptions s join churches c on c.id = s.church_id
+    `with latest as (select distinct on (church_id) * from church_subscriptions order by church_id, updated_at desc)
+     select c.name, s.plan_code, (s.trial_ends_at at time zone '${TZ}')::date::text as ends from latest s join churches c on c.id = s.church_id
       where s.trial_ends_at between now() and now() + interval '14 days' and c.id not in ${NOT_DEMO} order by s.trial_ends_at`), []);
   const unpaidPlans = await safe(() => db.manyOrNone(
-    `select c.name, s.status from church_subscriptions s join churches c on c.id = s.church_id
-      where upper(s.status) in ('PAST_DUE', 'GRACE', 'SUSPENDED') and c.id not in ${NOT_DEMO}`), []);
+    // each church's current plan only: older rows of a church keep the status they ended with
+    `with latest as (select distinct on (church_id) * from church_subscriptions order by church_id, updated_at desc)
+     select c.name, s.status from latest s join churches c on c.id = s.church_id
+      where upper(s.status) in ('PAST_DUE', 'GRACE', 'SUSPENDED') and coalesce(c.active, true) and c.id not in ${NOT_DEMO}`), []);
   const invoices = await safe(() => db.one(
     `select count(*)::int as n, coalesce(sum(amount_cents), 0)::bigint as cents from church_subscription_invoices
       where upper(status) not in ('PAID', 'VOID', 'VOIDED', 'CANCELLED', 'CANCELED') and church_id not in ${NOT_DEMO}`), { n: 0, cents: 0 });
@@ -176,7 +179,8 @@ export async function buildWeeklyReport() {
     ...ready.map((w) => `Approve ${w.replace(/: ready to approve$/, "")}`),
     payouts.failed ? `${plural(payouts.failed, "failed payout")} to check` : null,
     invoices.n ? `${plural(invoices.n, "unpaid plan invoice")} (${money(Number(invoices.cents) / 100)})` : null,
-    ...unpaidPlans.map((p) => `${p.name}: plan ${String(p.status).toLowerCase().replace("_", " ")}`),
+    // a plan late or in grace can still be saved; a suspended one is already on Starter pricing (decided)
+    ...unpaidPlans.filter((p) => /PAST_DUE|GRACE/i.test(p.status)).map((p) => `${p.name}: plan ${String(p.status).toLowerCase().replace("_", " ")}, call them`),
   ].filter(Boolean);
   const win = approved.length ? `${plural(approved.length, "church", "churches")} approved: ${approved.map((a) => a.church_name).join(", ")}`
     : crm.won ? `${plural(crm.won, "lead")} won in the CRM`
@@ -194,7 +198,7 @@ export async function buildWeeklyReport() {
     `Giving: ${money(giving.this_week)} from ${plural(giving.gifts, "gift")}${change === null ? "" : `, ${change >= 0 ? "up" : "down"} ${Math.abs(change)}% on last week`}. Card ${money(giving.card)}, cash ${money(giving.cash)}.`,
     ...topChurches.map((c) => `  · ${c.name}: ${money(c.total)}`),
     `Payouts: ${payouts.ok} paid out (${money(payouts.net)} to churches)${payouts.failed ? `, ${payouts.failed} failed` : ""}.`,
-    `Plans: ${trials.length ? `trials ending soon: ${trials.map((t) => `${t.name} (${t.ends})`).join(", ")}` : "no trials ending in the next two weeks"}${unpaidPlans.length ? `; ${plural(unpaidPlans.length, "plan")} unpaid` : ""}.`,
+    `Plans: ${trials.length ? `trials ending soon: ${trials.map((t) => `${t.name} (${t.ends})`).join(", ")}` : "no trials ending in the next two weeks"}${unpaidPlans.length ? `; not paying: ${unpaidPlans.map((p) => `${p.name} (${String(p.status).toLowerCase().replace("_", " ")})`).join(", ")}` : ""}.`,
     `CRM: ${plural(crm.new_leads, "new lead")}, ${crm.won} won, ${plural(crm.overdue, "overdue next step")}, commission earned ${money(Number(crm.commission_cents) / 100)}.`,
     ...reps.map((r) => `  · ${r.name}: ${plural(r.n, "action")} (${r.visits} visits, ${r.demos} demos)`),
     `Platform: ${plural(errors.n, "open error")}.`,
