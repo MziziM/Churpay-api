@@ -152,16 +152,35 @@
 .sales-crm-outbox-row{padding:12px 0;border-bottom:1px solid var(--line)}
 .sales-crm-outbox-row:last-child{border-bottom:0}
 .sales-crm-outbox-row .sales-crm-quick{margin-top:8px}
-/* the clean pipeline list: one line per fact, the same height for every row */
-.sales-crm-records table{table-layout:fixed;width:100%}
-.sales-crm-records th:first-child{width:46%}
-.sales-crm-records th:last-child{width:130px}
-.sales-crm-records th:nth-child(3):not(:last-child){width:90px}
+/* the pipeline as a diary: day headings, time on the left, Call / WhatsApp / Done on each row */
+.sales-crm-agenda{display:grid}
+.sales-crm-group{display:flex;justify-content:space-between;align-items:baseline;padding:18px 4px 6px;border-bottom:1px solid var(--line,#E4E7EA);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sales-crm-group:first-child{padding-top:4px}
+.sales-crm-group b{font-weight:600;font-variant-numeric:tabular-nums}
+.sales-crm-group.is-late{color:#B5532F}
+.sales-crm-agenda-row{display:grid;grid-template-columns:76px minmax(0,1.15fr) minmax(0,1fr) 160px;align-items:center;gap:16px;padding:10px 4px;border-bottom:1px solid var(--line,#E4E7EA)}
+.sales-crm-agenda-row:hover{background:rgba(9,168,149,.04)}
+.sales-crm-time{display:grid;gap:1px;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap;min-width:0}
+.sales-crm-time b{font-size:15px;font-weight:600}
+.sales-crm-time small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.sales-crm-agenda-row.is-late .sales-crm-time,.sales-crm-agenda-row.is-late .sales-crm-time small{color:#B5532F}
 .sales-crm-cell{display:grid;gap:3px;min-width:0}
 .sales-crm-cell .sales-crm-open{display:block;max-width:100%;min-width:0;text-align:left}
 .sales-crm-line{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:14px;color:var(--ink)}
 .sales-crm-line.strong{font-weight:600;font-size:15px}
 .sales-crm-line.muted{font-size:13px;color:var(--muted)}
-.sales-crm-line.late{font-size:13px;font-weight:600;color:#B5532F}
-.sales-crm-rep{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#E1F4F0;color:var(--teal-deep);font-size:12px;font-weight:700}
-@media (max-width:700px){.sales-crm-records th:first-child{width:52%}}
+.sales-crm-new{font-style:normal;font-size:11px;font-weight:600;margin-left:8px;padding:2px 8px;border-radius:999px;background:#E1F4F0;color:var(--teal-deep,#087F73);vertical-align:2px}
+.sales-crm-row-btns{display:flex;gap:6px;justify-content:flex-end}
+.sales-crm-row-btns .btn{text-decoration:none;height:32px;min-height:32px;padding:0 12px;font-size:13px;gap:5px;white-space:nowrap}
+.sales-crm-row-btns .sales-crm-ic{width:32px;padding:0;justify-content:center}
+.sales-crm-ic-label{display:none}
+.sales-crm-more{justify-self:start;margin:8px 4px 0}
+@media (max-width:760px){
+  .sales-crm-agenda-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who time" "step step" "btns btns";gap:4px 10px;padding:12px 2px}
+  .sales-crm-agenda-row>.sales-crm-time{grid-area:time;align-self:start;text-align:right}
+  .sales-crm-agenda-row>.sales-crm-cell:nth-child(2){grid-area:who}
+  .sales-crm-agenda-row>.sales-crm-cell:nth-child(3){grid-area:step}
+  .sales-crm-agenda-row>.sales-crm-row-btns{grid-area:btns;justify-content:flex-start;margin-top:6px}
+  .sales-crm-row-btns .sales-crm-ic{width:auto;padding:0 12px}
+  .sales-crm-ic-label{display:inline}
+}

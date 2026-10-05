@@ -567,21 +567,76 @@
     card.appendChild(head); card.appendChild(scoreHost); card.appendChild(tools); card.appendChild(records);
     host.appendChild(card);
 
-    // A clean list (founder 2026-10-05: "how can this list be clean"): the church, what happens next and when, and the
-    // status, each on one line. Source, interest and the full address stay on the lead itself.
+    // The pipeline as a diary (founder 2026-10-05, option A + C): leads grouped Overdue / Today / Tomorrow / later,
+    // the time on the left, and Call, WhatsApp and Done on every row so a rep works the list without opening each lead.
+    var shown={};
     function line(text, cls){ var e=make('span','sales-crm-line'+(cls?' '+cls:''),text||''); e.title=text||''; return e; }
-    function columns(){
-      var reps={}; state.leads.forEach(function(l){ reps[l.ownerEmail||'-']=1; });
-      var cols=[
-        {label:'Church',render:function(l){ var w=make('div','sales-crm-cell'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id); b.appendChild(line(l.churchName,'strong')); w.appendChild(b);
-          var sub=[l.contactName,l.area].filter(Boolean).join(' · '); if(sub) w.appendChild(line(sub,'muted')); return w; }},
-        {label:'Next step',render:function(l){ var w=make('div','sales-crm-cell'); w.appendChild(line(l.nextStep||(l.stage==='WON'?'On Churpay':l.stage==='LOST'?'Closed':'Nothing planned')));
-          var when=l.nextStepAt?whenLabel(l.nextStepAt):''; if(when){ var late=dayKey(new Date(l.nextStepAt))<dayKey(new Date())&&l.stage!=='WON'&&l.stage!=='LOST'; w.appendChild(line(when,late?'late':'muted')); } return w; }}
-      ];
-      // the rep only when the list holds more than one rep's leads, as initials
-      if(state.role==='OWNER'&&Object.keys(reps).length>1) cols.push({label:'Rep',render:function(l){ var n=String(l.ownerName||'').trim(); if(!n) return line('No rep','muted'); var ini=n?n.split(/\s+/).map(function(x){ return x[0]; }).slice(0,2).join('').toUpperCase():'–'; var e=make('span','sales-crm-rep',ini); e.title=n||'Nobody yet'; return e; }});
-      cols.push({label:'Status',align:'right',status:false,render:function(l){ return statusNode(l.status); }});
-      return cols;
+    function closed(l){ return l.stage==='WON'||l.stage==='LOST'; }
+    function groupOf(l){
+      if(closed(l)) return l.stage==='WON'?['won','Won']:['lost','Lost'];
+      if(!l.nextStepAt) return ['none','No date set'];
+      var d=new Date(l.nextStepAt), now=new Date(), k=dayKey(d);
+      if(d<now) return ['late','Overdue'];
+      if(k===dayKey(now)) return ['today','Today'];
+      if(k===dayKey(new Date(Date.now()+864e5))) return ['tomorrow','Tomorrow · '+d.toLocaleDateString('en-ZA',{timeZone:ZONE,weekday:'short',day:'numeric',month:'short'})];
+      if(d-now<7*864e5) return ['week','Later this week'];
+      return ['later','Later'];
+    }
+    var GROUP_ORDER=['late','today','tomorrow','week','later','none','won','lost'];
+    // the time big, the day small under it (left out under Today and Tomorrow, where the heading says it)
+    function timeNode(l, g){
+      var e=make('span','sales-crm-time'), at=closed(l)?l.lastActivityAt:l.nextStepAt;
+      if(!at){ e.appendChild(make('b','','–')); return e; }
+      var w=whenLabel(at), m=/^(.*) (\d\d:\d\d)$/.exec(w)||[w,w,''];
+      if(closed(l)){ e.appendChild(make('b','',m[1])); return e; }
+      e.appendChild(make('b','',m[2]||m[1])); if(g!=='today'&&g!=='tomorrow'&&m[2]) e.appendChild(make('small','',m[1]));
+      return e;
+    }
+    function rowButtons(l){
+      var b=make('div','sales-crm-row-btns');
+      if(l.phone){ var c=make('a','btn ghost sales-crm-ic'); c.href='tel:'+String(l.phone).replace(/[^\d+]/g,''); c.setAttribute('aria-label','Call '+(l.contactName||l.churchName)); c.title='Call '+l.phone; c.appendChild(icon('phone')); c.appendChild(make('span','sales-crm-ic-label','Call')); b.appendChild(c); }
+      if(waLink(l.phone)){ var w=make('button','btn ghost sales-crm-ic'); w.type='button'; w.setAttribute('aria-label','WhatsApp '+(l.contactName||l.churchName)); w.title='WhatsApp'; w.appendChild(icon('brand-whatsapp')); w.appendChild(make('span','sales-crm-ic-label','WhatsApp'));
+        w.addEventListener('click',function(){ openMessagePicker(state,l,'WHATSAPP',function(note){ openLead(l.id,{log:['WHATSAPP','REACHED','WhatsApp sent',note]}); }); }); b.appendChild(w); }
+      if(!closed(l)){ var d=make('button','btn ghost sales-crm-done-row'); d.type='button'; d.appendChild(icon('check')); d.appendChild(document.createTextNode(' Done')); d.addEventListener('click',function(){ markDone(l); }); b.appendChild(d); }
+      return b;
+    }
+    // Done on a row: pick what happened (the planned step first), then the usual log form over the lead
+    function markDone(l){
+      var planned=doneActionFor(l.nextStep);
+      var list=(planned?[planned]:[]).concat(DONE_ACTIONS.filter(function(a){ return a!==planned; }));
+      formPanel({title:'What was done?',detail:l.churchName+(l.nextStep?' · planned: '+l.nextStep:''),mode:'Log',submitText:'Next',fields:[
+        {key:'action',label:'Done',type:'select',options:list.map(function(a,i){ return {value:String(DONE_ACTIONS.indexOf(a)),label:a[2]}; })}
+      ]}).then(function(v){ if(!v) return; var a=DONE_ACTIONS[Number(v.action)]; if(a) openLead(l.id,{log:[a[0],a[1],a[2]]}); });
+    }
+    function agendaRow(l, g){
+      var r=make('div','sales-crm-agenda-row'+(g==='late'?' is-late':''));
+      r.appendChild(timeNode(l,g));
+      var who=make('div','sales-crm-cell'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id);
+      var nm=line(l.churchName,'strong'); if(l.stage==='NEW'&&!closed(l)) nm.appendChild(make('em','sales-crm-new','New')); b.appendChild(nm); who.appendChild(b);
+      var sub=[l.contactName,l.area].filter(Boolean).join(' · '); if(sub) who.appendChild(line(sub,'muted'));
+      r.appendChild(who);
+      var step=make('div','sales-crm-cell'); step.appendChild(line(closed(l)?(l.stage==='LOST'?(l.lostReason||'Lost'):'On Churpay'):(l.nextStep||'Nothing planned')));
+      if(state.role==='OWNER'&&repCount>1) step.appendChild(line(l.ownerName||'No rep','muted'));
+      r.appendChild(step);
+      r.appendChild(rowButtons(l));
+      return r;
+    }
+    var repCount=0;
+    function renderAgenda(){
+      clear(tableHost);
+      var reps={}; state.leads.forEach(function(l){ reps[l.ownerEmail||'-']=1; }); repCount=Object.keys(reps).length;
+      if(!state.leads.length){ tableHost.appendChild(emptyNode()); return; }
+      var groups={};
+      state.leads.forEach(function(l){ var g=groupOf(l); (groups[g[0]]=groups[g[0]]||{label:g[1],rows:[]}).rows.push(l); });
+      var wrap=make('div','sales-crm-agenda'); wrap.setAttribute('aria-label','Leads');
+      GROUP_ORDER.forEach(function(key){ var grp=groups[key]; if(!grp) return;
+        grp.rows.sort(function(a,b){ var x=a.nextStepAt?Date.parse(a.nextStepAt):Infinity, y=b.nextStepAt?Date.parse(b.nextStepAt):Infinity; if(key==='won'||key==='lost'){ x=-Date.parse(a.lastActivityAt||0); y=-Date.parse(b.lastActivityAt||0); } return x-y; });
+        var head=make('div','sales-crm-group'+(key==='late'?' is-late':'')); head.appendChild(make('span','',grp.label)); head.appendChild(make('b','',String(grp.rows.length))); wrap.appendChild(head);
+        var limit=shown[key]?grp.rows.length:10;
+        grp.rows.slice(0,limit).forEach(function(l){ wrap.appendChild(agendaRow(l,key)); });
+        if(grp.rows.length>limit){ var more=make('button','sales-crm-text-action sales-crm-more','Show all '+grp.rows.length); more.type='button'; more.addEventListener('click',function(){ shown[key]=true; renderAgenda(); }); wrap.appendChild(more); }
+      });
+      tableHost.appendChild(wrap);
     }
     function emptyNode(){
       var w=make('div','beta-table-empty'); w.appendChild(icon('inbox')); var t=make('div');
@@ -600,7 +655,7 @@
       renderTabs();
       var n=state.leads.length;
       meta.textContent=state.search ? n+' lead'+(n===1?'':'s')+' match “'+state.search+'”' : (state.role==='OWNER'&&state.counts.unassigned ? state.counts.unassigned+' open lead'+(state.counts.unassigned===1?' has':'s have')+' no rep yet' : n+' lead'+(n===1?'':'s'));
-      if(window.BetaTables) BetaTables.renderInto(tableHost, columns(), state.leads, emptyNode(), {ariaLabel:'Leads'});
+      renderAgenda();
       assignBtn.hidden=!(state.role==='OWNER'&&state.counts.unassigned>0);
       if(opts.onCounts) opts.onCounts(state.counts);
     }
@@ -851,7 +906,8 @@
     }
 
     /* ---- the lead page ---- */
-    function openLead(leadId){
+    function openLead(leadId, how){
+      var pendingLog=how&&how.log;
       var p=openPanel('Loading…','', ''); p.panel.classList.add('sales-crm-lead'); p.focus(); p.onClose=function(){ load(); };
       var body=make('div','sales-crm-lead-body sunset-overview'); p.shell.appendChild(body);
       function paint(data){
@@ -1082,7 +1138,9 @@
           {key:'lostReason',label:'Why was it lost?',type:'textarea',wide:true,required:true,placeholder:'Staying with their bank’s speedpoint; revisit in January'}
         ]}).then(function(values){ if(!values) return; return patch(lead.id,{stage:'LOST',lostReason:values.lostReason},'Marked lost'); });
       }
-      refresh();
+      // Done or WhatsApp from a list row: the log form opens over the lead as soon as it has loaded
+      request('/leads/'+leadId).then(function(data){ paint(data); if(pendingLog){ var q=pendingLog; pendingLog=null; logActivity(data.lead,q[0],q[1],q[2],q[3]); } })
+        .catch(function(err){ toast(err.message||'Could not open the lead'); p.close(null); });
     }
 
     /* ---- sales team (owner only) ---- */
@@ -1154,7 +1212,7 @@
         acts.appendChild(send); acts.appendChild(cancel); box.appendChild(acts); p.shell.appendChild(box);
       }).catch(function(err){ toast(err.message||'Could not load the churches'); });
     }); moreBtn.addEventListener('click',openImportExport);
-    tableHost.addEventListener('click',function(ev){ var ac=ev.target.closest('[data-account-id]'); if(ac){ openAccount(ac.getAttribute('data-account-id')); return; } var b=ev.target.closest('[data-lead-id]'); if(b){ openLead(b.getAttribute('data-lead-id')); return; } var tr=ev.target.closest('tbody tr'); if(tr&&!ev.target.closest('button,a')){ var o=tr.querySelector('[data-lead-id]'); if(o) openLead(o.getAttribute('data-lead-id')); } });
+    tableHost.addEventListener('click',function(ev){ var ac=ev.target.closest('[data-account-id]'); if(ac){ openAccount(ac.getAttribute('data-account-id')); return; } var b=ev.target.closest('[data-lead-id]'); if(b){ openLead(b.getAttribute('data-lead-id')); return; } var tr=ev.target.closest('tbody tr,.sales-crm-agenda-row'); if(tr&&!ev.target.closest('button,a')){ var o=tr.querySelector('[data-lead-id]'); if(o) openLead(o.getAttribute('data-lead-id')); } });
 
     // the CRM tab's cards open a lead straight into its sheet (super-sunset.js)
     if(window.SalesCrm){ window.SalesCrm.openLead=openLead; window.SalesCrm.reload=load; }
