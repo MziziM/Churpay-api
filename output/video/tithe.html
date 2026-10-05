@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tithe in 10 seconds</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  :root{--ink:#141B22;--muted:#525C66;--teal:#09A895;--teal-deep:#087F73;--page:#F1F2F3;--warm:#FBF0E6;--sky:#CFE5F2;--art:#A84B34}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--page);font-family:"Figtree",system-ui,sans-serif;color:var(--ink)}
+  #stage{position:absolute;inset:0;overflow:hidden}
+  .bg{position:absolute;left:60px;right:60px;top:560px;bottom:110px;border-radius:64px;background:var(--warm)}
+  .cap{position:absolute;left:84px;right:84px;top:150px;display:grid;gap:22px}
+  .cap .eyebrow{font-size:34px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-deep);display:flex;gap:12px;align-items:center}
+  .cap .eyebrow i{width:16px;height:16px;border-radius:50%;background:var(--teal)}
+  .cap h1{font-size:92px;line-height:1.02;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+  .cap p{font-size:36px;line-height:1.35;color:var(--muted)}
+  .phone{position:absolute;left:273px;top:640px;width:533px;height:1180px}
+  .phone img{position:absolute;inset:0;width:100%;height:100%;border-radius:12.5%/5.7%}
+  .phone{filter:drop-shadow(0 34px 50px rgba(20,27,34,.25))}
+  .ring{position:absolute;border:7px solid var(--teal);border-radius:30px;box-shadow:0 0 0 9999px rgba(20,27,34,0)}
+  .tap{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(9,168,149,.35);border:5px solid #fff}
+  .illo{position:absolute}
+  .illo svg{width:100%;height:100%;display:block;overflow:visible}
+  .hero{position:absolute;left:90px;top:700px;width:900px;height:436px;border-radius:44px;overflow:hidden}
+  .foot{position:absolute;left:0;right:0;bottom:36px;text-align:center;font-size:30px;color:var(--muted)}
+  .foot b{color:var(--teal-deep)}
+  .end{position:absolute;left:0;right:0;top:0;bottom:0;display:grid;align-content:center;justify-items:center;gap:40px;text-align:center}
+  .end img.logo{height:120px}
+  .end h1{font-size:96px;line-height:1.02;font-weight:600;letter-spacing:-.025em;max-width:12ch}
+  .end .link{font-size:46px;font-weight:600;color:var(--teal-deep)}
+  .end .small{font-size:32px;color:var(--muted)}
+  .note{position:absolute;left:84px;right:84px;top:520px;font-size:26px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="sprite"></div>
+<div id="stage">
+  <div class="bg" id="bg"></div>
+  <div class="hero" id="hero"><svg viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice" style="width:100%;height:100%"><use href="#il-hero"/></svg></div>
+  <div class="illo" id="coin1" style="width:220px;height:206px"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg></div>
+  <div class="illo" id="coin2" style="width:180px;height:169px"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg></div>
+  <div class="illo" id="coin3" style="width:150px;height:141px"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg></div>
+  <div class="phone" id="phone">
+    <img id="s-give" src="shots/member-give.png">
+    <img id="s-confirm" src="shots/member-confirm.png">
+    <img id="s-success" src="shots/member-success.png">
+    <img id="s-tx" src="shots/member-transactions.png">
+    <div class="ring" id="ring"></div>
+    <div class="tap" id="tap"></div>
+  </div>
+  <div class="cap" id="cap"><span class="eyebrow" id="eyebrow"><i></i><span></span></span><h1 id="title"></h1><p id="body"></p></div>
+  <div class="note" id="note">Where your church is registered for Section 18A.</div>
+  <div class="end" id="end">
+    <img class="logo" src="../../churpay-api/public/assets/brand/churpay-logo.svg" alt="Churpay">
+    <div class="illo" style="position:relative;width:420px;height:394px"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></div>
+    <h1>Ask your church about Churpay</h1>
+    <div class="small">Members get the app at</div>
+    <div class="link">churpay.com/app</div>
+  </div>
+  <div class="foot" id="foot"><b>churpay.com</b></div>
+</div>
+<script>
+// Everything is a function of time (seconds), so frames render the same every time.
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const out = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const back = (x) => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const bounce = (x) => { x = clamp(x); const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375; };
+const win = (t, a, b) => clamp((t - a) / (b - a));
+// the phone is 1180px tall for an 868-point screen: points × 1.3594
+const P = 1180 / 868;
+const SCENES = [
+  { at: 0,    eyebrow: 'Giving with Churpay', title: 'Give your tithe in 10 seconds', body: '' },
+  { at: 3.4,  eyebrow: 'Step 1', title: 'Open Churpay and tap Tithe', body: '' },
+  { at: 8.0,  eyebrow: 'Step 2', title: 'Choose your amount', body: 'Once, or every month.' },
+  { at: 12.0, eyebrow: 'Step 3', title: 'Pay by card', body: 'You see the small fee before you pay.' },
+  { at: 16.4, eyebrow: 'Done', title: 'Your receipt is in the app', body: '' },
+  { at: 20.6, eyebrow: 'Every February', title: 'Your gifts add up for your 18A certificate', body: '' },
+  { at: 25.2, end: true },
+];
+// highlight boxes in phone points: [x, y, w, h]
+const RINGS = [
+  { from: 4.3, to: 7.9, box: [26, 206, 84, 78] },     // Tithe tile
+  { from: 8.3, to: 10.1, box: [80, 296, 232, 62] },   // amount
+  { from: 10.1, to: 11.9, box: [254, 410, 106, 30] }, // Monthly
+  { from: 12.9, to: 16.2, box: [22, 461, 348, 46] },  // Total charged
+  { from: 21.4, to: 25.0, box: [16, 118, 360, 66] },  // Given this year · 18A in Feb
+];
+const TAPS = [{ at: 5.0, x: 68, y: 245 }, { at: 10.6, x: 310, y: 426 }, { at: 14.6, x: 196, y: 786 }];
+
+function setText(scene) {
+  $('eyebrow').querySelector('span').textContent = scene.eyebrow || '';
+  $('title').textContent = scene.title || '';
+  $('body').textContent = scene.body || '';
+}
+let lastScene = -1;
+window.render = function (t) {
+  let si = 0; for (let i = 0; i < SCENES.length; i++) if (t >= SCENES[i].at) si = i;
+  const sc = SCENES[si];
+  if (si !== lastScene) { setText(sc); lastScene = si; }
+  const since = t - sc.at;
+  const next = SCENES[si + 1] ? SCENES[si + 1].at : 30;
+  // caption in and out
+  const cin = out(since / 0.45), cout = 1 - ease((t - (next - 0.3)) / 0.3);
+  const capOn = sc.end ? 0 : Math.min(cin, si === SCENES.length - 2 ? 1 : cout);
+  $('cap').style.opacity = capOn; $('cap').style.transform = `translateY(${(1 - cin) * 40}px)`;
+  $('note').style.opacity = si === 5 ? out(since / 0.6) * (1 - ease((t - 24.9) / 0.3)) : 0;
+  // hook: church scene + falling coins
+  const heroOut = ease((t - 3.0) / 0.5);
+  $('hero').style.opacity = (1 - heroOut) * out(t / 0.4); $('hero').style.transform = `translateY(${(1 - out(t / 0.6)) * 60 - heroOut * 80}px)`;
+  const coins = [['coin1', 0.6, 170, 1180], ['coin2', 0.95, 560, 1230], ['coin3', 1.25, 800, 1260]];
+  for (const [id, at, x, floor] of coins) {
+    const k = bounce((t - at) / 1.1); const gone = ease((t - 3.0) / 0.4);
+    const el = $(id); el.style.left = x + 'px'; el.style.top = (-260 + (floor + 260) * k) + 'px';
+    el.style.opacity = t < at ? 0 : 1 - gone;
+  }
+  // phone in, screens, out
+  const pin = back((t - 3.3) / 0.7), pout = ease((t - 25.0) / 0.6);
+  $('phone').style.opacity = t < 3.3 ? 0 : 1 - pout;
+  $('phone').style.transform = `translateY(${(1 - pin) * 900 + pout * 900}px)`;
+  const show = { 's-give': [3.3, 12.0], 's-confirm': [12.0, 16.4], 's-success': [16.4, 20.6], 's-tx': [20.6, 31] };
+  for (const [id, [a, b]] of Object.entries(show)) $(id).style.opacity = Math.min(win(t, a, a + 0.35) || (a <= 3.3 ? 1 : 0), 1 - win(t, b, b + 0.35));
+  $('s-give').style.opacity = 1 - win(t, 12.0, 12.35);
+  const pop = si === 4 ? 1 + 0.035 * Math.sin(clamp(since / 0.6) * Math.PI) : 1;
+  $('phone').style.transform += ` scale(${pop})`;
+  // highlight ring
+  const r = RINGS.find((x) => t >= x.from - 0.25 && t <= x.to + 0.25);
+  const ring = $('ring');
+  if (r) {
+    const a = Math.min(out((t - r.from + 0.25) / 0.3), 1 - ease((t - r.to) / 0.25));
+    const pulse = 1 + 0.03 * Math.sin((t - r.from) * 6);
+    const [x, y, w, h] = r.box;
+    ring.style.left = (x - 8) * P + 'px'; ring.style.top = (y - 8) * P + 'px'; ring.style.width = (w + 16) * P + 'px'; ring.style.height = (h + 16) * P + 'px';
+    ring.style.opacity = a; ring.style.transform = `scale(${pulse})`;
+  } else ring.style.opacity = 0;
+  const tp = TAPS.find((x) => t >= x.at && t <= x.at + 0.6);
+  const tap = $('tap');
+  if (tp) { const k = (t - tp.at) / 0.6; tap.style.left = tp.x * P - 32 + 'px'; tap.style.top = tp.y * P - 32 + 'px'; tap.style.opacity = 1 - k; tap.style.transform = `scale(${0.6 + k * 1.4})`; }
+  else tap.style.opacity = 0;
+  // background panel colour per moment
+  $('bg').style.background = si === 0 || si === 6 ? 'var(--sky)' : si === 4 ? 'var(--sky)' : 'var(--warm)';
+  // end card
+  const ein = out((t - 25.4) / 0.6);
+  $('end').style.opacity = t < 25.4 ? 0 : ein; $('end').style.transform = `translateY(${(1 - ein) * 60}px)`;
+  $('foot').style.opacity = t < 25.4 ? 1 : 1 - ein;
+  return si;
+};
+window.render(0);
+</script>
+</body>
+</html>

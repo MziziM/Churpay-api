@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Churpay short</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  /* The Churpay short-video standard (founder 2026-10-05): 1080×1920, captions on top, our illustrations, real
+     screens below, a teal ring on what to tap, the church and churpay.com/app at the end. Silent: voice is added in CapCut. */
+  :root{--ink:#141B22;--muted:#525C66;--teal:#09A895;--teal-deep:#087F73;--page:#F1F2F3;--warm:#FBF0E6;--sky:#CFE5F2}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--page);font-family:"Figtree",system-ui,sans-serif;color:var(--ink)}
+  #stage{position:absolute;inset:0;overflow:hidden}
+  .bg{position:absolute;left:60px;right:60px;top:560px;bottom:110px;border-radius:64px;background:var(--warm)}
+  .cap{position:absolute;left:84px;right:84px;top:150px;display:grid;gap:22px}
+  .cap .eyebrow{font-size:34px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-deep);display:flex;gap:12px;align-items:center}
+  .cap .eyebrow i{width:16px;height:16px;border-radius:50%;background:var(--teal)}
+  .cap h1{font-size:88px;line-height:1.02;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+  .cap p{font-size:36px;line-height:1.35;color:var(--muted)}
+  .note{position:absolute;left:84px;right:84px;top:520px;font-size:26px;color:var(--muted)}
+  .vis{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}
+  .phone{position:absolute;left:273px;top:640px;width:533px;height:1180px;filter:drop-shadow(0 34px 50px rgba(20,27,34,.25))}
+  .phone img{position:absolute;inset:0;width:100%;height:100%;border-radius:12.5%/5.7%}
+  .pair{position:absolute;left:70px;right:70px;top:700px;display:flex;gap:34px;justify-content:center}
+  .pair img{height:1000px;border-radius:12.5%/5.7%;filter:drop-shadow(0 30px 44px rgba(20,27,34,.24))}
+  .tablet{position:absolute;left:60px;top:880px;width:960px;padding:16px;border-radius:40px;background:#1B2229;box-shadow:0 34px 60px rgba(20,27,34,.28)}
+  .tablet .scr{position:relative;width:928px;height:645px;border-radius:24px;overflow:hidden}
+  .tablet .scr img{width:100%;height:100%;display:block}
+  .window{position:absolute;left:60px;top:680px;width:960px;border-radius:26px;overflow:hidden;background:#fff;box-shadow:0 30px 60px rgba(20,27,34,.24)}
+  .window .bar{height:46px;display:flex;align-items:center;gap:10px;padding:0 20px;background:#E9ECEE}.window .bar b{width:14px;height:14px;border-radius:50%;background:#C9CFD3}
+  .window .bar span{margin-left:14px;font-size:20px;color:var(--muted);background:#fff;border-radius:999px;padding:5px 16px}
+  .window .view{position:relative;height:1000px;overflow:hidden}.window .view img{position:absolute;max-width:none}
+  .ring{position:absolute;border:7px solid var(--teal);border-radius:26px;opacity:0}
+  .tap{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(9,168,149,.35);border:5px solid #fff;opacity:0}
+  .illo{position:absolute}.illo svg{width:100%;height:100%;display:block;overflow:visible}
+  .hero{position:absolute;left:90px;top:700px;width:900px;height:436px;border-radius:44px;overflow:hidden}.hero svg{width:100%;height:100%}
+  .big{position:absolute;left:290px;top:720px;width:500px;height:470px}
+  .foot{position:absolute;left:0;right:0;bottom:36px;text-align:center;font-size:30px;color:var(--muted)}.foot b{color:var(--teal-deep)}
+  .end{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:36px;text-align:center;opacity:0}
+  .end img.logo{height:120px}
+  .end h1{font-size:92px;line-height:1.02;font-weight:600;letter-spacing:-.025em;max-width:12ch;text-wrap:balance}
+  .end .link{font-size:46px;font-weight:600;color:var(--teal-deep)}
+  .end .small{font-size:32px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="sprite"></div>
+<div id="stage"><div class="bg" id="bg"></div><div id="visuals"></div>
+  <div class="cap" id="cap"><span class="eyebrow"><i></i><span id="eyebrow"></span></span><h1 id="title"></h1><p id="body"></p></div>
+  <div class="note" id="note"></div>
+  <div class="end" id="end"><img class="logo" src="../../churpay-api/public/assets/brand/churpay-logo.svg" alt="Churpay"><div class="illo" id="endIllo" style="position:relative;width:420px;height:394px"></div><h1 id="endTitle"></h1><div class="small" id="endSmall"></div><div class="link" id="endLink"></div></div>
+  <div class="foot" id="foot"><b>churpay.com</b></div>
+</div>
+<script src="shots/boxes.js"></script>
+<script src="shorts-spec.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const out = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const back = (x) => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const bounce = (x) => { x = clamp(x); const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375; };
+// each illustration's own proportions (public/admin/illustrations-sunset.svg.html)
+const VB = { 'il-hero': '0 0 392 190', 'il-sunday': '0 0 392 150', 'il-give': '0 0 160 150', 'ob-roof': '0 0 80 76', 'il-usher': '0 0 150 104', 'il-greeter': '0 0 150 104', 'il-counter': '0 0 150 104', 'il-clerk': '0 0 150 104', 'il-keys': '0 0 150 104', 'il-growth': '0 0 150 104', 'il-notes': '0 0 150 104', 'il-support': '0 0 150 104', 'il-camper': '0 0 150 104', 'il-builder': '0 0 150 104' };
+const vbOf = (id) => VB[id] || '0 0 64 60';
+const ratioOf = (id) => { const [, , w, h] = vbOf(id).split(' ').map(Number); return h / w; };
+const svgUse = (id) => `<svg viewBox="${vbOf(id)}" preserveAspectRatio="xMidYMid meet"><use href="#${id}"/></svg>`;
+const V = SHORTS[new URLSearchParams(location.search).get('v')];
+// scene timing: hook, steps, end
+let at = 0; V.scenes.forEach((s) => { s.at = at; at += s.dur || 4.4; }); V.length = at;
+// where a label sits on a captured screen (shots/boxes.js): the smallest box whose text is the label
+function boxOf(screen, text) {
+  const list = (window.BOXES[screen] || []).filter((b) => b.own === text || b.t === text);
+  const pool = list.length ? list : (window.BOXES[screen] || []).filter((b) => (b.t || '').includes(text));
+  if (!pool.length) { console.warn('no box', screen, text); return null; }
+  return pool.sort((a, b) => a.w * a.h - b.w * b.h)[0];
+}
+// build each scene's visual
+const vis = $('visuals');
+V.scenes.forEach((s, i) => {
+  const el = document.createElement('div'); el.className = 'vis'; el.id = 'v' + i; let inner = '';
+  const v = s.visual || {};
+  if (v.kind === 'hook') inner = (v.hero ? `<div class="hero" style="height:${Math.round(900 * ratioOf(v.hero))}px">${svgUse(v.hero)}</div>` : `<div class="illo big" style="${v.wide ? 'left:120px;width:840px;height:' + Math.round(840 * ratioOf(v.big)) + 'px' : ''}">${svgUse(v.big || 'ob-church')}</div>`) +
+    (v.drops || []).map((d, k) => `<div class="illo drop" data-k="${k}" style="width:${d.size || 180}px;height:${Math.round((d.size || 180) * ratioOf(d.id))}px">${svgUse(d.id)}</div>`).join('');
+  if (v.kind === 'phone') inner = `<div class="phone"><img src="shots/${v.img}.png"><div class="ring"></div><div class="tap"></div></div>`;
+  if (v.kind === 'pair') inner = `<div class="pair">${v.imgs.map((m) => `<img src="shots/${m}.png">`).join('')}</div>`;
+  if (v.kind === 'tablet') inner = `<div class="tablet"><div class="scr"><img src="shots/${v.img}.png"><div class="ring"></div><div class="tap"></div></div></div>`;
+  if (v.kind === 'window') { const f = v.focus || { x: 0, y: 0, w: 1440 }; const k = 960 / f.w; inner = `<div class="window"><div class="bar"><b></b><b></b><b></b><span>Churpay admin portal</span></div><div class="view" style="height:${Math.min(1000, Math.round((900 - f.y) * k))}px"><img src="shots/${v.img}.png" style="width:${1440 * k}px;left:${-f.x * k}px;top:${-f.y * k}px"></div></div>`; }
+  el.innerHTML = inner; vis.appendChild(el);
+});
+const end = V.scenes[V.scenes.length - 1];
+$('endIllo').innerHTML = svgUse(V.endIllo || 'ob-church'); $('endTitle').textContent = V.endTitle || 'Ask your church about Churpay';
+$('endSmall').textContent = V.endSmall || 'Members get the app at'; $('endLink').textContent = V.endLink || 'churpay.com/app';
+
+let lastScene = -1;
+window.render = function (t) {
+  let si = 0; V.scenes.forEach((s, i) => { if (t >= s.at) si = i; });
+  const sc = V.scenes[si], next = V.scenes[si + 1], since = t - sc.at, nextAt = next ? next.at : V.length;
+  if (si !== lastScene) { $('eyebrow').textContent = sc.eyebrow || ''; $('title').textContent = sc.title || ''; $('body').textContent = sc.body || ''; $('note').textContent = sc.note || ''; lastScene = si; }
+  const isEnd = sc.visual && sc.visual.kind === 'end';
+  const cin = out(since / 0.45), cout = next && !(next.visual && next.visual.kind === 'end') ? 1 - ease((t - (nextAt - 0.3)) / 0.3) : 1 - ease((t - (nextAt - 0.3)) / 0.3);
+  $('cap').style.opacity = isEnd ? 0 : Math.min(cin, cout); $('cap').style.transform = `translateY(${(1 - cin) * 40}px)`;
+  $('note').style.opacity = sc.note && !isEnd ? Math.min(out(since / 0.6), cout) : 0;
+  $('bg').style.background = sc.bg === 'warm' ? 'var(--warm)' : sc.bg === 'sky' || (sc.visual && (sc.visual.kind === 'hook' || sc.visual.kind === 'end')) ? 'var(--sky)' : 'var(--warm)';
+  $('bg').style.opacity = isEnd ? 0 : 1;
+  V.scenes.forEach((s, i) => {
+    const el = $('v' + i); if (!el) return; const kind = s.visual && s.visual.kind; const prevKind = i > 0 && V.scenes[i - 1].visual && V.scenes[i - 1].visual.kind; const nextKind = V.scenes[i + 1] && V.scenes[i + 1].visual && V.scenes[i + 1].visual.kind;
+    const sEnd = V.scenes[i + 1] ? V.scenes[i + 1].at : V.length;
+    if (kind === 'end' || !kind) { el.style.opacity = 0; return; }
+    const same = (k) => k && k === kind && kind !== 'hook';
+    const a = clamp((t - s.at) / 0.4), b = clamp((t - sEnd) / 0.4);
+    const inK = same(prevKind) ? a : back((t - s.at) / 0.7), outK = ease(b);
+    el.style.opacity = t < s.at || t > sEnd + 0.4 ? 0 : Math.min(same(prevKind) ? a : clamp((t - s.at) / 0.25), 1 - (same(nextKind) ? b : outK));
+    el.style.transform = same(prevKind) ? '' : `translateY(${(1 - inK) * 900 + (same(nextKind) ? 0 : outK * 900)}px)`;
+    if (kind === 'hook') {
+      el.querySelectorAll('.drop').forEach((d) => { const spec = s.visual.drops[+d.dataset.k]; const k = bounce((t - s.at - spec.at) / 1.1); d.style.left = spec.x + 'px'; d.style.top = (-260 + ((spec.floor || 1200) + 260) * k) + 'px'; d.style.opacity = t - s.at < spec.at ? 0 : 1; });
+    }
+    // ring and tap, in this scene's own screen
+    const ring = el.querySelector('.ring'), tap = el.querySelector('.tap');
+    if (ring) {
+      const scale = kind === 'phone' ? 1180 / 868 : 928 / 1200; const screen = kind === 'phone' ? s.visual.img.replace(/^member-/, '') : s.visual.img;
+      const r = (s.rings || []).map((x) => ({ ...x, from: s.at + x.from, to: s.at + x.to })).find((x) => t >= x.from - 0.25 && t <= x.to + 0.25);
+      const bx = r && boxOf(screen, r.text);
+      if (bx) { const p = r.pad == null ? 8 : r.pad; const al = Math.min(out((t - r.from + 0.25) / 0.3), 1 - ease((t - r.to) / 0.25)); ring.style.left = (bx.x - p) * scale + 'px'; ring.style.top = (bx.y - p) * scale + 'px'; ring.style.width = (bx.w + 2 * p) * scale + 'px'; ring.style.height = (bx.h + 2 * p) * scale + 'px'; ring.style.opacity = al; ring.style.transform = `scale(${1 + 0.03 * Math.sin((t - r.from) * 6)})`; }
+      else ring.style.opacity = 0;
+      const tp = (s.taps || []).map((x) => ({ ...x, at: s.at + x.at })).find((x) => t >= x.at && t <= x.at + 0.6); const tb = tp && boxOf(screen, tp.text);
+      if (tb) { const k = (t - tp.at) / 0.6; tap.style.left = (tb.x + tb.w / 2) * scale - 32 + 'px'; tap.style.top = (tb.y + tb.h / 2) * scale - 32 + 'px'; tap.style.opacity = 1 - k; tap.style.transform = `scale(${0.6 + k * 1.4})`; }
+      else tap.style.opacity = 0;
+    }
+  });
+  const ein = out((t - end.at - 0.2) / 0.6);
+  $('end').style.opacity = t < end.at ? 0 : ein; $('end').style.transform = `translateY(${(1 - ein) * 60}px)`;
+  $('foot').style.opacity = t < end.at ? 1 : 1 - ein;
+  return si;
+};
+window.VIDEO_LENGTH = V.length;
+window.render(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Churpay social posts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  :root{--ink:#141B22;--muted:#525C66;--teal:#09A895;--teal-deep:#087F73;--page:#F1F2F3;--card:#fff;--warm:#FBF0E6;--sky:#CFE5F2}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1350px;overflow:hidden;background:var(--page);font-family:"Figtree",system-ui,sans-serif;color:var(--ink)}
+  .post{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:84px 80px 64px}
+  .top{display:grid;gap:18px}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:26px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-deep)}
+  .eyebrow i{width:13px;height:13px;border-radius:50%;background:var(--teal)}
+  h1{font-size:84px;line-height:1.0;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+  p{font-size:34px;line-height:1.35;color:var(--muted);max-width:26ch;text-wrap:pretty}
+  .art{position:relative;display:flex;align-items:center;justify-content:center;margin:34px -10px 30px;border-radius:48px;background:var(--warm);overflow:hidden}
+  .art.sky{background:var(--sky)}
+  .phone{height:640px;border-radius:12.5%/5.7%;filter:drop-shadow(0 24px 40px rgba(20,27,34,.22))}
+  .phones{display:flex;gap:28px;align-items:center}.phones .phone{height:600px}
+  .tablet{padding:16px;border-radius:34px;background:#1B2229;box-shadow:0 26px 50px rgba(20,27,34,.26)}.tablet img{width:860px;display:block;border-radius:20px}
+  .window{width:900px;border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 26px 50px rgba(20,27,34,.22)}
+  .window .bar{height:38px;display:flex;align-items:center;gap:8px;padding:0 16px;background:#E9ECEE}.window .bar b{width:11px;height:11px;border-radius:50%;background:#C9CFD3}
+  .window .view{height:560px;overflow:hidden}.window .view img{max-width:none;display:block}
+  .foot{display:flex;align-items:center;justify-content:space-between;font-size:28px;color:var(--muted)}
+  .foot img{height:52px}
+  .foot b{color:var(--teal-deep);font-weight:600}
+  .count{font-size:26px;color:var(--muted)}
+  .cover{grid-template-rows:auto 1fr auto}
+  .cover h1{font-size:118px}
+  .cta{align-content:center;justify-items:center;text-align:center;grid-template-rows:1fr}
+  .cta .stack{display:grid;gap:30px;justify-items:center}
+  .cta h1{font-size:96px}
+  .cta .links{display:grid;gap:14px;font-size:38px}
+  .cta .links b{color:var(--teal-deep)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const S = 'shots/';
+const LOGO = '../../churpay-api/public/assets/brand/churpay-logo.svg';
+const posts = {
+  'what-1': { cover:true, eyebrow:'Swipe to see how it works', title:'What is Churpay?', body:'Giving, people and Sundays for your church, in one place.', phones:['member-give.png','pastor-home.png'], sky:true, n:'1/6' },
+  'what-2': { eyebrow:'1 · Member app', title:'Give in seconds', body:'Tithe, offering or a project, once or every month, by card.', phone:'member-give.png', n:'2/6' },
+  'what-3': { eyebrow:'2 · Door kiosk', title:'Check in on Sunday', body:'Families check in together in one tap. Visitors get a welcome call.', tablet:'kiosk-door.png', sky:true, n:'3/6' },
+  'what-4': { eyebrow:'3 · Pastor app', title:'See who needs you', body:'Visits, new converts and prayer requests on the pastor’s phone.', phone:'pastor-care.png', n:'4/6' },
+  'what-5': { eyebrow:'4 · Admin portal', title:'The whole church at a glance', body:'Every gift, payouts to your own bank account, people and service plans.', window:'portal-home.png', focus:{x:40,y:40,w:1000}, n:'5/6' },
+  'what-6': { cta:true },
+  'cash':   { eyebrow:'New in Churpay', title:'Cash, counted properly', body:'Two counters with their own PINs. Members’ envelopes are ticked off by name, so nothing is counted twice.', tablet:'kiosk-cashcount.png' },
+  'kids':   { eyebrow:'Sunday · children', title:'Children checked in safely', body:'A pickup code and a label for every child. Only the adults the family approved can collect them.', tablet:'kiosk-kidsdone.png', sky:true },
+  '18a':    { eyebrow:'Giving', title:'Your 18A certificate, every February', body:'Members see every gift in the app and get their Section 18A tax certificate from their church.', phone:'member-transactions.png' },
+};
+const key = new URLSearchParams(location.search).get('post');
+const p = posts[key];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let art = '';
+if (p.phone) art = `<img class="phone" src="${S}${p.phone}">`;
+if (p.phones) art = `<div class="phones">${p.phones.map((x) => `<img class="phone" src="${S}${x}">`).join('')}</div>`;
+if (p.tablet) art = `<div class="tablet"><img src="${S}${p.tablet}"></div>`;
+if (p.window) { const f = p.focus, k = 900 / f.w; art = `<div class="window"><div class="bar"><b></b><b></b><b></b></div><div class="view"><img src="${S}${p.window}" style="width:${1440*k}px;margin-left:${-f.x*k}px;margin-top:${-f.y*k}px"></div></div>`; }
+const foot = `<div class="foot"><img src="${LOGO}" alt="Churpay"><span>${p.n ? `<span class="count">${p.n}</span>` : '<b>churpay.com</b>'}</span></div>`;
+let html;
+if (p.cta) {
+  html = `<section class="post cta"><div class="stack"><img src="${LOGO}" style="height:110px"><h1>Start free</h1><p style="max-width:30ch;text-align:center">Starter is free for churches up to 99 people. Growth and Church+ when you are ready.</p><div class="links"><b>churpay.com/onboarding</b><span style="font-size:30px;color:var(--muted)">Book a demo: churpay.com/book-demo</span></div><span class="count">6/6</span></div></section>`;
+} else {
+  html = `<section class="post${p.cover ? ' cover' : ''}"><div class="top"><span class="eyebrow"><i></i>${esc(p.eyebrow)}</span><h1>${esc(p.title)}</h1><p>${esc(p.body)}</p></div><div class="art${p.sky ? ' sky' : ''}">${art}</div>${foot}</section>`;
+}
+document.getElementById('root').innerHTML = html;
+window.POSTS = Object.keys(posts);
+</script>
+</body>
+</html>

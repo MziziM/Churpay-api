@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Churpay thumbnail</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  /* Thumbnails (founder 2026-10-05: "thumbnails have no logo and illustration as per function"): the logo, the title,
+     and the illustration of what the video is about. how-to = 1920×1080 (YouTube), short = 1080×1920 (TikTok cover). */
+  :root{--ink:#141B22;--muted:#525C66;--teal:#09A895;--teal-deep:#087F73;--page:#F1F2F3;--warm:#FBF0E6;--sky:#CFE5F2}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--page);font-family:"Figtree",system-ui,sans-serif;color:var(--ink);overflow:hidden}
+  .wide{width:1920px;height:1080px;position:relative}
+  .tall{width:1080px;height:1920px;position:relative}
+  .logo{height:88px;align-self:flex-start}
+  .tag{display:inline-block;font-size:34px;font-weight:600;color:#fff;background:var(--teal-deep);border-radius:999px;padding:10px 26px;letter-spacing:.02em}
+  .who{font-size:34px;font-weight:600;color:var(--teal-deep)}
+  h1{font-weight:700;letter-spacing:-.03em;line-height:.98;text-wrap:balance}
+  .art{position:absolute;border-radius:64px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .art svg{display:block;overflow:visible}
+  .dot{position:absolute}
+  /* wide */
+  .wide .copy{position:absolute;left:110px;top:100px;bottom:100px;width:880px;display:flex;flex-direction:column;gap:34px}
+  .wide h1{font-size:112px;margin-top:10px}
+  .wide .foot{margin-top:auto;display:flex;align-items:center;gap:22px}
+  .wide .art{left:1060px;top:80px;width:780px;height:920px}
+  /* tall */
+  .tall .copy{position:absolute;left:84px;right:84px;top:120px;display:flex;flex-direction:column;gap:30px}
+  .tall h1{font-size:124px}
+  .tall .art{left:70px;right:70px;top:600px;height:1150px}
+  .tall .foot{position:absolute;left:0;right:0;bottom:60px;text-align:center;font-size:38px;font-weight:600;color:var(--teal-deep)}
+</style>
+</head>
+<body>
+<div id="sprite"></div>
+<div id="root"></div>
+<script>
+const VB = { 'il-hero': '0 0 392 190', 'il-sunday': '0 0 392 150', 'il-give': '0 0 160 150', 'ob-roof': '0 0 80 76', 'il-usher': '0 0 150 104', 'il-greeter': '0 0 150 104', 'il-counter': '0 0 150 104', 'il-clerk': '0 0 150 104', 'il-keys': '0 0 150 104', 'il-growth': '0 0 150 104', 'il-notes': '0 0 150 104', 'il-support': '0 0 150 104', 'il-camper': '0 0 150 104', 'il-builder': '0 0 150 104' };
+const vb = (id) => VB[id] || '0 0 64 60';
+const svg = (id, w) => { const [, , vw, vh] = vb(id).split(' ').map(Number); return `<svg viewBox="${vb(id)}" style="width:${w}px;height:${Math.round(w * vh / vw)}px"><use href="#${id}"/></svg>`; };
+// what each video is about, as a picture: the main illustration and two small ones
+const ART = {
+  join: ['ob-church', ['ob-people', 'ob-qr'], 'sky'], give: ['ob-coins', ['ob-gift', 'ob-church'], 'warm'], monthly: ['ob-cal', ['ob-coins', 'ob-bank'], 'sky'],
+  checkin: ['ob-people', ['ob-church', 'ob-child'], 'warm'], history: ['ob-cert', ['ob-coins', 'ob-statement'], 'sky'], apologies: ['ob-house', ['ob-cal', 'ob-pray'], 'warm'],
+  register: ['il-keys', ['ob-church', 'ob-cert'], 'sky'], door: ['il-greeter', ['ob-people', 'ob-church'], 'warm'], kids: ['ob-child', ['ob-cert', 'ob-people'], 'sky'],
+  cash: ['il-counter', ['ob-coins', 'ob-bank'], 'warm'], plan: ['ob-mic', ['ob-piano', 'ob-drum'], 'sky'], money: ['ob-bank', ['ob-coins', 'ob-statement'], 'warm'],
+  pastor: ['ob-pray', ['ob-people', 'ob-church'], 'sky'],
+  tithe: ['ob-coins', ['ob-church', 'ob-gift'], 'warm'], guest: ['ob-gift', ['ob-church', 'ob-coins'], 'sky'], projects: ['ob-roof', ['ob-coins', 'ob-tools'], 'warm'],
+  churchlife: ['ob-bell', ['ob-church', 'ob-cal'], 'sky'], scan: ['ob-qr', ['ob-coins', 'ob-church'], 'warm'], visitor: ['il-greeter', ['ob-people', 'ob-church'], 'sky'],
+  what: ['ob-church', ['ob-coins', 'ob-people'], 'sky'],
+};
+const p = new URLSearchParams(location.search);
+const id = p.get('v'), kind = p.get('kind') || 'howto';
+const title = p.get('title'), who = p.get('who') || '';
+const [main, smalls, bg] = ART[id] || ['ob-church', ['ob-coins', 'ob-people'], 'sky'];
+const wide = kind === 'howto';
+const mainW = /^il-/.test(main) ? (wide ? 660 : 820) : (wide ? 520 : 600);
+const art = `<div class="art" style="background:var(--${bg})">${svg(main, mainW)}
+  <div class="dot" style="left:${wide ? 40 : 40}px;top:${wide ? 50 : 40}px">${svg(smalls[0], wide ? 190 : 200)}</div>
+  <div class="dot" style="right:${wide ? 40 : 40}px;bottom:${wide ? 50 : 40}px">${svg(smalls[1], wide ? 170 : 190)}</div></div>`;
+const logo = `<img class="logo" src="../../churpay-api/public/assets/brand/churpay-logo.svg" alt="Churpay">`;
+document.getElementById('root').innerHTML = wide
+  ? `<div class="wide"><div class="copy">${logo}<span><span class="tag">How to</span></span><h1>${title}</h1><div class="foot"><span class="who">${who}</span></div></div>${art}</div>`
+  : `<div class="tall"><div class="copy">${logo}<h1>${title}</h1></div>${art}<div class="foot">churpay.com</div></div>`;
+</script>
+</body>
+</html>

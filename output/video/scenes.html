@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Churpay overview scenes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  :root{
+    --ink:#141B22; --muted:#525C66; --teal:#09A895; --teal-deep:#087F73;
+    --page:#F1F2F3; --card:#FFFFFF; --warm:#FBF0E6; --sky:#CFE5F2; --art:#A84B34; --line:#E7ECEA;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--page);font-family:"Figtree",system-ui,sans-serif;color:var(--ink)}
+  .scene{position:absolute;inset:0;display:grid;grid-template-columns:640px 1fr;gap:56px;padding:96px 96px 96px 120px;align-items:center}
+  .copy{display:grid;gap:22px;align-content:center}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-deep)}
+  .eyebrow i{width:12px;height:12px;border-radius:50%;background:var(--teal)}
+  h1{font-size:76px;line-height:1.02;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+  p.body{font-size:31px;line-height:1.42;color:var(--muted);max-width:30ch;text-wrap:pretty}
+  .stage{position:relative;height:100%;min-width:0;display:flex;align-items:center;justify-content:center}
+  .stage::before{content:"";position:absolute;inset:-20px -40px -20px 0;border-radius:56px;background:var(--warm)}
+  .stage.sky::before{background:var(--sky)}
+  .stage img{position:relative;display:block}
+  .phone{height:860px;border-radius:12.5%/5.7%;filter:drop-shadow(0 30px 50px rgba(20,27,34,.22))}
+  .four img[src*="member-"],.four img[src*="pastor-"]{border-radius:12.5%/5.7%}
+  .phones{position:relative;display:flex;gap:40px;align-items:center}
+  .phones .phone{height:800px}
+  .tablet{position:relative;padding:22px;border-radius:44px;background:#1B2229;box-shadow:0 34px 70px rgba(20,27,34,.28)}
+  .tablet img{width:900px;border-radius:26px}
+  .window{position:relative;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 34px 70px rgba(20,27,34,.24);width:980px}
+  .window .bar{height:44px;display:flex;align-items:center;gap:9px;padding:0 18px;background:#E9ECEE;border-bottom:1px solid var(--line)}
+  .window .bar b{width:13px;height:13px;border-radius:50%;background:#C9CFD3}
+  .window .bar span{margin-left:16px;font-size:16px;color:var(--muted);background:#fff;border-radius:999px;padding:5px 16px}
+  .window .view{height:600px;overflow:hidden}
+  .window .view img{max-width:none;transform-origin:0 0}
+  /* title + end */
+  .center{grid-template-columns:1fr;justify-items:center;text-align:center;padding:0}
+  .center .copy{justify-items:center}
+  .center h1{font-size:92px;max-width:18ch}
+  .center p.body{max-width:40ch;font-size:34px}
+  .logo{height:96px}
+  .four{display:grid;grid-template-columns:repeat(4,300px);gap:28px;margin-top:20px}
+  .four div{background:var(--card);border-radius:28px;padding:22px;display:grid;gap:14px;justify-items:center;box-shadow:0 10px 30px rgba(20,27,34,.08)}
+  .four img{height:300px;object-fit:contain}
+  .four b{font-size:28px;font-weight:600}
+  .four small{font-size:20px;color:var(--muted);line-height:1.3}
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;width:100%}
+  .plans div{background:var(--card);border-radius:30px;padding:34px 30px;display:grid;gap:10px;box-shadow:0 12px 30px rgba(20,27,34,.08)}
+  .plans div.on{outline:3px solid var(--teal)}
+  .plans b{font-size:30px;font-weight:600}
+  .plans strong{font-size:58px;font-weight:600;letter-spacing:-.02em}
+  .plans strong small{font-size:24px;font-weight:500;color:var(--muted);letter-spacing:0}
+  .plans span{font-size:23px;color:var(--muted);line-height:1.35}
+  .links{display:grid;gap:18px;margin-top:10px}
+  .links div{display:flex;gap:18px;align-items:baseline;justify-content:center;font-size:36px}
+  .links div span{color:var(--muted);font-size:28px}
+  .links div b{color:var(--teal-deep);font-weight:600}
+  .chapter{position:absolute;left:120px;bottom:54px;font-size:20px;color:var(--muted);letter-spacing:.04em}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const S = 'shots/';
+const LOGO = '../../churpay-api/public/assets/brand/churpay-logo.svg';
+const scenes = [
+  { kind:'title' },
+  { kind:'four' },
+  { eyebrow:'Member app', title:'Give in seconds', body:'Tithe, offering, building or missions. Once or every month, by card, in a few taps. Cash for Sunday can be recorded too.', phone:'member-give.png' },
+  { eyebrow:'Member app', title:'Every gift has a receipt', body:'Members see everything they have given, and get a Section 18A tax certificate every February.', phone:'member-transactions.png' },
+  { eyebrow:'Member app', title:'Church life in their pocket', body:'Check in on Sunday, children’s pickup codes, prayer, events, serving rosters, groups and their family.', phone:'member-life.png', sky:true },
+  { eyebrow:'Member app', title:'Projects the church can see grow', body:'Give toward the new roof or a mission trip and watch the progress live.', phone:'member-projects.png' },
+  { eyebrow:'Sunday · door kiosk', title:'Check in at the door', body:'A tablet at the entrance. Families check in together in one tap, and new visitors are captured for a welcome call.', tablet:'kiosk-door.png', sky:true },
+  { eyebrow:'Sunday · children', title:'Children checked in safely', body:'Each child gets a pickup code and a label. Only the adults the family approved can collect them.', tablet:'kiosk-kidsdone.png' },
+  { eyebrow:'Sunday · cash', title:'Cash, counted properly', body:'Two counters, each with their own PIN. Members’ envelopes are ticked off by name, so nothing is counted twice.', tablet:'kiosk-cashcount.png' },
+  { eyebrow:'Pastor app', title:'The pastor sees who needs them', body:'Visits, new converts, prayer requests and this week’s services, on the pastor’s phone.', phones:['pastor-home.png','pastor-care.png'], sky:true },
+  { eyebrow:'Admin portal', title:'The whole church at a glance', body:'This Sunday, what is waiting for you, and how the month’s money is closing.', window:'portal-home.png', focus:{ x:40, y:40, w:1080 } },
+  { eyebrow:'Admin portal · finance', title:'Every gift in one place', body:'App, web and cash giving by fund, regular givers, pledges and 18A certificates.', window:'portal-transactions.png', focus:{ x:40, y:150, w:1080 } },
+  { eyebrow:'Admin portal · finance', title:'Paid into your own bank account', body:'Paystack pays gifts out to the church’s account. Every payout shows the gross, the fees and what arrived.', window:'portal-payouts.png', focus:{ x:330, y:120, w:1080 } },
+  { eyebrow:'Admin portal · people', title:'People and households', body:'Members, visitors, families and follow-ups, with a warning when someone is on the system twice.', window:'portal-people.png', focus:{ x:40, y:40, w:1080 } },
+  { eyebrow:'Admin portal · church life', title:'Plan the service, send it to the team', body:'Build the running order, put the teams on it and publish. Volunteers get their roster on their phone.', window:'portal-plan.png', sky:true, focus:{ x:40, y:225, w:1000 } },
+  { eyebrow:'Admin portal · care', title:'Care that does not slip', body:'Follow-ups, apologies and families in need, each with someone assigned and tracked to the end.', window:'portal-care.png', focus:{ x:470, y:318, w:950 } },
+  { kind:'plans' },
+  { kind:'end' },
+  { kind:'thumb' },
+];
+const n = Number(new URLSearchParams(location.search).get('scene') || 0);
+const sc = scenes[n];
+const root = document.getElementById('root');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let html = '';
+if (sc.kind === 'title') {
+  html = `<section class="scene center"><div class="copy"><img class="logo" src="${LOGO}" alt="Churpay"><h1>Giving, people and Sundays, in one place</h1><p class="body">What Churpay is, and how it works for your church.</p></div></section>`;
+} else if (sc.kind === 'four') {
+  html = `<section class="scene center"><div class="copy"><span class="eyebrow"><i></i>One platform, four parts</span><h1 style="font-size:70px">Churpay is four tools that work together</h1>
+    <div class="four">
+      <div><img src="${S}member-give.png"><b>Member app</b><small>Give, check in, church life</small></div>
+      <div><img src="${S}kiosk-door.png" style="height:300px;width:260px;object-fit:contain;border-radius:12px"><b>Kiosk</b><small>Door, children, cash count</small></div>
+      <div><img src="${S}pastor-care.png"><b>Pastor app</b><small>Care, services, comms</small></div>
+      <div><img src="${S}portal-home.png" style="height:300px;width:260px;object-fit:contain;border-radius:12px"><b>Admin portal</b><small>Money, people, church life</small></div>
+    </div></div></section>`;
+} else if (sc.kind === 'plans') {
+  html = `<section class="scene" style="grid-template-columns:560px 1fr"><div class="copy"><span class="eyebrow"><i></i>Pricing</span><h1>Start free</h1><p class="body">The small platform fee is added to a card gift and the member sees it before paying. Cash you record carries no fee.</p></div>
+    <div class="plans">
+      <div class="on"><b>Starter</b><strong>Free</strong><span>Up to 99 people.<br>Giving by fund and QR code, pledges, receipts and 18A certificates.<br><br>R2,50 + 1,5% per card gift</span></div>
+      <div><b>Growth</b><strong>R499<small> /month</small></strong><span>100 to 499 people.<br>Everything in Starter, plus finance, people, attendance, volunteers, events and reports.<br>R2,50 + 1,25% per card gift</span></div>
+      <div><b>Church+</b><strong>R1&nbsp;499<small> /month</small></strong><span>500 people and more.<br>Everything in Growth, the lowest fee per gift, governance and more capacity.<br>R2,50 + 1% per card gift</span></div>
+    </div></section>`;
+  } else if (sc.kind === 'thumb') {
+  html = `<section class="scene" style="grid-template-columns:860px 1fr;padding:80px 90px"><div class="copy"><img src="${LOGO}" style="height:92px;justify-self:start"><h1 style="font-size:118px;line-height:.98">What is Churpay?</h1><p class="body" style="font-size:44px;max-width:20ch;color:var(--ink)">Giving, people and Sundays for your church</p></div>
+    <div class="stage sky"><div class="phones"><img class="phone" src="${S}member-give.png" style="height:820px"><img class="phone" src="${S}pastor-care.png" style="height:760px"></div></div></section>`;
+} else if (sc.kind === 'end') {
+  html = `<section class="scene center"><div class="copy"><img class="logo" src="${LOGO}" alt="Churpay"><h1 style="font-size:84px">Bring your church onto Churpay</h1>
+    <div class="links"><div><span>Sign up your church</span><b>churpay.com/onboarding</b></div><div><span>Members get the app</span><b>churpay.com/app</b></div><div><span>Book a demo</span><b>churpay.com/book-demo</b></div></div></div></section>`;
+} else {
+  let art = '';
+  if (sc.phone) art = `<img class="phone" src="${S}${sc.phone}">`;
+  if (sc.phones) art = `<div class="phones">${sc.phones.map((p) => `<img class="phone" src="${S}${p}">`).join('')}</div>`;
+  if (sc.tablet) art = `<div class="tablet"><img src="${S}${sc.tablet}"></div>`;
+  if (sc.window) {
+    // show the part of the page that matters at a size people can read: f.w page pixels across the 980px window
+    const f = sc.focus || { x:0, y:0, w:1440 }; const k = 980 / f.w;
+    art = `<div class="window"><div class="bar"><b></b><b></b><b></b><span>Churpay admin portal</span></div><div class="view"><img src="${S}${sc.window}" style="width:${1440 * k}px;margin-left:${-f.x * k}px;margin-top:${-f.y * k}px"></div></div>`;
+  }
+  html = `<section class="scene"><div class="copy"><span class="eyebrow"><i></i>${esc(sc.eyebrow)}</span><h1>${esc(sc.title)}</h1><p class="body">${esc(sc.body)}</p></div><div class="stage${sc.sky ? ' sky' : ''}">${art}</div></section>`;
+}
+root.innerHTML = html;
+window.SCENE_COUNT = scenes.length;
+</script>
+</body>
+</html>

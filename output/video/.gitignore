@@ -1,0 +1,11 @@
+# Rendered outputs are rebuilt from the sources here (render-short.mjs, render-howto.mjs, build-video.sh).
+*.mp4
+*.zip
+frames/
+tithe-frames/
+short-frames/
+howto-frames/
+clips/
+social/
+*-stills.png
+.DS_Store

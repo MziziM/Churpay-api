@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Churpay how-to</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  /* Churpay how-to videos for YouTube (founder 2026-10-05): 1920×1080. The step, its number and what to do on the left;
+     the real screen on the right with a teal ring on what to tap. Silent; the voiceover is added in CapCut. */
+  :root{--ink:#141B22;--muted:#525C66;--teal:#09A895;--teal-deep:#087F73;--page:#F1F2F3;--warm:#FBF0E6;--sky:#CFE5F2;--line:#E2E6E8}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--page);font-family:"Figtree",system-ui,sans-serif;color:var(--ink)}
+  #stage{position:absolute;inset:0;overflow:hidden}
+  .left{position:absolute;left:110px;top:90px;bottom:90px;width:600px;display:flex;flex-direction:column;gap:26px}
+  .brand{display:flex;align-items:center;gap:16px}.brand img{height:46px}.brand span{font-size:22px;font-weight:600;color:var(--teal-deep);background:#E1F4F0;border-radius:999px;padding:6px 16px}
+  .vtitle{font-size:28px;color:var(--muted);line-height:1.3}
+  .count{font-size:26px;font-weight:600;color:var(--teal-deep);letter-spacing:.04em;text-transform:uppercase}
+  .bars{display:flex;gap:8px}.bars i{flex:1;height:8px;border-radius:999px;background:#DCE2E4}.bars i.on{background:var(--teal)}.bars i.done{background:#8FD3C7}
+  .stitle{font-size:68px;line-height:1.03;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+  .sbody{font-size:32px;line-height:1.4;color:var(--muted);text-wrap:pretty}
+  .foot{margin-top:auto;font-size:24px;color:var(--muted)}.foot b{color:var(--teal-deep)}
+  .panel{position:absolute;left:770px;right:70px;top:60px;bottom:60px;border-radius:56px;background:var(--warm)}
+  .vis{position:absolute;inset:0;pointer-events:none}
+  .phone{position:absolute;left:1092px;top:70px;width:425px;height:940px;filter:drop-shadow(0 30px 44px rgba(20,27,34,.24))}
+  .phone img{position:absolute;inset:0;width:100%;height:100%;border-radius:12.5%/5.7%}
+  .pair{position:absolute;left:800px;right:100px;top:110px;display:flex;gap:40px;justify-content:center}.pair img{height:860px;border-radius:12.5%/5.7%;filter:drop-shadow(0 26px 40px rgba(20,27,34,.22))}
+  .tablet{position:absolute;left:792px;top:170px;width:1040px;padding:16px;border-radius:40px;background:#1B2229;box-shadow:0 30px 56px rgba(20,27,34,.26)}
+  .tablet .scr{position:relative;width:1008px;height:701px;border-radius:24px;overflow:hidden}.tablet .scr img{width:100%;height:100%;display:block}
+  .window{position:absolute;left:800px;top:100px;width:1050px;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 30px 56px rgba(20,27,34,.22)}
+  .window .bar{height:46px;display:flex;align-items:center;gap:10px;padding:0 20px;background:#E9ECEE}.window .bar b{width:14px;height:14px;border-radius:50%;background:#C9CFD3}
+  .window .bar span{margin-left:14px;font-size:19px;color:var(--muted);background:#fff;border-radius:999px;padding:5px 16px}
+  .window .view{position:relative;overflow:hidden}.window .view img{position:absolute;max-width:none}
+  .ring{position:absolute;border:6px solid var(--teal);border-radius:22px;opacity:0}
+  .tap{position:absolute;width:56px;height:56px;border-radius:50%;background:rgba(9,168,149,.35);border:5px solid #fff;opacity:0}
+  .card{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:30px;text-align:center;opacity:0}
+  .card .eyebrow{font-size:28px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-deep)}
+  .card h1{font-size:92px;line-height:1.02;font-weight:600;letter-spacing:-.025em;max-width:20ch;text-wrap:balance}
+  .card ol{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,560px));gap:14px 40px;text-align:left;margin-top:10px}
+  .card ol li{font-size:30px;color:var(--ink);display:flex;gap:16px;align-items:baseline}.card ol li b{color:var(--teal-deep);min-width:34px}
+  .card img.logo{height:90px}
+  .card .illo{width:300px;height:282px}.card .illo svg{width:100%;height:100%}
+  .card .link{font-size:44px;font-weight:600;color:var(--teal-deep)}.card .small{font-size:30px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="sprite"></div>
+<div id="stage">
+  <div class="panel" id="panel"></div>
+  <div class="left" id="left">
+    <div class="brand"><img src="../../churpay-api/public/assets/brand/churpay-logo.svg" alt="Churpay"><span>How to</span></div>
+    <div class="vtitle" id="vtitle"></div>
+    <div class="count" id="count"></div>
+    <div class="bars" id="bars"></div>
+    <div class="stitle" id="stitle"></div>
+    <div class="sbody" id="sbody"></div>
+    <div class="foot"><b>churpay.com</b></div>
+  </div>
+  <div id="visuals"></div>
+  <div class="card" id="intro"><span class="eyebrow" id="iEyebrow"></span><h1 id="iTitle"></h1><ol id="iSteps"></ol></div>
+  <div class="card" id="outro"><img class="logo" src="../../churpay-api/public/assets/brand/churpay-logo.svg" alt="Churpay"><div class="illo" id="oIllo"></div><h1 id="oTitle" style="font-size:80px"></h1><div class="small" id="oSmall"></div><div class="link" id="oLink"></div></div>
+</div>
+<script src="shots/boxes.js"></script>
+<script src="howto-spec.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const out = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const back = (x) => { x = clamp(x); const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const H = HOWTOS[new URLSearchParams(location.search).get('v')];
+const INTRO = 6, OUTRO = 5.5;
+// each step stays as long as its voiceover line needs: about 2.5 words a second, plus a breath (6–13 s)
+const durOf = (s) => s.dur || Math.max(6, Math.min(13, Math.round(((s.say || '').split(/\s+/).length / 2.5 + 1.6) * 2) / 2));
+let at = INTRO; H.steps.forEach((s) => { s.dur = durOf(s); s.at = at; at += s.dur; }); H.outroAt = at; H.length = at + OUTRO;
+function boxOf(screen, text) {
+  const all = window.BOXES[screen] || [];
+  const exact = all.filter((b) => b.own === text || b.t === text);
+  const pool = exact.length ? exact : all.filter((b) => (b.t || '').includes(text));
+  if (!pool.length) { console.warn('no box', screen, text); return null; }
+  return pool.sort((a, b) => a.w * a.h - b.w * b.h)[0];
+}
+// geometry of each visual kind: where a screen point lands on the video
+function geom(v) {
+  if (v.kind === 'phone') return { screen: v.img.replace(/^member-/, ''), sx: 940 / 868, sy: 940 / 868, ox: 0, oy: 0 };
+  if (v.kind === 'tablet') return { screen: v.img, sx: 1008 / 1200, sy: 1008 / 1200, ox: 0, oy: 0 };
+  if (v.kind === 'window' || v.kind === 'site') { const f = v.focus || { x: 0, y: 0, w: 1440 }; const k = 1050 / f.w; return { screen: v.img.replace(/^site-onboarding-/, 'site-'), sx: k, sy: k, ox: -f.x * k, oy: -f.y * k, k, f }; }
+  return null;
+}
+const vis = $('visuals');
+H.steps.forEach((s, i) => {
+  const v = s.visual; const el = document.createElement('div'); el.className = 'vis'; el.id = 'v' + i; let inner = '';
+  if (v.kind === 'phone') inner = `<div class="phone"><img src="shots/${v.img}.png"><div class="ring"></div><div class="tap"></div></div>`;
+  if (v.kind === 'pair') inner = `<div class="pair">${v.imgs.map((m) => `<img src="shots/${m}.png">`).join('')}</div>`;
+  if (v.kind === 'tablet') inner = `<div class="tablet"><div class="scr"><img src="shots/${v.img}.png"><div class="ring"></div><div class="tap"></div></div></div>`;
+  if (v.kind === 'window' || v.kind === 'site') {
+    const g = geom(v); const h = Math.min(860, Math.round((900 - g.f.y) * g.k));
+    inner = `<div class="window"><div class="bar"><b></b><b></b><b></b><span>${v.kind === 'site' ? 'churpay.com/onboarding' : 'Churpay admin portal'}</span></div><div class="view" style="height:${h}px"><img src="shots/${v.img}.png" style="width:${1440 * g.k}px;left:${g.ox}px;top:${g.oy}px"><div class="ring"></div><div class="tap"></div></div></div>`;
+  }
+  el.innerHTML = inner; vis.appendChild(el);
+});
+$('vtitle').textContent = H.title;
+$('bars').innerHTML = H.steps.map(() => '<i></i>').join('');
+$('iEyebrow').textContent = 'Churpay how-to'; $('iTitle').textContent = H.title;
+$('iSteps').innerHTML = H.steps.map((s, i) => `<li><b>${i + 1}</b><span>${s.title}</span></li>`).join('');
+$('oIllo').innerHTML = `<svg viewBox="0 0 64 60"><use href="#${H.outroIllo || 'ob-church'}"/></svg>`;
+$('oTitle').textContent = H.outroTitle || 'That’s it'; $('oSmall').textContent = H.outroSmall || 'Get the Churpay app at'; $('oLink').textContent = H.outroLink || 'churpay.com/app';
+let last = -2;
+window.render = function (t) {
+  const inIntro = t < INTRO, inOutro = t >= H.outroAt;
+  let si = -1; H.steps.forEach((s, i) => { if (t >= s.at) si = i; }); if (inOutro) si = H.steps.length;
+  const introK = 1 - ease((t - (INTRO - 0.5)) / 0.5), outroK = out((t - H.outroAt) / 0.6);
+  $('intro').style.opacity = inIntro ? Math.min(out(t / 0.6), introK) : 0;
+  $('outro').style.opacity = inOutro ? outroK : 0;
+  const stepOn = !inIntro && !inOutro;
+  $('left').style.opacity = inIntro ? 0 : inOutro ? 1 - outroK : out((t - INTRO) / 0.5);
+  $('panel').style.opacity = $('left').style.opacity;
+  if (stepOn && si !== last) {
+    const s = H.steps[si]; $('count').textContent = `Step ${si + 1} of ${H.steps.length}`; $('stitle').textContent = s.title; $('sbody').textContent = s.body || '';
+    [...$('bars').children].forEach((b, i) => { b.className = i < si ? 'done' : i === si ? 'on' : ''; }); last = si;
+  }
+  if (stepOn) { const s = H.steps[si]; const k = out((t - s.at) / 0.4); $('stitle').style.opacity = k; $('sbody').style.opacity = k; $('stitle').style.transform = $('sbody').style.transform = `translateY(${(1 - k) * 24}px)`; }
+  H.steps.forEach((s, i) => {
+    const el = $('v' + i); const sEnd = i + 1 < H.steps.length ? H.steps[i + 1].at : H.outroAt;
+    const prev = H.steps[i - 1], next = H.steps[i + 1];
+    const sameAs = (o) => o && o.visual.kind === s.visual.kind && o.visual.kind !== 'pair' && (o.visual.kind !== 'phone' || true);
+    const a = clamp((t - s.at) / 0.4), b = clamp((t - sEnd) / 0.4);
+    const inK = sameAs(prev) ? 1 : back((t - s.at) / 0.7), outK = sameAs(next) ? 0 : ease(b);
+    el.style.opacity = t < s.at || t > sEnd + 0.4 ? 0 : Math.min(sameAs(prev) ? a : clamp((t - s.at) / 0.25), 1 - (sameAs(next) ? b : outK));
+    el.style.transform = `translateX(${(1 - inK) * 900 + outK * 900}px)`;
+    const ring = el.querySelector('.ring'), tap = el.querySelector('.tap'); if (!ring) return;
+    const g = geom(s.visual);
+    const sc = s.dur / 7; // rings were planned on a 7-second step
+    const r = (s.rings || []).map((x) => ({ ...x, from: s.at + x.from * sc, to: s.at + Math.min(x.to * sc, s.dur - 0.3) })).find((x) => t >= x.from - 0.25 && t <= x.to + 0.25);
+    const bx = r && boxOf(g.screen, r.text);
+    if (bx) { const p = r.pad == null ? 7 : r.pad; const al = Math.min(out((t - r.from + 0.25) / 0.3), 1 - ease((t - r.to) / 0.25));
+      ring.style.left = (bx.x - p) * g.sx + g.ox + 'px'; ring.style.top = (bx.y - p) * g.sy + g.oy + 'px'; ring.style.width = (bx.w + 2 * p) * g.sx + 'px'; ring.style.height = (bx.h + 2 * p) * g.sy + 'px';
+      ring.style.opacity = al; ring.style.transform = `scale(${1 + 0.025 * Math.sin((t - r.from) * 6)})`; } else ring.style.opacity = 0;
+    const tp = (s.taps || []).map((x) => ({ ...x, at: s.at + x.at * sc })).find((x) => t >= x.at && t <= x.at + 0.6); const tb = tp && boxOf(g.screen, tp.text);
+    if (tb) { const k = (t - tp.at) / 0.6; tap.style.left = (tb.x + tb.w / 2) * g.sx + g.ox - 28 + 'px'; tap.style.top = (tb.y + tb.h / 2) * g.sy + g.oy - 28 + 'px'; tap.style.opacity = 1 - k; tap.style.transform = `scale(${0.6 + k * 1.4})`; } else tap.style.opacity = 0;
+  });
+};
+window.VIDEO_LENGTH = H.length;
+window.render(0);
+</script>
+</body>
+</html>
