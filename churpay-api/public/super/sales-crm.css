@@ -152,3 +152,16 @@
 .sales-crm-outbox-row{padding:12px 0;border-bottom:1px solid var(--line)}
 .sales-crm-outbox-row:last-child{border-bottom:0}
 .sales-crm-outbox-row .sales-crm-quick{margin-top:8px}
+/* the clean pipeline list: one line per fact, the same height for every row */
+.sales-crm-records table{table-layout:fixed;width:100%}
+.sales-crm-records th:first-child{width:46%}
+.sales-crm-records th:last-child{width:130px}
+.sales-crm-records th:nth-child(3):not(:last-child){width:90px}
+.sales-crm-cell{display:grid;gap:3px;min-width:0}
+.sales-crm-cell .sales-crm-open{display:block;max-width:100%;min-width:0;text-align:left}
+.sales-crm-line{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:14px;color:var(--ink)}
+.sales-crm-line.strong{font-weight:600;font-size:15px}
+.sales-crm-line.muted{font-size:13px;color:var(--muted)}
+.sales-crm-line.late{font-size:13px;font-weight:600;color:#B5532F}
+.sales-crm-rep{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#E1F4F0;color:var(--teal-deep);font-size:12px;font-weight:700}
+@media (max-width:700px){.sales-crm-records th:first-child{width:52%}}

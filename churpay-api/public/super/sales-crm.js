@@ -567,15 +567,19 @@
     card.appendChild(head); card.appendChild(scoreHost); card.appendChild(tools); card.appendChild(records);
     host.appendChild(card);
 
+    // A clean list (founder 2026-10-05: "how can this list be clean"): the church, what happens next and when, and the
+    // status, each on one line. Source, interest and the full address stay on the lead itself.
+    function line(text, cls){ var e=make('span','sales-crm-line'+(cls?' '+cls:''),text||''); e.title=text||''; return e; }
     function columns(){
+      var reps={}; state.leads.forEach(function(l){ reps[l.ownerEmail||'-']=1; });
       var cols=[
-        {label:'Church',render:function(l){ var w=make('div'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id); b.appendChild(make('strong','',l.churchName)); w.appendChild(b); if(l.area) w.appendChild(make('p','beta-muted-line',l.area)); return w; }},
-        {label:'Contact',render:function(l){ return l.contactName||'-'; }},
-        {label:'Source',render:function(l){ var s=labelOf(SOURCES,l.source); return l.sourceDetail&&l.sourceDetail!==s ? (l.source==='REFERRAL'?'Referral · '+l.sourceDetail.replace(/^referred by\s+/i,''):l.sourceDetail) : s; }},
-        {label:'Interest',render:function(l){ return l.stage==='TRIAL'?'Trial':(l.interest==='UNSURE'?'-':labelOf(INTERESTS,l.interest)); }},
-        {label:'Next step',render:nextStepText}
+        {label:'Church',render:function(l){ var w=make('div','sales-crm-cell'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id); b.appendChild(line(l.churchName,'strong')); w.appendChild(b);
+          var sub=[l.contactName,l.area].filter(Boolean).join(' · '); if(sub) w.appendChild(line(sub,'muted')); return w; }},
+        {label:'Next step',render:function(l){ var w=make('div','sales-crm-cell'); w.appendChild(line(l.nextStep||(l.stage==='WON'?'On Churpay':l.stage==='LOST'?'Closed':'Nothing planned')));
+          var when=l.nextStepAt?whenLabel(l.nextStepAt):''; if(when){ var late=dayKey(new Date(l.nextStepAt))<dayKey(new Date())&&l.stage!=='WON'&&l.stage!=='LOST'; w.appendChild(line(when,late?'late':'muted')); } return w; }}
       ];
-      if(state.role==='OWNER') cols.push({label:'Rep',render:function(l){ return l.ownerName?String(l.ownerName).split(' ')[0]:'Nobody yet'; }});
+      // the rep only when the list holds more than one rep's leads, as initials
+      if(state.role==='OWNER'&&Object.keys(reps).length>1) cols.push({label:'Rep',render:function(l){ var n=String(l.ownerName||'').trim(); if(!n) return line('No rep','muted'); var ini=n?n.split(/\s+/).map(function(x){ return x[0]; }).slice(0,2).join('').toUpperCase():'–'; var e=make('span','sales-crm-rep',ini); e.title=n||'Nobody yet'; return e; }});
       cols.push({label:'Status',align:'right',status:false,render:function(l){ return statusNode(l.status); }});
       return cols;
     }
