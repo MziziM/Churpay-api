@@ -569,7 +569,8 @@
 
     // The pipeline as a diary (founder 2026-10-05, option A + C): leads grouped Overdue / Today / Tomorrow / later,
     // the time on the left, and Call, WhatsApp and Done on every row so a rep works the list without opening each lead.
-    var shown={};
+    var agendaPage={key:'',index:0}, AGENDA_SIZES=[10,20,50,100];
+    function agendaSize(){ try{ var v=Number(localStorage.getItem('churpay.crm.pageSize')); if(AGENDA_SIZES.indexOf(v)>=0) return v; }catch(_e){} return 10; }
     function line(text, cls){ var e=make('span','sales-crm-line'+(cls?' '+cls:''),text||''); e.title=text||''; return e; }
     function closed(l){ return l.stage==='WON'||l.stage==='LOST'; }
     function groupOf(l){
@@ -628,14 +629,32 @@
       if(!state.leads.length){ tableHost.appendChild(emptyNode()); return; }
       var groups={};
       state.leads.forEach(function(l){ var g=groupOf(l); (groups[g[0]]=groups[g[0]]||{label:g[1],rows:[]}).rows.push(l); });
-      var wrap=make('div','sales-crm-agenda'); wrap.setAttribute('aria-label','Leads');
+      // ten a page across the whole list, the day headings repeated where a page starts mid-day (founder: "show only 10")
+      var flat=[];
       GROUP_ORDER.forEach(function(key){ var grp=groups[key]; if(!grp) return;
         grp.rows.sort(function(a,b){ var x=a.nextStepAt?Date.parse(a.nextStepAt):Infinity, y=b.nextStepAt?Date.parse(b.nextStepAt):Infinity; if(key==='won'||key==='lost'){ x=-Date.parse(a.lastActivityAt||0); y=-Date.parse(b.lastActivityAt||0); } return x-y; });
-        var head=make('div','sales-crm-group'+(key==='late'?' is-late':'')); head.appendChild(make('span','',grp.label)); head.appendChild(make('b','',String(grp.rows.length))); wrap.appendChild(head);
-        var limit=shown[key]?grp.rows.length:10;
-        grp.rows.slice(0,limit).forEach(function(l){ wrap.appendChild(agendaRow(l,key)); });
-        if(grp.rows.length>limit){ var more=make('button','sales-crm-text-action sales-crm-more','Show all '+grp.rows.length); more.type='button'; more.addEventListener('click',function(){ shown[key]=true; renderAgenda(); }); wrap.appendChild(more); }
-      });
+        grp.rows.forEach(function(l){ flat.push([key,l]); }); });
+      var pageKey=state.view+'|'+state.search+'|'+state.owner; if(agendaPage.key!==pageKey) agendaPage={key:pageKey,index:0};
+      var size=agendaSize(), pages=Math.max(1,Math.ceil(flat.length/size)); agendaPage.index=Math.min(agendaPage.index,pages-1);
+      var from=agendaPage.index*size, slice=flat.slice(from,from+size);
+      var wrap=make('div','sales-crm-agenda'); wrap.setAttribute('aria-label','Leads'); var last='';
+      slice.forEach(function(item){ var key=item[0];
+        if(key!==last){ var head=make('div','sales-crm-group'+(key==='late'?' is-late':'')); head.appendChild(make('span','',groups[key].label)); head.appendChild(make('b','',String(groups[key].rows.length))); wrap.appendChild(head); last=key; }
+        wrap.appendChild(agendaRow(item[1],key)); });
+      if(flat.length>10){
+        var foot=make('div','beta-table-foot sales-crm-pager');
+        foot.appendChild(make('span','','Showing '+(from+1)+'–'+Math.min(flat.length,from+size)+' of '+flat.length));
+        // rows a page, remembered on this device (founder: "option to show more and stick to selected number")
+        var sizeLabel=make('label','beta-table-size'); sizeLabel.appendChild(make('span','','Rows')); var sel=document.createElement('select');
+        AGENDA_SIZES.forEach(function(n){ var o=document.createElement('option'); o.value=String(n); o.textContent=String(n); if(n===size) o.selected=true; sel.appendChild(o); });
+        sel.addEventListener('change',function(){ try{ localStorage.setItem('churpay.crm.pageSize',sel.value); }catch(_e){} agendaPage.index=0; renderAgenda(); });
+        sizeLabel.appendChild(sel); foot.appendChild(sizeLabel);
+        var prev=make('button','btn ghost','Previous'); prev.type='button'; prev.disabled=agendaPage.index<=0;
+        var next=make('button','btn ghost','Next'); next.type='button'; next.disabled=agendaPage.index>=pages-1;
+        prev.addEventListener('click',function(){ agendaPage.index--; renderAgenda(); tableHost.scrollIntoView({block:'start',behavior:'smooth'}); });
+        next.addEventListener('click',function(){ agendaPage.index++; renderAgenda(); tableHost.scrollIntoView({block:'start',behavior:'smooth'}); });
+        foot.appendChild(prev); foot.appendChild(next); wrap.appendChild(foot);
+      }
       tableHost.appendChild(wrap);
     }
     function emptyNode(){
