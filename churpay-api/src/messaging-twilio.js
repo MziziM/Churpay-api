@@ -169,8 +169,20 @@ function client() {
   return twilio(sid, token);
 }
 
-function normalizePhone(value) {
-  return String(value || "").trim().replace(/\s+/g, "");
+// Twilio takes international numbers only. A South African number typed the local way (081 056 0183, 0027…, 27…)
+// becomes +27…; anything already starting with + is left as typed. (2026-10-05: the sales digest sent a rep's
+// "0810560183" as is and Twilio refused it: "The 'To' number 0810560183 is not a valid phone number.")
+export function normalizePhone(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (raw.startsWith("whatsapp:")) return `whatsapp:${normalizePhone(raw.slice(9))}`;
+  const compact = raw.replace(/[\s()\-.]/g, "");
+  if (compact.startsWith("+")) return compact;
+  const digits = compact.replace(/\D/g, "");
+  if (/^0[1-9]\d{8}$/.test(digits)) return `+27${digits.slice(1)}`;
+  if (/^0027[1-9]\d{8}$/.test(digits)) return `+${digits.slice(2)}`;
+  if (/^27[1-9]\d{8}$/.test(digits)) return `+${digits}`;
+  return compact;
 }
 
 function renderTemplate(template, vars = {}) {
