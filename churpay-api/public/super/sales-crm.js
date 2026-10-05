@@ -614,14 +614,14 @@
         var big=make('div','close-num'); big.appendChild(make('b','num',String(d.me.paying))); var bs=make('span','','of '+d.me.payingTarget+' paying churches'); if(!toGo){ bs.appendChild(document.createTextNode(' · ')); bs.appendChild(make('em','up','bonus reached')); } big.appendChild(bs); mine.appendChild(big);
         mine.appendChild(bricksEl(d.me.paying/Math.max(1,d.me.payingTarget)*100, d.me.payingTarget>0&&d.me.payingTarget<=20?d.me.payingTarget:10));
         var work=make('div','rows sales-crm-work');
-        [['ob-cert','Signups',d.me.signups,d.targets.signups,'churches that signed up'],['ob-laptop','Demos',d.me.demos,d.targets.demos,'shown Churpay'],['ob-house','Church visits',d.me.visits,d.targets.visits,'in person']].forEach(function(w){
+        [['ob-cert','Signups',d.me.signups,d.targets.signups,'churches that signed up'],['ob-laptop','Demos booked',d.me.demos,d.targets.demos,(d.me.demosHeld||0)+' held so far'],['ob-house','Church visits',d.me.visits,d.targets.visits,'in person']].forEach(function(w){
           var done=w[2]>=w[3]; work.appendChild(illoRow(w[0],w[1],w[2]+' of '+w[3]+' · '+w[4],make('em','stw '+(done?'ok':(w[2]?'wait':'off')),done?'Done':(w[3]-w[2])+' to go')));
         });
         mine.appendChild(work);
       } else {
-        mine.appendChild(make('h3','','Team · '+monthName)); mine.appendChild(make('div','sub','Each rep against 10 paying churches, 15 signups, 20 demos, 60 visits'));
-        var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos','r'],['Visits','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');
-        d.leaderboard.forEach(function(r){ var tr=make('tr'); tr.appendChild(make('td','',r.name)); tr.appendChild(make('td','r',r.paying+' / '+r.payingTarget)); tr.appendChild(make('td','r',r.signups+' / '+d.targets.signups)); tr.appendChild(make('td','r',(r.demos||0)+' / '+d.targets.demos)); tr.appendChild(make('td','r',(r.visits||0)+' / '+d.targets.visits)); bd.appendChild(tr); });
+        mine.appendChild(make('h3','','Team · '+monthName)); mine.appendChild(make('div','sub','Each rep against 10 paying churches, 15 signups, 20 demos booked, 60 visits'));
+        var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos booked','r'],['Visits','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');
+        d.leaderboard.forEach(function(r){ var tr=make('tr'); tr.appendChild(make('td','',r.name)); tr.appendChild(make('td','r',r.paying+' / '+r.payingTarget)); tr.appendChild(make('td','r',r.signups+' / '+d.targets.signups)); tr.appendChild(make('td','r',(r.demos||0)+' / '+d.targets.demos+(r.demosHeld?' · '+r.demosHeld+' held':''))); tr.appendChild(make('td','r',(r.visits||0)+' / '+d.targets.visits)); bd.appendChild(tr); });
         if(!d.leaderboard.length){ var er=make('tr'); var ec=make('td','','No reps yet'); ec.colSpan=5; er.appendChild(ec); bd.appendChild(er); }
         tb.appendChild(bd); tw.appendChild(tb); mine.appendChild(tw);
       }

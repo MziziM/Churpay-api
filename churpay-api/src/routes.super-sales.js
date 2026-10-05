@@ -1594,8 +1594,13 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         `select lower(r.email) as email, r.full_name as name, r.monthly_target as "payingTarget",
                 (select count(*)::int from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind = 'VISIT'
                    and date_trunc('month', a.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as visits,
-                (select count(*)::int from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind = 'DEMO'
+                -- demos BOOKED this month: leads the rep moved to the Demo stage (founder 2026-10-05: "two demo booked
+                -- already but on rep on super not showing"); demos held are the 'Demo done' entries
+                (select count(distinct a.lead_id)::int from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind = 'STAGE'
+                   and (a.note ilike '%→ DEMO%' or a.note ilike 'Moved to Demo%')
                    and date_trunc('month', a.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as demos,
+                (select count(*)::int from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind = 'DEMO'
+                   and date_trunc('month', a.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as "demosHeld",
                 (select count(*)::int from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
                    where lower(l.owner_email) = lower(r.email)
                      and date_trunc('month', o.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as signups,
@@ -1611,7 +1616,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const mine = board.find((r) => r.email === me.email) || null;
       // reps see the whole team's paying churches and signups (the leaderboard), not each other's activity counts
       const leaderboard = board.map((r, i) => ({ rank: i + 1, name: r.name, you: r.email === me.email, paying: r.paying, signups: r.signups, payingTarget: r.payingTarget,
-        ...(isRep(req) ? {} : { email: r.email, visits: r.visits, demos: r.demos }) }));
+        ...(isRep(req) ? {} : { email: r.email, visits: r.visits, demos: r.demos, demosHeld: r.demosHeld }) }));
       res.json({ month: month.slice(0, 7), targets: SCORE_TARGETS, me: mine, leaderboard });
     })
   );

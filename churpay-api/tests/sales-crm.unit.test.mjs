@@ -231,3 +231,11 @@ test("the person a lead belongs to is its Rep, so 'Owner' only ever means the ac
   assert.match(js, /\{key:'ownerEmail',label:'Rep',type:'select'/);
   assert.doesNotMatch(js, /no owner yet/);
 });
+
+test("the scorecard counts demos booked (moved to the Demo stage) and shows demos held beside them (founder 2026-10-05)", async () => {
+  const api = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const js = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(api, /a\.note ilike '%→ DEMO%' or a\.note ilike 'Moved to Demo%'/);
+  assert.match(api, /as "demosHeld"/);
+  assert.match(js, /'Demos booked',d\.me\.demos/);
+});
