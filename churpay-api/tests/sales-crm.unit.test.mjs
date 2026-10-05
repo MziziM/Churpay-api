@@ -204,3 +204,13 @@ test("a CRM photo opens over the lead, with Close and the phone's back button re
   assert.match(js, /window\.addEventListener\('popstate',remove\)/);
   assert.match(css, /\.sales-crm-photo-view\[open\]\{display:flex\}/);
 });
+
+test("a planned step is finished in one tap and stops being the next step; Demo booked moves the lead to Demo (founder 2026-10-05)", async () => {
+  const js = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  const api = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.match(js, /\['VISIT','','Church visited','map-pin'/);
+  assert.match(js, /\['CALL','BOOKED','Demo booked','calendar-plus'/);
+  assert.match(js, /var nextValue=noAnswer\?'Call again':booked\?'Demo':planDone\?'':/);
+  assert.match(js, /if\(booked\) body\.stage='DEMO';/);
+  assert.match(api, /when \$9 and stage in \('NEW','CONTACTED'\) then 'DEMO'/);
+});

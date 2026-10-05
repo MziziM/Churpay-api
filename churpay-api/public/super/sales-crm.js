@@ -9,6 +9,10 @@
   var SOURCES=[['REP_LINK','Signup link'],['REFERRAL','Referral'],['NETWORK','Pastors’ network'],['CONFERENCE','Conference'],['WALK_IN','Visit'],['WEBSITE','Website'],['BOOK_DEMO','Demo booking'],['APP_STORE','App store'],['OTHER','Other']];
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
   var SIZES=[['','Not known'],['SMALL','Under 100 members'],['MEDIUM','100 – 499 members'],['LARGE','500+ members']];
+  /* What a rep can say happened, in the words they use: [kind, outcome, label, icon, a planned step it finishes]. */
+  var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null]];
+  // the action that finishes a planned step; booking is checked before the demo itself ("Call to book a demo" = booked)
+  function doneActionFor(step){ var t=String(step||''); if(!t.trim()) return null; var order=[4,3,5,2,0]; for(var i=0;i<order.length;i++){ var a=DONE_ACTIONS[order[i]]; if(a[4]&&a[4].test(t)) return a; } return null; }
   var KINDS={CALL:['phone','Call'],WHATSAPP:['brand-whatsapp','WhatsApp'],VISIT:['map-pin','Visit'],DEMO:['presentation','Demo'],EMAIL:['mail','Email'],NOTE:['note','Note'],STAGE:['arrows-right','Update']};
   var TONE_ICON={new:'sparkles',wait:'clock',late:'alert-circle',ok:'circle-check',off:'circle-x'};
   var ZONE='Africa/Johannesburg';
@@ -868,9 +872,14 @@
           var g=make('a','sales-crm-text-action sales-crm-cal'); g.href=googleCalendarUrl(lead); g.target='_blank'; g.rel='noopener'; g.appendChild(icon('brand-google')); g.appendChild(document.createTextNode(' Add to Google Calendar')); when.appendChild(g);
           if(state.me&&state.me.calendarUrl){ var cal=make('a','sales-crm-text-action sales-crm-cal'); cal.href=state.me.calendarUrl.replace(/\.ics$/,'')+'/lead/'+lead.id+'.ics'; cal.appendChild(icon('calendar-plus')); cal.appendChild(document.createTextNode(' Apple or Outlook')); when.appendChild(cal); }
         }
-        next.appendChild(make('p','beta-form-help','Log what happened. It sets the next step in the same move.'));
+        // the planned step, done in one tap: "Visit the church" offers Church visited (founder 2026-10-05: "when the
+        // action is done like church visit [it] should be able to update to church visited, called, booked and so forth")
+        var planned=lead.stage!=='WON'&&lead.stage!=='LOST'?doneActionFor(lead.nextStep):null;
+        if(planned){ var done=make('button','btn primary sales-crm-done'); done.type='button'; done.appendChild(icon('check')); done.appendChild(document.createTextNode(' '+planned[2])); done.addEventListener('click',function(){ logActivity(lead,planned[0],planned[1],planned[2]); }); next.appendChild(done); }
+        next.appendChild(make('p','beta-form-help',planned?'Done? Mark it and say what comes next. Or log something else:':'Log what happened. It sets the next step in the same move.'));
         var quick=make('div','sales-crm-quick');
-        [['CALL','REACHED','Spoke on a call','phone'],['CALL','NO_ANSWER','No answer','phone-off'],['WHATSAPP','REACHED','WhatsApp','brand-whatsapp'],['VISIT','','Visit','map-pin'],['DEMO','','Demo done','presentation'],['NOTE','','Note','note']].forEach(function(q){
+        DONE_ACTIONS.forEach(function(q){
+          if(planned&&q===planned) return;
           var b=make('button','btn ghost'); b.type='button'; b.appendChild(icon(q[3])); b.appendChild(document.createTextNode(' '+q[2])); b.addEventListener('click',function(){ logActivity(lead,q[0],q[1],q[2]); }); quick.appendChild(b); });
         next.appendChild(quick); grid.appendChild(next);
 
@@ -1015,17 +1024,21 @@
       function refresh(){ return request('/leads/'+leadId).then(paint).catch(function(err){ toast(err.message||'Could not open the lead'); p.close(null); }); }
       function patch(id, body, done){ return request('/leads/'+id,{method:'PATCH',body:body}).then(function(){ toast(done); return refresh(); }).catch(function(err){ toast(err.message||'Could not save'); }); }
       function logActivity(lead, kind, outcome, label, presetNote){
-        var noAnswer=outcome==='NO_ANSWER';
+        var noAnswer=outcome==='NO_ANSWER', booked=outcome==='BOOKED';
+        // the planned step is what was just done: it stops being the next step, so the form asks what comes next
+        var planDone=!noAnswer&&doneActionFor(lead.nextStep)&&doneActionFor(lead.nextStep)[2]===label;
+        var nextValue=noAnswer?'Call again':booked?'Demo':planDone?'':(lead.nextStep||'');
+        var nextAt=noAnswer||planDone?'':toLocalInput(lead.nextStepAt);
         formPanel({title:label,detail:lead.churchName,mode:'Log',submitText:'Log it',fields:[
-          {key:'note',label:kind==='NOTE'?'Note':'What was said',type:'textarea',wide:true,required:kind==='NOTE',value:presetNote||'',placeholder:noAnswer?'Optional':'What they use today, objections, who decides'},
-          {type:'section',label:'Next step'},
-          {key:'nextStep',label:'What happens next',value:noAnswer?'Call again':(lead.nextStep||''),placeholder:'Send onboarding link'},
-          {key:'nextStepAt',label:'When',type:'datetime-local',value:noAnswer?'':toLocalInput(lead.nextStepAt)},
+          {key:'note',label:kind==='NOTE'?'Note':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE',value:presetNote||'',placeholder:noAnswer?'Optional':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
+          {type:'section',label:booked?'The demo':'Next step'},
+          {key:'nextStep',label:booked?'What it is':'What happens next',value:nextValue,placeholder:'Send onboarding link'},
+          {key:'nextStepAt',label:booked?'Demo date and time':'When',type:'datetime-local',required:booked,value:booked?'':nextAt},
           {type:'section',label:'Field notes',help:'A photo of the church or the meeting, a voice note when typing is slow'+(kind==='VISIT'||kind==='DEMO'?', and where you were':'')+'.'},
           {key:'photo',label:'Photo',type:'custom',build:photoField},
           {key:'voice',label:'Voice note',type:'custom',build:voiceField}
         ].concat(kind==='VISIT'||kind==='DEMO'?[{key:'location',label:'Location',type:'custom',build:locationField,wide:true}]:[])}).then(function(values){ if(!values) return;
-          var body={kind:kind,note:values.note}; if(outcome) body.outcome=outcome; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; if(values.nextStepAt||!noAnswer) body.nextStepAt=fromLocalInput(values.nextStepAt); }
+          var body={kind:kind,note:booked?['Demo booked',values.note].filter(Boolean).join(' · '):values.note}; if(outcome) body.outcome=booked?'REACHED':outcome; if(booked) body.stage='DEMO'; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; if(values.nextStepAt||!noAnswer) body.nextStepAt=fromLocalInput(values.nextStepAt); }
           if(values.location) body.location=values.location;
           var jobs=[];
           if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));

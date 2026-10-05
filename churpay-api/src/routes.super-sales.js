@@ -1129,7 +1129,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           `update sales_leads set
              last_activity_at = now(),
              no_answer_count = case when $2 then no_answer_count + 1 when $3 then 0 else no_answer_count end,
-             stage = case when stage = 'NEW' and $4 then 'CONTACTED' else stage end,
+             stage = case when $9 and stage in ('NEW','CONTACTED') then 'DEMO' when stage = 'NEW' and $4 then 'CONTACTED' else stage end,
              next_step = case when $5 then nullif($6,'') else next_step end,
              next_step_at = case when $7 then $8 else next_step_at end,
              updated_at = now()
@@ -1143,8 +1143,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             text(body.nextStep, 160),
             has("nextStepAt"),
             has("nextStepAt") ? parseWhen(body.nextStepAt) : null,
+            body.stage === "DEMO", // "Demo booked": the lead moves to Demo (never backwards)
           ]
         );
+        if (body.stage === "DEMO" && ["NEW", "CONTACTED"].includes(String(lead.stage || "").toUpperCase())) {
+          await t.none(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1,'STAGE',$2,$3)`, [lead.id, "Moved to Demo: demo booked", actor(req)]);
+        }
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
     })
