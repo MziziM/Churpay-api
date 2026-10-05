@@ -516,7 +516,7 @@
       {key:'nextStepAt',label:'When',type:'datetime-local',value:toLocalInput(lead.nextStepAt)}
     ];
     if(state.role==='OWNER'){
-      fields.push({key:'ownerEmail',label:'Owner',type:'select',value:lead.id?(lead.ownerEmail||''):state.me.email,
+      fields.push({key:'ownerEmail',label:'Rep',type:'select',value:lead.id?(lead.ownerEmail||''):state.me.email,
         options:[{value:'',label:'Nobody yet'}].concat(state.reps.filter(function(r){ return r.active||r.email===lead.ownerEmail; }).map(function(r){ return {value:r.email,label:r.fullName}; }))});
     }
     if(!lead.id) fields.push({key:'note',label:'First note',type:'textarea',wide:true,placeholder:'How you met, what they use today, who decides'});
@@ -557,7 +557,7 @@
     headActions.appendChild(waitingBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
-    var ownerField=make('label','field'); ownerField.appendChild(make('span','','Owner')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
+    var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
     tools.appendChild(searchField); tools.appendChild(ownerField);
     var meta=make('p','table-count-note','Loading leads'); var tableHost=make('div','beta-table-host'); tableHost.id=(host.id||'salesCrm')+'Table';
     // the white block the table lives in; flagged so the page's normaliser leaves it alone
@@ -575,7 +575,7 @@
         {label:'Interest',render:function(l){ return l.stage==='TRIAL'?'Trial':(l.interest==='UNSURE'?'-':labelOf(INTERESTS,l.interest)); }},
         {label:'Next step',render:nextStepText}
       ];
-      if(state.role==='OWNER') cols.push({label:'Owner',render:function(l){ return l.ownerName?String(l.ownerName).split(' ')[0]:'Nobody yet'; }});
+      if(state.role==='OWNER') cols.push({label:'Rep',render:function(l){ return l.ownerName?String(l.ownerName).split(' ')[0]:'Nobody yet'; }});
       cols.push({label:'Status',align:'right',status:false,render:function(l){ return statusNode(l.status); }});
       return cols;
     }
@@ -595,7 +595,7 @@
     function renderTable(){
       renderTabs();
       var n=state.leads.length;
-      meta.textContent=state.search ? n+' lead'+(n===1?'':'s')+' match “'+state.search+'”' : (state.role==='OWNER'&&state.counts.unassigned ? state.counts.unassigned+' open lead'+(state.counts.unassigned===1?' has':'s have')+' no owner yet' : n+' lead'+(n===1?'':'s'));
+      meta.textContent=state.search ? n+' lead'+(n===1?'':'s')+' match “'+state.search+'”' : (state.role==='OWNER'&&state.counts.unassigned ? state.counts.unassigned+' open lead'+(state.counts.unassigned===1?' has':'s have')+' no rep yet' : n+' lead'+(n===1?'':'s'));
       if(window.BetaTables) BetaTables.renderInto(tableHost, columns(), state.leads, emptyNode(), {ariaLabel:'Leads'});
       assignBtn.hidden=!(state.role==='OWNER'&&state.counts.unassigned>0);
       if(opts.onCounts) opts.onCounts(state.counts);
@@ -687,7 +687,7 @@
         var live=d.health||[]; if(live.length){ var hc=make('div','card'); hc.style.marginTop='12px'; hc.appendChild(make('h3','','Going live')); var giv=live.reduce(function(n,h){ return n+Number(h.givers30||0); },0); hc.appendChild(make('div','sub',live.length+' church'+(live.length===1?'':'es')+' on Churpay · '+giv+' online givers in 30 days'));
           var hr=make('div','rows'); live.forEach(function(h){ hr.appendChild(illoRow('ob-church',h.churchName,h.done+' of '+h.checklist.length+' done · '+h.givers30+' givers',statusNode(h.status))); }); hc.appendChild(hr); body.appendChild(hc); }
         var lc=make('div','card'); lc.style.marginTop='12px'; lc.appendChild(make('h3','','Congregations')); var lr=make('div','rows');
-        d.leads.forEach(function(l){ var r=illoRow('ob-church',l.churchName,[labelOf(STAGES,l.stage),l.ownerName?'with '+String(l.ownerName).split(' ')[0]:'no owner yet',l.area].filter(Boolean).join(' · '),statusNode(l.status)); if(l.canOpen){ r.className='act'; r.setAttribute('role','button'); r.tabIndex=0; r.addEventListener('click',function(){ p.close(null); openLead(l.id); }); } lr.appendChild(r); });
+        d.leads.forEach(function(l){ var r=illoRow('ob-church',l.churchName,[labelOf(STAGES,l.stage),l.ownerName?'with '+String(l.ownerName).split(' ')[0]:'no rep yet',l.area].filter(Boolean).join(' · '),statusNode(l.status)); if(l.canOpen){ r.className='act'; r.setAttribute('role','button'); r.tabIndex=0; r.addEventListener('click',function(){ p.close(null); openLead(l.id); }); } lr.appendChild(r); });
         if(!d.leads.length) lr.appendChild(illoRow('ob-church','No congregations yet','Add each church under this account, or put an existing lead here from its sheet'));
         lc.appendChild(lr); body.appendChild(lc);
         var acts=make('div','sales-crm-quick'); acts.style.marginTop='12px';
@@ -728,7 +728,7 @@
       return new Promise(function(resolve){
           var p=openPanel('Looks like a duplicate',message||(twin.churchName+' is already in the pipeline.'),'CRM'); p.focus(); p.onClose=function(){ resolve(); };
           var card=make('div','card sunset-overview'); var rows=make('div','rows');
-          rows.appendChild(illoRow('ob-church',twin.churchName,[labelOf(STAGES,twin.stage),twin.ownerName?'with '+twin.ownerName:'no owner yet'].join(' · '),make('em','stw wait','In the pipeline')));
+          rows.appendChild(illoRow('ob-church',twin.churchName,[labelOf(STAGES,twin.stage),twin.ownerName?'with '+twin.ownerName:'no rep yet'].join(' · '),make('em','stw wait','In the pipeline')));
           card.appendChild(rows); var act=make('div','sales-crm-quick');
           var open=make('button','btn primary'); open.type='button'; open.appendChild(icon('external-link')); open.appendChild(document.createTextNode(' Open that lead')); open.addEventListener('click',function(){ p.close(null); openLead(twin.id); });
           var anyway=make('button','btn ghost'); anyway.type='button'; anyway.appendChild(icon('plus')); anyway.appendChild(document.createTextNode(' Add anyway')); anyway.addEventListener('click',function(){ var b={}; Object.keys(body).forEach(function(k){ b[k]=body[k]; }); b.force=true; request('/leads',{method:'POST',body:b}).then(function(){ toast('Lead added'); p.close(null); return load(); }).catch(function(err){ toast(err.message||'Could not add the lead'); }); });
@@ -747,7 +747,7 @@
 
       var inn=cardEl('Import','A CSV with a Church column. Contact, Role, Phone, Email, Area, Size, Source, Interest, Next step and Note are read when present.');
       var inRows=make('div','rows'); inRows.appendChild(illoRow('ob-cert','Duplicates are skipped','Same phone, email or church name as a lead already in the pipeline'));
-      inRows.appendChild(illoRow('ob-profile',state.role==='OWNER'?'Owner':'They become yours',state.role==='OWNER'?'Choose who the imported leads go to':'Every imported church lands in your list')); inn.appendChild(inRows);
+      inRows.appendChild(illoRow('ob-profile',state.role==='OWNER'?'Rep':'They become yours',state.role==='OWNER'?'Choose who the imported leads go to':'Every imported church lands in your list')); inn.appendChild(inRows);
       var pick=make('div','sales-crm-attach-pick'); var file=make('input'); file.type='file'; file.accept='.csv,text/csv'; file.id='salesCrmCsv'+(++formSeq); var fl=make('button','btn primary'); fl.type='button'; fl.appendChild(icon('upload')); fl.appendChild(document.createTextNode(' Choose a CSV')); fl.addEventListener('click',function(){ file.click(); });
       var tpl=make('a','btn ghost'); tpl.href='data:text/csv;charset=utf-8,'+encodeURIComponent('Church,Contact,Role,Phone,Email,Area,Size,Source,Interest,Next step,Note\nRhema Tembisa,Pastor N. Mahlangu,Senior pastor,082 123 4567,pastor@example.org,Tembisa,MEDIUM,REFERRAL,GROWTH,Call to book a demo,Met at the pastors breakfast\n'); tpl.download='churpay-leads-template.csv'; tpl.appendChild(icon('file-download')); tpl.appendChild(document.createTextNode(' Template'));
       pick.appendChild(file); pick.appendChild(fl); pick.appendChild(tpl); inn.appendChild(pick);
@@ -832,14 +832,14 @@
 
     /* ---- hand leads nobody owns to one person, in one go (owner only) ---- */
     function openAssign(){
-      var p=openPanel('Assign leads','Open leads nobody owns yet — demo bookings and website enquiries land here. Tick the ones to hand over.','Owner only'); p.focus(); p.onClose=function(){ load(); };
-      var card=make('div','card sunset-overview'); card.appendChild(make('h3','','Leads with no owner')); var list=make('div','rows'); card.appendChild(list);
+      var p=openPanel('Assign leads','Open leads with no rep yet — demo bookings and website enquiries land here. Tick the ones to hand over.','Owner only'); p.focus(); p.onClose=function(){ load(); };
+      var card=make('div','card sunset-overview'); card.appendChild(make('h3','','Leads with no rep')); var list=make('div','rows'); card.appendChild(list);
       var foot=make('div','beta-tools inline-action-card'); foot.style.marginTop='14px';
       var field=make('label','field'); field.appendChild(make('span','','Give them to')); var sel=make('select'); state.reps.filter(function(r){ return r.active; }).sort(function(a,b){ return (b.canSignIn?1:0)-(a.canSignIn?1:0); }).forEach(function(r){ var o=make('option','',r.fullName); o.value=r.email; sel.appendChild(o); }); field.appendChild(sel); // reps first: handing over is the usual reason to be here
       var go=make('button','btn primary'); go.type='button'; go.appendChild(icon('user-check')); go.appendChild(document.createTextNode(' Assign')); foot.appendChild(field); foot.appendChild(go); card.appendChild(foot); p.shell.appendChild(card);
       request('/leads?view=all&owner=unassigned').then(function(data){
         var open=(data.leads||[]).filter(function(l){ return l.stage!=='WON'&&l.stage!=='LOST'; });
-        if(!open.length){ list.appendChild(illoRow('ob-people','Every open lead has an owner','New demo bookings land here')); go.disabled=true; return; }
+        if(!open.length){ list.appendChild(illoRow('ob-people','Every open lead has a rep','New demo bookings land here')); go.disabled=true; return; }
         open.forEach(function(l){ var box=make('input'); box.type='checkbox'; box.checked=true; box.value=l.id; box.setAttribute('aria-label','Assign '+l.churchName); var r=illoRow(l.stage==='DEMO'?'ob-cal':'ob-church',l.churchName,[l.contactName,labelOf(SOURCES,l.source),nextStepText(l)].filter(function(x){ return x&&x!=='-'; }).join(' · '),box); var lab=make('label'); lab.className='sales-crm-pick'; while(r.firstChild) lab.appendChild(r.firstChild); list.appendChild(lab); });
       }).catch(function(err){ toast(err.message||'Could not load the leads'); });
       go.addEventListener('click',function(){ var ids=Array.prototype.slice.call(list.querySelectorAll('input:checked')).map(function(b){ return b.value; }); if(!ids.length){ toast('Tick at least one lead'); return; }
@@ -889,7 +889,7 @@
         fact('ob-coins','Plan interest',labelOf(INTERESTS,lead.interest));
         fact('ob-people','Size',lead.sizeBand?labelOf(SIZES,lead.sizeBand):'');
         fact('ob-globe','Source',[labelOf(SOURCES,lead.source),lead.sourceDetail].filter(Boolean).join(' · '));
-        fact('ob-profile','Owner',lead.ownerName||'Nobody yet');
+        fact('ob-profile','Rep',lead.ownerName||'Nobody yet');
         fact('ob-church','On Churpay',lead.churchId?'Church is on Churpay':(lead.onboardingRequestId?'Onboarding started':''));
         fact('ob-people','Denomination or network',data.account?data.account.name:'');
         facts.appendChild(lst);

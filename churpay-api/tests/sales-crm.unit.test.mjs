@@ -224,3 +224,10 @@ test("a logged visit finishes 'Visit church'; a call never finishes 'Call to boo
   assert.equal(stepFinishedBy("Call to Book Demo", "CALL", "REACHED", { booked: true }), true);
   assert.equal(stepFinishedBy("Demo for the elders", "DEMO", null), true);
 });
+
+test("the person a lead belongs to is its Rep, so 'Owner' only ever means the account role (founder 2026-10-05)", async () => {
+  const js = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(js, /fact\('ob-profile','Rep',lead\.ownerName\|\|'Nobody yet'\)/);
+  assert.match(js, /\{key:'ownerEmail',label:'Rep',type:'select'/);
+  assert.doesNotMatch(js, /no owner yet/);
+});

@@ -44,7 +44,7 @@ export async function buildSalesDigest(recipient) {
     due.length ? `${plural(due.length, "step", "steps")} due today` : null,
     overdue.length ? `${plural(overdue.length, "overdue", "overdue")}` : null,
     fresh.length ? `${plural(fresh.length, "new lead", "new leads")} since yesterday` : null,
-    unowned.length ? `${plural(unowned.length, "lead", "leads")} with no owner` : null,
+    unowned.length ? `${plural(unowned.length, "lead", "leads")} with no rep` : null,
     stopped.length ? `${plural(stopped.length, "church has", "churches have")} stopped giving` : null,
     notLive.length ? `${plural(notLive.length, "church is", "churches are")} not live yet` : null,
   ].filter(Boolean).join(" · ") + ".";
