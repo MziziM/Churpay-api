@@ -1834,9 +1834,17 @@ export function listChurchLifeCashCounters({ search, limit = 80 } = {}) {
   return request(`/church-life/cash-counts/counters${qs ? `?${qs}` : ""}`);
 }
 
+/** Members' envelopes waiting for this service (app records and door envelopes), for the counters to tick off. */
+export function listCashCountEnvelopes({ serviceId } = {}) {
+  const id = String(serviceId || "").trim();
+  if (!id) return Promise.reject(new Error("serviceId is required"));
+  return request(`/church-life/cash-counts/envelopes?serviceId=${encodeURIComponent(id)}`);
+}
+
 export function createChurchLifeCashCount({
   serviceId,
   entries,
+  envelopeIds,
   recorderMemberId,
   recorderPin,
   witnessMemberId,
@@ -1845,7 +1853,7 @@ export function createChurchLifeCashCount({
 } = {}) {
   return request("/church-life/cash-counts", {
     method: "POST",
-    body: { serviceId, entries, recorderMemberId, recorderPin, witnessMemberId, witnessPin, deviceLabel },
+    body: { serviceId, entries, envelopeIds: Array.isArray(envelopeIds) ? envelopeIds : [], recorderMemberId, recorderPin, witnessMemberId, witnessPin, deviceLabel },
   });
 }
 

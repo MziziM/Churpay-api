@@ -2569,5 +2569,18 @@
   "They did not ask. Start gently when you visit.": "They did not ask. Start gently when you visit.",
   "Could not load who is serving.": "Could not load who is serving.",
   "Did not come": "Did not come",
-  "People are put on a service in the portal under Service plans.": "People are put on a service in the portal under Service plans."
+  "People are put on a service in the portal under Service plans.": "People are put on a service in the portal under Service plans.",
+  "Envelopes members recorded · tick each one you find": "Envelopes members recorded · tick each one you find",
+  "Loose cash per fund · everything not in a ticked envelope": "Loose cash per fund · everything not in a ticked envelope",
+  "noted at the door": "noted at the door",
+  "given on the web": "given on the web",
+  "recorded in the app": "recorded in the app",
+  "Envelopes": "Envelopes",
+  "{a} of {b} found · {amount}": "{a} of {b} found · {amount}",
+  "No envelopes recorded for this service": "No envelopes recorded for this service",
+  "Loose cash {amount} · an envelope not ticked stays with the church to check": "Loose cash {amount} · an envelope not ticked stays with the church to check",
+  "Count everything as loose cash per fund.": "Count everything as loose cash per fund.",
+  "Tick the envelopes found, or enter the loose cash for at least one fund.": "Tick the envelopes found, or enter the loose cash for at least one fund.",
+  "1 envelope, under the giver's name": "1 envelope, under the giver's name",
+  "{n} envelopes, under the givers' names": "{n} envelopes, under the givers' names"
 }

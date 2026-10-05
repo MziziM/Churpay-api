@@ -237,6 +237,46 @@ async function syncChurchCashCountReviewStatuses(churchId, actorId, rejectionNot
     [churchId, parseUuidOrNull(actorId), rejectionNote ? String(rejectionNote).slice(0, 500) : null]
   );
 }
+/* A member's envelope the counters found in the bag is a line of that count (church_cash_count_entries kind ENVELOPE).
+   Rejecting the envelope on its own, or rejecting the count, hands the envelope back to the member's waiting records
+   instead of failing the whole count, or the member's record with it (founder 2026-10-05). */
+async function releaseCountEnvelopes(conn, churchId, { paymentIntentIds = null, cashCountId = null } = {}) {
+  await conn.none(
+    `
+    with gone as (
+      delete from church_cash_count_entries e
+      using church_cash_counts cc
+      where e.cash_count_id = cc.id and e.church_id = $1 and e.kind = 'ENVELOPE' and upper(coalesce(cc.status, '')) <> 'CONFIRMED'
+        and ($2::uuid[] is null or e.payment_intent_id = any($2::uuid[]))
+        and ($3::uuid is null or e.cash_count_id = $3::uuid)
+      returning e.payment_intent_id
+    )
+    update payment_intents pi set cash_count_id = null, updated_at = now()
+    from gone where pi.id = gone.payment_intent_id and pi.church_id = $1
+    `,
+    [churchId, paymentIntentIds, cashCountId]
+  );
+}
+/* The envelopes members recorded for one service that no count holds yet: app records (Prepared or Recorded),
+   envelopes noted at the door and cash given on the web page. */
+async function waitingServiceEnvelopes(conn, churchId, serviceDate, ids = null) {
+  return conn.manyOrNone(
+    `
+    select pi.id, pi.fund_id as "fundId", f.name as "fundName", round(pi.amount * 100)::bigint as "amountCents",
+           coalesce(nullif(trim(pi.member_name), ''), nullif(trim(pi.payer_name), ''), 'A member') as "giverName",
+           pi.channel, upper(pi.status) as status, pi.created_at as "createdAt"
+    from payment_intents pi
+    join funds f on f.id = pi.fund_id
+    where pi.church_id = $1 and pi.provider = 'cash' and coalesce(pi.channel, '') <> 'kiosk-cash-count'
+      and pi.cash_count_id is null and coalesce(pi.cash_verified_by_admin, false) = false
+      and upper(coalesce(pi.status, '')) in ('PREPARED', 'RECORDED')
+      and pi.service_date = $2::date
+      and ($3::uuid[] is null or pi.id = any($3::uuid[]))
+    order by "giverName", pi.created_at
+    `,
+    [churchId, serviceDate, ids]
+  );
+}
 const STATEMENT_IMPORT_READY_TYPES = new Set(["GIVING_INCOME", "OTHER_INCOME", "EXPENSE"]);
 const STATEMENT_IMPORT_MAX_FILE_BYTES = 12 * 1024 * 1024;
 const MAX_PAYMENT_INTENT_AMOUNT = 1_000_000;
@@ -30871,6 +30911,8 @@ router.post(
       if (String(count.status || "").toUpperCase() === "CONFIRMED") {
         return res.status(409).json({ error: "This count is already approved. Reject the individual cash records instead." });
       }
+      // members' envelopes in this count go back to waiting under their names; only the loose cash is rejected
+      await releaseCountEnvelopes(db, churchId, { cashCountId });
       const result = await db.one(
         `
         with updated as (
@@ -30996,9 +31038,11 @@ router.post(
 
       let people;
       let entries;
+      // the envelopes the counters found in the bag (members' own records); the entries are the loose cash only
+      const envelopeIds = Array.from(new Set((Array.isArray(req.body?.envelopeIds) ? req.body.envelopeIds : []).map((x) => String(x || "").trim()).filter((x) => UUID_REGEX.test(x)))).slice(0, 500);
       try {
         people = validateCashCountPeople(req.body);
-        entries = normalizeCashCountEntries(req.body?.entries);
+        entries = Array.isArray(req.body?.entries) && req.body.entries.length === 0 && envelopeIds.length ? [] : normalizeCashCountEntries(req.body?.entries);
       } catch (validationErr) {
         return res.status(400).json({ error: validationErr?.message || "Invalid cash count." });
       }
@@ -31121,7 +31165,24 @@ router.post(
           );
           createdEntries.push({ fundId: fund.id, fundName: fund.name, amountCents: entry.amountCents, paymentIntentId: intent.id, transactionId: transaction.id, status: intent.status });
         }
-        return { cashCount, entries: createdEntries };
+        // members' envelopes found in the bag: lines of this count under each giver's own record
+        const createdEnvelopes = [];
+        if (envelopeIds.length) {
+          await t.none(`select id from payment_intents where id = any($1::uuid[]) and church_id = $2 for update`, [envelopeIds, churchId]);
+          const found = await waitingServiceEnvelopes(t, churchId, serviceDate, envelopeIds);
+          if (found.length !== envelopeIds.length) {
+            throw Object.assign(new Error("An envelope is no longer waiting for this service (approved, rejected or already in a count). Refresh and count again."), { status: 409 });
+          }
+          for (const env of found) {
+            await t.none(`update payment_intents set cash_count_id = $1, updated_at = now() where id = $2 and church_id = $3`, [cashCount.id, env.id, churchId]);
+            await t.none(
+              `insert into church_cash_count_entries (cash_count_id, church_id, fund_id, amount_cents, payment_intent_id, kind) values ($1,$2,$3,$4,$5,'ENVELOPE')`,
+              [cashCount.id, churchId, env.fundId, Number(env.amountCents), env.id]
+            );
+            createdEnvelopes.push({ paymentIntentId: env.id, giverName: env.giverName, fundId: env.fundId, fundName: env.fundName, amountCents: Number(env.amountCents) });
+          }
+        }
+        return { cashCount, entries: createdEntries, envelopes: createdEnvelopes };
       });
 
       return res.status(201).json({
@@ -31133,15 +31194,49 @@ router.post(
           recorder: { id: recorder.id, fullName: recorder.fullName },
           witness: { id: witness.id, fullName: witness.fullName },
           deviceLabel,
-          totalAmountCents: entries.reduce((sum, entry) => sum + entry.amountCents, 0),
+          totalAmountCents: entries.reduce((sum, entry) => sum + entry.amountCents, 0) + result.envelopes.reduce((sum, env) => sum + env.amountCents, 0),
+          looseAmountCents: entries.reduce((sum, entry) => sum + entry.amountCents, 0),
           entries: result.entries,
+          envelopes: result.envelopes,
         },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Cash counts are not enabled yet. Run latest migrations and retry." });
       }
+      if (err?.status === 409) return res.status(409).json({ error: err.message });
       console.error("[church-life/cash-counts] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// The count screen's envelopes: what members recorded for this service, by name, for the counters to tick off as they
+// find each one in the bag (founder 2026-10-05). Only envelopes no count holds yet.
+router.get(
+  "/church-life/cash-counts/envelopes",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifeAnyPermission(["checkins.usher.write", "giving.cash.write"]),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const serviceId = String(req.query?.serviceId || "").trim();
+      if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId is required" });
+      const service = await findChurchServiceById(churchId, serviceId);
+      if (!service?.id) return res.status(404).json({ error: "Service not found." });
+      const serviceDate = formatDateIsoLike(service?.serviceDate || service?.service_date) || todayUtcIsoDate();
+      const rows = await waitingServiceEnvelopes(db, churchId, serviceDate);
+      return res.json({
+        ok: true,
+        serviceId,
+        serviceDate,
+        envelopes: rows.map((r) => ({ id: r.id, giverName: r.giverName, fundId: r.fundId, fundName: r.fundName, amountCents: Number(r.amountCents), source: r.channel === "door_kiosk" ? "door" : r.channel === "web" ? "web" : "app", status: r.status })),
+      });
+    } catch (err) {
+      console.error("[church-life/cash-counts/envelopes] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -31184,7 +31279,9 @@ router.get(
           recorder.full_name as "recorderName",
           witness.full_name as "witnessName",
           coalesce(sum(entry.amount_cents), 0)::bigint as "totalAmountCents",
-          count(entry.id)::int as "entryCount"
+          count(entry.id)::int as "entryCount",
+          count(entry.id) filter (where entry.kind = 'ENVELOPE')::int as "envelopeCount",
+          coalesce(sum(entry.amount_cents) filter (where entry.kind = 'ENVELOPE'), 0)::bigint as "envelopeAmountCents"
         from church_cash_counts cc
         join church_services s on s.id=cc.service_id and s.church_id=cc.church_id
         join members recorder on recorder.id=cc.recorder_member_id and recorder.church_id=cc.church_id
@@ -31201,7 +31298,7 @@ router.get(
       );
       return res.json({
         ok: true,
-        cashCounts: rows.map((row) => ({ ...row, totalAmountCents: Number(row.totalAmountCents || 0) })),
+        cashCounts: rows.map((row) => ({ ...row, totalAmountCents: Number(row.totalAmountCents || 0), envelopeAmountCents: Number(row.envelopeAmountCents || 0) })),
         meta: { limit, returned: rows.length, status: requestedStatus },
       });
     } catch (err) {
@@ -58791,6 +58888,12 @@ router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("trans
         pi.cash_count_id as "cashCountId",
         cc.status as "cashCountStatus",
         cc.device_label as "cashCountDeviceLabel",
+        (pi.cash_count_id is not null and coalesce(pi.channel, '') <> 'kiosk-cash-count') as "inCount",
+        (pi.cash_count_id is null and coalesce(pi.channel, '') <> 'kiosk-cash-count' and exists (
+          select 1 from church_cash_counts c2 join church_services s2 on s2.id = c2.service_id and s2.church_id = c2.church_id
+          where c2.church_id = pi.church_id and s2.service_date = pi.service_date and upper(coalesce(c2.status, '')) <> 'REJECTED'
+            and c2.submitted_at > pi.created_at
+        )) as "notInCount",
         cc.recorder_member_id as "recordedByMemberId",
         recorder.full_name as "recordedByMemberName",
         cc.witness_member_id as "witnessedByMemberId",
@@ -58888,6 +58991,7 @@ router.post(
     const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
     if (!note) return res.status(400).json({ error: "note is required when rejecting" });
     const rejectionNote = note.slice(0, 500);
+    await releaseCountEnvelopes(db, churchId);
 
     const result = await db.one(
       `
@@ -59070,6 +59174,8 @@ router.post(
     }
     const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
     if (!note) return res.status(400).json({ error: "note is required when rejecting" });
+    // an envelope in a count that is still waiting leaves the count; the rest of the count stands
+    await releaseCountEnvelopes(db, churchId, { paymentIntentIds: [paymentIntentId] });
 
     const updated = await db.oneOrNone(
       `

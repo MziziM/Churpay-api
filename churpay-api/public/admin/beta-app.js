@@ -5932,27 +5932,29 @@
         {label:'Giver', render:function(row){ return row.donorName || row.memberName || row.payerName || 'Cash giver'; }},
         {label:'Fund', render:function(row){ return row.fundName || row.fundCode || '-'; }},
         {label:'Amount', align:'right', render:function(row){ return formatMoney(firstNumber([row.amount, row.amountGross],0)); }},
-        {label:'Status', render:function(row){ return labelize(row.status || row.reviewStatus || 'Pending'); }},
+        // a member's envelope the counters found is approved with its count; one they did not find is flagged
+        {label:'Status', render:function(row){ return row.inCount && !cashGivingClosed(row) ? 'In the count · approved with it' : row.notInCount && !cashGivingClosed(row) ? 'Not found in the count' : labelize(row.status || row.reviewStatus || 'Pending'); }},
         {label:'Received', render:function(row){ return formatDateTime(row.createdAt || row.receivedAt); }},
         {label:'Actions', render:function(row){
           var cashId = cashGivingRowId(row);
           var closed = cashGivingClosed(row);
           return actionButtons([
-            {label:'Approve', action:'cash-confirm', id:cashId, hidden:!cashId || closed},
+            {label:'Approve', action:'cash-confirm', id:cashId, hidden:!cashId || closed || !!row.inCount},
             {label:'Reject', action:'cash-reject', id:cashId, cls:'danger', hidden:!cashId || closed}
           ]);
         }}
       ], cashRows.slice(0,20), 'No cash giving rows yet.');
       var kioskCounts = firstArrayValue(live.cashCounts, ['cashCounts']);
       var pendingKioskCounts = kioskCounts.filter(function(row){ return String(row.status || 'PENDING').toUpperCase() === 'PENDING'; });
-      appendPageSubhead(card, 'Kiosk counts to approve', 'Counted after the service by a recorder and a witness on the door tablet. Approving accepts every fund line in the count.');
+      appendPageSubhead(card, 'Kiosk counts to approve', 'Counted after the service by a recorder and a witness on the door tablet. Approving accepts the loose cash and every member envelope the counters found, under each giver\u2019s name.');
       appendGeneratedTable(card, [
         {label:'Service', render:function(row){ return [row.serviceName || 'Service', formatDateOnly(row.serviceDate)].filter(Boolean).join(' · '); }},
         {label:'Counted', render:function(row){ return formatDateTime(row.submittedAt); }},
         {label:'Recorder', render:function(row){ return row.recorderName || '-'; }},
         {label:'Witness', render:function(row){ return row.witnessName || '-'; }},
         {label:'Device', render:function(row){ return row.deviceLabel || '-'; }},
-        {label:'Funds', align:'right', render:function(row){ return formatCount(row.entryCount || 0); }},
+        {label:'Envelopes', align:'right', render:function(row){ return Number(row.envelopeCount || 0) ? formatCount(row.envelopeCount) + ' · ' + formatMoney(Number(row.envelopeAmountCents || 0) / 100) : '-'; }},
+        {label:'Loose cash', align:'right', render:function(row){ return formatMoney((Number(row.totalAmountCents || 0) - Number(row.envelopeAmountCents || 0)) / 100); }},
         {label:'Count total', align:'right', render:function(row){ return formatMoney(Number(row.totalAmountCents || 0) / 100); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Approve count', action:'cash-count-confirm', id:row.id, hidden:!row.id},

@@ -2569,5 +2569,18 @@
   "They did not ask. Start gently when you visit.": "Ha ba a kopa. Qala ka bonolo ha o etela.",
   "Could not load who is serving.": "Ha ho a kgoneha ho bontsha ba sebeletsang.",
   "Did not come": "Ha a tla",
-  "People are put on a service in the portal under Service plans.": "Batho ba bewa tshebeletsong ho portal tlasa Service plans."
+  "People are put on a service in the portal under Service plans.": "Batho ba bewa tshebeletsong ho portal tlasa Service plans.",
+  "Envelopes members recorded · tick each one you find": "Dienfelopo tseo ditho di di ngolisitseng · tshwaya e nngwe le e nngwe eo o e fumanang",
+  "Loose cash per fund · everything not in a ticked envelope": "Tjhelete e hlephileng ka letlole · tsohle tse sa kenang enfelopong e tshwailweng",
+  "noted at the door": "e ngotswe monyako",
+  "given on the web": "e fanwe ho web",
+  "recorded in the app": "e ngotswe ho app",
+  "Envelopes": "Dienfelopo",
+  "{a} of {b} found · {amount}": "{a} ho tse {b} di fumanehile · {amount}",
+  "No envelopes recorded for this service": "Ha ho dienfelopo tse ngotsweng tshebeletsong ena",
+  "Loose cash {amount} · an envelope not ticked stays with the church to check": "Tjhelete e hlephileng {amount} · enfelopo e sa tshwaywang e sala le kereke hore e e hlahlobe",
+  "Count everything as loose cash per fund.": "Bala tsohle jwalo ka tjhelete e hlephileng ka letlole.",
+  "Tick the envelopes found, or enter the loose cash for at least one fund.": "Tshwaya dienfelopo tse fumanweng, kapa o kenye tjhelete e hlephileng bonyane ya letlole le le leng.",
+  "1 envelope, under the giver's name": "Enfelopo e 1, lebitsong la mofani",
+  "{n} envelopes, under the givers' names": "Dienfelopo tse {n}, mabitsong a bafani"
 }

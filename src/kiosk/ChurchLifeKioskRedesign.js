@@ -16,6 +16,7 @@ import {
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
   getChurchLifeDoorEnvelopes,
+  listCashCountEnvelopes,
   getVisitingAsk,
   listChurchLifeCashCounters,
   listChurchLifeEvents,
@@ -1491,15 +1492,28 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
   const [receipt, setReceipt] = useState(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [serverEnvelopes, setServerEnvelopes] = useState(null);
+  // Members' own envelopes for this service (founder 2026-10-05): recorded in the app or noted at the door. The
+  // counters tick each one they find in the bag; it is approved under the giver's name with the count, and only the
+  // loose cash is typed per fund, so an envelope is never counted twice.
+  const [envelopeList, setEnvelopeList] = useState(null);
+  const [found, setFound] = useState({});
   useEffect(() => {
     let live = true;
     if (!service?.id) return undefined;
-    getChurchLifeDoorEnvelopes({ serviceId: service.id })
-      .then((res) => { if (live && res?.ok) setServerEnvelopes({ count: Number(res.count || 0), cents: Number(res.totalCents || 0) }); })
-      .catch(() => {});
+    listCashCountEnvelopes({ serviceId: service.id })
+      .then((res) => { if (live && res?.ok) setEnvelopeList(Array.isArray(res.envelopes) ? res.envelopes : []); })
+      .catch(() => {
+        if (live) setEnvelopeList(null);
+        // an older server: fall back to the door tally
+        getChurchLifeDoorEnvelopes({ serviceId: service.id })
+          .then((res) => { if (live && res?.ok) setServerEnvelopes({ count: Number(res.count || 0), cents: Number(res.totalCents || 0) }); })
+          .catch(() => {});
+      });
     return () => { live = false; };
   }, [service?.id]);
   const envelopeTally = serverEnvelopes || envelopes;
+  const foundEnvelopes = (envelopeList || []).filter((env) => found[env.id]);
+  const envelopeCents = foundEnvelopes.reduce((sum, env) => sum + Number(env.amountCents || 0), 0);
   const loadCounters = async () => {
     try {
       setLoadingCounters(true);
@@ -1517,7 +1531,8 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
   };
   useEffect(() => { void loadCounters(); }, []);
   const entries = useMemo(() => (funds || []).map((fund) => ({ fundId: String(fund.id), amountCents: Math.round(Number(String(amounts[fund.id] || "0").replace(",", ".")) * 100) })).filter((e) => e.amountCents > 0), [amounts, funds]);
-  const total = entries.reduce((sum, e) => sum + e.amountCents, 0);
+  const looseCents = entries.reduce((sum, e) => sum + e.amountCents, 0);
+  const total = looseCents + envelopeCents;
   const pick = (counter) => {
     if (recorder?.id === counter.id) return setRecorder(null);
     if (witness?.id === counter.id) return setWitness(null);
@@ -1527,7 +1542,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
   const begin = () => {
     if (counters.length < 2) return setMessage(t("Ask an admin to approve two offering counters first."));
     if (!recorder || !witness || recorder.id === witness.id) return setMessage(t("Choose a recorder and a witness."));
-    if (!entries.length) return setMessage(t("Enter an amount for at least one fund."));
+    if (!entries.length && !foundEnvelopes.length) return setMessage(t("Tick the envelopes found, or enter the loose cash for at least one fund."));
     setMessage("");
     setRecorderPin("");
     setWitnessPin("");
@@ -1537,7 +1552,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
     try {
       setBusy(true);
       setMessage("");
-      const response = await createChurchLifeCashCount({ serviceId: service?.id, entries, recorderMemberId: recorder?.id, recorderPin, witnessMemberId: witness?.id, witnessPin, deviceLabel });
+      const response = await createChurchLifeCashCount({ serviceId: service?.id, entries, envelopeIds: foundEnvelopes.map((env) => env.id), recorderMemberId: recorder?.id, recorderPin, witnessMemberId: witness?.id, witnessPin, deviceLabel });
       setPinStage("");
       setReceipt(response?.cashCount || { totalAmountCents: total, serviceName: serviceName(service), recorder, witness });
     } catch (err) {
@@ -1576,6 +1591,12 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
                   <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(17) }}>{money(entries.find((e) => e.fundId === String(fund.id))?.amountCents || 0)}</Text>
                 </View>
               ))}
+              {foundEnvelopes.length ? (
+                <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: k(10), borderBottomWidth: 1, borderBottomColor: C.line }}>
+                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{t(foundEnvelopes.length === 1 ? tk("1 envelope, under the giver's name") : tk("{n} envelopes, under the givers' names"), { n: foundEnvelopes.length })}</Text>
+                  <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(17) }}>{money(envelopeCents)}</Text>
+                </View>
+              ) : null}
               <View style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: k(6) }}>
                 <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Total · pending approval")}</Text>
                 <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(22) }}>{money(receipt.totalAmountCents ?? total)}</Text>
@@ -1613,7 +1634,26 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
               })}
               {!counters.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{loadingCounters ? t("Loading approved counters…") : t("No approved offering counters yet.")}</Text> : null}
             </View>
-            <Lab>{t("Amount per fund")}</Lab>
+            {envelopeList && envelopeList.length ? (
+              <>
+                <Lab>{t("Envelopes members recorded · tick each one you find")}</Lab>
+                {envelopeList.map((env) => {
+                  const on = !!found[env.id];
+                  return (
+                    <Pressable key={env.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setFound((prev) => ({ ...prev, [env.id]: !prev[env.id] }))} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: on ? 2 : 0, borderColor: C.teal }}>
+                      <Illo id="ob-gift" width={k(44)} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(18) }}>{env.giverName}</Text>
+                        <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{[env.fundName, env.source === "door" ? t("noted at the door") : env.source === "web" ? t("given on the web") : t("recorded in the app")].filter(Boolean).join(" · ")}</Text>
+                      </View>
+                      <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(20) }}>{money(env.amountCents)}</Text>
+                      <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={on ? C.tealDeep : C.faint} />
+                    </Pressable>
+                  );
+                })}
+              </>
+            ) : null}
+            <Lab>{envelopeList && envelopeList.length ? t("Loose cash per fund · everything not in a ticked envelope") : t("Amount per fund")}</Lab>
             {(funds || []).map((fund) => {
               const filled = Number(String(amounts[fund.id] || "0").replace(",", ".")) > 0;
               return (
@@ -1637,12 +1677,21 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
         }
         side={
           <>
-            <Lab>{t("Envelopes noted at the door")}</Lab>
+            <Lab>{envelopeList ? t("Envelopes") : t("Envelopes noted at the door")}</Lab>
             <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.artPale2, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14) }}>
               <Illo id="ob-gift" width={k(44)} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{t(Number(envelopeTally?.count || 0) === 1 ? tk("1 envelope · {amount} expected") : tk("{n} envelopes · {amount} expected"), { n: Number(envelopeTally?.count || 0), amount: money(envelopeTally?.cents || 0).replace(",00", "") })}</Text>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{t("Reconcile against the count in the portal.")}</Text>
+                {envelopeList ? (
+                  <>
+                    <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{envelopeList.length ? t("{a} of {b} found · {amount}", { a: foundEnvelopes.length, b: envelopeList.length, amount: money(envelopeCents) }) : t("No envelopes recorded for this service")}</Text>
+                    <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{envelopeList.length ? t("Loose cash {amount} · an envelope not ticked stays with the church to check", { amount: money(looseCents) }) : t("Count everything as loose cash per fund.")}</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{t(Number(envelopeTally?.count || 0) === 1 ? tk("1 envelope · {amount} expected") : tk("{n} envelopes · {amount} expected"), { n: Number(envelopeTally?.count || 0), amount: money(envelopeTally?.cents || 0).replace(",00", "") })}</Text>
+                    <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{t("Reconcile against the count in the portal.")}</Text>
+                  </>
+                )}
               </View>
             </View>
             <Lab>{t("Audit trail")}</Lab>

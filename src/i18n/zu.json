@@ -2569,5 +2569,18 @@
   "They did not ask. Start gently when you visit.": "Abazange bacele. Qala kahle uma uvakashela.",
   "Could not load who is serving.": "Akukwazanga ukulayisha abasebenzayo.",
   "Did not come": "Akezanga",
-  "People are put on a service in the portal under Service plans.": "Abantu babekwa enkonzweni ku-portal ngaphansi kwe-Service plans."
+  "People are put on a service in the portal under Service plans.": "Abantu babekwa enkonzweni ku-portal ngaphansi kwe-Service plans.",
+  "Envelopes members recorded · tick each one you find": "Amaenvelopu amalungu awabhalile · khetha ngalinye olitholayo",
+  "Loose cash per fund · everything not in a ticked envelope": "Imali ekhululekile ngesikhwama · konke okungekho envelopini ekhethiwe",
+  "noted at the door": "kubhalwe emnyango",
+  "given on the web": "kunikelwe ku-web",
+  "recorded in the app": "kubhalwe ku-app",
+  "Envelopes": "Amaenvelopu",
+  "{a} of {b} found · {amount}": "{a} kwangu-{b} atholakele · {amount}",
+  "No envelopes recorded for this service": "Awekho amaenvelopu abhaliwe kule nkonzo",
+  "Loose cash {amount} · an envelope not ticked stays with the church to check": "Imali ekhululekile {amount} · i-envelopu engakhethiwe isala nesonto ukuze lihlole",
+  "Count everything as loose cash per fund.": "Bala konke njengemali ekhululekile ngesikhwama.",
+  "Tick the envelopes found, or enter the loose cash for at least one fund.": "Khetha amaenvelopu atholakele, noma ufake imali ekhululekile okungenani yesikhwama esisodwa.",
+  "1 envelope, under the giver's name": "I-envelopu e-1, egameni lomnikeli",
+  "{n} envelopes, under the givers' names": "Amaenvelopu angu-{n}, emagameni abanikeli"
 }
