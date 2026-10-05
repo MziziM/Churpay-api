@@ -27,6 +27,7 @@ import { runPaystackRecurringGivingJobs } from "./recurring-giving-jobs.js";
 import { runPayoutPoller } from "./jobs/payout-poller.js";
 import { runPayoutReconciliation, runSuperPayoutDigestJob } from "./jobs/payout-reconciliation.js";
 import { runSalesDailyDigest } from "./sales-digest-jobs.js";
+import { runOpsReport, sastParts } from "./ops-reports.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
 import { authRateLimitSubject, shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
@@ -1805,6 +1806,21 @@ function startSalesDigestLoop() {
   scheduleDailySast(run, hour, 0);
 }
 
+// The owner's ops reports by email (src/ops-reports.js): morning health daily at 07:00, Sunday watch at 07/09/11/13,
+// the Monday report at 08:00. They only read; a slot is claimed in ops_report_log so each sends once.
+function startOpsReportsLoop() {
+  if (!parseBool(process.env.OPS_REPORTS_ENABLED, true)) return;
+  const run = (kind, onlyDay = null) => async () => {
+    if (onlyDay !== null && sastParts().day !== onlyDay) return;
+    const result = await runOpsReport(kind).catch((err) => ({ ok: false, error: err?.message || err }));
+    if (result?.ok === false) console.error(`[jobs] ops report ${kind} failed`, result.error);
+    else if (result?.sent) console.log(`[jobs] ops report ${kind} sent`, result.slot);
+  };
+  scheduleDailySast(run("daily"), 7, 0);
+  for (const hour of [7, 9, 11, 13]) scheduleDailySast(run("sunday", 0), hour, 2);
+  scheduleDailySast(run("weekly", 1), 8, 0);
+}
+
 const demoModeEnabled = parseBool(process.env.DEMO_MODE, false);
 if (demoModeEnabled) {
   // Demo-only open transactions routes intentionally mounted before protected payments router.
@@ -1925,6 +1941,7 @@ async function boot() {
     startPayoutReconciliationLoop();
     startSuperPayoutDigestLoop();
     startSalesDigestLoop();
+    startOpsReportsLoop();
     // once per start: households saved before 2026-09-27 without an address take their head's (idempotent)
     setTimeout(() => {
       import("./households.js")
