@@ -55,6 +55,22 @@ function parseWhen(value) {
 }
 
 // What the Status column says. Derived, never stored, so it cannot drift from the facts on the lead.
+/* The planned step a logged action finishes ("Visit church" is finished by a visit). Booking is never finished by
+   the demo itself: "Call to book a demo" is a call that books one. Same words as the CRM's Done buttons. */
+const STEP_FINISHED_BY = [
+  ["VISIT", null, /visit|\bmeet|go to|pop in/i],
+  ["DEMO", null, /demo|present/i],
+  ["WHATSAPP", "REACHED", /whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],
+  ["CALL", "REACHED", /\b(call|phone|ring|follow ?up)/i],
+];
+export function stepFinishedBy(step, kind, outcome, { booked = false } = {}) {
+  const text = String(step || "");
+  if (!text.trim()) return false;
+  // "Call to book a demo" is finished only by booking it, not by any call or by the demo
+  if (/\bbook/i.test(text)) return booked;
+  return STEP_FINISHED_BY.some(([k, o, re]) => k === kind && (!o || o === outcome) && re.test(text));
+}
+
 export function leadStatus(lead, now = new Date()) {
   const stage = String(lead.stage || "NEW").toUpperCase();
   if (stage === "WON") return { label: "Won", tone: "ok" };
@@ -1114,6 +1130,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const lat = loc && Number.isFinite(Number(loc.lat)) ? Number(loc.lat) : null;
       const lng = loc && Number.isFinite(Number(loc.lng)) ? Number(loc.lng) : null;
       if ((lat !== null) !== (lng !== null) || (lat !== null && (Math.abs(lat) > 90 || Math.abs(lng) > 180))) throw failure(400, "That location is not a place on the map.");
+
+      // the planned step was just done and the rep left it as it was: it is no longer what happens next (founder
+      // 2026-10-05: "church visited yesterday can't say overdue" — the old form kept "Visit church" after the visit)
+      const keptSameStep = !has("nextStep") || text(body.nextStep, 160) === text(lead.nextStep, 160);
+      if (keptSameStep && stepFinishedBy(lead.nextStep, kind, outcome, { booked: body.stage === "DEMO" })) { body.nextStep = ""; body.nextStepAt = null; }
 
       await db.tx(async (t) => {
         const activity = await t.one(

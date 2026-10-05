@@ -5,7 +5,7 @@ import test from "node:test";
 // auth.js loads db.js, which insists on a connection string at import. Nothing here runs a query.
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
 const { normalizeSuperRole, requireSuperAdmin, requireSuperRole, signSuperToken } = await import("../src/auth.js");
-const { leadStatus, commissionKind, statementMonth, forecastChurches, calendarFile } = await import("../src/routes.super-sales.js");
+const { leadStatus, commissionKind, statementMonth, forecastChurches, calendarFile, stepFinishedBy } = await import("../src/routes.super-sales.js");
 
 function run(middleware, token) {
   return new Promise((resolve) => {
@@ -213,4 +213,14 @@ test("a planned step is finished in one tap and stops being the next step; Demo 
   assert.match(js, /var nextValue=noAnswer\?'Call again':booked\?'Demo':planDone\?'':/);
   assert.match(js, /if\(booked\) body\.stage='DEMO';/);
   assert.match(api, /when \$9 and stage in \('NEW','CONTACTED'\) then 'DEMO'/);
+});
+
+test("a logged visit finishes 'Visit church'; a call never finishes 'Call to book a demo' unless it booked one (founder 2026-10-05)", () => {
+  assert.equal(stepFinishedBy("Visit church", "VISIT", null), true);
+  assert.equal(stepFinishedBy("Visit church", "CALL", "REACHED"), false);
+  assert.equal(stepFinishedBy("Call the pastor", "CALL", "REACHED"), true);
+  assert.equal(stepFinishedBy("Call the pastor", "CALL", "NO_ANSWER"), false);
+  assert.equal(stepFinishedBy("Call to Book Demo", "CALL", "REACHED"), false);
+  assert.equal(stepFinishedBy("Call to Book Demo", "CALL", "REACHED", { booked: true }), true);
+  assert.equal(stepFinishedBy("Demo for the elders", "DEMO", null), true);
 });
