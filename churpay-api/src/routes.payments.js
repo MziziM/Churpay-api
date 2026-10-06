@@ -34618,6 +34618,7 @@ router.get(
           p.baptism_status as "baptismStatus",
           p.notes,
           p.updated_at as "updatedAt",
+          (coalesce(p.profile_photo_data_url, '') <> '') as "hasPhoto",
           count(*) over()::int as "__totalCount"
         from members m
         left join church_member_profiles p
@@ -34742,13 +34743,15 @@ router.get(
         ok: true,
         profiles: rows.map((row) => {
           const memberPk = String(row?.memberPk || "").trim();
-          return redactChurchMemberProfile(
+          const profile = redactChurchMemberProfile(
             normalizeChurchMemberProfileRow({
               ...row,
               childrenCount: childrenCountsByMemberPk.get(memberPk) || 0,
             }),
             access
           );
+          // lists show the person's app photo; the photo itself comes from /admin/members/photos for the rows on screen
+          return { ...profile, hasPhoto: row?.hasPhoto === true };
         }),
         meta: {
           search,
@@ -55890,6 +55893,31 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
   }
 });
 
+// Profile photos for the rows on screen. Lists only say hasPhoto (a photo can be up to 1 MB), and the portal asks
+// for the photos of the people it is showing, at most 60 at a time, only from this church.
+router.get("/admin/members/photos", requireStaff, requireAdminPortalTabsAny("members"), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const ids = String(req.query.ids || "").split(",").map((v) => v.trim()).filter((v) => UUID_REGEX.test(v)).slice(0, 60);
+    if (!ids.length) return res.json({ photos: {} });
+    const rows = await db.manyOrNone(
+      `select member_pk::text as id, profile_photo_data_url as photo
+         from church_member_profiles
+        where church_id = $1 and member_pk = any($2::uuid[]) and coalesce(profile_photo_data_url, '') <> ''`,
+      [churchId, ids]
+    );
+    const photos = {};
+    rows.forEach((r) => { if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(r.photo || "")) photos[r.id] = r.photo; });
+    res.set("Cache-Control", "private, max-age=300");
+    res.json({ photos });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.json({ photos: {} });
+    console.error("[admin/members/photos] error", err?.message || err);
+    res.status(500).json({ error: "Could not load photos" });
+  }
+});
+
 router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -55929,6 +55957,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         p.ministry_tags as "ministryTags",
         p.join_date as "joinDate",
         p.updated_at as "profileUpdatedAt",
+        (coalesce(p.profile_photo_data_url, '') <> '') as "hasPhoto",
       `
       : `
         null::text as "householdName",
@@ -55950,6 +55979,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         null::jsonb as "ministryTags",
         null::date as "joinDate",
         null::timestamptz as "profileUpdatedAt",
+        false as "hasPhoto",
       `;
 
     const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];

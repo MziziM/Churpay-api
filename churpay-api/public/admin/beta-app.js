@@ -744,6 +744,37 @@
         profiles:arrayOf(live.profiles).filter(profileIsNewConvert)
       };
     }
+    // A person's picture in lists: their own profile photo from the app when they added one, otherwise one of our
+    // illustrated people, picked from their name so the same person always looks the same.
+    var AVATAR_SKIN=['#6B4630','#8A5A3B','#A9754F','#C68B59'], AVATAR_SHIRT=['#E07A5F','#3D405B','#F2CC8F','#09A895'], AVATAR_BG=['#FBF0E6','#F6DCC8','#CFE5F2','#E3F5F2'];
+    var PHOTO_CACHE={}, PHOTO_WAIT={}, photoTimer=null;
+    function avatarSvg(name){
+      var h=0, key=String(name||'').toLowerCase(); for(var i=0;i<key.length;i++){ h=(h*31+key.charCodeAt(i))>>>0; }
+      var skin=AVATAR_SKIN[h%4], shirt=AVATAR_SHIRT[(h>>>2)%4], bg=AVATAR_BG[(h>>>4)%4], hair=(h>>>6)%4;
+      var hairSvg=hair===0?'<path d="M12 16c0-9 16-10 16-1-3-3-11-4-16 1z" fill="#3D405B"/>':hair===1?'':hair===2?'<path d="M11.5 15c0-8.5 17-9.5 17-.5-4-3-13-3-17 .5z" fill="#E07A5F"/><circle cx="27" cy="9" r="3" fill="#E07A5F"/>':'<path d="M12.5 15.5c-.5-6 4-9 7.5-9s8 3 7.5 9c-2-3.5-5-4.5-7.5-4.5s-5.5 1-7.5 4.5z" fill="#3D405B"/>';
+      var puff=hair===1?'<circle cx="20" cy="12" r="9.5" fill="#3D405B"/>':'';
+      return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="'+bg+'"/>'+puff+'<path d="M6 41c0-9 6-14 14-14s14 5 14 14z" fill="'+shirt+'"/><circle cx="20" cy="17" r="8" fill="'+skin+'"/>'+hairSvg+'</svg>';
+    }
+    function personAvatar(row, name){
+      var av=make('span','av ill'); av.innerHTML=avatarSvg(name);
+      var id=String((row&&(row.memberPk||row.member_pk||row.id))||'');
+      if(row && row.hasPhoto && /^[0-9a-f-]{36}$/i.test(id)){
+        av.setAttribute('data-photo-id', id);
+        if(PHOTO_CACHE[id]) showPhoto(av, PHOTO_CACHE[id]);
+        else if(PHOTO_CACHE[id]!==false){ PHOTO_WAIT[id]=1; if(!photoTimer) photoTimer=setTimeout(loadPhotos, 60); }
+      }
+      return av;
+    }
+    function showPhoto(av, url){ var img=document.createElement('img'); img.alt=''; img.src=url; av.className='av ph'; av.innerHTML=''; av.appendChild(img); }
+    function loadPhotos(){
+      photoTimer=null; var ids=Object.keys(PHOTO_WAIT).slice(0,60); ids.forEach(function(id){ delete PHOTO_WAIT[id]; }); if(!ids.length) return;
+      apiRequest('/api/admin/members/photos?ids='+encodeURIComponent(ids.join(','))).then(function(res){
+        var photos=(res&&res.photos)||{};
+        ids.forEach(function(id){ PHOTO_CACHE[id]=photos[id]||false; if(!photos[id]) return;
+          document.querySelectorAll('.av[data-photo-id="'+id+'"]').forEach(function(av){ showPhoto(av, photos[id]); }); });
+        if(Object.keys(PHOTO_WAIT).length) photoTimer=setTimeout(loadPhotos, 60);
+      }).catch(function(){ ids.forEach(function(id){ PHOTO_CACHE[id]=false; }); });
+    }
     function personName(row){
       return String(row && (row.personName || row.fullName || row.name || row.visitorName || row.memberName || row.memberEmail || row.memberPhone || row.email || row.phone) || 'Unnamed person').trim() || 'Unnamed person';
     }
@@ -6179,7 +6210,7 @@
     }
     function renderPeopleTable(card, rows, emptyMessage, options){
       appendGeneratedTable(card, [
-        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
+        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); cell.appendChild(personAvatar(row, nm)); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : (row.staffTitle || labelize(row.role || row.profileType || 'Member')); }},
         {label:'Ministries', render:renderMinistryCell},
         {label:'Phone', render:function(row){ return row.phone || row.mobile || '-'; }},
@@ -6195,7 +6226,7 @@
     function renderStaffRoleTable(host, rows){
       var me = String(live.profile && live.profile.id || '');
       appendGeneratedTable(host, [
-        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); cell.appendChild(make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·')); cell.appendChild(make('span','name', nm)); return cell; }},
+        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); cell.appendChild(personAvatar(row, nm)); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : 'Member'; }},
         {label:'Role', render:function(row){
           var wrap = make('div','role-cell');
@@ -6837,7 +6868,7 @@
         {label:'Giving', align:'right', render:function(row){ return formatMoney(firstNumber([row.givingAmount, row.giving],0)); }}
       ], trend, 'No insights trend yet.');
       appendGeneratedTable(card, [
-        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
+        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); cell.appendChild(personAvatar(row, nm)); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Last seen', render:function(row){ return formatDateOnly(row.lastServiceDate || row.lastSeenAt || row.lastSeen || row.lastAttendanceDate || row.updatedAt || row.createdAt); }},
         {label:'Drop', align:'right', render:function(row){ return formatPercent(row.attendanceDropPct || row.attendanceDrop); }},
         {label:'Risk', render:function(row){ return labelize(row.riskLevel || row.risk || 'Review'); }}
