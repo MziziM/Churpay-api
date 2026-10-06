@@ -79,11 +79,24 @@ async function sendByLog({ to, subject, text }) {
   return { ok: true, provider: "log", detail: "logged" };
 }
 
+// Addresses on domains reserved for tests (RFC 2606/6761: example.com, .test, .invalid, …) can never receive mail,
+// and Resend rejects them with a 422 that shows up as an error alert. Test records and smoke rows use them, so they
+// are logged instead of sent.
+export function isReservedTestAddress(email) {
+  const domain = normalize(email).toLowerCase().split("@").pop() || "";
+  return /(^|\.)example\.(com|net|org)$/.test(domain) || /\.(test|example|invalid|localhost)$/.test(domain) || domain === "localhost";
+}
+
 export async function sendEmail({ to, subject, html, text, idempotencyKey }) {
   const recipient = normalize(to).toLowerCase();
   if (!recipient) throw new Error("Email recipient is required");
   const emailSubject = normalize(subject);
   if (!emailSubject) throw new Error("Email subject is required");
+
+  if (isReservedTestAddress(recipient)) {
+    console.log("[email] test address, not sent:", { to: recipient, subject: emailSubject });
+    return { ok: true, provider: "log", detail: "test address, not sent" };
+  }
 
   const mode = resolveMailMode();
   const mustDeliver = parseBool(process.env.EMAIL_DELIVERY_REQUIRED, false);
