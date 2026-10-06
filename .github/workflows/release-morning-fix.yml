@@ -1,0 +1,79 @@
+# The button a person presses to release the Claude morning check's fix (founder 2026-10-06: "Claude fixes, a person
+# releases"). At 06:00 SAST Claude reads the night's errors (ALERTS.md on the ops-alerts branch), fixes small bugs on
+# claude/morning-YYYYMMDD and opens a pull request that explains the fix in plain words. Read it, then:
+#   Actions > "Release morning fix" > Run workflow (leave the box empty for today's fix).
+# The fix still has to pass these checks, or it waits for Mzwakhe:
+#   - built straight on top of the live branch (nothing else changed in between)
+#   - only churpay-api/src, churpay-api/public or churpay-api/tests
+#   - nothing about payments, payouts, refunds, Paystack, sign-in, security, webhooks or the database
+#   - at most 200 changed lines, and every test passes
+name: Release morning fix
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Fix branch (leave empty for today's claude/morning-YYYYMMDD)
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  LIVE: codex/release-2026-09-01-anchor-giving-beta
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      reason: ${{ steps.find.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.LIVE }}
+          fetch-depth: 0
+
+      - name: Find the fix
+        id: find
+        env:
+          INPUT_BRANCH: ${{ inputs.branch }}
+        run: |
+          b="${INPUT_BRANCH:-claude/morning-$(TZ=Africa/Johannesburg date +%Y%m%d)}"
+          case "$b" in claude/*) ;; *) echo "::error::Only Claude's fix branches (claude/...) can be released here."; exit 1;; esac
+          git fetch -q origin "refs/heads/$b:refs/remotes/origin/$b" || { echo "::error::There is no fix branch $b today."; exit 1; }
+          echo "B=$b" >> "$GITHUB_ENV"
+          echo "reason=Morning fix ($b): $(git log -1 --format=%s "origin/$b" | cut -c1-140)" >> "$GITHUB_OUTPUT"
+          { echo "### $b"; echo; git log --format='- %s' HEAD.."origin/$b"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Small and safe
+        run: |
+          fail(){ echo "::error::$1"; echo "Waiting for Mzwakhe: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          git merge-base --is-ancestor HEAD "origin/$B" || fail "$B is not built on the latest live branch"
+          files="$(git diff --name-only HEAD "origin/$B")"
+          [ -n "$files" ] || fail "$B has nothing new to release"
+          echo "$files"
+          if echo "$files" | grep -vE '^churpay-api/(src|public|tests)/'; then fail "it changes files outside the API, the portals and the tests"; fi
+          if echo "$files" | grep -iE 'migration|payment|payout|refund|paystack|auth|security|webhook|secret'; then fail "it changes money, sign-in or database files"; fi
+          lines="$(git diff --numstat HEAD "origin/$B" | awk '{a+=$1+$2} END{print a+0}')"
+          [ "$lines" -le 200 ] || fail "it changes $lines lines (more than 200)"
+          echo "$(echo "$files" | wc -l | tr -d ' ') files, $lines lines" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Tests
+        run: |
+          git checkout -q "origin/$B"
+          npm ci --ignore-scripts
+          cd churpay-api && npm ci && npm run migrate:lint && npm test
+
+      - name: Move the live branch to the fix
+        run: git push origin "origin/$B:refs/heads/${LIVE}"
+
+  release:
+    needs: check
+    uses: ./.github/workflows/release-production.yml
+    with:
+      reason: ${{ needs.check.outputs.reason }}
+    secrets: inherit

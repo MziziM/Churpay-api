@@ -14,6 +14,12 @@ on:
       reason:
         description: What is going out (one line)
         required: true
+  # "Release morning fix" (release-morning-fix.yml) calls this after a person pressed it and its checks passed
+  workflow_call:
+    inputs:
+      reason:
+        type: string
+        required: true
 
 permissions:
   contents: write
