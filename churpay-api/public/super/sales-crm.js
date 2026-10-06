@@ -1106,8 +1106,10 @@
         var noAnswer=outcome==='NO_ANSWER', booked=outcome==='BOOKED';
         // the planned step is what was just done: it stops being the next step, so the form asks what comes next
         var planDone=!noAnswer&&doneActionFor(lead.nextStep)&&doneActionFor(lead.nextStep)[2]===label;
-        var nextValue=noAnswer?'Call again':booked?'Demo':planDone?'':(lead.nextStep||'');
-        var nextAt=noAnswer||planDone?'':toLocalInput(lead.nextStepAt);
+        // a step that was due today or earlier is not carried forward: the rep says what really happens next
+        var endToday=new Date(); endToday.setHours(23,59,59,999); var stale=!lead.nextStepAt||new Date(lead.nextStepAt)<=endToday;
+        var nextValue=noAnswer?'Call again':booked?'Demo':(planDone||stale)?'':(lead.nextStep||'');
+        var nextAt=noAnswer||planDone||stale?'':toLocalInput(lead.nextStepAt);
         formPanel({title:label,detail:lead.churchName,mode:'Log',submitText:'Log it',fields:[
           {key:'note',label:kind==='NOTE'?'Note':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE',value:presetNote||'',placeholder:noAnswer?'Optional':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
           {type:'section',label:booked?'The demo':'Next step'},

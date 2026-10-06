@@ -71,6 +71,21 @@ export function stepFinishedBy(step, kind, outcome, { booked = false } = {}) {
   return STEP_FINISHED_BY.some(([k, o, re]) => k === kind && (!o || o === outcome) && re.test(text));
 }
 
+// Reaching the church (an answered call, a WhatsApp or email sent, a visit or a demo) on a step that was due today or
+// earlier finishes that step, whatever it was called (founder 2026-10-06: "when the churches have contacted it still
+// say follow up or overdue or tomorrow"). A step planned for a later day stays.
+export function contactFinishesStep(lead, kind, outcome, now = new Date()) {
+  if (!lead || !lead.nextStepAt) return false;
+  const reached = outcome === "REACHED" || ["VISIT", "DEMO", "EMAIL"].includes(kind) || (kind === "WHATSAPP" && outcome !== "NO_ANSWER");
+  if (!reached) return false;
+  // end of today in South Africa (UTC+2 all year)
+  const sast = new Date(now.getTime() + 2 * 3600 * 1000);
+  const endOfToday = Date.UTC(sast.getUTCFullYear(), sast.getUTCMonth(), sast.getUTCDate(), 23, 59, 59, 999) - 2 * 3600 * 1000;
+  return new Date(lead.nextStepAt).getTime() <= endOfToday;
+}
+
+const RECENT_CONTACT_MS = 7 * 24 * 3600 * 1000;
+
 export function leadStatus(lead, now = new Date()) {
   const stage = String(lead.stage || "NEW").toUpperCase();
   if (stage === "WON") return { label: "Won", tone: "ok" };
@@ -82,6 +97,9 @@ export function leadStatus(lead, now = new Date()) {
   if (overdue) return { label: "Overdue", tone: "late" };
   if (stage === "TRIAL") return { label: "Nudge", tone: "wait" };
   if (stage === "ONBOARDING") return { label: "Onboarding", tone: "wait" };
+  // reached recently and nothing planned yet: say so, not "Follow up" (the follow-up just happened)
+  const last = lead.lastActivityAt ? new Date(lead.lastActivityAt).getTime() : 0;
+  if (!due && stage !== "NEW" && last && now.getTime() - last < RECENT_CONTACT_MS) return { label: "Contacted", tone: "ok" };
   if (stage === "NEW") return { label: "New", tone: "new" };
   return { label: "Follow up", tone: "wait" };
 }
@@ -1134,7 +1152,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       // the planned step was just done and the rep left it as it was: it is no longer what happens next (founder
       // 2026-10-05: "church visited yesterday can't say overdue" — the old form kept "Visit church" after the visit)
       const keptSameStep = !has("nextStep") || text(body.nextStep, 160) === text(lead.nextStep, 160);
-      if (keptSameStep && stepFinishedBy(lead.nextStep, kind, outcome, { booked: body.stage === "DEMO" })) { body.nextStep = ""; body.nextStepAt = null; }
+      if (keptSameStep && (stepFinishedBy(lead.nextStep, kind, outcome, { booked: body.stage === "DEMO" }) || contactFinishesStep(lead, kind, outcome))) { body.nextStep = ""; body.nextStepAt = null; }
 
       await db.tx(async (t) => {
         const activity = await t.one(

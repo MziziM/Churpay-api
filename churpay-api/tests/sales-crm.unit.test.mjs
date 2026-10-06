@@ -5,7 +5,7 @@ import test from "node:test";
 // auth.js loads db.js, which insists on a connection string at import. Nothing here runs a query.
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
 const { normalizeSuperRole, requireSuperAdmin, requireSuperRole, signSuperToken } = await import("../src/auth.js");
-const { leadStatus, commissionKind, statementMonth, forecastChurches, calendarFile, stepFinishedBy } = await import("../src/routes.super-sales.js");
+const { leadStatus, commissionKind, statementMonth, forecastChurches, calendarFile, stepFinishedBy, contactFinishesStep } = await import("../src/routes.super-sales.js");
 
 function run(middleware, token) {
   return new Promise((resolve) => {
@@ -100,6 +100,19 @@ test("lead status is derived from the facts on the lead", () => {
   assert.deepEqual(leadStatus({ stage: "NEW" }, now), { label: "New", tone: "new" });
   assert.deepEqual(leadStatus({ stage: "WON", nextStepAt: past }, now), { label: "Won", tone: "ok" });
   assert.deepEqual(leadStatus({ stage: "LOST" }, now), { label: "Lost", tone: "off" });
+});
+
+test("reaching the church finishes a step that was due, and a just-contacted lead says Contacted", () => {
+  const now = new Date("2026-10-06T10:00:00Z"); // 12:00 in Johannesburg
+  const lead = (at) => ({ stage: "CONTACTED", nextStep: "Plan not paid · call them", nextStepAt: at });
+  assert.equal(contactFinishesStep(lead("2026-10-05T09:00:00Z"), "CALL", "REACHED", now), true, "overdue step, call answered");
+  assert.equal(contactFinishesStep(lead("2026-10-06T19:00:00Z"), "WHATSAPP", "SENT", now), true, "due later today, WhatsApp sent");
+  assert.equal(contactFinishesStep(lead("2026-10-07T07:00:00Z"), "CALL", "REACHED", now), false, "planned for tomorrow stays");
+  assert.equal(contactFinishesStep(lead("2026-10-05T09:00:00Z"), "CALL", "NO_ANSWER", now), false, "no answer finishes nothing");
+  assert.equal(contactFinishesStep(lead("2026-10-05T09:00:00Z"), "NOTE", undefined, now), false, "a note is not contact");
+  assert.equal(contactFinishesStep(lead("2026-10-05T09:00:00Z"), "VISIT", undefined, now), true, "a visit");
+  assert.deepEqual(leadStatus({ stage: "CONTACTED", lastActivityAt: "2026-10-05T10:00:00Z" }, now), { label: "Contacted", tone: "ok" });
+  assert.deepEqual(leadStatus({ stage: "CONTACTED", lastActivityAt: "2026-09-20T10:00:00Z" }, now), { label: "Follow up", tone: "wait" });
 });
 
 test("commission follows the workbook: annual beats tier, Starter earns nothing", () => {
@@ -210,7 +223,7 @@ test("a planned step is finished in one tap and stops being the next step; Demo 
   const api = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
   assert.match(js, /\['VISIT','','Church visited','map-pin'/);
   assert.match(js, /\['CALL','BOOKED','Demo booked','calendar-plus'/);
-  assert.match(js, /var nextValue=noAnswer\?'Call again':booked\?'Demo':planDone\?'':/);
+  assert.match(js, /var nextValue=noAnswer\?'Call again':booked\?'Demo':\(planDone\|\|stale\)\?'':/);
   assert.match(js, /if\(booked\) body\.stage='DEMO';/);
   assert.match(api, /when \$9 and stage in \('NEW','CONTACTED'\) then 'DEMO'/);
 });
