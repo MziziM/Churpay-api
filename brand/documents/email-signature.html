@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Churpay email signature</title>
+<title>Churpay Email Signature</title>
 <style>
   :root { --page:#F1F2F3; --card:#FFFFFF; --line:#E7ECEA; --ink:#141B22; --muted:#525C66; --faint:#636D78; --teal:#087F73; --action:#1F2733; }
   * { box-sizing:border-box; }
@@ -23,6 +23,7 @@
   button.primary { background:var(--action); color:#fff; border-color:var(--action); }
   ol { margin:0; padding-left:20px; color:var(--muted); } ol li { margin:4px 0; }
   .ok { color:var(--teal); font-size:13px; align-self:center; }
+  .note { margin:12px 0 0; font-size:13px; color:var(--muted); }
   @media (max-width:560px) { .fields { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -30,7 +31,7 @@
 <main>
   <div>
     <h1>Email signature</h1>
-    <p class="lead">For every Churpay rep. Fill in the details, copy, and paste into Gmail.</p>
+    <p class="lead">For everyone at Churpay. Fill in your details, copy, and paste into Outlook or Gmail.</p>
   </div>
 
   <section class="card">
@@ -49,8 +50,20 @@
     <div class="preview" id="preview"></div>
     <div class="actions">
       <button class="primary" id="copy" type="button">Copy signature</button>
-      <span class="ok" id="done" hidden>Copied. Paste it into Gmail.</span>
+      <span class="ok" id="done" hidden>Copied. Paste it into Outlook or Gmail.</span>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>Put it in Outlook on a Mac</h2>
+    <ol>
+      <li>In Outlook, click <b>Outlook</b> in the menu bar, then <b>Settings</b>, then <b>Signatures</b>.</li>
+      <li>Click <b>+</b> to add a signature and name it "Churpay".</li>
+      <li>Click in the signature box and paste (Cmd + V). The logo and links come with it.</li>
+      <li>Under <b>Choose default signature</b>, pick your churpay.com account, then choose "Churpay" for <b>New messages</b> and for <b>Replies/forwards</b>.</li>
+      <li>Close the window. Outlook saves it on its own.</li>
+    </ol>
+    <p class="note">New Outlook: the same steps are under <b>Outlook › Settings › Accounts › Signatures</b>. On Outlook for Windows: <b>File › Options › Mail › Signatures</b>.</p>
   </section>
 
   <section class="card">
