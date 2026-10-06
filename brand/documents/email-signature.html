@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/favicon.png" />
 <title>Churpay Email Signature</title>
 <style>
   :root { --page:#F1F2F3; --card:#FFFFFF; --line:#E7ECEA; --ink:#141B22; --muted:#525C66; --faint:#636D78; --teal:#087F73; --action:#1F2733; }
@@ -37,10 +39,10 @@
   <section class="card">
     <h2>Details</h2>
     <div class="fields">
-      <label>Full name <input id="name" value="Sinemncili Mayinjana" /></label>
-      <label>Role <input id="role" value="Sales Representative" /></label>
+      <label>Full name <input id="name" placeholder="Thandi Mokoena" /></label>
+      <label>Role <input id="role" value="Church Growth Partner" /></label>
       <label>Mobile <input id="phone" placeholder="071 234 5678" /></label>
-      <label>Work email <input id="email" value="sinemncili@churpay.com" /></label>
+      <label>Work email <input id="email" placeholder="thandi@churpay.com" /></label>
       <label class="wide">Signup code (from the CRM's Account tab) <input id="code" placeholder="the part after ?rep=" /></label>
     </div>
   </section>
@@ -82,7 +84,7 @@
   var $ = function (id) { return document.getElementById(id); };
   function esc(v) { return String(v || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function build() {
-    var name = $('name').value.trim(), role = $('role').value.trim(), phone = $('phone').value.trim(), email = $('email').value.trim(), code = $('code').value.trim();
+    var name = $('name').value.trim() || 'Your name', role = $('role').value.trim(), phone = $('phone').value.trim(), email = $('email').value.trim() || 'you@churpay.com', code = $('code').value.trim();
     var link = code ? 'https://churpay.com/onboarding?rep=' + encodeURIComponent(code) : 'https://churpay.com/onboarding';
     var tel = phone.replace(/[^\d+]/g, '');
     var line = 'font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;color:#525C66;';
