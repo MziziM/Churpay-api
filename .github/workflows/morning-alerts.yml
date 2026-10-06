@@ -1,0 +1,48 @@
+# 05:40 SAST: collect the open errors from production for the Claude morning check (06:00 SAST).
+# The digest (churpay-api/scripts/ops-alerts-digest.mjs, run on the main server, read-only, emails and numbers
+# blanked) is saved as ALERTS.md on the branch "ops-alerts", replaced each morning with no history kept.
+name: Morning alerts
+
+on:
+  schedule:
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Server access
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_CONFIG: ${{ secrets.DEPLOY_SSH_CONFIG }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/churpay_deploy
+          printf '%s\n' "$DEPLOY_SSH_CONFIG" > ~/.ssh/config
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/churpay_deploy ~/.ssh/config ~/.ssh/known_hosts
+
+      - name: Collect the open errors
+        run: |
+          ssh -o BatchMode=yes churpay-jnb \
+            'cd /var/www/churpay/repo/churpay-api && set -a && . /etc/churpay/churpay-api.env 2>/dev/null; set +a; node scripts/ops-alerts-digest.mjs 2>/dev/null' \
+            | sed -n '/^# Churpay alerts/,$p' > ALERTS.md
+          health="$(curl -sS --max-time 20 https://api.churpay.com/health || echo unreachable)"
+          printf '\n## Health now\n\n`%s`\n' "$health" >> ALERTS.md
+          test -s ALERTS.md && head -3 ALERTS.md
+
+      - name: Save to the ops-alerts branch
+        run: |
+          mkdir pub && mv ALERTS.md pub/ && cd pub
+          git init -q -b ops-alerts
+          git config user.name "Churpay morning alerts"
+          git config user.email "super@churpay.com"
+          git add ALERTS.md
+          git commit -q -m "Alerts $(TZ=Africa/Johannesburg date '+%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ops-alerts
