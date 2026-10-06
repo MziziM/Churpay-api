@@ -27,6 +27,7 @@ import { runPaystackRecurringGivingJobs } from "./recurring-giving-jobs.js";
 import { runPayoutPoller } from "./jobs/payout-poller.js";
 import { runPayoutReconciliation, runSuperPayoutDigestJob } from "./jobs/payout-reconciliation.js";
 import { runSalesDailyDigest } from "./sales-digest-jobs.js";
+import { runTeamDayEmail } from "./sales-team-activity.js";
 import { runOpsReport, sastParts } from "./ops-reports.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
@@ -1804,6 +1805,16 @@ function startSalesDigestLoop() {
     }
   };
   scheduleDailySast(run, hour, 0);
+  // the owner's evening email: what each rep did today (founder 2026-10-06), at 18:00
+  const teamHour = Math.min(Math.max(Number(process.env.SALES_TEAM_EMAIL_HOUR_LOCAL) || 18, 0), 23);
+  scheduleDailySast(async () => {
+    try {
+      const result = await runTeamDayEmail();
+      if (result?.sent) console.log("[jobs] team day email ran", result);
+    } catch (err) {
+      console.error("[jobs] team day email failed", err?.message || err);
+    }
+  }, teamHour, 0);
 }
 
 // The owner's ops reports by email (src/ops-reports.js): morning health daily at 07:00, Sunday watch at 07/09/11/13,

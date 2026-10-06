@@ -2,6 +2,7 @@
 //
 // Two roles reach these routes. OWNER sees every lead and manages the reps. SALES (a sales rep) sees and edits
 // only the leads they own, and can reach nothing else under /api/super (see requireSuperAdmin in auth.js).
+import { loadTeamActivity, todayInJohannesburg } from "./sales-team-activity.js";
 import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -1264,55 +1265,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const me = await loadActor(req);
       const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
-      const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+      const today = todayInJohannesburg();
       const from = day(req.query.from) || today;
       const to = day(req.query.to) || from;
       const repFilter = isRep(req) ? me.email : email(req.query.rep) || "";
-      const window = `a.created_at >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and a.created_at < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
-      const leadWindow = (col) => `${col} >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and ${col} < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
-      const params = [from, to];
-      const repWhere = repFilter ? (params.push(repFilter), `lower(a.actor_email) = $${params.length}`) : "lower(a.actor_email) <> 'system'";
-      const [items, counts, added, won, reps] = await Promise.all([
-        db.any(
-          `select a.id, a.kind, a.outcome, a.note, a.place, a.created_at as "at", a.edited_at as "editedAt",
-                  l.id as "leadId", l.church_name as "churchName", l.area,
-                  lower(a.actor_email) as "repEmail", coalesce(r.full_name, a.actor_email) as "repName",
-                  (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind = 'PHOTO') as photos,
-                  (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind <> 'PHOTO') as voice
-             from sales_activities a join sales_leads l on l.id = a.lead_id
-             left join sales_reps r on lower(r.email) = lower(a.actor_email)
-            where ${window} and ${repWhere} and a.kind <> 'STAGE'
-            order by a.created_at desc limit 400`, params),
-        db.any(
-          `select lower(a.actor_email) as email,
-                  count(*) filter (where a.kind = 'CALL')::int as calls,
-                  count(*) filter (where a.kind = 'CALL' and a.outcome = 'REACHED')::int as reached,
-                  count(*) filter (where a.kind = 'CALL' and a.outcome = 'NO_ANSWER')::int as "noAnswer",
-                  count(*) filter (where a.kind = 'WHATSAPP')::int as whatsapp,
-                  count(*) filter (where a.kind = 'EMAIL')::int as emails,
-                  count(*) filter (where a.kind = 'VISIT')::int as visits,
-                  count(*) filter (where a.kind = 'DEMO')::int as demos,
-                  count(*) filter (where a.kind = 'NOTE')::int as notes,
-                  count(distinct a.lead_id)::int as churches
-             from sales_activities a where ${window} and ${repWhere} and a.kind <> 'STAGE' group by 1`, params),
-        db.any(`select lower(l.created_by) as email, count(*)::int as n from sales_leads l where ${leadWindow("l.created_at")} group by 1`, [from, to]),
-        db.any(`select lower(l.owner_email) as email, count(*)::int as n from sales_leads l where l.stage = 'WON' and ${leadWindow("l.won_at")} group by 1`, [from, to]),
-        db.any(`select lower(r.email) as email, r.full_name as "fullName",
-                       (select max(a.created_at) from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind <> 'STAGE') as "lastActivityAt"
-                  from sales_reps r where r.active is not false order by r.full_name`),
-      ]);
-      const by = (rows) => Object.fromEntries(rows.map((r) => [r.email, r]));
-      const c = by(counts), ad = by(added), w = by(won);
-      const people = reps.filter((r) => !repFilter || r.email === repFilter.toLowerCase());
-      counts.forEach((r) => { if (!people.some((p) => p.email === r.email)) people.push({ email: r.email, fullName: r.email, lastActivityAt: null }); });
-      const summary = people.map((p) => ({
-        ...p,
-        calls: c[p.email]?.calls || 0, reached: c[p.email]?.reached || 0, noAnswer: c[p.email]?.noAnswer || 0,
-        whatsapp: c[p.email]?.whatsapp || 0, emails: c[p.email]?.emails || 0, visits: c[p.email]?.visits || 0,
-        demos: c[p.email]?.demos || 0, notes: c[p.email]?.notes || 0, churches: c[p.email]?.churches || 0,
-        leadsAdded: ad[p.email]?.n || 0, won: w[p.email]?.n || 0,
-      }));
-      res.json({ from, to, rep: repFilter || null, summary, items, truncated: items.length >= 400 });
+      res.json(await loadTeamActivity({ from, to, rep: repFilter }));
     })
   );
 

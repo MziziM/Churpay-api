@@ -1,0 +1,144 @@
+// What each rep logged in a period (Johannesburg days): one line per active rep, every logged contact newest first.
+// Used by the owner's Team activity screen (/sales/activity) and the 18:00 team email.
+import { db } from "./db.js";
+import { sendEmail as defaultSendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail as defaultBranded } from "./email-branding.js";
+
+const SALES_TIMEZONE = "Africa/Johannesburg";
+
+export function todayInJohannesburg(now = new Date()) {
+  return new Date(now.getTime() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export async function loadTeamActivity({ from, to, rep = "" } = {}) {
+  const repFilter = String(rep || "").toLowerCase();
+  const window = `a.created_at >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and a.created_at < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
+  const leadWindow = (col) => `${col} >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and ${col} < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
+  const params = [from, to];
+  const repWhere = repFilter ? (params.push(repFilter), `lower(a.actor_email) = $${params.length}`) : "lower(a.actor_email) <> 'system'";
+  const [items, counts, added, won, reps] = await Promise.all([
+    db.any(
+      `select a.id, a.kind, a.outcome, a.note, a.place, a.created_at as "at", a.edited_at as "editedAt",
+              l.id as "leadId", l.church_name as "churchName", l.area,
+              lower(a.actor_email) as "repEmail", coalesce(r.full_name, a.actor_email) as "repName",
+              (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind = 'PHOTO') as photos,
+              (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind <> 'PHOTO') as voice
+         from sales_activities a join sales_leads l on l.id = a.lead_id
+         left join sales_reps r on lower(r.email) = lower(a.actor_email)
+        where ${window} and ${repWhere} and a.kind <> 'STAGE'
+        order by a.created_at desc limit 400`, params),
+    db.any(
+      `select lower(a.actor_email) as email,
+              count(*) filter (where a.kind = 'CALL')::int as calls,
+              count(*) filter (where a.kind = 'CALL' and a.outcome = 'REACHED')::int as reached,
+              count(*) filter (where a.kind = 'CALL' and a.outcome = 'NO_ANSWER')::int as "noAnswer",
+              count(*) filter (where a.kind = 'WHATSAPP')::int as whatsapp,
+              count(*) filter (where a.kind = 'EMAIL')::int as emails,
+              count(*) filter (where a.kind = 'VISIT')::int as visits,
+              count(*) filter (where a.kind = 'DEMO')::int as demos,
+              count(*) filter (where a.kind = 'NOTE')::int as notes,
+              count(distinct a.lead_id)::int as churches
+         from sales_activities a where ${window} and ${repWhere} and a.kind <> 'STAGE' group by 1`, params),
+    db.any(`select lower(l.created_by) as email, count(*)::int as n from sales_leads l where ${leadWindow("l.created_at")} group by 1`, [from, to]),
+    db.any(`select lower(l.owner_email) as email, count(*)::int as n from sales_leads l where l.stage = 'WON' and ${leadWindow("l.won_at")} group by 1`, [from, to]),
+    db.any(`select lower(r.email) as email, r.full_name as "fullName",
+                   (select max(a.created_at) from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind <> 'STAGE') as "lastActivityAt"
+              from sales_reps r where r.active is not false order by r.full_name`),
+  ]);
+  const by = (rows) => Object.fromEntries(rows.map((r) => [r.email, r]));
+  const c = by(counts), ad = by(added), w = by(won);
+  const people = reps.filter((r) => !repFilter || r.email === repFilter.toLowerCase());
+  counts.forEach((r) => { if (!people.some((p) => p.email === r.email)) people.push({ email: r.email, fullName: r.email, lastActivityAt: null }); });
+  const summary = people.map((p) => ({
+    ...p,
+    calls: c[p.email]?.calls || 0, reached: c[p.email]?.reached || 0, noAnswer: c[p.email]?.noAnswer || 0,
+    whatsapp: c[p.email]?.whatsapp || 0, emails: c[p.email]?.emails || 0, visits: c[p.email]?.visits || 0,
+    demos: c[p.email]?.demos || 0, notes: c[p.email]?.notes || 0, churches: c[p.email]?.churches || 0,
+    leadsAdded: ad[p.email]?.n || 0, won: w[p.email]?.n || 0,
+  }));
+  return { from, to, rep: repFilter || null, summary, items, truncated: items.length >= 400 };
+}
+
+// ---- the owner's 18:00 email: each rep's day, so nobody has to open every church ----------------------------
+const KIND_LABEL = { CALL: "Call", WHATSAPP: "WhatsApp", VISIT: "Visit", DEMO: "Demo", EMAIL: "Email", NOTE: "Note" };
+const OUTCOME_LABEL = { REACHED: "answered", NO_ANSWER: "no answer" };
+const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+export function repDayLine(r) {
+  const bits = [
+    r.calls ? `${plural(r.calls, "call", "calls")} (${r.reached} answered)` : "",
+    r.whatsapp ? `${r.whatsapp} WhatsApp` : "",
+    r.visits ? plural(r.visits, "visit", "visits") : "",
+    r.demos ? plural(r.demos, "demo", "demos") : "",
+    r.emails ? plural(r.emails, "email", "emails") : "",
+    r.leadsAdded ? plural(r.leadsAdded, "new lead", "new leads") : "",
+    r.won ? `${r.won} won` : "",
+  ].filter(Boolean);
+  return bits.length ? `${bits.join(" · ")}${r.churches ? ` · ${plural(r.churches, "church", "churches")}` : ""}` : "Nothing logged today";
+}
+
+export function buildTeamDayEmail(data, { buildBrandedInfoEmail = defaultBranded, ownerName = "" } = {}) {
+  const t = data.summary.reduce((a, r) => ({ calls: a.calls + r.calls, visits: a.visits + r.visits, demos: a.demos + r.demos, whatsapp: a.whatsapp + r.whatsapp, quiet: a.quiet + (repDayLine(r) === "Nothing logged today" ? 1 : 0) }), { calls: 0, visits: 0, demos: 0, whatsapp: 0, quiet: 0 });
+  const headline = [t.calls ? plural(t.calls, "call", "calls") : "", t.whatsapp ? `${t.whatsapp} WhatsApp` : "", t.visits ? plural(t.visits, "visit", "visits") : "", t.demos ? plural(t.demos, "demo", "demos") : ""].filter(Boolean).join(", ") || "nothing logged";
+  const time = (v) => new Date(v).toLocaleTimeString("en-ZA", { timeZone: SALES_TIMEZONE, hour: "2-digit", minute: "2-digit", hour12: false });
+  const list = data.items.slice(0, 30).map((a) => `<tr><td style="padding:6px 10px 6px 0;color:#525C66;font-size:13px;white-space:nowrap;vertical-align:top;">${esc(time(a.at))}</td><td style="padding:6px 0;font-size:13px;color:#141B22;vertical-align:top;"><b>${esc(a.churchName)}</b> · ${esc(String(a.repName || "").split(" ")[0])}<br><span style="color:#525C66;">${esc(KIND_LABEL[a.kind] || a.kind)}${OUTCOME_LABEL[a.outcome] ? " · " + OUTCOME_LABEL[a.outcome] : ""}${a.photos ? ` · ${plural(a.photos, "photo", "photos")}` : ""}${a.voice ? " · voice note" : ""}${a.note ? " · " + esc(String(a.note).slice(0, 140)) : ""}</span></td></tr>`).join("");
+  const extraHtml = data.items.length
+    ? `<p style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#141B22;">What happened</p><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;">${list}</table>${data.items.length > 30 ? `<p style="margin:8px 0 0;font-size:12px;color:#525C66;">And ${data.items.length - 30} more in Team activity.</p>` : ""}`
+    : "";
+  return buildBrandedInfoEmail({
+    subject: `Your team today · ${headline}`,
+    recipientName: String(ownerName || "").split(" ")[0] || "there",
+    headline: "Your team today",
+    intro: `${headline.charAt(0).toUpperCase() + headline.slice(1)} across the team${t.quiet ? `; ${plural(t.quiet, "rep logged", "reps logged")} nothing` : ""}.`,
+    statusPill: "TEAM · " + new Date(`${data.from}T12:00:00+02:00`).toLocaleDateString("en-ZA", { timeZone: SALES_TIMEZONE, weekday: "long", day: "numeric", month: "long" }).toUpperCase(),
+    details: data.summary.map((r) => [r.fullName, repDayLine(r)]),
+    extraHtml,
+    extraText: data.items.slice(0, 30).map((a) => `${time(a.at)} · ${a.churchName} · ${a.repName} · ${KIND_LABEL[a.kind] || a.kind}${OUTCOME_LABEL[a.outcome] ? " " + OUTCOME_LABEL[a.outcome] : ""}${a.note ? " · " + a.note : ""}`),
+    notes: ["Open Team activity in the CRM for any other day, or to see one rep only."],
+    actionLabel: "Open Team activity",
+    actionUrl: `${portalBase()}/super/beta.html`,
+    webBaseUrl: "https://churpay.com",
+  });
+}
+
+// Sent once a day per owner (sales_digest_log row 'team-day:<email>'). Weekends send only when someone logged something.
+export async function runTeamDayEmail({ sendEmail = defaultSendEmail, buildBrandedInfoEmail = defaultBranded, now = new Date() } = {}) {
+  if (["0", "false", "no", "off"].includes(String(process.env.SALES_TEAM_EMAIL_ENABLED || "true").toLowerCase())) return { ok: true, skipped: true, sent: 0 };
+  const day = todayInJohannesburg(now);
+  let owners = [];
+  try {
+    owners = await db.manyOrNone(
+      `select lower(c.email) as email, coalesce(r.full_name, '') as "fullName"
+         from super_admin_credentials c left join sales_reps r on lower(r.email) = lower(c.email)
+        where upper(coalesce(c.super_role, '')) = 'OWNER'`
+    );
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return { ok: true, skipped: true, reason: "not_migrated", sent: 0 };
+    throw err;
+  }
+  if (!owners.length) return { ok: true, skipped: true, reason: "no_owner", sent: 0 };
+  const data = await loadTeamActivity({ from: day, to: day });
+  if (!data.summary.length) return { ok: true, skipped: true, reason: "no_reps", sent: 0 };
+  const weekend = [0, 6].includes(new Date(`${day}T12:00:00+02:00`).getUTCDay());
+  if (weekend && !data.items.length) return { ok: true, skipped: true, reason: "quiet_weekend", sent: 0 };
+  let sent = 0;
+  for (const owner of owners) {
+    const claimed = await db.oneOrNone(
+      `insert into sales_digest_log (recipient_email, digest_date, items) values ($1, $2::date, $3)
+       on conflict (lower(recipient_email), digest_date) do nothing returning id`,
+      [`team-day:${owner.email}`, day, data.items.length]
+    );
+    if (!claimed) continue;
+    try {
+      const mail = buildTeamDayEmail(data, { buildBrandedInfoEmail, ownerName: owner.fullName });
+      await sendEmail({ to: owner.email, ...mail, idempotencyKey: `team-day:${owner.email}:${day}` });
+      sent += 1;
+    } catch (err) {
+      await db.none(`delete from sales_digest_log where id = $1`, [claimed.id]).catch(() => {});
+      console.error("[team-day] failed for", owner.email, err?.message || err);
+    }
+  }
+  return { ok: true, sent, day };
+}
