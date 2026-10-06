@@ -50,11 +50,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   /* a rep has no classic portal, church search, notifications or assistant to go to */
   .nv-top [data-week]{display:none} /* the pipeline is not a weekly report; its own pills say what is due */
   .rail [data-rail="back"],.rail [data-rail="search"],.rail [data-rail="bell"],.rail [data-rail="ai"]{display:none}
-  .sl-sig table,.sl-sig tr,.sl-sig td{border:0!important;background:transparent!important;box-shadow:none!important}
-  .sl-sig{background:#fff;border:1px solid var(--line,#E7ECEA);border-radius:14px;padding:16px;margin:12px 0;overflow-x:auto}
-  .sl-sig-steps{margin-top:12px;font-size:13px;color:var(--muted,#6B7580)}
-  .sl-sig-steps summary{cursor:pointer;font-weight:500;color:var(--ink,#141B22)}
-  .sl-sig-steps p{margin:8px 0 0}
 </style>
 <link rel="stylesheet" href="/admin/beta-tables.css?v=20260917tables3" />
 <link rel="stylesheet" href="/brand/tokens.css" />
@@ -129,15 +124,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b id="slSignupLink">—</b><small>Opens the Churpay onboarding form</small></span></div></div>
         <a class="btn block" id="slCopyLinkBtn" role="button" tabindex="0">Copy link</a>
       </section>
-      <section class="card" style="grid-column:1/-1"><h3>Email signature</h3><div class="sub">Your Churpay signature for Outlook or Gmail. It carries your signup link, so churches that sign up from your emails are yours.</div>
-        <div class="sl-sig" id="slSignature"></div>
-        <a class="btn block" id="slCopySigBtn" role="button" tabindex="0">Copy signature</a>
-        <details class="sl-sig-steps"><summary>How to add it to Outlook or Gmail</summary>
-          <p><b>Outlook on a Mac:</b> Outlook › Settings › Signatures › <b>+</b>, name it "Churpay" and paste (Cmd + V). Under Choose default signature, pick your churpay.com account and choose "Churpay" for new messages and for replies.</p>
-          <p><b>New Outlook:</b> Outlook › Settings › Accounts › Signatures. <b>Outlook on Windows:</b> File › Options › Mail › Signatures.</p>
-          <p><b>Gmail:</b> the gear › See all settings › General › Signature › Create new, paste, choose it for new emails and replies, then Save changes at the bottom.</p>
-        </details>
-      </section>
+      <div id="slSignatureCard" style="grid-column:1/-1"></div>
       <div id="slCalendar" style="grid-column:1/-1"></div>
       <section class="card"><h3>Messages</h3><div class="sub">The WhatsApp and email messages you send again and again.</div>
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Templates</b><small>Shared ones come from the owner. Add your own beside them.</small></span></div></div>
@@ -207,36 +194,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       setText('slName', me.fullName); setText('slEmail', me.email); setText('slPhone', me.phone);
       signupLink=SalesCrm.signupLink(me.referralCode); setText('slSignupLink', signupLink.replace(/^https:\/\//,''));
       SalesCrm.calendarCard($('slCalendar'), me); crmState=state;
-      signatureHtml=buildSignature(me); $('slSignature').innerHTML=signatureHtml;
+      SalesCrm.signatureCard($('slSignatureCard'), me, 'Church Growth Partner');
     }
   });
 
-  var signupLink='', crmState=null, signatureHtml='';
-  // Email clients keep only inline styles and plain tables, so the signature is built that way.
-  function sigEsc(v){ return String(v||'').replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function buildSignature(me){
-    var link=signupLink||'https://churpay.com/onboarding', phone=String(me.phone||'').trim(), tel=phone.replace(/[^\d+]/g,''), email=String(me.email||'').trim();
-    var line='padding:0;border:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;color:#525C66;';
-    return '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">'+
-      '<tr><td style="padding:0 0 10px 0;border:0;"><img src="https://api.churpay.com/assets/brand/churpay-wordmark.png" alt="Churpay" width="118" height="26" style="display:block;width:118px;height:26px;border:0;" /></td></tr>'+
-      '<tr><td style="padding:0;border:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#141B22;">'+sigEsc(me.fullName||'')+'</td></tr>'+
-      '<tr><td style="'+line+'">Church Growth Partner · Churpay</td></tr>'+
-      '<tr><td style="'+line+'padding-top:6px;">'+(phone?'<a href="tel:'+sigEsc(tel)+'" style="color:#141B22;text-decoration:none;">'+sigEsc(phone)+'</a> · ':'')+
-        (email?'<a href="mailto:'+sigEsc(email)+'" style="color:#141B22;text-decoration:none;">'+sigEsc(email)+'</a>':'')+'</td></tr>'+
-      '<tr><td style="'+line+'padding-top:10px;">Giving and church admin in one place. <a href="'+sigEsc(link)+'" style="color:#087F73;font-weight:bold;text-decoration:none;">Start your church free</a></td></tr>'+
-      '</table>';
-  }
-  function copySignature(){
-    if(!signatureHtml) return;
-    var box=$('slSignature');
-    var done=function(){ SalesCrm.toast('Signature copied. Paste it into Outlook or Gmail.'); };
-    var fallback=function(){ var r=document.createRange(); r.selectNodeContents(box); var sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); try{ document.execCommand('copy'); done(); }catch(_e){} sel.removeAllRanges(); };
-    if(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
-      navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([signatureHtml],{type:'text/html'}),'text/plain':new Blob([box.innerText],{type:'text/plain'})})]).then(done,fallback);
-    } else fallback();
-  }
-  $('slCopySigBtn').addEventListener('click',copySignature);
-  $('slCopySigBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); copySignature(); } });
+  var signupLink='', crmState=null;
   function openTemplates(){ if(crmState) SalesCrm.openTemplateManager(crmState); }
   $('slTemplatesBtn').addEventListener('click',openTemplates);
   $('slTemplatesBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); openTemplates(); } });

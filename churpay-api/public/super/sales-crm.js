@@ -1168,6 +1168,7 @@
       var card=make('div','card'); var top=make('div','sales-crm-head'); top.appendChild(make('h3','','People')); var add=make('button','btn primary'); add.type='button'; add.appendChild(icon('plus')); add.appendChild(document.createTextNode(' Add sales rep')); top.appendChild(add); card.appendChild(top);
       var teamHost=make('div','beta-table-host'); teamHost.id='salesCrmTeamTable'; card.appendChild(teamHost); p.shell.appendChild(card);
       var calHost=make('div'); p.shell.appendChild(calHost); calendarCard(calHost,state.me);
+      var sigHost=make('div'); p.shell.appendChild(sigHost); signatureCard(sigHost,state.me,'Founder and CEO');
       function showPassword(rep, password){
         var note=make('div','card sales-crm-secret'); note.appendChild(make('h3','','Temporary password for '+rep.fullName));
         note.appendChild(make('p','beta-form-help','Shown once. Send it to them privately; they sign in at '+SIGN_IN_URL+' with '+rep.email+' and should change it under Account.'));
@@ -1247,5 +1248,44 @@
     return {reload:load,ready:ready,state:state};
   }
 
-  window.SalesCrm={calendarCard:calendarCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+
+  /* ---- email signature: built from the person's own CRM details, copied as rich text for Outlook or Gmail ---- */
+  // Email clients keep only inline styles and plain tables, so the signature is built that way.
+  function signatureHtml(me, title){
+    function esc(v){ return String(v||'').replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    var link=me.referralCode?SIGNUP_BASE+me.referralCode:'https://churpay.com/onboarding', phone=String(me.phone||'').trim(), tel=phone.replace(/[^\d+]/g,''), email=String(me.email||'').trim();
+    var line='padding:0;border:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;color:#525C66;';
+    return '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">'+
+      '<tr><td style="padding:0 0 10px 0;border:0;"><img src="https://api.churpay.com/assets/brand/churpay-wordmark.png" alt="Churpay" width="118" height="26" style="display:block;width:118px;height:26px;border:0;" /></td></tr>'+
+      '<tr><td style="padding:0;border:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#141B22;">'+esc(me.fullName||'')+'</td></tr>'+
+      '<tr><td style="'+line+'">'+esc(title)+' · Churpay</td></tr>'+
+      '<tr><td style="'+line+'padding-top:6px;">'+(phone?'<a href="tel:'+esc(tel)+'" style="color:#141B22;text-decoration:none;">'+esc(phone)+'</a> · ':'')+
+        (email?'<a href="mailto:'+esc(email)+'" style="color:#141B22;text-decoration:none;">'+esc(email)+'</a>':'')+'</td></tr>'+
+      '<tr><td style="'+line+'padding-top:10px;">Giving and church admin in one place. <a href="'+esc(link)+'" style="color:#087F73;font-weight:bold;text-decoration:none;">Start your church free</a></td></tr>'+
+      '</table>';
+  }
+  function signatureCard(host, me, title){
+    if(!host||!me) return;
+    while(host.firstChild) host.removeChild(host.firstChild);
+    var html=signatureHtml(me, title);
+    var card=make('section','card sl-sig-card'); card.appendChild(make('h3','','Email signature'));
+    card.appendChild(make('div','sub','Your Churpay signature for Outlook or Gmail. It carries your signup link, so churches that sign up from your emails are yours.'));
+    var box=make('div','sl-sig'); box.innerHTML=html; card.appendChild(box);
+    var copy=make('button','btn block','Copy signature'); copy.type='button';
+    copy.addEventListener('click',function(){
+      var done=function(){ toast('Signature copied. Paste it into Outlook or Gmail.'); };
+      var fallback=function(){ var r=document.createRange(); r.selectNodeContents(box); var sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); try{ document.execCommand('copy'); done(); }catch(_e){} sel.removeAllRanges(); };
+      if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){
+        navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([box.innerText],{type:'text/plain'})})]).then(done,fallback);
+      } else fallback();
+    });
+    card.appendChild(copy);
+    var steps=make('details','sl-sig-steps'); steps.appendChild(make('summary','','How to add it to Outlook or Gmail'));
+    [['Outlook on a Mac: ','Outlook › Settings › Signatures › +, name it "Churpay" and paste (Cmd + V). Under Choose default signature, pick your churpay.com account and choose "Churpay" for new messages and for replies.'],
+     ['New Outlook: ','Outlook › Settings › Accounts › Signatures. Outlook on Windows: File › Options › Mail › Signatures.'],
+     ['Gmail: ','the gear › See all settings › General › Signature › Create new, paste, choose it for new emails and replies, then Save changes at the bottom.']].forEach(function(x){ var para=make('p'); para.appendChild(make('b','',x[0])); para.appendChild(document.createTextNode(x[1])); steps.appendChild(para); });
+    card.appendChild(steps);
+    host.appendChild(card);
+  }
+  window.SalesCrm={calendarCard:calendarCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();

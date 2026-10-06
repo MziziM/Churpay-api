@@ -185,3 +185,11 @@
   .sales-crm-row-btns .sales-crm-ic{width:auto;padding:0 12px}
   .sales-crm-ic-label{display:inline}
 }
+
+/* email signature card (rep Account tab and the owner's Sales team panel) */
+.sl-sig-card{margin-top:14px}
+.sl-sig table,.sl-sig tr,.sl-sig td{border:0!important;background:transparent!important;box-shadow:none!important}
+.sl-sig{background:#fff;border:1px solid var(--line,#E7ECEA);border-radius:14px;padding:16px;margin:12px 0;overflow-x:auto}
+.sl-sig-steps{margin-top:12px;font-size:13px;color:var(--muted,#6B7580)}
+.sl-sig-steps summary{cursor:pointer;font-weight:500;color:var(--ink,#141B22)}
+.sl-sig-steps p{margin:8px 0 0}
