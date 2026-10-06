@@ -25,6 +25,13 @@ jobs:
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
+      # main is an old copy of the app; publishing it would send members an old app. Only the live branch may go out.
+      - name: Live branch only
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "codex/release-2026-09-01-anchor-giving-beta" ]; then
+            echo "Pick the branch codex/release-2026-09-01-anchor-giving-beta in Run workflow. '${GITHUB_REF_NAME}' is not the live app." >&2
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
