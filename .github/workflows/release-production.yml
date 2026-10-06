@@ -1,6 +1,8 @@
 # Release the API and the portals to production from GitHub, so a release no longer needs the founder's Mac
 # (founder 2026-10-06: "system churpay to a point when im not there the machine is still running").
-# Actions > "Release to production" > Run workflow > pick the branch > say what is going out.
+# Actions > "Release to production" > Run workflow > say what is going out. It always releases the live branch
+# (codex/release-2026-09-01-anchor-giving-beta), whatever "Use workflow from" says: main is an old copy whose deploy
+# script still points at the retired London server (a run on main on 2026-10-06 stopped before sending anything).
 # It runs the same checks and the same deploy script as the Mac (scripts/deploy-prod-from-mac.sh): tests first,
 # then the main server (migrations, reload, health checks), then the standby. The server key and addresses come
 # from churpay-api/scripts/setup-github-release.sh, which the founder runs once on his Mac.
@@ -29,16 +31,9 @@ jobs:
       run:
         working-directory: churpay-api
     steps:
-      # main is an old copy whose deploy script still points at the retired London server (2026-10-06: a run on main
-      # stopped on a missing file before sending anything). Only the branch production runs on may be released.
-      - name: Live branch only
-        working-directory: .
-        run: |
-          if [ "${GITHUB_REF_NAME}" != "codex/release-2026-09-01-anchor-giving-beta" ]; then
-            echo "Pick the branch codex/release-2026-09-01-anchor-giving-beta in Run workflow. '${GITHUB_REF_NAME}' is not what production runs." >&2
-            exit 1
-          fi
       - uses: actions/checkout@v4
+        with:
+          ref: codex/release-2026-09-01-anchor-giving-beta
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -59,6 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: codex/release-2026-09-01-anchor-giving-beta
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -106,6 +102,6 @@ jobs:
             echo "### Release to production: ${{ job.status }}"
             echo ""
             echo "- What: $REASON"
-            echo "- Branch: ${GITHUB_REF_NAME} at ${GITHUB_SHA::8}"
+            echo "- Released: codex/release-2026-09-01-anchor-giving-beta at $(git rev-parse --short=8 HEAD)"
             echo "- By: ${GITHUB_ACTOR}"
           } >> "$GITHUB_STEP_SUMMARY"
