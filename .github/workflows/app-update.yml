@@ -1,0 +1,57 @@
+# Publish an over-the-air update of the Churpay app from GitHub, so app fixes no longer need the founder's Mac.
+# Actions > "App update" > Run workflow > pick the branch > say what changed.
+# It uses scripts/publish-app-update.sh (refuses unless the bundle points at https://api.churpay.com/api) and
+# publishes to both store builds in use: runtime 1.0.7 and, with the same code, runtime 1.0.6.
+# Needs the EXPO_TOKEN secret (expo.dev > Account settings > Access tokens), added by the founder.
+name: App update
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: What changed in the app (one line)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Expo access
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "EXPO_TOKEN is not set (see the top of this file)." >&2; exit 1; fi
+
+      - run: npm ci
+
+      # only the two public app settings: the address the app talks to and the payment provider
+      - name: App settings
+        run: |
+          printf 'EXPO_PUBLIC_API_BASE_URL=https://api.churpay.com/api\nEXPO_PUBLIC_PAYMENT_PROVIDER=paystack\n' > .env
+
+      - name: Publish to runtime 1.0.7
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: bash scripts/publish-app-update.sh "$MESSAGE"
+
+      - name: Publish to runtime 1.0.6
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          sed -i 's/"runtimeVersion": "1.0.7"/"runtimeVersion": "1.0.6"/' app.json
+          grep -q '"runtimeVersion": "1.0.6"' app.json
+          bash scripts/publish-app-update.sh "$MESSAGE"

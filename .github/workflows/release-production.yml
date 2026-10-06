@@ -1,0 +1,95 @@
+# Release the API and the portals to production from GitHub, so a release no longer needs the founder's Mac
+# (founder 2026-10-06: "system churpay to a point when im not there the machine is still running").
+# Actions > "Release to production" > Run workflow > pick the branch > say what is going out.
+# It runs the same checks and the same deploy script as the Mac (scripts/deploy-prod-from-mac.sh): tests first,
+# then the main server (migrations, reload, health checks), then the standby. The server key and addresses come
+# from churpay-api/scripts/setup-github-release.sh, which the founder runs once on his Mac.
+name: Release to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: What is going out (one line)
+        required: true
+
+permissions:
+  contents: write
+
+# one release at a time; a second one waits for the first instead of cancelling it half way
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: churpay-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: churpay-api/package-lock.json
+      - run: npm ci
+      - run: npm run migrate:lint
+      - run: npm test
+
+  release:
+    name: Deploy
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Server access
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_CONFIG: ${{ secrets.DEPLOY_SSH_CONFIG }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_SSH_CONFIG" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "Server access is not set up. Run churpay-api/scripts/setup-github-release.sh on the founder's Mac once." >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/churpay_deploy
+          printf '%s\n' "$DEPLOY_SSH_CONFIG" > ~/.ssh/config
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/churpay_deploy ~/.ssh/config ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o ConnectTimeout=15 churpay-jnb true
+          echo "main server reachable"
+
+      - name: Release tag author
+        run: |
+          git config user.name "Churpay release"
+          git config user.email "super@churpay.com"
+
+      - name: Deploy (main server, then standby)
+        run: bash churpay-api/scripts/deploy-prod-from-mac.sh
+
+      - name: Keep the release tag on GitHub
+        run: |
+          for t in $(git tag --points-at HEAD | grep '^PROD-' || true); do git push origin "refs/tags/$t"; done
+
+      - name: Summary
+        if: always()
+        env:
+          REASON: ${{ inputs.reason }}
+        run: |
+          {
+            echo "### Release to production: ${{ job.status }}"
+            echo ""
+            echo "- What: $REASON"
+            echo "- Branch: ${GITHUB_REF_NAME} at ${GITHUB_SHA::8}"
+            echo "- By: ${GITHUB_ACTOR}"
+          } >> "$GITHUB_STEP_SUMMARY"
