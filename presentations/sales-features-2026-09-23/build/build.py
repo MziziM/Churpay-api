@@ -264,7 +264,7 @@ portal_slide(d, "Finance › Assets", "What the church owns and owes.",
               "<b>Liabilities</b>: loans, unpaid bills and overdue items with a Settle button"],
              "p-assets")
 portal_slide(d, "People", "Nobody falls through the cracks.",
-             ["<b>One directory</b> of members, households and visitors",
+             ["<b>One directory</b> of members, households and visitors, with each person's photo from the app",
               "<b>Visitors to members</b>: who came, who returned, who joined",
               "<b>Follow-ups</b> assigned to a person, with due dates"],
              "p-people")
