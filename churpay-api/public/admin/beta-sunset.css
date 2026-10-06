@@ -1408,3 +1408,14 @@ body.beta-form-modal-open{overflow:hidden}
 .table-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .table-link:hover{text-decoration-color:currentColor}
 @media (max-width:560px){.help-sheet-facts{grid-template-columns:1fr;gap:2px}.help-sheet-facts dd{margin-bottom:8px}}
+
+/* Lists read like the CRM (founder 2026-10-06): the same text size, room and bold names in every portal table, so a
+   list in Finance, People or the owner portal feels like the CRM's lead list. Columns stay, so amounts still line up. */
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-size:12px!important;font-weight:500!important;color:var(--muted)!important;padding-bottom:10px!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{padding:15px 10px!important;font-size:14.5px!important;line-height:1.4;color:var(--ink)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child,
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child .name,
+:is(.panel.has-sunset,.beta-full-panel) .beta-person .name{font-size:15.5px!important;font-weight:600!important;color:var(--ink)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:rgba(9,168,149,.04)!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .btn{height:32px;min-height:32px;border-radius:999px;padding:0 12px;font-size:13px}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .beta-person .av{width:30px;height:30px;font-size:10.5px}
