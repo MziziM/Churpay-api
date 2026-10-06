@@ -490,6 +490,8 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       try {
         const r = await fetch(`${API}/api/public/church-onboarding/${encodeURIComponent(request.id)}`, { cache: 'no-store' });
         const j = await r.json().catch(() => ({}));
+        // a sign-up the Churpay team closed and removed answers 404 (founder 2026-10-06: a pastor's link "is not working")
+        if (r.status === 404) { afterSay('This sign-up is closed, so it can no longer be opened. Start a new one at churpay.com/onboarding, or reply to our email if you think this is a mistake.', 'err'); return; }
         if (!r.ok) throw new Error(j?.error || 'Could not read the status.');
         const d = j?.data || {};
         const rows = [['Church', d.churchName], ['Status', d.verificationStatus], ['Plan', d.subscriptionPlanLabel || d.subscriptionPlanCode], ['Bank', d.primaryBankName ? `${d.primaryBankName}${d.bankAccountLast ? ' ····' + d.bankAccountLast : ''}` : ''], ['Documents', [d.cipcFilename, d.representativeIdFilename, d.proofOfAddressFilename, d.bankConfirmationFilename].filter(Boolean).length + ' received']];
@@ -502,7 +504,9 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
     // boot
     addService();
     const params = new URLSearchParams(location.search);
-    if (params.get('request')) { request = { id: params.get('request'), email: (params.get('email') || '').toLowerCase(), expiresAt: '' }; form.hidden = true; after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email || 'your admin email'; checkStatus(); }
+    // the API's emails link ?requestId=<id> (received, approved, not approved); the page's own links use ?request=
+    const linkedRequest = params.get('request') || params.get('requestId');
+    if (linkedRequest) { request = { id: linkedRequest, email: (params.get('email') || '').toLowerCase(), expiresAt: '' }; form.hidden = true; after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email || 'your admin email'; checkStatus(); }
     else if (restoreDraft()) { show(1); } else { show(1); }
   }
 </script>
