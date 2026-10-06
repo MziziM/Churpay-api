@@ -36,6 +36,10 @@ jobs:
           cache: npm
           cache-dependency-path: churpay-api/package-lock.json
       - run: npm ci
+      # one API test reads the app's screens with the app's own Babel setup, so the app's packages are needed too
+      - name: App packages
+        working-directory: .
+        run: npm ci --ignore-scripts
       - run: npm run migrate:lint
       - run: npm test
 
