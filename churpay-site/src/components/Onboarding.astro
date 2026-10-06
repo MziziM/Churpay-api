@@ -491,7 +491,11 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
         const r = await fetch(`${API}/api/public/church-onboarding/${encodeURIComponent(request.id)}`, { cache: 'no-store' });
         const j = await r.json().catch(() => ({}));
         // a sign-up the Churpay team closed and removed answers 404 (founder 2026-10-06: a pastor's link "is not working")
-        if (r.status === 404) { afterSay('This sign-up is closed, so it can no longer be opened. Start a new one at churpay.com/onboarding, or reply to our email if you think this is a mistake.', 'err'); return; }
+        if (r.status === 404) {
+          root.querySelector('[data-after-title]').textContent = 'This sign-up is closed.';
+          root.querySelector('[data-after-sub]').innerHTML = 'It can no longer be opened. <a href="/onboarding">Start a new sign-up</a>, or reply to our email if you think this is a mistake.';
+          root.querySelector('[data-verify]').hidden = true; afterSay('', ''); return;
+        }
         if (!r.ok) throw new Error(j?.error || 'Could not read the status.');
         const d = j?.data || {};
         const rows = [['Church', d.churchName], ['Status', d.verificationStatus], ['Plan', d.subscriptionPlanLabel || d.subscriptionPlanCode], ['Bank', d.primaryBankName ? `${d.primaryBankName}${d.bankAccountLast ? ' ····' + d.bankAccountLast : ''}` : ''], ['Documents', [d.cipcFilename, d.representativeIdFilename, d.proofOfAddressFilename, d.bankConfirmationFilename].filter(Boolean).length + ' received']];
