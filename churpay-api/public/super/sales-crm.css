@@ -283,3 +283,18 @@
 .fin-sub:first-child{border-top:0}.fin-sub strong{display:block;font-size:14px}.fin-sub small{display:block;font-size:12px;color:var(--muted)}
 .fin-sub em{grid-column:2/-1;justify-self:start}
 @media (max-width:760px){.fin-subs .fin-sub{grid-template-columns:1fr 1fr!important}.fin-subs .fin-sub>div{grid-column:1/-1}.fin-subs .fin-sub em{grid-column:1/-1}}
+
+/* Today, at the top of Pulse (founder 2026-10-07): everything waiting for the owner */
+.today-host{margin:0 0 14px}
+.today-card{background:var(--card,#fff);border-radius:22px;padding:16px 18px;box-shadow:var(--shadow,0 2px 10px rgba(16,24,40,.04))}
+.today-card h3{margin:0;font-size:17px;font-weight:600}.today-card .sub{margin:3px 0 10px;font-size:13px;color:var(--muted)}
+.today-list{display:grid;gap:6px}
+.today-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto 20px;gap:12px;align-items:center;width:100%;padding:10px 12px;border:0;border-radius:14px;background:var(--tint,#EEF1F4);font:inherit;text-align:left;color:var(--ink,#141B22);cursor:pointer}
+.today-row:hover,.today-row:focus-visible{background:#E1F4F0}
+.today-row.late{background:#FBEDE6}.today-row.late:hover{background:#F7E0D4}
+.today-ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card,#fff);font-size:17px;color:var(--teal-deep,#087F73)}
+.today-row.late .today-ic{color:#B5532F}
+.today-txt{display:grid;gap:1px;min-width:0}.today-txt b{font-size:14.5px;font-weight:600}.today-txt small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.today-go{color:var(--muted)}
+.today-empty{display:flex;gap:8px;align-items:center;padding:12px 14px;border-radius:14px;background:#E1F4F0;color:var(--teal-deep,#087F73);font-size:14px}
+@media (max-width:640px){.today-row{grid-template-columns:32px minmax(0,1fr) 18px}.today-row .stw{display:none}}

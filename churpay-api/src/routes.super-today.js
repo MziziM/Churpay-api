@@ -1,0 +1,82 @@
+// Today: everything waiting for the owner, from every tab, in one list at the top of Pulse (founder 2026-10-07: "so the
+// running of the business day to day is in there" → "build" the Today list). Each line says what it is, how many, how
+// late, and which tab and pill to open. Owner only; read-only; demo churches are left out.
+import express from "express";
+
+const TZ = "Africa/Johannesburg";
+const NOT_DEMO = (col) => `${col} not in (select id from churches where coalesce(is_demo, false) = true)`;
+
+export function localToday(now = new Date()) {
+  const d = new Date(now.toLocaleString("en-US", { timeZone: TZ }));
+  return { y: d.getFullYear(), m: d.getMonth() + 1, day: d.getDate(), iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` };
+}
+const monthName = (y, m) => new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-ZA", { month: "long", timeZone: "UTC" });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export function createTodayRouter({ db, requireSuperRole }) {
+  const router = express.Router();
+  const requireOwner = requireSuperRole("OWNER");
+  // a check that fails (a table not there yet) never takes the whole list down
+  const safe = (p, fallback) => p.catch((err) => { console.error("[super/today]", err?.message || err); return fallback; });
+
+  router.get("/today", requireOwner, async (req, res) => {
+    try {
+      const t = localToday();
+      const prevY = t.m === 1 ? t.y - 1 : t.y, prevM = t.m === 1 ? 12 : t.m - 1;
+      const prevEnd = new Date(Date.UTC(t.y, t.m - 1, 0)).toISOString().slice(0, 10);
+      const thisMonth = `${t.y}-${String(t.m).padStart(2, "0")}-01`;
+      const [signups, projects, lateInvoices, payouts, crm, alerts, tickets, team, run, bank] = await Promise.all([
+        safe(db.one(`select count(*)::int as n, min(created_at) as oldest from church_onboarding_requests
+                     where lower(coalesce(verification_status, 'pending')) not in ('approved', 'rejected', 'declined')
+                       and lower(coalesce(admin_email, '')) not like '%@example.com'`), { n: 0 }),
+        safe(db.one(`select count(*)::int as n from church_projects p where upper(p.status) = 'PENDING' and ${NOT_DEMO("p.church_id")}`), { n: 0 }),
+        safe(db.one(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::bigint as cents,
+                            max(current_date - (due_at at time zone '${TZ}')::date)::int as "maxDays"
+                     from church_subscription_invoices i where i.status = 'ISSUED' and i.voided_at is null and i.due_at < now() and ${NOT_DEMO("i.church_id")}`), { n: 0 }),
+        safe(db.one(`select count(*) filter (where upper(status) in ('FAILED', 'REVERSED'))::int as failed,
+                            count(*) filter (where upper(status) = 'PENDING' and created_at < now() - interval '3 days')::int as stuck
+                     from church_payouts p where p.created_at > now() - interval '21 days' and ${NOT_DEMO("p.church_id")}`), { failed: 0, stuck: 0 }),
+        safe(db.one(`select count(*) filter (where l.next_step_at < (date_trunc('day', now() at time zone '${TZ}') at time zone '${TZ}'))::int as overdue,
+                            count(*) filter (where l.owner_email is null)::int as unassigned,
+                            count(*) filter (where l.stage = 'DEMO' and (l.next_step_at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date)::int as "demosToday"
+                     from sales_leads l where l.stage not in ('WON', 'LOST')`), { overdue: 0, unassigned: 0, demosToday: 0 }),
+        safe(db.one(`select count(*)::int as n from app_error_events where resolved_at is null and last_seen_at > now() - interval '3 days'`), { n: 0 }),
+        safe(db.one(`select count(*)::int as n from support_tickets where upper(coalesce(status, 'OPEN')) not in ('RESOLVED', 'CLOSED')`), { n: 0 }),
+        safe(db.one(`select count(*) filter (where status = 'ACTIVE' and (base_salary_cents > 0 or rep_email is not null))::int as payable,
+                            (select pay_day from team_pay_settings where id = 1) as "payDay" from team_pay_employees`), { payable: 0, payDay: 25 }),
+        safe(db.oneOrNone(`select id, status, pay_date as "payDate" from team_pay_runs where month = $1::date`, [thisMonth]), null),
+        safe(db.one(`select count(*)::int as n, max(on_date) as latest from finance_bank_balances where on_date >= $1::date`, [prevEnd]), { n: 1 }),
+      ]);
+
+      const items = [];
+      const add = (tone, key, title, detail, go) => items.push({ tone, key, title, detail, go });
+      if (signups.n) add("wait", "signups", plural(signups.n, "church sign-up to review", "church sign-ups to review"), "Approve them so they can start receiving gifts", ["churches", "Onboarding"]);
+      if (lateInvoices.n) add("late", "invoices", plural(lateInvoices.n, "invoice is late", "invoices are late"), `R ${(Number(lateInvoices.cents) / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2 })} owed${lateInvoices.maxDays ? ` · up to ${plural(lateInvoices.maxDays, "day", "days")} late` : ""}`, ["finance", "Overview"]);
+      if (payouts.failed) add("late", "payouts", plural(payouts.failed, "payout to a church failed", "payouts to churches failed"), "A church is waiting for its money: check its bank details", ["money", "Payouts"]);
+      if (payouts.stuck) add("wait", "payouts-stuck", plural(payouts.stuck, "payout has been pending over 3 days", "payouts have been pending over 3 days"), "Check them with Paystack", ["money", "Payouts"]);
+      if (crm.demosToday) add("wait", "demos", plural(crm.demosToday, "demo today", "demos today"), "In the CRM pipeline under Booked", ["crm", "Pipeline"]);
+      if (crm.overdue) add("late", "crm-overdue", plural(crm.overdue, "sales step is overdue", "sales steps are overdue"), "Calls, visits or messages the reps planned and have not done", ["crm", "Pipeline"]);
+      if (crm.unassigned) add("wait", "crm-unassigned", plural(crm.unassigned, "lead has no rep", "leads have no rep"), "Give them to a rep so someone calls", ["crm", "Pipeline"]);
+      if (alerts.n) add("wait", "alerts", plural(alerts.n, "error the platform noticed", "errors the platform noticed"), "Most clear by themselves; the morning check looks at them at 06:00", ["admin", "Alerts"]);
+      if (tickets.n) add("wait", "tickets", plural(tickets.n, "support question is open", "support questions are open"), "Churches waiting for an answer", ["admin", "Support"]);
+      if (projects.n) add("wait", "projects", plural(projects.n, "church project to review", "church projects to review"), "Approve them before they show to members", ["growth", "Projects"]);
+      // pay: from five days before pay day, until the run is paid
+      const payDay = Math.min(28, Math.max(1, Number(team.payDay || 25)));
+      if (team.payable && t.day >= payDay - 5) {
+        if (!run) add(t.day >= payDay ? "late" : "wait", "pay-start", `Start ${monthName(t.y, t.m)}’s pay run`, `Pay day is the ${payDay}th`, ["hr", "Pay"]);
+        else if (run.status === "DRAFT") add("wait", "pay-approve", `Approve ${monthName(t.y, t.m)}’s pay run`, "Then upload the bank file", ["hr", "Pay"]);
+        else if (run.status === "APPROVED") add(t.day >= payDay ? "late" : "wait", "pay-paid", `Pay the team and mark ${monthName(t.y, t.m)} paid`, "Upload the bank file in your bank, then Mark paid", ["hr", "Pay"]);
+      }
+      // the month-end bank balance, from the 1st until it is in
+      if (!bank.n) add("wait", "bank", `Enter ${monthName(prevY, prevM)}’s month-end bank balance`, "So Finance can check the cash against the bank", ["finance", "Overview"]);
+
+      const order = { late: 0, wait: 1 };
+      items.sort((a, b) => order[a.tone] - order[b.tone]);
+      res.json({ date: t.iso, items });
+    } catch (err) {
+      console.error("[super/today]", err?.message || err, err?.stack);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+  return router;
+}

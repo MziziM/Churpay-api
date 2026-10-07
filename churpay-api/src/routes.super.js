@@ -2,6 +2,7 @@ import { createSupportRepliesRouter } from "./routes.support-continuity.js";
 import { applyBranchPriceToCardSubscription, branchPriceCheck } from "./branch-billing.js";
 import { createSalesCrmRouter } from "./routes.super-sales.js";
 import { createFinanceRouter } from "./routes.super-finance.js";
+import { createTodayRouter } from "./routes.super-today.js";
 import { churAiHandler, superSafetyIdentifier, churAiAllowanceFor } from "./routes.ai.js";
 import express from "express";
 import crypto from "node:crypto";
@@ -10542,6 +10543,7 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
 router.use(createSupportRepliesRouter({db,requireSuperAdmin}));
 router.use(createSalesCrmRouter({ db, requireSuperRole }));
 router.use(createFinanceRouter({ db, requireSuperRole }));
+router.use(createTodayRouter({ db, requireSuperRole }));
 // CHUR AI use for the owner (2026-10-01, before pricing it): answers and tokens this month and last, by church, with
 // each church's monthly allowance; Churpay's own portals as one line. Demo churches are listed but flagged.
 router.get("/ai/usage", requireSuperRole("OWNER"), async (req, res) => {

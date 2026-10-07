@@ -111,6 +111,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/sales-crm.js?v=20260921crm18"></script>
 <script src="/super/team-pay.js?v=20261007pay4"></script>
 <script src="/super/finance.js?v=20261007fin4"></script>
+<script src="/super/today.js?v=20261007today3"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -150,6 +151,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       </div>
       <div class="page-head-actions"><span class="page-pill">Live owner view</span></div>
     </div>
+    <!-- Today (founder 2026-10-07): everything waiting for the owner, from every tab (today.js) -->
+    <div id="suToday" class="today-host"></div>
     <div class="grp">
       <div class="grp-row c-4 home-snapshot-row">
         <div class="card home-snapshot-card"><h3>Company income</h3><div class="sub">This month</div>
@@ -3178,6 +3181,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),measures:$('suFinMeasures'),pack:$('suFinPack')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountFinanceWhenVisible,60); });
+    // Today, at the top of Pulse
+    if(window.ChurpayToday) ChurpayToday.mount($('suToday'));
     // a card corner that filters the pipeline (Follow up, Booked, Won) shows the Pipeline pill first
     document.addEventListener('click',function(e){
       var a=e.target.closest ? e.target.closest('[data-hero-act*="data-view"]') : null; if(!a) return;
