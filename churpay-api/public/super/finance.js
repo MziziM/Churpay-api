@@ -1,0 +1,323 @@
+/* Finance: the business's money in one owner tab (founder 2026-10-07: "a financial management tab in owner so that we
+   can have all the financial happenings in the business and projections that we can show investors, without searching
+   for spreadsheets all over"). Income comes from Churpay's own records, team pay from Team pay, every other cost is
+   added once (monthly ones repeat) or imported from the bank statement CSV. Projections are the funding model behind
+   the investor deck. The investor pack prints from the live numbers. Forms and toasts are the CRM's (sales-crm.js). */
+(function(){
+  'use strict';
+  var ZONE='Africa/Johannesburg', API='/api/super', TOKEN_KEY='churpay.super.token';
+  function C(){ return window.SalesCrm; }
+  function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
+  function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
+  function clear(node){ while(node&&node.firstChild) node.removeChild(node.firstChild); }
+  function btn(label, iconName, cls){ var b=make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); return b; }
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function rands(c){ var n=Math.round(Number(c||0))/100; var neg=n<0; n=Math.abs(n); var whole=Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); var cc=Math.round((n%1)*100); return (neg?'−':'')+'R '+whole+(cc?','+String(cc).padStart(2,'0'):''); }
+  function randsK(c){ var n=Number(c||0)/100; var a=Math.abs(n); var s=a>=1e6?(a/1e6).toFixed(1).replace('.',',')+'m':a>=1e4?Math.round(a/1e3)+'k':Math.round(a).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); return (n<0?'−':'')+'R '+s; }
+  function monthLabel(ym, short){ var d=new Date(ym+'-01T12:00:00'); return isNaN(d)?ym:d.toLocaleDateString('en-ZA',short?{month:'short'}:{month:'long',year:'numeric'}); }
+  function monthShortYear(ym){ var d=new Date(ym+'-01T12:00:00'); return isNaN(d)?ym:d.toLocaleDateString('en-ZA',{month:'short',year:'2-digit'}).replace(/\s+/,' '); }
+  function today(){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  // money as South Africans type it, the same reader as the admin portal's readMoney: "1 500,50" is R1 500,50
+  function readMoney(value){
+    var raw=String(value==null?'':value).replace(/[R\s ']/gi,''); if(!raw) return NaN;
+    var neg=/^-/.test(raw)||/^\(.*\)$/.test(raw); raw=raw.replace(/[()\-]/g,'');
+    if(!/^[\d.,]+$/.test(raw)) return NaN;
+    var lastComma=raw.lastIndexOf(','), lastDot=raw.lastIndexOf('.'), dec=-1;
+    if(lastComma>=0&&lastDot>=0) dec=Math.max(lastComma,lastDot);
+    else if(lastComma>=0||lastDot>=0){ var at=Math.max(lastComma,lastDot), sep=raw.charAt(at); var count=raw.split(sep).length-1, after=raw.length-at-1; dec=(count===1&&after!==3)?at:-1; }
+    var whole=dec>=0?raw.slice(0,dec):raw, cents=dec>=0?raw.slice(dec+1):'';
+    var n=Number(whole.replace(/[.,]/g,'')+(cents?'.'+cents.replace(/[.,]/g,''):''));
+    return isFinite(n)?(neg?-n:n):NaN;
+  }
+  function moneyText(c){ return c?(Math.round(c)/100).toFixed(2).replace('.',','):''; }
+  function request(path, opts){
+    opts=opts||{}; var token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(_e){}
+    var headers={Authorization:'Bearer '+token}; if(typeof opts.body!=='undefined') headers['Content-Type']='application/json';
+    return fetch(API+path,{method:opts.method||'GET',headers:headers,credentials:'same-origin',body:typeof opts.body!=='undefined'?JSON.stringify(opts.body):undefined})
+      .then(function(res){ return res.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(_e){} if(!res.ok) throw new Error((j&&j.error)||('HTTP '+res.status)); return j; }); });
+  }
+  var STREAMS=[['fees','Giving fees'],['subscriptions','Subscriptions'],['packs','Message packs'],['kit','Church kit']];
+
+  var data=null, hosts={}, mounted=false;
+  function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
+  function load(){ return request('/finance?months=12').then(function(d){ data=d; renderAll(); }).catch(fail); }
+  function months(){ return data?data.months:[]; }
+  function cur(){ var m=months(); return m[m.length-1]; }
+  function prev(){ var m=months(); return m[m.length-2]; }
+  function costLines(){ // every cost line that has money in the window, in a fixed order
+    var lines=[['team','Team pay (salaries and commission)'],['crmCommission','Commission paid in the CRM'],['kitStock','Church kit stock sold']];
+    Object.keys(data.categories).forEach(function(k){ if(months().some(function(m){ return m.costs.byCategory[k]; })) lines.push(['cat:'+k,data.categories[k]]); });
+    return lines.filter(function(l){ return months().some(function(m){ return costOf(m,l[0]); }); });
+  }
+  function costOf(m, key){ return key.indexOf('cat:')===0 ? Number(m.costs.byCategory[key.slice(4)]||0) : Number(m.costs[key]||0); }
+  function planRow(ym){ return (data.plan.rows||[]).filter(function(r){ return r.month===ym; })[0]||null; }
+  function card(title, sub){ var c=make('section','card sunset sales-crm-records fin-card'); c.setAttribute('data-sunset-record','1'); if(title) c.appendChild(make('h3','',title)); if(sub) c.appendChild(make('p','sub',sub)); return c; }
+  function tableInto(host, cols, rows, empty, label){ var t=make('div','beta-table-host fin-table'); host.appendChild(t); if(window.BetaTables) BetaTables.renderInto(t, cols, rows, empty||'Nothing yet.', {ariaLabel:label||'Finance', noPaging:true}); return t; }
+  function actionsBar(){ var bar=make('div','fin-actions');
+    var add=btn('Add a cost','plus','primary'); add.setAttribute('data-fin','add'); add.addEventListener('click',function(){ editEntry(null,'COST'); });
+    var fund=btn('Money in','building-bank'); fund.addEventListener('click',function(){ editEntry(null,'FUNDING'); });
+    var imp=btn('Import bank statement','file-import'); imp.addEventListener('click',importBank);
+    var bal=btn('Bank balance','coins'); bal.addEventListener('click',editBalance);
+    [add,fund,imp,bal].forEach(function(b){ bar.appendChild(b); }); return bar; }
+
+  /* ---- Overview ---- */
+  function renderOverview(host){
+    clear(host); var m=cur(), p=prev(); if(!m) return;
+    host.appendChild(actionsBar());
+    var tiles=make('div','fin-tiles');
+    function tile(label, value, note, tone){ var d=make('div','fin-tile'); d.appendChild(make('span','',label)); var b=make('b','num'+(tone?' '+tone:''),value); d.appendChild(b); if(note) d.appendChild(make('small','',note)); tiles.appendChild(d); }
+    var change=p&&p.income.total?Math.round((m.income.total-p.income.total)/p.income.total*100):null;
+    tile('Income · '+monthLabel(m.month,true)+' so far', rands(m.income.total), change==null?'':(change>=0?'▲ ':'▼ ')+Math.abs(change)+'% on '+monthLabel(p.month,true), change!=null&&change<0?'bad':'');
+    tile('Costs · '+monthLabel(m.month,true), rands(m.costs.total), m.costs.team?'Team pay '+randsK(m.costs.team):'');
+    var pr=planRow(m.month);
+    tile('Profit · '+monthLabel(m.month,true), rands(m.profit), pr?'Plan '+randsK((pr.revenue-pr.cost)*100):'', m.profit<0?'bad':'good');
+    if(data.cash==null) tile('Cash in the bank', 'Not set', 'Add your bank balance once', '');
+    else tile('Cash · runway', rands(data.cash), data.runway==null?'Not losing money':data.runway+' month'+(data.runway===1?'':'s')+' at this pace', data.cash<0?'bad':'');
+    host.appendChild(tiles);
+    var grid=make('div','fin-grid');
+    var chartCard=card('Income and costs by month','Teal is income, grey is costs, the line is the plan’s income'); var canvasWrap=make('div','fin-chart'); var canvas=make('canvas'); canvasWrap.appendChild(canvas); chartCard.appendChild(canvasWrap); grid.appendChild(chartCard);
+    var streams=card('Where income comes from',monthLabel(m.month)+' so far');
+    var rows=make('div','fin-rows'); STREAMS.forEach(function(s){ var r=make('div','fin-row'); r.appendChild(make('span','',s[1])); r.appendChild(make('b','num',rands(m.income[s[0]]))); rows.appendChild(r); });
+    var per=m.liveChurches?Math.round(m.income.total/m.liveChurches):0; var r2=make('div','fin-row muted'); r2.appendChild(make('span','','Income per church giving online ('+m.liveChurches+')')); r2.appendChild(make('b','num',rands(per))); rows.appendChild(r2);
+    streams.appendChild(rows); grid.appendChild(streams); host.appendChild(grid);
+    drawChart(canvas);
+  }
+  function drawChart(canvas){
+    if(!window.Chart) return;
+    var ms=months(); var labels=ms.map(function(m){ return monthLabel(m.month,true); });
+    var css=getComputedStyle(document.documentElement); var ink=(css.getPropertyValue('--muted')||'#6B7580').trim()||'#6B7580';
+    try{ new window.Chart(canvas,{type:'bar',data:{labels:labels,datasets:[
+      {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),backgroundColor:'#1D9E75',borderRadius:4,maxBarThickness:22},
+      {label:'Costs',data:ms.map(function(m){ return m.costs.total/100; }),backgroundColor:'#C9CDD2',borderRadius:4,maxBarThickness:22},
+      {type:'line',label:'Plan income',data:ms.map(function(m){ var p=planRow(m.month); return p?p.revenue:null; }),borderColor:'#B5532F',backgroundColor:'#B5532F',borderDash:[4,3],pointRadius:3,spanGaps:false}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:ink,boxWidth:10}},tooltip:{callbacks:{label:function(c){ return c.dataset.label+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
+      scales:{x:{grid:{display:false},ticks:{color:ink}},y:{ticks:{color:ink,callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:'rgba(0,0,0,.06)'}}}}}); }catch(_e){}
+  }
+
+  /* ---- Income ---- */
+  function renderIncome(host){
+    clear(host); var c=card('Income by month','From Churpay’s own records: giving fees, subscriptions and invoices, message packs and church kit. Demo churches are left out.');
+    var ms=months().slice().reverse();
+    tableInto(c,[{label:'Month',render:function(m){ return monthLabel(m.month); }}].concat(STREAMS.map(function(s){ return {label:s[1],align:'right',render:function(m){ return rands(m.income[s[0]]); }}; })).concat([
+      {label:'Total',align:'right',render:function(m){ return make('strong','num',rands(m.income.total)); }},
+      {label:'Churches giving online',align:'right',render:function(m){ return String(m.liveChurches); }}
+    ]), ms, '', 'Income by month');
+    host.appendChild(c);
+  }
+
+  /* ---- Costs ---- */
+  function renderCosts(host){
+    clear(host); host.appendChild(actionsBar());
+    var c=card('Costs by month','Team pay and commission fill themselves; the rest is what you add or import');
+    var lines=costLines(); var ms=months().slice().reverse();
+    tableInto(c,[{label:'Month',render:function(m){ return monthLabel(m.month); }}].concat(lines.map(function(l){ return {label:l[1],align:'right',render:function(m){ var v=costOf(m,l[0]); return v?rands(v):'–'; }}; })).concat([
+      {label:'Total',align:'right',render:function(m){ return make('strong','num',rands(m.costs.total)); }}]), ms, '', 'Costs by month');
+    host.appendChild(c);
+    var list=card('What you added','Monthly costs repeat by themselves until you give them an end month');
+    tableInto(list,[
+      {label:'Date',render:function(e){ return String(e.spentOn).slice(0,10)+(e.recurring?' · monthly':''); }},
+      {label:'What',render:function(e){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',e.description)); w.appendChild(make('span','sales-crm-line muted',[e.kind==='FUNDING'?(data.fundingCategories[e.category]||e.category):(data.categories[e.category]||e.category),e.supplier,e.source==='BANK'?'from the bank':''].filter(Boolean).join(' · '))); return w; }},
+      {label:'Amount',align:'right',render:function(e){ return (e.kind==='FUNDING'?'+ ':'')+rands(e.amountCents)+(e.recurring?' a month':''); }},
+      {label:'Actions',render:function(e){ var w=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ editEntry(e,e.kind); }); var del=btn('Delete','trash'); del.addEventListener('click',function(){ C().formPanel({title:'Delete this entry?',detail:e.description+' · '+rands(e.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]}).then(function(v){ if(!v) return; return request('/finance/entries/'+e.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }); w.appendChild(ed); w.appendChild(del); return w; }}
+    ], data.entries, 'Nothing added yet. Add your monthly costs first: servers, WhatsApp, phones.', 'Costs you added');
+    host.appendChild(list);
+  }
+
+  /* ---- Profit and loss ---- */
+  function pnlRows(){
+    var out=[]; var ms=months();
+    function line(label, fn, kind){ out.push({label:label,kind:kind||'',values:ms.map(fn)}); }
+    STREAMS.forEach(function(s){ line(s[1],function(m){ return m.income[s[0]]; }); });
+    line('Income',function(m){ return m.income.total; },'total');
+    costLines().forEach(function(l){ line(l[1],function(m){ return -costOf(m,l[0]); }); });
+    line('Costs',function(m){ return -m.costs.total; },'total');
+    line('Profit',function(m){ return m.profit; },'grand');
+    line('Money in (investment, loans)',function(m){ return m.funding; });
+    return out;
+  }
+  function renderPnl(host){
+    clear(host); var c=card('Profit and loss','Month by month · for your accountant and for investors');
+    var ms=months(); var rows=pnlRows();
+    var wrap=make('div','fin-pnl-wrap'); var t=make('table','fin-pnl'); var thead=make('thead'); var hr=make('tr'); hr.appendChild(make('th',''));
+    ms.forEach(function(m){ hr.appendChild(make('th','num',monthShortYear(m.month))); }); hr.appendChild(make('th','num','12 months')); thead.appendChild(hr); t.appendChild(thead);
+    var tb=make('tbody'); rows.forEach(function(r){ var tr=make('tr',r.kind); tr.appendChild(make('td','',r.label)); var sum=0; r.values.forEach(function(v){ sum+=v; tr.appendChild(make('td','num'+(v<0?' neg':''),v?randsK(v):'–')); }); tr.appendChild(make('td','num'+(sum<0?' neg':''),sum?randsK(sum):'–')); tb.appendChild(tr); });
+    t.appendChild(tb); wrap.appendChild(t); c.appendChild(wrap);
+    var bar=make('div','fin-actions'); var csv=btn('Download for my accountant (CSV)','download'); csv.addEventListener('click',function(){ downloadCsv(); }); bar.appendChild(csv); c.appendChild(bar);
+    host.appendChild(c);
+  }
+  function downloadCsv(){
+    var ms=months(); var q=function(v){ return '"'+String(v).replace(/"/g,'""')+'"'; };
+    var lines=[['Line'].concat(ms.map(function(m){ return m.month; })).map(q).join(',')];
+    pnlRows().forEach(function(r){ lines.push([q(r.label)].concat(r.values.map(function(v){ return (v/100).toFixed(2); })).join(',')); });
+    var blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv'}); var a=make('a'); a.href=URL.createObjectURL(blob); a.download='churpay-profit-and-loss-'+ms[ms.length-1].month+'.csv'; document.body.appendChild(a); a.click(); window.setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  }
+
+  /* ---- Plan vs actual ---- */
+  function renderPlan(host){
+    clear(host); var pl=data.plan;
+    var c=card('Plan vs actual','The funding model behind the investor deck, month by month, against what really happened');
+    var pick=make('div','fin-plan-pick');
+    var pathSel=make('select'); Object.keys(pl.paths).forEach(function(k){ var o=make('option','',pl.paths[k]); o.value=k; if(k===pl.path) o.selected=true; pathSel.appendChild(o); });
+    var rateSel=make('select'); pl.rates.forEach(function(r){ var o=make('option','',r+' paying churches per rep a month'); o.value=r; if(r===pl.rate) o.selected=true; rateSel.appendChild(o); });
+    function save(){ request('/finance/settings',{method:'PATCH',body:{openingCashCents:data.settings&&data.settings.openingCashCents,openingCashDate:data.settings&&data.settings.openingCashDate?String(data.settings.openingCashDate).slice(0,10):null,planPath:pathSel.value,planRate:rateSel.value}}).then(load).catch(fail); }
+    pathSel.addEventListener('change',save); rateSel.addEventListener('change',save);
+    var l1=make('label','field'); l1.appendChild(make('span','','Plan')); l1.appendChild(pathSel); var l2=make('label','field'); l2.appendChild(make('span','','Sales pace')); l2.appendChild(rateSel); pick.appendChild(l1); pick.appendChild(l2); c.appendChild(pick);
+    var facts=make('div','fin-tiles small');
+    function fact(label,value){ var d=make('div','fin-tile'); d.appendChild(make('span','',label)); d.appendChild(make('b','num',value)); facts.appendChild(d); }
+    var last=pl.rows[pl.rows.length-1]||{};
+    fact('Lowest cash in the plan', rands(pl.low*100)+(pl.lowMonth?' · '+monthShortYear(pl.lowMonth):''));
+    fact('First month in profit', pl.firstProfit?monthLabel(pl.firstProfit):'Not in these 24 months');
+    fact('Paying churches by '+monthShortYear(last.month||''), String(last.paying||0));
+    fact('Monthly income by then', randsK((last.revenue||0)*100));
+    c.appendChild(facts);
+    var actual={}; months().forEach(function(m){ actual[m.month]=m; });
+    tableInto(c,[
+      {label:'Month',render:function(r){ return monthLabel(r.month); }},
+      {label:'Churches (plan)',align:'right',render:function(r){ return String(r.churches); }},
+      {label:'Giving online (actual)',align:'right',render:function(r){ var a=actual[r.month]; return a?String(a.liveChurches):'–'; }},
+      {label:'Income (plan)',align:'right',render:function(r){ return randsK(r.revenue*100); }},
+      {label:'Income (actual)',align:'right',render:function(r){ var a=actual[r.month]; return a?randsK(a.income.total):'–'; }},
+      {label:'Costs (plan)',align:'right',render:function(r){ return randsK(r.cost*100); }},
+      {label:'Costs (actual)',align:'right',render:function(r){ var a=actual[r.month]; return a?randsK(a.costs.total):'–'; }},
+      {label:'Cash position (plan)',align:'right',render:function(r){ return randsK(r.cash*100); }}
+    ], pl.rows, '', 'Plan vs actual');
+    var sc=make('p','sub fin-scen','If sales are slower: '+data.scenarios.map(function(s){ return s.rate+' a rep → lowest cash '+randsK(s.low*100)+(s.firstProfit?', profit from '+monthShortYear(s.firstProfit):''); }).join(' · ')+'.'); c.appendChild(sc);
+    c.appendChild(make('p','fine','Source: '+pl.source+'. Change the model there and the plan here follows with the next release.'));
+    host.appendChild(c);
+  }
+
+  /* ---- Investor pack ---- */
+  function renderPack(host){
+    clear(host); var c=card('Investor pack','One page from today’s numbers: what Churpay earns, what it costs, cash and runway, and the plan. Print it or save it as a PDF and send it to whoever you choose.');
+    var bar=make('div','fin-actions'); var open=btn('Open the investor pack','presentation','primary'); open.addEventListener('click',openPack); bar.appendChild(open); c.appendChild(bar);
+    host.appendChild(c);
+  }
+  function packHtml(){
+    var ms=months(), m=cur(), pl=data.plan; var max=Math.max.apply(null,ms.map(function(x){ return Math.max(x.income.total,x.costs.total,1); }));
+    var bars=ms.map(function(x,i){ var h1=Math.round(x.income.total/max*120), h2=Math.round(x.costs.total/max*120); var xpos=i*44+10;
+      return '<rect x="'+xpos+'" y="'+(130-h1)+'" width="14" height="'+h1+'" rx="2" fill="#1D9E75"/><rect x="'+(xpos+16)+'" y="'+(130-h2)+'" width="14" height="'+h2+'" rx="2" fill="#C9CDD2"/><text x="'+(xpos+15)+'" y="146" font-size="9" text-anchor="middle" fill="#6B7580">'+esc(monthLabel(x.month,true))+'</text>'; }).join('');
+    var y12=ms.reduce(function(a,x){ return a+x.income.total; },0), c12=ms.reduce(function(a,x){ return a+x.costs.total; },0);
+    var last=pl.rows[pl.rows.length-1]||{};
+    var planRows=pl.rows.filter(function(r,i){ return i%3===2; }).map(function(r){ return '<tr><td>'+esc(monthShortYear(r.month))+'</td><td class="n">'+r.paying+'</td><td class="n">'+esc(randsK(r.revenue*100))+'</td><td class="n">'+esc(randsK(r.cost*100))+'</td><td class="n">'+esc(randsK(r.cash*100))+'</td></tr>'; }).join('');
+    var css='@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}html,body{margin:0;background:#F1F2F3;color:#141B22;font-family:"Figtree",system-ui,sans-serif;font-size:13px;line-height:1.45}'+
+      '.p{max-width:860px;margin:18px auto;background:#fff;border-radius:20px;padding:26px 28px;display:grid;gap:18px}.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.hd h1{margin:0;font-size:22px;letter-spacing:-.01em}.hd p{margin:4px 0 0;color:#6B7580}.hd img{height:24px}'+
+      '.k{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.k div{background:#FBF0E6;border-radius:14px;padding:12px 14px}.k span{display:block;font-size:11px;color:#6B7580}.k b{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}'+
+      'h3{margin:0 0 6px;font-size:14px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-size:11px;color:#9AA3AD;font-weight:500;text-align:left;padding:6px 0;border-bottom:1px solid #E7ECEA}th.n,td.n{text-align:right}td{padding:7px 0;border-top:1px solid #E7ECEA}'+
+      '.two{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}.fine{font-size:11px;color:#9AA3AD}@media print{html,body{background:#fff}.p{margin:0;max-width:none;border-radius:0;padding:6px}}';
+    var streams=STREAMS.map(function(s){ return '<tr><td>'+esc(s[1])+'</td><td class="n">'+esc(rands(ms.reduce(function(a,x){ return a+x.income[s[0]]; },0)))+'</td></tr>'; }).join('');
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Churpay · investor pack</title><style>'+css+'</style></head><body><main class="p">'+
+      '<div class="hd"><div><h1>Churpay · how the business is doing</h1><p>Live figures from Churpay’s records · '+esc(new Date().toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'}))+'</p></div><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay"></div>'+
+      '<div class="k"><div><span>Income, last 12 months</span><b>'+esc(randsK(y12))+'</b></div><div><span>Churches giving online · '+esc(monthLabel(m.month,true))+'</span><b>'+m.liveChurches+'</b></div><div><span>Costs, last 12 months</span><b>'+esc(randsK(c12))+'</b></div><div><span>'+(data.cash==null?'Cash':'Cash · runway')+'</span><b>'+(data.cash==null?'—':esc(randsK(data.cash)))+'</b>'+(data.runway!=null?'<span>'+data.runway+' months at this pace</span>':'')+'</div></div>'+
+      '<div class="two"><div><h3>Income and costs by month</h3><svg viewBox="0 0 '+(ms.length*44+12)+' 152" width="100%" role="img" aria-label="Income and costs by month">'+bars+'</svg><p class="fine">Teal: income. Grey: costs.</p></div>'+
+      '<div><h3>Where income comes from (12 months)</h3><table>'+streams+'</table></div></div>'+
+      '<div><h3>The plan · '+esc(pl.paths[pl.path])+' · '+esc(pl.rate)+' paying churches per rep a month</h3><table><thead><tr><th>Quarter end</th><th class="n">Paying churches</th><th class="n">Monthly income</th><th class="n">Monthly costs</th><th class="n">Cash position</th></tr></thead><tbody>'+planRows+'</tbody></table>'+
+      '<p class="fine">Lowest cash '+esc(randsK(pl.low*100))+(pl.lowMonth?' ('+esc(monthShortYear(pl.lowMonth))+')':'')+' · first month in profit '+esc(pl.firstProfit?monthLabel(pl.firstProfit):'later')+' · '+esc(String(last.paying||0))+' paying churches by '+esc(monthShortYear(last.month||''))+'. Slower sales: '+data.scenarios.map(function(s){ return s.rate+' a rep → lowest cash '+randsK(s.low*100); }).join(', ')+'.</p></div>'+
+      '<p class="fine">Income: platform fees on online giving, church subscriptions and invoices, message packs and church kit, demo churches left out. Costs: team pay, commission, kit stock and every cost Churpay recorded. Churpay (Pty) Ltd is not VAT-registered; amounts are as paid.</p>'+
+      '</main></body></html>';
+  }
+  function openPack(){ viewer('Investor pack', packHtml()); }
+  function viewer(title, html){
+    var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex='1200';
+    var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label',title);
+    var head=make('div','beta-form-modal__head'); var tw=make('div'); tw.appendChild(make('h3','',title)); tw.appendChild(make('p','','Print, or choose Save as PDF in the print window')); head.appendChild(tw);
+    var hb=make('div','sales-crm-modal-actions'); var pr=btn('Print','printer','primary'); var x=make('button','beta-form-modal__close'); x.type='button'; x.setAttribute('aria-label','Close'); x.appendChild(icon('x')); hb.appendChild(pr); hb.appendChild(x); head.appendChild(hb);
+    var frame=make('iframe','team-pay-frame'); frame.setAttribute('title',title); frame.srcdoc=html;
+    panel.appendChild(head); panel.appendChild(frame); backdrop.appendChild(panel); document.body.appendChild(backdrop); document.body.classList.add('beta-form-modal-open');
+    function close(){ backdrop.remove(); document.removeEventListener('keydown',onKey,true); if(!document.querySelector('.sales-crm-modal-backdrop')) document.body.classList.remove('beta-form-modal-open'); }
+    function onKey(ev){ if(ev.key==='Escape'){ ev.preventDefault(); close(); } }
+    document.addEventListener('keydown',onKey,true); x.addEventListener('click',close);
+    pr.addEventListener('click',function(){ try{ frame.contentWindow.focus(); frame.contentWindow.print(); }catch(_e){ C().toast('Could not print here'); } }); pr.focus();
+  }
+
+  /* ---- forms ---- */
+  function editEntry(e, kind){
+    var funding=kind==='FUNDING'; var cats=funding?data.fundingCategories:data.categories;
+    C().formPanel({title:e?'Edit '+e.description:(funding?'Money in':'Add a cost'),detail:funding?'Investment, a loan or money you put in. It adds to cash, not to income.':'A cost Churpay paid. Monthly ones repeat by themselves.',mode:'Finance',submitText:e?'Save':'Add',fields:[
+      {key:'description',label:funding?'What it is':'What it was for',required:true,value:e?e.description:'',placeholder:funding?'Seed investment':'Google Cloud servers'},
+      {key:'category',label:'Kind',type:'select',value:e?e.category:(funding?'OWNER':'TECH'),options:Object.keys(cats).map(function(k){ return {value:k,label:cats[k]}; })},
+      {key:'amount',label:'Amount (R)',inputmode:'decimal',required:true,value:e?moneyText(e.amountCents):'',placeholder:'3 500,00'},
+      {key:'spentOn',label:funding?'Date received':'Date paid',type:'date',required:true,value:e?String(e.spentOn).slice(0,10):today()},
+      {key:'supplier',label:funding?'From':'Paid to',value:e?(e.supplier||''):''}
+    ].concat(funding?[]:[
+      {key:'recurring',label:'Repeats every month',type:'select',value:e&&e.recurring?'yes':'no',options:[{value:'no',label:'No, once'},{value:'yes',label:'Yes, every month'}]},
+      {key:'endMonth',label:'Last month (when it stopped)',type:'month',value:e&&e.endMonth?String(e.endMonth).slice(0,7):'',help:'Leave empty while you still pay it'}
+    ]).concat([{key:'note',label:'Note',type:'textarea',value:e?(e.note||''):''}])}).then(function(v){ if(!v) return;
+      var amount=readMoney(v.amount); if(!isFinite(amount)||amount<=0){ fail(new Error('Write the amount, like 3 500,00')); return; }
+      var body={kind:funding?'FUNDING':'COST',category:v.category,description:v.description,amountCents:Math.round(amount*100),spentOn:v.spentOn,supplier:v.supplier,recurring:v.recurring==='yes',endMonth:v.endMonth||null,note:v.note};
+      return request(e?'/finance/entries/'+e.id:'/finance/entries',{method:e?'PATCH':'POST',body:body}).then(function(){ C().toast(e?'Saved':'Added'); return load(); });
+    }).catch(fail);
+  }
+  function editBalance(){
+    var s=data.settings||{};
+    C().formPanel({title:'Bank balance',detail:'What was in Churpay’s bank account on a date. Cash is counted from there: plus income and money in, minus costs.',mode:'Finance',submitText:'Save',fields:[
+      {key:'amount',label:'Balance (R)',inputmode:'decimal',required:true,value:moneyText(s.openingCashCents),placeholder:'250 000,00'},
+      {key:'date',label:'On this date (end of the day)',type:'date',required:true,value:s.openingCashDate?String(s.openingCashDate).slice(0,10):today()}
+    ]}).then(function(v){ if(!v) return; var a=readMoney(v.amount); if(!isFinite(a)){ fail(new Error('Write the balance, like 250 000,00')); return; }
+      return request('/finance/settings',{method:'PATCH',body:{openingCashCents:Math.round(a*100),openingCashDate:v.date,planPath:data.plan.path,planRate:data.plan.rate}}).then(function(){ C().toast('Saved'); return load(); });
+    }).catch(fail);
+  }
+
+  /* ---- bank statement import: the CSV is read here, each line gets a kind, and only chosen lines are saved ---- */
+  function parseCsv(textIn){
+    var rows=[], row=[], cell='', q=false;
+    for(var i=0;i<textIn.length;i++){ var ch=textIn[i];
+      if(q){ if(ch==='"'){ if(textIn[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; continue; }
+      if(ch==='"') q=true; else if(ch===','||ch===';') { row.push(cell); cell=''; } else if(ch==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; } else if(ch!=='\r') cell+=ch; }
+    if(cell||row.length){ row.push(cell); rows.push(row); }
+    return rows.filter(function(r){ return r.some(function(c){ return String(c).trim(); }); });
+  }
+  var MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  function readDate(v){ var s=String(v||'').trim(), m;
+    if((m=/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/.exec(s))) return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+    if((m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/.exec(s))) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+    if((m=/^(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{4})/i.exec(s))&&MONTHS[m[2].toLowerCase()]) return m[3]+'-'+String(MONTHS[m[2].toLowerCase()]).padStart(2,'0')+'-'+m[1].padStart(2,'0');
+    if((m=/^(\d{8})$/.exec(s))) return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);
+    return null; }
+  var GUESS=[[/google|gcp|cloud|aws|github|expo|hosting|domain|cloudflare|resend|metricool|canva|openai|anthropic|claude/i,'TECH'],[/twilio|whatsapp|meta|bulksms|smsportal/i,'MESSAGING'],[/apple|play console|app store/i,'APPS'],
+    [/engen|shell|sasol|caltex|total|bp |fuel|uber|bolt|toll|flysafair|airlink|lift|avis|gautrain/i,'TRAVEL'],[/vodacom|mtn|telkom|cell c|rain|airtime|data|afrihost/i,'OFFICE'],[/fee|charge|commission|monthly account|service fee/i,'BANK'],[/accountant|cipc|sars|attorney|legal|audit/i,'PROFESSIONAL'],[/facebook ads|google ads|print|banner|marketing/i,'MARKETING']];
+  function guess(desc){ for(var i=0;i<GUESS.length;i++){ if(GUESS[i][0].test(desc)) return GUESS[i][1]; } return 'OTHER'; }
+  function importBank(){
+    var input=make('input'); input.type='file'; input.accept='.csv,text/csv';
+    input.addEventListener('change',function(){ var f=input.files&&input.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ previewImport(String(r.result||'')); }; r.readAsText(f); });
+    input.click();
+  }
+  function previewImport(raw){
+    var rows=parseCsv(raw); if(rows.length<2){ fail(new Error('That file has no statement lines')); return; }
+    var hi=0; for(var i=0;i<Math.min(rows.length,15);i++){ if(rows[i].some(function(c){ return /date/i.test(c); })){ hi=i; break; } }
+    var head=rows[hi].map(function(h){ return String(h).trim().toLowerCase(); });
+    function col(re){ for(var k=0;k<head.length;k++){ if(re.test(head[k])) return k; } return -1; }
+    var cDate=col(/date/), cDesc=col(/desc|narr|detail|reference|transaction|particular/), cAmt=col(/^amount|amount$|^amount \(|value/), cDebit=col(/debit|money out|withdraw/), cCredit=col(/credit|money in|deposit/);
+    if(cDate<0||(cAmt<0&&cDebit<0)){ fail(new Error('Could not find the Date and Amount columns. Export the statement as CSV from your bank’s online banking.')); return; }
+    var lines=[];
+    rows.slice(hi+1).forEach(function(r){ var d=readDate(r[cDate]); if(!d) return; var desc=String(cDesc>=0?r[cDesc]:'').trim()||'Bank line';
+      var amt=cAmt>=0?readMoney(r[cAmt]):((readMoney(r[cCredit])||0)-Math.abs(readMoney(r[cDebit])||0)); if(!isFinite(amt)||!amt) return;
+      lines.push({date:d,description:desc.slice(0,200),cents:Math.round(amt*100)}); });
+    if(!lines.length){ fail(new Error('No dated lines with an amount were found')); return; }
+    var list=make('div','fin-import');
+    var opts='<option value="SKIP">Skip</option>'+Object.keys(data.categories).map(function(k){ return '<option value="C:'+k+'">Cost · '+esc(data.categories[k])+'</option>'; }).join('')+Object.keys(data.fundingCategories).map(function(k){ return '<option value="F:'+k+'">Money in · '+esc(data.fundingCategories[k])+'</option>'; }).join('');
+    var selects=[];
+    lines.forEach(function(l){ var row=make('div','fin-import-row'); row.appendChild(make('span','num',l.date)); var dd=make('span','',l.description); dd.title=l.description; row.appendChild(dd); row.appendChild(make('b','num'+(l.cents<0?'':' in'),(l.cents<0?'':'+ ')+rands(Math.abs(l.cents))));
+      var sel=make('select'); sel.innerHTML=opts; sel.setAttribute('aria-label','Kind for '+l.description);
+      // money out: our best guess of the cost; money in: skipped (Paystack settlements are income Churpay already counts)
+      sel.value=l.cents<0?'C:'+guess(l.description):'SKIP'; row.appendChild(sel); selects.push(sel); list.appendChild(row); });
+    list.read=function(){ return lines.map(function(l,i){ var v=selects[i].value; if(v==='SKIP') return null; return {kind:v[0]==='F'?'FUNDING':'COST',category:v.slice(2),description:l.description,amountCents:Math.abs(l.cents),spentOn:l.date}; }).filter(Boolean); };
+    C().formPanel({title:'Import bank statement',detail:lines.length+' lines. Choose what each one is; money coming in from Paystack is already counted as income, so it is skipped. Lines imported before are not added twice.',mode:'Finance',submitText:'Import',fields:[{key:'lines',label:'Lines',type:'custom',wide:true,build:function(){ return list; }}]})
+      .then(function(v){ if(!v) return; var chosen=v.lines||[]; if(!chosen.length){ C().toast('Nothing chosen'); return; }
+        return request('/finance/import',{method:'POST',body:{lines:chosen}}).then(function(r){ C().toast(r.added+' added'+(r.skipped?' · '+r.skipped+' were already there':'')); return load(); }); }).catch(fail);
+  }
+
+  function renderAll(){
+    if(hosts.overview) renderOverview(hosts.overview);
+    if(hosts.income) renderIncome(hosts.income);
+    if(hosts.costs) renderCosts(hosts.costs);
+    if(hosts.pnl) renderPnl(hosts.pnl);
+    if(hosts.plan) renderPlan(hosts.plan);
+    if(hosts.pack) renderPack(hosts.pack);
+  }
+  function mount(map){
+    if(mounted) return; mounted=true; hosts=map||{};
+    Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance'); hosts[k].appendChild(make('p','sub','Loading…')); } });
+    load();
+  }
+  window.ChurpayFinance={mount:mount,reload:load};
+})();

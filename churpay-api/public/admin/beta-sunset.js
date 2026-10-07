@@ -14,6 +14,7 @@
       churches: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Churches', p: 'Directory, onboarding, members', ob: 'ob-church', b: 'Onboarding', s: 'FICA documents waiting for review.', chip: 'Review queue', go: ['churches', ''] },
       crm: { il: 'il-greeter', vb: '0 0 150 104', h1: 'CRM', p: 'Leads, demos, follow-ups and commission', ob: 'ob-people', b: 'Pipeline', s: 'Demo bookings from the website and the reps.', chip: 'Add lead', act: '#suSalesCrm [data-crm="add"]', go: ['crm', ''] },
       growth: { il: 'il-growth', vb: '0 0 150 104', h1: 'Growth', p: 'Analytics, marketplace, projects', ob: 'ob-globe', b: 'Marketplace', s: 'Church jobs and projects waiting for review.', chip: 'Open marketplace', go: ['growth', 'Marketplace'] },
+      finance: { il: 'il-counter', vb: '0 0 150 104', h1: 'Finance', p: 'Income, costs, cash and the plan investors see', ob: 'ob-bank', b: 'Cash and runway', s: 'Your bank balance, plus every month’s profit and money in since.', chip: 'Add a cost', act: '#suFinOverview [data-fin="add"]', go: ['finance', ''] },
       admin: { il: 'il-keys', vb: '0 0 150 104', h1: 'Admin', p: 'Settings, audit, support', ob: 'ob-cert', b: 'Audit', s: 'Every owner and support action, today.', chip: 'Open audit', go: ['admin', ''] }
     },
     support: {
