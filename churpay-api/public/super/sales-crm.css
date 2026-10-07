@@ -202,7 +202,7 @@
 .sales-crm-comment b{font-weight:600}
 .sales-crm-comment small{color:var(--muted,#6B7580)}
 .sales-crm-comment p{margin:2px 0 0;white-space:pre-wrap}
-.sales-crm-comment .sales-crm-text-action{margin-top:2px;font-size:12px}
+.sales-crm-comment .sales-crm-text-action{margin-top:2px;margin-right:14px;font-size:12px}
 
 /* notifications: unread count on the button, unread rows tinted */
 .sales-crm-notif-btn{position:relative}

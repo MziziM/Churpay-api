@@ -1079,7 +1079,8 @@
           if((a.comments||[]).length){
             var cl=make('div','sales-crm-comments');
             a.comments.forEach(function(c){
-              var item=make('div','sales-crm-comment'); var top=make('div','sales-crm-comment-top'); top.appendChild(make('b','',(c.authorName||c.authorEmail||'').split(' ')[0])); top.appendChild(make('small','',' · '+whenLabel(c.createdAt))); item.appendChild(top); item.appendChild(make('p','',c.body));
+              var item=make('div','sales-crm-comment'); var top=make('div','sales-crm-comment-top'); top.appendChild(make('b','',(c.authorName||c.authorEmail||'').split(' ')[0])); top.appendChild(make('small','',' · '+whenLabel(c.createdAt)+(c.editedAt?' · edited':''))); item.appendChild(top); item.appendChild(make('p','',c.body));
+              if(state.role==='OWNER'||c.authorEmail===me){ var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(){ editComment(a,c); }); item.appendChild(ed); }
               if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); item.appendChild(x); }
               cl.appendChild(item);
             });
@@ -1232,6 +1233,13 @@
           toast('Saving…');
           return Promise.all(jobs).then(function(fl){ if(fl.length) body.files=fl; return request('/activities/'+a.id,{method:'PATCH',body:body}); }).then(function(){ toast('Entry updated'); return refresh(); });
         }).catch(function(err){ toast(err.message||'Could not save the change'); });
+      }
+      function editComment(a, c){
+        formPanel({title:'Edit comment',detail:whenLabel(c.createdAt)+' · '+(c.authorName||c.authorEmail||''),mode:'Log',submitText:'Save changes',fields:[
+          {key:'body',label:'Comment',type:'textarea',wide:true,required:true,value:c.body||''}
+        ]}).then(function(values){ if(!values) return;
+          return request('/activity-comments/'+c.id,{method:'PATCH',body:{body:values.body}}).then(function(){ toast('Comment updated'); return refresh(); });
+        }).catch(function(err){ toast(err.message||'Could not save the comment'); });
       }
       function commentOn(a){
         var k=KINDS[a.kind]||KINDS.NOTE;

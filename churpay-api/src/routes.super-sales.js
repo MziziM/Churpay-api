@@ -1043,7 +1043,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
                 coalesce((select json_agg(json_build_object('id', f.id, 'kind', f.kind, 'mime', f.mime, 'filename', f.filename, 'size', f.size_bytes) order by f.created_at)
                           from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files,
                 coalesce((select json_agg(json_build_object('id', c.id, 'body', c.body, 'createdAt', c.created_at, 'authorEmail', lower(c.author_email),
-                                                            'authorName', coalesce(cr.full_name, c.author_email)) order by c.created_at)
+                                                            'authorName', coalesce(cr.full_name, c.author_email), 'editedAt', c.edited_at) order by c.created_at)
                           from sales_activity_comments c left join sales_reps cr on lower(cr.email) = lower(c.author_email)
                           where c.activity_id = a.id), '[]'::json) as comments
          from sales_activities a left join sales_reps r on lower(r.email) = lower(a.actor_email)
@@ -1317,6 +1317,29 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       );
       res.status(201).json({ comment });
       notifyComment(req, row, comment).catch((err) => console.error("[sales] comment email failed", err?.message || err));
+    })
+  );
+  // the person who wrote a comment fixes it, or the owner, as with timeline entries (founder 2026-10-07: "add edit on comments")
+  router.patch(
+    "/sales/activity-comments/:commentId",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const params = [uuid(req.params.commentId)];
+      const row = await db.oneOrNone(
+        `select c.id, lower(c.author_email) as "authorEmail" from sales_activity_comments c
+           join sales_activities a on a.id = c.activity_id join sales_leads l on l.id = a.lead_id
+          where c.id = $1 and ${scope(req, params)}`, params);
+      if (!row) throw failure(404, "That comment was not found.");
+      if (isRep(req) && row.authorEmail !== actor(req)) throw failure(403, "Only the person who wrote this comment can change it.");
+      const body = text(req.body?.body, 1000);
+      if (!body) throw failure(400, "Write the comment first.");
+      const comment = await db.one(
+        `update sales_activity_comments set body = $2, edited_at = now() where id = $1
+         returning id, body, created_at as "createdAt", edited_at as "editedAt", lower(author_email) as "authorEmail"`,
+        [row.id, body]
+      );
+      res.json({ comment });
     })
   );
   // deleting stays the owner's alone, as with timeline entries
