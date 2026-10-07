@@ -112,11 +112,11 @@
 
     function renderTeam(){
       clear(teamCard); var list=state.data.employees;
-      teamCard.appendChild(make('h3','','Your team')); teamCard.appendChild(make('p','sub',list.filter(function(e){ return e.status==='ACTIVE'; }).length+' on the payroll · a rep linked here gets their CRM commission on their payslip'));
+      teamCard.appendChild(make('h3','','Your team')); teamCard.appendChild(make('p','sub',list.filter(function(e){ return e.status==='ACTIVE'; }).length+' on the payroll · sales reps join by themselves from the CRM, with their commission on their payslip; open Edit to set salary, SARS and bank details'));
       var tbl=make('div','beta-table-host'); teamCard.appendChild(tbl);
       var cols=[
         {label:'Name',render:function(e){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',e.fullName)); w.appendChild(make('span','sales-crm-line muted',[e.roleTitle,e.repEmail?'Sales rep':''].filter(Boolean).join(' · ')||'—')); return w; }},
-        {label:'Salary',align:'right',render:function(e){ return rands(e.baseSalaryCents)+' a month'; }},
+        {label:'Salary',align:'right',render:function(e){ return Number(e.baseSalaryCents)>0?rands(e.baseSalaryCents)+' a month':make('em','stw wait',e.repEmail?'Commission only · set salary':'Set salary'); }},
         {label:'Bank',render:function(e){ return e.bankName?(e.bankName+' ····'+String(e.bankAccountNumber||'').slice(-4)):'Not added'; }},
         {label:'Status',status:false,render:function(e){ return make('em','stw '+(e.status==='ACTIVE'?'ok':'off'),e.status==='ACTIVE'?'On payroll':'Left'); }},
         {label:'Actions',render:function(e){ var b=btn('Edit','pencil'); b.addEventListener('click',function(){ editEmployee(e); }); return b; }}

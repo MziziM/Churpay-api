@@ -2415,6 +2415,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const item = { salaryCents: cents(e.baseSalaryCents), commissionCents: c.commissionCents, bonusCents: c.bonusCents, kitCents: c.kitCents,
           otherEarningsCents: cents(k.otherEarningsCents), otherDeductionsCents: cents(k.otherDeductionsCents) };
         const p = await priceTeamItem(item, e, run, settings);
+        if (!p.grossCents) continue; // nothing to pay this month (no salary set and no commission): no payslip
         await t.none(
           `insert into team_pay_items (run_id, employee_id, employee_name, role_title, rep_email, salary_cents, commission_cents, commission_churches,
              bonus_cents, kit_cents, other_earnings_cents, other_deductions_cents, gross_cents, paye_cents, uif_employee_cents, uif_employer_cents,
@@ -2429,11 +2430,30 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   }
   const draftRun = async (id) => { const run = await teamRun(uuid(id)); if (!run) throw failure(404, "That pay run was not found."); if (run.status !== "DRAFT") throw failure(409, "This pay run is approved. Reopen it to change it."); return run; };
 
+  // The team list fills itself (founder 2026-10-07: "why is it not added automatically, Sine is our sales rep and I am
+  // the CEO"): every active sales rep who can sign in, and the CEO (the owner signed in), once each. A rep or the CEO
+  // already on the list, even marked as left, is never added again; salary and SARS details are filled in by the owner.
+  async function syncTeam(req) {
+    await db.none(
+      `insert into team_pay_employees (full_name, email, phone, role_title, rep_email, created_by)
+       select r.full_name, lower(r.email), r.phone, 'Sales rep', lower(r.email), 'system'
+       from sales_reps r
+       where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')
+         and not exists (select 1 from team_pay_employees e where lower(e.rep_email) = lower(r.email) or lower(e.email) = lower(r.email))`);
+    const ceoName = text(process.env.SUPER_ADMIN_NAME, 120) || "Mzwakhe Mzizi";
+    await db.none(
+      `insert into team_pay_employees (full_name, email, role_title, created_by)
+       select $1, $2, 'CEO', 'system'
+       where not exists (select 1 from team_pay_employees e where e.role_title = 'CEO' or lower(e.email) = $2)`,
+      [ceoName, actor(req)]);
+  }
+
   router.get(
     "/sales/team-pay",
     requireOwner,
     wrap(async (req, res) => {
       await loadActor(req);
+      await syncTeam(req);
       const [settings, employees, runs, reps] = await Promise.all([
         teamSettings(),
         db.any(`select ${TEAM_EMPLOYEE_COLUMNS} from team_pay_employees order by status, full_name`),

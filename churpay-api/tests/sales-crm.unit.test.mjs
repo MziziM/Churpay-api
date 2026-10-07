@@ -280,3 +280,12 @@ test("Team pay: owner only, SARS deductions only once registered, a rep's CRM mo
   const payments = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
   assert.match(payments, /export function calculatePayrollStatutory\(/);
 });
+
+test("HR fills itself: every active sales rep who can sign in, and the CEO, once each (founder 2026-10-07)", async () => {
+  const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const sync = source.slice(source.indexOf("async function syncTeam"), source.indexOf('"/sales/team-pay",'));
+  assert.match(sync, /c\.super_role = 'SALES'/);
+  assert.match(sync, /not exists \(select 1 from team_pay_employees e where lower\(e\.rep_email\) = lower\(r\.email\) or lower\(e\.email\) = lower\(r\.email\)\)/);
+  assert.match(sync, /e\.role_title = 'CEO'/);
+  assert.match(source, /await syncTeam\(req\);/);
+});
