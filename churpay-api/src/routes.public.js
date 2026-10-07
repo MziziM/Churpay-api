@@ -274,8 +274,8 @@ router.get("/churches", async (req, res) => {
     const where = `where coalesce(active, true) = true
         and coalesce(is_demo, false) = false
         and ($1::text is null or name ilike $1 or join_code ilike $1)`;
-    // Where to find the church and how to reach it, and its next service (founder 2026-09-29: the directory used to
-    // offer only Give). The church's own contact line and email, never a person's name or the pastor's number.
+    // Where to find the church and its next service (founder 2026-09-29: the directory used to offer only Give).
+    // Address only, no phone or email (founder 2026-10-07: "remove contact details of churches leave only addresses").
     const rows = await db.manyOrNone(
       `
       select
@@ -287,8 +287,6 @@ router.get("/churches", async (req, res) => {
         nullif(trim(concat_ws(', ', nullif(trim(c.address_line1), ''), nullif(trim(c.address_line2), ''))), '') as "street",
         nullif(trim(c.city), '') as "city",
         nullif(trim(c.province), '') as "province",
-        nullif(trim(c.contact_phone), '') as "phone",
-        nullif(trim(c.contact_email), '') as "email",
         nxt."serviceName" as "nextServiceName",
         nxt."serviceDate" as "nextServiceDate",
         nxt."startTime" as "nextServiceTime"

@@ -139,8 +139,6 @@ export function churchVisit(c) {
   return {
     where,
     next,
-    phone: c.phone || '',
-    email: c.email || '',
     directions: where ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}` : '',
   };
 }

@@ -23,7 +23,7 @@ const steps = [
     <div class="tools"><div class="filters"><Button href="/onboarding" kind="teal">Set up your church</Button></div><label class="search"><input type="search" placeholder="Search a church name or join code" aria-label="Search churches" data-search /></label></div>
     {!live && <p class="ex">Shown from the last snapshot: the platform could not be reached when this page was built.</p>}
     <ul class="cards church-cards" data-church-list>
-      {churches.map(c => <li class="pcard t-page"><div class="cover">{c.logo ? <img src={c.logo} alt={c.name} loading="lazy" /> : <span class="ch-initial lg" aria-hidden="true">{c.initials}</span>}</div><div class="body"><b>{c.name}</b><small>Verified · giving on Sundays</small>{c.where && <small class="where">{c.where}</small>}{c.next && <div class="meta"><span>Next service</span><span class="num">{c.next}</span></div>}{(c.phone || c.email) && <div class="contact">{c.phone && <a href={`tel:${c.phone.replace(/\s+/g, '')}`}>{c.phone}</a>}{c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}</div>}<div class="acts"><Button href={c.href || '/give'} kind="outl">Give</Button>{c.directions && <Button href={c.directions} kind="outl">Directions</Button>}</div></div></li>)}
+      {churches.map(c => <li class="pcard t-page"><div class="cover">{c.logo ? <img src={c.logo} alt={c.name} loading="lazy" /> : <span class="ch-initial lg" aria-hidden="true">{c.initials}</span>}</div><div class="body"><b>{c.name}</b><small>Verified · giving on Sundays</small>{c.where && <small class="where">{c.where}</small>}{c.next && <div class="meta"><span>Next service</span><span class="num">{c.next}</span></div>}<div class="acts"><Button href={c.href || '/give'} kind="outl">Give</Button>{c.directions && <Button href={c.directions} kind="outl">Directions</Button>}</div></div></li>)}
     </ul>
     <p class="empty" hidden>No church by that name yet. Ask them to set up on Churpay, it takes an afternoon.</p>
     <div class="pager ch-pager" data-pager hidden>
@@ -56,7 +56,7 @@ const steps = [
       const day = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, '');
       next = [day, c.nextServiceTime, c.nextServiceName].filter(Boolean).join(' · ');
     }
-    return { where, next, phone: c.phone || '', email: c.email || '', directions: where ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}` : '' };
+    return { where, next, directions: where ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}` : '' };
   };
   const root = document.querySelector('[data-church-page]');
   if (root) {
@@ -98,12 +98,6 @@ const steps = [
         const l = document.createElement('span'); l.textContent = 'Next service';
         const n = document.createElement('span'); n.className = 'num'; n.textContent = v.next;
         m.append(l, n); body.append(m);
-      }
-      if (v.phone || v.email) {
-        const ct = document.createElement('div'); ct.className = 'contact';
-        if (v.phone) { const a = document.createElement('a'); a.href = `tel:${v.phone.replace(/\s+/g, '')}`; a.textContent = v.phone; ct.append(a); }
-        if (v.email) { const a = document.createElement('a'); a.href = `mailto:${v.email}`; a.textContent = v.email; ct.append(a); }
-        body.append(ct);
       }
       const acts = document.createElement('div'); acts.className = 'acts';
       const give = document.createElement('a'); give.className = 'btn outl'; give.textContent = 'Give';
