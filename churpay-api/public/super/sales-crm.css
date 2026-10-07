@@ -203,3 +203,9 @@
 .sales-crm-comment small{color:var(--muted,#6B7580)}
 .sales-crm-comment p{margin:2px 0 0;white-space:pre-wrap}
 .sales-crm-comment .sales-crm-text-action{margin-top:2px;font-size:12px}
+
+/* notifications: unread count on the button, unread rows tinted */
+.sales-crm-notif-btn{position:relative}
+.sales-crm-notif-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:#E07A5F;color:#fff;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.sales-crm-notif-count[hidden]{display:none}
+.rows>.is-unread{background:rgba(9,168,149,.06)}

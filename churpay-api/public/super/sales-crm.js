@@ -551,11 +551,12 @@
       p.shell.appendChild(rows); if(p.focus) p.focus();
     });
     var ratingsBtn=make('button','btn ghost'); ratingsBtn.type='button'; ratingsBtn.setAttribute('data-crm','ratings'); ratingsBtn.appendChild(icon('star')); ratingsBtn.appendChild(document.createTextNode(' Ask churches for ratings')); ratingsBtn.hidden=true;
+    var notifBtn=make('button','btn ghost sales-crm-notif-btn'); notifBtn.type='button'; notifBtn.setAttribute('data-crm','notifications'); notifBtn.appendChild(icon('bell')); notifBtn.appendChild(document.createTextNode(' Notifications')); var notifCount=make('span','sales-crm-notif-count'); notifCount.hidden=true; notifBtn.appendChild(notifCount);
     var activityBtn=make('button','btn ghost'); activityBtn.type='button'; activityBtn.setAttribute('data-crm','activity'); activityBtn.appendChild(icon('list-check')); activityBtn.appendChild(document.createTextNode(' Team activity')); activityBtn.hidden=true;
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
@@ -852,6 +853,29 @@
     }
 
     /* ---- the report: how the pipeline is doing ---- */
+    /* ---- notifications: comments and assigned churches, unread count on the button (founder 2026-10-07) ---- */
+    function paintNotifCount(n){ notifCount.hidden=!n; notifCount.textContent=n>99?'99+':String(n||''); notifBtn.setAttribute('aria-label','Notifications'+(n?', '+n+' unread':'')); }
+    function loadNotifCount(){ return request('/notifications').then(function(d){ paintNotifCount(d.unread||0); return d; }).catch(function(){ return null; }); }
+    function openNotifications(){
+      var p=openPanel('Notifications','Comments on your churches and churches given to you. Open one to see it on the timeline.','CRM'); p.focus();
+      var tools=make('div','sales-crm-head'); var all=make('button','btn ghost','Mark all read'); all.type='button'; tools.appendChild(make('span','')); tools.appendChild(all); p.shell.appendChild(tools);
+      var card=make('section','card'); var rows=make('div','rows'); card.appendChild(rows); p.shell.appendChild(card);
+      function paint(d){
+        clear(rows); paintNotifCount(d.unread||0);
+        if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet','Comments on your churches and churches given to you show here')); return; }
+        d.items.forEach(function(n){
+          var row=illoRow(n.kind==='COMMENT'?'ob-chat':'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
+          if(!n.readAt) row.classList.add('is-unread');
+          row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
+          var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); }); if(n.leadId){ p.close(null); openLead(n.leadId); } };
+          row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });
+          rows.appendChild(row);
+        });
+      }
+      all.addEventListener('click',function(){ request('/notifications/read',{method:'POST',body:{all:true}}).then(function(){ return request('/notifications'); }).then(paint).catch(function(err){ toast(err.message||'Could not mark them read'); }); });
+      request('/notifications').then(paint).catch(function(err){ clear(rows); rows.appendChild(make('p','table-count-note',err.message||'Could not load notifications')); });
+    }
+
     /* ---- team activity (owner): what each rep did in a day or a week, without opening every church ---- */
     function openActivity(){
       var p=openPanel('Team activity','What each rep logged: calls, WhatsApps, visits, demos and notes. Open a church from any line.','Owner only'); p.focus();
@@ -1291,7 +1315,7 @@
     tabs.addEventListener('keydown',function(ev){ if(ev.key!=='Enter'&&ev.key!==' ') return; var s=ev.target.closest('[data-view]'); if(!s) return; ev.preventDefault(); s.click(); });
     var searchTimer=null; searchInput.addEventListener('input',function(){ window.clearTimeout(searchTimer); searchTimer=window.setTimeout(function(){ state.search=searchInput.value.trim(); load(); },280); });
     ownerSelect.addEventListener('change',function(){ state.owner=ownerSelect.value; load(); });
-    addBtn.addEventListener('click',addLead); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
+    addBtn.addEventListener('click',addLead); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); notifBtn.addEventListener('click',openNotifications); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
     // churches already on Churpay: each gets its own link, emailed to its pastor and admins, after the owner sees the list
     ratingsBtn.addEventListener('click',function(){
       request('/feedback/ask-churches').then(function(d){
@@ -1319,7 +1343,11 @@
       else { headText.querySelector('h3').textContent='Your leads'; sub.textContent='Every church you are speaking to. Demo bookings the owner hands you land here too.'; }
       if(opts.onReady && opts.onReady(state)===false) return;
       outboxChanged(); flushOutbox().then(function(n){ if(n) load(); });
-      return loadReps().then(load);
+      return loadReps().then(load).then(function(){
+        // a comment email's button lands here: open that church
+        var m=/^#lead-([0-9a-f-]{36})$/i.exec(window.location.hash||''); if(m){ try{ history.replaceState(null,'',window.location.pathname); }catch(_e){} openLead(m[1]); }
+        loadNotifCount(); window.setInterval(function(){ if(!document.hidden) loadNotifCount(); }, 120000);
+      });
     }).catch(function(err){ meta.textContent=err.status===401||err.status===403?'Sign in again to see the pipeline.':"Couldn't load the pipeline."; if((err.status===401||err.status===403)&&opts.onSignedOut) opts.onSignedOut(); });
     return {reload:load,ready:ready,state:state};
   }

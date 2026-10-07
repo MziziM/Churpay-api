@@ -1214,6 +1214,89 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     return row;
   }
 
+  // ---- CRM notifications: an unread list under the Notifications button (founder 2026-10-07) ----------------
+  async function addNotification({ to, kind, leadId = null, activityId = null, actorEmail = null, title, body = null }) {
+    if (!to || !title) return;
+    await db.none(
+      `insert into sales_notifications (recipient_email, kind, lead_id, activity_id, actor_email, title, body) values (lower($1), $2, $3, $4, $5, $6, $7)`,
+      [to, kind, leadId, activityId, actorEmail, text(title, 200), body ? text(body, 500) : null]
+    ).catch((err) => { if (err?.code !== "42P01") throw err; });
+  }
+  router.get(
+    "/sales/notifications",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const me = actor(req);
+      const [items, unread] = await Promise.all([
+        db.any(
+          `select n.id, n.kind, n.lead_id as "leadId", n.title, n.body, n.created_at as "createdAt", n.read_at as "readAt"
+             from sales_notifications n where lower(n.recipient_email) = $1 order by n.created_at desc limit 40`, [me]),
+        db.one(`select count(*)::int as n from sales_notifications where lower(recipient_email) = $1 and read_at is null`, [me]),
+      ]).catch((err) => { if (err?.code === "42P01") return [[], { n: 0 }]; throw err; });
+      res.json({ items, unread: unread.n });
+    })
+  );
+  router.post(
+    "/sales/notifications/read",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 100).map(uuid).filter(Boolean) : [];
+      const all = req.body?.all === true;
+      if (!all && !ids.length) throw failure(400, "Nothing to mark read.");
+      await db.none(
+        `update sales_notifications set read_at = now() where lower(recipient_email) = $1 and read_at is null ${all ? "" : "and id = any($2::uuid[])"}`,
+        all ? [actor(req)] : [actor(req), ids]
+      );
+      res.json({ ok: true });
+    })
+  );
+
+  // A comment reaches the other side by email at once (founder 2026-10-07: "how reps be notified of the comments?"):
+  // the owner's comment goes to the rep who owns the church, a rep's comment goes to the owner. The button opens the
+  // CRM on that church (#lead-<id>).
+  async function notifyComment(req, row, comment) {
+    const author = actor(req);
+    const authorRow = await db.oneOrNone(`select full_name as "fullName" from sales_reps where lower(email) = $1`, [author]);
+    const authorName = authorRow?.fullName || author;
+    let recipients = [];
+    if (isRep(req)) {
+      recipients = (await db.any(`select lower(email) as email from super_admin_credentials where upper(coalesce(super_role, '')) = 'OWNER'`)).map((r) => r.email);
+    } else if (row.ownerEmail) {
+      recipients = [row.ownerEmail];
+    }
+    recipients = [...new Set(recipients)].filter((e) => e && e !== author);
+    if (!recipients.length) return;
+    const KIND = { CALL: "Call", WHATSAPP: "WhatsApp", VISIT: "Visit", DEMO: "Demo", EMAIL: "Email", NOTE: "Note", STAGE: "Update" };
+    const OUT = { REACHED: "answered", NO_ANSWER: "no answer" };
+    const when = new Date(row.createdAt).toLocaleString("en-ZA", { timeZone: SALES_TIMEZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+    const base = String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+    for (const to of recipients) {
+      await addNotification({ to, kind: "COMMENT", leadId: row.leadId, activityId: row.id, actorEmail: author,
+        title: `${authorName.split(" ")[0]} commented on ${row.churchName}`, body: comment.body }).catch(() => {});
+      const toRep = !(await db.oneOrNone(`select 1 from super_admin_credentials where lower(email) = $1 and upper(coalesce(super_role, '')) = 'OWNER'`, [to]));
+      const mail = buildBrandedInfoEmail({
+        subject: `${authorName.split(" ")[0]} commented on ${row.churchName}`,
+        recipientName: "there",
+        headline: "New comment",
+        intro: `${authorName} commented on your ${String(KIND[row.kind] || "entry").toLowerCase()} with ${row.churchName}.`,
+        statusPill: "CRM · COMMENT",
+        details: [
+          ["Church", row.churchName],
+          ["Entry", `${KIND[row.kind] || row.kind}${OUT[row.outcome] ? " · " + OUT[row.outcome] : ""} · ${when}`],
+          row.note ? ["What was logged", String(row.note).slice(0, 300)] : null,
+          ["Comment", comment.body],
+        ].filter(Boolean),
+        notes: ["Reply with a comment under the same entry so the conversation stays on the church."],
+        actionLabel: "Open the church",
+        actionUrl: `${base}/super/${toRep ? "sales-beta" : "beta"}.html#lead-${row.leadId}`,
+        webBaseUrl: "https://churpay.com",
+      });
+      await sendEmail({ to, ...mail, idempotencyKey: `crm-comment:${comment.id}:${to}` });
+    }
+  }
+
   // ---- comments on a timeline entry: the owner coaches, the rep answers, on the lead itself (founder 2026-10-07) ----
   router.post(
     "/sales/activities/:activityId/comments",
@@ -1221,7 +1304,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       await loadActor(req);
       const params = [uuid(req.params.activityId)];
-      const row = await db.oneOrNone(`select a.id from sales_activities a join sales_leads l on l.id = a.lead_id where a.id = $1 and ${scope(req, params)}`, params);
+      const row = await db.oneOrNone(
+        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", l.id as "leadId", l.church_name as "churchName",
+                lower(l.owner_email) as "ownerEmail"
+           from sales_activities a join sales_leads l on l.id = a.lead_id where a.id = $1 and ${scope(req, params)}`, params);
       if (!row) throw failure(404, "That entry was not found.");
       const body = text(req.body?.body, 1000);
       if (!body) throw failure(400, "Write the comment first.");
@@ -1230,6 +1316,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         [row.id, actor(req), body]
       );
       res.status(201).json({ comment });
+      notifyComment(req, row, comment).catch((err) => console.error("[sales] comment email failed", err?.message || err));
     })
   );
   // deleting stays the owner's alone, as with timeline entries
@@ -1640,6 +1727,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (moved.length) {
         const names = await db.any(`select church_name from sales_leads where id = any($1::uuid[]) order by church_name`, [moved]);
         notifyAssigned(ownerEmail, names.map((n) => n.church_name), actor(req));
+        for (const leadId of moved.slice(0, 50)) {
+          const church = (await db.oneOrNone(`select church_name from sales_leads where id = $1`, [leadId]))?.church_name || "A church";
+          await addNotification({ to: ownerEmail, kind: "ASSIGNED", leadId, actorEmail: actor(req), title: `${church} is yours`, body: "The owner assigned this church to you." }).catch(() => {});
+        }
       }
       res.json({ ok: true, assigned: moved.length });
     })

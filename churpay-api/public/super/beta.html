@@ -3116,6 +3116,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     // The CRM tab is its own module (sales-crm.js). It mounts the first time the page is actually on screen, so
     // opening the portal does not pay for a pipeline nobody is looking at.
     var salesCrmMounted=false;
+    // a comment email's button (#lead-<id>) opens the CRM tab, whose CRM then opens that church
+    if(/^#lead-[0-9a-f-]{36}$/i.test(window.location.hash||'')){ window.setTimeout(function(){ var crmBtn=document.querySelector('#nav button[data-tab="crm"]'); if(crmBtn) crmBtn.click(); window.setTimeout(mountSalesCrmWhenVisible,80); }, 400); }
     function mountSalesCrmWhenVisible(){
       var crmHost=$('suSalesCrm');
       // mounted once the CRM tab is open (any pill), so the overview cards can open leads and the CRM's own buttons
