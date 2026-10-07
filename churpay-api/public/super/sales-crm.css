@@ -63,7 +63,7 @@
 .sales-crm-modal .tbl th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:8px;border-bottom:1px solid var(--line)}
 .sales-crm-modal .tbl td{padding:9px 8px;border-top:1px solid var(--line-2,var(--line))}
 .sales-crm-modal .tbl .r{text-align:right}
-.sales-crm-modal .beta-app-list tbody td{background:transparent!important;border:0!important;border-top:1px solid var(--line-2,var(--line))!important;padding:9px 8px!important;font-size:12px!important;height:auto}
+.sales-crm-modal .beta-app-list tbody td{background:transparent!important;border:0!important;border-top:1px solid var(--line-2,var(--line))!important;padding:9px 8px!important;font-size:14.5px!important;height:auto}
 .sales-crm-modal .beta-app-list tbody tr{filter:none;animation:none}
 .sales-crm-modal .beta-app-list thead th{position:static;font-size:12px!important;font-weight:600!important;color:var(--muted)!important;padding:8px!important;background:transparent!important;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important}
 .sales-crm-modal .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0}

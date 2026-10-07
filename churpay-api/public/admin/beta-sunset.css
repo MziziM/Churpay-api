@@ -961,8 +961,8 @@ html:not(.icons-ready) .ti{visibility:hidden}
 @media (max-width:760px){.cal .nv-grid.hy{grid-template-columns:1fr}}
 /* ---------- generated tables in the lock language: .tbl rhythm, status words, quiet text actions, brick progress ---------- */
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list table{font-size:12px}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-size:12px!important;font-weight:600!important;color:var(--muted)!important;padding:8px 8px!important;white-space:nowrap}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{font-size:12px!important;padding:9px 8px!important;border-top:1px solid var(--line-2,var(--line))!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-weight:600!important;color:var(--muted)!important;padding:8px 8px!important;white-space:nowrap}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{padding:9px 8px!important;border-top:1px solid var(--line-2,var(--line))!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st{font-size:12px!important;font-weight:500!important;gap:4px!important;white-space:nowrap}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st i{width:auto!important;height:auto!important;border-radius:0!important;background:transparent!important;font-family:"tabler-icons"!important;font-style:normal;font-size:14px;line-height:1;display:inline-block}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.ok i::before{content:"\ea67"}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.warn i::before{content:"\ea6e"}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.bad i::before{content:"\ea06"}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.muted i::before,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st.neutral i::before{content:"\ea6b"}
