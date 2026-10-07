@@ -149,7 +149,7 @@
 
   // a row in the portal's card language: illustration, title, quiet second line, optional word on the right
   var SVGNS='http://www.w3.org/2000/svg';
-  var KIND_ILLO={CALL:'ob-bell',WHATSAPP:'ob-people',VISIT:'ob-house',DEMO:'ob-laptop',EMAIL:'ob-statement',NOTE:'ob-cert',STAGE:'ob-cal'};
+  var KIND_ILLO={CALL:'ob-call',WHATSAPP:'ob-chat',VISIT:'ob-house',DEMO:'ob-laptop',EMAIL:'ob-mail',NOTE:'ob-cert',STAGE:'ob-cal'};
   function bricksEl(pct,count){ var on=Math.round(Math.max(0,Math.min(100,pct))/100*count); var w=make('div','bricks'); for(var i=0;i<count;i++) w.appendChild(make('i',i<on?'on':'')); return w; }
   function ordinal(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
   function daysLeftInMonth(){ var t=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); var end=new Date(t.getFullYear(),t.getMonth()+1,0); return end.getDate()-t.getDate()+1; }
