@@ -62,6 +62,8 @@ export async function loadTeamActivity({ from, to, rep = "" } = {}) {
 // ---- the owner's 18:00 email: each rep's day, so nobody has to open every church ----------------------------
 const KIND_LABEL = { CALL: "Call", WHATSAPP: "WhatsApp", VISIT: "Visit", DEMO: "Demo", EMAIL: "Email", NOTE: "Note" };
 const OUTCOME_LABEL = { REACHED: "answered", NO_ANSWER: "no answer" };
+// a call is answered; a WhatsApp or email is sent
+const outcomeLabel = (a) => (a.outcome === "REACHED" && a.kind !== "CALL" ? " · sent" : OUTCOME_LABEL[a.outcome] ? ` · ${OUTCOME_LABEL[a.outcome]}` : "");
 const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -83,7 +85,7 @@ export function buildTeamDayEmail(data, { buildBrandedInfoEmail = defaultBranded
   const t = data.summary.reduce((a, r) => ({ calls: a.calls + r.calls, visits: a.visits + r.visits, demos: a.demos + r.demos, whatsapp: a.whatsapp + r.whatsapp, quiet: a.quiet + (repDayLine(r) === "Nothing logged today" ? 1 : 0) }), { calls: 0, visits: 0, demos: 0, whatsapp: 0, quiet: 0 });
   const headline = [t.calls ? plural(t.calls, "call", "calls") : "", t.whatsapp ? `${t.whatsapp} WhatsApp` : "", t.visits ? plural(t.visits, "visit", "visits") : "", t.demos ? plural(t.demos, "demo", "demos") : ""].filter(Boolean).join(", ") || "nothing logged";
   const time = (v) => new Date(v).toLocaleTimeString("en-ZA", { timeZone: SALES_TIMEZONE, hour: "2-digit", minute: "2-digit", hour12: false });
-  const list = data.items.slice(0, 30).map((a) => `<tr><td style="padding:6px 10px 6px 0;color:#525C66;font-size:13px;white-space:nowrap;vertical-align:top;">${esc(time(a.at))}</td><td style="padding:6px 0;font-size:13px;color:#141B22;vertical-align:top;"><b>${esc(a.churchName)}</b> · ${esc(String(a.repName || "").split(" ")[0])}<br><span style="color:#525C66;">${esc(KIND_LABEL[a.kind] || a.kind)}${OUTCOME_LABEL[a.outcome] ? " · " + OUTCOME_LABEL[a.outcome] : ""}${a.photos ? ` · ${plural(a.photos, "photo", "photos")}` : ""}${a.voice ? " · voice note" : ""}${a.note ? " · " + esc(String(a.note).slice(0, 140)) : ""}</span></td></tr>`).join("");
+  const list = data.items.slice(0, 30).map((a) => `<tr><td style="padding:6px 10px 6px 0;color:#525C66;font-size:13px;white-space:nowrap;vertical-align:top;">${esc(time(a.at))}</td><td style="padding:6px 0;font-size:13px;color:#141B22;vertical-align:top;"><b>${esc(a.churchName)}</b> · ${esc(String(a.repName || "").split(" ")[0])}<br><span style="color:#525C66;">${esc(KIND_LABEL[a.kind] || a.kind)}${outcomeLabel(a)}${a.photos ? ` · ${plural(a.photos, "photo", "photos")}` : ""}${a.voice ? " · voice note" : ""}${a.note ? " · " + esc(String(a.note).slice(0, 140)) : ""}</span></td></tr>`).join("");
   const extraHtml = data.items.length
     ? `<p style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#141B22;">What happened</p><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;">${list}</table>${data.items.length > 30 ? `<p style="margin:8px 0 0;font-size:12px;color:#525C66;">And ${data.items.length - 30} more in Team activity.</p>` : ""}`
     : "";
@@ -95,7 +97,7 @@ export function buildTeamDayEmail(data, { buildBrandedInfoEmail = defaultBranded
     statusPill: "TEAM · " + new Date(`${data.from}T12:00:00+02:00`).toLocaleDateString("en-ZA", { timeZone: SALES_TIMEZONE, weekday: "long", day: "numeric", month: "long" }).toUpperCase(),
     details: data.summary.map((r) => [r.fullName, repDayLine(r)]),
     extraHtml,
-    extraText: data.items.slice(0, 30).map((a) => `${time(a.at)} · ${a.churchName} · ${a.repName} · ${KIND_LABEL[a.kind] || a.kind}${OUTCOME_LABEL[a.outcome] ? " " + OUTCOME_LABEL[a.outcome] : ""}${a.note ? " · " + a.note : ""}`),
+    extraText: data.items.slice(0, 30).map((a) => `${time(a.at)} · ${a.churchName} · ${a.repName} · ${KIND_LABEL[a.kind] || a.kind}${outcomeLabel(a)}${a.note ? " · " + a.note : ""}`),
     notes: ["Open Team activity in the CRM for any other day, or to see one rep only."],
     actionLabel: "Open Team activity",
     actionUrl: `${portalBase()}/super/beta.html`,
