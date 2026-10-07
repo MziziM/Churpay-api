@@ -45,7 +45,7 @@
   function cur(){ var m=months(); return m[m.length-1]; }
   function prev(){ var m=months(); return m[m.length-2]; }
   function costLines(){ // every cost line that has money in the window, in a fixed order
-    var lines=[['team','Team pay (salaries and commission)'],['crmCommission','Commission paid in the CRM'],['kitStock','Church kit stock sold']];
+    var lines=[['team','Team pay (salaries and commission)'],['crmCommission','Commission paid in the CRM'],['kitStock','Church kit stock sold'],['cardFees','Paystack card fees (estimated)']];
     Object.keys(data.categories).forEach(function(k){ if(months().some(function(m){ return m.costs.byCategory[k]; })) lines.push(['cat:'+k,data.categories[k]]); });
     return lines.filter(function(l){ return months().some(function(m){ return costOf(m,l[0]); }); });
   }
@@ -71,7 +71,7 @@
     tile('Costs · '+monthLabel(m.month,true), rands(m.costs.total), m.costs.team?'Team pay '+randsK(m.costs.team):'');
     var pr=planRow(m.month);
     tile('Profit · '+monthLabel(m.month,true), rands(m.profit), pr?'Plan '+randsK((pr.revenue-pr.cost)*100):'', m.profit<0?'bad':'good');
-    if(data.cash==null) tile('Cash in the bank', 'Not set', 'Add your bank balance once', '');
+    if(data.cash==null) tile('Cash in the bank', 'Not set', 'Add a month-end bank balance', '');
     else tile('Cash · runway', rands(data.cash), data.runway==null?'Not losing money':data.runway+' month'+(data.runway===1?'':'s')+' at this pace', data.cash<0?'bad':'');
     host.appendChild(tiles);
     var grid=make('div','fin-grid');
@@ -80,7 +80,30 @@
     var rows=make('div','fin-rows'); STREAMS.forEach(function(s){ var r=make('div','fin-row'); r.appendChild(make('span','',s[1])); r.appendChild(make('b','num',rands(m.income[s[0]]))); rows.appendChild(r); });
     var per=m.liveChurches?Math.round(m.income.total/m.liveChurches):0; var r2=make('div','fin-row muted'); r2.appendChild(make('span','','Income per church giving online ('+m.liveChurches+')')); r2.appendChild(make('b','num',rands(per))); rows.appendChild(r2);
     streams.appendChild(rows); grid.appendChild(streams); host.appendChild(grid);
+    var grid2=make('div','fin-grid even'); grid2.appendChild(bankCard()); grid2.appendChild(owedCard()); host.appendChild(grid2);
     drawChart(canvas);
+  }
+  // does the bank agree? each month-end balance against the one before it plus everything recorded in between
+  function bankCard(){
+    var c=card('Matches the bank','Enter the bank balance at each month end. Churpay checks it against the one before plus everything recorded in between.');
+    var rows=make('div','fin-rows');
+    var checks=(data.checks||[]).slice().reverse();
+    if(!data.balances||!data.balances.length){ rows.appendChild(make('p','sub','No bank balance yet. Add last month-end’s balance from your statement.')); }
+    else if(!checks.length){ var b0=data.balances[data.balances.length-1]; var r0=make('div','fin-row'); r0.appendChild(make('span','','Starting balance · '+String(b0.onDate).slice(0,10))); r0.appendChild(make('b','num',rands(b0.balanceCents))); rows.appendChild(r0); rows.appendChild(make('p','sub','Add next month-end’s balance to see the first check.')); }
+    checks.slice(0,4).forEach(function(k){ var r=make('div','fin-row fin-check'); var left=make('div'); left.appendChild(make('span','',String(k.onDate).slice(0,10)+' · bank '+rands(k.balanceCents))); left.appendChild(make('small','','Expected '+rands(k.expectedCents)));
+      r.appendChild(left); var off=Math.abs(k.differenceCents)<=10000; r.appendChild(make('em','stw '+(off?'ok':'late'),off?'Matches':(k.differenceCents>0?'Bank has '+rands(k.differenceCents)+' more':'Bank has '+rands(-k.differenceCents)+' less'))); rows.appendChild(r); });
+    if(checks.some(function(k){ return Math.abs(k.differenceCents)>10000; })) rows.appendChild(make('p','fine','A gap means a cost, income or money in that is not recorded yet. Import that month’s bank statement to find it.'));
+    c.appendChild(rows); var bar=make('div','fin-actions'); var add=btn('Add month-end balance','building-bank'); add.addEventListener('click',editBalance); bar.appendChild(add); c.appendChild(bar);
+    return c;
+  }
+  // money churches owe Churpay: invoices issued and not yet paid
+  function owedCard(){
+    var list=data.debtors||[]; var c=card('Owed to Churpay',list.length?list.length+' unpaid invoice'+(list.length===1?'':'s')+' · '+rands(data.owedCents):'Every invoice is paid');
+    var rows=make('div','fin-rows');
+    list.slice(0,6).forEach(function(d){ var r=make('div','fin-row'); var left=make('div'); left.appendChild(make('span','',d.churchName)); left.appendChild(make('small','',(d.invoiceNumber||'Invoice')+(d.kind&&d.kind!=='PLAN'?' · message pack':'')+(d.dueAt?' · due '+String(d.dueAt).slice(0,10):'')));
+      r.appendChild(left); var right=make('div','fin-right'); right.appendChild(make('b','num',rands(d.amountCents))); right.appendChild(make('em','stw '+(d.daysOverdue>0?'late':'wait'),d.daysOverdue>0?d.daysOverdue+' day'+(d.daysOverdue===1?'':'s')+' late':'Not due yet')); r.appendChild(right); rows.appendChild(r); });
+    if(list.length>6) rows.appendChild(make('p','sub','and '+(list.length-6)+' more'));
+    c.appendChild(rows); return c;
   }
   function drawChart(canvas){
     if(!window.Chart) return;
@@ -108,10 +131,11 @@
   /* ---- Costs ---- */
   function renderCosts(host){
     clear(host); host.appendChild(actionsBar());
-    var c=card('Costs by month','Team pay and commission fill themselves; the rest is what you add or import');
+    var c=card('Costs by month','Team pay, commission and Paystack card fees fill themselves; the rest is what you add or import');
     var lines=costLines(); var ms=months().slice().reverse();
     tableInto(c,[{label:'Month',render:function(m){ return monthLabel(m.month); }}].concat(lines.map(function(l){ return {label:l[1],align:'right',render:function(m){ var v=costOf(m,l[0]); return v?rands(v):'–'; }}; })).concat([
       {label:'Total',align:'right',render:function(m){ return make('strong','num',rands(m.costs.total)); }}]), ms, '', 'Costs by month');
+    var fs=data.settings||{}; var feeBar=make('div','fin-actions'); var feeBtn=btn('Paystack fee rate · '+(Number(fs.cardFeeBp||290)/100).toString().replace('.',',')+'% + '+rands(fs.cardFeeFixedCents==null?100:fs.cardFeeFixedCents)+(fs.cardFeeVat!==false?' + VAT':''),'percentage'); feeBtn.addEventListener('click',editFee); feeBar.appendChild(feeBtn); c.appendChild(feeBar);
     host.appendChild(c);
     var list=card('What you added','Monthly costs repeat by themselves until you give them an end month');
     tableInto(list,[
@@ -159,7 +183,7 @@
     var pick=make('div','fin-plan-pick');
     var pathSel=make('select'); Object.keys(pl.paths).forEach(function(k){ var o=make('option','',pl.paths[k]); o.value=k; if(k===pl.path) o.selected=true; pathSel.appendChild(o); });
     var rateSel=make('select'); pl.rates.forEach(function(r){ var o=make('option','',r+' paying churches per rep a month'); o.value=r; if(r===pl.rate) o.selected=true; rateSel.appendChild(o); });
-    function save(){ request('/finance/settings',{method:'PATCH',body:{openingCashCents:data.settings&&data.settings.openingCashCents,openingCashDate:data.settings&&data.settings.openingCashDate?String(data.settings.openingCashDate).slice(0,10):null,planPath:pathSel.value,planRate:rateSel.value}}).then(load).catch(fail); }
+    function save(){ request('/finance/settings',{method:'PATCH',body:{planPath:pathSel.value,planRate:rateSel.value}}).then(load).catch(fail); }
     pathSel.addEventListener('change',save); rateSel.addEventListener('change',save);
     var l1=make('label','field'); l1.appendChild(make('span','','Plan')); l1.appendChild(pathSel); var l2=make('label','field'); l2.appendChild(make('span','','Sales pace')); l2.appendChild(rateSel); pick.appendChild(l1); pick.appendChild(l2); c.appendChild(pick);
     var facts=make('div','fin-tiles small');
@@ -247,13 +271,24 @@
       return request(e?'/finance/entries/'+e.id:'/finance/entries',{method:e?'PATCH':'POST',body:body}).then(function(){ C().toast(e?'Saved':'Added'); return load(); });
     }).catch(fail);
   }
+  function lastMonthEnd(){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); d.setDate(0); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   function editBalance(){
-    var s=data.settings||{};
-    C().formPanel({title:'Bank balance',detail:'What was in Churpay’s bank account on a date. Cash is counted from there: plus income and money in, minus costs.',mode:'Finance',submitText:'Save',fields:[
-      {key:'amount',label:'Balance (R)',inputmode:'decimal',required:true,value:moneyText(s.openingCashCents),placeholder:'250 000,00'},
-      {key:'date',label:'On this date (end of the day)',type:'date',required:true,value:s.openingCashDate?String(s.openingCashDate).slice(0,10):today()}
+    C().formPanel({title:'Month-end bank balance',detail:'From Churpay’s bank statement: the balance at the end of a month. Church gifts never pass through this account, so it is all Churpay’s money.',mode:'Finance',submitText:'Save',fields:[
+      {key:'amount',label:'Balance (R)',inputmode:'decimal',required:true,placeholder:'250 000,00'},
+      {key:'date',label:'At the end of',type:'date',required:true,value:lastMonthEnd(),help:'The last day of a month works best'},
+      {key:'note',label:'Note',value:''}
     ]}).then(function(v){ if(!v) return; var a=readMoney(v.amount); if(!isFinite(a)){ fail(new Error('Write the balance, like 250 000,00')); return; }
-      return request('/finance/settings',{method:'PATCH',body:{openingCashCents:Math.round(a*100),openingCashDate:v.date,planPath:data.plan.path,planRate:data.plan.rate}}).then(function(){ C().toast('Saved'); return load(); });
+      return request('/finance/bank-balances',{method:'POST',body:{balanceCents:Math.round(a*100),onDate:v.date,note:v.note}}).then(function(){ C().toast('Saved'); return load(); });
+    }).catch(fail);
+  }
+  function editFee(){
+    var s=data.settings||{};
+    C().formPanel({title:'Paystack fee rate',detail:'Churpay pays this on money churches pay it by card (subscriptions, message packs). Check it against a Paystack settlement report.',mode:'Finance',submitText:'Save',fields:[
+      {key:'pct',label:'Percentage',inputmode:'decimal',value:(Number(s.cardFeeBp==null?290:s.cardFeeBp)/100).toString().replace('.',','),help:'Paystack local cards: 2,9'},
+      {key:'fixed',label:'Fixed fee per payment (R)',inputmode:'decimal',value:moneyText(s.cardFeeFixedCents==null?100:s.cardFeeFixedCents)||'0,00'},
+      {key:'vat',label:'Plus VAT',type:'select',value:s.cardFeeVat===false?'no':'yes',options:[{value:'yes',label:'Yes (Churpay is not VAT-registered, so it pays the VAT)'},{value:'no',label:'No'}]}
+    ]}).then(function(v){ if(!v) return; var pct=readMoney(v.pct), fx=readMoney(v.fixed||'0'); if(!isFinite(pct)||!isFinite(fx)){ fail(new Error('Write the rate like 2,9 and the fee like 1,00')); return; }
+      return request('/finance/settings',{method:'PATCH',body:{cardFeeBp:Math.round(pct*100),cardFeeFixedCents:Math.round(fx*100),cardFeeVat:v.vat==='yes'}}).then(function(){ C().toast('Saved'); return load(); });
     }).catch(fail);
   }
 

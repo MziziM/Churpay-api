@@ -27,3 +27,11 @@ test("Finance: owner only, and income leaves demo churches out", async () => {
   const plan = JSON.parse(await readFile(new URL("../src/data/finance-plan.json", import.meta.url), "utf8"));
   for (const key of ["S10", "F10", "P10", "P7", "P4", "P2"]) assert.ok(plan.plans[key]?.rows?.length >= 12, `plan ${key} is missing`);
 });
+
+test("Finance: bank check-ins, money owed and Paystack card fees are part of the picture (founder 2026-10-07)", async () => {
+  const source = await readFile(new URL("../src/routes.super-finance.js", import.meta.url), "utf8");
+  assert.match(source, /expected = Number\(prevB\.balanceCents\) \+ between\(/);
+  assert.match(source, /i\.status = 'ISSUED' and i\.voided_at is null/);
+  assert.match(source, /costs\.cardFees/);
+  assert.match(source, /fee\.vat \? 1\.15 : 1/);
+});

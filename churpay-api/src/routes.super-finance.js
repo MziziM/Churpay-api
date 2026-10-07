@@ -81,23 +81,27 @@ export function createFinanceRouter({ db, requireSuperRole }) {
   const ENTRY_COLUMNS = `id, kind, category, description, supplier, amount_cents as "amountCents", spent_on as "spentOn", recurring,
     end_month as "endMonth", source, bank_ref as "bankRef", note, created_by as "createdBy", created_at as "createdAt"`;
 
-  async function money(months) {
+  async function money(months, fee = { bp: 290, fixedCents: 100, vat: true }) {
     const from = `${months[0]}-01`;
     const q = (sql) => db.any(sql, [from]).then((rows) => new Map(rows.map((r) => [r.month, r])));
     const [fees, subsCard, invoices, packs, kit, team, crmCommission, live] = await Promise.all([
       q(`select ${MONTH_OF("t.created_at")} as month, round(sum(coalesce(t.platform_fee_amount, 0)) * 100)::bigint as c
          from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
          where ${ONLINE_GIFT_SQL} and t.created_at >= ($1::date - interval '1 day') group by 1`),
-      q(`select ${MONTH_OF("t.created_at")} as month, round(sum(coalesce(t.amount, 0)) * 100)::bigint as c
+      q(`select ${MONTH_OF("t.created_at")} as month, round(sum(coalesce(t.amount, 0)) * 100)::bigint as c, count(*)::int as n
          from transactions t join payment_intents pi on pi.id = t.payment_intent_id
          where upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), '')) = 'CHURPAY_GROWTH_SUBSCRIPTION'
            and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED') and ${NOT_DEMO("t.church_id")} and t.created_at >= ($1::date - interval '1 day')
            and not exists (select 1 from church_subscription_invoices i where i.church_id = t.church_id and i.status = 'PAID'
                             and i.paid_method = 'CARD' and i.paid_at between t.created_at - interval '2 days' and t.created_at + interval '2 days')
          group by 1`),
-      q(`select ${MONTH_OF("i.paid_at")} as month, sum(i.amount_cents)::bigint as c from church_subscription_invoices i
+      q(`select ${MONTH_OF("i.paid_at")} as month, sum(i.amount_cents)::bigint as c,
+                sum(i.amount_cents) filter (where i.paid_method = 'CARD')::bigint as card, count(*) filter (where i.paid_method = 'CARD')::int as "cardN"
+         from church_subscription_invoices i
          where i.status = 'PAID' and i.paid_at is not null and coalesce(i.kind, 'PLAN') = 'PLAN' and ${NOT_DEMO("i.church_id")} and i.paid_at >= ($1::date - interval '1 day') group by 1`),
-      q(`select ${MONTH_OF("p.paid_at")} as month, sum(p.amount_cents)::bigint as c from church_message_topups p
+      q(`select ${MONTH_OF("p.paid_at")} as month, sum(p.amount_cents)::bigint as c,
+                sum(p.amount_cents) filter (where p.method = 'CARD')::bigint as card, count(*) filter (where p.method = 'CARD')::int as "cardN"
+         from church_message_topups p
          where p.status = 'PAID' and p.paid_at is not null and ${NOT_DEMO("p.church_id")} and p.paid_at >= ($1::date - interval '1 day') group by 1`),
       q(`select ${MONTH_OF("h.paid_at")} as month, sum(h.price_cents * h.quantity)::bigint as c, sum(h.cost_cents * h.quantity)::bigint as cost
          from sales_hardware_sales h where h.status = 'PAID' and h.paid_at is not null and h.paid_at >= ($1::date - interval '1 day') group by 1`),
@@ -126,13 +130,28 @@ export function createFinanceRouter({ db, requireSuperRole }) {
         if (e.kind === "FUNDING") { funding += Number(e.amountCents); continue; }
         byCategory[e.category] = (byCategory[e.category] || 0) + Number(e.amountCents);
       }
-      const costs = { team: n(team, m), crmCommission: n(crmCommission, m), kitStock: n(kit, m, "cost"), byCategory };
-      costs.total = costs.team + costs.crmCommission + costs.kitStock + Object.values(byCategory).reduce((a, b) => a + b, 0);
+      // Paystack's fee on money churches pay Churpay by card (subscriptions, message packs); Churpay does not store it,
+      // so it is the rate in Finance settings: 2.9% + R1, plus VAT (Churpay is not VAT-registered, so it cannot claim it)
+      const cardCents = n(subsCard, m) + n(invoices, m, "card") + n(packs, m, "card");
+      const cardCount = n(subsCard, m, "n") + n(invoices, m, "cardN") + n(packs, m, "cardN");
+      const cardFees = cardCount ? Math.round((cardCents * fee.bp / 10000 + cardCount * fee.fixedCents) * (fee.vat ? 1.15 : 1)) : 0;
+      const costs = { team: n(team, m), crmCommission: n(crmCommission, m), kitStock: n(kit, m, "cost"), cardFees, byCategory };
+      costs.total = costs.team + costs.crmCommission + costs.kitStock + costs.cardFees + Object.values(byCategory).reduce((a, b) => a + b, 0);
       return { month: m, income, costs, profit: income.total - costs.total, funding, liveChurches: n(live, m, "live") };
     });
   }
 
-  const settings = () => db.oneOrNone(`select opening_cash_cents as "openingCashCents", opening_cash_date as "openingCashDate", plan_path as "planPath", plan_rate as "planRate" from finance_settings where id = 1`);
+  const settings = () => db.oneOrNone(`select plan_path as "planPath", plan_rate as "planRate", card_fee_bp as "cardFeeBp",
+    card_fee_fixed_cents as "cardFeeFixedCents", card_fee_vat as "cardFeeVat" from finance_settings where id = 1`);
+  const feeOf = (s) => ({ bp: Number(s?.cardFeeBp ?? 290), fixedCents: Number(s?.cardFeeFixedCents ?? 100), vat: s?.cardFeeVat !== false });
+  const monthOfDate = (d) => String(d instanceof Date ? d.toISOString() : d).slice(0, 7);
+  // money owed to Churpay: invoices issued and not paid or voided, oldest first
+  const debtors = () => db.any(
+    `select i.id, i.invoice_number as "invoiceNumber", i.kind, i.amount_cents as "amountCents", i.issued_at as "issuedAt", i.due_at as "dueAt",
+            c.name as "churchName", greatest(0, (current_date - (i.due_at at time zone '${TZ}')::date))::int as "daysOverdue", i.emailed_at as "emailedAt"
+     from church_subscription_invoices i join churches c on c.id = i.church_id
+     where i.status = 'ISSUED' and i.voided_at is null and coalesce(c.is_demo, false) = false
+     order by i.due_at nulls last, i.issued_at`);
 
   router.get(
     "/finance",
@@ -140,22 +159,33 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const count = Math.min(Math.max(Number(req.query.months) || 12, 3), 24);
       const months = monthList(count);
-      const [s, rows, entries] = await Promise.all([
-        settings(),
-        money(months),
+      const s = await settings();
+      const [rows, entries, balances, owed] = await Promise.all([
+        money(months, feeOf(s)),
         db.any(`select ${ENTRY_COLUMNS} from finance_entries order by spent_on desc, created_at desc limit 300`),
+        db.any(`select id, on_date as "onDate", balance_cents as "balanceCents", note from finance_bank_balances order by on_date`),
+        debtors(),
       ]);
-      // cash: what was in the bank on the opening date, plus every month's profit and funding since
-      let cash = null;
-      if (s?.openingCashDate) {
-        const openMonth = String(s.openingCashDate).slice(0, 7);
-        const after = monthList(24).filter((m) => m > openMonth);
-        const since = after.length ? await money(after) : [];
-        cash = Number(s.openingCashCents || 0) + since.reduce((a, r) => a + r.profit + r.funding, 0);
+      // cash: the latest month-end bank balance, plus every month's profit and money in since; each balance is also
+      // checked against the one before it (balance before + what happened in between = what the bank should say)
+      let cash = null; const checks = [];
+      if (balances.length) {
+        const first = monthOfDate(balances[0].onDate);
+        const span = monthList(36).filter((m) => m > first);
+        const flows = new Map((span.length ? await money(span, feeOf(s)) : []).map((r) => [r.month, r.profit + r.funding]));
+        const between = (a, b) => [...flows.keys()].filter((m) => m > a && m <= b).reduce((t, m) => t + flows.get(m), 0);
+        for (let i = 1; i < balances.length; i += 1) {
+          const prevB = balances[i - 1], b = balances[i];
+          const expected = Number(prevB.balanceCents) + between(monthOfDate(prevB.onDate), monthOfDate(b.onDate));
+          checks.push({ id: b.id, onDate: b.onDate, balanceCents: Number(b.balanceCents), expectedCents: expected, differenceCents: Number(b.balanceCents) - expected, note: b.note });
+        }
+        const last = balances[balances.length - 1];
+        cash = Number(last.balanceCents) + between(monthOfDate(last.onDate), "9999-12");
       }
       const plan = PLAN.plans[`${s?.planPath || "P"}${s?.planRate || "10"}`] || PLAN.plans.P10;
       res.json({
-        settings: s, months: rows, entries, cash,
+        settings: s, months: rows, entries, cash, balances, checks, debtors: owed,
+        owedCents: owed.reduce((a, d) => a + Number(d.amountCents || 0), 0),
         runway: cash == null ? null : runwayMonths(cash, rows.map((r) => r.profit)),
         categories: FINANCE_COST_CATEGORIES, fundingCategories: FINANCE_FUNDING_CATEGORIES,
         plan: { source: PLAN.source, paths: PLAN.paths, rates: PLAN.rates, path: s?.planPath || "P", rate: s?.planRate || "10", ...plan },
@@ -169,15 +199,44 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     requireOwner,
     wrap(async (req, res) => {
       const b = req.body || {};
-      const opening = b.openingCashCents == null || b.openingCashCents === "" ? null : cents(b.openingCashCents);
-      if (opening != null && !Number.isFinite(opening)) throw failure(400, "Write the bank balance as an amount.");
-      const path = ["S", "F", "P"].includes(b.planPath) ? b.planPath : "P";
-      const rate = ["10", "7", "4", "2"].includes(String(b.planRate)) ? String(b.planRate) : "10";
+      const cur = (await settings()) || {};
+      const path = ["S", "F", "P"].includes(b.planPath) ? b.planPath : cur.planPath || "P";
+      const rate = ["10", "7", "4", "2"].includes(String(b.planRate)) ? String(b.planRate) : cur.planRate || "10";
+      const bp = b.cardFeeBp == null ? cur.cardFeeBp ?? 290 : Math.round(Number(b.cardFeeBp));
+      const fixed = b.cardFeeFixedCents == null ? cur.cardFeeFixedCents ?? 100 : Math.round(Number(b.cardFeeFixedCents));
+      if (!(bp >= 0 && bp <= 1000) || !(fixed >= 0 && fixed <= 1000)) throw failure(400, "The card fee looks wrong: use a rate up to 10% and a fixed fee up to R10.");
+      const vat = typeof b.cardFeeVat === "boolean" ? b.cardFeeVat : cur.cardFeeVat !== false;
       await db.none(
-        `insert into finance_settings (id, opening_cash_cents, opening_cash_date, plan_path, plan_rate, updated_by) values (1, $1, $2, $3, $4, $5)
-         on conflict (id) do update set opening_cash_cents = $1, opening_cash_date = $2, plan_path = $3, plan_rate = $4, updated_by = $5, updated_at = now()`,
-        [opening, isDate(b.openingCashDate) ? b.openingCashDate : null, path, rate, actor(req)]);
+        `insert into finance_settings (id, plan_path, plan_rate, card_fee_bp, card_fee_fixed_cents, card_fee_vat, updated_by) values (1, $1, $2, $3, $4, $5, $6)
+         on conflict (id) do update set plan_path = $1, plan_rate = $2, card_fee_bp = $3, card_fee_fixed_cents = $4, card_fee_vat = $5, updated_by = $6, updated_at = now()`,
+        [path, rate, bp, fixed, vat, actor(req)]);
       res.json({ settings: await settings() });
+    })
+  );
+
+  // what the bank statement said at the end of a day (best: the last day of a month)
+  router.post(
+    "/finance/bank-balances",
+    requireOwner,
+    wrap(async (req, res) => {
+      const b = req.body || {};
+      const amount = cents(b.balanceCents);
+      if (!Number.isFinite(amount)) throw failure(400, "Write the balance as an amount.");
+      if (!isDate(b.onDate)) throw failure(400, "Choose the date of the balance.");
+      const row = await db.one(
+        `insert into finance_bank_balances (on_date, balance_cents, note, created_by) values ($1, $2, nullif($3,''), $4)
+         on conflict (on_date) do update set balance_cents = $2, note = nullif($3,''), created_by = $4 returning id`,
+        [b.onDate, amount, text(b.note, 200), actor(req)]);
+      res.status(201).json({ id: row.id });
+    })
+  );
+  router.delete(
+    "/finance/bank-balances/:id",
+    requireOwner,
+    wrap(async (req, res) => {
+      const row = await db.oneOrNone(`delete from finance_bank_balances where id = $1 returning id`, [uuid(req.params.id)]);
+      if (!row) throw failure(404, "That balance was not found.");
+      res.json({ ok: true });
     })
   );
 
