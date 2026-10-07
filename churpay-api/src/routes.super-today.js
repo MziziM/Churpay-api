@@ -48,6 +48,14 @@ export function createTodayRouter({ db, requireSuperRole }) {
         safe(db.one(`select count(*)::int as n, max(on_date) as latest from finance_bank_balances where on_date >= $1::date`, [prevEnd]), { n: 1 }),
       ]);
 
+      const [claims, leaveAsked, deadlines, docs] = await Promise.all([
+        safe(db.one(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::bigint as cents from team_expense_claims where status = 'SUBMITTED'`), { n: 0 }),
+        safe(db.one(`select count(*)::int as n from team_leave where status = 'REQUESTED'`), { n: 0 }),
+        safe(db.any(`select title, to_char(due_on, 'YYYY-MM-DD') as "dueOn", remind_days as "remindDays" from company_deadlines
+                     where done_at is null and due_on <= (now() at time zone '${TZ}')::date + remind_days order by due_on`), []),
+        safe(db.one(`select count(*)::int as n from team_documents d join team_pay_employees e on e.id = d.employee_id
+                     where e.status = 'ACTIVE' and d.expires_on between current_date and current_date + 30`), { n: 0 }),
+      ]);
       const items = [];
       const add = (tone, key, title, detail, go) => items.push({ tone, key, title, detail, go });
       if (signups.n) add("wait", "signups", plural(signups.n, "church sign-up to review", "church sign-ups to review"), "Approve them so they can start receiving gifts", ["churches", "Onboarding"]);
@@ -67,6 +75,13 @@ export function createTodayRouter({ db, requireSuperRole }) {
         else if (run.status === "DRAFT") add("wait", "pay-approve", `Approve ${monthName(t.y, t.m)}’s pay run`, "Then upload the bank file", ["hr", "Pay"]);
         else if (run.status === "APPROVED") add(t.day >= payDay ? "late" : "wait", "pay-paid", `Pay the team and mark ${monthName(t.y, t.m)} paid`, "Upload the bank file in your bank, then Mark paid", ["hr", "Pay"]);
       }
+      if (claims.n) add("wait", "claims", plural(claims.n, "expense claim to approve", "expense claims to approve"), `R ${(Number(claims.cents) / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2 })} · refunded with the next pay run once approved`, ["hr", "Claims"]);
+      if (leaveAsked.n) add("wait", "leave", plural(leaveAsked.n, "leave request to answer", "leave requests to answer"), "Approve or decline so they can plan", ["hr", "Leave"]);
+      for (const d of deadlines) {
+        const late = d.dueOn < t.iso;
+        add(late ? "late" : "wait", "deadline", `${d.title}`, late ? `Was due ${d.dueOn}` : `Due ${d.dueOn}`, ["hr", "Deadlines"]);
+      }
+      if (docs.n) add("wait", "documents", plural(docs.n, "contract or document expires within 30 days", "contracts or documents expire within 30 days"), "Renew them in HR › Team", ["hr", "Team"]);
       // the month-end bank balance, from the 1st until it is in
       if (!bank.n) add("wait", "bank", `Enter ${monthName(prevY, prevM)}’s month-end bank balance`, "So Finance can check the cash against the bank", ["finance", "Overview"]);
 

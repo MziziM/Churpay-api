@@ -28,6 +28,7 @@
     sales: {
       pipeline: { il: 'il-growth', vb: '0 0 150 104', h1: 'Pipeline', p: 'Your churches, from the first call to live on Churpay', ob: 'ob-globe', b: 'This week', s: 'Steps that are due and demos that are booked.', chip: '', go: ['pipeline', ''] },
       commission: { il: 'il-give', vb: '0 0 160 150', h1: 'Commission', p: 'A flat amount per church, earned when its first paid invoice clears', ob: 'ob-coins', b: 'Month by month', s: 'A month is paid after it ends, so a payment on the last day is not missed.', chip: '', go: ['commission', ''] },
+      me: { il: 'il-camper', vb: '0 0 150 104', h1: 'Claims and leave', p: 'Money you spent for Churpay, and time off', ob: 'ob-coins', b: 'Paid back with your pay', s: 'Send a claim with a photo of the slip; approved claims come with your next pay.', chip: '', go: ['me', ''] },
       account: { il: 'il-keys', vb: '0 0 150 104', h1: 'Account', p: 'Your sign-in', ob: 'ob-cert', b: 'Password', s: 'Replace a temporary password with your own.', chip: '', go: ['account', ''] }
     }
   };

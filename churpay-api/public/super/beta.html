@@ -109,9 +109,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <link rel="stylesheet" href="/super/sales-crm.css?v=20260921crm17" />
 <script src="/super/sales-crm.js?v=20260921crm18"></script>
-<script src="/super/team-pay.js?v=20261007pay4"></script>
-<script src="/super/finance.js?v=20261007fin4"></script>
+<script src="/super/team-pay.js?v=20261007pay5"></script>
+<script src="/super/finance.js?v=20261007fin5"></script>
 <script src="/super/today.js?v=20261007today3"></script>
+<script src="/super/hr.js?v=20261007hr1"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -285,6 +286,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></span><span class="qa-label">Costs</span></button>
       <button type="button"><span class="ci"><i class="ti ti-table" aria-hidden="true"></i></span><span class="qa-label">Profit and loss</span></button>
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">By office</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Investor measures</span></button>
       <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Investor pack</span></button>
     </div>
@@ -293,6 +295,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="fincosts"><div id="suFinCosts"></div></div>
     <div class="section-page" data-page="finpnl"><div id="suFinPnl"></div></div>
     <div class="section-page" data-page="finplan"><div id="suFinPlan"></div></div>
+    <div class="section-page" data-page="finoffices"><div id="suFinOffices"></div></div>
     <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
     <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
   </section>
@@ -302,9 +305,19 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-tabs" aria-label="HR sections" data-sub="hr">
       <button class="active" type="button"><span class="ci"><i class="ti ti-users" aria-hidden="true"></i></span><span class="qa-label">Team</span></button>
       <button type="button"><span class="ci"><i class="ti ti-wallet" aria-hidden="true"></i></span><span class="qa-label">Pay</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-receipt" aria-hidden="true"></i></span><span class="qa-label">Claims</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-beach" aria-hidden="true"></i></span><span class="qa-label">Leave</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-device-laptop" aria-hidden="true"></i></span><span class="qa-label">Equipment</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">Offices</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-calendar-due" aria-hidden="true"></i></span><span class="qa-label">Deadlines</span></button>
     </div>
     <div class="section-page active" data-page="hrteam"><div id="suHrTeam"></div></div>
     <div class="section-page" data-page="hrpay"><div id="suHrPay"></div></div>
+    <div class="section-page" data-page="hrclaims"><div id="suHrClaims"></div></div>
+    <div class="section-page" data-page="hrleave"><div id="suHrLeave"></div></div>
+    <div class="section-page" data-page="hrequipment"><div id="suHrEquipment"></div></div>
+    <div class="section-page" data-page="hroffices"><div id="suHrOffices"></div></div>
+    <div class="section-page" data-page="hrdeadlines"><div id="suHrDeadlines"></div></div>
   </section>
 
   <section class="panel" data-panel="growth">
@@ -3172,13 +3185,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       var panel=document.querySelector('.panel[data-panel="hr"]');
       if(teamPayMounted || !panel || !panel.classList.contains('active') || !window.TeamPay || !window.SalesCrm) return;
       teamPayMounted=true; TeamPay.mount({team:$('suHrTeam'),pay:$('suHrPay')});
+      if(window.ChurpayHr) ChurpayHr.mount({claims:$('suHrClaims'),leave:$('suHrLeave'),equipment:$('suHrEquipment'),offices:$('suHrOffices'),deadlines:$('suHrDeadlines')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountTeamPayWhenVisible,60); });
     // Finance mounts the first time its tab is open
     function mountFinanceWhenVisible(){
       var panel=document.querySelector('.panel[data-panel="finance"]');
       if(!panel || !panel.classList.contains('active') || !window.ChurpayFinance || !window.SalesCrm) return;
-      ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),measures:$('suFinMeasures'),pack:$('suFinPack')});
+      ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountFinanceWhenVisible,60); });
     // Today, at the top of Pulse

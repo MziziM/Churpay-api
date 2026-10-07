@@ -2353,12 +2353,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     base_salary_cents as "baseSalaryCents", id_number as "idNumber", date_of_birth as "dateOfBirth", tax_number as "taxNumber",
     medical_dependants as "medicalDependants", bank_name as "bankName", bank_account_holder as "bankAccountHolder",
     bank_account_number as "bankAccountNumber", bank_branch_code as "bankBranchCode", bank_account_type as "bankAccountType",
-    start_date as "startDate", end_date as "endDate", status`;
+    start_date as "startDate", end_date as "endDate", status, office_id as "officeId", annual_leave_days::float as "annualLeaveDays"`;
   const TEAM_ITEM_COLUMNS = `id, run_id as "runId", employee_id as "employeeId", employee_name as "employeeName", role_title as "roleTitle",
     rep_email as "repEmail", salary_cents as "salaryCents", commission_cents as "commissionCents", commission_churches as "commissionChurches",
     bonus_cents as "bonusCents", kit_cents as "kitCents", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents",
     gross_cents as "grossCents", paye_cents as "payeCents", uif_employee_cents as "uifEmployeeCents", uif_employer_cents as "uifEmployerCents",
-    sdl_cents as "sdlCents", net_cents as "netCents", commission_note as "commissionNote", note`;
+    sdl_cents as "sdlCents", net_cents as "netCents", reimbursement_cents as "reimbursementCents", commission_note as "commissionNote", note`;
   const teamSettings = () => db.one(
     `select employer_name as "employerName", employer_address as "employerAddress", paye_reference as "payeReference", uif_reference as "uifReference",
             sdl_reference as "sdlReference", sars_registered as "sarsRegistered", sdl_enabled as "sdlEnabled", pay_day as "payDay"
@@ -2373,7 +2373,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     run.items = await db.any(`select ${TEAM_ITEM_COLUMNS} from team_pay_items where run_id = $1 order by employee_name`, [id]);
     const sum = (k) => run.items.reduce((a, i) => a + Number(i[k] || 0), 0);
     run.totals = { grossCents: sum("grossCents"), payeCents: sum("payeCents"), uifCents: sum("uifEmployeeCents") + sum("uifEmployerCents"),
-      sdlCents: sum("sdlCents"), netCents: sum("netCents"), otherDeductionsCents: sum("otherDeductionsCents") };
+      sdlCents: sum("sdlCents"), netCents: sum("netCents"), otherDeductionsCents: sum("otherDeductionsCents"), reimbursementCents: sum("reimbursementCents") };
     return run;
   }
   // one person's line: earnings from salary, commission and extras; PAYE and UIF only once Churpay is registered with SARS
@@ -2388,7 +2388,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       paye = Math.round(Number(s.paye || 0) * 100); uifEmp = Math.round(Number(s.employeeUif || 0) * 100);
       uifEmpr = Math.round(Number(s.employerUif || 0) * 100); sdl = Math.round(Number(s.sdl || 0) * 100);
     }
-    const net = Math.max(0, gross - paye - uifEmp - cents(item.otherDeductionsCents));
+    // approved expense claims are paid back on top, untaxed: money the person spent for Churpay, not pay
+    const net = Math.max(0, gross - paye - uifEmp - cents(item.otherDeductionsCents)) + cents(item.reimbursementCents);
     return { grossCents: gross, payeCents: paye, uifEmployeeCents: uifEmp, uifEmployerCents: uifEmpr, sdlCents: sdl, netCents: net };
   }
   // what the CRM owes a rep for the commission month; a month already marked paid in the CRM is not paid twice
@@ -2406,6 +2407,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
        where status = 'ACTIVE' and (start_date is null or start_date <= ($1::date + interval '1 month' - interval '1 day'))
          and (end_date is null or end_date >= $1::date) order by full_name`, [`${run.month}-01`]);
     const kept = await db.any(`select employee_id as "employeeId", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents", note from team_pay_items where run_id = $1`, [run.id]);
+    // approved expense claims not paid yet (HR › Claims) are refunded in this run
+    const claimRows = await db.any(`select employee_id as "employeeId", sum(amount_cents)::bigint as c from team_expense_claims
+                                    where status = 'APPROVED' and paid_run_id is null and employee_id is not null group by 1`).catch(() => []);
+    const claimsBy = new Map(claimRows.map((r) => [r.employeeId, Number(r.c)]));
     const keep = new Map(kept.map((k) => [k.employeeId, k]));
     await db.tx(async (t) => {
       await t.none(`delete from team_pay_items where run_id = $1`, [run.id]);
@@ -2413,17 +2418,17 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const c = await teamCommission(e.repEmail, `${run.commissionMonth}-01`);
         const k = keep.get(e.id) || {};
         const item = { salaryCents: cents(e.baseSalaryCents), commissionCents: c.commissionCents, bonusCents: c.bonusCents, kitCents: c.kitCents,
-          otherEarningsCents: cents(k.otherEarningsCents), otherDeductionsCents: cents(k.otherDeductionsCents) };
+          otherEarningsCents: cents(k.otherEarningsCents), otherDeductionsCents: cents(k.otherDeductionsCents), reimbursementCents: claimsBy.get(e.id) || 0 };
         const p = await priceTeamItem(item, e, run, settings);
-        if (!p.grossCents) continue; // nothing to pay this month (no salary set and no commission): no payslip
+        if (!p.grossCents && !item.reimbursementCents) continue; // nothing to pay this month (no salary, commission or claims): no payslip
         await t.none(
           `insert into team_pay_items (run_id, employee_id, employee_name, role_title, rep_email, salary_cents, commission_cents, commission_churches,
              bonus_cents, kit_cents, other_earnings_cents, other_deductions_cents, gross_cents, paye_cents, uif_employee_cents, uif_employer_cents,
-             sdl_cents, net_cents, commission_note, note)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+             sdl_cents, net_cents, commission_note, note, reimbursement_cents)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
           [run.id, e.id, e.fullName, e.roleTitle, e.repEmail, item.salaryCents, item.commissionCents, c.churches, item.bonusCents, item.kitCents,
            item.otherEarningsCents, item.otherDeductionsCents, p.grossCents, p.payeCents, p.uifEmployeeCents, p.uifEmployerCents, p.sdlCents, p.netCents,
-           c.note, k.note || null]);
+           c.note, k.note || null, item.reimbursementCents]);
       }
       await t.none(`update team_pay_runs set sars_applied = $2, sdl_applied = $3, updated_at = now() where id = $1`, [run.id, settings.sarsRegistered, settings.sarsRegistered && settings.sdlEnabled]);
     });
@@ -2462,7 +2467,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
                 from team_pay_runs r left join team_pay_items i on i.run_id = r.id group by r.id order by r.month desc limit 24`),
         db.any(`select lower(email) as email, full_name as "fullName" from sales_reps where active order by full_name`),
       ]);
-      res.json({ settings, employees, runs, reps });
+      const offices = await db.any(`select id, name, kind from company_offices where closed_on is null order by (kind = 'HQ') desc, name`).catch(() => []);
+      res.json({ settings, employees, runs, reps, offices });
     })
   );
   router.patch(
@@ -2489,16 +2495,17 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       text(b.idNumber, 20) || null, dateOrNull(b.dateOfBirth), text(b.taxNumber, 20) || null, Math.min(20, Math.max(0, Math.trunc(Number(b.medicalDependants) || 0))),
       text(b.bankName, 80) || null, text(b.bankAccountHolder, 120) || null, text(b.bankAccountNumber, 30).replace(/\s+/g, "") || null,
       text(b.bankBranchCode, 12) || null, text(b.bankAccountType, 30) || null, dateOrNull(b.startDate), dateOrNull(b.endDate),
-      b.status === "LEFT" ? "LEFT" : "ACTIVE"];
+      b.status === "LEFT" ? "LEFT" : "ACTIVE",
+      /^[0-9a-f-]{36}$/i.test(String(b.officeId || "")) ? b.officeId : null, Math.min(40, Math.max(0, Number(b.annualLeaveDays) || 15))];
     try {
       if (!id) return await db.one(
         `insert into team_pay_employees (full_name, email, phone, role_title, rep_email, base_salary_cents, id_number, date_of_birth, tax_number, medical_dependants,
-           bank_name, bank_account_holder, bank_account_number, bank_branch_code, bank_account_type, start_date, end_date, status, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, actor(req)]);
+           bank_name, bank_account_holder, bank_account_number, bank_branch_code, bank_account_type, start_date, end_date, status, office_id, annual_leave_days, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, actor(req)]);
       const row = await db.oneOrNone(
         `update team_pay_employees set full_name=$1, email=$2, phone=$3, role_title=$4, rep_email=$5, base_salary_cents=$6, id_number=$7, date_of_birth=$8,
            tax_number=$9, medical_dependants=$10, bank_name=$11, bank_account_holder=$12, bank_account_number=$13, bank_branch_code=$14, bank_account_type=$15,
-           start_date=$16, end_date=$17, status=$18, updated_at=now() where id=$19 returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, id]);
+           start_date=$16, end_date=$17, status=$18, office_id=$19, annual_leave_days=$20, updated_at=now() where id=$21 returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, id]);
       if (!row) throw failure(404, "That team member was not found.");
       return row;
     } catch (err) {
@@ -2550,7 +2557,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!item) throw failure(404, "That line was not found.");
       const run = await draftRun(item.runId);
       const b = req.body || {};
-      const next = { ...item, otherEarningsCents: cents(b.otherEarningsCents), otherDeductionsCents: cents(b.otherDeductionsCents) };
+      const next = { ...item, otherEarningsCents: cents(b.otherEarningsCents), otherDeductionsCents: cents(b.otherDeductionsCents), reimbursementCents: cents(item.reimbursementCents) };
       const employee = item.employeeId ? await db.oneOrNone(`select ${TEAM_EMPLOYEE_COLUMNS} from team_pay_employees where id = $1`, [item.employeeId]) : null;
       const p = await priceTeamItem(next, employee, run, await teamSettings());
       await db.none(
@@ -2605,6 +2612,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           await t.none(`update sales_commissions set status = 'PAID', paid_at = now(), paid_by = $2 where id = any($1::uuid[]) and status = 'EARNED'`, [st.rows.filter((r) => !r.reversal).map((r) => r.id), actor(req)]);
           await t.none(`update sales_hardware_sales set commission_status = 'PAID', commission_paid_at = now(), commission_paid_by = $2 where id = any($1::uuid[])`, [st.hardware.map((r) => r.id), actor(req)]);
         }
+        // the claims refunded in this run are paid
+        const refunded = run.items.filter((i) => Number(i.reimbursementCents) > 0 && i.employeeId).map((i) => i.employeeId);
+        if (refunded.length) await t.none(`update team_expense_claims set status = 'PAID', paid_run_id = $2 where status = 'APPROVED' and paid_run_id is null and employee_id = any($1::uuid[])`, [refunded, run.id]);
         await t.none(`update team_pay_runs set status = 'PAID', paid_by = $2, paid_at = now(), updated_at = now() where id = $1`, [run.id, actor(req)]);
       });
       res.json({ run: await teamRunWithItems(run.id) });

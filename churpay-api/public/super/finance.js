@@ -240,6 +240,22 @@
     host.appendChild(c);
   }
 
+  /* ---- By office: each office's income, costs and profit over 12 months ---- */
+  function renderOffices(host){
+    clear(host); var c=card('By office','The last 12 months for each office. Income: churches in the office’s province. Costs: its people, their claims and the costs given that office. Add offices in HR › Offices.');
+    host.appendChild(c); var t=make('div'); c.appendChild(t); t.appendChild(make('p','sub','Loading…'));
+    request('/finance/offices').then(function(r){ clear(t);
+      tableInto(t,[
+        {label:'Office',render:function(o){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',o.name)); w.appendChild(make('span','sales-crm-line muted',[o.city,o.province].filter(Boolean).join(' · ')||'–')); return w; }},
+        {label:'People',align:'right',render:function(o){ return String(o.people); }},
+        {label:'Income',align:'right',render:function(o){ return rands(o.incomeCents); }},
+        {label:'Costs',align:'right',render:function(o){ return rands(o.costsCents); }},
+        {label:'Profit',align:'right',status:false,render:function(o){ return make('strong','num'+(o.profitCents<0?' neg':''),rands(o.profitCents)); }}
+      ], r.offices, '', 'By office');
+      t.appendChild(make('p','fine','Company-wide, not split by office: Paystack card fees, church kit stock and commission paid in the CRM · '+rands(r.companyWideCostsCents)+' over the same 12 months.'));
+    }).catch(fail);
+  }
+
   /* ---- Investor measures: what investors ask first ---- */
   function measureTiles(ms, host, cls){
     var tiles=make('div','fin-tiles'+(cls?' '+cls:''));
@@ -418,6 +434,7 @@
     if(hosts.pnl) renderPnl(hosts.pnl);
     if(hosts.plan) renderPlan(hosts.plan);
     if(hosts.measures) renderMeasures(hosts.measures);
+    if(hosts.offices) renderOffices(hosts.offices);
     if(hosts.pack) renderPack(hosts.pack);
   }
   function mount(map){

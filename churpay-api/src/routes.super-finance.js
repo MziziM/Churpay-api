@@ -75,13 +75,11 @@ export function runwayMonths(cashCents, monthlyProfitCents) {
   return Math.max(0, Math.floor(cashCents / burn));
 }
 
-export function createFinanceRouter({ db, requireSuperRole }) {
-  const router = express.Router();
-  const requireOwner = requireSuperRole("OWNER");
-  const actor = (req) => text(req.superAdmin?.email, 200).toLowerCase();
+// income and costs by month, shared by Finance and HR (the VAT line); see createFinanceRouter for what counts
+export function createMoney(db) {
   const ENTRY_COLUMNS = `id, kind, category, description, supplier, amount_cents as "amountCents", to_char(spent_on, 'YYYY-MM-DD') as "spentOn", recurring, yearly,
-    end_month as "endMonth", source, bank_ref as "bankRef", note, created_by as "createdBy", created_at as "createdAt"`;
-
+    end_month as "endMonth", source, bank_ref as "bankRef", note, office_id as "officeId", created_by as "createdBy", created_at as "createdAt"`;
+  return { ENTRY_COLUMNS, money };
   async function money(months, fee = { bp: 290, fixedCents: 100, vat: true }) {
     const from = `${months[0]}-01`;
     const q = (sql) => db.any(sql, [from]).then((rows) => new Map(rows.map((r) => [r.month, r])));
@@ -121,6 +119,10 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     ]);
     // every entry: a monthly cost started before these months still counts in them
     const entries = await db.any(`select ${ENTRY_COLUMNS} from finance_entries order by spent_on desc`);
+    // staff expense claims, once approved, in the month the money was spent (HR › Claims)
+    const claims = await db.any(
+      `select to_char(spent_on, 'YYYY-MM') as month, category, sum(amount_cents)::bigint as c from team_expense_claims
+       where status in ('APPROVED', 'PAID') and spent_on >= $1::date group by 1, 2`, [from]).catch(() => []);
     const n = (map, m, k = "c") => Number(map.get(m)?.[k] || 0);
     return months.map((m) => {
       const income = { fees: n(fees, m), subscriptions: n(subsCard, m) + n(invoices, m), packs: n(packs, m), kit: n(kit, m) };
@@ -131,6 +133,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
         if (e.kind === "FUNDING") { funding += Number(e.amountCents); continue; }
         byCategory[e.category] = (byCategory[e.category] || 0) + Number(e.amountCents);
       }
+      for (const c of claims) if (c.month === m) byCategory[c.category] = (byCategory[c.category] || 0) + Number(c.c);
       // Paystack's fee on money churches pay Churpay by card (subscriptions, message packs); Churpay does not store it,
       // so it is the rate in Finance settings: 2.9% + R1, plus VAT (Churpay is not VAT-registered, so it cannot claim it)
       const cardCents = n(subsCard, m) + n(invoices, m, "card") + n(packs, m, "card");
@@ -140,7 +143,15 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       costs.total = costs.team + costs.crmCommission + costs.kitStock + costs.cardFees + Object.values(byCategory).reduce((a, b) => a + b, 0);
       return { month: m, income, costs, profit: income.total - costs.total, funding, liveChurches: n(live, m, "live") };
     });
-  }
+  }}
+
+export function createFinanceRouter({ db, requireSuperRole }) {
+  const router = express.Router();
+  const requireOwner = requireSuperRole("OWNER");
+  const actor = (req) => text(req.superAdmin?.email, 200).toLowerCase();
+  const { ENTRY_COLUMNS, money } = createMoney(db);
+
+
 
   // ---- investor measures (founder 2026-10-07: "yes do please"): what investors ask first. Paying = a church whose current
   // plan is ACTIVE and paid; recurring income = those plans a month (annual ÷ 12) plus last month's giving fees; lost =
@@ -266,6 +277,57 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     })
   );
 
+  // ---- by office (founder 2026-10-07: running several offices): the last 12 months for each office. Income: the churches
+  // in the office's province (a church in no office's province counts for head office). Costs: the office's people (Team
+  // pay), their expense claims and the costs given that office. Card fees, kit stock and CRM-paid commission stay
+  // company-wide.
+  router.get(
+    "/finance/offices",
+    requireOwner,
+    wrap(async (req, res) => {
+      const months = monthList(12);
+      const from = `${months[0]}-01`;
+      const offices = await db.any(`select id, name, city, province, kind, opened_on as "openedOn", closed_on as "closedOn" from company_offices order by (kind = 'HQ') desc, name`);
+      const hq = offices.find((o) => o.kind === "HQ") || offices[0];
+      const byProvince = new Map(offices.filter((o) => o.province).map((o) => [String(o.province).trim().toLowerCase(), o.id]));
+      const officeOf = (province, fallback = hq?.id) => byProvince.get(String(province || "").trim().toLowerCase()) || fallback;
+      const [churchIncome, teamCost, claims, people, entries] = await Promise.all([
+        db.any(
+          `with inc as (
+             select t.church_id, round(sum(coalesce(t.platform_fee_amount, 0)) * 100)::bigint as c
+             from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+             where ${ONLINE_GIFT_SQL} and t.created_at >= $1::date group by 1
+             union all
+             select i.church_id, sum(i.amount_cents)::bigint from church_subscription_invoices i
+             where i.status = 'PAID' and coalesce(i.kind, 'PLAN') = 'PLAN' and i.paid_at >= $1::date group by 1
+             union all
+             select p.church_id, sum(p.amount_cents)::bigint from church_message_topups p where p.status = 'PAID' and p.paid_at >= $1::date group by 1
+             union all
+             select l.church_id, sum(h.price_cents * h.quantity)::bigint from sales_hardware_sales h join sales_leads l on l.id = h.lead_id
+             where h.status = 'PAID' and h.paid_at >= $1::date and l.church_id is not null group by 1)
+           select c.province, sum(inc.c)::bigint as c from inc join churches c on c.id = inc.church_id
+           where coalesce(c.is_demo, false) = false group by 1`, [from]),
+        db.any(`select e.office_id as "officeId", sum(i.gross_cents + i.uif_employer_cents + i.sdl_cents)::bigint as c
+                from team_pay_runs r join team_pay_items i on i.run_id = r.id left join team_pay_employees e on e.id = i.employee_id
+                where r.status in ('APPROVED', 'PAID') and r.month >= $1::date group by 1`, [from]).catch(() => []),
+        db.any(`select e.office_id as "officeId", sum(x.amount_cents)::bigint as c from team_expense_claims x left join team_pay_employees e on e.id = x.employee_id
+                where x.status in ('APPROVED', 'PAID') and x.spent_on >= $1::date group by 1`, [from]).catch(() => []),
+        db.any(`select office_id as "officeId", count(*)::int as n from team_pay_employees where status = 'ACTIVE' group by 1`).catch(() => []),
+        db.any(`select ${ENTRY_COLUMNS} from finance_entries where kind = 'COST'`),
+      ]);
+      const out = new Map(offices.map((o) => [o.id, { ...o, people: 0, incomeCents: 0, costsCents: 0 }]));
+      const addTo = (id, key, v) => { const o = out.get(id || hq?.id); if (o) o[key] += Number(v || 0); };
+      churchIncome.forEach((r) => addTo(officeOf(r.province), "incomeCents", r.c));
+      teamCost.forEach((r) => addTo(r.officeId, "costsCents", r.c));
+      claims.forEach((r) => addTo(r.officeId, "costsCents", r.c));
+      people.forEach((r) => addTo(r.officeId, "people", r.n));
+      entries.forEach((e) => addTo(e.officeId, "costsCents", entryMonths(e, months).length * Number(e.amountCents)));
+      const rows = await money(months, feeOf(await settings()));
+      const companyWide = rows.reduce((a, r) => a + r.costs.cardFees + r.costs.kitStock + r.costs.crmCommission, 0);
+      res.json({ from: months[0], to: months[months.length - 1], offices: [...out.values()].map((o) => ({ ...o, profitCents: o.incomeCents - o.costsCents })), companyWideCostsCents: companyWide });
+    })
+  );
+
   router.patch(
     "/finance/settings",
     requireOwner,
@@ -323,7 +385,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     if (!isDate(b.spentOn)) throw failure(400, "Choose the date.");
     const recurring = kind === "COST" && b.recurring === true;
     return [kind, category, description, text(b.supplier, 120) || null, amount, b.spentOn, recurring,
-      recurring && /^\d{4}-\d{2}$/.test(String(b.endMonth || "")) ? `${b.endMonth}-01` : null, text(b.note, 300) || null, recurring && b.yearly === true];
+      recurring && /^\d{4}-\d{2}$/.test(String(b.endMonth || "")) ? `${b.endMonth}-01` : null, text(b.note, 300) || null, recurring && b.yearly === true,
+      /^[0-9a-f-]{36}$/i.test(String(b.officeId || "")) ? b.officeId : null];
   }
   router.post(
     "/finance/entries",
@@ -331,8 +394,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const v = readEntry(req.body || {});
       const row = await db.one(
-        `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, source, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'MANUAL',$11) returning ${ENTRY_COLUMNS}`, [...v, actor(req)]);
+        `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, office_id, source, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'MANUAL',$12) returning ${ENTRY_COLUMNS}`, [...v, actor(req)]);
       res.status(201).json({ entry: row });
     })
   );
@@ -342,8 +405,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const v = readEntry(req.body || {});
       const row = await db.oneOrNone(
-        `update finance_entries set kind=$1, category=$2, description=$3, supplier=$4, amount_cents=$5, spent_on=$6, recurring=$7, end_month=$8, note=$9, yearly=$10, updated_at=now()
-         where id=$11 returning ${ENTRY_COLUMNS}`, [...v, uuid(req.params.id)]);
+        `update finance_entries set kind=$1, category=$2, description=$3, supplier=$4, amount_cents=$5, spent_on=$6, recurring=$7, end_month=$8, note=$9, yearly=$10, office_id=$11, updated_at=now()
+         where id=$12 returning ${ENTRY_COLUMNS}`, [...v, uuid(req.params.id)]);
       if (!row) throw failure(404, "That entry was not found.");
       res.json({ entry: row });
     })
@@ -367,8 +430,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       const values = items.map((b) => readEntry({ ...b, kind: "COST" }));
       await db.tx(async (t) => {
         for (const v of values) {
-          await t.none(`insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, source, created_by)
-                        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'MANUAL',$11)`, [...v, actor(req)]);
+          await t.none(`insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, office_id, source, created_by)
+                        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'MANUAL',$12)`, [...v, actor(req)]);
         }
       });
       res.status(201).json({ added: values.length });
@@ -388,8 +451,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
           const v = readEntry({ ...line, recurring: false });
           const ref = text(`${v[5]}|${v[4]}|${v[2]}`.toLowerCase(), 300);
           const row = await t.oneOrNone(
-            `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, source, bank_ref, created_by)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'BANK',$11,$12) on conflict (bank_ref) where bank_ref is not null do nothing returning id`, [...v, ref, actor(req)]);
+            `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, office_id, source, bank_ref, created_by)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'BANK',$12,$13) on conflict (bank_ref) where bank_ref is not null do nothing returning id`, [...v, ref, actor(req)]);
           if (row) added += 1; else skipped += 1;
         }
       });

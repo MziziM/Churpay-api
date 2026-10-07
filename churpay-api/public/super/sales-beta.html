@@ -60,6 +60,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <link rel="stylesheet" href="/super/sales-crm.css?v=20260921crm17" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <script src="/super/sales-crm.js?v=20260921crm18"></script>
+<script src="/super/hr-me.js?v=20261007me1"></script>
 </head>
 <body>
 <div class="wrap">
@@ -70,6 +71,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <nav class="nav" id="nav">
       <button class="active" data-tab="pipeline"><i class="ti ti-chart-line" aria-hidden="true"></i> Pipeline</button>
       <button data-tab="commission"><i class="ti ti-coins" aria-hidden="true"></i> Commission</button>
+      <button data-tab="me"><i class="ti ti-receipt" aria-hidden="true"></i> Claims and leave</button>
       <button data-tab="account"><i class="ti ti-user-circle" aria-hidden="true"></i> Account</button>
     </nav>
     <div class="me-menu">
@@ -102,6 +104,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       </div>
     </div>
     <div id="slCommission"></div>
+  </section>
+
+  <!-- CLAIMS AND LEAVE (founder 2026-10-07): a rep's expense claims and leave requests (hr-me.js) -->
+  <section class="panel" data-panel="me">
+    <div class="page-head" data-sunset-head="1">
+      <div>
+        <h3>Claims and leave</h3>
+        <p>Money you spent for Churpay, and time off.</p>
+      </div>
+    </div>
+    <div id="slHrMe"></div>
   </section>
 
   <!-- ACCOUNT -->
@@ -207,6 +220,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   $('slCopyLinkBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); copyLink(); } });
   // the statement is fetched the first time the tab is opened, and again each time after
   nav.querySelector('button[data-tab="commission"]').addEventListener('click',function(){ SalesCrm.renderCommission($('slCommission'),{canPay:false}); });
+  nav.querySelector('button[data-tab="me"]').addEventListener('click',function(){ if(window.ChurpayHrMe){ if(!$('slHrMe').firstChild) ChurpayHrMe.mount($('slHrMe')); else ChurpayHrMe.reload(); } });
 
   $('slChangePasswordBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); this.click(); } });
   $('slChangePasswordBtn').addEventListener('click',function(){

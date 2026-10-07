@@ -298,3 +298,13 @@
 .today-go{color:var(--muted)}
 .today-empty{display:flex;gap:8px;align-items:center;padding:12px 14px;border-radius:14px;background:#E1F4F0;color:var(--teal-deep,#087F73);font-size:14px}
 @media (max-width:640px){.today-row{grid-template-columns:32px minmax(0,1fr) 18px}.today-row .stw{display:none}}
+
+/* HR for running offices (founder 2026-10-07): claims, leave, equipment, offices, deadlines */
+.hr .hr-why{display:block;font-size:12px;color:var(--muted);margin-top:3px;white-space:normal}
+.hr .hr-vat{height:12px;border-radius:999px;background:var(--tint,#EEF1F4);overflow:hidden;margin:4px 0 8px}
+.hr .hr-vat span{display:block;height:100%;background:var(--teal,#09A895);border-radius:999px}
+.hr .hr-vat span.warn{background:#B5532F}
+.hr-docs{display:grid}.hr-docs .fin-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line,#E4E7EA)}
+.hr-docs .fin-row:first-child{border-top:0}.hr-docs small{display:block;font-size:12px;color:var(--muted)}
+.hr-file-img{display:block;max-width:100%;max-height:calc(min(88vh,1000px) - 96px);margin:0 auto;border-radius:12px}
+.finance .fin-table strong.neg,.finance strong.num.neg{color:#B5532F}
