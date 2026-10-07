@@ -1050,13 +1050,25 @@
           var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?' · no answer':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
           var strip=attachmentStrip(a); if(strip) row.querySelector('span').appendChild(strip);
           if(a.editedAt) row.querySelector('span').appendChild(make('small','sales-crm-edited','Edited '+whenLabel(a.editedAt)));
+          // comments under the entry: the owner coaches, the rep answers (founder 2026-10-07)
+          var me=String((state.me&&state.me.email)||'').toLowerCase();
+          if((a.comments||[]).length){
+            var cl=make('div','sales-crm-comments');
+            a.comments.forEach(function(c){
+              var item=make('div','sales-crm-comment'); var top=make('div','sales-crm-comment-top'); top.appendChild(make('b','',(c.authorName||c.authorEmail||'').split(' ')[0])); top.appendChild(make('small','',' · '+whenLabel(c.createdAt))); item.appendChild(top); item.appendChild(make('p','',c.body));
+              if(state.role==='OWNER'||c.authorEmail===me){ var x=make('button','sales-crm-text-action','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); item.appendChild(x); }
+              cl.appendChild(item);
+            });
+            row.querySelector('span').appendChild(cl);
+          }
           // the person who logged it (or the owner) can fix a wrong photo or a typo; only the owner can take an entry off
-          if(a.actorEmail!=='system'&&a.kind!=='STAGE'&&(state.role==='OWNER'||(state.me&&String(state.me.email||'').toLowerCase()===a.actorEmail))){
-            var fix=make('div','sales-crm-quick');
+          var fix=make('div','sales-crm-quick');
+          if(a.actorEmail!=='system'&&a.kind!=='STAGE'&&(state.role==='OWNER'||a.actorEmail===me)){
             var eb=make('button','btn ghost'); eb.type='button'; eb.appendChild(icon('pencil')); eb.appendChild(document.createTextNode(' Edit')); eb.addEventListener('click',function(){ editActivity(lead,a); }); fix.appendChild(eb);
             if(state.role==='OWNER'){ var del=make('button','btn ghost'); del.type='button'; del.appendChild(icon('trash')); del.appendChild(document.createTextNode(' Delete')); del.addEventListener('click',function(){ deleteActivity(a); }); fix.appendChild(del); }
-            row.querySelector('span').appendChild(fix);
           }
+          var cb=make('button','btn ghost'); cb.type='button'; cb.appendChild(icon('message-circle')); cb.appendChild(document.createTextNode(' Comment')); cb.addEventListener('click',function(){ commentOn(a); }); fix.appendChild(cb);
+          row.querySelector('span').appendChild(fix);
           tl.appendChild(row); });
         if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps and notes land here'));
         timeline.appendChild(tl); body.appendChild(timeline);
@@ -1196,6 +1208,14 @@
           toast('Saving…');
           return Promise.all(jobs).then(function(fl){ if(fl.length) body.files=fl; return request('/activities/'+a.id,{method:'PATCH',body:body}); }).then(function(){ toast('Entry updated'); return refresh(); });
         }).catch(function(err){ toast(err.message||'Could not save the change'); });
+      }
+      function commentOn(a){
+        var k=KINDS[a.kind]||KINDS.NOTE;
+        formPanel({title:'Comment on this '+k[1].toLowerCase(),detail:whenLabel(a.createdAt)+' · '+(a.actorName||'')+(a.note?' · “'+String(a.note).slice(0,80)+'”':''),mode:'Log',submitText:'Add comment',fields:[
+          {key:'body',label:'Comment',type:'textarea',wide:true,required:true,placeholder:'Good call. Send the pricing tomorrow.'}
+        ]}).then(function(values){ if(!values) return;
+          return request('/activities/'+a.id+'/comments',{method:'POST',body:{body:values.body}}).then(function(){ toast('Comment added'); return refresh(); });
+        }).catch(function(err){ toast(err.message||'Could not add the comment'); });
       }
       function deleteActivity(a){
         var k=KINDS[a.kind]||KINDS.NOTE;

@@ -1041,7 +1041,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.edited_at as "editedAt", a.lat, a.lng, a.place,
                 lower(a.actor_email) as "actorEmail", coalesce(r.full_name, a.actor_email) as "actorName",
                 coalesce((select json_agg(json_build_object('id', f.id, 'kind', f.kind, 'mime', f.mime, 'filename', f.filename, 'size', f.size_bytes) order by f.created_at)
-                          from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files
+                          from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files,
+                coalesce((select json_agg(json_build_object('id', c.id, 'body', c.body, 'createdAt', c.created_at, 'authorEmail', lower(c.author_email),
+                                                            'authorName', coalesce(cr.full_name, c.author_email)) order by c.created_at)
+                          from sales_activity_comments c left join sales_reps cr on lower(cr.email) = lower(c.author_email)
+                          where c.activity_id = a.id), '[]'::json) as comments
          from sales_activities a left join sales_reps r on lower(r.email) = lower(a.actor_email)
          where a.lead_id = $1 order by a.created_at desc limit 200`,
         [lead.id]
@@ -1209,6 +1213,41 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     if (isRep(req) && row.actorEmail !== actor(req)) throw failure(403, "Only the person who logged this can change it.");
     return row;
   }
+
+  // ---- comments on a timeline entry: the owner coaches, the rep answers, on the lead itself (founder 2026-10-07) ----
+  router.post(
+    "/sales/activities/:activityId/comments",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const params = [uuid(req.params.activityId)];
+      const row = await db.oneOrNone(`select a.id from sales_activities a join sales_leads l on l.id = a.lead_id where a.id = $1 and ${scope(req, params)}`, params);
+      if (!row) throw failure(404, "That entry was not found.");
+      const body = text(req.body?.body, 1000);
+      if (!body) throw failure(400, "Write the comment first.");
+      const comment = await db.one(
+        `insert into sales_activity_comments (activity_id, author_email, body) values ($1, $2, $3) returning id, body, created_at as "createdAt", lower(author_email) as "authorEmail"`,
+        [row.id, actor(req), body]
+      );
+      res.status(201).json({ comment });
+    })
+  );
+  router.delete(
+    "/sales/activity-comments/:commentId",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const params = [uuid(req.params.commentId)];
+      const row = await db.oneOrNone(
+        `select c.id, lower(c.author_email) as "authorEmail" from sales_activity_comments c
+           join sales_activities a on a.id = c.activity_id join sales_leads l on l.id = a.lead_id
+          where c.id = $1 and ${scope(req, params)}`, params);
+      if (!row) throw failure(404, "That comment was not found.");
+      if (isRep(req) && row.authorEmail !== actor(req)) throw failure(403, "Only the person who wrote it, or the owner, can delete a comment.");
+      await db.none(`delete from sales_activity_comments where id = $1`, [row.id]);
+      res.json({ ok: true });
+    })
+  );
 
   router.patch(
     "/sales/activities/:activityId",
