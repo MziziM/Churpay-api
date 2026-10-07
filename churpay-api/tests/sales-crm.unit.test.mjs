@@ -252,3 +252,16 @@ test("the scorecard counts demos booked (moved to the Demo stage) and shows demo
   assert.match(api, /as "demosHeld"/);
   assert.match(js, /'Demos booked',d\.me\.demos/);
 });
+
+test("a Lost church that signs up within 6 months goes back to the rep who worked it (founder 2026-10-07)", async () => {
+  const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const block = source.slice(source.indexOf("const revived = await db.any("), source.indexOf("for (const row of revived)"));
+  assert.match(block, /l\.stage = 'LOST' and l\.lost_at is not null/);
+  assert.match(block, /o\.created_at >= l\.lost_at and o\.created_at < l\.lost_at \+ interval '6 months'/);
+  // another rep's signup link wins; a rep who has left hands the church back to the owner
+  assert.match(block, /lr\.email is null or lower\(coalesce\(l\.owner_email, ''\)\) = lower\(lr\.email\)/);
+  assert.match(block, /and not r\.active\)\s*then null else l\.owner_email end/);
+  // open leads are matched first, and the comeback runs before a new lead is made for the sign-up
+  assert.ok(source.indexOf("const linked = await db.any(") < source.indexOf("const revived = await db.any("));
+  assert.ok(source.indexOf("const revived = await db.any(") < source.indexOf("const viaLink = await db.any("));
+});

@@ -461,6 +461,63 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await logActivity(db, row.id, { kind: "STAGE", note: "Started onboarding on churpay.com", actorEmail: "system" });
     }
 
+    // A church marked Lost that signs up within 6 months of it comes back to the rep who worked it, history and all,
+    // so the sale is theirs (founder 2026-10-07: "if the church we said is lost joins us later on, can the sale go to
+    // the rep that initially contacted them" -> yes, for 6 months). After 6 months it is a new church. Signing up with
+    // another rep's link leaves it to that rep (the lead below is made for them); a rep who has left hands it back
+    // to the owner to assign.
+    const revived = await db.any(
+      `
+      with pick as (
+        select distinct on (o.id) o.id as request_id, l.id as lead_id, l.lost_at, l.lost_reason
+        from church_onboarding_requests o
+        left join sales_reps lr on lower(lr.referral_code) = lower(o.sales_rep_code) and lr.active
+        join sales_leads l on l.onboarding_request_id is null
+          and l.stage = 'LOST' and l.lost_at is not null
+          and o.created_at >= l.lost_at and o.created_at < l.lost_at + interval '6 months'
+          and (
+            (l.email is not null and lower(l.email) in (lower(o.admin_email), lower(o.church_contact_email), lower(o.pastor_email)))
+            or (
+              length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 9
+              and right(regexp_replace(l.phone, '\\D', '', 'g'), 9) in (
+                right(regexp_replace(coalesce(o.admin_phone, ''), '\\D', '', 'g'), 9),
+                right(regexp_replace(coalesce(o.church_contact_phone, ''), '\\D', '', 'g'), 9),
+                right(regexp_replace(coalesce(o.pastor_phone, ''), '\\D', '', 'g'), 9)
+              )
+            )
+          )
+          and (lr.email is null or lower(coalesce(l.owner_email, '')) = lower(lr.email))
+        where not exists (select 1 from sales_leads x where x.onboarding_request_id = o.id)
+          and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
+          and lower(coalesce(o.admin_email, '')) not like '%@example.com'
+        order by o.id, l.lost_at desc
+      )
+      update sales_leads l
+      set
+        onboarding_request_id = p.request_id,
+        stage = 'ONBOARDING',
+        lost_at = null,
+        lost_reason = null,
+        owner_email = case when exists (select 1 from sales_reps r where lower(r.email) = lower(l.owner_email) and not r.active)
+                           then null else l.owner_email end,
+        next_step = 'They came back: call to welcome them',
+        next_step_at = now(),
+        updated_at = now()
+      from pick p
+      where l.id = p.lead_id and l.onboarding_request_id is null
+      returning l.id, l.church_name as "churchName", lower(l.owner_email) as "ownerEmail", p.lost_at as "lostAt", p.lost_reason as "lostReason"
+      `
+    );
+    for (const row of revived) {
+      const months = Math.max(0, Math.round((Date.now() - new Date(row.lostAt).getTime()) / (30.44 * 864e5)));
+      await logActivity(db, row.id, {
+        kind: "STAGE",
+        note: `Came back: signed up on churpay.com ${months < 1 ? "within a month" : `${months} month${months === 1 ? "" : "s"}`} after being marked lost${row.lostReason ? ` (${row.lostReason})` : ""}`,
+        actorEmail: "system",
+      });
+      if (row.ownerEmail) await notifyAssigned(row.ownerEmail, [row.churchName], "system");
+    }
+
     // A church that applied through a rep's link (churpay.com/onboarding?rep=code). If the contact match above
     // already tied it to a lead nobody owns, the rep gets that lead; if no lead exists at all, one is made for them.
     await db.none(
