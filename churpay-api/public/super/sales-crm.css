@@ -209,3 +209,25 @@
 .sales-crm-notif-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:#E07A5F;color:#fff;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
 .sales-crm-notif-count[hidden]{display:none}
 .rows>.is-unread{background:rgba(9,168,149,.06)}
+
+/* Team pay (Admin › Team pay, founder 2026-10-07): Churpay's own payroll, in the CRM's look */
+.team-pay .team-pay-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;padding:12px 16px;border-radius:16px;background:#FBF0E6;color:#7A3E22;font-size:13.5px;line-height:1.45}
+.team-pay .team-pay-note.ok{background:#E1F4F0;color:var(--teal-deep,#087F73)}
+.team-pay .team-pay-note .ti{font-size:17px;margin-top:1px}
+.team-pay .team-pay-run,.team-pay .sales-crm-records{margin-bottom:14px}
+.team-pay .team-pay-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.team-pay h3{margin:0;font-size:17px;font-weight:600}
+.team-pay .sub{margin:3px 0 10px;font-size:13px;color:var(--muted)}
+.team-pay .team-pay-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 14px}
+.team-pay .team-pay-figs div{background:var(--tint,#EEF1F4);border-radius:14px;padding:11px 14px;display:grid;gap:2px}
+.team-pay .team-pay-figs span{font-size:12px;color:var(--muted)}
+.team-pay .team-pay-figs b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.team-pay .team-pay-cm{display:grid;justify-items:end;gap:1px}.team-pay .team-pay-cm small{font-size:11.5px;color:var(--muted);white-space:normal;text-align:right}
+.team-pay .team-pay-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.team-pay .team-pay-runs{display:grid;gap:6px}
+.team-pay .team-pay-runrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;align-items:center;gap:12px;padding:11px 12px;border:0;border-radius:12px;background:transparent;font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
+.team-pay .team-pay-runrow:hover,.team-pay .team-pay-runrow.on{background:var(--tint,#EEF1F4)}
+.team-pay .team-pay-runrow span{color:var(--muted);font-size:13px}
+@media (max-width:760px){.team-pay .team-pay-figs{grid-template-columns:repeat(2,minmax(0,1fr))}.team-pay .team-pay-runrow{grid-template-columns:1fr auto}.team-pay .team-pay-runrow span{grid-column:1}}
+.team-pay-viewer{width:min(900px,96vw)!important;max-width:none!important}
+.team-pay-viewer .team-pay-frame{display:block;width:100%;height:calc(min(88vh,1000px) - 96px)!important;min-height:420px;border:0;border-radius:14px;background:#F1F2F3}

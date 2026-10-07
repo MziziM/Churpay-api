@@ -2341,5 +2341,264 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // ---- Team pay: Churpay's own payroll in the owner portal (founder 2026-10-07: "paying my team, I can't use Sage
+  // Payroll, I need my team in my portal"). Salary + the CRM commission and target bonus for the month before, PAYE and
+  // UIF from the church payroll's calculator once Churpay is registered with SARS (until then they stay at R0). -------
+  const cents = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? n : 0; };
+  const monthStart = (v) => { const m = /^(\d{4})-(\d{2})/.exec(String(v || "")); if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw failure(400, "Choose a month."); return `${m[1]}-${m[2]}-01`; };
+  const prevMonth = (ym) => { const [y, m] = ym.split("-").map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 10); };
+  const dateOrNull = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
+  const TEAM_EMPLOYEE_COLUMNS = `id, full_name as "fullName", email, phone, role_title as "roleTitle", lower(rep_email) as "repEmail",
+    base_salary_cents as "baseSalaryCents", id_number as "idNumber", date_of_birth as "dateOfBirth", tax_number as "taxNumber",
+    medical_dependants as "medicalDependants", bank_name as "bankName", bank_account_holder as "bankAccountHolder",
+    bank_account_number as "bankAccountNumber", bank_branch_code as "bankBranchCode", bank_account_type as "bankAccountType",
+    start_date as "startDate", end_date as "endDate", status`;
+  const TEAM_ITEM_COLUMNS = `id, run_id as "runId", employee_id as "employeeId", employee_name as "employeeName", role_title as "roleTitle",
+    rep_email as "repEmail", salary_cents as "salaryCents", commission_cents as "commissionCents", commission_churches as "commissionChurches",
+    bonus_cents as "bonusCents", kit_cents as "kitCents", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents",
+    gross_cents as "grossCents", paye_cents as "payeCents", uif_employee_cents as "uifEmployeeCents", uif_employer_cents as "uifEmployerCents",
+    sdl_cents as "sdlCents", net_cents as "netCents", commission_note as "commissionNote", note`;
+  const teamSettings = () => db.one(
+    `select employer_name as "employerName", employer_address as "employerAddress", paye_reference as "payeReference", uif_reference as "uifReference",
+            sdl_reference as "sdlReference", sars_registered as "sarsRegistered", sdl_enabled as "sdlEnabled", pay_day as "payDay"
+     from team_pay_settings where id = 1`);
+  const teamRun = (id) => db.oneOrNone(
+    `select id, to_char(month, 'YYYY-MM') as month, to_char(commission_month, 'YYYY-MM') as "commissionMonth", pay_date as "payDate", status,
+            sars_applied as "sarsApplied", sdl_applied as "sdlApplied", approved_by as "approvedBy", approved_at as "approvedAt", paid_by as "paidBy", paid_at as "paidAt"
+     from team_pay_runs where id = $1`, [id]);
+  async function teamRunWithItems(id) {
+    const run = await teamRun(id);
+    if (!run) throw failure(404, "That pay run was not found.");
+    run.items = await db.any(`select ${TEAM_ITEM_COLUMNS} from team_pay_items where run_id = $1 order by employee_name`, [id]);
+    const sum = (k) => run.items.reduce((a, i) => a + Number(i[k] || 0), 0);
+    run.totals = { grossCents: sum("grossCents"), payeCents: sum("payeCents"), uifCents: sum("uifEmployeeCents") + sum("uifEmployerCents"),
+      sdlCents: sum("sdlCents"), netCents: sum("netCents"), otherDeductionsCents: sum("otherDeductionsCents") };
+    return run;
+  }
+  // one person's line: earnings from salary, commission and extras; PAYE and UIF only once Churpay is registered with SARS
+  async function priceTeamItem(item, employee, run, settings) {
+    const gross = cents(item.salaryCents) + cents(item.commissionCents) + cents(item.bonusCents) + cents(item.kitCents) + cents(item.otherEarningsCents);
+    let paye = 0, uifEmp = 0, uifEmpr = 0, sdl = 0;
+    if (settings.sarsRegistered) {
+      const { calculatePayrollStatutory, payrollTaxYearForDate } = await import("./routes.payments.js");
+      const s = calculatePayrollStatutory({ grossPay: gross / 100, deductions: 0 },
+        { dateOfBirth: employee?.dateOfBirth || null, medicalDependants: Number(employee?.medicalDependants || 0) },
+        { taxYear: payrollTaxYearForDate(String(run.payDate).slice(0, 10)), sdlEnabled: settings.sdlEnabled });
+      paye = Math.round(Number(s.paye || 0) * 100); uifEmp = Math.round(Number(s.employeeUif || 0) * 100);
+      uifEmpr = Math.round(Number(s.employerUif || 0) * 100); sdl = Math.round(Number(s.sdl || 0) * 100);
+    }
+    const net = Math.max(0, gross - paye - uifEmp - cents(item.otherDeductionsCents));
+    return { grossCents: gross, payeCents: paye, uifEmployeeCents: uifEmp, uifEmployerCents: uifEmpr, sdlCents: sdl, netCents: net };
+  }
+  // what the CRM owes a rep for the commission month; a month already marked paid in the CRM is not paid twice
+  async function teamCommission(repEmail, commissionMonth) {
+    if (!repEmail) return { commissionCents: 0, bonusCents: 0, kitCents: 0, churches: 0, note: null };
+    const st = await commissionStatement(repEmail, commissionMonth).catch(() => null);
+    if (!st) return { commissionCents: 0, bonusCents: 0, kitCents: 0, churches: 0, note: "Not on the sales team, so no CRM commission" };
+    if (st.paid) return { commissionCents: 0, bonusCents: 0, kitCents: 0, churches: st.churches, note: `Commission for this month was already marked paid in the CRM` };
+    return { commissionCents: Math.max(0, st.commissionCents), bonusCents: st.bonus.cents, kitCents: Math.max(0, st.hardwareCents), churches: st.churches, note: null };
+  }
+  async function buildTeamItems(run) {
+    const settings = await teamSettings();
+    const employees = await db.any(
+      `select ${TEAM_EMPLOYEE_COLUMNS} from team_pay_employees
+       where status = 'ACTIVE' and (start_date is null or start_date <= ($1::date + interval '1 month' - interval '1 day'))
+         and (end_date is null or end_date >= $1::date) order by full_name`, [`${run.month}-01`]);
+    const kept = await db.any(`select employee_id as "employeeId", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents", note from team_pay_items where run_id = $1`, [run.id]);
+    const keep = new Map(kept.map((k) => [k.employeeId, k]));
+    await db.tx(async (t) => {
+      await t.none(`delete from team_pay_items where run_id = $1`, [run.id]);
+      for (const e of employees) {
+        const c = await teamCommission(e.repEmail, `${run.commissionMonth}-01`);
+        const k = keep.get(e.id) || {};
+        const item = { salaryCents: cents(e.baseSalaryCents), commissionCents: c.commissionCents, bonusCents: c.bonusCents, kitCents: c.kitCents,
+          otherEarningsCents: cents(k.otherEarningsCents), otherDeductionsCents: cents(k.otherDeductionsCents) };
+        const p = await priceTeamItem(item, e, run, settings);
+        await t.none(
+          `insert into team_pay_items (run_id, employee_id, employee_name, role_title, rep_email, salary_cents, commission_cents, commission_churches,
+             bonus_cents, kit_cents, other_earnings_cents, other_deductions_cents, gross_cents, paye_cents, uif_employee_cents, uif_employer_cents,
+             sdl_cents, net_cents, commission_note, note)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+          [run.id, e.id, e.fullName, e.roleTitle, e.repEmail, item.salaryCents, item.commissionCents, c.churches, item.bonusCents, item.kitCents,
+           item.otherEarningsCents, item.otherDeductionsCents, p.grossCents, p.payeCents, p.uifEmployeeCents, p.uifEmployerCents, p.sdlCents, p.netCents,
+           c.note, k.note || null]);
+      }
+      await t.none(`update team_pay_runs set sars_applied = $2, sdl_applied = $3, updated_at = now() where id = $1`, [run.id, settings.sarsRegistered, settings.sarsRegistered && settings.sdlEnabled]);
+    });
+  }
+  const draftRun = async (id) => { const run = await teamRun(uuid(id)); if (!run) throw failure(404, "That pay run was not found."); if (run.status !== "DRAFT") throw failure(409, "This pay run is approved. Reopen it to change it."); return run; };
+
+  router.get(
+    "/sales/team-pay",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const [settings, employees, runs, reps] = await Promise.all([
+        teamSettings(),
+        db.any(`select ${TEAM_EMPLOYEE_COLUMNS} from team_pay_employees order by status, full_name`),
+        db.any(`select r.id, to_char(r.month, 'YYYY-MM') as month, r.status, r.pay_date as "payDate", r.paid_at as "paidAt",
+                       coalesce(sum(i.gross_cents), 0)::bigint as "grossCents", coalesce(sum(i.net_cents), 0)::bigint as "netCents", count(i.id)::int as people
+                from team_pay_runs r left join team_pay_items i on i.run_id = r.id group by r.id order by r.month desc limit 24`),
+        db.any(`select lower(email) as email, full_name as "fullName" from sales_reps where active order by full_name`),
+      ]);
+      res.json({ settings, employees, runs, reps });
+    })
+  );
+  router.patch(
+    "/sales/team-pay/settings",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const b = req.body || {};
+      await db.none(
+        `update team_pay_settings set employer_name = coalesce(nullif($1,''), employer_name), employer_address = nullif($2,''), paye_reference = nullif($3,''),
+           uif_reference = nullif($4,''), sdl_reference = nullif($5,''), sars_registered = $6, sdl_enabled = $7, pay_day = $8, updated_by = $9, updated_at = now() where id = 1`,
+        [text(b.employerName, 160), text(b.employerAddress, 300), text(b.payeReference, 40), text(b.uifReference, 40), text(b.sdlReference, 40),
+         b.sarsRegistered === true, b.sdlEnabled === true, Math.min(31, Math.max(1, Math.trunc(Number(b.payDay) || 25))), actor(req)]);
+      res.json({ settings: await teamSettings() });
+    })
+  );
+  async function saveTeamEmployee(req, id) {
+    const b = req.body || {};
+    const fullName = text(b.fullName, 160);
+    if (!fullName) throw failure(400, "Write the person's name.");
+    const repEmail = email(b.repEmail) || null;
+    if (repEmail && !(await db.oneOrNone(`select 1 from sales_reps where lower(email) = $1`, [repEmail]))) throw failure(400, "That rep is not on the sales team.");
+    const values = [fullName, email(b.email) || null, text(b.phone, 40) || null, text(b.roleTitle, 120) || null, repEmail, cents(b.baseSalaryCents),
+      text(b.idNumber, 20) || null, dateOrNull(b.dateOfBirth), text(b.taxNumber, 20) || null, Math.min(20, Math.max(0, Math.trunc(Number(b.medicalDependants) || 0))),
+      text(b.bankName, 80) || null, text(b.bankAccountHolder, 120) || null, text(b.bankAccountNumber, 30).replace(/\s+/g, "") || null,
+      text(b.bankBranchCode, 12) || null, text(b.bankAccountType, 30) || null, dateOrNull(b.startDate), dateOrNull(b.endDate),
+      b.status === "LEFT" ? "LEFT" : "ACTIVE"];
+    try {
+      if (!id) return await db.one(
+        `insert into team_pay_employees (full_name, email, phone, role_title, rep_email, base_salary_cents, id_number, date_of_birth, tax_number, medical_dependants,
+           bank_name, bank_account_holder, bank_account_number, bank_branch_code, bank_account_type, start_date, end_date, status, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, actor(req)]);
+      const row = await db.oneOrNone(
+        `update team_pay_employees set full_name=$1, email=$2, phone=$3, role_title=$4, rep_email=$5, base_salary_cents=$6, id_number=$7, date_of_birth=$8,
+           tax_number=$9, medical_dependants=$10, bank_name=$11, bank_account_holder=$12, bank_account_number=$13, bank_branch_code=$14, bank_account_type=$15,
+           start_date=$16, end_date=$17, status=$18, updated_at=now() where id=$19 returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, id]);
+      if (!row) throw failure(404, "That team member was not found.");
+      return row;
+    } catch (err) {
+      if (err?.code === "23505") throw failure(409, "That rep is already on the team list.");
+      throw err;
+    }
+  }
+  router.post("/sales/team-pay/employees", requireOwner, wrap(async (req, res) => { await loadActor(req); res.status(201).json({ employee: await saveTeamEmployee(req, null) }); }));
+  router.patch("/sales/team-pay/employees/:id", requireOwner, wrap(async (req, res) => { await loadActor(req); res.json({ employee: await saveTeamEmployee(req, uuid(req.params.id)) }); }));
+
+  // a month's run: made once, priced from the team list and the CRM; refreshed while it is a draft
+  router.post(
+    "/sales/team-pay/runs",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const month = monthStart(req.body?.month);
+      const settings = await teamSettings();
+      const [y, m] = month.split("-").map(Number);
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const payDate = dateOrNull(req.body?.payDate) || `${month.slice(0, 8)}${String(Math.min(settings.payDay, last)).padStart(2, "0")}`;
+      await syncLeads({ force: true }).catch(() => {}); // a commission that cleared a moment ago belongs in the run
+      const existing = await db.oneOrNone(`select id from team_pay_runs where month = $1::date`, [month]);
+      if (existing) throw failure(409, "There is already a pay run for that month.");
+      const row = await db.one(`insert into team_pay_runs (month, commission_month, pay_date, created_by) values ($1::date, $2::date, $3::date, $4) returning id`,
+        [month, prevMonth(month.slice(0, 7)), payDate, actor(req)]);
+      await buildTeamItems(await teamRun(row.id));
+      res.status(201).json({ run: await teamRunWithItems(row.id) });
+    })
+  );
+  router.get("/sales/team-pay/runs/:id", requireOwner, wrap(async (req, res) => { await loadActor(req); res.json({ run: await teamRunWithItems(uuid(req.params.id)) }); }));
+  router.post(
+    "/sales/team-pay/runs/:id/refresh",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const run = await draftRun(req.params.id);
+      await syncLeads({ force: true }).catch(() => {});
+      await buildTeamItems(run);
+      res.json({ run: await teamRunWithItems(run.id) });
+    })
+  );
+  router.patch(
+    "/sales/team-pay/items/:id",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const item = await db.oneOrNone(`select ${TEAM_ITEM_COLUMNS} from team_pay_items where id = $1`, [uuid(req.params.id)]);
+      if (!item) throw failure(404, "That line was not found.");
+      const run = await draftRun(item.runId);
+      const b = req.body || {};
+      const next = { ...item, otherEarningsCents: cents(b.otherEarningsCents), otherDeductionsCents: cents(b.otherDeductionsCents) };
+      const employee = item.employeeId ? await db.oneOrNone(`select ${TEAM_EMPLOYEE_COLUMNS} from team_pay_employees where id = $1`, [item.employeeId]) : null;
+      const p = await priceTeamItem(next, employee, run, await teamSettings());
+      await db.none(
+        `update team_pay_items set other_earnings_cents=$2, other_deductions_cents=$3, gross_cents=$4, paye_cents=$5, uif_employee_cents=$6, uif_employer_cents=$7,
+           sdl_cents=$8, net_cents=$9, note=nullif($10,''), updated_at=now() where id=$1`,
+        [item.id, next.otherEarningsCents, next.otherDeductionsCents, p.grossCents, p.payeCents, p.uifEmployeeCents, p.uifEmployerCents, p.sdlCents, p.netCents, text(b.note, 300)]);
+      res.json({ run: await teamRunWithItems(run.id) });
+    })
+  );
+  router.post(
+    "/sales/team-pay/runs/:id/approve",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const run = await draftRun(req.params.id);
+      const n = await db.one(`select count(*)::int as n from team_pay_items where run_id = $1`, [run.id]);
+      if (!n.n) throw failure(400, "Add the team first: there is nobody to pay in this run.");
+      await db.none(`update team_pay_runs set status = 'APPROVED', approved_by = $2, approved_at = now(), updated_at = now() where id = $1`, [run.id, actor(req)]);
+      res.json({ run: await teamRunWithItems(run.id) });
+    })
+  );
+  router.post(
+    "/sales/team-pay/runs/:id/reopen",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const run = await teamRun(uuid(req.params.id));
+      if (!run) throw failure(404, "That pay run was not found.");
+      if (run.status !== "APPROVED") throw failure(409, run.status === "PAID" ? "A paid run cannot be reopened." : "This run is already a draft.");
+      await db.none(`update team_pay_runs set status = 'DRAFT', approved_by = null, approved_at = null, updated_at = now() where id = $1`, [run.id]);
+      res.json({ run: await teamRunWithItems(run.id) });
+    })
+  );
+  // paid: the run is final, and each rep's CRM commission month in it is marked paid so it is never paid twice
+  router.post(
+    "/sales/team-pay/runs/:id/paid",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const run = await teamRunWithItems(uuid(req.params.id));
+      if (run.status !== "APPROVED") throw failure(409, run.status === "PAID" ? "This run is already marked paid." : "Approve the run before marking it paid.");
+      const monthLabel = new Date(`${run.month}-01T12:00:00Z`).toLocaleDateString("en-ZA", { month: "long", year: "numeric", timeZone: "UTC" });
+      await db.tx(async (t) => {
+        for (const item of run.items) {
+          if (!item.repEmail || !(Number(item.commissionCents) + Number(item.bonusCents) + Number(item.kitCents))) continue;
+          const st = await commissionStatement(item.repEmail, `${run.commissionMonth}-01`);
+          if (st.paid || (!st.rows.length && !st.hardware.length)) continue;
+          await t.none(
+            `insert into sales_commission_statements (rep_email, month, churches, commission_cents, bonus_cents, hardware_cents, note, paid_by)
+             values ($1, $2::date, $3, $4, $5, $6, $7, $8) on conflict do nothing`,
+            [item.repEmail, `${run.commissionMonth}-01`, st.churches, item.commissionCents, item.bonusCents, item.kitCents, `Paid in the ${monthLabel} team pay run`, actor(req)]);
+          await t.none(`update sales_commissions set status = 'PAID', paid_at = now(), paid_by = $2 where id = any($1::uuid[]) and status = 'EARNED'`, [st.rows.filter((r) => !r.reversal).map((r) => r.id), actor(req)]);
+          await t.none(`update sales_hardware_sales set commission_status = 'PAID', commission_paid_at = now(), commission_paid_by = $2 where id = any($1::uuid[])`, [st.hardware.map((r) => r.id), actor(req)]);
+        }
+        await t.none(`update team_pay_runs set status = 'PAID', paid_by = $2, paid_at = now(), updated_at = now() where id = $1`, [run.id, actor(req)]);
+      });
+      res.json({ run: await teamRunWithItems(run.id) });
+    })
+  );
+  router.delete(
+    "/sales/team-pay/runs/:id",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const run = await draftRun(req.params.id);
+      await db.none(`delete from team_pay_runs where id = $1 and status = 'DRAFT'`, [run.id]);
+      res.json({ ok: true });
+    })
+  );
+
   return router;
 }

@@ -1,0 +1,273 @@
+/* Team pay: Churpay's own payroll in the owner portal, Admin › Team pay (founder 2026-10-07: "paying my team, I can't
+   use Sage Payroll, I need my team in my portal"). One run a month: each person's salary, and for reps the CRM
+   commission and target bonus for the month before. PAYE and UIF come from the church payroll's calculator once
+   Churpay is registered with SARS; until then they stay at R0 and the screen says so. Uses the CRM's request, forms
+   and toast (sales-crm.js), so it looks and behaves like the CRM. */
+(function(){
+  'use strict';
+  var ZONE='Africa/Johannesburg';
+  function C(){ return window.SalesCrm; }
+  function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
+  function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
+  function clear(node){ while(node&&node.firstChild) node.removeChild(node.firstChild); }
+  function btn(label, iconName, cls){ var b=make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); return b; }
+  function rands(cents){ var n=Math.round(Number(cents||0))/100; var whole=Math.floor(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); var c=Math.round((Math.abs(n)%1)*100); return (n<0?'-':'')+'R '+whole+(c?','+String(c).padStart(2,'0'):''); }
+  function monthLabel(ym){ var d=new Date(ym+'-01T12:00:00'); return isNaN(d)?ym:d.toLocaleDateString('en-ZA',{month:'long',year:'numeric'}); }
+  function day(v){ if(!v) return ''; var d=new Date(String(v).length===10?v+'T12:00:00':v); return isNaN(d)?'':d.toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}); }
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  // money as South Africans type it, the same reader as the admin portal's readMoney: "1 500,50" is R1 500,50
+  function readMoney(value){
+    var raw=String(value==null?'':value).replace(/[R\s ']/gi,''); if(!raw) return 0;
+    if(!/^[\d.,]+$/.test(raw)) return NaN;
+    var lastComma=raw.lastIndexOf(','), lastDot=raw.lastIndexOf('.'), dec=-1;
+    if(lastComma>=0&&lastDot>=0) dec=Math.max(lastComma,lastDot);
+    else if(lastComma>=0||lastDot>=0){ var at=Math.max(lastComma,lastDot), sep=raw.charAt(at); var count=raw.split(sep).length-1, after=raw.length-at-1; dec=(count===1&&after!==3)?at:-1; }
+    var whole=dec>=0?raw.slice(0,dec):raw, cents=dec>=0?raw.slice(dec+1):'';
+    var n=Number(whole.replace(/[.,]/g,'')+(cents?'.'+cents.replace(/[.,]/g,''):''));
+    return isFinite(n)?n:NaN;
+  }
+  function toCents(text){ var n=readMoney(text); return isFinite(n)&&n>=0?Math.round(n*100):NaN; }
+  function moneyText(cents){ return cents?(Math.round(cents)/100).toFixed(2).replace('.',','):''; }
+  function nextMonth(){ var d=new Date(); var y=d.getFullYear(), m=d.getMonth()+1; return y+'-'+String(m).padStart(2,'0'); }
+  var STATUS={DRAFT:['wait','Draft · not approved'],APPROVED:['new','Approved · ready to pay'],PAID:['ok','Paid']};
+  function chip(status){ var s=STATUS[status]||['off',status]; return make('em','stw '+s[0],s[1]); }
+
+  function mount(host){
+    var state={data:null,run:null};
+    clear(host); host.classList.add('sales-crm','section-page-generated','team-pay');
+    var head=make('div','page-head'); var ht=make('div'); ht.appendChild(make('h3','','Team pay')); var sub=make('p','','Your team’s monthly pay: salaries, with reps’ CRM commission and bonus added'); ht.appendChild(sub); head.appendChild(ht);
+    var acts=make('div','page-head-actions'); var empBtn=btn('Employer and SARS','building'); var addBtn=btn('Add team member','user-plus'); var runBtn=btn('Start a pay run','calendar-plus','primary');
+    acts.appendChild(empBtn); acts.appendChild(addBtn); acts.appendChild(runBtn); head.appendChild(acts);
+    var sarsNote=make('p','team-pay-note'); sarsNote.hidden=true;
+    var runCard=make('section','card sunset sales-crm-records team-pay-run'); runCard.setAttribute('data-sunset-record','1');
+    var teamCard=make('section','card sunset sales-crm-records'); teamCard.setAttribute('data-sunset-record','1');
+    var pastCard=make('section','card sunset sales-crm-records'); pastCard.setAttribute('data-sunset-record','1');
+    host.appendChild(head); host.appendChild(sarsNote); host.appendChild(runCard); host.appendChild(teamCard); host.appendChild(pastCard);
+
+    function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
+    function load(openRunId){
+      return C().request('/team-pay').then(function(d){
+        state.data=d; renderSars(); renderTeam(); renderPast();
+        var id=openRunId||(state.run&&state.run.id)||(d.runs[0]&&d.runs[0].id);
+        if(id) return openRun(id); state.run=null; renderRun();
+      }).catch(fail);
+    }
+    function openRun(id){ return C().request('/team-pay/runs/'+id).then(function(r){ state.run=r.run; renderRun(); renderPast(); }).catch(fail); }
+    function act(path, opts, done){ return C().request(path,opts||{method:'POST'}).then(function(r){ if(r&&r.run){ state.run=r.run; } if(done) C().toast(done); return load(r&&r.run?r.run.id:null); }).catch(fail); }
+
+    function renderSars(){
+      var s=state.data.settings; clear(sarsNote); sarsNote.hidden=false;
+      sarsNote.className='team-pay-note'+(s.sarsRegistered?' ok':'');
+      sarsNote.appendChild(icon(s.sarsRegistered?'circle-check':'info-circle'));
+      sarsNote.appendChild(document.createTextNode(s.sarsRegistered
+        ? ' PAYE and UIF are worked out on every payslip'+(s.sdlEnabled?', with SDL':'')+' (PAYE ref '+(s.payeReference||'not added')+').'
+        : ' SARS deductions are off: Churpay is not registered as an employer yet, so PAYE and UIF stay at R0. Once you register, add the reference numbers under Employer and SARS and they switch on.'));
+    }
+
+    function renderRun(){
+      clear(runCard); var run=state.run;
+      if(!run){ runCard.appendChild(make('h3','','No pay runs yet')); runCard.appendChild(make('p','sub','Add your team, then start '+monthLabel(nextMonth().slice(0,7))+'’s pay run.')); return; }
+      var top=make('div','team-pay-top'); var t=make('div'); t.appendChild(make('h3','',monthLabel(run.month)+' pay run'));
+      t.appendChild(make('p','sub','Pay day '+day(run.payDate)+' · reps’ commission and bonus for '+monthLabel(run.commissionMonth)+(run.sarsApplied?'':' · no SARS deductions')));
+      top.appendChild(t); top.appendChild(chip(run.status)); runCard.appendChild(top);
+      var figs=make('div','team-pay-figs'); [['Gross pay',run.totals.grossCents],['PAYE',run.totals.payeCents],['UIF (staff + Churpay)',run.totals.uifCents],['Net to pay',run.totals.netCents]].forEach(function(f){ var d=make('div'); d.appendChild(make('span','',f[0])); d.appendChild(make('b','num',rands(f[1]))); figs.appendChild(d); });
+      runCard.appendChild(figs);
+      var draft=run.status==='DRAFT';
+      var cols=[
+        {label:'Team member',render:function(i){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',i.employeeName)); var subl=[i.roleTitle,i.repEmail?'Sales rep':''].filter(Boolean).join(' · '); if(subl) w.appendChild(make('span','sales-crm-line muted',subl)); return w; }},
+        {label:'Salary',align:'right',render:function(i){ return rands(i.salaryCents); }},
+        {label:'Commission',align:'right',render:function(i){ if(!i.repEmail) return '–'; var w=make('div','team-pay-cm'); w.appendChild(make('span','',rands(i.commissionCents))); w.appendChild(make('small','',i.commissionNote||(i.commissionChurches+' church'+(i.commissionChurches===1?'':'es')))); return w; }},
+        {label:'Bonus and kit',align:'right',render:function(i){ var v=Number(i.bonusCents)+Number(i.kitCents); return v?rands(v):'–'; }},
+        {label:'Other',align:'right',render:function(i){ var p=Number(i.otherEarningsCents), m=Number(i.otherDeductionsCents); if(!p&&!m) return '–'; return [p?'+'+rands(p):'',m?'−'+rands(m):''].filter(Boolean).join(' '); }},
+        {label:'PAYE',align:'right',render:function(i){ return rands(i.payeCents); }},
+        {label:'UIF',align:'right',render:function(i){ return rands(i.uifEmployeeCents); }},
+        {label:'Net pay',align:'right',status:false,render:function(i){ return make('strong','num',rands(i.netCents)); }},
+        {label:'Actions',render:function(i){ var w=make('div','sales-crm-row-btns'); var ps=btn('Payslip','file-text'); ps.addEventListener('click',function(){ printSlips([i]); }); w.appendChild(ps);
+          if(draft){ var ad=btn('Adjust','adjustments'); ad.addEventListener('click',function(){ adjust(i); }); w.appendChild(ad); } return w; }}
+      ];
+      var tbl=make('div','beta-table-host'); runCard.appendChild(tbl);
+      if(window.BetaTables) BetaTables.renderInto(tbl, cols, run.items, 'Nobody to pay: add your team, then refresh the run.', {ariaLabel:'Pay run', noPaging:true});
+      var bar=make('div','team-pay-actions');
+      if(draft){ var rf=btn('Refresh from team and CRM','refresh'); rf.addEventListener('click',function(){ act('/team-pay/runs/'+run.id+'/refresh',null,'Updated'); }); bar.appendChild(rf);
+        var ap=btn('Approve '+monthLabel(run.month).split(' ')[0],'check','primary'); ap.addEventListener('click',function(){ confirmStep('Approve this pay run?','Net '+rands(run.totals.netCents)+' to '+run.items.length+' people. You can reopen it until it is marked paid.','Approve').then(function(ok){ if(ok) act('/team-pay/runs/'+run.id+'/approve',null,'Approved'); }); }); bar.appendChild(ap);
+        var del=btn('Delete draft','trash'); del.addEventListener('click',function(){ confirmStep('Delete this draft?','The '+monthLabel(run.month)+' run goes; your team list stays.','Delete',true).then(function(ok){ if(ok) C().request('/team-pay/runs/'+run.id,{method:'DELETE'}).then(function(){ state.run=null; C().toast('Draft deleted'); load(); }).catch(fail); }); }); bar.appendChild(del); }
+      if(run.status==='APPROVED'){ var bk=btn('Bank upload file','file-spreadsheet','primary'); bk.addEventListener('click',function(){ bankFile(run); }); bar.appendChild(bk);
+        var pd=btn('Mark paid','circle-check'); pd.addEventListener('click',function(){ confirmStep('Mark '+monthLabel(run.month)+' paid?','Do this once the money has left the bank. Reps’ '+monthLabel(run.commissionMonth)+' commission is marked paid in the CRM too, so it is never paid twice.','Mark paid').then(function(ok){ if(ok) act('/team-pay/runs/'+run.id+'/paid',null,'Marked paid'); }); }); bar.appendChild(pd);
+        var ro=btn('Reopen','arrow-back-up'); ro.addEventListener('click',function(){ act('/team-pay/runs/'+run.id+'/reopen',null,'Reopened'); }); bar.appendChild(ro); }
+      if(run.status==='PAID'){ var bk2=btn('Bank upload file','file-spreadsheet'); bk2.addEventListener('click',function(){ bankFile(run); }); bar.appendChild(bk2); }
+      if(run.items.length){ var all=btn('All payslips','printer'); all.addEventListener('click',function(){ printSlips(run.items); }); bar.appendChild(all); }
+      var emp=btn('EMP201 for SARS','receipt-tax'); emp.addEventListener('click',function(){ emp201(run); }); bar.appendChild(emp);
+      runCard.appendChild(bar);
+    }
+
+    function renderTeam(){
+      clear(teamCard); var list=state.data.employees;
+      teamCard.appendChild(make('h3','','Your team')); teamCard.appendChild(make('p','sub',list.filter(function(e){ return e.status==='ACTIVE'; }).length+' on the payroll · a rep linked here gets their CRM commission on their payslip'));
+      var tbl=make('div','beta-table-host'); teamCard.appendChild(tbl);
+      var cols=[
+        {label:'Name',render:function(e){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',e.fullName)); w.appendChild(make('span','sales-crm-line muted',[e.roleTitle,e.repEmail?'Sales rep':''].filter(Boolean).join(' · ')||'—')); return w; }},
+        {label:'Salary',align:'right',render:function(e){ return rands(e.baseSalaryCents)+' a month'; }},
+        {label:'Bank',render:function(e){ return e.bankName?(e.bankName+' ····'+String(e.bankAccountNumber||'').slice(-4)):'Not added'; }},
+        {label:'Status',status:false,render:function(e){ return make('em','stw '+(e.status==='ACTIVE'?'ok':'off'),e.status==='ACTIVE'?'On payroll':'Left'); }},
+        {label:'Actions',render:function(e){ var b=btn('Edit','pencil'); b.addEventListener('click',function(){ editEmployee(e); }); return b; }}
+      ];
+      if(window.BetaTables) BetaTables.renderInto(tbl, cols, list, 'Nobody yet. Add your first team member.', {ariaLabel:'Team', noPaging:true});
+    }
+
+    function renderPast(){
+      clear(pastCard); var runs=state.data?state.data.runs:[];
+      pastCard.appendChild(make('h3','','Pay runs')); pastCard.appendChild(make('p','sub','Open a month to see its payslips'));
+      var rows=make('div','team-pay-runs');
+      runs.forEach(function(r){ var b=make('button','team-pay-runrow'+(state.run&&state.run.id===r.id?' on':'')); b.type='button';
+        b.appendChild(make('strong','',monthLabel(r.month))); b.appendChild(make('span','',r.people+' people · net '+rands(r.netCents))); b.appendChild(chip(r.status));
+        b.addEventListener('click',function(){ openRun(r.id); }); rows.appendChild(b); });
+      if(!runs.length) rows.appendChild(make('p','sub','None yet.'));
+      pastCard.appendChild(rows);
+    }
+
+    function confirmStep(title, detail, label, danger){ return C().formPanel({title:title,detail:detail,mode:'Team pay',submitText:label,danger:!!danger,fields:[]}).then(function(v){ return !!v; }); }
+
+    function employeeFields(e){
+      e=e||{}; var reps=(state.data&&state.data.reps)||[];
+      return [
+        {key:'fullName',label:'Full name',required:true,value:e.fullName||''},
+        {key:'roleTitle',label:'Role',value:e.roleTitle||'',placeholder:'Sales rep · Gauteng'},
+        {key:'repEmail',label:'Sales rep in the CRM',type:'select',value:e.repEmail||'',options:[{value:'',label:'Not a sales rep'}].concat(reps.map(function(r){ return {value:r.email,label:r.fullName+' · '+r.email}; })),help:'Their CRM commission and target bonus are added to their payslip.'},
+        {key:'baseSalary',label:'Salary a month (R)',inputmode:'decimal',value:moneyText(e.baseSalaryCents),placeholder:'8 000,00',help:'Before tax. Leave empty for commission only.'},
+        {key:'email',label:'Email',type:'email',value:e.email||''},
+        {key:'phone',label:'Phone',type:'tel',value:e.phone||''},
+        {type:'section',label:'For SARS',help:'Used for PAYE once Churpay is registered.'},
+        {key:'idNumber',label:'SA ID number',value:e.idNumber||''},
+        {key:'dateOfBirth',label:'Date of birth',type:'date',value:e.dateOfBirth?String(e.dateOfBirth).slice(0,10):''},
+        {key:'taxNumber',label:'Income tax number',value:e.taxNumber||''},
+        {key:'medicalDependants',label:'People on their medical aid (incl. them)',type:'number',value:e.medicalDependants||0},
+        {type:'section',label:'Bank account',help:'Where their pay goes. Used in the bank upload file.'},
+        {key:'bankName',label:'Bank',value:e.bankName||'',placeholder:'Capitec'},
+        {key:'bankAccountHolder',label:'Account holder',value:e.bankAccountHolder||''},
+        {key:'bankAccountNumber',label:'Account number',inputmode:'numeric',value:e.bankAccountNumber||''},
+        {key:'bankBranchCode',label:'Branch code',inputmode:'numeric',value:e.bankBranchCode||''},
+        {key:'bankAccountType',label:'Account type',type:'select',value:e.bankAccountType||'Savings',options:[{value:'Savings',label:'Savings'},{value:'Current',label:'Current / cheque'},{value:'Transmission',label:'Transmission'}]},
+        {type:'section',label:'Dates'},
+        {key:'startDate',label:'Started',type:'date',value:e.startDate?String(e.startDate).slice(0,10):''},
+        {key:'endDate',label:'Last day (if they left)',type:'date',value:e.endDate?String(e.endDate).slice(0,10):''},
+        {key:'status',label:'On the payroll',type:'select',value:e.status||'ACTIVE',options:[{value:'ACTIVE',label:'Yes'},{value:'LEFT',label:'No, they left'}]}
+      ];
+    }
+    function employeeBody(v){ var c=toCents(v.baseSalary); if(!isFinite(c)) throw new Error('Write the salary as an amount, like 8 000,00'); var b={}; Object.keys(v).forEach(function(k){ b[k]=v[k]; }); delete b.baseSalary; b.baseSalaryCents=c; return b; }
+    function editEmployee(e){
+      C().formPanel({title:e?'Edit '+e.fullName:'Add team member',detail:'Churpay’s own team, paid from Team pay',mode:'Team pay',submitText:e?'Save changes':'Add',fields:employeeFields(e)}).then(function(v){ if(!v) return;
+        var body; try{ body=employeeBody(v); }catch(err){ fail(err); return; }
+        return C().request(e?'/team-pay/employees/'+e.id:'/team-pay/employees',{method:e?'PATCH':'POST',body:body}).then(function(){ C().toast(e?'Saved':'Added'); return load(); });
+      }).catch(fail);
+    }
+    function adjust(i){
+      C().formPanel({title:'Adjust '+i.employeeName,detail:'Only this month. Salary, commission and bonus come from the team list and the CRM.',mode:'Team pay',submitText:'Save',fields:[
+        {key:'otherEarnings',label:'Extra pay (R)',inputmode:'decimal',value:moneyText(i.otherEarningsCents),placeholder:'0,00',help:'Overtime, a once-off bonus, travel'},
+        {key:'otherDeductions',label:'Deduct (R)',inputmode:'decimal',value:moneyText(i.otherDeductionsCents),placeholder:'0,00',help:'An advance being paid back, unpaid leave'},
+        {key:'note',label:'Note on the payslip',type:'textarea',value:i.note||''}
+      ]}).then(function(v){ if(!v) return; var plus=toCents(v.otherEarnings), minus=toCents(v.otherDeductions); if(!isFinite(plus)||!isFinite(minus)){ fail(new Error('Write amounts like 500,00')); return; }
+        return act('/team-pay/items/'+i.id,{method:'PATCH',body:{otherEarningsCents:plus,otherDeductionsCents:minus,note:v.note}},'Saved');
+      }).catch(fail);
+    }
+    function editEmployer(){
+      var s=state.data.settings;
+      C().formPanel({title:'Employer and SARS',detail:'Shown on every payslip',mode:'Team pay',submitText:'Save',fields:[
+        {key:'employerName',label:'Employer name',required:true,value:s.employerName},
+        {key:'employerAddress',label:'Address',type:'textarea',rows:2,value:s.employerAddress||''},
+        {key:'payDay',label:'Pay day (day of the month)',type:'number',value:s.payDay},
+        {type:'section',label:'SARS',help:'Switch on once Churpay has its PAYE reference (starts with 7). PAYE and UIF are then worked out on every new or refreshed run.'},
+        {key:'sarsRegistered',label:'Registered with SARS as an employer',type:'select',value:s.sarsRegistered?'yes':'no',options:[{value:'no',label:'Not yet'},{value:'yes',label:'Yes'}]},
+        {key:'payeReference',label:'PAYE reference',value:s.payeReference||'',placeholder:'7xxxxxxxxx'},
+        {key:'uifReference',label:'UIF reference',value:s.uifReference||''},
+        {key:'sdlReference',label:'SDL reference',value:s.sdlReference||''},
+        {key:'sdlEnabled',label:'Pay SDL (only when the yearly payroll is over R500 000)',type:'select',value:s.sdlEnabled?'yes':'no',options:[{value:'no',label:'No'},{value:'yes',label:'Yes'}]}
+      ]}).then(function(v){ if(!v) return;
+        if(v.sarsRegistered==='yes'&&!v.payeReference){ fail(new Error('Add the PAYE reference before switching SARS on')); return; }
+        return C().request('/team-pay/settings',{method:'PATCH',body:{employerName:v.employerName,employerAddress:v.employerAddress,payDay:Number(v.payDay)||25,sarsRegistered:v.sarsRegistered==='yes',payeReference:v.payeReference,uifReference:v.uifReference,sdlReference:v.sdlReference,sdlEnabled:v.sdlEnabled==='yes'}})
+          .then(function(){ C().toast('Saved'+(state.run&&state.run.status==='DRAFT'?'. Refresh the draft run to apply it.':'')); return load(); });
+      }).catch(fail);
+    }
+    function startRun(){
+      var taken=(state.data.runs||[]).map(function(r){ return r.month; }); var m=nextMonth(); var d=new Date(); var cur=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      var opts=[]; for(var k=-2;k<=1;k++){ var x=new Date(d.getFullYear(), d.getMonth()+k, 1); var ym=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'); if(taken.indexOf(ym)<0) opts.push({value:ym,label:monthLabel(ym)}); }
+      if(!opts.length){ fail(new Error('Every recent month already has a run')); return; }
+      var pick=opts.some(function(o){ return o.value===cur; })?cur:opts[0].value;
+      C().formPanel({title:'Start a pay run',detail:'Everyone on the payroll, with reps’ CRM commission and bonus for the month before',mode:'Team pay',submitText:'Start',fields:[
+        {key:'month',label:'Month',type:'select',value:pick,options:opts}
+      ]}).then(function(v){ if(!v) return; return C().request('/team-pay/runs',{method:'POST',body:{month:v.month}}).then(function(r){ state.run=r.run; C().toast('Pay run started'); return load(r.run.id); }); }).catch(fail);
+    }
+
+    // payslips in the CRM statement's look, printed from a new tab (one page each)
+    function slipHtml(run, items){
+      var s=state.data.settings;
+      var css='@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}'+
+        'html,body{margin:0;background:#F1F2F3;color:#141B22;font-family:"Figtree",system-ui,sans-serif;font-size:13px;line-height:1.45}.num{font-variant-numeric:tabular-nums}'+
+        '.slip{max-width:820px;margin:20px auto;background:#fff;border-radius:20px;padding:24px 26px;display:grid;gap:16px;break-after:page}'+
+        '.hd{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.hd h1{margin:0;font-size:19px}.hd p{margin:3px 0 0;color:#6B7580;font-size:12px}.hd img{height:22px}'+
+        '.who{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#FBF0E6;border-radius:14px;padding:12px 14px}.who span{display:block;font-size:11px;color:#6B7580}.who b{font-weight:600}'+
+        '.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}h3{margin:0 0 6px;font-size:13px;font-weight:600}table{width:100%;border-collapse:collapse}td{padding:7px 0;border-top:1px solid #E7ECEA}td.n{text-align:right}'+
+        'tfoot td{font-weight:600}.net{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid #141B22;padding-top:12px}.net b{font-size:26px;font-weight:600}'+
+        '.fine{font-size:11px;color:#9AA3AD}@media print{html,body{background:#fff}.slip{margin:0;max-width:none;border-radius:0;padding:10px 4px}}';
+      var pages=items.map(function(i){
+        var earn=[['Salary',i.salaryCents]];
+        if(i.repEmail){ earn.push(['Commission · '+monthLabel(run.commissionMonth)+' · '+i.commissionChurches+' church'+(i.commissionChurches===1?'':'es'),i.commissionCents]); if(Number(i.bonusCents)) earn.push(['Target bonus',i.bonusCents]); if(Number(i.kitCents)) earn.push(['Church kit commission',i.kitCents]); }
+        if(Number(i.otherEarningsCents)) earn.push(['Extra pay',i.otherEarningsCents]);
+        var ded=[['PAYE',i.payeCents],['UIF',i.uifEmployeeCents]]; if(Number(i.otherDeductionsCents)) ded.push(['Other deductions',i.otherDeductionsCents]);
+        var dedTotal=Number(i.payeCents)+Number(i.uifEmployeeCents)+Number(i.otherDeductionsCents);
+        var rowsOf=function(list){ return list.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td class="n num">'+esc(rands(r[1]))+'</td></tr>'; }).join(''); };
+        var emp=(state.data.employees||[]).filter(function(e){ return e.id===i.employeeId; })[0]||{};
+        return '<section class="slip"><div class="hd"><div><h1>Payslip · '+esc(monthLabel(run.month))+'</h1><p>'+esc(s.employerName)+(s.employerAddress?' · '+esc(s.employerAddress):'')+(s.payeReference?' · PAYE '+esc(s.payeReference):'')+'</p></div><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay"></div>'+
+          '<div class="who"><div><span>Employee</span><b>'+esc(i.employeeName)+'</b></div><div><span>Role</span><b>'+esc(i.roleTitle||'—')+'</b></div><div><span>Pay date</span><b>'+esc(day(run.payDate))+'</b></div>'+
+          '<div><span>ID number</span><b>'+esc(emp.idNumber||'—')+'</b></div><div><span>Tax number</span><b>'+esc(emp.taxNumber||'—')+'</b></div><div><span>Paid into</span><b>'+esc(emp.bankName?emp.bankName+' ····'+String(emp.bankAccountNumber||'').slice(-4):'—')+'</b></div></div>'+
+          '<div class="cols"><div><h3>Earnings</h3><table>'+rowsOf(earn)+'<tfoot><tr><td>Gross pay</td><td class="n num">'+esc(rands(i.grossCents))+'</td></tr></tfoot></table></div>'+
+          '<div><h3>Deductions</h3><table>'+rowsOf(ded)+'<tfoot><tr><td>Total deductions</td><td class="n num">'+esc(rands(dedTotal))+'</td></tr></tfoot></table></div></div>'+
+          '<div class="net"><span>Net pay</span><b class="num">'+esc(rands(i.netCents))+'</b></div>'+
+          (i.note?'<p>'+esc(i.note)+'</p>':'')+
+          '<p class="fine">'+(run.sarsApplied?'Churpay also pays UIF of '+esc(rands(i.uifEmployerCents))+(Number(i.sdlCents)?' and SDL of '+esc(rands(i.sdlCents)):'')+' for you.':'No PAYE or UIF was deducted: Churpay was not yet registered with SARS as an employer for this month.')+' Questions about this payslip: '+esc(s.employerName)+'.</p></section>';
+      }).join('');
+      return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payslips · '+esc(monthLabel(run.month))+'</title><style>'+css+'</style></head><body>'+pages+'</body></html>';
+    }
+    // in a viewer inside the portal, like the admin portal's payslips (a pop-up blocker cannot stop it), with Print
+    function printSlips(items){
+      var html=slipHtml(state.run, items);
+      var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex='1200';
+      var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label','Payslips');
+      var headEl=make('div','beta-form-modal__head'); var tw=make('div'); tw.appendChild(make('h3','',items.length===1?'Payslip · '+items[0].employeeName:'Payslips · '+items.length+' people')); tw.appendChild(make('p','',monthLabel(state.run.month))); headEl.appendChild(tw);
+      var hb=make('div','sales-crm-modal-actions'); var pr=btn('Print','printer','primary'); var x=make('button','beta-form-modal__close'); x.type='button'; x.setAttribute('aria-label','Close'); x.appendChild(icon('x')); hb.appendChild(pr); hb.appendChild(x); headEl.appendChild(hb);
+      var frame=make('iframe','team-pay-frame'); frame.setAttribute('title','Payslip'); frame.srcdoc=html;
+      panel.appendChild(headEl); panel.appendChild(frame); backdrop.appendChild(panel); document.body.appendChild(backdrop); document.body.classList.add('beta-form-modal-open');
+      function close(){ backdrop.remove(); document.removeEventListener('keydown',onKey,true); if(!document.querySelector('.sales-crm-modal-backdrop')) document.body.classList.remove('beta-form-modal-open'); }
+      function onKey(ev){ if(ev.key==='Escape'){ ev.preventDefault(); close(); } }
+      document.addEventListener('keydown',onKey,true); x.addEventListener('click',close);
+      pr.addEventListener('click',function(){ try{ frame.contentWindow.focus(); frame.contentWindow.print(); }catch(_e){ C().toast('Could not print here'); } });
+      pr.focus();
+    }
+    // a CSV most South African banks' bulk-payment import reads; check the columns against your bank once
+    function bankFile(run){
+      var byId={}; (state.data.employees||[]).forEach(function(e){ byId[e.id]=e; });
+      var missing=run.items.filter(function(i){ var e=byId[i.employeeId]||{}; return Number(i.netCents)>0&&!(e.bankAccountNumber&&e.bankBranchCode); });
+      if(missing.length){ fail(new Error('Add bank details for '+missing.map(function(i){ return i.employeeName; }).join(', ')+' first')); return; }
+      var q=function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; };
+      var ref='Churpay pay '+monthLabel(run.month);
+      var lines=[['Name','Bank','Branch code','Account number','Account type','Amount','Reference'].map(q).join(',')];
+      run.items.filter(function(i){ return Number(i.netCents)>0; }).forEach(function(i){ var e=byId[i.employeeId]||{}; lines.push([e.bankAccountHolder||i.employeeName,e.bankName,e.bankBranchCode,e.bankAccountNumber,e.bankAccountType||'Savings',(Number(i.netCents)/100).toFixed(2),ref.slice(0,20)].map(q).join(',')); });
+      var blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv'}); var a=make('a'); a.href=URL.createObjectURL(blob); a.download='churpay-pay-'+run.month+'.csv'; document.body.appendChild(a); a.click(); window.setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
+      C().toast('Bank file saved: upload it in your bank’s bulk payments');
+    }
+    function emp201(run){
+      var p=C().formPanel; var s=state.data.settings; var t=run.totals; var d=new Date(run.month+'-01T12:00:00'); d.setMonth(d.getMonth()+1); d.setDate(7);
+      var detail=run.sarsApplied
+        ? 'PAYE '+rands(t.payeCents)+' · UIF '+rands(t.uifCents)+(t.sdlCents?' · SDL '+rands(t.sdlCents):'')+' · total '+rands(t.payeCents+t.uifCents+t.sdlCents)+'. Submit and pay on SARS eFiling by '+day(d.toISOString().slice(0,10))+(s.payeReference?' (PAYE ref '+s.payeReference+')':'')+'.'
+        : 'Nothing to declare for '+monthLabel(run.month)+': Churpay was not registered with SARS as an employer, so no PAYE or UIF was deducted.';
+      p({title:'EMP201 · '+monthLabel(run.month),detail:detail,mode:'SARS',submitText:'Done',fields:[]});
+    }
+
+    empBtn.addEventListener('click',editEmployer);
+    addBtn.addEventListener('click',function(){ editEmployee(null); });
+    runBtn.addEventListener('click',startRun);
+    load();
+    return {reload:load};
+  }
+
+  window.TeamPay={mount:mount};
+})();

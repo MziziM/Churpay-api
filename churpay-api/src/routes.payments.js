@@ -47413,7 +47413,8 @@ function payrollTaxRulesForYear(taxYear) {
   return PAYROLL_TAX_RULES[year] || PAYROLL_TAX_RULES[PAYROLL_DEFAULT_TAX_YEAR];
 }
 
-function payrollTaxYearForDate(dateValue) {
+// shared with Churpay's own team payroll (routes.super-sales.js, founder 2026-10-07)
+export function payrollTaxYearForDate(dateValue) {
   const value = normalizePayrollDate(dateValue, isoTodayDate());
   const year = Number(value.slice(0, 4));
   const month = Number(value.slice(5, 7));
@@ -47448,7 +47449,8 @@ function calculateMedicalCreditMonthly(dependants, rules) {
   return Number(credits.taxpayer || 0) + Number(credits.firstDependent || 0) + (count - 2) * Number(credits.additionalDependent || 0);
 }
 
-function calculatePayrollStatutory(item = {}, employee = {}, options = {}) {
+// shared with Churpay's own team payroll (routes.super-sales.js, founder 2026-10-07)
+export function calculatePayrollStatutory(item = {}, employee = {}, options = {}) {
   const taxYear = Number(options.taxYear || PAYROLL_DEFAULT_TAX_YEAR);
   const rules = payrollTaxRulesForYear(taxYear);
   const grossPay = toCurrencyNumber(item.grossPay);

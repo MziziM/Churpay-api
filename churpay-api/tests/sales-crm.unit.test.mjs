@@ -265,3 +265,18 @@ test("a Lost church that signs up within 6 months goes back to the rep who worke
   assert.ok(source.indexOf("const linked = await db.any(") < source.indexOf("const revived = await db.any("));
   assert.ok(source.indexOf("const revived = await db.any(") < source.indexOf("const viaLink = await db.any("));
 });
+
+test("Team pay: owner only, SARS deductions only once registered, a rep's CRM month is never paid twice (founder 2026-10-07)", async () => {
+  const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  for (const m of source.matchAll(/router\.(get|post|patch|delete)\(\s*"\/sales\/team-pay[^"]*",\s*(\w+)/g)) assert.equal(m[2], "requireOwner", `${m[0]} must be owner only`);
+  const price = source.slice(source.indexOf("async function priceTeamItem"), source.indexOf("async function teamCommission"));
+  assert.match(price, /if \(settings\.sarsRegistered\)/);
+  const commission = source.slice(source.indexOf("async function teamCommission"), source.indexOf("async function buildTeamItems"));
+  assert.match(commission, /if \(st\.paid\) return \{ commissionCents: 0/);
+  const paidAt = source.indexOf('"/sales/team-pay/runs/:id/paid"');
+  const paid = source.slice(paidAt, source.indexOf('"/sales/team-pay/runs/:id",', paidAt));
+  assert.match(paid, /insert into sales_commission_statements/);
+  assert.match(paid, /status !== "APPROVED"/);
+  const payments = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
+  assert.match(payments, /export function calculatePayrollStatutory\(/);
+});
