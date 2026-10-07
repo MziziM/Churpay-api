@@ -141,6 +141,77 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     });
   }
 
+  // ---- investor measures (founder 2026-10-07: "yes do please"): what investors ask first. Paying = a church whose current
+  // plan is ACTIVE and paid; recurring income = those plans a month (annual ÷ 12) plus last month's giving fees; lost =
+  // a paying church whose plan was cancelled or suspended; cost to win a church = reps' pay, commission and marketing
+  // over the churches that paid their first plan, over three months. Demo and switched-off churches are left out.
+  const LIVE_CHURCH = `coalesce(c.active, true) and coalesce(c.is_demo, false) = false`;
+  async function measures(rows) {
+    const months = rows.map((r) => r.month);
+    const from = `${months[0]}-01`;
+    const [plans, firsts, lost, salesTeam] = await Promise.all([
+      db.any(`with latest as (select distinct on (church_id) * from church_subscriptions order by church_id, updated_at desc)
+              select upper(s.status) as status, upper(s.plan_code) as plan, coalesce(s.price_cents, 0)::bigint as price
+              from latest s join churches c on c.id = s.church_id where ${LIVE_CHURCH}`),
+      db.any(`with firsts as (
+                select x.church_id, min(x.at) as at from (
+                  select i.church_id, i.paid_at as at from church_subscription_invoices i where i.status = 'PAID' and coalesce(i.kind, 'PLAN') = 'PLAN' and i.paid_at is not null
+                  union all
+                  select t.church_id, t.created_at from transactions t join payment_intents pi on pi.id = t.payment_intent_id
+                  where upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), '')) = 'CHURPAY_GROWTH_SUBSCRIPTION'
+                    and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED')
+                ) x join churches c on c.id = x.church_id where ${LIVE_CHURCH} group by x.church_id)
+              select ${MONTH_OF("at")} as month, count(*)::int as n from firsts where at >= $1::date group by 1`, [from]),
+      db.any(`with latest as (select distinct on (church_id) * from church_subscriptions order by church_id, updated_at desc)
+              select ${MONTH_OF("coalesce(s.canceled_at, s.suspended_at)")} as month, count(*)::int as n
+              from latest s join churches c on c.id = s.church_id
+              where upper(s.status) in ('CANCELED', 'CANCELLED', 'SUSPENDED') and coalesce(s.canceled_at, s.suspended_at) >= $1::date and ${LIVE_CHURCH}
+                and exists (select 1 from church_subscription_invoices i where i.church_id = s.church_id and i.status = 'PAID' and coalesce(i.kind, 'PLAN') = 'PLAN')
+              group by 1`, [from]),
+      db.any(`select to_char(r.month, 'YYYY-MM') as month, sum(i.gross_cents + i.uif_employer_cents + i.sdl_cents)::bigint as c
+              from team_pay_runs r join team_pay_items i on i.run_id = r.id
+              where r.status in ('APPROVED', 'PAID') and i.rep_email is not null and r.month >= $1::date group by 1`, [from]).catch(() => []),
+    ]);
+    const byMonth = (list) => new Map(list.map((r) => [r.month, Number(r.n ?? r.c ?? 0)]));
+    const newPaying = byMonth(firsts), lostPaying = byMonth(lost), repPay = byMonth(salesTeam);
+    // a plan with no price of its own pays the list price (church-subscriptions.js PLAN_CONFIG)
+    const LIST = { GROWTH_MONTHLY: 49900, GROWTH_ANNUAL: 499900, CHURCH_PLUS_MONTHLY: 149900, CHURCH_PLUS_ANNUAL: 1499900 };
+    plans.forEach((p) => { if (!(Number(p.price) > 0)) p.price = LIST[p.plan] || 0; });
+    const monthly = (p) => (/ANNUAL/.test(p.plan) ? Math.round(p.price / 12) : Number(p.price));
+    const paying = plans.filter((p) => p.status === "ACTIVE" && Number(p.price) > 0);
+    const subscriptionMrr = paying.reduce((a, p) => a + monthly(p), 0);
+    const full = rows.slice(0, -1); // whole months only; the month in progress is left out
+    const last = full[full.length - 1] || rows[rows.length - 1];
+    const before = full[full.length - 2] || null;
+    const series = rows.map((r) => {
+      const sales = Number(repPay.get(r.month) || 0) + Number(r.costs.crmCommission || 0) + Number(r.costs.byCategory.MARKETING || 0);
+      return { month: r.month, income: r.income.total, newPaying: newPaying.get(r.month) || 0, lostPaying: lostPaying.get(r.month) || 0, liveChurches: r.liveChurches, salesCost: sales };
+    });
+    const last3 = series.slice(-4, -1);
+    const won3 = last3.reduce((a, r) => a + r.newPaying, 0), sales3 = last3.reduce((a, r) => a + r.salesCost, 0);
+    const perChurch = paying.length ? Math.round(last.income.total / paying.length) : null;
+    const cac = won3 ? Math.round(sales3 / won3) : null;
+    const lostLast = series.length >= 2 ? series[series.length - 2].lostPaying : 0;
+    const gross = last.income.total ? Math.round(((last.income.total - last.costs.cardFees - last.costs.kitStock) / last.income.total) * 100) : null;
+    return {
+      month: last.month,
+      payingChurches: paying.length,
+      trialChurches: plans.filter((p) => p.status === "TRIALING").length,
+      subscriptionMrrCents: subscriptionMrr,
+      feesLastMonthCents: last.income.fees,
+      runRateCents: subscriptionMrr + last.income.fees + last.income.packs,
+      arrCents: (subscriptionMrr + last.income.fees + last.income.packs) * 12,
+      incomeGrowthPct: before && before.income.total ? Math.round(((last.income.total - before.income.total) / before.income.total) * 100) : null,
+      incomePerPayingChurchCents: perChurch,
+      lostLastMonth: lostLast,
+      churnPct: paying.length + lostLast ? Math.round((lostLast / (paying.length + lostLast)) * 1000) / 10 : null,
+      costToWinCents: cac,
+      paybackMonths: cac != null && perChurch ? Math.round((cac / perChurch) * 10) / 10 : null,
+      grossMarginPct: gross,
+      series,
+    };
+  }
+
   const settings = () => db.oneOrNone(`select plan_path as "planPath", plan_rate as "planRate", card_fee_bp as "cardFeeBp",
     card_fee_fixed_cents as "cardFeeFixedCents", card_fee_vat as "cardFeeVat" from finance_settings where id = 1`);
   const feeOf = (s) => ({ bp: Number(s?.cardFeeBp ?? 290), fixedCents: Number(s?.cardFeeFixedCents ?? 100), vat: s?.cardFeeVat !== false });
@@ -184,7 +255,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       }
       const plan = PLAN.plans[`${s?.planPath || "P"}${s?.planRate || "10"}`] || PLAN.plans.P10;
       res.json({
-        settings: s, months: rows, entries, cash, balances, checks, debtors: owed,
+        settings: s, months: rows, entries, cash, balances, checks, debtors: owed, measures: await measures(rows),
         owedCents: owed.reduce((a, d) => a + Number(d.amountCents || 0), 0),
         runway: cash == null ? null : runwayMonths(cash, rows.map((r) => r.profit)),
         categories: FINANCE_COST_CATEGORIES, fundingCategories: FINANCE_FUNDING_CATEGORIES,

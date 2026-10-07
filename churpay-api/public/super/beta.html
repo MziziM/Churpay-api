@@ -110,7 +110,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <link rel="stylesheet" href="/super/sales-crm.css?v=20260921crm17" />
 <script src="/super/sales-crm.js?v=20260921crm18"></script>
 <script src="/super/team-pay.js?v=20261007pay2"></script>
-<script src="/super/finance.js?v=20261007fin2"></script>
+<script src="/super/finance.js?v=20261007fin3"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -281,6 +281,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></span><span class="qa-label">Costs</span></button>
       <button type="button"><span class="ci"><i class="ti ti-table" aria-hidden="true"></i></span><span class="qa-label">Profit and loss</span></button>
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Investor measures</span></button>
       <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Investor pack</span></button>
     </div>
     <div class="section-page active" data-page="finoverview"><div id="suFinOverview"></div></div>
@@ -288,6 +289,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="fincosts"><div id="suFinCosts"></div></div>
     <div class="section-page" data-page="finpnl"><div id="suFinPnl"></div></div>
     <div class="section-page" data-page="finplan"><div id="suFinPlan"></div></div>
+    <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
     <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
   </section>
 
@@ -3165,7 +3167,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     function mountFinanceWhenVisible(){
       var panel=document.querySelector('.panel[data-panel="finance"]');
       if(!panel || !panel.classList.contains('active') || !window.ChurpayFinance || !window.SalesCrm) return;
-      ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),pack:$('suFinPack')});
+      ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),measures:$('suFinMeasures'),pack:$('suFinPack')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountFinanceWhenVisible,60); });
     // a card corner that filters the pipeline (Follow up, Booked, Won) shows the Pipeline pill first

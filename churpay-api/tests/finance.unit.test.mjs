@@ -35,3 +35,12 @@ test("Finance: bank check-ins, money owed and Paystack card fees are part of the
   assert.match(source, /costs\.cardFees/);
   assert.match(source, /fee\.vat \? 1\.15 : 1/);
 });
+
+test("Finance: investor measures use each church's current plan, list price when none is stored, whole months only", async () => {
+  const source = await readFile(new URL("../src/routes.super-finance.js", import.meta.url), "utf8");
+  const m = source.slice(source.indexOf("async function measures"), source.indexOf("const settings = () =>"));
+  assert.match(m, /distinct on \(church_id\)/);
+  assert.match(m, /GROWTH_MONTHLY: 49900/);
+  assert.match(m, /rows\.slice\(0, -1\)/);
+  assert.match(m, /coalesce\(c\.active, true\)/);
+});

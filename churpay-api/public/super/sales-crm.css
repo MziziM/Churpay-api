@@ -273,3 +273,6 @@
 .finance .fin-row .fin-right{display:grid;justify-items:end;gap:3px}
 .finance .fin-check{align-items:center}
 @media (max-width:860px){.finance .fin-grid.even{grid-template-columns:1fr}}
+.finance .fin-tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.finance .fin-tiles.four .fin-tile{background:var(--tint,#EEF1F4);box-shadow:none;border-radius:14px}
+@media (max-width:860px){.finance .fin-tiles.four{grid-template-columns:repeat(2,minmax(0,1fr))}}

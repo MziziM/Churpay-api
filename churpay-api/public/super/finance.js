@@ -210,6 +210,35 @@
     host.appendChild(c);
   }
 
+  /* ---- Investor measures: what investors ask first ---- */
+  function measureTiles(ms, host, cls){
+    var tiles=make('div','fin-tiles'+(cls?' '+cls:''));
+    function tile(label, value, note){ var d=make('div','fin-tile'); d.appendChild(make('span','',label)); d.appendChild(make('b','num',value)); if(note) d.appendChild(make('small','',note)); tiles.appendChild(d); }
+    tile('Monthly recurring income', rands(ms.runRateCents), 'Plans '+randsK(ms.subscriptionMrrCents)+' · giving fees '+randsK(ms.feesLastMonthCents));
+    tile('A year at this pace', randsK(ms.arrCents), ms.incomeGrowthPct==null?'':(ms.incomeGrowthPct>=0?'▲ ':'▼ ')+Math.abs(ms.incomeGrowthPct)+'% income growth in '+monthLabel(ms.month,true));
+    tile('Paying churches', String(ms.payingChurches), (ms.trialChurches?ms.trialChurches+' on trial · ':'')+'income per paying church '+(ms.incomePerPayingChurchCents==null?'–':rands(ms.incomePerPayingChurchCents)));
+    tile('Churches lost', String(ms.lostLastMonth)+' in '+monthLabel(ms.month,true), ms.churnPct==null?'':ms.churnPct.toString().replace('.',',')+'% of paying churches');
+    tile('Cost to win a church', ms.costToWinCents==null?'Not yet':rands(ms.costToWinCents), ms.costToWinCents==null?'Needs reps’ pay or commission and a newly paying church':'Reps’ pay, commission and marketing, last 3 months');
+    tile('Months to earn it back', ms.paybackMonths==null?'–':ms.paybackMonths.toString().replace('.',','), 'Cost to win ÷ income per paying church');
+    tile('Gross margin', ms.grossMarginPct==null?'–':ms.grossMarginPct+'%', 'Income left after card fees and kit stock');
+    host.appendChild(tiles);
+  }
+  function renderMeasures(host){
+    clear(host); var ms=data.measures; if(!ms) return;
+    var c=card('Investor measures','The numbers investors ask first, from '+monthLabel(ms.month)+' (the last whole month) and live records');
+    measureTiles(ms, c, 'four');
+    tableInto(c,[
+      {label:'Month',render:function(r){ return monthLabel(r.month); }},
+      {label:'Income',align:'right',render:function(r){ return rands(r.income); }},
+      {label:'New paying churches',align:'right',render:function(r){ return String(r.newPaying); }},
+      {label:'Churches lost',align:'right',render:function(r){ return String(r.lostPaying); }},
+      {label:'Giving online',align:'right',render:function(r){ return String(r.liveChurches); }},
+      {label:'Sales and marketing cost',align:'right',render:function(r){ return r.salesCost?rands(r.salesCost):'–'; }}
+    ], ms.series.slice().reverse(), '', 'Investor measures by month');
+    c.appendChild(make('p','fine','Monthly recurring income: every paying church’s plan a month (annual plans ÷ 12) plus last month’s giving fees and message packs. Paying: a church whose current plan is active and paid. Lost: a paying church whose plan was cancelled or suspended. Cost to win: reps’ pay (Team pay), commission and marketing over the churches that paid their first plan, last 3 months; the founder’s own time is not counted. Demo and switched-off churches are left out.'));
+    host.appendChild(c);
+  }
+
   /* ---- Investor pack ---- */
   function renderPack(host){
     clear(host); var c=card('Investor pack','One page from today’s numbers: what Churpay earns, what it costs, cash and runway, and the plan. Print it or save it as a PDF and send it to whoever you choose.');
@@ -232,12 +261,23 @@
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Churpay · investor pack</title><style>'+css+'</style></head><body><main class="p">'+
       '<div class="hd"><div><h1>Churpay · how the business is doing</h1><p>Live figures from Churpay’s records · '+esc(new Date().toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'}))+'</p></div><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay"></div>'+
       '<div class="k"><div><span>Income, last 12 months</span><b>'+esc(randsK(y12))+'</b></div><div><span>Churches giving online · '+esc(monthLabel(m.month,true))+'</span><b>'+m.liveChurches+'</b></div><div><span>Costs, last 12 months</span><b>'+esc(randsK(c12))+'</b></div><div><span>'+(data.cash==null?'Cash':'Cash · runway')+'</span><b>'+(data.cash==null?'—':esc(randsK(data.cash)))+'</b>'+(data.runway!=null?'<span>'+data.runway+' months at this pace</span>':'')+'</div></div>'+
+      measuresPackHtml()+
       '<div class="two"><div><h3>Income and costs by month</h3><svg viewBox="0 0 '+(ms.length*44+12)+' 152" width="100%" role="img" aria-label="Income and costs by month">'+bars+'</svg><p class="fine">Teal: income. Grey: costs.</p></div>'+
       '<div><h3>Where income comes from (12 months)</h3><table>'+streams+'</table></div></div>'+
       '<div><h3>The plan · '+esc(pl.paths[pl.path])+' · '+esc(pl.rate)+' paying churches per rep a month</h3><table><thead><tr><th>Quarter end</th><th class="n">Paying churches</th><th class="n">Monthly income</th><th class="n">Monthly costs</th><th class="n">Cash position</th></tr></thead><tbody>'+planRows+'</tbody></table>'+
       '<p class="fine">Lowest cash '+esc(randsK(pl.low*100))+(pl.lowMonth?' ('+esc(monthShortYear(pl.lowMonth))+')':'')+' · first month in profit '+esc(pl.firstProfit?monthLabel(pl.firstProfit):'later')+' · '+esc(String(last.paying||0))+' paying churches by '+esc(monthShortYear(last.month||''))+'. Slower sales: '+data.scenarios.map(function(s){ return s.rate+' a rep → lowest cash '+randsK(s.low*100); }).join(', ')+'.</p></div>'+
       '<p class="fine">Income: platform fees on online giving, church subscriptions and invoices, message packs and church kit, demo churches left out. Costs: team pay, commission, kit stock and every cost Churpay recorded. Churpay (Pty) Ltd is not VAT-registered; amounts are as paid.</p>'+
       '</main></body></html>';
+  }
+  function measuresPackHtml(){
+    var ms=data.measures; if(!ms) return '';
+    function cell(label, value, note){ return '<div><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+(note?'<span>'+esc(note)+'</span>':'')+'</div>'; }
+    return '<div class="k">'+
+      cell('Monthly recurring income', rands(ms.runRateCents), 'a year at this pace '+randsK(ms.arrCents))+
+      cell('Paying churches', String(ms.payingChurches), ms.incomePerPayingChurchCents==null?'':rands(ms.incomePerPayingChurchCents)+' each a month')+
+      cell('Churches lost · '+monthLabel(ms.month,true), String(ms.lostLastMonth), ms.churnPct==null?'':ms.churnPct.toString().replace('.',',')+'%')+
+      cell('Cost to win a church', ms.costToWinCents==null?'Not yet measured':rands(ms.costToWinCents), ms.paybackMonths==null?'':'earned back in '+ms.paybackMonths.toString().replace('.',',')+' months')+
+      '</div>';
   }
   function openPack(){ viewer('Investor pack', packHtml()); }
   function viewer(title, html){
@@ -347,6 +387,7 @@
     if(hosts.costs) renderCosts(hosts.costs);
     if(hosts.pnl) renderPnl(hosts.pnl);
     if(hosts.plan) renderPlan(hosts.plan);
+    if(hosts.measures) renderMeasures(hosts.measures);
     if(hosts.pack) renderPack(hosts.pack);
   }
   function mount(map){
