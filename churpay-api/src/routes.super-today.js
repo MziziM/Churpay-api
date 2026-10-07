@@ -36,7 +36,7 @@ export function createTodayRouter({ db, requireSuperRole }) {
         safe(db.one(`select count(*) filter (where upper(status) in ('FAILED', 'REVERSED'))::int as failed,
                             count(*) filter (where upper(status) = 'PENDING' and created_at < now() - interval '3 days')::int as stuck
                      from church_payouts p where p.created_at > now() - interval '21 days' and ${NOT_DEMO("p.church_id")}`), { failed: 0, stuck: 0 }),
-        safe(db.one(`select count(*) filter (where l.next_step_at < (date_trunc('day', now() at time zone '${TZ}') at time zone '${TZ}'))::int as overdue,
+        safe(db.one(`select count(*) filter (where l.next_step_at < now())::int as overdue, -- the CRM's own rule: its time has passed
                             count(*) filter (where l.owner_email is null)::int as unassigned,
                             count(*) filter (where l.stage = 'DEMO' and (l.next_step_at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date)::int as "demosToday"
                      from sales_leads l where l.stage not in ('WON', 'LOST')`), { overdue: 0, unassigned: 0, demosToday: 0 }),
