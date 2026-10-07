@@ -38,7 +38,7 @@ test("Finance: bank check-ins, money owed and Paystack card fees are part of the
 
 test("Finance: investor measures use each church's current plan, list price when none is stored, whole months only", async () => {
   const source = await readFile(new URL("../src/routes.super-finance.js", import.meta.url), "utf8");
-  const m = source.slice(source.indexOf("async function measures"), source.indexOf("const settings = () =>"));
+  const m = source.slice(source.indexOf("const LIVE_CHURCH"), source.indexOf("const settings = () =>"));
   assert.match(m, /distinct on \(church_id\)/);
   assert.match(m, /GROWTH_MONTHLY: 49900/);
   assert.match(m, /rows\.slice\(0, -1\)/);
