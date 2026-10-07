@@ -109,7 +109,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <link rel="stylesheet" href="/super/sales-crm.css?v=20260921crm17" />
 <script src="/super/sales-crm.js?v=20260921crm18"></script>
-<script src="/super/team-pay.js?v=20261007pay2"></script>
+<script src="/super/team-pay.js?v=20261007pay3"></script>
 <script src="/super/finance.js?v=20261007fin4"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
@@ -126,6 +126,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button data-tab="churches"><i class="ti ti-building-church" aria-hidden="true"></i> Churches</button>
       <button data-tab="crm"><i class="ti ti-address-book" aria-hidden="true"></i> CRM</button>
       <button data-tab="finance"><i class="ti ti-report-money" aria-hidden="true"></i> Finance</button>
+      <button data-tab="hr"><i class="ti ti-users-group" aria-hidden="true"></i> HR</button>
       <button data-tab="growth"><i class="ti ti-chart-line" aria-hidden="true"></i> Growth</button>
       <button data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
     </nav>
@@ -293,6 +294,16 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
   </section>
 
+  <!-- HR (founder 2026-10-07): Churpay's own team and their pay, moved out of Admin. team-pay.js mounts into both pills -->
+  <section class="panel" data-panel="hr">
+    <div class="section-tabs" aria-label="HR sections" data-sub="hr">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-users" aria-hidden="true"></i></span><span class="qa-label">Team</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-wallet" aria-hidden="true"></i></span><span class="qa-label">Pay</span></button>
+    </div>
+    <div class="section-page active" data-page="hrteam"><div id="suHrTeam"></div></div>
+    <div class="section-page" data-page="hrpay"><div id="suHrPay"></div></div>
+  </section>
+
   <section class="panel" data-panel="growth">
     <div class="page-head">
       <div>
@@ -355,7 +366,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-history" aria-hidden="true"></i></span><span class="qa-label">Audit</span></button>
       <button type="button"><span class="ci"><i class="ti ti-inbox" aria-hidden="true"></i></span><span class="qa-label">Support</span></button>
       <button type="button"><span class="ci"><i class="ti ti-bell-ringing" aria-hidden="true"></i></span><span class="qa-label">Alerts</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-wallet" aria-hidden="true"></i></span><span class="qa-label">Team pay</span></button>
     </div>
     <div class="section-page active" data-page="settings">
       <div class="row c-2">
@@ -380,8 +390,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     </div>
     <!-- Alerts: drawn by super-sunset.js from the same list Pulse's "Needs attention" reads -->
     <div class="section-page" data-page="alerts"></div>
-    <!-- Team pay: Churpay's own payroll (team-pay.js mounts here when the pill opens, founder 2026-10-07) -->
-    <div class="section-page" data-page="teampay"><div id="suTeamPay"></div></div>
   </section>
 
   <section id="suChurchDetailPanel" class="beta-full-panel" hidden role="dialog" aria-modal="true" aria-labelledby="suChurchDetailTitle">
@@ -3155,12 +3163,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       SalesCrm.mount(crmHost,{onCounts:function(counts){ setText('suLeads', formatCount((counts.booked||0)+(counts.followup||0))); }});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountSalesCrmWhenVisible,60); });
-    // Team pay (Admin › Team pay) mounts the first time its page is on screen, like the CRM
+    // HR (the team and Team pay) mounts the first time its tab is open, like the CRM
     var teamPayMounted=false;
     function mountTeamPayWhenVisible(){
-      var host=$('suTeamPay'); var page=host ? host.closest('.section-page') : null;
-      if(teamPayMounted || !host || !window.TeamPay || !window.SalesCrm || !page || !page.classList.contains('active') || !page.closest('.panel.active')) return;
-      teamPayMounted=true; TeamPay.mount(host);
+      var panel=document.querySelector('.panel[data-panel="hr"]');
+      if(teamPayMounted || !panel || !panel.classList.contains('active') || !window.TeamPay || !window.SalesCrm) return;
+      teamPayMounted=true; TeamPay.mount({team:$('suHrTeam'),pay:$('suHrPay')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountTeamPayWhenVisible,60); });
     // Finance mounts the first time its tab is open

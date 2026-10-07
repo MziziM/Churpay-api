@@ -32,17 +32,27 @@
   var STATUS={DRAFT:['wait','Draft · not approved'],APPROVED:['new','Approved · ready to pay'],PAID:['ok','Paid']};
   function chip(status){ var s=STATUS[status]||['off',status]; return make('em','stw '+s[0],s[1]); }
 
-  function mount(host){
+  // mount(host) puts everything on one page; mount({team, pay}) splits it over the HR tab's two pills (founder
+  // 2026-10-07: "team pay should be moved out of admin to HR, that is where the team of the company will be")
+  function mount(target){
     var state={data:null,run:null};
-    clear(host); host.classList.add('sales-crm','section-page-generated','team-pay');
-    var head=make('div','page-head'); var ht=make('div'); ht.appendChild(make('h3','','Team pay')); var sub=make('p','','Your team’s monthly pay: salaries, with reps’ CRM commission and bonus added'); ht.appendChild(sub); head.appendChild(ht);
-    var acts=make('div','page-head-actions'); var empBtn=btn('Employer and SARS','building'); var addBtn=btn('Add team member','user-plus'); var runBtn=btn('Start a pay run','calendar-plus','primary');
-    acts.appendChild(empBtn); acts.appendChild(addBtn); acts.appendChild(runBtn); head.appendChild(acts);
+    var split=!(target instanceof Element), teamHost=split?target.team:target, payHost=split?target.pay:target;
+    [teamHost,payHost].forEach(function(h){ clear(h); h.classList.add('sales-crm','section-page-generated','team-pay'); });
+    function pageHead(title, subText, buttons){ var hd=make('div','page-head'); var t=make('div'); t.appendChild(make('h3','',title)); t.appendChild(make('p','',subText)); hd.appendChild(t); var a=make('div','page-head-actions'); buttons.forEach(function(b){ a.appendChild(b); }); hd.appendChild(a); return hd; }
+    var empBtn=btn('Employer and SARS','building'); var addBtn=btn('Add team member','user-plus'+(split?'':''),split?'primary':'ghost'); addBtn.setAttribute('data-tp','add'); var runBtn=btn('Start a pay run','calendar-plus','primary');
     var sarsNote=make('p','team-pay-note'); sarsNote.hidden=true;
     var runCard=make('section','card sunset sales-crm-records team-pay-run'); runCard.setAttribute('data-sunset-record','1');
     var teamCard=make('section','card sunset sales-crm-records'); teamCard.setAttribute('data-sunset-record','1');
     var pastCard=make('section','card sunset sales-crm-records'); pastCard.setAttribute('data-sunset-record','1');
-    host.appendChild(head); host.appendChild(sarsNote); host.appendChild(runCard); host.appendChild(teamCard); host.appendChild(pastCard);
+    if(split){
+      teamHost.appendChild(pageHead('Team','Everyone Churpay pays: role, salary, SARS details and bank account',[addBtn]));
+      teamHost.appendChild(teamCard);
+      payHost.appendChild(pageHead('Pay','Monthly pay runs: salaries, with reps’ CRM commission and bonus added',[empBtn,runBtn]));
+      payHost.appendChild(sarsNote); payHost.appendChild(runCard); payHost.appendChild(pastCard);
+    } else {
+      payHost.appendChild(pageHead('Team pay','Your team’s monthly pay: salaries, with reps’ CRM commission and bonus added',[empBtn,addBtn,runBtn]));
+      payHost.appendChild(sarsNote); payHost.appendChild(runCard); payHost.appendChild(teamCard); payHost.appendChild(pastCard);
+    }
 
     function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
     function load(openRunId){
