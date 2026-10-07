@@ -1232,9 +1232,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       res.status(201).json({ comment });
     })
   );
+  // deleting stays the owner's alone, as with timeline entries
   router.delete(
     "/sales/activity-comments/:commentId",
-    requireSales,
+    requireOwner,
     wrap(async (req, res) => {
       await loadActor(req);
       const params = [uuid(req.params.commentId)];
@@ -1243,7 +1244,6 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
            join sales_activities a on a.id = c.activity_id join sales_leads l on l.id = a.lead_id
           where c.id = $1 and ${scope(req, params)}`, params);
       if (!row) throw failure(404, "That comment was not found.");
-      if (isRep(req) && row.authorEmail !== actor(req)) throw failure(403, "Only the person who wrote it, or the owner, can delete a comment.");
       await db.none(`delete from sales_activity_comments where id = $1`, [row.id]);
       res.json({ ok: true });
     })
