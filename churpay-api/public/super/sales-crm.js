@@ -10,9 +10,9 @@
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
   var SIZES=[['','Not known'],['SMALL','Under 100 members'],['MEDIUM','100 – 499 members'],['LARGE','500+ members']];
   /* What a rep can say happened, in the words they use: [kind, outcome, label, icon, a planned step it finishes]. */
-  var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null]];
+  var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null],['EMAIL','','Email sent','mail',/e-?mail|\bmail\b/i]];
   // the action that finishes a planned step; booking is checked before the demo itself ("Call to book a demo" = booked)
-  function doneActionFor(step){ var t=String(step||''); if(!t.trim()) return null; var order=[4,3,5,2,0]; for(var i=0;i<order.length;i++){ var a=DONE_ACTIONS[order[i]]; if(a[4]&&a[4].test(t)) return a; } return null; }
+  function doneActionFor(step){ var t=String(step||''); if(!t.trim()) return null; var order=[4,3,5,7,2,0]; /* email before WhatsApp: "Send the pricing by email" is an email */ for(var i=0;i<order.length;i++){ var a=DONE_ACTIONS[order[i]]; if(a[4]&&a[4].test(t)) return a; } return null; }
   var KINDS={CALL:['phone','Call'],WHATSAPP:['brand-whatsapp','WhatsApp'],VISIT:['map-pin','Visit'],DEMO:['presentation','Demo'],EMAIL:['mail','Email'],NOTE:['note','Note'],STAGE:['arrows-right','Update']};
   var TONE_ICON={new:'sparkles',wait:'clock',late:'alert-circle',ok:'circle-check',off:'circle-x'};
   var ZONE='Africa/Johannesburg';

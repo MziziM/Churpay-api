@@ -61,6 +61,7 @@ function parseWhen(value) {
 const STEP_FINISHED_BY = [
   ["VISIT", null, /visit|\bmeet|go to|pop in/i],
   ["DEMO", null, /demo|present/i],
+  ["EMAIL", null, /e-?mail|\bmail\b/i],
   ["WHATSAPP", "REACHED", /whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],
   ["CALL", "REACHED", /\b(call|phone|ring|follow ?up)/i],
 ];
