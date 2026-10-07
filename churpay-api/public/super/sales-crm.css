@@ -276,3 +276,10 @@
 .finance .fin-tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .finance .fin-tiles.four .fin-tile{background:var(--tint,#EEF1F4);box-shadow:none;border-radius:14px}
 @media (max-width:860px){.finance .fin-tiles.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fin-subs{display:grid;gap:2px;max-height:56vh;overflow:auto}
+.fin-subs .fin-sub{display:grid!important;grid-template-columns:minmax(0,1.4fr) 140px 140px 150px!important;gap:10px!important;align-items:center;padding:8px 0;border-top:1px solid var(--line,#E4E7EA);width:100%}
+.fin-subs .fin-sub>div{min-width:0}
+.fin-subs .fin-sub input,.fin-subs .fin-sub select{width:100%!important;min-width:0!important;height:36px;border:1px solid var(--line,#E4E7EA)!important;border-radius:10px!important;background:var(--card,#fff)!important;padding:0 10px!important;font:inherit;font-size:13.5px}
+.fin-sub:first-child{border-top:0}.fin-sub strong{display:block;font-size:14px}.fin-sub small{display:block;font-size:12px;color:var(--muted)}
+.fin-sub em{grid-column:2/-1;justify-self:start}
+@media (max-width:760px){.fin-subs .fin-sub{grid-template-columns:1fr 1fr!important}.fin-subs .fin-sub>div{grid-column:1/-1}.fin-subs .fin-sub em{grid-column:1/-1}}

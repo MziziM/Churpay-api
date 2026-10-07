@@ -59,11 +59,12 @@ export function monthList(count, now = new Date()) {
   return out;
 }
 // a cost entered once counts in its month; a monthly one in every month from its start until it stops
+// (a yearly one in the same month every year)
 export function entryMonths(entry, months) {
-  const start = String(entry.spentOn).slice(0, 7);
+  const start = String(entry.spentOn instanceof Date ? entry.spentOn.toISOString() : entry.spentOn).slice(0, 7);
   if (!entry.recurring) return months.includes(start) ? [start] : [];
-  const stop = entry.endMonth ? String(entry.endMonth).slice(0, 7) : null;
-  return months.filter((m) => m >= start && (!stop || m <= stop));
+  const stop = entry.endMonth ? String(entry.endMonth instanceof Date ? entry.endMonth.toISOString() : entry.endMonth).slice(0, 7) : null;
+  return months.filter((m) => m >= start && (!stop || m <= stop) && (!entry.yearly || m.slice(5) === start.slice(5)));
 }
 // months of runway: cash left over the average loss of the last three full months (none when profitable)
 export function runwayMonths(cashCents, monthlyProfitCents) {
@@ -78,7 +79,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireOwner = requireSuperRole("OWNER");
   const actor = (req) => text(req.superAdmin?.email, 200).toLowerCase();
-  const ENTRY_COLUMNS = `id, kind, category, description, supplier, amount_cents as "amountCents", spent_on as "spentOn", recurring,
+  const ENTRY_COLUMNS = `id, kind, category, description, supplier, amount_cents as "amountCents", to_char(spent_on, 'YYYY-MM-DD') as "spentOn", recurring, yearly,
     end_month as "endMonth", source, bank_ref as "bankRef", note, created_by as "createdBy", created_at as "createdAt"`;
 
   async function money(months, fee = { bp: 290, fixedCents: 100, vat: true }) {
@@ -322,7 +323,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     if (!isDate(b.spentOn)) throw failure(400, "Choose the date.");
     const recurring = kind === "COST" && b.recurring === true;
     return [kind, category, description, text(b.supplier, 120) || null, amount, b.spentOn, recurring,
-      recurring && /^\d{4}-\d{2}$/.test(String(b.endMonth || "")) ? `${b.endMonth}-01` : null, text(b.note, 300) || null];
+      recurring && /^\d{4}-\d{2}$/.test(String(b.endMonth || "")) ? `${b.endMonth}-01` : null, text(b.note, 300) || null, recurring && b.yearly === true];
   }
   router.post(
     "/finance/entries",
@@ -330,8 +331,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const v = readEntry(req.body || {});
       const row = await db.one(
-        `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, source, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'MANUAL',$10) returning ${ENTRY_COLUMNS}`, [...v, actor(req)]);
+        `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, source, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'MANUAL',$11) returning ${ENTRY_COLUMNS}`, [...v, actor(req)]);
       res.status(201).json({ entry: row });
     })
   );
@@ -341,8 +342,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const v = readEntry(req.body || {});
       const row = await db.oneOrNone(
-        `update finance_entries set kind=$1, category=$2, description=$3, supplier=$4, amount_cents=$5, spent_on=$6, recurring=$7, end_month=$8, note=$9, updated_at=now()
-         where id=$10 returning ${ENTRY_COLUMNS}`, [...v, uuid(req.params.id)]);
+        `update finance_entries set kind=$1, category=$2, description=$3, supplier=$4, amount_cents=$5, spent_on=$6, recurring=$7, end_month=$8, note=$9, yearly=$10, updated_at=now()
+         where id=$11 returning ${ENTRY_COLUMNS}`, [...v, uuid(req.params.id)]);
       if (!row) throw failure(404, "That entry was not found.");
       res.json({ entry: row });
     })
@@ -354,6 +355,23 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       const row = await db.oneOrNone(`delete from finance_entries where id = $1 returning id`, [uuid(req.params.id)]);
       if (!row) throw failure(404, "That entry was not found.");
       res.json({ ok: true });
+    })
+  );
+  // "Our subscriptions": several repeating costs in one go
+  router.post(
+    "/finance/entries/bulk",
+    requireOwner,
+    wrap(async (req, res) => {
+      const items = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 40) : [];
+      if (!items.length) throw failure(400, "Fill in at least one amount.");
+      const values = items.map((b) => readEntry({ ...b, kind: "COST" }));
+      await db.tx(async (t) => {
+        for (const v of values) {
+          await t.none(`insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, source, created_by)
+                        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'MANUAL',$11)`, [...v, actor(req)]);
+        }
+      });
+      res.status(201).json({ added: values.length });
     })
   );
   // bank statement lines, already read from the CSV in the browser and given a category by the owner; a line imported
@@ -370,8 +388,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
           const v = readEntry({ ...line, recurring: false });
           const ref = text(`${v[5]}|${v[4]}|${v[2]}`.toLowerCase(), 300);
           const row = await t.oneOrNone(
-            `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, source, bank_ref, created_by)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'BANK',$10,$11) on conflict (bank_ref) where bank_ref is not null do nothing returning id`, [...v, ref, actor(req)]);
+            `insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, source, bank_ref, created_by)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'BANK',$11,$12) on conflict (bank_ref) where bank_ref is not null do nothing returning id`, [...v, ref, actor(req)]);
           if (row) added += 1; else skipped += 1;
         }
       });

@@ -44,3 +44,9 @@ test("Finance: investor measures use each church's current plan, list price when
   assert.match(m, /rows\.slice\(0, -1\)/);
   assert.match(m, /coalesce\(c\.active, true\)/);
 });
+
+test("Finance: a yearly cost counts once a year, in the month it renews (founder 2026-10-07: subscriptions)", () => {
+  const months = ["2026-09", "2026-10", "2026-11", "2027-09", "2027-10"];
+  assert.deepEqual(entryMonths({ spentOn: "2026-10-01", recurring: true, yearly: true }, months), ["2026-10", "2027-10"]);
+  assert.deepEqual(entryMonths({ spentOn: "2026-10-01", recurring: true, yearly: false }, months), ["2026-10", "2026-11", "2027-09", "2027-10"]);
+});

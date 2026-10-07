@@ -58,7 +58,37 @@
     var fund=btn('Money in','building-bank'); fund.addEventListener('click',function(){ editEntry(null,'FUNDING'); });
     var imp=btn('Import bank statement','file-import'); imp.addEventListener('click',importBank);
     var bal=btn('Bank balance','coins'); bal.addEventListener('click',editBalance);
-    [add,fund,imp,bal].forEach(function(b){ bar.appendChild(b); }); return bar; }
+    var subs=btn('Our subscriptions','apps'); subs.addEventListener('click',ourSubscriptions);
+    [add,subs,fund,imp,bal].forEach(function(b){ bar.appendChild(b); }); return bar; }
+  // the services Churpay runs on, ready to fill in: an amount and how often, once (founder 2026-10-07: "cost is not
+  // showing the subscriptions we are using")
+  var SERVICES=[
+    ['Google Cloud','Servers, database and the standby server','TECH','M'],['Google Workspace','churpay.com email','TECH','M'],
+    ['Twilio','WhatsApp messages','MESSAGING','M'],['Resend','Emails Churpay sends','MESSAGING','M'],
+    ['Expo (EAS)','App builds and updates','TECH','M'],['GitHub','Code and releases','TECH','M'],
+    ['Claude (Anthropic)','AI: CHUR AI and building Churpay','TECH','M'],['Metricool','Social media posting','MARKETING','M'],
+    ['Canva','Designs and social posts','MARKETING','M'],['Cellphone and data','Phones and data','OFFICE','M'],
+    ['Apple Developer Program','The iPhone app, renewed every year','APPS','Y'],['churpay.com domain','Renewed every year','TECH','Y']
+  ];
+  function ourSubscriptions(){
+    var have={}; (data.entries||[]).forEach(function(e){ if(e.recurring) have[String(e.description).toLowerCase()]=e; });
+    var first=(function(){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; })();
+    var list=make('div','fin-subs'); var rows=[];
+    SERVICES.forEach(function(sv){
+      var row=make('div','fin-sub'); var name=make('div'); name.appendChild(make('strong','',sv[0])); name.appendChild(make('small','',sv[1])); row.appendChild(name);
+      var got=have[sv[0].toLowerCase()];
+      if(got){ row.appendChild(make('em','stw ok','Added · '+rands(got.amountCents)+(got.yearly?' a year':' a month'))); list.appendChild(row); return; }
+      var amt=make('input'); amt.setAttribute('inputmode','decimal'); amt.placeholder='Amount (R)'; amt.setAttribute('aria-label','Amount for '+sv[0]);
+      var often=make('select'); often.innerHTML='<option value="M">a month</option><option value="Y">a year</option><option value="N">we don’t use it</option>'; often.value=sv[3]; often.setAttribute('aria-label','How often for '+sv[0]);
+      var since=make('input'); since.type='date'; since.value=first; since.setAttribute('aria-label','Paid since for '+sv[0]); since.title='Paid since (a yearly one: the day it renews)';
+      row.appendChild(amt); row.appendChild(often); row.appendChild(since); list.appendChild(row); rows.push({sv:sv,amt:amt,often:often,since:since});
+    });
+    list.read=function(){ var out=[], bad=null; rows.forEach(function(r){ var raw=String(r.amt.value||'').trim(); if(!raw||r.often.value==='N') return; var a=readMoney(raw); if(!isFinite(a)||a<=0){ bad=r.sv[0]; return; }
+      out.push({category:r.sv[2],description:r.sv[0],supplier:r.sv[1],amountCents:Math.round(a*100),spentOn:r.since.value||first,recurring:true,yearly:r.often.value==='Y'}); }); if(bad) throw new Error('Check the amount for '+bad); return out; };
+    C().formPanel({title:'Our subscriptions',detail:'The services Churpay runs on. Fill in what you pay (check your card or bank statement); each one then repeats by itself. Leave a line empty if you don’t pay for it.',mode:'Finance',submitText:'Add these',fields:[{key:'subs',label:'Services',type:'custom',wide:true,build:function(){ return list; }}]})
+      .then(function(v){ if(!v) return; var items; try{ items=list.read(); }catch(err){ fail(err); return; } if(!items.length){ C().toast('Nothing filled in'); return; }
+        return request('/finance/entries/bulk',{method:'POST',body:{entries:items}}).then(function(r){ C().toast(r.added+' subscription'+(r.added===1?'':'s')+' added'); return load(); }); }).catch(fail);
+  }
 
   /* ---- Overview ---- */
   function renderOverview(host){
@@ -139,9 +169,9 @@
     host.appendChild(c);
     var list=card('What you added','Monthly costs repeat by themselves until you give them an end month');
     tableInto(list,[
-      {label:'Date',render:function(e){ return String(e.spentOn).slice(0,10)+(e.recurring?' · monthly':''); }},
+      {label:'Date',render:function(e){ return String(e.spentOn).slice(0,10)+(e.recurring?(e.yearly?' · yearly':' · monthly'):''); }},
       {label:'What',render:function(e){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',e.description)); w.appendChild(make('span','sales-crm-line muted',[e.kind==='FUNDING'?(data.fundingCategories[e.category]||e.category):(data.categories[e.category]||e.category),e.supplier,e.source==='BANK'?'from the bank':''].filter(Boolean).join(' · '))); return w; }},
-      {label:'Amount',align:'right',render:function(e){ return (e.kind==='FUNDING'?'+ ':'')+rands(e.amountCents)+(e.recurring?' a month':''); }},
+      {label:'Amount',align:'right',render:function(e){ return (e.kind==='FUNDING'?'+ ':'')+rands(e.amountCents)+(e.recurring?(e.yearly?' a year':' a month'):''); }},
       {label:'Actions',render:function(e){ var w=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ editEntry(e,e.kind); }); var del=btn('Delete','trash'); del.addEventListener('click',function(){ C().formPanel({title:'Delete this entry?',detail:e.description+' · '+rands(e.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]}).then(function(v){ if(!v) return; return request('/finance/entries/'+e.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }); w.appendChild(ed); w.appendChild(del); return w; }}
     ], data.entries, 'Nothing added yet. Add your monthly costs first: servers, WhatsApp, phones.', 'Costs you added');
     host.appendChild(list);
@@ -303,11 +333,11 @@
       {key:'spentOn',label:funding?'Date received':'Date paid',type:'date',required:true,value:e?String(e.spentOn).slice(0,10):today()},
       {key:'supplier',label:funding?'From':'Paid to',value:e?(e.supplier||''):''}
     ].concat(funding?[]:[
-      {key:'recurring',label:'Repeats every month',type:'select',value:e&&e.recurring?'yes':'no',options:[{value:'no',label:'No, once'},{value:'yes',label:'Yes, every month'}]},
+      {key:'recurring',label:'Repeats',type:'select',value:e&&e.recurring?(e.yearly?'year':'yes'):'no',options:[{value:'no',label:'No, once'},{value:'yes',label:'Every month'},{value:'year',label:'Every year (same month)'}]},
       {key:'endMonth',label:'Last month (when it stopped)',type:'month',value:e&&e.endMonth?String(e.endMonth).slice(0,7):'',help:'Leave empty while you still pay it'}
     ]).concat([{key:'note',label:'Note',type:'textarea',value:e?(e.note||''):''}])}).then(function(v){ if(!v) return;
       var amount=readMoney(v.amount); if(!isFinite(amount)||amount<=0){ fail(new Error('Write the amount, like 3 500,00')); return; }
-      var body={kind:funding?'FUNDING':'COST',category:v.category,description:v.description,amountCents:Math.round(amount*100),spentOn:v.spentOn,supplier:v.supplier,recurring:v.recurring==='yes',endMonth:v.endMonth||null,note:v.note};
+      var body={kind:funding?'FUNDING':'COST',category:v.category,description:v.description,amountCents:Math.round(amount*100),spentOn:v.spentOn,supplier:v.supplier,recurring:v.recurring==='yes'||v.recurring==='year',yearly:v.recurring==='year',endMonth:v.endMonth||null,note:v.note};
       return request(e?'/finance/entries/'+e.id:'/finance/entries',{method:e?'PATCH':'POST',body:body}).then(function(){ C().toast(e?'Saved':'Added'); return load(); });
     }).catch(fail);
   }
