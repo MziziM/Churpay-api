@@ -1172,6 +1172,133 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // ---- email through Churpay (founder 2026-10-08): sent from Churpay with the rep's name, replies go to the rep, and a
+  // bounce shows on the lead (email_bounces, from Resend's webhook) instead of the rep emailing into nothing ----------
+  router.post(
+    "/sales/leads/:leadId/email",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      if (!lead.email) throw failure(400, "This church has no email address. Add one first.");
+      const bounced = await db.oneOrNone(`select 1 from email_bounces where lower(email) = lower($1) and resolved_at is null`, [lead.email]).catch(() => null);
+      if (bounced) throw failure(409, "Emails to this address bounce. Get a correct address from the church first.");
+      const subject = text(req.body?.subject, 160), body = text(req.body?.body, 6000);
+      if (!subject || !body) throw failure(400, "Write a subject and a message.");
+      const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const signature = [me.fullName, "Churpay", me.phone, me.email].filter(Boolean);
+      const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#141B22">${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}`
+        + `<p style="margin:22px 0 0;font-size:13px;color:#525C66">${signature.map(esc).join("<br>")}</p></div>`;
+      const sent = await sendEmail({ to: lead.email, subject, html, text: `${body}\n\n${signature.join("\n")}`, replyTo: me.email, fromName: String(me.fullName || "").split(" ")[0] || "Churpay",
+        idempotencyKey: `crm-email:${lead.id}:${crypto.createHash("sha1").update(subject + body).digest("hex").slice(0, 16)}` });
+      if (!sent || sent.provider !== "resend") throw failure(502, "The email could not be sent right now. Try again in a minute.");
+      await db.tx(async (t) => {
+        await t.none(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1, 'EMAIL', $2, $3)`, [lead.id, `Sent from Churpay: ${subject}`, me.email]);
+        await t.none(`update sales_leads set last_activity_at = now(), stage = case when stage = 'NEW' then 'CONTACTED' else stage end, updated_at = now() where id = $1`, [lead.id]);
+      });
+      res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
+    })
+  );
+
+  // ---- proposals (founder 2026-10-08): a priced offer the church opens and accepts, at /p/<token> --------------------
+  const PROPOSAL_PLANS = ["STARTER", "GROWTH_MONTHLY", "GROWTH_ANNUAL", "CHURCH_PLUS_MONTHLY", "CHURCH_PLUS_ANNUAL"];
+  router.post(
+    "/sales/leads/:leadId/proposals",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      const plan = PROPOSAL_PLANS.includes(String(req.body?.planCode)) ? String(req.body.planCode) : "GROWTH_MONTHLY";
+      const free = Math.min(isRep(req) ? 3 : 12, Math.max(0, Math.trunc(Number(req.body?.freeMonths) || 0))); // a rep offers up to 3 free months
+      const token = crypto.randomBytes(18).toString("base64url");
+      await db.none(`insert into sales_proposals (lead_id, token, plan_code, free_months, include_kit, note, created_by) values ($1,$2,$3,$4,$5,nullif($6,''),$7)`,
+        [lead.id, token, plan, free, req.body?.includeKit !== false, text(req.body?.note, 600), me.email]);
+      await logActivity(db, lead.id, { kind: "NOTE", note: `Proposal made: ${plan.replace(/_/g, " ").toLowerCase()}${free ? `, ${free} free month${free === 1 ? "" : "s"}` : ""}`, actorEmail: me.email });
+      res.status(201).json({ url: `${apiBase()}/p/${token}` });
+    })
+  );
+
+  // ---- which sources sell (founder 2026-10-08): each source from lead to paying church, with what those churches paid --
+  router.get(
+    "/sales/sources",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const rows = await db.any(
+        `with l as (
+           select l.*, exists (select 1 from sales_activities a where a.lead_id = l.id and a.kind in ('CALL','WHATSAPP','EMAIL','VISIT','DEMO') and (a.kind <> 'CALL' or a.outcome = 'REACHED')) as reached,
+                  exists (select 1 from sales_activities a where a.lead_id = l.id and (a.kind = 'DEMO' or (a.kind = 'STAGE' and a.note ilike '%→ DEMO%') or (a.kind = 'STAGE' and a.note ilike 'Moved to Demo%'))) or l.stage in ('DEMO','ONBOARDING','TRIAL','WON') as demo
+           from sales_leads l where l.created_at >= now() - interval '12 months')
+         select l.source,
+                count(*)::int as leads,
+                count(*) filter (where reached)::int as reached,
+                count(*) filter (where demo)::int as demos,
+                count(*) filter (where l.onboarding_request_id is not null or l.church_id is not null)::int as "signedUp",
+                count(*) filter (where l.stage = 'WON')::int as won,
+                coalesce((select sum(i.amount_cents) from church_subscription_invoices i where i.status = 'PAID' and i.church_id in (select x.church_id from l x where x.source = l.source and x.church_id is not null)), 0)::bigint as "invoicedCents"
+         from l group by l.source order by won desc, leads desc`);
+      res.json({ sources: rows });
+    })
+  );
+
+  // ---- church kit stock (founder 2026-10-08): what Churpay holds, and paid orders waiting for delivery ----------------
+  router.get(
+    "/sales/kit/stock",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const [stock, waiting, moves] = await Promise.all([
+        db.any(`select item_code as code, on_hand as "onHand", low_at as "lowAt" from sales_kit_stock`),
+        db.any(`select h.id, h.item_code as code, h.item_label as label, h.quantity, h.paid_at as "paidAt", h.delivery_status as "deliveryStatus", l.church_name as "churchName"
+                from sales_hardware_sales h join sales_leads l on l.id = h.lead_id where h.status = 'PAID' and h.delivery_status <> 'DELIVERED' order by h.paid_at`),
+        db.any(`select item_code as code, quantity, kind, note, created_at as "createdAt" from sales_kit_movements order by created_at desc limit 40`),
+      ]);
+      const by = new Map(stock.map((s) => [s.code, s]));
+      res.json({ items: HARDWARE_ITEMS.map((i) => ({ code: i.code, label: i.label, onHand: by.get(i.code)?.onHand ?? 0, lowAt: by.get(i.code)?.lowAt ?? 1,
+        waiting: waiting.filter((w) => w.code === i.code).reduce((a, w) => a + w.quantity, 0) })), waiting, moves });
+    })
+  );
+  router.post(
+    "/sales/kit/stock/:code",
+    requireOwner,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const item = HARDWARE_ITEMS.find((i) => i.code === req.params.code);
+      if (!item) throw failure(404, "That item is not in the church kit.");
+      const kind = ["RECEIVED", "ADJUSTED"].includes(req.body?.kind) ? req.body.kind : "RECEIVED";
+      const qty = Math.trunc(Number(req.body?.quantity));
+      if (!qty || Math.abs(qty) > 500 || (kind === "RECEIVED" && qty < 0)) throw failure(400, "Write how many.");
+      const lowAt = req.body?.lowAt == null || req.body.lowAt === "" ? null : Math.max(0, Math.trunc(Number(req.body.lowAt)));
+      await db.tx(async (t) => {
+        await t.none(`insert into sales_kit_stock (item_code, on_hand, low_at) values ($1, greatest(0, $2), coalesce($3, 1))
+                      on conflict (item_code) do update set on_hand = greatest(0, sales_kit_stock.on_hand + $2), low_at = coalesce($3, sales_kit_stock.low_at), updated_at = now()`, [item.code, qty, lowAt]);
+        await t.none(`insert into sales_kit_movements (item_code, quantity, kind, note, created_by) values ($1,$2,$3,nullif($4,''),$5)`, [item.code, qty, kind, text(req.body?.note, 200), me.email]);
+      });
+      res.json({ ok: true });
+    })
+  );
+  // a paid order: ordered from the supplier, then delivered (from stock, or straight from the supplier)
+  router.post(
+    "/sales/hardware/:saleId/delivery",
+    requireOwner,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const sale = await db.oneOrNone(`select * from sales_hardware_sales where id = $1 and status = 'PAID'`, [uuid(req.params.saleId)]);
+      if (!sale) throw failure(404, "That paid order was not found.");
+      const status = req.body?.status === "DELIVERED" ? "DELIVERED" : "ORDERED";
+      await db.tx(async (t) => {
+        await t.none(`update sales_hardware_sales set delivery_status = $2, delivered_at = case when $2 = 'DELIVERED' then now() else delivered_at end, updated_at = now() where id = $1`, [sale.id, status]);
+        if (status === "DELIVERED" && req.body?.fromStock === true) {
+          await t.none(`insert into sales_kit_stock (item_code, on_hand) values ($1, 0) on conflict (item_code) do nothing`, [sale.item_code]);
+          await t.none(`update sales_kit_stock set on_hand = greatest(0, on_hand - $2), updated_at = now() where item_code = $1`, [sale.item_code, sale.quantity]);
+          await t.none(`insert into sales_kit_movements (item_code, quantity, kind, sale_id, note, created_by) values ($1,$2,'DELIVERED',$3,'Delivered from stock',$4)`, [sale.item_code, -sale.quantity, sale.id, me.email]);
+        }
+      });
+      await logActivity(db, sale.lead_id, { kind: "NOTE", note: `Church kit ${status === "DELIVERED" ? "delivered" : "ordered from the supplier"}: ${sale.quantity} × ${sale.item_label}`, actorEmail: me.email });
+      res.json({ ok: true });
+    })
+  );
+
   // ---- handover after sign-up (founder 2026-10-08): set-up call, training, first online giving (from the records) and the
   // 30-day check, ticked on the church's lead ---------------------------------------------------------------------------
   router.post(
@@ -1259,7 +1386,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       // the handover's "first giving" comes from the records: the church's first online gift
       const firstGiving = lead.churchId ? await db.oneOrNone(
         `select min(t.created_at) as at from transactions t where t.church_id = $1 and t.provider in ('paystack','payfast')`, [lead.churchId]).catch(() => null) : null;
-      res.json({ lead: present(lead), activities, hardware, feedback, health, account, firstGivingAt: firstGiving?.at || null });
+      // an address that bounced: the rep sees it on the lead instead of emailing into nothing (founder 2026-10-08)
+      const bounce = lead.email ? await db.oneOrNone(
+        `select occurred_at as at, reason from email_bounces where lower(email) = lower($1) and resolved_at is null order by occurred_at desc limit 1`, [lead.email]).catch(() => null) : null;
+      const proposals = await db.any(
+        `select id, token, plan_code as "planCode", free_months as "freeMonths", created_at as "createdAt", viewed_at as "viewedAt", accepted_at as "acceptedAt", accepted_name as "acceptedName"
+         from sales_proposals where lead_id = $1 order by created_at desc limit 5`, [lead.id]).catch(() => []);
+      res.json({ lead: present(lead), activities, hardware, feedback, health, account, firstGivingAt: firstGiving?.at || null, emailBounce: bounce, proposals,
+        proposalBase: `${apiBase()}/p/` });
     })
   );
 

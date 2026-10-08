@@ -20,7 +20,15 @@ function mailFromAddress() {
   return value || "Churpay <no-reply@churpay.com>";
 }
 
-async function sendByResend({ to, subject, html, text, idempotencyKey }) {
+// "Sine at Churpay <no-reply@churpay.com>": a person writing through Churpay, with replies going to them
+function fromWithName(fromName) {
+  const base = mailFromAddress();
+  if (!fromName) return base;
+  const address = (/<([^>]+)>/.exec(base) || [null, base])[1];
+  return `${String(fromName).replace(/[<>"]/g, "").slice(0, 60)} at Churpay <${address}>`;
+}
+
+async function sendByResend({ to, subject, html, text, idempotencyKey, replyTo, fromName }) {
   const apiKey = normalize(process.env.RESEND_API_KEY);
   if (!apiKey) throw new Error("RESEND_API_KEY is missing");
 
@@ -32,11 +40,12 @@ async function sendByResend({ to, subject, html, text, idempotencyKey }) {
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: JSON.stringify({
-      from: mailFromAddress(),
+      from: fromWithName(fromName),
       to: [to],
       subject,
       html,
       text,
+      ...(replyTo ? { reply_to: [replyTo] } : {}),
     }),
   });
 
@@ -87,7 +96,7 @@ export function isReservedTestAddress(email) {
   return /(^|\.)example\.(com|net|org)$/.test(domain) || /\.(test|example|invalid|localhost)$/.test(domain) || domain === "localhost";
 }
 
-export async function sendEmail({ to, subject, html, text, idempotencyKey }) {
+export async function sendEmail({ to, subject, html, text, idempotencyKey, replyTo = null, fromName = null }) {
   const recipient = normalize(to).toLowerCase();
   if (!recipient) throw new Error("Email recipient is required");
   const emailSubject = normalize(subject);
@@ -102,7 +111,7 @@ export async function sendEmail({ to, subject, html, text, idempotencyKey }) {
   const mustDeliver = parseBool(process.env.EMAIL_DELIVERY_REQUIRED, false);
 
   try {
-    if (mode === "resend") return await sendByResend({ to: recipient, subject: emailSubject, html, text, idempotencyKey });
+    if (mode === "resend") return await sendByResend({ to: recipient, subject: emailSubject, html, text, idempotencyKey, replyTo, fromName });
     if (mode === "webhook") return await sendByWebhook({ to: recipient, subject: emailSubject, html, text });
     return await sendByLog({ to: recipient, subject: emailSubject, html, text });
   } catch (err) {

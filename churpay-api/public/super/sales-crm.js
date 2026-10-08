@@ -460,7 +460,7 @@
     add.addEventListener('click',function(){ templateForm(state,null).then(function(ok){ if(ok) load(); }); }); load();
   }
   /* pick a template for this lead, adjust the words, open WhatsApp or the mail app with them, then log it */
-  function openMessagePicker(state, lead, channel, afterSend){
+  function openMessagePicker(state, lead, channel, afterSend, onSentByChurpay){
     var isMail=channel==='EMAIL'; var p=openPanel((isMail?'Email · ':'WhatsApp · ')+lead.churchName,[lead.contactName,isMail?lead.email:lead.phone].filter(Boolean).join(' · '),'Templates'); p.focus();
     var body=make('div','sunset-overview'); p.shell.appendChild(body);
     function list(){
@@ -476,13 +476,69 @@
       var subject=null; if(isMail){ var sl=make('label','field field-wide'); sl.appendChild(make('span','','Subject')); subject=make('input'); subject.type='text'; subject.value=fillTemplate(t.subject,lead,state); sl.appendChild(subject); form.appendChild(sl); }
       var ml=make('label','field field-wide'); ml.appendChild(make('span','','Message')); var msg=document.createElement('textarea'); msg.rows=9; msg.value=fillTemplate(t.body,lead,state); ml.appendChild(msg); form.appendChild(ml);
       var actions=make('div','inline-page-actions'); var back=make('button','btn ghost','Back'); back.type='button'; back.addEventListener('click',list);
-      var go=make('a','btn primary'); go.target='_blank'; go.rel='noopener'; go.appendChild(icon(isMail?'mail':'brand-whatsapp')); go.appendChild(document.createTextNode(isMail?' Open email':' Open WhatsApp'));
+      var go=make('a','btn '+(isMail?'ghost':'primary')); go.target='_blank'; go.rel='noopener'; go.appendChild(icon(isMail?'mail':'brand-whatsapp')); go.appendChild(document.createTextNode(isMail?' Open in my mail app':' Open WhatsApp'));
+      // email through Churpay (founder 2026-10-08): sent with the rep's name, replies come to the rep, bounces show on the lead
+      var viaChurpay=null;
+      if(isMail){ viaChurpay=make('button','btn primary'); viaChurpay.type='button'; viaChurpay.appendChild(icon('send')); viaChurpay.appendChild(document.createTextNode(' Send from Churpay'));
+        viaChurpay.addEventListener('click',function(){ viaChurpay.disabled=true; request('/leads/'+lead.id+'/email',{method:'POST',body:{subject:subject.value,body:msg.value}}).then(function(){ toast('Email sent'); p.close(null); if(onSentByChurpay) onSentByChurpay(); }).catch(function(err){ viaChurpay.disabled=false; toast(err.message||'Could not send it'); }); }); }
       function href(){ go.href=isMail?mailText(lead.email,subject.value,msg.value):waText(lead.phone,msg.value); } href(); msg.addEventListener('input',href); if(subject) subject.addEventListener('input',href);
       go.addEventListener('click',function(){ window.setTimeout(function(){ p.close(null); if(afterSend) afterSend(t.name?'Sent “'+t.name+'”':''); },300); });
-      actions.appendChild(back); actions.appendChild(go); form.appendChild(actions); card.appendChild(form); body.appendChild(card); msg.focus();
+      actions.appendChild(back); actions.appendChild(go); if(viaChurpay) actions.appendChild(viaChurpay); form.appendChild(actions); card.appendChild(form); body.appendChild(card); msg.focus();
     }
     list();
   }
+  /* ---- which sources sell (owner, founder 2026-10-08): from lead to paying church, last 12 months ---- */
+  var SOURCE_LABEL={BOOK_DEMO:'Booked a demo online',WEBSITE:'Signed up on churpay.com',REP_LINK:'A rep’s sign-up link',REFERRAL:'Referral',APP_STORE:'App store',CONFERENCE:'Conference',NETWORK:'Denomination or network',WALK_IN:'Walk-in or visit',OTHER:'Lists and other'};
+  function renderSources(host){
+    clear(host); host.classList.add('sales-crm','section-page-generated'); host.appendChild(make('p','table-count-note','Loading…'));
+    request('/sources').then(function(d){ clear(host);
+      var card=make('section','card sunset sales-crm-records'); card.setAttribute('data-sunset-record','1'); card.appendChild(make('h3','','Which sources sell')); card.appendChild(make('p','table-count-note','Leads from the last 12 months, from first contact to a paying church. Put money and time where churches actually pay.'));
+      var t=make('div','beta-table-host'); card.appendChild(t); host.appendChild(card);
+      var pct=function(a,b){ return b?Math.round(a/b*100)+'%':'–'; };
+      if(window.BetaTables) BetaTables.renderInto(t,[
+        {label:'Source',render:function(r){ return make('strong','',SOURCE_LABEL[r.source]||r.source); }},
+        {label:'Leads',align:'right',render:function(r){ return String(r.leads); }},
+        {label:'Reached',align:'right',render:function(r){ return r.reached+' · '+pct(r.reached,r.leads); }},
+        {label:'Demos',align:'right',render:function(r){ return r.demos+' · '+pct(r.demos,r.leads); }},
+        {label:'Signed up',align:'right',render:function(r){ return String(r.signedUp); }},
+        {label:'Paying',align:'right',render:function(r){ return r.won+' · '+pct(r.won,r.leads); }},
+        {label:'Paid Churpay',align:'right',status:false,render:function(r){ return make('strong','num',rands(r.invoicedCents)); }}
+      ], d.sources, 'No leads in the last 12 months.', {ariaLabel:'Sources', noPaging:true});
+    }).catch(function(err){ clear(host); host.appendChild(make('p','table-count-note',err.message||'Could not load the sources')); });
+  }
+  /* ---- church kit stock (owner, founder 2026-10-08): what Churpay holds, and paid orders waiting for delivery ---- */
+  function renderKitStock(host){
+    clear(host); host.classList.add('sales-crm','section-page-generated'); host.appendChild(make('p','table-count-note','Loading…'));
+    request('/kit/stock').then(function(d){ clear(host);
+      var card=make('section','card sunset sales-crm-records'); card.setAttribute('data-sunset-record','1'); card.appendChild(make('h3','','Church kit stock')); card.appendChild(make('p','table-count-note','What Churpay holds, against what churches have paid for and are waiting on'));
+      var t=make('div','beta-table-host'); card.appendChild(t); host.appendChild(card);
+      if(window.BetaTables) BetaTables.renderInto(t,[
+        {label:'Item',render:function(i){ return make('strong','',i.label); }},
+        {label:'In stock',align:'right',render:function(i){ return String(i.onHand); }},
+        {label:'Paid, waiting',align:'right',render:function(i){ return i.waiting?String(i.waiting):'–'; }},
+        {label:'Status',status:false,render:function(i){ var low=i.onHand<=i.lowAt; return make('em','stw '+(i.waiting>i.onHand?'late':low?'wait':'ok'),i.waiting>i.onHand?'Order more':low?'Low':'Enough'); }},
+        {label:'Actions',render:function(i){ var w=make('div','sales-crm-row-btns'); var r=make('button','btn ghost'); r.type='button'; r.appendChild(icon('package-import')); r.appendChild(document.createTextNode(' Received'));
+          r.addEventListener('click',function(){ formPanel({title:'Received · '+i.label,detail:'Stock that arrived from the supplier',mode:'Kit',submitText:'Add to stock',fields:[{key:'quantity',label:'How many',type:'number',required:true,value:'1'},{key:'lowAt',label:'Warn when stock is at or below',type:'number',value:String(i.lowAt)},{key:'note',label:'Note',placeholder:'Supplier invoice 1043'}]})
+            .then(function(v){ if(!v) return; return request('/kit/stock/'+i.code,{method:'POST',body:{kind:'RECEIVED',quantity:Number(v.quantity),lowAt:v.lowAt,note:v.note}}).then(function(){ toast('Stock updated'); renderKitStock(host); }); }).catch(function(err){ toast(err.message||'Could not save'); }); });
+          var a=make('button','btn ghost'); a.type='button'; a.appendChild(icon('adjustments')); a.appendChild(document.createTextNode(' Count'));
+          a.addEventListener('click',function(){ formPanel({title:'Correct the count · '+i.label,detail:'A stock count: add or take away the difference (for example −1 for a broken stand)',mode:'Kit',submitText:'Save',fields:[{key:'quantity',label:'Add (+) or take away (−)',type:'number',required:true},{key:'note',label:'Why',required:true}]})
+            .then(function(v){ if(!v) return; return request('/kit/stock/'+i.code,{method:'POST',body:{kind:'ADJUSTED',quantity:Number(v.quantity),note:v.note}}).then(function(){ toast('Stock updated'); renderKitStock(host); }); }).catch(function(err){ toast(err.message||'Could not save'); }); });
+          w.appendChild(r); w.appendChild(a); return w; }}
+      ], d.items, '', {ariaLabel:'Kit stock', noPaging:true});
+      var wc=make('section','card sunset sales-crm-records'); wc.setAttribute('data-sunset-record','1'); wc.appendChild(make('h3','','Paid orders to deliver')); wc.appendChild(make('p','table-count-note','Order from the supplier, then mark delivered (from stock takes it off the count)'));
+      var wt=make('div','beta-table-host'); wc.appendChild(wt); host.appendChild(wc);
+      if(window.BetaTables) BetaTables.renderInto(wt,[
+        {label:'Church',render:function(o){ var x=make('div','sales-crm-cell'); x.appendChild(make('strong','',o.churchName)); x.appendChild(make('span','sales-crm-line muted',o.quantity+' × '+o.label)); return x; }},
+        {label:'Paid',render:function(o){ return whenLabel(o.paidAt); }},
+        {label:'Status',status:false,render:function(o){ return make('em','stw '+(o.deliveryStatus==='ORDERED'?'new':'wait'),o.deliveryStatus==='ORDERED'?'Ordered':'Not ordered yet'); }},
+        {label:'Actions',render:function(o){ var w=make('div','sales-crm-row-btns');
+          if(o.deliveryStatus!=='ORDERED'){ var ord=make('button','btn ghost','Ordered'); ord.type='button'; ord.addEventListener('click',function(){ request('/hardware/'+o.id+'/delivery',{method:'POST',body:{status:'ORDERED'}}).then(function(){ toast('Marked ordered'); renderKitStock(host); }).catch(function(err){ toast(err.message||'Could not save'); }); }); w.appendChild(ord); }
+          var del=make('button','btn ghost','Delivered'); del.type='button'; del.addEventListener('click',function(){ formPanel({title:'Delivered · '+o.churchName,detail:o.quantity+' × '+o.label,mode:'Kit',submitText:'Mark delivered',fields:[{key:'fromStock',label:'Where it came from',type:'select',value:'supplier',options:[{value:'supplier',label:'Straight from the supplier'},{value:'stock',label:'From Churpay’s stock (takes it off the count)'}]}]})
+            .then(function(v){ if(!v) return; return request('/hardware/'+o.id+'/delivery',{method:'POST',body:{status:'DELIVERED',fromStock:v.fromStock==='stock'}}).then(function(){ toast('Delivered'); renderKitStock(host); }); }).catch(function(err){ toast(err.message||'Could not save'); }); }); w.appendChild(del); return w; }}
+      ], d.waiting, 'Nothing waiting: every paid order is delivered.', {ariaLabel:'Orders to deliver', noPaging:true});
+    }).catch(function(err){ clear(host); host.appendChild(make('p','table-count-note',err.message||'Could not load the stock')); });
+  }
+
   /* the private calendar address: subscribe once and every next step with a date shows in the phone's calendar */
   function calendarCard(host, me, onChange){
     clear(host); var url=me&&me.calendarUrl; if(!url) return;
@@ -1058,9 +1114,14 @@
         var wa=waLink(lead.phone);
         if(wa){ var a=make('button','btn primary'); a.type='button'; a.appendChild(icon('brand-whatsapp')); a.appendChild(document.createTextNode(' WhatsApp')); a.addEventListener('click',function(){ openMessagePicker(state,lead,'WHATSAPP',function(note){ logActivity(lead,'WHATSAPP','REACHED','WhatsApp',note); }); }); reach.appendChild(a); }
         if(lead.phone){ var c=make('a','btn ghost'); c.href='tel:'+String(lead.phone).replace(/[^\d+]/g,''); c.appendChild(icon('phone')); c.appendChild(document.createTextNode(' '+lead.phone)); reach.appendChild(c); }
-        if(lead.email){ var m=make('button','btn ghost'); m.type='button'; m.appendChild(icon('mail')); m.appendChild(document.createTextNode(' Email')); m.addEventListener('click',function(){ openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email',note); }); }); reach.appendChild(m); }
+        if(lead.email){ var m=make('button','btn ghost'); m.type='button'; m.appendChild(icon('mail')); m.appendChild(document.createTextNode(' Email')); m.addEventListener('click',function(){ openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email',note); },function(){ refresh(); }); }); reach.appendChild(m); }
         var edit=make('button','btn ghost'); edit.type='button'; edit.appendChild(icon('pencil')); edit.appendChild(document.createTextNode(' Edit')); reach.appendChild(edit);
+        if(lead.stage!=='WON'&&lead.stage!=='LOST'){ var prop=make('button','btn ghost'); prop.type='button'; prop.appendChild(icon('file-certificate')); prop.appendChild(document.createTextNode(' Proposal')); prop.addEventListener('click',function(){ makeProposal(lead); }); reach.appendChild(prop); }
         body.appendChild(reach);
+        if(data.emailBounce){ var bn=make('p','sales-crm-bounce'); bn.appendChild(icon('mail-off')); bn.appendChild(document.createTextNode(' Emails to '+lead.email+' bounce'+(data.emailBounce.reason?' ('+String(data.emailBounce.reason).slice(0,80)+')':'')+'. Ask the church for a correct address and edit the lead.')); body.appendChild(bn); }
+        if((data.proposals||[]).length){ var pc=make('div','sales-crm-proposals'); data.proposals.forEach(function(pr){ var r=make('div','sales-crm-proposal'); r.appendChild(make('span','','Proposal · '+String(pr.planCode).replace(/_/g,' ').toLowerCase()+(pr.freeMonths?' · '+pr.freeMonths+' free':'')+' · '+whenLabel(pr.createdAt)));
+          r.appendChild(make('em','stw '+(pr.acceptedAt?'ok':pr.viewedAt?'new':'wait'),pr.acceptedAt?'Accepted by '+pr.acceptedName:pr.viewedAt?'Opened '+whenLabel(pr.viewedAt):'Not opened yet'));
+          var cp=make('button','sales-crm-text-action','Copy link'); cp.type='button'; cp.addEventListener('click',function(){ copyText(data.proposalBase+pr.token,'Proposal link copied'); }); r.appendChild(cp); pc.appendChild(r); }); body.appendChild(pc); }
 
         var grid=make('div','row c-2 sales-crm-lead-grid');
         var next=make('div','card'); next.appendChild(make('h3','','Next step'));
@@ -1250,6 +1311,19 @@
       }
       function refresh(){ return request('/leads/'+leadId).then(paint).catch(function(err){ toast(err.message||'Could not open the lead'); p.close(null); }); }
       function patch(id, body, done){ return request('/leads/'+id,{method:'PATCH',body:body}).then(function(){ toast(done); return refresh(); }).catch(function(err){ toast(err.message||'Could not save'); }); }
+      // a priced offer the church opens and accepts (founder 2026-10-08)
+      function makeProposal(lead){
+        var owner=state.role==='OWNER';
+        formPanel({title:'Proposal for '+lead.churchName,detail:'A link the church opens: the plan and price, any free months, the church kit you quoted, and an Accept button. You are told when they open it and when they accept.',mode:'Proposal',submitText:'Make the link',fields:[
+          {key:'planCode',label:'Plan',type:'select',value:lead.interest==='CHURCH_PLUS'?'CHURCH_PLUS_MONTHLY':lead.interest==='STARTER'?'STARTER':'GROWTH_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth · R499 a month'},{value:'GROWTH_ANNUAL',label:'Growth · R4 999 a year'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ · R1 499 a month'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ · R14 999 a year'},{value:'STARTER',label:'Starter · free'}]},
+          {key:'freeMonths',label:'Free months to start',type:'select',value:'0',options:[0,1,2,3].concat(owner?[6,12]:[]).map(function(n){ return {value:String(n),label:n?n+' month'+(n===1?'':'s'):'None'}; })},
+          {key:'includeKit',label:'Church kit',type:'select',value:'yes',options:[{value:'yes',label:'Show the kit I quoted'},{value:'no',label:'Leave the kit out'}]},
+          {key:'note',label:'A short note to them',type:'textarea',placeholder:'Thank you for your time on Sunday, Pastor.'}
+        ]}).then(function(v){ if(!v) return; return request('/leads/'+lead.id+'/proposals',{method:'POST',body:{planCode:v.planCode,freeMonths:Number(v.freeMonths),includeKit:v.includeKit==='yes',note:v.note}}).then(function(r){
+          copyText(r.url,'Proposal link copied: paste it in WhatsApp or an email');
+          var wa=waLink(lead.phone); if(wa) window.open(wa+'?text='+encodeURIComponent('Here is your Churpay proposal: '+r.url),'_blank','noopener');
+          return refresh(); }); }).catch(function(err){ toast(err.message||'Could not make the proposal'); });
+      }
       function logActivity(lead, kind, outcome, label, presetNote){
         var noAnswer=outcome==='NO_ANSWER', booked=outcome==='BOOKED';
         // the planned step is what was just done: it stops being the next step, so the form asks what comes next
@@ -1457,5 +1531,5 @@
     card.appendChild(steps);
     host.appendChild(card);
   }
-  window.SalesCrm={calendarCard:calendarCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  window.SalesCrm={renderSources:renderSources,renderKitStock:renderKitStock,calendarCard:calendarCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();

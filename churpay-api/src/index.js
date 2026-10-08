@@ -12,6 +12,7 @@ import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
 import publicRoutes from "./routes.public.js";
 import publicFeedbackRoutes from "./routes.public-feedback.js";
+import publicProposalRoutes from "./routes.public-proposals.js";
 import authRoutes from "./routes.auth.js";
 import receiptRoutes from "./routes.receipts.js";
 import notificationRoutes from "./routes.notifications.js";
@@ -1314,6 +1315,10 @@ app.get("/g/:joinCode", (req, res) => {
 app.get("/f/:token", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "feedback.html"));
 });
+// A proposal a sales rep sent a church (routes.public-proposals.js)
+app.get("/p/:token", (_req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "proposal.html"));
+});
 // Project shop order tracking (trackingUrl in /api/public/give/shop-orders)
 app.get("/o/:orderRef", (_req, res) => {
   res.sendFile(ORDER_PAGE_PATH);
@@ -1418,6 +1423,7 @@ app.use("/api/auth", authRoutes);
 app.use("/auth", authRoutes);
 // Ratings from church pastors and admins, asked for by the sales reps (/f/<token>).
 app.use("/api/public/feedback", publicFeedbackRoutes);
+app.use("/api/public/proposals", publicProposalRoutes);
 app.use("/api/public", publicRoutes);
 app.use("/api", notificationRoutes);
 app.use("/api/admin/ai", aiRoutes);

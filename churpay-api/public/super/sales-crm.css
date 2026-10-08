@@ -318,3 +318,7 @@
 .sales-crm-visit-num{font-size:13px;color:var(--teal-deep,#087F73);text-align:center}
 .sales-crm-seq{display:flex;gap:6px;align-items:flex-start;color:var(--teal-deep,#087F73)!important}
 .sales-crm-handover{margin-top:14px}
+.sales-crm-bounce{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;padding:10px 14px;border-radius:14px;background:#FBEDE6;color:#8A3B22;font-size:13.5px}
+.sales-crm-proposals{display:grid;gap:6px;margin-top:10px}
+.sales-crm-proposal{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:9px 14px;border-radius:14px;background:var(--tint,#EEF1F4);font-size:13.5px}
+.sales-crm-proposal span{flex:1;min-width:0}

@@ -301,3 +301,18 @@ test("CRM release 1 (founder 2026-10-08): first steps ten a day on working days,
   const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
   assert.match(source, /const planned = ownerEmail \? await db\.tx\(\(t\) => planFirstSteps\(t, ownerEmail, newIds\)\) : 0;/);
 });
+
+test("CRM release 2 (founder 2026-10-08): email from Churpay refuses a bounced address, proposals are token-only, sources and stock are the owner's", async () => {
+  const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const send = source.slice(source.indexOf('"/sales/leads/:leadId/email"'), source.indexOf('"/sales/leads/:leadId/proposals"'));
+  assert.match(send, /from email_bounces where lower\(email\) = lower\(\$1\) and resolved_at is null/);
+  assert.match(send, /replyTo: me\.email/);
+  assert.match(send, /sent\.provider !== "resend"/); // never says "sent" when it was only written to the log
+  assert.match(source, /Math\.min\(isRep\(req\) \? 3 : 12,/); // a rep offers at most 3 free months
+  for (const path of ["/sales/sources", "/sales/kit/stock", "/sales/kit/stock/:code", "/sales/hardware/:saleId/delivery"]) {
+    assert.match(source, new RegExp(`"${path.replace(/[/:]/g, (c) => "\\" + c)}",\\s*requireOwner`), `${path} is the owner's`);
+  }
+  const pub = await readFile(new URL("../src/routes.public-proposals.js", import.meta.url), "utf8");
+  assert.match(pub, /\^\[A-Za-z0-9_-\]\{16,64\}\$/);
+  assert.doesNotMatch(pub, /select \*/);
+});

@@ -269,11 +269,15 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-list-details" aria-hidden="true"></i></span><span class="qa-label">Pipeline</span></button>
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
       <button type="button"><span class="ci"><i class="ti ti-star" aria-hidden="true"></i></span><span class="qa-label">Ratings</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Sources</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-packages" aria-hidden="true"></i></span><span class="qa-label">Kit stock</span></button>
     </div>
     <div class="section-page active" data-page="overview"></div>
     <div class="section-page" data-page="pipeline"><div id="suSalesCrm"></div></div>
     <div class="section-page" data-page="plan"></div>
     <div class="section-page" data-page="ratings"></div>
+    <div class="section-page" data-page="crmsources"><div id="suCrmSources"></div></div>
+    <div class="section-page" data-page="crmkit"><div id="suCrmKit"></div></div>
   </section>
 
   <!-- FINANCE (founder 2026-10-07): the business's income, costs, cash and the plan for investors, in one place.
@@ -3188,6 +3192,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       if(window.ChurpayHr) ChurpayHr.mount({claims:$('suHrClaims'),leave:$('suHrLeave'),equipment:$('suHrEquipment'),offices:$('suHrOffices'),deadlines:$('suHrDeadlines')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountTeamPayWhenVisible,60); });
+    // CRM › Sources and Kit stock load each time their pill is opened (founder 2026-10-08)
+    document.addEventListener('click',function(ev){
+      var b=ev.target.closest&&ev.target.closest('.panel[data-panel="crm"] .section-tabs button'); if(!b||!window.SalesCrm) return;
+      var label=(b.querySelector('.qa-label')||b).textContent.trim();
+      window.setTimeout(function(){ if(label==='Sources'&&SalesCrm.renderSources) SalesCrm.renderSources($('suCrmSources')); if(label==='Kit stock'&&SalesCrm.renderKitStock) SalesCrm.renderKitStock($('suCrmKit')); },60);
+    });
     // Finance mounts the first time its tab is open
     function mountFinanceWhenVisible(){
       var panel=document.querySelector('.panel[data-panel="finance"]');
