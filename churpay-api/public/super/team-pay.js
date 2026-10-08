@@ -124,7 +124,11 @@
         {label:'Bank',render:function(e){ return e.bankName?(e.bankName+' ····'+String(e.bankAccountNumber||'').slice(-4)):'Not added'; }},
         {label:'Status',status:false,render:function(e){ return make('em','stw '+(e.status==='ACTIVE'?'ok':'off'),e.status==='ACTIVE'?'On payroll':'Left'); }},
         {label:'Actions',render:function(e){ var w=make('div','sales-crm-row-btns'); var b=btn('Edit','pencil'); b.addEventListener('click',function(){ editEmployee(e); }); w.appendChild(b);
-          if(window.ChurpayHr){ var d=btn('Documents','folder'); d.addEventListener('click',function(){ window.ChurpayHr.openDocuments(e); }); w.appendChild(d); } return w; }}
+          if(window.ChurpayHr){ var d=btn('Documents','folder'); d.addEventListener('click',function(){ window.ChurpayHr.openDocuments(e); }); w.appendChild(d);
+            // a regular check-in, and the one step when someone leaves (2026-10-08)
+            if(window.ChurpayHr.openReviews&&e.roleTitle!=='CEO'){ var rv=btn('Reviews','messages'); rv.addEventListener('click',function(){ window.ChurpayHr.openReviews(e); }); w.appendChild(rv); }
+            if(window.ChurpayHr.offboard&&e.status==='ACTIVE'&&e.roleTitle!=='CEO'){ var lv=btn('Leaving','door-exit'); lv.addEventListener('click',function(){ window.ChurpayHr.offboard(e, function(){ load(); }); }); w.appendChild(lv); } }
+          return w; }}
       ];
       if(window.BetaTables) BetaTables.renderInto(tbl, cols, list, 'Nobody yet. Add your first team member.', {ariaLabel:'Team', noPaging:true});
     }

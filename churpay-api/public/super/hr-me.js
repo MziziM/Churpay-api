@@ -55,7 +55,14 @@
     var lc=make('section','card sunset sales-crm-records fin-card'); lc.appendChild(make('h3','','My leave'));
     var lr=make('div','fin-rows'); (d.leave||[]).forEach(function(x){ var r=make('div','fin-row'); var l=make('div'); l.appendChild(make('span','',(d.kinds.leave[x.kind]||x.kind))); l.appendChild(make('small','',day(x.fromDate)+(x.toDate!==x.fromDate?' – '+day(x.toDate):'')+' · '+String(Number(x.days)).replace('.',',')+' day'+(Number(x.days)===1?'':'s'))); r.appendChild(l); var s=LEAVE[x.status]||['off',x.status]; r.appendChild(make('em','stw '+s[0],s[1])); lr.appendChild(r); });
     if(!(d.leave||[]).length) lr.appendChild(make('p','sub','No leave yet.')); lc.appendChild(lr); host.appendChild(lc);
+    // reviews shared with them (2026-10-08)
+    if((d.reviews||[]).length){ var rc=make('section','card sunset sales-crm-records fin-card'); rc.appendChild(make('h3','','My reviews')); rc.appendChild(make('p','sub','Your check-ins: what went well, what to improve, and your goals'));
+      d.reviews.forEach(function(x){ var b=make('div','hr-review'); b.appendChild(make('b','',x.period+' · '+day(x.heldOn)+(x.rating?' · '+x.rating+' of 5':'')));
+        [['What went well',x.wentWell],['What to improve',x.toImprove],['Goals',x.goals]].forEach(function(f){ if(!f[1]) return; b.appendChild(make('small','',f[0])); b.appendChild(make('p','',f[1])); });
+        if(x.nextReviewOn) b.appendChild(make('small','','Next review '+day(x.nextReviewOn))); rc.appendChild(b); });
+      host.appendChild(rc); }
   }
+  (function(){ var st=document.createElement('style'); st.textContent='.hr-review{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:4px}.hr-review:first-of-type{border-top:0}.hr-review b{color:var(--ink)}.hr-review small{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-top:6px}.hr-review p{margin:0;white-space:pre-wrap;line-height:1.5}'; document.head.appendChild(st); })();
   function load(){ if(!host) return; request('/hr/me').then(render).catch(fail); }
   function claimForm(kmRateCents){
     var file=null; var rate=Number(kmRateCents)||476;

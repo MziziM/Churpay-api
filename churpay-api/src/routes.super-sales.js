@@ -2745,7 +2745,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const settings = await teamSettings();
     const employees = await db.any(
       `select ${TEAM_EMPLOYEE_COLUMNS} from team_pay_employees
-       where status = 'ACTIVE' and (start_date is null or start_date <= ($1::date + interval '1 month' - interval '1 day'))
+       where (status = 'ACTIVE' or (status = 'LEFT' and end_date >= $1::date)) -- someone who left this month is paid for it
+         and (start_date is null or start_date <= ($1::date + interval '1 month' - interval '1 day'))
          and (end_date is null or end_date >= $1::date) order by full_name`, [`${run.month}-01`]);
     const kept = await db.any(`select employee_id as "employeeId", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents", note from team_pay_items where run_id = $1`, [run.id]);
     // approved expense claims not paid yet (HR › Claims) are refunded in this run

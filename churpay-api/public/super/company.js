@@ -70,7 +70,7 @@
 
   var data=null, hosts={}, mounted=false, year=null;
   function load(){ return request('/company'+(year?'?year='+year:'')).then(function(d){ data=d; year=d.year; renderAll(); }).catch(fail); }
-  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); }
+  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); }
 
   /* ---- Who we are ---- */
   function renderIdentity(host){
@@ -136,6 +136,18 @@
     host.appendChild(fy);
     var c=card('',done+' of '+items.length+' in place');
     itemTable(c, items, 'Nothing here yet.'); host.appendChild(c);
+    // suppliers and their contracts: the last day to give notice becomes a deadline
+    var sc=card('Suppliers and contracts','What Churpay pays for, when each contract ends or renews, and the last day to give notice');
+    table(sc,[
+      {label:'Supplier',render:function(i){ return cell(i.title,[i.detail,i.heldWith].filter(Boolean).join(' · ')); }},
+      {label:'Cost',render:function(i){ return i.costCents!=null?make('span','num',rands(i.costCents)+({MONTH:' a month',YEAR:' a year',ONCE:' once'}[i.costPeriod]||'')):make('span','muted','—'); }},
+      {label:'Ends or renews',render:function(i){ return i.renewsOn?cell(day(i.renewsOn),i.noticeBy?'Notice by '+day(i.noticeBy):''):make('span','muted','Month to month'); }},
+      {label:'Actions',render:function(i){ var w=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ supplierForm(i); }); w.appendChild(ed);
+        var fl=btn(i.files?'Contract ('+i.files+')':'Contract','paperclip'); fl.addEventListener('click',function(){ openFiles('ITEM',i.id,i.title); }); w.appendChild(fl); return w; }}
+    ], data.suppliers||[], 'No suppliers yet.', 'Suppliers');
+    var sr=make('div','fin-actions'); var sa=btn('Add a supplier','plus'); sa.addEventListener('click',function(){ supplierForm(null); }); sr.appendChild(sa);
+    (data.supplierSuggestions||[]).forEach(function(x){ var b=btn(x.description,'plus'); b.title='From Finance › Costs'; b.addEventListener('click',function(){ supplierForm({title:x.description,detail:x.supplier||'',costCents:x.amountCents,costPeriod:x.yearly?'YEAR':'MONTH'}); }); sr.appendChild(b); });
+    sc.appendChild(sr); host.appendChild(sc);
     // data incidents (POPIA): anyone on the team reports one from their own page; the owner records the rest
     var open=(data.incidents||[]).filter(function(x){ return x.status==='OPEN'; }).length;
     var ic=card('Data incidents (POPIA)',open?open+' open · tell the Information Regulator and the people affected as soon as reasonably possible':'Lost phones, a list sent to the wrong person, a hacked account: every time personal data may have reached the wrong hands');
@@ -148,6 +160,27 @@
     ], data.incidents||[], 'No incidents recorded.', 'Data incidents');
     var ib=btn('Log an incident','alert-triangle'); ib.addEventListener('click',function(){ incidentForm(null); }); var ir=make('div','fin-actions'); ir.appendChild(ib); ic.appendChild(ir);
     host.appendChild(ic);
+  }
+  function rands(c){ var n=Math.round(Number(c||0))/100; var whole=Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); var cc=Math.round((n%1)*100); return 'R '+whole+(cc?','+String(cc).padStart(2,'0'):''); }
+  function readMoney(value){ var raw=String(value==null?'':value).replace(/[R\s ']/gi,''); if(!raw) return NaN; if(!/^[\d.,]+$/.test(raw)) return NaN; var lc=raw.lastIndexOf(','), ld=raw.lastIndexOf('.'), dec=-1; if(lc>=0&&ld>=0) dec=Math.max(lc,ld); else if(lc>=0||ld>=0){ var at=Math.max(lc,ld), sep=raw.charAt(at); var count=raw.split(sep).length-1, after=raw.length-at-1; dec=(count===1&&after!==3)?at:-1; } var whole=dec>=0?raw.slice(0,dec):raw, cents=dec>=0?raw.slice(dec+1):''; var n=Number(whole.replace(/[.,]/g,'')+(cents?'.'+cents.replace(/[.,]/g,''):'')); return isFinite(n)?n:NaN; }
+  function supplierForm(i){
+    i=i||{}; var isNew=!i.id;
+    C().formPanel({title:isNew?'Add a supplier':i.title,detail:'When the contract ends or renews and how much notice it needs: the last day to give notice goes to HR › Deadlines.',mode:'Company',submitText:isNew?'Add':'Save',fields:[
+      {key:'title',label:'Supplier or service',required:true,value:i.title||'',placeholder:'Google Cloud'},
+      {key:'detail',label:'What for',value:i.detail||'',placeholder:'Servers and the database'},
+      {key:'cost',label:'Cost (R)',inputmode:'decimal',value:i.costCents!=null?(Math.round(i.costCents)/100).toFixed(2).replace('.',','):''},
+      {key:'costPeriod',label:'How often',type:'select',value:i.costPeriod||'MONTH',options:[{value:'MONTH',label:'A month'},{value:'YEAR',label:'A year'},{value:'ONCE',label:'Once'}]},
+      {key:'renewsOn',label:'Contract ends or renews on',type:'date',value:i.renewsOn||'',help:'Leave empty for month to month'},
+      {key:'noticeDays',label:'Notice needed (days)',type:'number',value:i.noticeDays==null?'30':String(i.noticeDays)},
+      {key:'reference',label:'Account or contract number',value:i.reference||''},
+      {key:'heldWith',label:'Contact',value:i.heldWith||'',placeholder:'Name, email or phone'},
+      {key:'note',label:'Note',type:'textarea',rows:2,wide:true,value:i.note||''}
+    ].concat(isNew?[]:[{key:'remove',label:'Delete this supplier',type:'select',value:'no',options:[{value:'no',label:'Keep'},{value:'yes',label:'Delete it and its contract file'}]}])}).then(function(v){ if(!v) return;
+      if(v.remove==='yes') return request('/company/items/'+i.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); });
+      var c=String(v.cost||'').trim()?readMoney(v.cost):null; if(c!==null&&(!isFinite(c)||c<0)){ fail(new Error('Write the cost, like 1 250,00')); return; }
+      var body={section:'SUPPLIER',status:'DONE',title:v.title,detail:v.detail,reference:v.reference,heldWith:v.heldWith,renewsOn:v.renewsOn,noticeDays:v.noticeDays,costCents:c===null?'':Math.round(c*100),costPeriod:v.costPeriod,note:v.note};
+      return request(isNew?'/company/items':'/company/items/'+i.id,{method:isNew?'POST':'PATCH',body:body}).then(function(){ C().toast(isNew?'Added':'Saved'); return load(); });
+    }).catch(fail);
   }
   var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
   function yearEndLabel(ye){ var p=String(ye).split('-'); return Number(p[1])+' '+MONTHS[Number(p[0])-1]; }
@@ -261,6 +294,40 @@
       {key:'dueOn',label:'By',type:'date',value:g.dueOn||''},
       {key:'note',label:'Note',type:'textarea',rows:2,wide:true,value:g.note||''}
     ]}).then(function(v){ if(!v) return; v.year=g.year||data.year; return request(isNew?'/company/goals':'/company/goals/'+g.id,{method:isNew?'POST':'PATCH',body:v}).then(function(){ C().toast(isNew?'Added':'Saved'); return load(); }); }).catch(fail);
+  }
+
+  /* ---- Documents: the library the team works from ---- */
+  var DOC_CATS=[['SALES','Sales'],['BRAND','Brand and logos'],['TRAINING','Training'],['TEMPLATE','Templates'],['LEGAL','Legal'],['OTHER','Other']];
+  function catName(k){ var c=DOC_CATS.filter(function(x){ return x[0]===k; })[0]; return c?c[1]:k; }
+  function renderDocuments(host){
+    if(!host) return; clear(host);
+    var add=btn('Add a document','plus','primary'); add.addEventListener('click',function(){ documentForm(null); });
+    host.appendChild(head('Documents','The sales manual, brand files, flyers and templates in one place. Shared ones are on each person’s page, so everyone uses the latest version.',[add]));
+    var c=card('','');
+    table(c,[
+      {label:'Document',render:function(d){ return cell(d.title,d.description||''); }},
+      {label:'Kind',render:function(d){ return make('span','',catName(d.category)); }},
+      {label:'Who sees it',status:false,render:function(d){ return chip(d.shared?'ok':'off',d.shared?'The team':'Only you'); }},
+      {label:'Actions',render:function(d){ var w=make('div','sales-crm-row-btns');
+        if(d.link){ var a=make('a','btn ghost'); a.href=d.link; a.target='_blank'; a.rel='noopener'; a.appendChild(icon('external-link')); a.appendChild(document.createTextNode(' Open link')); w.appendChild(a); }
+        var fl=btn(d.files?'Files ('+d.files+')':'Files','paperclip'); fl.addEventListener('click',function(){ openFiles('DOC',d.id,d.title); }); w.appendChild(fl);
+        var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ documentForm(d); }); w.appendChild(ed); return w; }}
+    ], data.documents||[], 'No documents yet. Start with the sales manual and the logo files.', 'Documents');
+    host.appendChild(c);
+  }
+  function documentForm(d){
+    d=d||{}; var isNew=!d.id;
+    C().formPanel({title:isNew?'Add a document':d.title,detail:isNew?'Add it, then attach the file with Files, or give a link (Canva, Google Drive).':'',mode:'Company',submitText:isNew?'Add':'Save',fields:[
+      {key:'title',label:'Name',required:true,value:d.title||'',placeholder:'Sales training manual'},
+      {key:'category',label:'Kind',type:'select',value:d.category||'SALES',options:DOC_CATS.map(function(x){ return {value:x[0],label:x[1]}; })},
+      {key:'description',label:'What it is for',value:d.description||'',wide:true},
+      {key:'link',label:'Link (optional)',value:d.link||'',placeholder:'https://www.canva.com/…',wide:true},
+      {key:'shared',label:'Who sees it',type:'select',value:d.shared===false?'false':'true',options:[{value:'true',label:'The team, on their own page'},{value:'false',label:'Only you'}]}
+    ].concat(isNew?[]:[{key:'remove',label:'Delete this document',type:'select',value:'no',options:[{value:'no',label:'Keep'},{value:'yes',label:'Delete it and its files'}]}])}).then(function(v){ if(!v) return;
+      if(v.remove==='yes') return request('/company/documents/'+d.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); });
+      delete v.remove; v.shared=v.shared==='true';
+      return request(isNew?'/company/documents':'/company/documents/'+d.id,{method:isNew?'POST':'PATCH',body:v}).then(function(r){ C().toast(isNew?'Added: now attach the file':'Saved'); return load().then(function(){ if(isNew&&r&&r.id&&!v.link) openFiles('DOC',r.id,v.title); }); });
+    }).catch(fail);
   }
 
   /* ---- Owners and board ---- */

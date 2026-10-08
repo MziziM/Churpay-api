@@ -121,6 +121,9 @@ export function createHrRouter({ db, requireSuperRole }) {
                 from company_deadlines order by done_at nulls first, due_on`),
         db.any(`select employee_id as id, count(*)::int as n, min(expires_on) filter (where expires_on >= current_date) as "nextExpiry" from team_documents group by 1`),
       ]);
+      const reviewRows = await db.any(`select distinct on (employee_id) employee_id as id, to_char(held_on, 'YYYY-MM-DD') as "lastOn", to_char(next_review_on, 'YYYY-MM-DD') as "nextOn"
+        from team_reviews order by employee_id, held_on desc`).catch(() => []);
+      const reviews = Object.fromEntries(reviewRows.map((r) => [r.id, { lastOn: r.lastOn, nextOn: r.nextOn }]));
       const bal = await balances(employees.map((e) => e.id));
       const docs = Object.fromEntries(docCounts.map((d) => [d.id, { count: d.n, nextExpiry: d.nextExpiry }]));
       // the VAT line: Churpay's income over the last 12 months against R1 million
@@ -128,7 +131,8 @@ export function createHrRouter({ db, requireSuperRole }) {
       const turnover = rows.reduce((a, r) => a + r.income.total, 0);
       res.json({
         today, offices, claims, leave, assets,
-        employees: employees.map((e) => ({ ...e, used: bal[e.id] || { annual: 0, sick: 0, family: 0 }, documents: docs[e.id] || { count: 0, nextExpiry: null } })),
+        employees: employees.map((e) => ({ ...e, used: bal[e.id] || { annual: 0, sick: 0, family: 0 }, documents: docs[e.id] || { count: 0, nextExpiry: null }, review: reviews[e.id] || null })),
+        leavingReasons: LEAVING_REASONS,
         deadlines: deadlines.map((d) => ({ ...d, state: deadlineState(d, today) })),
         vat: { turnoverCents: turnover, thresholdCents: VAT_THRESHOLD_CENTS, pct: Math.round((turnover / VAT_THRESHOLD_CENTS) * 1000) / 10 },
         kinds: { leave: LEAVE_KINDS, assets: ASSET_KINDS, documents: DOC_KINDS },
@@ -325,16 +329,90 @@ export function createHrRouter({ db, requireSuperRole }) {
     res.json({ ok: true });
   }));
 
+  // ---- someone leaves Churpay (founder 2026-10-08, round 2): one step instead of four places. Their last day and why;
+  // their sign-in is switched off; their open churches go to someone else (or back to the owner's unassigned list);
+  // equipment they hold becomes a deadline on their last day; their final pay stays in the run for that month (the run
+  // takes a person who left during the month). Unused annual leave is shown so it is paid out, as the BCEA asks.
+  const LEAVING_REASONS = Object.freeze({ RESIGNED: "Resigned", CONTRACT_ENDED: "Contract ended", DISMISSED: "Dismissed after a hearing", RETRENCHED: "Retrenched", OTHER: "Other" });
+  router.post("/hr/employees/:id/offboard", requireOwner, wrap(async (req, res) => {
+    const b = req.body || {};
+    const e = await db.oneOrNone(`select id, full_name as "fullName", lower(coalesce(email, '')) as email, lower(coalesce(rep_email, '')) as "repEmail", status,
+      annual_leave_days::float as "annualLeaveDays" from team_pay_employees where id = $1`, [uuid(req.params.id)]);
+    if (!e) throw failure(404, "That person was not found.");
+    if (e.status === "LEFT") throw failure(409, `${e.fullName} has already left.`);
+    if (!isDate(b.lastDay)) throw failure(400, "Choose their last working day.");
+    const reason = LEAVING_REASONS[b.reason] ? b.reason : "OTHER";
+    const leadsTo = text(b.leadsTo, 200).toLowerCase();
+    if (leadsTo && leadsTo === e.repEmail) throw failure(400, "Choose someone else to take their churches.");
+    if (leadsTo && !(await db.oneOrNone(`select 1 from sales_reps where lower(email) = $1 and active = true`, [leadsTo]))) throw failure(400, "That person is not an active rep.");
+    const used = (await balances([e.id]))[e.id] || { annual: 0 };
+    const unusedLeave = Math.max(0, Math.round((Number(e.annualLeaveDays || 15) - Number(used.annual || 0)) * 10) / 10);
+    const result = await db.tx(async (t) => {
+      const note = `${LEAVING_REASONS[reason]}${text(b.note, 300) ? `: ${text(b.note, 300)}` : ""}`;
+      await t.none(`update team_pay_employees set end_date = $2, status = 'LEFT', updated_at = now() where id = $1`, [e.id, b.lastDay]);
+      const emails = [e.repEmail, e.email].filter(Boolean);
+      let leads = 0, signIns = 0;
+      if (e.repEmail) {
+        signIns += (await t.result(`update sales_reps set active = false where lower(email) = $1 and active = true`, [e.repEmail])).rowCount;
+        const moved = await t.any(`update sales_leads set owner_email = nullif($2, ''), updated_at = now()
+          where lower(owner_email) = $1 and stage not in ('WON', 'LOST') returning id, church_name as "churchName"`, [e.repEmail, leadsTo]);
+        leads = moved.length;
+        for (const l of moved) {
+          await t.none(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1, 'STAGE', $2, $3)`,
+            [l.id, `${e.fullName} left Churpay; ${leadsTo ? `assigned to ${leadsTo}` : "back on the unassigned list"}`, actor(req)]);
+          if (leadsTo) await t.none(`insert into sales_notifications (recipient_email, kind, lead_id, actor_email, title, body) values ($1, 'ASSIGNED', $2, $3, $4, $5)`,
+            [leadsTo, l.id, actor(req), `${l.churchName} is yours`, `${e.fullName} left Churpay; the church is now yours.`]);
+        }
+      }
+      if (emails.length) signIns += (await t.result(`update company_staff set active = false, updated_at = now() where lower(email) = any($1::text[]) and active = true`, [emails])).rowCount;
+      const assets = await t.any(`select id, name from company_assets where employee_id = $1 and status = 'IN_USE'`, [e.id]);
+      for (const a of assets) await t.none(`insert into company_deadlines (title, kind, due_on, repeat, remind_days, note) values ($1, 'OTHER', $2, 'NONE', 7, $3)`,
+        [`Collect ${a.name} from ${e.fullName}`, b.lastDay, "From HR › leaving"]);
+      await t.none(`insert into team_documents (employee_id, kind, title, filename, mime, size_bytes, data, signed_on, uploaded_by) values ($1, 'OTHER', $2, 'leaving.txt', 'text/plain', $3, $4, $5, $6)`,
+        [e.id, `Left on ${b.lastDay}: ${LEAVING_REASONS[reason]}`, Buffer.byteLength(note), Buffer.from(note), b.lastDay, actor(req)]);
+      return { leads, signIns, assets: assets.map((a) => a.name) };
+    });
+    res.json({ ok: true, ...result, unusedLeave, finalPay: `The ${b.lastDay.slice(0, 7)} pay run includes ${e.fullName}. Check pro-rata salary and pay out ${unusedLeave} unused leave days with Adjust.` });
+  }));
+
+  // ---- reviews: a regular check-in with each person (owner or the HR person); the person reads what is shared ------
+  const REVIEW_COLUMNS = `r.id, r.employee_id as "employeeId", r.period, to_char(r.held_on, 'YYYY-MM-DD') as "heldOn", r.went_well as "wentWell", r.to_improve as "toImprove",
+    r.goals, r.rating, to_char(r.next_review_on, 'YYYY-MM-DD') as "nextReviewOn", r.shared, r.reviewer, r.created_at as "createdAt"`;
+  function reviewInput(b) {
+    const period = text(b.period, 60); if (!period) throw failure(400, "Name the review, like 2026 Q4.");
+    if (!isDate(b.heldOn)) throw failure(400, "Choose the day you met.");
+    const rating = b.rating === "" || b.rating == null ? null : Math.trunc(Number(b.rating));
+    if (rating != null && !(rating >= 1 && rating <= 5)) throw failure(400, "A rating is from 1 to 5.");
+    return [period, b.heldOn, text(b.wentWell, 4000), text(b.toImprove, 4000), text(b.goals, 4000), rating, isDate(b.nextReviewOn) ? b.nextReviewOn : null, b.shared !== false && b.shared !== "false"];
+  }
+  router.get("/hr/employees/:id/reviews", requireOwner, wrap(async (req, res) => {
+    res.json({ reviews: await db.any(`select ${REVIEW_COLUMNS} from team_reviews r where r.employee_id = $1 order by r.held_on desc`, [uuid(req.params.id)]) });
+  }));
+  router.post("/hr/employees/:id/reviews", requireOwner, wrap(async (req, res) => {
+    const id = uuid(req.params.id);
+    if (!(await db.oneOrNone(`select 1 from team_pay_employees where id = $1`, [id]))) throw failure(404, "That person was not found.");
+    const row = await db.one(`insert into team_reviews (employee_id, period, held_on, went_well, to_improve, goals, rating, next_review_on, shared, reviewer)
+      values ($1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,$10) returning id`, [id, ...reviewInput(req.body || {}), actor(req)]);
+    res.status(201).json({ id: row.id });
+  }));
+  router.patch("/hr/reviews/:id", requireOwner, wrap(async (req, res) => {
+    const row = await db.oneOrNone(`update team_reviews set period = $2, held_on = $3, went_well = nullif($4,''), to_improve = nullif($5,''), goals = nullif($6,''), rating = $7,
+      next_review_on = $8, shared = $9, updated_at = now() where id = $1 returning id`, [uuid(req.params.id), ...reviewInput(req.body || {})]);
+    if (!row) throw failure(404, "That review was not found.");
+    res.json({ ok: true });
+  }));
+
   // ---- a rep's own: their claims, their leave and what they have left (sales app) ---------------------------------
   router.get("/hr/me", requireTeam, requireActiveRep, wrap(async (req, res) => {
     const me = await myEmployee(req);
     if (!me) return res.json({ employee: null, claims: [], leave: [] });
+    const reviews = await db.any(`select ${REVIEW_COLUMNS} from team_reviews r where r.employee_id = $1 and r.shared = true order by r.held_on desc limit 12`, [me.id]).catch(() => []);
     const [claims, leave, bal] = await Promise.all([
       db.any(`select ${CLAIM_COLUMNS} from team_expense_claims x left join team_pay_employees e on e.id = x.employee_id where x.employee_id = $1 order by x.created_at desc limit 50`, [me.id]),
       db.any(`select ${LEAVE_COLUMNS} from team_leave l join team_pay_employees e on e.id = l.employee_id where l.employee_id = $1 order by l.from_date desc limit 50`, [me.id]),
       balances([me.id]),
     ]);
-    res.json({ employee: me, claims, leave, used: bal[me.id] || { annual: 0, sick: 0, family: 0 }, kinds: { leave: LEAVE_KINDS }, kmRateCents: await kmRate() });
+    res.json({ employee: me, claims, leave, used: bal[me.id] || { annual: 0, sick: 0, family: 0 }, kinds: { leave: LEAVE_KINDS }, kmRateCents: await kmRate(), reviews });
   }));
 
   return router;

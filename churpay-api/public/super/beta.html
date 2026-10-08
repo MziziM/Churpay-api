@@ -343,12 +343,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-file-text" aria-hidden="true"></i></span><span class="qa-label">Policies</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Goals</span></button>
       <button type="button"><span class="ci"><i class="ti ti-users-group" aria-hidden="true"></i></span><span class="qa-label">Owners</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-folders" aria-hidden="true"></i></span><span class="qa-label">Documents</span></button>
     </div>
     <div class="section-page active" data-page="coidentity"><div id="suCoIdentity"></div></div>
     <div class="section-page" data-page="corecord"><div id="suCoRecord"></div></div>
     <div class="section-page" data-page="copolicies"><div id="suCoPolicies"></div></div>
     <div class="section-page" data-page="cogoals"><div id="suCoGoals"></div></div>
     <div class="section-page" data-page="coboard"><div id="suCoBoard"></div></div>
+    <div class="section-page" data-page="codocuments"><div id="suCoDocuments"></div></div>
   </section>
 
   <section class="panel" data-panel="growth">
@@ -3244,7 +3246,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     // Company mounts the first time its tab is open
     document.addEventListener('click',function(){ window.setTimeout(function(){
       var panel=document.querySelector('.panel[data-panel="company"]');
-      if(panel&&panel.classList.contains('active')&&window.ChurpayCompany&&window.SalesCrm) ChurpayCompany.mount({identity:$('suCoIdentity'),record:$('suCoRecord'),policies:$('suCoPolicies'),goals:$('suCoGoals'),board:$('suCoBoard')});
+      if(panel&&panel.classList.contains('active')&&window.ChurpayCompany&&window.SalesCrm) ChurpayCompany.mount({identity:$('suCoIdentity'),record:$('suCoRecord'),policies:$('suCoPolicies'),goals:$('suCoGoals'),board:$('suCoBoard'),documents:$('suCoDocuments')});
     },60); });
     // Admin › Staff access loads each time its pill is opened
     document.addEventListener('click',function(ev){

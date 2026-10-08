@@ -3,6 +3,7 @@
 // late, and which tab and pill to open. Owner only; read-only; demo churches are left out.
 import express from "express";
 import { loadDriftingChurches } from "./routes.super-drift.js";
+import { companyToday } from "./routes.super-company.js";
 
 const TZ = "Africa/Johannesburg";
 const NOT_DEMO = (col) => `${col} not in (select id from churches where coalesce(is_demo, false) = true)`;
@@ -51,6 +52,7 @@ export function createTodayRouter({ db, requireSuperRole }) {
 
       const drifting = await safe(loadDriftingChurches(db), []);
       const incidents = await safe(db.one(`select count(*)::int as n from company_incidents where status = 'OPEN'`), { n: 0 });
+      const company = await safe(companyToday(db), { recordTodo: 0, policyWaiting: 0, reviewsDue: 0, goalsBehind: [] });
       const kitWaiting = await safe(db.one(`select count(*)::int as n from sales_hardware_sales where status = 'PAID' and delivery_status = 'WAITING'`), { n: 0 });
       const [claims, leaveAsked, deadlines, docs] = await Promise.all([
         safe(db.one(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::bigint as cents from team_expense_claims where status = 'SUBMITTED'`), { n: 0 }),
@@ -86,6 +88,10 @@ export function createTodayRouter({ db, requireSuperRole }) {
         add(late ? "late" : "wait", "deadline", `${d.title}`, late ? `Was due ${d.dueOn}` : `Due ${d.dueOn}`, ["hr", "Deadlines"]);
       }
       if (incidents.n) add("late", "incidents", plural(incidents.n, "data incident is open", "data incidents are open"), "Tell the Information Regulator and the people affected, then close it", ["company", "Record"]);
+      if (company.goalsBehind.length) add("wait", "goals", company.goalsBehind.length === 1 ? `Behind on a goal: ${company.goalsBehind[0]}` : plural(company.goalsBehind.length, "goal is behind pace", "goals are behind pace"), "Under 80% of where an even pace would put it", ["company", "Goals"]);
+      if (company.reviewsDue) add("wait", "reviews", plural(company.reviewsDue, "staff review is due", "staff reviews are due"), "A check-in: what went well, what to improve, goals until the next one", ["hr", "Team"]);
+      if (company.policyWaiting) add("wait", "policies", plural(company.policyWaiting, "policy acceptance is waiting", "policy acceptances are waiting"), "Published over three days ago; press Remind", ["company", "Policies"]);
+      if (company.recordTodo) add("wait", "record", plural(company.recordTodo, "company record line to fill in", "company record lines to fill in"), "Numbers and documents: CIPC, SARS, POPIA, B-BBEE…", ["company", "Record"]);
       if (drifting.length) add("wait", "at-risk", plural(drifting.length, "church is going quiet", "churches are going quiet"), "Giving or check-ins stopped, or an invoice is late: call them before they leave", ["churches", "At risk"]);
       if (kitWaiting.n) add("wait", "kit", plural(kitWaiting.n, "paid church kit order to place", "paid church kit orders to place"), "Order from the supplier, then mark delivered", ["crm", "Kit stock"]);
       if (docs.n) add("wait", "documents", plural(docs.n, "contract or document expires within 30 days", "contracts or documents expire within 30 days"), "Renew them in HR › Team", ["hr", "Team"]);

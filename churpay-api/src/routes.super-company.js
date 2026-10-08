@@ -90,15 +90,67 @@ const OWNER_EMAILS = () => String(process.env.ONBOARDING_NOTIFICATION_EMAILS || 
   .split(/[,;\s]+/).map((v) => v.trim().toLowerCase()).filter(Boolean);
 const APP_BASE = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
 
+export async function loadGoals(db, year) {
+  const { money } = createMoney(db);
+  const goals = await db.any(`select id, year, title, measure, target::float as target, current_value::float as "currentValue", unit, owner_name as "ownerName",
+    to_char(due_on, 'YYYY-MM-DD') as "dueOn", note, sort from company_goals where year = $1 order by sort, created_at`, [year]);
+  const need = new Set(goals.map((g) => g.measure));
+  const live = {};
+  if (need.has("PAYING_CHURCHES")) live.PAYING_CHURCHES = (await db.one(
+    `select count(distinct s.church_id)::int as n from church_subscriptions s join churches c on c.id = s.church_id
+     where coalesce(c.is_demo, false) = false and upper(s.status) = 'ACTIVE' and s.plan_code ~ '^(GROWTH|CHURCH_PLUS)'`).catch(() => ({ n: 0 }))).n;
+  if (need.has("LIVE_CHURCHES")) live.LIVE_CHURCHES = (await db.one(
+    `select count(distinct t.church_id)::int as n from transactions t join churches c on c.id = t.church_id left join payment_intents pi on pi.id = t.payment_intent_id
+     where coalesce(c.is_demo, false) = false and t.provider in ('paystack', 'payfast') and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED')
+       and upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), 'DIRECT_APP')) not in ('CHURPAY_GROWTH_SUBSCRIPTION', 'EVENT_TICKET')
+       and t.created_at >= now() - interval '30 days'`).catch(() => ({ n: 0 }))).n;
+  if (need.has("INCOME") && year === thisYear()) {
+    const month = new Date(new Date().toLocaleString("en-US", { timeZone: TZ })).getMonth() + 1;
+    const months = Array.from({ length: month }, (_, k) => `${year}-${String(k + 1).padStart(2, "0")}`);
+    const rows = await money(months).catch(() => []);
+    live.INCOME = Math.round(rows.reduce((a, r) => a + Number(r.income?.total || 0), 0) / 100);
+  }
+  return goals.map((g) => {
+    const current = g.measure === "CUSTOM" ? g.currentValue : (live[g.measure] ?? g.currentValue ?? 0);
+    return { ...g, current, progress: goalProgress(current, g.target), liveMeasure: g.measure !== "CUSTOM" };
+  });
+}
+// what the Company tab adds to Today: record lines still to fill in, policies people have not accepted after three days,
+// goals behind pace, staff reviews that are due and supplier notice dates are already HR deadlines
+export async function companyToday(db, now = new Date()) {
+  const [todo, waiting, reviews] = await Promise.all([
+    db.one(`select count(*)::int as n from company_record_items where status = 'TODO' and section in ('RECORD', 'OWNERS')`).catch(() => ({ n: 0 })),
+    db.one(`select count(*)::int as n from company_policies p
+      cross join (select lower(r.email) as email from sales_reps r where r.active = true and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')
+                  union select lower(email) from company_staff where active = true) m
+      where p.status = 'PUBLISHED' and p.published_at < now() - interval '3 days'
+        and not exists (select 1 from company_policy_acceptances a where a.policy_id = p.id and a.version = p.version and a.email = m.email)`).catch(() => ({ n: 0 })),
+    db.one(`select count(*)::int as n from team_pay_employees e where e.status = 'ACTIVE' and coalesce(e.role_title, '') <> 'CEO' -- the owner does not review himself
+      and coalesce((select r.next_review_on from team_reviews r where r.employee_id = e.id order by r.held_on desc limit 1),
+                   coalesce(e.start_date, e.created_at::date) + interval '3 months')::date <= current_date`).catch(() => ({ n: 0 })),
+  ]);
+  const year = Number(new Date(now.toLocaleString("en-US", { timeZone: TZ })).getFullYear());
+  const behind = (await loadGoals(db, year).catch(() => [])).filter((g) => goalBehind(g, now)).map((g) => g.title);
+  return { recordTodo: todo.n, policyWaiting: waiting.n, reviewsDue: reviews.n, goalsBehind: behind };
+}
+
+// a live-counted goal is behind when it is under 80% of where an even pace through the year (or to its date) would be
+export function goalBehind(g, today = new Date()) {
+  if (!g.liveMeasure || !(Number(g.target) > 0)) return false;
+  const start = new Date(Date.UTC(g.year, 0, 1)), end = g.dueOn ? new Date(`${g.dueOn}T23:59:59Z`) : new Date(Date.UTC(g.year, 11, 31, 23, 59, 59));
+  const share = Math.max(0, Math.min(1, (today - start) / (end - start)));
+  return share > 0.1 && Number(g.current || 0) < 0.8 * share * Number(g.target);
+}
+
 export function createCompanyRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireOwner = requireSuperRole("OWNER");
   const requireTeam = requireSuperRole(...TEAM_ROLES);
   const actor = (req) => text(req.superAdmin?.email, 200).toLowerCase();
-  const { money } = createMoney(db);
 
   const ITEM_COLUMNS = `i.id, i.key, i.section, i.title, i.detail, i.why, i.status, i.reference, i.held_with as "heldWith",
-    to_char(coalesce(d.due_on, i.renews_on), 'YYYY-MM-DD') as "renewsOn", i.deadline_kind as "deadlineKind", i.deadline_id as "deadlineId", i.note, i.sort,
+    to_char(case when i.section = 'SUPPLIER' then i.renews_on else coalesce(d.due_on, i.renews_on) end, 'YYYY-MM-DD') as "renewsOn",
+    to_char(d.due_on, 'YYYY-MM-DD') as "noticeBy", i.deadline_kind as "deadlineKind", i.deadline_id as "deadlineId", i.note, i.sort, i.notice_days as "noticeDays", i.cost_cents as "costCents", i.cost_period as "costPeriod",
     i.updated_at as "updatedAt", (select count(*)::int from company_files f where f.owner_kind = 'ITEM' and f.owner_id = i.id) as files`;
   const POLICY_COLUMNS = `p.id, p.title, p.summary, p.body, p.status, p.version, p.published_at as "publishedAt", p.sort, p.updated_at as "updatedAt"`;
 
@@ -128,30 +180,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
     return sent;
   }
 
-  async function goalsWithProgress(year) {
-    const goals = await db.any(`select id, year, title, measure, target::float as target, current_value::float as "currentValue", unit, owner_name as "ownerName",
-      to_char(due_on, 'YYYY-MM-DD') as "dueOn", note, sort from company_goals where year = $1 order by sort, created_at`, [year]);
-    const need = new Set(goals.map((g) => g.measure));
-    const live = {};
-    if (need.has("PAYING_CHURCHES")) live.PAYING_CHURCHES = (await db.one(
-      `select count(distinct s.church_id)::int as n from church_subscriptions s join churches c on c.id = s.church_id
-       where coalesce(c.is_demo, false) = false and upper(s.status) = 'ACTIVE' and s.plan_code ~ '^(GROWTH|CHURCH_PLUS)'`).catch(() => ({ n: 0 }))).n;
-    if (need.has("LIVE_CHURCHES")) live.LIVE_CHURCHES = (await db.one(
-      `select count(distinct t.church_id)::int as n from transactions t join churches c on c.id = t.church_id left join payment_intents pi on pi.id = t.payment_intent_id
-       where coalesce(c.is_demo, false) = false and t.provider in ('paystack', 'payfast') and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED')
-         and upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), 'DIRECT_APP')) not in ('CHURPAY_GROWTH_SUBSCRIPTION', 'EVENT_TICKET')
-         and t.created_at >= now() - interval '30 days'`).catch(() => ({ n: 0 }))).n;
-    if (need.has("INCOME") && year === thisYear()) {
-      const month = new Date(new Date().toLocaleString("en-US", { timeZone: TZ })).getMonth() + 1;
-      const months = Array.from({ length: month }, (_, k) => `${year}-${String(k + 1).padStart(2, "0")}`);
-      const rows = await money(months).catch(() => []);
-      live.INCOME = Math.round(rows.reduce((a, r) => a + Number(r.income?.total || 0), 0) / 100);
-    }
-    return goals.map((g) => {
-      const current = g.measure === "CUSTOM" ? g.currentValue : (live[g.measure] ?? g.currentValue ?? 0);
-      return { ...g, current, progress: goalProgress(current, g.target), liveMeasure: g.measure !== "CUSTOM" };
-    });
-  }
+
 
   // suggestions from the plan chosen in Finance › Plan vs actual: where it says Churpay is at December
   async function planSuggestions(year) {
@@ -165,6 +194,14 @@ export function createCompanyRouter({ db, requireSuperRole }) {
       { title: `${dec.churches} live churches by December ${year}`, measure: "LIVE_CHURCHES", target: dec.churches },
       { title: `R ${Math.round(inYear.reduce((a, r) => a + Number(r.revenue || 0), 0)).toLocaleString("en-ZA")} income in ${year}`, measure: "INCOME", target: Math.round(inYear.reduce((a, r) => a + Number(r.revenue || 0), 0)) },
     ];
+  }
+
+  // the services Churpay pays for again and again (Finance › Costs, repeating), not yet on the supplier list
+  async function supplierSuggestions(items) {
+    const have = new Set(items.filter((i) => i.section === "SUPPLIER").map((i) => String(i.title).toLowerCase()));
+    const rows = await db.any(`select distinct on (lower(description)) description, supplier, amount_cents as "amountCents", yearly from finance_entries
+      where kind = 'COST' and recurring = true and (end_month is null or end_month >= to_char(now(), 'YYYY-MM')) order by lower(description), spent_on desc`).catch(() => []);
+    return rows.filter((r) => !have.has(String(r.description).toLowerCase())).slice(0, 20);
   }
 
   // ---- everything for the owner's tab ----
@@ -181,7 +218,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
               (select count(*)::int from company_files f where f.owner_kind = 'MINUTE' and f.owner_id = m.id) as files
               from company_minutes m order by m.held_on desc, m.created_at desc`),
       team(),
-      goalsWithProgress(year),
+      loadGoals(db, year),
       planSuggestions(year),
     ]);
     const incidents = await db.any(`select id, title, to_char(happened_on, 'YYYY-MM-DD') as "happenedOn", to_char(found_on, 'YYYY-MM-DD') as "foundOn", what_happened as "whatHappened",
@@ -194,7 +231,9 @@ export function createCompanyRouter({ db, requireSuperRole }) {
     });
     res.json({
       identity, year, goals, suggestions, team: members.length, incidents, taxDates: taxDates(identity?.yearEnd),
-      record: items.filter((i) => i.section === "RECORD"), owners: items.filter((i) => i.section === "OWNERS"),
+      record: items.filter((i) => i.section === "RECORD"), owners: items.filter((i) => i.section === "OWNERS"), suppliers: items.filter((i) => i.section === "SUPPLIER"),
+      supplierSuggestions: await supplierSuggestions(items), documents: await db.any(`select d.id, d.title, d.category, d.description, d.link, d.shared, d.sort, d.updated_at as "updatedAt",
+        (select count(*)::int from company_files f where f.owner_kind = 'DOC' and f.owner_id = d.id) as files from company_documents d order by d.category, d.sort, d.title`).catch(() => []),
       policies: policyRows, people: sharePercents(people), minutes,
       statuses: ITEM_STATUSES, measures: GOAL_MEASURES, roles: PEOPLE_ROLES, minuteKinds: MINUTE_KINDS, icons: ICONS,
     });
@@ -268,7 +307,10 @@ export function createCompanyRouter({ db, requireSuperRole }) {
 
   // ---- the company record (and the owners' documents) ----
   async function syncDeadline(t, itemId) {
-    const i = await t.one(`select id, title, to_char(renews_on, 'YYYY-MM-DD') as "renewsOn", deadline_kind as kind, deadline_id as "deadlineId" from company_record_items where id = $1`, [itemId]);
+    const i = await t.one(`select id, section, title, to_char(case when section = 'SUPPLIER' and notice_days is not null then renews_on - notice_days else renews_on end, 'YYYY-MM-DD') as "renewsOn",
+      deadline_kind as kind, deadline_id as "deadlineId" from company_record_items where id = $1`, [itemId]);
+    // a supplier's contract: the deadline is the last day to give notice (or decide to renew)
+    if (i.section === "SUPPLIER") { i.title = `Give notice or renew: ${i.title}`; i.kind = "RENEWAL"; }
     if (!i.renewsOn) {
       if (i.deadlineId) { await t.none(`delete from company_deadlines where id = $1`, [i.deadlineId]); await t.none(`update company_record_items set deadline_id = null where id = $1`, [i.id]); }
       return;
@@ -286,29 +328,41 @@ export function createCompanyRouter({ db, requireSuperRole }) {
     const status = ITEM_STATUSES[b.status] ? b.status : current.status || "TODO";
     const renewsOn = Object.prototype.hasOwnProperty.call(b, "renewsOn") ? (isDate(b.renewsOn) ? b.renewsOn : null) : current.renewsOn || null;
     const deadlineKind = DEADLINE_KINDS.includes(b.deadlineKind) ? b.deadlineKind : current.deadlineKind || "RENEWAL";
-    const section = ["RECORD", "OWNERS"].includes(b.section) ? b.section : current.section || "RECORD";
+    const section = ["RECORD", "OWNERS", "SUPPLIER"].includes(b.section) ? b.section : current.section || "RECORD";
     const title = pick("title", 160);
     if (!title) throw failure(400, "Give it a name.");
     return [section, title, pick("detail", 400), pick("why", 300), status, pick("reference", 160), pick("heldWith", 160), renewsOn, deadlineKind, pick("note", 1000)];
   }
+  // a supplier's cost and notice period (only suppliers have them)
+  function supplierExtras(b, current = {}) {
+    const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
+    const notice = has("noticeDays") ? (b.noticeDays === "" || b.noticeDays == null ? null : Math.max(0, Math.min(365, Math.trunc(Number(b.noticeDays) || 0)))) : current.noticeDays ?? null;
+    const cost = has("costCents") ? (b.costCents === "" || b.costCents == null ? null : Math.max(0, Math.round(Number(b.costCents) || 0))) : current.costCents ?? null;
+    const period = has("costPeriod") ? (["MONTH", "YEAR", "ONCE"].includes(b.costPeriod) ? b.costPeriod : null) : current.costPeriod ?? null;
+    return [notice, cost, period];
+  }
   router.post("/company/items", requireOwner, wrap(async (req, res) => {
     const v = itemInput(req.body || {});
+    const x = supplierExtras(req.body || {});
     const id = await db.tx(async (t) => {
-      const row = await t.one(`insert into company_record_items (section, title, detail, why, status, reference, held_with, renews_on, deadline_kind, note, updated_by, sort)
-        values ($1,$2,nullif($3,''),nullif($4,''),$5,nullif($6,''),nullif($7,''),$8,$9,nullif($10,''),$11, 500) returning id`, [...v, actor(req)]);
+      const row = await t.one(`insert into company_record_items (section, title, detail, why, status, reference, held_with, renews_on, deadline_kind, note, updated_by, sort, notice_days, cost_cents, cost_period)
+        values ($1,$2,nullif($3,''),nullif($4,''),$5,nullif($6,''),nullif($7,''),$8,$9,nullif($10,''),$11, 500, $12, $13, $14) returning id`, [...v, actor(req), ...x]);
       await syncDeadline(t, row.id); return row.id;
     });
     res.status(201).json({ id });
   }));
   router.patch("/company/items/:id", requireOwner, wrap(async (req, res) => {
     const current = await db.oneOrNone(`select i.section, i.title, i.detail, i.why, i.status, i.reference, i.held_with as "heldWith",
-      to_char(coalesce(d.due_on, i.renews_on), 'YYYY-MM-DD') as "renewsOn", i.deadline_kind as "deadlineKind", i.note
+      to_char(case when i.section = 'SUPPLIER' then i.renews_on else coalesce(d.due_on, i.renews_on) end, 'YYYY-MM-DD') as "renewsOn", i.deadline_kind as "deadlineKind", i.note,
+      i.notice_days as "noticeDays", i.cost_cents as "costCents", i.cost_period as "costPeriod"
       from company_record_items i left join company_deadlines d on d.id = i.deadline_id where i.id = $1`, [uuid(req.params.id)]);
     if (!current) throw failure(404, "That line was not found.");
     const v = itemInput(req.body || {}, current);
+    const x = supplierExtras(req.body || {}, current);
     await db.tx(async (t) => {
       await t.none(`update company_record_items set section = $2, title = $3, detail = nullif($4,''), why = nullif($5,''), status = $6, reference = nullif($7,''),
-        held_with = nullif($8,''), renews_on = $9, deadline_kind = $10, note = nullif($11,''), updated_by = $12, updated_at = now() where id = $1`, [req.params.id, ...v, actor(req)]);
+        held_with = nullif($8,''), renews_on = $9, deadline_kind = $10, note = nullif($11,''), updated_by = $12, notice_days = $13, cost_cents = $14, cost_period = $15, updated_at = now() where id = $1`,
+        [req.params.id, ...v, actor(req), ...x]);
       await syncDeadline(t, req.params.id);
     });
     res.json({ ok: true });
@@ -324,7 +378,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   }));
 
   // ---- files on a record line, a policy or a minute ----
-  const OWNER_TABLE = { ITEM: "company_record_items", POLICY: "company_policies", MINUTE: "company_minutes" };
+  const OWNER_TABLE = { ITEM: "company_record_items", POLICY: "company_policies", MINUTE: "company_minutes", DOC: "company_documents" };
   router.get("/company/files", requireOwner, wrap(async (req, res) => {
     const kind = String(req.query.kind || ""); if (!OWNER_TABLE[kind]) throw failure(400, "Unknown record.");
     res.json({ files: await db.any(`select id, filename, mime, size_bytes as "sizeBytes", uploaded_by as "uploadedBy", created_at as "createdAt"
@@ -345,7 +399,8 @@ export function createCompanyRouter({ db, requireSuperRole }) {
     // the team may open a file attached to a published policy; everything else is the owner's
     const role = String(req.superAdmin?.superRole || "").toUpperCase();
     if (role !== "OWNER") {
-      const ok = row.kind === "POLICY" && (await db.oneOrNone(`select 1 from company_policies where id = $1 and status = 'PUBLISHED'`, [row.ownerId]));
+      const ok = (row.kind === "POLICY" && (await db.oneOrNone(`select 1 from company_policies where id = $1 and status = 'PUBLISHED'`, [row.ownerId])))
+        || (row.kind === "DOC" && (await db.oneOrNone(`select 1 from company_documents where id = $1 and shared = true`, [row.ownerId])));
       if (!ok) throw failure(404, "That file was not found.");
     }
     res.setHeader("Content-Type", row.mime || "application/octet-stream");
@@ -407,6 +462,33 @@ export function createCompanyRouter({ db, requireSuperRole }) {
     if (!waiting.length) throw failure(400, "Everyone has accepted it.");
     const sent = await tellTeam(policy, waiting, false);
     res.json({ sent, names: waiting.map((m) => m.fullName || m.email) });
+  }));
+
+  // ---- the document library: the sales manual, brand files, flyers, templates; shared ones are on the team's page ----
+  const DOC_CATEGORIES = ["SALES", "BRAND", "TRAINING", "TEMPLATE", "LEGAL", "OTHER"];
+  function documentInput(b) {
+    const title = text(b.title, 160); if (!title) throw failure(400, "Give the document a name.");
+    const link = text(b.link, 600);
+    if (link && !/^https:\/\/[^\s]+$/i.test(link)) throw failure(400, "A link starts with https://");
+    return [title, DOC_CATEGORIES.includes(b.category) ? b.category : "OTHER", text(b.description, 400), link, b.shared !== false && b.shared !== "false"];
+  }
+  router.post("/company/documents", requireOwner, wrap(async (req, res) => {
+    const row = await db.one(`insert into company_documents (title, category, description, link, shared, created_by) values ($1,$2,nullif($3,''),nullif($4,''),$5,$6) returning id`, [...documentInput(req.body || {}), actor(req)]);
+    res.status(201).json({ id: row.id });
+  }));
+  router.patch("/company/documents/:id", requireOwner, wrap(async (req, res) => {
+    const row = await db.oneOrNone(`update company_documents set title = $2, category = $3, description = nullif($4,''), link = nullif($5,''), shared = $6, updated_at = now() where id = $1 returning id`,
+      [uuid(req.params.id), ...documentInput(req.body || {})]);
+    if (!row) throw failure(404, "That document was not found.");
+    res.json({ ok: true });
+  }));
+  router.delete("/company/documents/:id", requireOwner, wrap(async (req, res) => {
+    await db.tx(async (t) => {
+      const row = await t.oneOrNone(`delete from company_documents where id = $1 returning id`, [uuid(req.params.id)]);
+      if (!row) throw failure(404, "That document was not found.");
+      await t.none(`delete from company_files where owner_kind = 'DOC' and owner_id = $1`, [req.params.id]);
+    });
+    res.json({ ok: true });
   }));
 
   // ---- goals ----
@@ -493,7 +575,10 @@ export function createCompanyRouter({ db, requireSuperRole }) {
               (select json_agg(json_build_object('id', f.id, 'filename', f.filename)) from company_files f where f.owner_kind = 'POLICY' and f.owner_id = p.id) as files
               from company_policies p where p.status = 'PUBLISHED' order by p.sort, p.created_at`, [me]),
     ]);
-    res.json({ identity, policies });
+    const documents = await db.any(`select d.id, d.title, d.category, d.description, d.link,
+      (select json_agg(json_build_object('id', f.id, 'filename', f.filename) order by f.created_at desc) from company_files f where f.owner_kind = 'DOC' and f.owner_id = d.id) as files
+      from company_documents d where d.shared = true order by d.category, d.sort, d.title`).catch(() => []);
+    res.json({ identity, policies, documents });
   }));
   router.post("/company/policies/:id/accept", requireTeam, wrap(async (req, res) => {
     const p = await db.oneOrNone(`select id, version from company_policies where id = $1 and status = 'PUBLISHED'`, [uuid(req.params.id)]);

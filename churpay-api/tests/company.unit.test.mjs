@@ -96,3 +96,26 @@ test("owner portal gaps (2026-10-08): IRP6 and statements lines, a data incident
   const today = await readFile(new URL("../src/routes.super-today.js", import.meta.url), "utf8");
   assert.match(today, /data incident is open/);
 });
+
+test("round 2 (2026-10-08): leaving, reviews, documents, suppliers and the Company lines on Today", async () => {
+  const { goalBehind } = await import("../src/routes.super-company.js");
+  const mid = new Date("2026-07-01T12:00:00Z");
+  assert.equal(goalBehind({ liveMeasure: true, year: 2026, target: 40, current: 5 }, mid), true, "5 of 40 at mid-year is behind");
+  assert.equal(goalBehind({ liveMeasure: true, year: 2026, target: 40, current: 18 }, mid), false);
+  assert.equal(goalBehind({ liveMeasure: false, year: 2026, target: 40, current: 0 }, mid), false, "a goal the owner updates is never flagged");
+  assert.equal(goalBehind({ liveMeasure: true, year: 2026, target: 40, current: 0 }, new Date("2026-01-20T12:00:00Z")), false, "not in the first weeks");
+  const hr = await readFile(new URL("../src/routes.super-hr.js", import.meta.url), "utf8");
+  assert.match(hr, /router\.post\("\/hr\/employees\/:id\/offboard", requireOwner,/);
+  assert.match(hr, /update sales_reps set active = false where lower\(email\) = \$1/);
+  assert.match(hr, /stage not in \('WON', 'LOST'\)/, "won churches stay with the rep who won them");
+  assert.match(hr, /Collect \$\{a\.name\} from \$\{e\.fullName\}/);
+  assert.match(hr, /r\.shared = true/, "a person reads only the reviews shared with them");
+  const sales = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.match(sales, /status = 'ACTIVE' or \(status = 'LEFT' and end_date >= \$1::date\)/, "someone who left this month is paid for it");
+  const co = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
+  assert.match(co, /row\.kind === "DOC" && \(await db\.oneOrNone\(`select 1 from company_documents where id = \$1 and shared = true`/);
+  assert.match(co, /Give notice or renew: \$\{i\.title\}/);
+  assert.match(co, /if \(link && !\/\^https/);
+  const today = await readFile(new URL("../src/routes.super-today.js", import.meta.url), "utf8");
+  for (const key of ["goals", "reviews", "policies", "record"]) assert.match(today, new RegExp(`add\\("wait", "${key}"`));
+});

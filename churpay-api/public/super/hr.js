@@ -261,6 +261,52 @@
     }).catch(fail);
   }
 
+  /* ---- someone leaves (round 2): last day, why, who takes their churches; sign-in off, equipment to collect ---- */
+  function offboard(person, done){
+    var reps=[]; var p0=Promise.resolve(); if(window.SalesCrm&&C().request) p0=C().request('/reps').then(function(r){ reps=(r.reps||[]).filter(function(x){ return x.active!==false&&String(x.email||'').toLowerCase()!==String(person.repEmail||'').toLowerCase()&&x.role!=='OWNER'; }); }).catch(function(){});
+    p0.then(function(){
+      var reasons=(data&&data.leavingReasons)||{RESIGNED:'Resigned',CONTRACT_ENDED:'Contract ended',DISMISSED:'Dismissed after a hearing',RETRENCHED:'Retrenched',OTHER:'Other'};
+      var fields=[
+        {key:'lastDay',label:'Last working day',type:'date',required:true,value:today()},
+        {key:'reason',label:'Why',type:'select',value:'RESIGNED',options:Object.keys(reasons).map(function(k){ return {value:k,label:reasons[k]}; })}
+      ];
+      if(person.repEmail) fields.push({key:'leadsTo',label:'Who takes their open churches',type:'select',value:'',options:[{value:'',label:'Back to the unassigned list'}].concat(reps.map(function(r){ return {value:String(r.email).toLowerCase(),label:r.fullName||r.email}; }))});
+      fields.push({key:'note',label:'Note',type:'textarea',rows:2,wide:true,placeholder:'Optional: what was agreed'});
+      return C().formPanel({title:person.fullName+' is leaving',detail:'Their sign-in is switched off at once'+(person.repEmail?', their open churches move,':'')+' equipment they hold becomes a deadline on their last day, and their final pay stays in that month’s run.',mode:'HR',submitText:'Confirm',danger:true,fields:fields})
+        .then(function(v){ if(!v) return; return request('/hr/employees/'+person.id+'/offboard',{method:'POST',body:v}).then(function(r){
+          var lines=[r.signIns?'Sign-in switched off':'No sign-in to switch off', person.repEmail?(r.leads+' open church'+(r.leads===1?'':'es')+' moved'):'', r.assets.length?'Collect: '+r.assets.join(', '):'No equipment on record', r.finalPay].filter(Boolean);
+          C().formPanel({title:person.fullName+' has left',detail:'Done. What is left for you:',mode:'HR',submitText:'Close',fields:lines.map(function(l){ return {type:'help',label:l}; })});
+          load(); if(done) done(); }); });
+    }).catch(fail);
+  }
+  /* ---- reviews (round 2): a regular check-in; shared ones the person reads in the app ---- */
+  function openReviews(person){
+    request('/hr/employees/'+person.id+'/reviews').then(function(r){
+      var list=make('div','hr-docs');
+      if(!r.reviews.length) list.appendChild(make('p','sub','No reviews yet. A first check-in three months after they start, then every quarter, keeps everyone clear.'));
+      r.reviews.forEach(function(x){ var row=make('div','fin-row'); var l=make('div'); l.appendChild(make('span','',x.period+(x.rating?' · '+x.rating+' of 5':''))); l.appendChild(make('small','',day(x.heldOn)+(x.nextReviewOn?' · next '+day(x.nextReviewOn):'')+(x.shared?' · shared with them':' · private'))); row.appendChild(l);
+        var acts=make('div','sales-crm-row-btns'); var o=btn('Open','pencil'); o.addEventListener('click',function(){ reviewForm(person,x); }); acts.appendChild(o); row.appendChild(acts); list.appendChild(row); });
+      C().formPanel({title:person.fullName+' · reviews',detail:'What went well, what to improve, and the goals until the next one.',mode:'HR',submitText:'Write a review',fields:[
+        {key:'list',label:'',type:'custom',wide:true,build:function(){ list.read=function(){ return null; }; return list; }}
+      ]}).then(function(v){ if(v) reviewForm(person,null); }).catch(fail);
+    }).catch(fail);
+  }
+  function quarter(){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); return d.getFullYear()+' Q'+(Math.floor(d.getMonth()/3)+1); }
+  function inMonths(n){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); d.setMonth(d.getMonth()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function reviewForm(person, x){
+    x=x||{}; var isNew=!x.id;
+    C().formPanel({title:(isNew?'Review: ':'')+person.fullName,detail:isNew?'Write it with them, or straight after you met.':x.period+' · '+day(x.heldOn),mode:'HR',submitText:isNew?'Save the review':'Save',fields:[
+      {key:'period',label:'Which review',required:true,value:x.period||quarter(),placeholder:'2026 Q4, Probation'},
+      {key:'heldOn',label:'Met on',type:'date',required:true,value:x.heldOn||today()},
+      {key:'wentWell',label:'What went well',type:'textarea',rows:4,wide:true,value:x.wentWell||''},
+      {key:'toImprove',label:'What to improve',type:'textarea',rows:4,wide:true,value:x.toImprove||''},
+      {key:'goals',label:'Goals until the next review',type:'textarea',rows:4,wide:true,value:x.goals||'',placeholder:'- 10 paying churches\n- Demo done within a week of booking'},
+      {key:'rating',label:'Overall (optional)',type:'select',value:x.rating==null?'':String(x.rating),options:[{value:'',label:'No rating'},{value:'5',label:'5 · Excellent'},{value:'4',label:'4 · Good'},{value:'3',label:'3 · Meets expectations'},{value:'2',label:'2 · Needs to improve'},{value:'1',label:'1 · Not acceptable'}]},
+      {key:'nextReviewOn',label:'Next review on',type:'date',value:x.nextReviewOn||inMonths(3)},
+      {key:'shared',label:'Who reads it',type:'select',value:x.shared===false?'false':'true',options:[{value:'true',label:'Shared: they read it in the app'},{value:'false',label:'Private: only you and HR'}]}
+    ]}).then(function(v){ if(!v) return; v.shared=v.shared==='true'; return request(isNew?'/hr/employees/'+person.id+'/reviews':'/hr/reviews/'+x.id,{method:isNew?'POST':'PATCH',body:v}).then(function(){ C().toast('Review saved'); openReviews(person); }); }).catch(fail);
+  }
+
   function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
-  window.ChurpayHr={mount:mount,reload:load,openDocuments:openDocuments,offices:function(){ return data?data.offices:[]; }};
+  window.ChurpayHr={mount:mount,reload:load,openDocuments:openDocuments,openReviews:openReviews,offboard:offboard,offices:function(){ return data?data.offices:[]; }};
 })();
