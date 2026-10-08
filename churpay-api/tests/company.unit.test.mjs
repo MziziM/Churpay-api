@@ -57,3 +57,10 @@ test("Churpay's values are CARE: Church first, Accountability, Respect, Ethics, 
   // only replaces the drafts: a founder who already saved his own words keeps them
   assert.match(sql, /where id = 1 and approved_at is null and values_approved_at is null/);
 });
+
+test("Churpay's mission and vision are the founder's words (2026-10-08)", async () => {
+  const sql = await readFile(new URL("../migrations/20261008_1600__company_mission_vision.sql", import.meta.url), "utf8");
+  assert.match(sql, /mission = 'To gather the Church''s tithes and offerings, safely and simply, for a greater purpose\.'/);
+  assert.match(sql, /vision = 'To build a Kingdom financial institution: owned by the Church, serving the Church\.'/);
+  assert.match(sql, /where id = 1 and approved_at is null/);
+});
