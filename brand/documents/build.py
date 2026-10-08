@@ -14,6 +14,9 @@ def img(m):  # {{IMG:name}} -> the screenshot shots/name.jpg (or .png) as a data
     raise SystemExit(f"missing screenshot shots/{m.group(1)}")
 for src in here.glob("*.src.html"):
     html = src.read_text().replace("{{CSS}}", css).replace("{{SPRITE}}", sprite).replace("{{DECK_CSS}}", deck_css).replace("{{DECK_JS}}", deck_js)
+    # {{LOGO:x,y,width[,colour]}} / {{MARK:x,y,height}}: the real logo symbol placed inside a drawing (word takes the colour; the mark stays teal)
+    html = re.sub(r"\{\{LOGO:([0-9.]+),([0-9.]+),([0-9.]+)(?:,([^}]+))?\}\}", lambda m: f'<svg x="{m[1]}" y="{m[2]}" width="{m[3]}" height="{float(m[3])*234/1238.75:.2f}" viewBox="0 0 1238.75 234" style="color:{m[4] or "#141B22"}"><use href="#cp-logo" width="1238.75" height="234"/></svg>', html)
+    html = re.sub(r"\{\{MARK:([0-9.]+),([0-9.]+),([0-9.]+)\}\}", lambda m: f'<svg x="{m[1]}" y="{m[2]}" width="{float(m[3])*216/234:.2f}" height="{m[3]}" viewBox="0 0 216 234"><use href="#cp-logo" width="1238.75" height="234"/></svg>', html)
     html = re.sub(r"\{\{SVGIMG:([a-z0-9-]+)\}\}", lambda m: "data:image/svg+xml;base64," + base64.b64encode((here.parent.parent / "churpay-api/public/assets/brand" / f"{m.group(1)}.svg").read_bytes()).decode(), html)  # live logo files, isolated as images
     html = re.sub(r"\{\{IMG:([a-z0-9-]+)\}\}", img, html)
     (out / src.name.replace(".src", "")).write_text(html); print(out / src.name.replace(".src", ""))
