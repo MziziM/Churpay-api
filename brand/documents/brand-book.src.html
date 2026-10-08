@@ -13,13 +13,14 @@
 .cover h1{font-size:52px;line-height:1.02;letter-spacing:-.035em;margin-top:56px}
 .cover p{color:var(--muted);margin-top:12px;max-width:46ch}
 .cover .il{width:100%;height:230px}
+.cover{align-items:stretch}
 .meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:28px;font-size:12.5px;color:var(--muted)}
 .meta b{display:block;color:var(--ink);font-weight:500;font-size:13.5px}
 .toc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .toc a{display:grid;grid-template-columns:28px 1fr;gap:6px;align-items:baseline;padding:12px 14px;border-radius:14px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;box-shadow:inset 0 0 0 1px var(--line)}
 .toc a span{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
 .toc a:hover{background:var(--art-pale2);box-shadow:none}
-.chapter{display:grid;gap:16px;scroll-margin-top:16px;padding-top:28px;border-top:1px solid var(--line)}
+.chapter{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;scroll-margin-top:16px;padding-top:28px;border-top:1px solid var(--line)}
 .chapter>header{display:grid;grid-template-columns:72px 1fr;gap:8px 16px;align-items:baseline}
 .chapter>header .n{font-size:40px;font-weight:600;letter-spacing:-.04em;color:var(--teal-deep);line-height:1;font-variant-numeric:tabular-nums}
 .chapter>header h2{font-size:30px;letter-spacing:-.025em}
@@ -71,7 +72,8 @@ figure{margin:0}
 .sizes{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;background:#FFFFFF;border-radius:18px;padding:26px;box-shadow:inset 0 0 0 1px var(--line);color:#141B22}
 .sizes div{display:grid;gap:8px;font-size:12px;color:#6B7580}
 .sizes b{color:#141B22;font-weight:600;font-size:13px}
-.sizes svg{fill:#141B22}
+.sizes svg{fill:#141B22;max-width:100%;height:auto}
+.sizes>div{min-width:0;max-width:100%}
 .diagram{background:#FFFFFF;border-radius:18px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .diagram svg{display:block;width:100%;height:auto}
 .app img{width:96px;height:96px;border-radius:22px;box-shadow:0 0 0 1px var(--line)}
@@ -89,6 +91,47 @@ figure{margin:0}
   .chapter>header{grid-template-columns:1fr}.chapter>header p{grid-column:1}.chapter>header .n{font-size:28px}.chapter>header h2{font-size:24px}
   .type-row{grid-template-columns:1fr;gap:4px}.say{grid-template-columns:1fr}.say>div:nth-last-child(2){border-bottom:1px solid var(--line-2)}
 }
+.cover-photo{width:100%;height:100%;min-height:260px;object-fit:cover;border-radius:20px}
+.toc-part{grid-column:1/-1;margin:8px 0 0;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.toc-part:first-child{margin-top:0}
+.part{display:grid;gap:6px;background:var(--action);color:var(--on-action);border-radius:24px;padding:32px 34px;margin-top:20px}
+.part span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.7;font-weight:500}
+.part h2{font-size:38px;letter-spacing:-.03em}
+.part p{opacity:.78;max-width:62ch}
+.statement{font-size:20px;line-height:1.4;font-weight:500;letter-spacing:-.01em;margin-top:10px;max-width:60ch}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.track{position:relative;height:44px;margin-top:8px;border-radius:999px;background:linear-gradient(90deg,var(--art-pale2),var(--line))}
+.track i{position:absolute;top:50%;transform:translate(-50%,-50%);font-style:normal}
+.track b{display:inline-block;background:var(--card);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.track i.grp b{background:var(--action);color:var(--on-action);box-shadow:none}
+.arch{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.chapter>*,.arch>*,.card{min-width:0}
+.arch b{display:block;font-size:18px;font-weight:600;letter-spacing:-.01em;margin-top:4px}
+.arch b i{font-style:normal;font-weight:500;font-size:13px;color:var(--muted)}
+.arch small{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}
+.arch em{display:inline-block;font-style:normal;font-size:11.5px;margin-top:10px;padding:3px 8px;border-radius:999px;background:var(--page);color:var(--muted)}
+.arch-top{background:var(--action);color:var(--on-action);border-radius:18px;padding:18px 22px;text-align:center}
+.arch-top small,.arch-top .eyebrow{color:inherit;opacity:.72}
+.arch-kids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;position:relative}
+.arch-kid{background:var(--card);border-radius:18px;padding:18px 20px;box-shadow:inset 0 0 0 1px var(--line);border-top:4px solid var(--teal)}
+.arch-kid.dim{border-top-color:var(--line);opacity:.8}
+.arch-feat{background:var(--art-pale2);border-radius:18px;padding:16px 20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips span{font-size:13px;font-weight:500;padding:5px 11px;border-radius:999px;background:var(--card)}
+.endorse{display:grid;gap:10px;justify-items:start;margin-top:14px;padding:22px;border-radius:16px;background:#FFFFFF;box-shadow:inset 0 0 0 1px var(--line)}
+.endorse .slot{display:grid;place-items:center;width:260px;max-width:100%;height:72px;border:2px dashed #C6CCC9;border-radius:12px;color:#6B7580;font-weight:600;font-size:15px;text-align:center;line-height:1.2}
+.endorse .slot small{display:block;font-weight:400;font-size:11.5px}
+.endorse .by{display:flex;align-items:center;gap:6px;color:#141B22;font-size:13px;font-weight:500}
+.endorse .by svg{height:22px;width:auto;fill:#141B22}
+.ph{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:6px;background:var(--art-pale);color:var(--art-dark);font-size:12px}
+.pages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+.pages div{display:grid;gap:6px;font-size:12px;color:var(--muted);text-align:center}
+.pg{display:block;aspect-ratio:4/3;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.pg.light{background:#FFFFFF}.pg.dark{background:#141B22}.pg.sq{aspect-ratio:4/3}
+.mock.photo{display:grid;grid-template-rows:auto 1fr}
+.mock img.art{display:block;width:100%;height:auto;max-width:100%}
+@media (max-width:860px){.arch-kids{grid-template-columns:1fr}.pages{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.part{padding:24px 20px}.part h2{font-size:28px}.cover-photo{min-height:180px}}
 @media print{.toc{display:none}.chapter{break-before:page}figure,.card{break-inside:avoid}}
 </style>
 {{SPRITE}}
@@ -110,46 +153,129 @@ figure{margin:0}
     <div>
       <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
       <h1>Brand guidelines</h1>
-      <p>How Churpay looks, sounds and shows up: on screens, on paper, on our walls, our cars and the clothes our team wears.</p>
-      <div class="meta"><span><b>Version 1.0</b>8 October 2026</span><span><b>Owner</b>The founder</span><span><b>For</b>Team, reps, printers, signwriters, suppliers</span></div>
+      <p>Churpay Group: who we are, how our businesses fit together, and how Churpay and CP Bank look, sound and show up on screens, paper, buildings, cars and clothing.</p>
+      <div class="meta"><span><b>Version 2.0</b>8 October 2026</span><span><b>Owner</b>The founder</span><span><b>Covers</b>Churpay Group · Churpay · CP Bank</span><span><b>For</b>Team, partners, agencies, suppliers</span></div>
     </div>
-    <svg class="il" aria-hidden="true"><use href="#il-growth"/></svg>
+    <img class="cover-photo" src="{{IMG:mock-reception}}" alt="Churpay logo in raised letters on a reception wall">
   </div>
 
   <nav class="toc" aria-label="Contents">
-    <a href="#foundation"><span>01</span>Brand foundation</a>
-    <a href="#logo"><span>02</span>Logo</a>
-    <a href="#colour"><span>03</span>Colour</a>
-    <a href="#type"><span>04</span>Typography</a>
-    <a href="#pictures"><span>05</span>Illustration</a>
-    <a href="#voice"><span>06</span>Voice and wording</a>
-    <a href="#offices"><span>07</span>Offices and signage</a>
-    <a href="#vehicles"><span>08</span>Vehicles</a>
-    <a href="#clothing"><span>09</span>Clothing</a>
-    <a href="#gifts"><span>10</span>Corporate gifts</a>
-    <a href="#digital"><span>11</span>Digital and stationery</a>
-    <a href="#ordering"><span>12</span>Ordering branded items</a>
+    <p class="toc-part">A · Churpay Group</p>
+    <a href="#foundation"><span>01</span>Purpose and promise</a>
+    <a href="#architecture"><span>02</span>Brand architecture</a>
+    <a href="#naming"><span>03</span>Naming and endorsement</a>
+    <p class="toc-part">B · Churpay</p>
+    <a href="#logo"><span>04</span>Logo</a>
+    <a href="#colour"><span>05</span>Colour</a>
+    <a href="#type"><span>06</span>Typography</a>
+    <a href="#pictures"><span>07</span>Illustration and photography</a>
+    <a href="#voice"><span>08</span>Voice and wording</a>
+    <a href="#offices"><span>09</span>Offices and signage</a>
+    <a href="#vehicles"><span>10</span>Vehicles</a>
+    <a href="#clothing"><span>11</span>Clothing</a>
+    <a href="#gifts"><span>12</span>Corporate gifts</a>
+    <a href="#digital"><span>13</span>Digital and stationery</a>
+    <p class="toc-part">C · CP Bank</p>
+    <a href="#bank"><span>14</span>The CP Bank brand</a>
+    <a href="#bank-logo"><span>15</span>CP Bank logo brief</a>
+    <a href="#bank-rules"><span>16</span>Banking communication</a>
+    <p class="toc-part">D · Governance</p>
+    <a href="#ordering"><span>17</span>Approvals and ordering</a>
   </nav>
 
-  <!-- 01 -->
+  <div class="part"><span>Part A</span><h2>Churpay Group</h2><p>The parent of everything we build. It speaks to investors, regulators, partners and future staff, and it holds the businesses that serve churches and their people.</p></div>
+
   <section class="chapter" id="foundation">
-    <header><span class="n">01</span><h2>Brand foundation</h2><p>Everything else in this book follows from why Churpay exists.</p></header>
+    <header><span class="n">01</span><h2>Purpose and promise</h2><p>Every business in the group exists for the same reason. This is the part of the brand that never changes, whichever logo is on the door.</p></header>
     <div class="g2">
       <div class="card"><div class="eyebrow">Mission</div><p class="quote" style="margin-top:10px">To gather the Church's tithes and offerings, safely and simply, for a greater purpose.</p></div>
       <div class="card"><div class="eyebrow">Vision</div><p class="quote" style="margin-top:10px">To build a Kingdom financial institution: owned by the Church, serving the Church.</p></div>
     </div>
+    <div class="card">
+      <div class="eyebrow">Positioning <span class="tag">Draft</span></div>
+      <p class="statement">For South African churches and the people in them, Churpay Group is the financial home the Church can trust: Sunday giving and church administration today, banking tomorrow. Built in South Africa, owned by and for the Church.</p>
+    </div>
+    <div class="g2">
+      <div class="card"><div class="eyebrow">Brand promise <span class="tag">Draft</span></div><p class="quote" style="margin-top:10px">Safe and simple, for a greater purpose.</p><p class="sub" style="margin-top:8px">Taken from the mission's own words, so the promise and the purpose can never drift apart.</p></div>
+      <div class="card"><div class="eyebrow">Who we serve</div>
+        <div class="rows" style="margin-top:10px">
+          <div><svg class="il" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Churches</b><small>Pastors, treasurers, administrators, denominations and head offices</small></span><span></span></div>
+          <div><svg class="il" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Their people</b><small>Members who give, families, visitors; later every CP Bank customer</small></span><span></span></div>
+          <div><svg class="il" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Those who trust us with money</b><small>Partner banks, Paystack, regulators, investors</small></span><span></span></div>
+        </div>
+      </div>
+    </div>
+    <h3 class="sub">Values <span class="tag">Draft</span></h3>
     <div class="g4">
       <div class="card"><h3>Safe</h3><p class="sub" style="margin-top:6px">People trust us with the Lord's money. We look calm and exact, never flashy.</p></div>
       <div class="card"><h3>Simple</h3><p class="sub" style="margin-top:6px">A grandmother and a treasurer both understand it the first time.</p></div>
       <div class="card"><h3>Warm</h3><p class="sub" style="margin-top:6px">It feels like Sunday: people, colour and welcome, not a bank hall.</p></div>
       <div class="card"><h3>South African</h3><p class="sub" style="margin-top:6px">Built here, for churches here, in their languages and their rand.</p></div>
     </div>
-    <div class="notes"><div><b>In one line</b><span>Church giving, and the whole church, in one place.</span></div></div>
+    <h3 class="sub">One personality, two registers</h3>
+    <div class="card">
+      <div class="scale"><span>Warm, personal</span><span>Formal, exact</span></div>
+      <div class="track"><i style="left:30%"><b>Churpay</b></i><i style="left:68%"><b>CP Bank</b></i><i style="left:84%" class="grp"><b>Group</b></i></div>
+      <p class="sub" style="margin-top:14px">Churpay talks like the church office on a Sunday. CP Bank talks like the treasurer signing the annual statements: the same person, more formal. The group talks to investors and regulators and is the most formal of the three.</p>
+    </div>
   </section>
 
-  <!-- 02 -->
+  <section class="chapter" id="architecture">
+    <header><span class="n">02</span><h2>Brand architecture</h2><p>We use an endorsed model. Churpay is the parent name everyone trusts. A business that serves a different audience or is separately regulated gets its own name and logo, always with "by churpay" underneath, so it borrows that trust without being boxed in by it.</p></header>
+    <div class="arch">
+      <div class="arch-top"><span class="eyebrow">Parent</span><b>Churpay Group</b><small>The company: investors, regulators, legal documents, careers, head office</small></div>
+      <div class="arch-kids">
+        <div class="arch-kid"><span class="eyebrow">Masterbrand · live</span><b>Churpay</b><small>Giving and church administration: the app, the portal, the kiosk</small><em>Churpay logo</em></div>
+        <div class="arch-kid"><span class="eyebrow">Endorsed brand · in formation</span><b>CP Bank <i>by churpay</i></b><small>Banking for everyone, rooted in the Church. Licence still to come.</small><em>Own logo + "by churpay"</em></div>
+        <div class="arch-kid dim"><span class="eyebrow">Future businesses</span><b>Name <i>by churpay</i></b><small>Only when the audience or the regulator is different</small><em>Founder decides</em></div>
+      </div>
+      <div class="arch-feat"><span class="eyebrow">Inside Churpay: features, not brands</span><div class="chips"><span>Churpay app</span><span>Churpay Kiosk</span><span>Churpay portal</span><span>CHUR AI</span><span>Churpay Shop</span></div><small>A feature never gets its own logo or colours. It is the Churpay logo plus a plain word.</small></div>
+    </div>
+    <div class="g3">
+      <div class="card"><h3>Gets its own name</h3><p class="sub" style="margin-top:6px">A new legal entity, a separate licence, or customers who are not churches. CP Bank passes all three tests.</p></div>
+      <div class="card"><h3>Stays a Churpay feature</h3><p class="sub" style="margin-top:6px">Anything a church uses inside Churpay: kiosk, shop, statements, CHUR AI, a new module.</p></div>
+      <div class="card"><h3>Who decides</h3><p class="sub" style="margin-top:6px">Only the founder creates a new brand. Nobody else names a product, makes a logo or picks colours for one.</p></div>
+    </div>
+  </section>
+
+  <section class="chapter" id="naming">
+    <header><span class="n">03</span><h2>Naming and endorsement</h2><p>How the names are written and how the businesses appear next to each other.</p></header>
+    <div class="g2">
+      <div class="card">
+        <h3>The endorsement <span class="tag">Proposed</span></h3>
+        <div class="endorse">
+          <div class="slot">CP Bank logo<small>made by the founder in Canva</small></div>
+          <div class="by"><span>by</span><svg viewBox="0 0 1238.75 234" aria-label="churpay"><use href="#cp-logo"/></svg></div>
+        </div>
+        <p class="sub" style="margin-top:12px">"by" in Figtree Medium, then the real Churpay logo, sitting under the brand's logo and aligned to its left edge. The Churpay logo is about a third of the brand logo's height. The finished lockup is built once in Canva and then used as a file; nobody rebuilds it by hand.</p>
+      </div>
+      <div class="card">
+        <h3>How names are written</h3>
+        <div class="tbl-wrap" style="margin-top:8px">
+          <table class="tbl">
+            <thead><tr><th>Write</th><th>Never</th></tr></thead>
+            <tbody>
+              <tr><td><b>Churpay Group</b></td><td>Churpay Holdings, the Churpay group</td></tr>
+              <tr><td><b>Churpay</b></td><td>ChurPay, CHURPAY, Chur-Pay</td></tr>
+              <tr><td><b>CP Bank</b></td><td>CPBank, C.P. Bank, Churpay Bank</td></tr>
+              <tr><td><b>CHUR AI</b></td><td>Chur AI, ChurAI, Churpay AI</td></tr>
+              <tr><td><b>Churpay Kiosk</b></td><td>the Churpay kiosk app, Kiosk by Churpay</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="card"><h3>Group lockup</h3><p class="sub" style="margin-top:6px">"Churpay Group" needs its own Canva page (Churpay logo with "Group"). Until it exists, group documents use the Churpay logo and say "Churpay Group" in the text.</p></div>
+      <div class="card"><h3>Legal line</h3><p class="sub" style="margin-top:6px">Every contract, invoice, statement and website footer ends with the company's registered name and number. <span class="ph">Registered company name · Reg. no. ______</span></p></div>
+      <div class="card"><h3>Where the group shows</h3><p class="sub" style="margin-top:6px">Investor packs, annual reports, careers, head-office building, legal documents. Churches and members see Churpay or CP Bank, not the group.</p></div>
+    </div>
+  </section>
+
+  <div class="part"><span>Part B</span><h2>Churpay</h2><p>The masterbrand, live today in the app, portal, kiosk and churpay.com. Everything in this part also sets the base for the businesses that sit under it.</p></div>
+
   <section class="chapter" id="logo">
-    <header><span class="n">02</span><h2>Logo</h2><p>The logo is the founder's Canva file <b>CHURPAY FINAL LoGO</b>, used exactly as it is. It is never redrawn, retyped or rebuilt. If it changes, it changes in Canva first and every file is exported again.</p></header>
+    <header><span class="n">04</span><h2>Logo</h2><p>The logo is the founder's Canva file <b>CHURPAY FINAL LoGO</b>, used exactly as it is. It is never redrawn, retyped or rebuilt. If it changes, it changes in Canva first and every file is exported again.</p></header>
     <div class="g3">
       <div><div class="tile light"><img src="{{SVGIMG:churpay-logo}}" alt="churpay logo, teal mark and black word" width="260"></div><p class="cap"><b>Main logo</b><span>Teal mark, black word. White, cream and light backgrounds. Use this whenever you can.</span></p></div>
       <div><div class="tile dark"><img src="{{SVGIMG:churpay-logo-light}}" alt="churpay logo, teal mark and white word" width="260"></div><p class="cap"><b>On dark</b><span>Teal mark, white word. Ink, black and dark photos.</span></p></div>
@@ -201,9 +327,8 @@ figure{margin:0}
     <div class="notes"><div><b>Still needed: one-colour versions</b><span>Embroidery in one thread, engraving, debossing and glass etching need the logo in a single colour (all black, and all white). These must be made in the Canva master as new pages, not drawn by a supplier. Until they exist, use the full-colour logo on every item.</span></div></div>
   </section>
 
-  <!-- 03 -->
   <section class="chapter" id="colour">
-    <header><span class="n">03</span><h2>Colour</h2><p>Each colour has a job. Teal is ours and means the brand and money. Ink carries words. The sunset colours bring warmth to pictures and marketing and stay out of money screens.</p></header>
+    <header><span class="n">05</span><h2>Colour</h2><p>Each colour has a job. Teal is ours and means the brand and money. Ink carries words. The sunset colours bring warmth to pictures and marketing and stay out of money screens.</p></header>
     <div class="g4">
       <div class="sw"><i style="background:#09A895"></i><div><b>Churpay teal</b><code>HEX #09A895</code><code>RGB 9 168 149</code><code>CMYK 95 0 11 34</code><p>The logo, brand moments, vehicles, gifts. Not behind small white text.</p></div></div>
       <div class="sw"><i style="background:#087F73"></i><div><b>Action teal</b><code>HEX #087F73</code><code>RGB 8 127 115</code><code>CMYK 94 0 9 50</code><p>Give and pay buttons, links, "done". White text on it is readable.</p></div></div>
@@ -220,9 +345,8 @@ figure{margin:0}
     <p class="fine">CMYK values are converted from the screen colours and are a starting point. For anything printed, painted, stitched or cut in vinyl, the supplier matches teal on a physical proof, and that proof is approved before the order runs. Coral sits close to our warning colour (#A84B34), so it never appears on giving, banking or finance screens.</p>
   </section>
 
-  <!-- 04 -->
   <section class="chapter" id="type">
-    <header><span class="n">04</span><h2>Typography</h2><p><b>Figtree</b> is our one typeface, for the app, portal, website, documents, signs and print. It is free from Google Fonts. The word "churpay" in the logo is part of the logo file and is never typed.</p></header>
+    <header><span class="n">06</span><h2>Typography</h2><p><b>Figtree</b> is our one typeface, for the app, portal, website, documents, signs and print. It is free from Google Fonts. The word "churpay" in the logo is part of the logo file and is never typed.</p></header>
     <div class="card">
       <div class="type-row"><small>Display<br>SemiBold 600 · tight</small><span style="font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1.05">Every gift in the right fund.</span></div>
       <div class="type-row"><small>Heading<br>SemiBold 600</small><span style="font-size:22px;font-weight:600;letter-spacing:-.02em">Sunday, counted before lunch</span></div>
@@ -233,9 +357,8 @@ figure{margin:0}
     <p class="fine">Headings in sentence case, never all capitals. Numbers line up in tables and statements. Body text at least 15 px on screens and 10 pt in print; signs read from 3 metres need letters at least 25 mm tall.</p>
   </section>
 
-  <!-- 05 -->
   <section class="chapter" id="pictures">
-    <header><span class="n">05</span><h2>Illustration</h2><p>Our illustrations show South African church life: people of colour, real Sunday jobs, warm sunset colours. They are drawn by colour role, so a church can switch the palette and every picture follows.</p></header>
+    <header><span class="n">07</span><h2>Illustration and photography</h2><p>Our illustrations show South African church life: people of colour, real Sunday jobs, warm sunset colours. They are drawn by colour role, so a church can switch the palette and every picture follows.</p></header>
     <div class="ills">
       <div><svg aria-hidden="true"><use href="#il-give"/></svg>Giving</div>
       <div><svg aria-hidden="true"><use href="#il-greeter"/></svg>Greeter</div>
@@ -258,15 +381,19 @@ figure{margin:0}
       <div class="card"><b style="font-weight:500">Jozi market</b><div class="pal"><i style="background:#FF7F66"></i><i style="background:#FFC145"></i><i style="background:#E0603F"></i><i style="background:#FFE0D6"></i><i style="background:#DCE0FF"></i><i style="background:#2E2A4A"></i></div></div>
       <div class="card"><b style="font-weight:500">Black &amp; white</b><div class="pal"><i style="background:#3A4452"></i><i style="background:#8A939C"></i><i style="background:#1B2430"></i><i style="background:#DCE0E3"></i><i style="background:#F4F5F6"></i><i style="background:#0B0D0F"></i></div></div>
     </div>
+    <div class="g3">
+      <div class="card"><h3>Photography: real people</h3><p class="sub" style="margin-top:6px">Real South African churches, members and staff, photographed with permission. Natural light, people at ease and with dignity, phones and cards in real hands.</p></div>
+      <div class="card"><h3>Photography: our places</h3><p class="sub" style="margin-top:6px">Our offices, cars and branded items are shown the way chapters 09–12 show them: clean, light, the logo placed from the real file.</p></div>
+      <div class="card"><h3>Mock-ups</h3><p class="sub" style="margin-top:6px">Blank scenes may be generated, but the logo is always placed from the real file afterwards, never drawn by AI. Mock-ups are never shown as real customers or real branches.</p></div>
+    </div>
     <div class="g2">
       <div class="dont do"><div>Our illustrations, or photos of real South African churches used with permission</div><div>Teal appears in a picture only as a small detail, such as a phone screen</div></div>
       <div class="dont"><div>Stock photos of office people, or pictures that don't look like our churches</div><div>Emojis as icons, or AI images of made-up people shown as members</div></div>
     </div>
   </section>
 
-  <!-- 06 -->
   <section class="chapter" id="voice">
-    <header><span class="n">06</span><h2>Voice and wording</h2><p>We talk like a trusted church treasurer: plain, warm, exact. Short sentences. Say what happens, not what the technology is. The app speaks English, isiZulu and Sesotho.</p></header>
+    <header><span class="n">08</span><h2>Voice and wording</h2><p>We talk like a trusted church treasurer: plain, warm, exact. Short sentences. Say what happens, not what the technology is. The app speaks English, isiZulu and Sesotho.</p></header>
     <div class="say">
       <div class="h">We say</div><div class="h">Not</div>
       <div>Give R 200 to Tithe</div><div class="no">Initiate a payment transaction</div>
@@ -283,37 +410,11 @@ figure{margin:0}
     <div class="notes"><div><b>CP Bank</b><span>The future bank is called CP Bank, with "by churpay" under it. "Bank" is a protected word in South Africa until the Prudential Authority grants a licence, so CP Bank does not appear on signs, vehicles, clothing or gifts yet.</span></div></div>
   </section>
 
-  <!-- 07 -->
   <section class="chapter" id="offices">
-    <header><span class="n">07</span><h2>Offices and signage</h2><p>Our offices should feel like the app: light walls, ink furniture, one confident logo, nothing shouting. One main logo per room is enough.</p></header>
+    <header><span class="n">09</span><h2>Offices and signage</h2><p>Our offices should feel like the app: light walls, ink furniture, one confident logo, nothing shouting. One main logo per room is enough.</p></header>
     <div class="g2">
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 600 340" role="img" aria-label="Reception: logo in raised letters on a light wall above an ink desk">
-          <rect width="600" height="340" fill="#EEF1F0"/>
-          <rect y="272" width="600" height="68" fill="#D7DCDA"/><rect y="268" width="600" height="4" fill="#C6CCC9"/>
-          <g fill="#1B2430"><rect x="229" y="0" width="2" height="44"/><path d="M212 58 Q230 36 248 58Z"/><rect x="369" y="0" width="2" height="44"/><path d="M352 58 Q370 36 388 58Z"/></g>
-          <g filter="url(#raised)">{{LOGO:160,104,280}}</g>
-          <rect x="150" y="200" width="300" height="12" rx="2" fill="#2A3542"/>
-          <rect x="166" y="212" width="268" height="60" fill="#1B2430"/>
-          <rect x="166" y="232" width="268" height="3" fill="#09A895"/>
-          <rect x="498" y="232" width="44" height="40" rx="4" fill="#E2E6E4"/>
-          <g fill="#5E8C6A"><ellipse cx="510" cy="208" rx="9" ry="26" transform="rotate(-20 510 208)"/><ellipse cx="530" cy="204" rx="9" ry="28" transform="rotate(18 530 204)"/><ellipse cx="520" cy="196" rx="8" ry="32"/></g>
-        </svg>
-        <figcaption><b>Reception wall</b><span>Main logo in raised letters, centred above the desk, at about eye level.</span><div class="spec"><i>Main logo</i><i>Raised acrylic or painted metal, 10–15 mm deep</i><i>1 200 mm wide</i></div></figcaption>
-      </figure>
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 600 340" role="img" aria-label="Building front: ink fascia with the logo on dark">
-          <rect width="600" height="340" fill="url(#sky)"/>
-          <rect x="60" y="40" width="480" height="290" fill="#F2EFEA"/>
-          <rect x="60" y="72" width="480" height="64" fill="#141B22"/>
-          {{LOGO:195,84.2,210,#FFFFFF}}
-          <g fill="#AFC9D6"><rect x="88" y="164" width="140" height="96"/><rect x="372" y="164" width="140" height="96"/></g>
-          <g stroke="#F2EFEA" stroke-width="3"><line x1="158" y1="164" x2="158" y2="260"/><line x1="442" y1="164" x2="442" y2="260"/><line x1="88" y1="212" x2="228" y2="212"/><line x1="372" y1="212" x2="512" y2="212"/></g>
-          <rect x="262" y="190" width="76" height="140" fill="#1B2430"/><rect x="270" y="198" width="60" height="132" fill="#9DBFCD"/>
-          <rect y="328" width="600" height="12" fill="#C6CCC9"/>
-        </svg>
-        <figcaption><b>Outside the building</b><span>Logo on dark on an ink fascia or lightbox, so it reads day and night.</span><div class="spec"><i>On-dark logo</i><i>Lit lightbox or built-up letters</i><i>Landlord and municipal approval first</i></div></figcaption>
-      </figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-reception}}" alt="Churpay logo in raised letters on the reception wall"><figcaption><b>Reception wall</b><span>Main logo in raised letters, centred above the desk, at about eye level.</span><div class="spec"><i>Main logo</i><i>Raised acrylic or painted metal, 10–15 mm deep</i><i>1 200 mm wide</i></div></figcaption></figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-building}}" alt="Churpay on-dark logo on a building fascia"><figcaption><b>Outside the building</b><span>Logo on dark on an ink fascia or lightbox, so it reads day and night.</span><div class="spec"><i>On-dark logo</i><i>Lit lightbox or built-up letters</i><i>Landlord and municipal approval first</i></div></figcaption></figure>
       <figure class="mock">
         <svg class="art" viewBox="0 0 600 340" role="img" aria-label="Glass door with a frosted band carrying the logo">
           <rect width="600" height="340" fill="#EEF1F0"/><rect y="320" width="600" height="20" fill="#D7DCDA"/>
@@ -344,26 +445,10 @@ figure{margin:0}
     <div class="dont"><div>More than one big logo on a wall, logo wallpaper, or teal painted walls. A single wall in cream or sand is fine for warmth.</div></div>
   </section>
 
-  <!-- 08 -->
   <section class="chapter" id="vehicles">
-    <header><span class="n">08</span><h2>Vehicles</h2><p>Branded cars are moving signboards that visit churches, so they are clean and quiet: a white car, the main logo on the front doors, the web address on the back. No full wraps and no photos.</p></header>
+    <header><span class="n">10</span><h2>Vehicles</h2><p>Branded cars are moving signboards that visit churches, so they are clean and quiet: a white car, the main logo on the front doors, the web address on the back. No full wraps and no photos.</p></header>
     <div class="g2">
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 600 280" role="img" aria-label="White hatchback side view: logo on the front door, web address on the rear door, thin teal line">
-          <rect width="600" height="280" fill="#ECEFEE"/>
-          <ellipse cx="300" cy="240" rx="270" ry="10" fill="#0B0D0F" opacity=".12"/>
-          <path d="M40 200 L40 158 Q44 136 82 130 L158 122 L214 80 Q228 70 252 70 L418 70 Q444 70 460 84 L520 134 Q562 140 564 166 L564 200 Q562 210 548 210 L512 210 A42 42 0 0 0 428 210 L204 210 A42 42 0 0 0 120 210 L54 210 Q40 210 40 200Z" fill="#FFFFFF" stroke="#C6CCC9" stroke-width="1.5"/>
-          <path d="M224 86 Q232 80 254 80 L322 80 L322 126 L172 126Z" fill="#3A4452"/>
-          <path d="M334 80 L414 80 Q434 80 448 92 L488 126 L334 126Z" fill="#3A4452"/>
-          <g stroke="#D3D8D6" stroke-width="1.5"><line x1="328" y1="80" x2="328" y2="200"/><line x1="204" y1="128" x2="204" y2="200"/><line x1="458" y1="128" x2="452" y2="200"/></g>
-          <rect x="60" y="182" width="490" height="4" fill="#09A895"/>
-          {{LOGO:340,146,104}}
-          <text x="216" y="164" font-family="Figtree,system-ui,sans-serif" font-size="15" font-weight="600" fill="#141B22">churpay.com</text>
-          <rect x="548" y="146" width="14" height="10" rx="3" fill="#F2CC8F"/><rect x="40" y="140" width="7" height="18" rx="2" fill="#A84B34"/>
-          <circle cx="162" cy="210" r="34" fill="#141B22"/><circle cx="162" cy="210" r="15" fill="#9AA3AD"/><circle cx="470" cy="210" r="34" fill="#141B22"/><circle cx="470" cy="210" r="15" fill="#9AA3AD"/>
-        </svg>
-        <figcaption><b>Side</b><span>Main logo on both front doors, churpay.com on the rear doors, one thin teal line along the sill.</span><div class="spec"><i>Main logo</i><i>Cut vinyl, teal and black</i><i>Logo 600 mm wide</i><i>Line 20 mm</i></div></figcaption>
-      </figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-car}}" alt="White hatchback with the Churpay logo on the front door"><figcaption><b>Side</b><span>Main logo on both front doors. Add churpay.com on the rear doors and a thin teal line along the sill.</span><div class="spec"><i>Main logo</i><i>Cut vinyl, teal and black</i><i>Logo 600 mm wide</i></div></figcaption></figure>
       <figure class="mock">
         <svg class="art" viewBox="0 0 600 280" role="img" aria-label="Rear view: logo on the tailgate and web address below">
           <rect width="600" height="280" fill="#ECEFEE"/>
@@ -386,30 +471,11 @@ figure{margin:0}
     </div>
   </section>
 
-  <!-- 09 -->
   <section class="chapter" id="clothing">
-    <header><span class="n">09</span><h2>Clothing</h2><p>The team wears Churpay at churches, events and in the office. Shirts are white or ink, the logo sits small on the left chest, and golf shirts are always embroidered.</p></header>
+    <header><span class="n">11</span><h2>Clothing</h2><p>The team wears Churpay at churches, events and in the office. Shirts are white or ink, the logo sits small on the left chest, and golf shirts are always embroidered.</p></header>
     <div class="g4">
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 300 330" role="img" aria-label="White golf shirt with the main logo on the left chest">
-          <rect width="300" height="330" fill="#ECEFEE"/>
-          <path d="M96 34 L60 48 L14 98 L48 140 L72 122 L72 304 Q150 314 228 304 L228 122 L252 140 L286 98 L240 48 L204 34 Q150 58 96 34Z" fill="#FFFFFF" stroke="#C6CCC9" stroke-width="1.5"/>
-          <path d="M96 34 Q150 76 204 34 L190 24 Q150 50 110 24Z" fill="#FFFFFF" stroke="#C6CCC9" stroke-width="1.5"/>
-          <rect x="141" y="52" width="18" height="52" fill="#FFFFFF" stroke="#D3D8D6"/><circle cx="150" cy="68" r="2.5" fill="#C6CCC9"/><circle cx="150" cy="88" r="2.5" fill="#C6CCC9"/>
-          {{LOGO:170,100,48}}
-        </svg>
-        <figcaption><b>Golf shirt, white</b><span>Office and church visits.</span><div class="spec"><i>Main logo</i><i>Embroidered, 80 mm</i></div></figcaption>
-      </figure>
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 300 330" role="img" aria-label="Ink golf shirt with the on-dark logo on the left chest">
-          <rect width="300" height="330" fill="#ECEFEE"/>
-          <path d="M96 34 L60 48 L14 98 L48 140 L72 122 L72 304 Q150 314 228 304 L228 122 L252 140 L286 98 L240 48 L204 34 Q150 58 96 34Z" fill="#1B2430"/>
-          <path d="M96 34 Q150 76 204 34 L190 24 Q150 50 110 24Z" fill="#141B22"/>
-          <rect x="141" y="52" width="18" height="52" fill="#141B22"/><circle cx="150" cy="68" r="2.5" fill="#3A4452"/><circle cx="150" cy="88" r="2.5" fill="#3A4452"/>
-          {{LOGO:170,100,48,#FFFFFF}}
-        </svg>
-        <figcaption><b>Golf shirt, ink</b><span>Sales visits, Sundays and events.</span><div class="spec"><i>On-dark logo</i><i>Embroidered, 80 mm</i></div></figcaption>
-      </figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-shirt-white}}" alt="White golf shirt with the Churpay logo on the left chest"><figcaption><b>Golf shirt, white</b><span>Office and church visits.</span><div class="spec"><i>Main logo</i><i>Embroidered, 80 mm</i></div></figcaption></figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-shirt-ink}}" alt="Ink golf shirt with the on-dark Churpay logo"><figcaption><b>Golf shirt, ink</b><span>Sales visits, Sundays and events.</span><div class="spec"><i>On-dark logo</i><i>Embroidered, 80 mm</i></div></figcaption></figure>
       <figure class="mock">
         <svg class="art" viewBox="0 0 300 330" role="img" aria-label="White event T-shirt with a larger main logo across the chest">
           <rect width="300" height="330" fill="#ECEFEE"/>
@@ -420,17 +486,7 @@ figure{margin:0}
         </svg>
         <figcaption><b>Event T-shirt</b><span>Launches, conferences, church events.</span><div class="spec"><i>Main logo</i><i>Screen print, 220 mm</i></div></figcaption>
       </figure>
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 300 330" role="img" aria-label="Ink cap with the mark on the front">
-          <rect width="300" height="330" fill="#ECEFEE"/>
-          <path d="M66 206 Q66 96 150 90 Q234 96 234 206Z" fill="#1B2430"/>
-          <g stroke="#2A3542" stroke-width="2" fill="none"><path d="M150 92 L150 120"/><path d="M150 92 Q104 120 98 206"/><path d="M150 92 Q196 120 202 206"/><path d="M150 178 L150 206"/></g>
-          <circle cx="150" cy="92" r="6" fill="#141B22"/>
-          <path d="M56 204 Q150 250 244 204 L246 214 Q150 266 54 214Z" fill="#141B22"/>
-          {{MARK:130.6,128,42}}
-        </svg>
-        <figcaption><b>Cap</b><span>Outdoor events and travel days.</span><div class="spec"><i>Mark alone</i><i>Embroidered, 50 mm tall</i></div></figcaption>
-      </figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-cap}}" alt="Ink cap with the Churpay mark"><figcaption><b>Cap</b><span>Outdoor events and travel days.</span><div class="spec"><i>Mark alone</i><i>Embroidered, 50 mm tall</i></div></figcaption></figure>
     </div>
     <div class="g2">
       <div class="dont do"><div>Shirt colours: white and ink. Cream for special events if the founder approves.</div><div>Logo on the left chest (as worn). A name, if any, on the right chest in Figtree.</div></div>
@@ -438,42 +494,12 @@ figure{margin:0}
     </div>
   </section>
 
-  <!-- 10 -->
   <section class="chapter" id="gifts">
-    <header><span class="n">10</span><h2>Corporate gifts</h2><p>Gifts go to pastors, treasurers and partners, so they are useful, good quality and quiet. Choose fewer, better things. The logo is small; the gift is the point.</p></header>
+    <header><span class="n">12</span><h2>Corporate gifts</h2><p>Gifts go to pastors, treasurers and partners, so they are useful, good quality and quiet. Choose fewer, better things. The logo is small; the gift is the point.</p></header>
     <div class="g3">
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 300 260" role="img" aria-label="White mug with the main logo">
-          <rect width="300" height="260" fill="#ECEFEE"/>
-          <ellipse cx="148" cy="232" rx="80" ry="8" fill="#0B0D0F" opacity=".1"/>
-          <path d="M212 104 C262 104 262 196 212 196" fill="none" stroke="#C6CCC9" stroke-width="18"/>
-          <path d="M212 104 C262 104 262 196 212 196" fill="none" stroke="#FFFFFF" stroke-width="14"/>
-          <rect x="84" y="66" width="130" height="164" rx="12" fill="#FFFFFF" stroke="#C6CCC9" stroke-width="1.5"/>
-          <ellipse cx="149" cy="68" rx="65" ry="11" fill="#F4F7F6" stroke="#C6CCC9" stroke-width="1.5"/>
-          <ellipse cx="149" cy="69" rx="56" ry="7" fill="#5A3E2B"/>
-          {{LOGO:104,138,90}}
-        </svg>
-        <figcaption><b>Mug</b><div class="spec"><i>Main logo</i><i>Full-colour print, 70 mm</i><i>White ceramic</i></div></figcaption>
-      </figure>
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 300 260" role="img" aria-label="Ink notebook with the mark and a teal band">
-          <rect width="300" height="260" fill="#ECEFEE"/>
-          <g filter="url(#lift)"><rect x="82" y="26" width="140" height="208" rx="8" fill="#1B2430"/></g>
-          <rect x="82" y="26" width="12" height="208" rx="4" fill="#141B22"/>
-          <rect x="196" y="26" width="7" height="208" fill="#087F73"/>
-          {{MARK:126.5,106,40}}
-        </svg>
-        <figcaption><b>Notebook</b><div class="spec"><i>Mark alone</i><i>Printed, 30 mm</i><i>A5, ink cover</i></div></figcaption>
-      </figure>
-      <figure class="mock">
-        <svg class="art" viewBox="0 0 300 260" role="img" aria-label="Canvas tote bag with the main logo">
-          <rect width="300" height="260" fill="#ECEFEE"/>
-          <path d="M116 104 Q116 40 150 40 Q184 40 184 104" fill="none" stroke="#DCCFB8" stroke-width="10"/>
-          <g filter="url(#lift)"><path d="M72 100 L228 100 L236 240 L64 240Z" fill="#EFE6D6"/></g>
-          {{LOGO:96,160,108}}
-        </svg>
-        <figcaption><b>Tote bag</b><div class="spec"><i>Main logo</i><i>Screen print, 200 mm</i><i>Natural canvas</i></div></figcaption>
-      </figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-mug}}" alt="White mug with the Churpay logo"><figcaption><b>Mug</b><div class="spec"><i>Main logo</i><i>Full-colour print, 70 mm</i><i>White ceramic</i></div></figcaption></figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-notebook}}" alt="Ink notebook with the Churpay mark"><figcaption><b>Notebook</b><div class="spec"><i>Mark alone</i><i>Printed, 30 mm</i><i>A5, ink cover</i></div></figcaption></figure>
+      <figure class="mock photo"><img class="art" src="{{IMG:mock-tote}}" alt="Canvas tote bag with the Churpay logo"><figcaption><b>Tote bag</b><div class="spec"><i>Main logo</i><i>Screen print, 200 mm</i><i>Natural canvas</i></div></figcaption></figure>
       <figure class="mock">
         <svg class="art" viewBox="0 0 300 260" role="img" aria-label="Ink water bottle with the mark">
           <rect width="300" height="260" fill="#ECEFEE"/>
@@ -516,9 +542,8 @@ figure{margin:0}
     </div>
   </section>
 
-  <!-- 11 -->
   <section class="chapter" id="digital">
-    <header><span class="n">11</span><h2>Digital and stationery</h2><p>The same logo, colours and type on everything people hold or see on a screen.</p></header>
+    <header><span class="n">13</span><h2>Digital and stationery</h2><p>The same logo, colours and type on everything people hold or see on a screen.</p></header>
     <div class="g2">
       <figure class="mock">
         <svg class="art" viewBox="0 0 600 300" role="img" aria-label="Business card: ink front with the logo on dark, white back with contact details">
@@ -544,9 +569,111 @@ figure{margin:0}
     </div>
   </section>
 
-  <!-- 12 -->
+  <div class="part"><span>Part C</span><h2>CP Bank</h2><p>The bank the group is building, for everyone and rooted in the Church. Its logo does not exist yet: this part sets what it must be, so the founder can make it in Canva and every file, sign and card can follow.</p></div>
+
+  <section class="chapter" id="bank">
+    <header><span class="n">14</span><h2>The CP Bank brand</h2><p>CP Bank serves everyone, not only churches: fair loans, savings, and church building loans repaid from a church's giving. It shares the group's purpose and type, and it speaks in the more formal register.</p></header>
+    <div class="g2">
+      <div class="card"><div class="eyebrow">Positioning <span class="tag">Draft</span></div><p class="statement">A bank for everyone, rooted in the Church: fair money that builds families, businesses and places of worship.</p></div>
+      <div class="card"><div class="eyebrow">Promise <span class="tag">Draft</span></div><p class="quote" style="margin-top:10px">Fair money, for a greater purpose.</p><p class="sub" style="margin-top:8px">Echoes the group promise, so the bank sounds like family.</p></div>
+    </div>
+    <div class="tbl-wrap card" style="padding:6px 12px">
+      <table class="tbl">
+        <thead><tr><th></th><th>Churpay</th><th>CP Bank <span class="tag">Proposed</span></th></tr></thead>
+        <tbody>
+          <tr><td><b>Leads with</b></td><td>White and light surfaces, teal accents</td><td>Ink surfaces, teal accents: deeper and more permanent</td></tr>
+          <tr><td><b>Type</b></td><td>Figtree</td><td>Figtree, same scale, more use of SemiBold figures</td></tr>
+          <tr><td><b>Pictures</b></td><td>Warm sunset illustrations</td><td>Photography of real customers; illustration only in the app</td></tr>
+          <tr><td><b>Sunset colours</b></td><td>Marketing and warmth</td><td>Not used: coral sits too close to warning red on money screens</td></tr>
+          <tr><td><b>Voice</b></td><td>Church office on a Sunday</td><td>The treasurer at the annual meeting: plain, exact, formal</td></tr>
+          <tr><td><b>Logo</b></td><td>The Churpay logo</td><td>Its own logo, with "by churpay" underneath</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 class="sub">Where the CP Bank brand will have to work</h3>
+    <div class="g4">
+      <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-coins"/></svg><h3>Bank card</h3><p class="sub">Printed and embossed in one colour; next to the chip, the contactless sign and the card scheme logo.</p></div>
+      <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-qr"/></svg><h3>App icon</h3><p class="sub">Read at 16 px on a phone, next to every other bank's icon.</p></div>
+      <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><h3>Branch and ATM</h3><p class="sub">Lit fascia, ATM surround and screen, queue signs.</p></div>
+      <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-cert"/></svg><h3>Statements and letters</h3><p class="sub">Black-and-white printing, fax and photocopies still have to read.</p></div>
+    </div>
+  </section>
+
+  <section class="chapter" id="bank-logo">
+    <header><span class="n">15</span><h2>CP Bank logo brief</h2><p>For the founder, to design in Canva, and the same brief for any designer or agency brought in later. When the Canva file exists, its pages become the logo files and this book shows them.</p></header>
+    <div class="g2">
+      <div class="card">
+        <h3>It must</h3>
+        <div class="dont do" style="margin-top:10px">
+          <div>Say "CP Bank" clearly at 16 px and from across a street</div>
+          <div>Belong to the Churpay family: same rounded corners and spacing as the Churpay mark, without copying it</div>
+          <div>Have a symbol that works alone (app icon, card, favicon)</div>
+          <div>Work in one colour from day one: embossed cards, engraving, fax</div>
+          <div>Look permanent: a logo a 70-year-old trusts with their savings</div>
+          <div>Sit above "by churpay" without crowding it</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>It must not</h3>
+        <div class="dont" style="margin-top:10px">
+          <div>Use crosses, doves, church buildings or praying hands: the bank serves everyone</div>
+          <div>Look like another South African bank. Check against Absa, Capitec, Discovery Bank, FNB, Nedbank, Standard Bank and TymeBank before choosing colours or shapes</div>
+          <div>Use coral, red or gradients</div>
+          <div>Be generated by AI or traced from someone else's mark</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Pages the Canva file needs</h3>
+      <div class="pages">
+        <div><i class="pg light"></i>Full colour, light background</div>
+        <div><i class="pg dark"></i>Full colour, dark background</div>
+        <div><i class="pg light"></i>One colour, black</div>
+        <div><i class="pg dark"></i>One colour, white</div>
+        <div><i class="pg light sq"></i>Symbol alone</div>
+        <div><i class="pg light"></i>With "by churpay"</div>
+      </div>
+      <p class="sub" style="margin-top:12px">Export each page as PDF (shapes stay sharp) and PNG; the same script that makes the Churpay files makes CP Bank's.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="bank-rules">
+    <header><span class="n">16</span><h2>Banking communication</h2><p>A bank's words are regulated. These rules protect the licence application and, later, the customers. Compliance signs off every public CP Bank piece.</p></header>
+    <div class="notes">
+      <div><b>Before a licence: "bank" is a protected word</b><span>Under the Banks Act, only a registered bank may call itself a bank in public. Until the Prudential Authority grants a licence, CP Bank stays in internal plans, investor documents marked confidential, and conversations with regulators. It does not go on signs, vehicles, clothing, gifts, social media or the website.</span></div>
+    </div>
+    <div class="g3">
+      <div class="card"><h3>Every product page</h3><p class="sub" style="margin-top:6px">The registered name, registration number, licence status and, where it applies, the FSP and NCR numbers, in the footer. <span class="ph">Numbers to come</span></p></div>
+      <div class="card"><h3>Loans and credit</h3><p class="sub" style="margin-top:6px">Show the interest rate, all fees and the total cost of credit together. No "approved" before an approval, no "instant" unless it is.</p></div>
+      <div class="card"><h3>Savings</h3><p class="sub" style="margin-top:6px">Rates shown as yearly rates with the date they apply from. Deposit insurance marks only once CP Bank is a member and allowed to show them.</p></div>
+    </div>
+    <div class="say">
+      <div class="h">CP Bank says</div><div class="h">Never</div>
+      <div>Borrow R 50 000 over 24 months at 13,5% a year: R 2 388,85 a month, R 57 332,42 in total.</div><div class="no">Cheapest loans in South Africa!</div>
+      <div>Your church can borrow against 12 months of giving.</div><div class="no">Guaranteed approval for every church</div>
+      <div>We'll answer within two working days.</div><div class="no">Instant money, no questions asked</div>
+    </div>
+    <p class="fine">Figures in the examples are illustrations only, not offers. These rules are a starting point and do not replace legal and compliance advice.</p>
+  </section>
+
+  <div class="part"><span>Part D</span><h2>Governance</h2><p>Who approves what, and how anything with our names on it gets made.</p></div>
   <section class="chapter" id="ordering">
-    <header><span class="n">12</span><h2>Ordering branded items</h2><p>Anything with our logo that is printed, stitched, painted or stuck on goes through the same four steps. Suppliers get the logo files from us; they never download a logo from the internet or redraw it.</p></header>
+    <header><span class="n">17</span><h2>Approvals and ordering</h2><p>Anything with our logo that is printed, stitched, painted or stuck on goes through the same four steps. Suppliers get the logo files from us; they never download a logo from the internet or redraw it.</p></header>
+    <div class="card" style="padding:8px 14px">
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Decision</th><th>Who decides</th><th>Who is asked first</th></tr></thead>
+          <tbody>
+            <tr><td><b>New brand, name or logo</b></td><td>Founder</td><td>Board and legal, once they exist</td></tr>
+            <tr><td><b>Anything public using "CP Bank"</b></td><td>Founder</td><td>Compliance and the Prudential Authority rules</td></tr>
+            <tr><td><b>Signage, vehicles, clothing, gifts</b></td><td>Founder approves the proof</td><td>Supplier sends proof and sample</td></tr>
+            <tr><td><b>Campaigns, social posts, posters</b></td><td>Founder (later: marketing lead)</td><td>This book</td></tr>
+            <tr><td><b>Product screens and emails</b></td><td>Development, to this book</td><td>Founder for anything new</td></tr>
+            <tr><td><b>Changes to this book</b></td><td>Founder</td><td>Anyone may suggest</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
     <div class="steps">
       <div><em>Step 1</em><b>Brief</b>Item, quantity, logo version and size from the table below.</div>
       <div><em>Step 2</em><b>Proof</b>The supplier sends a digital proof showing size and colours.</div>
@@ -592,5 +719,5 @@ figure{margin:0}
     </div>
   </section>
 
-  <div class="foot"><span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span class="fine">Churpay brand guidelines · version 1.0 · 8 October 2026 · ask the founder before anything new is printed or posted</span></div>
+  <div class="foot"><span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span class="fine">Churpay Group brand guidelines · version 2.0 · 8 October 2026 · ask the founder before anything new is printed or posted</span></div>
 </div>
