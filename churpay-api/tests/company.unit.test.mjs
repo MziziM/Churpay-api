@@ -119,3 +119,9 @@ test("round 2 (2026-10-08): leaving, reviews, documents, suppliers and the Compa
   const today = await readFile(new URL("../src/routes.super-today.js", import.meta.url), "utf8");
   for (const key of ["goals", "reviews", "policies", "record"]) assert.match(today, new RegExp(`add\\("wait", "${key}"`));
 });
+
+test("supplier suggestions compare finance_entries.end_month (a date) with a date, not text (prod error 2026-10-08)", async () => {
+  const co = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
+  assert.match(co, /end_month >= date_trunc\('month', now\(\)\)::date/);
+  assert.doesNotMatch(co, /end_month >= to_char/);
+});

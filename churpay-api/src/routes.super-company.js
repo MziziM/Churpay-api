@@ -200,7 +200,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   async function supplierSuggestions(items) {
     const have = new Set(items.filter((i) => i.section === "SUPPLIER").map((i) => String(i.title).toLowerCase()));
     const rows = await db.any(`select distinct on (lower(description)) description, supplier, amount_cents as "amountCents", yearly from finance_entries
-      where kind = 'COST' and recurring = true and (end_month is null or end_month >= to_char(now(), 'YYYY-MM')) order by lower(description), spent_on desc`).catch(() => []);
+      where kind = 'COST' and recurring = true and (end_month is null or end_month >= date_trunc('month', now())::date) order by lower(description), spent_on desc`).catch(() => []);
     return rows.filter((r) => !have.has(String(r.description).toLowerCase())).slice(0, 20);
   }
 
