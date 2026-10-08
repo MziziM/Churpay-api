@@ -1,0 +1,270 @@
+<title>Churpay Growth Strategy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:24px;padding-block:24px 64px;display:grid;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{height:30px}
+.top .meta{font-size:12.5px;color:var(--muted);text-align:right}
+nav.page-pills{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--page);padding-block:10px}
+section{display:grid;gap:14px;scroll-margin-top:64px}
+section>h2{font-size:24px;margin-top:18px}
+section>.lead{color:var(--muted);max-width:68ch}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card p{font-size:14px;color:var(--muted);margin-top:6px}
+.card .il{width:120px;height:84px;margin-bottom:8px}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);display:grid;gap:4px}
+.kpi span{font-size:12px;color:var(--muted);display:block}
+.kpi b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.kpi em{font-style:normal;font-size:12.5px;color:var(--teal-deep);display:block;margin-top:2px}
+.quote{font-size:19px;line-height:1.4;font-weight:500;letter-spacing:-.01em;max-width:60ch}
+.tag{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--teal-pale);color:var(--teal-deep);margin-left:6px;vertical-align:2px}
+.tag.p{background:var(--art-pale);color:var(--art-dark)}
+.funnel{display:grid;gap:8px;margin-top:14px}
+.funnel>div{display:grid;grid-template-columns:150px 1fr 70px;gap:12px;align-items:center;font-size:13.5px}
+.funnel .track{height:22px;border-radius:6px;background:var(--line-2)}
+.funnel .fill{height:100%;border-radius:6px;background:var(--teal-deep)}
+.funnel .v{text-align:right;font-weight:600}
+.funnel .k{color:var(--muted)}
+@media (max-width:860px){.g3,.g4{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.g2,.g3,.g4{grid-template-columns:1fr}.wrap{padding-inline:16px}.top .meta{text-align:left}.funnel>div{grid-template-columns:96px 1fr 52px}}
+.mix{display:grid;gap:8px;margin-top:14px}
+.mix>div{display:grid;grid-template-columns:190px 1fr 80px;gap:12px;align-items:center;font-size:13.5px}
+.mix .track{height:22px;border-radius:6px;background:var(--line-2);display:flex;overflow:hidden}
+.mix .a{background:var(--teal-deep)}.mix .b{background:var(--art)}
+.mix .v{text-align:right;font-weight:600}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media (max-width:560px){.mix>div{grid-template-columns:110px 1fr 56px}}
+</style>
+{{SPRITE}}
+<div class="wrap">
+  <header class="top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="meta">Growth strategy and revenue streams<br>Prepared 8 October 2026 · October 2026 – December 2028</div>
+  </header>
+
+  <div class="greet">
+    <div>
+      <div class="eyebrow">Growth strategy</div>
+      <h1>Win the church with giving. Grow with everything the church pays for after that.</h1>
+      <p>Today almost all of our income comes from two lines: the monthly plan and the small fee on each gift. That works, but it means every rand of growth needs a new church. This strategy keeps signing churches at 10 per rep a month, and adds a second engine: earning more from each church we already serve, by selling the things churches already buy elsewhere, through the system they already use.</p>
+    </div>
+    <svg class="il" aria-hidden="true"><use href="#il-growth"/></svg>
+  </div>
+
+  <nav class="page-pills" aria-label="Sections">
+    <a class="page-pill" href="#summary">Summary</a>
+    <a class="page-pill" href="#today">Where we are</a>
+    <a class="page-pill" href="#engines">Growth engines</a>
+    <a class="page-pill" href="#live">Revenue today</a>
+    <a class="page-pill" href="#new">New streams</a>
+    <a class="page-pill" href="#mix">Revenue per church</a>
+    <a class="page-pill" href="#roadmap">Roadmap</a>
+    <a class="page-pill" href="#measure">What we measure</a>
+    <a class="page-pill" href="#rules">Rules</a>
+    <a class="page-pill" href="#decide">To decide</a>
+  </nav>
+
+  <section id="summary">
+    <h2>Summary</h2>
+    <div class="g4">
+      <div class="card kpi"><span>Revenue per paying church today</span><b class="num">R1,280</b><em>a month: R800 plan + R480 gift fees</em></div>
+      <div class="card kpi"><span>Target by December 2027</span><b class="num">R1,580</b><em>a month, +23% from the same church</em></div>
+      <div class="card kpi"><span>Income streams</span><b class="num">5 → 11</b><em>live today → by end 2027</em></div>
+      <div class="card kpi"><span>At 1,000 paying churches</span><b class="num">+R3.6m</b><em>a year from the extra R300 each</em></div>
+    </div>
+    <div class="card">
+      <h3>The strategy in five lines</h3>
+      <ul>
+        <li><b>Land with giving.</b> Online giving and cash counts stay the door in. Starter stays free so small churches join and grow with us.</li>
+        <li><b>Expand inside every church.</b> Move churches Starter → Growth → Church+, and sell add-ons they ask for: messages, kiosks, training, set-up, books done for them.</li>
+        <li><b>Sell to networks, not only churches.</b> One head office deal brings 40–80 congregations. Price it as a network licence.</li>
+        <li><b>Keep every church.</b> Churn under 1% a month. A church that leaves costs us a rep's day to replace.</li>
+        <li><b>Use our rails, not new ones.</b> Every new stream runs on what is already built: the giving engine, the shop, message packs, the portal and the kiosk.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="today">
+    <h2>Where we are</h2>
+    <p class="lead">Facts from the business plan, growth plan and the owner portal. Great Commission Church is the measured church behind the per-church figures.</p>
+    <div class="g3">
+      <div class="card"><svg class="il" aria-hidden="true"><use href="#ob-coins"/></svg><h3>Two lines carry the business</h3><p>Plan subscriptions (Growth R499, Church+ R1,499 a month) and the donor-paid fee of R2.50 + 1–1.5% per gift. Message packs and hardware add a little.</p></div>
+      <div class="card"><svg class="il" aria-hidden="true"><use href="#ob-church"/></svg><h3>Growth is one church at a time</h3><p>A rep costs about R19,000 a month and adds about R12,800 of monthly revenue every month. Growth equals reps × churches per rep.</p></div>
+      <div class="card"><svg class="il" aria-hidden="true"><use href="#il-builder"/></svg><h3>The product is already wide</h3><p>Giving, cash, members, kiosk, children, finance, shop, forms, calendar, serving, branches and CHUR AI are live. Most new streams need pricing and packaging, not new building.</p></div>
+    </div>
+  </section>
+
+  <section id="engines">
+    <h2>Five growth engines</h2>
+    <p class="lead">Each engine has an owner and one number. Engines 1 and 2 bring new churches; 3, 4 and 5 grow what each church is worth.</p>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Engine</th><th>How it works</th><th>Owner</th><th>The number</th></tr></thead>
+      <tbody>
+        <tr><td><b>1 · Reps in the field</b></td><td>10 paying churches per rep a month, from the marketing strategy's warm leads. Gauteng and KZN first, then Eastern Cape.</td><td>Sales</td><td>Paying churches per rep</td></tr>
+        <tr><td><b>2 · Networks and head offices</b></td><td>One agreement with a fellowship or network head office; their congregations join on a network licence and branch reports.</td><td>Founder</td><td>Congregations per signed network</td></tr>
+        <tr><td><b>3 · Upgrade path</b></td><td>Starter churches move to Growth when they want the kiosk, people or finance; Growth moves to Church+ at about 300 members or a second service.</td><td>Customer success</td><td>Upgrades a month</td></tr>
+        <tr><td><b>4 · More givers per church</b></td><td>Help each church reach 30% of members giving online: launch Sunday, QR stands, giving reminders, the member app. Each new giver adds fee income at no cost.</td><td>Customer success</td><td>Online givers ÷ members</td></tr>
+        <tr><td><b>5 · Add-ons and services</b></td><td>Sell what a live church needs next: message packs, kiosk kits, set-up and import, treasurer training, books done for them.</td><td>Sales + success</td><td>Add-on revenue per church</td></tr>
+      </tbody>
+    </table></div>
+    <div class="notes">
+      <div><b>Product-led reach costs nothing.</b><span>Every giving page carries "Powered by Churpay", every new visitor at a kiosk gets the app link, and every visiting member sees another church using it. Keep these on; they are free leads.</span></div>
+    </div>
+  </section>
+
+  <section id="live">
+    <h2>Revenue streams we have today</h2>
+    <p class="lead">Five streams are live and priced. The job here is to grow them, not to invent them.</p>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Stream</th><th>Price</th><th>What we keep</th><th>How we grow it</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><b>Plan subscriptions</b></td><td>Starter free · Growth R499 · Church+ R1,499 a month; R4,999 / R14,999 a year</td><td>All of it, less hosting and support</td><td>Upgrade path; push the yearly price (cash up front, fewer leavers)</td><td><span class="stw ok">Live</span></td></tr>
+        <tr><td><b>Fee per gift</b></td><td>R2.50 + 1.5% / 1.25% / 1% by plan, paid by the giver</td><td>All of it; Paystack's fee is the church's</td><td>More givers per church; bigger churches on Church+</td><td><span class="stw ok">Live</span></td></tr>
+        <tr><td><b>Message packs</b></td><td>R69 for 100 · R299 for 500 · an SMS uses four</td><td>About R20 on R69 and R58 on R299 when sent by WhatsApp</td><td>Plan allowances run out on busy churches; the Home bar sells the top-up</td><td><span class="stw ok">Live</span></td></tr>
+        <tr><td><b>Church kit and set-up visits</b></td><td>Kiosks R6,900–R18,900 · QR packs R790 · labels R390 · visit R950</td><td>About R1,400–R3,200 a kiosk; R950 a visit</td><td>Offer the kit at every Growth sign-up; label rolls repeat every few months</td><td><span class="stw ok">Live</span></td></tr>
+        <tr><td><b>Shop and project fundraising</b></td><td>Same fee as giving, baked into the item price</td><td>The platform fee on each order</td><td>Show churches the shop for camps, T-shirts, building projects and conferences</td><td><span class="stw ok">Live</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="new">
+    <h2>New revenue streams</h2>
+    <p class="lead">Ranked by how much is already built and how close it is to what churches ask for. Prices are proposals for the founder to decide; none are on sale until approved.</p>
+    <div class="g2">
+      <div class="card">
+        <h3>1 · Network licence <span class="tag p">Proposed</span></h3>
+        <p>For fellowships and head offices with 10+ congregations. Branches, levies and branch reports are already built.</p>
+        <ul><li>Head office R2,500 a month + R350 per congregation on Growth features</li><li>Every congregation keeps its own giving fees</li><li>Built: yes · Ready: Q4 2026</li></ul>
+      </div>
+      <div class="card">
+        <h3>2 · Set-up and member import <span class="tag p">Proposed</span></h3>
+        <p>We load the church's members, households, funds and last year's giving from Excel, and train the team in one session.</p>
+        <ul><li>R1,500 once; free with a yearly plan</li><li>Import tool and mapping already live</li><li>Ready: now</li></ul>
+      </div>
+      <div class="card">
+        <h3>3 · Treasurer workshops <span class="tag p">Proposed</span></h3>
+        <p>Half-day paid workshops on 18A, cash controls and month close, with a Churpay certificate. Also our best lead source.</p>
+        <ul><li>R350 a person; free for treasurers of live churches</li><li>One workshop a month per province</li><li>Ready: Q1 2027</li></ul>
+      </div>
+      <div class="card">
+        <h3>4 · CHUR AI top-ups <span class="tag p">Proposed</span></h3>
+        <p>Plans already include 50 / 300 / 1,000 answers a month. Busy churches buy more, like message packs.</p>
+        <ul><li>Price after 2–4 weeks of measured cost per answer</li><li>Tracking and caps are live</li><li>Ready: November 2026</li></ul>
+      </div>
+      <div class="card">
+        <h3>5 · Events and conference tickets <span class="tag p">Proposed</span></h3>
+        <p>Conferences, camps and gala dinners sold through the shop and giving rails, with check-in at the kiosk.</p>
+        <ul><li>Same fee as giving, paid by the buyer</li><li>Needs a ticket type and QR check-in on the shop</li><li>Ready: Q1 2027 (before Easter conferences)</li></ul>
+      </div>
+      <div class="card">
+        <h3>6 · Books done for you <span class="tag p">Proposed</span></h3>
+        <p>For churches with no treasurer time: our bookkeeper (or a partner accountant) runs their month close, bank matching and 18A in the portal.</p>
+        <ul><li>R1,200 a month on top of Growth or Church+</li><li>Bank inbox, statements and month close are live</li><li>Ready: Q2 2027, after the finance hire</li></ul>
+      </div>
+      <div class="card">
+        <h3>7 · Branded church app <span class="tag p">Proposed</span></h3>
+        <p>Large churches want their own name and icon in the app stores. The branding palette already reaches the app.</p>
+        <ul><li>R15,000 set-up + R1,000 a month, Church+ only</li><li>Needs a per-church store build process</li><li>Ready: Q3 2027</li></ul>
+      </div>
+      <div class="card">
+        <h3>8 · Partner referrals <span class="tag p">Proposed</span></h3>
+        <p>Church insurance, funeral cover, sound and AV, building contractors. We introduce; the partner sells and pays us a fee.</p>
+        <ul><li>Referral fee per signed client, agreed per partner</li><li>We only refer: selling insurance needs an FSP licence</li><li>Ready: Q2 2027</li></ul>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Later: CP Bank <span class="tag">Separate plan</span></h3>
+      <p>Church building loans sized on 12+ months of Churpay giving and repaid from the payout. It is the biggest prize and the slowest: partner bank accounts first, then an NCR credit licence, then a mutual bank. It has its own plan and does not appear in the figures here.</p>
+    </div>
+  </section>
+
+  <section id="mix">
+    <h2>Revenue per paying church</h2>
+    <p class="lead">Average monthly revenue from one paying church in Gauteng, today and the December 2027 target. The plan and gift fee lines are measured; the rest are targets.</p>
+    <div class="card">
+      <h3>Today R1,280 → target R1,580 a month</h3>
+      <div class="mix">
+        <div><span class="k">Today</span><div class="track"><i class="a" style="width:81%"></i></div><span class="v">R1,280</span></div>
+        <div><span class="k">December 2027</span><div class="track"><i class="a" style="width:86%"></i><i class="b" style="width:14%"></i></div><span class="v">R1,580</span></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--teal-deep)"></i>Plan and gift fees</span><span><i style="background:var(--art)"></i>Add-ons and services</span></div>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Line, per paying church a month</th><th class="r">Today</th><th class="r">Dec 2027</th><th>What changes</th></tr></thead>
+      <tbody>
+        <tr><td><b>Plan subscription</b></td><td class="r num">R800</td><td class="r num">R800</td><td>Same mix; upgrades offset by network discounts</td></tr>
+        <tr><td><b>Fees on gifts and shop orders</b></td><td class="r num">R480</td><td class="r num">R560</td><td>Online givers from ~20 to ~24 per church; shop and tickets</td></tr>
+        <tr><td><b>Message packs</b></td><td class="r num">—</td><td class="r num">R30</td><td>One R69 or R299 pack every few months</td></tr>
+        <tr><td><b>Kit, labels and visits</b></td><td class="r num">—</td><td class="r num">R60</td><td>One kiosk in four churches, spread over 36 months, plus labels</td></tr>
+        <tr><td><b>Set-up and import</b></td><td class="r num">—</td><td class="r num">R30</td><td>Half of monthly-plan churches pay R1,500, spread over 24 months</td></tr>
+        <tr><td><b>Workshops, AI top-ups, books, referrals</b></td><td class="r num">—</td><td class="r num">R100</td><td>Small per church; books done for you is R1,200 from about 1 church in 15</td></tr>
+        <tr class="tot"><td><b>Total</b></td><td class="r num"><b>R1,280</b></td><td class="r num"><b>R1,580</b></td><td>+R300 a month, +23%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="fine">Planning targets, not a forecast. They are kept separate from the growth plan and business plan figures, which still use R1,280; once a stream has three months of real sales, move it into those plans.</p>
+  </section>
+
+  <section id="roadmap">
+    <h2>Roadmap</h2>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>When</th><th>Growth</th><th>New revenue</th></tr></thead>
+      <tbody>
+        <tr><td><b>Oct – Dec 2026</b></td><td>Gauteng reps to 4; first two network head-office meetings; launch-Sunday kit for every new church</td><td>Set-up and import fee; network licence price agreed; CHUR AI top-up priced</td></tr>
+        <tr><td><b>Jan – Mar 2027</b></td><td>8 reps; KZN team; first network live; customer success lead hired</td><td>Treasurer workshops monthly; event tickets before Easter conferences</td></tr>
+        <tr><td><b>Apr – Jun 2027</b></td><td>10 reps; Starter → Growth upgrade campaign; givers-per-church push</td><td>Books done for you; first partner referrals</td></tr>
+        <tr><td><b>Jul – Dec 2027</b></td><td>Eastern Cape; denominations at 40–80 churches per sign-on</td><td>Branded church app; review all prices for 2028</td></tr>
+        <tr><td><b>2028</b></td><td>SADC churches with African head offices; free trial ends for new churches</td><td>CP Bank stage 1 (partner accounts) if its plan is approved</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="measure">
+    <h2>What we measure</h2>
+    <div class="g3">
+      <div class="card"><h3>Revenue per paying church</h3><p>All income ÷ paying churches, monthly, in the owner Finance tab. Target R1,580 by December 2027.</p></div>
+      <div class="card"><h3>Revenue by stream</h3><p>Each stream as its own line in the P&amp;L, so we can see which ones are worth the effort and drop the rest after six months.</p></div>
+      <div class="card"><h3>Net revenue kept</h3><p>Revenue this month from churches we had a year ago ÷ their revenue then. Over 100% means existing churches grow faster than they leave.</p></div>
+      <div class="card"><h3>Churches leaving</h3><p>Under 1% a month. Every church that leaves gets a call to learn why.</p></div>
+      <div class="card"><h3>Upgrades</h3><p>Starter → Growth and Growth → Church+ each month.</p></div>
+      <div class="card"><h3>Givers per church</h3><p>Online givers ÷ members. Target 30%.</p></div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <h2>Rules that protect the name</h2>
+    <div class="notes">
+      <div><b>We never sell or share member data.</b><span>No adverts to members, no data to partners. Partners get an introduction only when the church asks (POPIA).</span></div>
+      <div><b>We never hold the church's money.</b><span>Every stream settles through Paystack into the church's own account, or is billed to the church as an invoice.</span></div>
+      <div><b>We refer, we don't sell regulated products.</b><span>Insurance, loans and investments need licences we don't have. Until CP Bank is licensed, we only introduce licensed partners.</span></div>
+      <div><b>No add-on is pushed on a church that can't use it.</b><span>Reps sell a kiosk only to a church that will use it every Sunday. A bad sale makes a church leave.</span></div>
+      <div><b>Watch the VAT limit.</b><span>Hardware, services and fees all count toward the compulsory VAT registration limit. The accountant checks the total every quarter.</span></div>
+    </div>
+  </section>
+
+  <section id="decide">
+    <h2>For the founder to decide</h2>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Decision</th><th>Proposal</th><th>By</th></tr></thead>
+      <tbody>
+        <tr><td><b>Network licence price</b></td><td>R2,500 a month + R350 per congregation</td><td>November 2026</td></tr>
+        <tr><td><b>Set-up and import fee</b></td><td>R1,500 once, free with a yearly plan</td><td>October 2026</td></tr>
+        <tr><td><b>Workshop price</b></td><td>R350 a person, free for live churches</td><td>December 2026</td></tr>
+        <tr><td><b>Books done for you</b></td><td>R1,200 a month; in-house or partner accountant</td><td>March 2027</td></tr>
+        <tr><td><b>Branded app</b></td><td>R15,000 set-up + R1,000 a month, Church+ only</td><td>June 2027</td></tr>
+        <tr><td><b>Rep commission on add-ons</b></td><td>10% of what we keep, as on hardware</td><td>November 2026</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <p class="fine">Churpay · churpay.com · Growth strategy and revenue streams, October 2026. Live prices are from the business plan, church kit and message packs; everything marked Proposed is for the founder to decide and is not on sale.</p>
+</div>
+<script>
+(function(){var pills=[].slice.call(document.querySelectorAll('nav .page-pill'));var secs=pills.map(function(p){return document.querySelector(p.getAttribute('href'))});
+function on(){var y=window.scrollY+120,idx=0;secs.forEach(function(s,i){if(s&&s.offsetTop<=y)idx=i});pills.forEach(function(p,i){p.classList.toggle('on',i===idx)})}
+window.addEventListener('scroll',on,{passive:true});on();})();
+</script>
