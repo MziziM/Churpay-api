@@ -67,7 +67,7 @@ function decodeFile(input) {
 
 export function createHrRouter({ db, requireSuperRole }) {
   const router = express.Router();
-  const requireOwner = requireSuperRole("OWNER");
+  const requireOwner = requireSuperRole("OWNER", "HR"); // the HR person runs HR with the owner (founder 2026-10-08)
   const requireTeam = requireSuperRole("OWNER", "SALES");
   const actor = (req) => text(req.superAdmin?.email, 200).toLowerCase();
   const isRep = (req) => String(req.superAdmin?.superRole || "").toUpperCase() === "SALES";

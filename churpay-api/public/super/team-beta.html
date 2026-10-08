@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<script>
+/* Reports this page's crashes to Churpay (src/error-tracking.js), so a broken screen is seen before a church phones. */
+(function(){var n=0;function send(kind,msg,stack){if(n++>=5)return;try{fetch('/api/public/client-errors',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({source:'team-portal',kind:kind,message:String(msg||'').slice(0,500),stack:String(stack||'').slice(0,3000),page:location.pathname+location.hash})}).catch(function(){});}catch(e){}}
+window.addEventListener('error',function(e){if(e&&e.message)send('error',e.message,e.error&&e.error.stack);});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send('promise',r&&r.message||String(r),r&&r.stack);});})();
+</script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Churpay team</title>
+<link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Churpay team" />
+<script>
+  try {
+    if (!window.localStorage.getItem('churpay.super.token')) window.location.replace('/super/login/');
+  } catch (_err) {
+    window.location.replace('/super/login/');
+  }
+</script>
+<style>
+  .panel{display:none}.panel.active{display:block}
+  .section-page{display:none}.section-page.active{display:block}
+  .beta-full-panel[hidden]{display:none}
+  .beta-full-panel{position:fixed;inset:0;z-index:9997;background:var(--page);overflow:auto;padding:12px}
+  .beta-full-shell{width:100%;min-height:100%;margin:0 auto}
+  .beta-full-head{margin-bottom:16px}
+  .beta-full-head .page-head{align-items:flex-start}
+  .beta-full-title h2{margin:0 0 4px;font-size:20px;line-height:1.15;color:var(--ink)}
+  .beta-full-title p{margin:0;color:var(--muted);font-size:13px}
+  .beta-full-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .beta-form-panel{z-index:9999}
+  .beta-form-card{padding:18px}
+  .beta-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .beta-form-section-title{grid-column:1/-1;margin:8px 0 2px;color:var(--ink);font-size:13px;font-weight:800}
+  .beta-form-help{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+  .table-count-note{color:var(--muted);font-size:12px;margin:8px 0 0}
+  .me-menu{position:relative}
+  .me{border:0;cursor:pointer}
+  .me-popover[hidden]{display:none}
+  .me-popover{position:absolute;right:0;top:calc(100% + 8px);z-index:10000;min-width:148px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+  .me-popover button{width:100%;justify-content:flex-start}
+  @media (max-width:760px){.beta-full-panel{padding:8px}.beta-full-head .page-head{display:block}.beta-full-actions{justify-content:flex-start;margin-top:12px}.beta-form-card{padding:14px}}
+  /* a rep has no classic portal, church search, notifications or assistant to go to */
+  .nv-top [data-week]{display:none}
+  .nav button[hidden],.btn[hidden]{display:none!important}
+  .today-row.today-static{cursor:default;opacity:1;color:inherit}.today-go[hidden]{display:none}
+  .tm-alert{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}.tm-alert:last-child{border-bottom:0}
+  .tm-alert b{color:var(--ink);font-size:14px}.tm-alert small{color:var(--muted);font-size:12px}
+  .tm-alert code{font-size:12px;color:var(--muted);white-space:pre-wrap;word-break:break-word}
+  .rail [data-rail="back"],.rail [data-rail="search"],.rail [data-rail="bell"],.rail [data-rail="ai"]{display:none}
+</style>
+<link rel="stylesheet" href="/admin/beta-tables.css?v=20260917tables3" />
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
+<link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
+<link rel="stylesheet" href="/admin/portal-tools.css?v=20260918tools1" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260923betafirst14" />
+<link rel="stylesheet" href="/super/sales-crm.css?v=20260921crm17" />
+<script src="/admin/beta-tables.js?v=20260916tables2"></script>
+<script src="/super/sales-crm.js?v=20260921crm18"></script>
+<script src="/super/team-pay.js"></script>
+<script src="/super/finance.js"></script>
+<script src="/super/today.js"></script>
+<script src="/super/hr.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topnav">
+    <img class="logo" src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" />
+    <span class="beta-badge">Team</span>
+    <nav class="nav" id="nav">
+      <button data-tab="today" data-role="STANDBY" hidden><i class="ti ti-checklist" aria-hidden="true"></i> Today</button>
+      <button data-tab="alerts" data-role="STANDBY" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i> Alerts</button>
+      <button data-tab="finance" data-role="ACCOUNTANT" hidden><i class="ti ti-report-money" aria-hidden="true"></i> Finance</button>
+      <button data-tab="hr" data-role="HR" hidden><i class="ti ti-users" aria-hidden="true"></i> HR</button>
+      <button data-tab="account"><i class="ti ti-user-circle" aria-hidden="true"></i> Account</button>
+    </nav>
+    <div class="me-menu">
+      <button class="me" id="betaUserMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="betaUserMenu"><span id="betaAvatar" class="av">CP</span><span id="betaUserName">Loading</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="me-popover" id="betaUserMenu" role="menu" aria-labelledby="betaUserMenuBtn" hidden>
+        <button class="btn ghost" id="betaSignOutBtn" type="button" role="menuitem"><i class="ti ti-logout" aria-hidden="true"></i> Sign out</button>
+      </div>
+    </div>
+    <span id="betaWho" hidden></span>
+  </div>
+
+  <!-- TODAY (standby): the owner's Today list, read-only -->
+  <section class="panel" data-panel="today">
+    <div class="page-head" data-sunset-head="1"><div><h3>Today</h3><p>What is waiting across Churpay. Tell the owner about anything red.</p></div></div>
+    <div id="tmToday"></div>
+  </section>
+
+  <!-- ALERTS (standby): errors the platform noticed -->
+  <section class="panel" data-panel="alerts">
+    <div class="page-head" data-sunset-head="1"><div><h3>Alerts</h3><p>Errors the platform noticed in the last days.</p></div></div>
+    <section class="card sunset sales-crm-records" data-sunset-record="1"><h3>Open errors</h3><div class="sub">Most clear by themselves. If churches phone about the same thing, call the owner.</div><div id="tmAlerts"><p class="sub">Loading…</p></div></section>
+  </section>
+
+  <!-- FINANCE (accountant): the owner's Finance tab, read-only -->
+  <section class="panel" data-panel="finance">
+    <div class="section-tabs" aria-label="Finance sections" data-sub="finance">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-layout-dashboard" aria-hidden="true"></i></span><span class="qa-label">Overview</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-arrow-down-left" aria-hidden="true"></i></span><span class="qa-label">Income</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></span><span class="qa-label">Costs</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-table" aria-hidden="true"></i></span><span class="qa-label">Profit and loss</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">By office</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Investor measures</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Investor pack</span></button>
+    </div>
+    <div class="section-page active" data-page="finoverview"><div id="suFinOverview"></div></div>
+    <div class="section-page" data-page="finincome"><div id="suFinIncome"></div></div>
+    <div class="section-page" data-page="fincosts"><div id="suFinCosts"></div></div>
+    <div class="section-page" data-page="finpnl"><div id="suFinPnl"></div></div>
+    <div class="section-page" data-page="finplan"><div id="suFinPlan"></div></div>
+    <div class="section-page" data-page="finoffices"><div id="suFinOffices"></div></div>
+    <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
+    <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
+  </section>
+
+  <!-- HR: the owner's HR tab; the owner still approves the pay run and marks it paid -->
+  <section class="panel" data-panel="hr">
+    <div class="section-tabs" aria-label="HR sections" data-sub="hr">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-users" aria-hidden="true"></i></span><span class="qa-label">Team</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-wallet" aria-hidden="true"></i></span><span class="qa-label">Pay</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-receipt" aria-hidden="true"></i></span><span class="qa-label">Claims</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-beach" aria-hidden="true"></i></span><span class="qa-label">Leave</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-device-laptop" aria-hidden="true"></i></span><span class="qa-label">Equipment</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">Offices</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-calendar-due" aria-hidden="true"></i></span><span class="qa-label">Deadlines</span></button>
+    </div>
+    <div class="section-page active" data-page="hrteam"><div id="suHrTeam"></div></div>
+    <div class="section-page" data-page="hrpay"><div id="suHrPay"></div></div>
+    <div class="section-page" data-page="hrclaims"><div id="suHrClaims"></div></div>
+    <div class="section-page" data-page="hrleave"><div id="suHrLeave"></div></div>
+    <div class="section-page" data-page="hrequipment"><div id="suHrEquipment"></div></div>
+    <div class="section-page" data-page="hroffices"><div id="suHrOffices"></div></div>
+    <div class="section-page" data-page="hrdeadlines"><div id="suHrDeadlines"></div></div>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section class="panel" data-panel="account">
+    <div class="page-head" data-sunset-head="1"><div><h3>Account</h3><p>Your sign-in to the Churpay team workspace.</p></div></div>
+    <div class="sunset-overview"><div class="nv-grid hy" style="grid-template-columns:1.2fr 1fr">
+      <section class="card"><h3>You</h3><div class="sub">How you sign in and where codes go</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b id="tmName">—</b><small>Name</small></span></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b id="tmEmail">—</b><small>Sign-in email, and where your security code is sent</small></span></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b id="tmRole">—</b><small>What you can see. The owner changes it in Admin › Staff access.</small></span></div>
+        </div>
+      </section>
+      <section class="card"><h3>Password</h3><div class="sub">If you were given a temporary password, replace it now.</div>
+        <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Your own password</b><small>At least 10 characters. You stay signed in on this device.</small></span></div></div>
+        <a class="btn block" id="tmChangePasswordBtn" role="button" tabindex="0">Change password</a>
+      </section>
+    </div></div>
+  </section>
+
+</div>
+<script>
+/* Churpay's own staff (2026-10-08): Accountant reads Finance, HR runs HR, Standby watches Today and the alerts.
+   The server refuses everything else for these roles; the tabs only show what each may open. */
+window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
+(function(){
+  var TOKEN_KEY='churpay.super.token';
+  var ROLE_NAMES={ACCOUNTANT:'Accountant · Finance, read only',HR:'HR · the team, pay, claims and leave',STANDBY:'Standby · Today and alerts'};
+  function $(id){ return document.getElementById(id); }
+  function setText(id,v){ var n=$(id); if(n) n.textContent=String(v||'—'); }
+  function token(){ try{ return window.localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }
+  function redirectToLogin(){ try{ window.localStorage.removeItem(TOKEN_KEY); }catch(_e){} window.location.replace('/super/login/'); }
+  function initials(name){ var p=String(name||'').trim().split(/\s+/).filter(Boolean); return ((p[0]||'C')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(); }
+  function api(path){ return fetch('/api/super'+path,{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'}).then(function(r){ if(r.status===401){ redirectToLogin(); throw new Error('Signed out'); } return r.json().then(function(d){ if(!r.ok) throw new Error(d&&d.error||'Could not load'); return d; }); }); }
+
+  var btn=$('betaUserMenuBtn'), menu=$('betaUserMenu');
+  function closeMenu(){ menu.hidden=true; btn.setAttribute('aria-expanded','false'); }
+  btn.addEventListener('click',function(ev){ ev.stopPropagation(); if(menu.hidden){ menu.hidden=false; btn.setAttribute('aria-expanded','true'); $('betaSignOutBtn').focus(); } else closeMenu(); });
+  document.addEventListener('click',function(ev){ if(!menu.hidden && !ev.target.closest('.me-menu')) closeMenu(); });
+  document.addEventListener('keydown',function(ev){ if(ev.key==='Escape' && !menu.hidden){ ev.preventDefault(); closeMenu(); btn.focus(); } });
+  $('betaSignOutBtn').addEventListener('click',redirectToLogin);
+
+  var nav=$('nav'), mounted={};
+  function open(tab){
+    nav.querySelectorAll('button[data-tab]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-tab')===tab); });
+    document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.getAttribute('data-panel')===tab); });
+    window.scrollTo(0,0);
+    if(tab==='today'&&window.ChurpayToday){ if(!mounted.today){ mounted.today=1; ChurpayToday.mount($('tmToday')); } else ChurpayToday.reload(); }
+    if(tab==='alerts') loadAlerts();
+    if(tab==='finance'&&window.ChurpayFinance) ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack')});
+    if(tab==='hr'&&!mounted.hr){ mounted.hr=1; if(window.TeamPay) TeamPay.mount({team:$('suHrTeam'),pay:$('suHrPay')}); if(window.ChurpayHr) ChurpayHr.mount({claims:$('suHrClaims'),leave:$('suHrLeave'),equipment:$('suHrEquipment'),offices:$('suHrOffices'),deadlines:$('suHrDeadlines')}); }
+  }
+  nav.querySelectorAll('button[data-tab]').forEach(function(b){ b.addEventListener('click',function(){ open(b.getAttribute('data-tab')); }); });
+  if(window.BetaTables) BetaTables.bindPager(document);
+
+  function loadAlerts(){
+    var host=$('tmAlerts');
+    api('/app-errors').then(function(d){
+      while(host.firstChild) host.removeChild(host.firstChild);
+      var rows=(d&&d.errors)||[];
+      if(!rows.length){ var p=document.createElement('p'); p.className='sub'; p.textContent='No open errors. All quiet.'; host.appendChild(p); return; }
+      rows.forEach(function(e){
+        var item=document.createElement('div'); item.className='tm-alert';
+        var b=document.createElement('b'); b.textContent=String(e.message||'Error').slice(0,240); item.appendChild(b);
+        var s=document.createElement('small'); var when=e.lastSeenAt?new Date(e.lastSeenAt).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+        s.textContent=[e.source,e.churchName,e.route,(e.occurrences||1)+' time'+(Number(e.occurrences)===1?'':'s'),when?'last '+when:''].filter(Boolean).join(' · '); item.appendChild(s);
+        host.appendChild(item);
+      });
+    }).catch(function(err){ host.textContent=err.message||'Could not load the alerts'; });
+  }
+
+  api('/me').then(function(me){
+    var p=(me&&me.profile)||me||{}; var role=String(p.superRole||'').toUpperCase();
+    if(!ROLE_NAMES[role]){ window.location.replace(role==='SALES'?'/super/sales-beta.html':'/super/beta.html'); return; }
+    var name=p.fullName||p.name||p.email||'';
+    setText('betaUserName',name); setText('betaAvatar',initials(name)); setText('betaWho',name);
+    setText('tmName',name); setText('tmEmail',p.email); setText('tmRole',ROLE_NAMES[role]);
+    var first=null;
+    nav.querySelectorAll('button[data-role]').forEach(function(b){ var mine=b.getAttribute('data-role')===role; b.hidden=!mine; if(mine&&!first) first=b.getAttribute('data-tab'); });
+    open(first||'account');
+  }).catch(function(){});
+
+  $('tmChangePasswordBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); this.click(); } });
+  $('tmChangePasswordBtn').addEventListener('click',function(){
+    SalesCrm.formPanel({title:'Change password',detail:'At least 10 characters. You stay signed in on this device.',mode:'Account',submitText:'Change password',fields:[
+      {key:'currentPassword',label:'Current password',type:'password',required:true,autocomplete:'current-password'},
+      {key:'newPassword',label:'New password',type:'password',required:true,autocomplete:'new-password'},
+      {key:'confirmPassword',label:'New password again',type:'password',required:true,autocomplete:'new-password'}
+    ]}).then(function(values){
+      if(!values) return;
+      if(values.newPassword!==values.confirmPassword){ SalesCrm.toast('The two new passwords do not match'); return; }
+      return SalesCrm.request('/me/password',{method:'POST',body:{currentPassword:values.currentPassword,newPassword:values.newPassword}}).then(function(){ SalesCrm.toast('Password changed'); });
+    }).catch(function(err){ SalesCrm.toast(err&&err.message?err.message:'Could not change the password'); });
+  });
+})();
+</script>
+<script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
+<script>window.BETA_SUNSET={portal:"team"};</script>
+<script src="/admin/beta-sunset.js" defer></script>
+<script src="/super/portal-tools.js" defer></script>
+</body>
+</html>

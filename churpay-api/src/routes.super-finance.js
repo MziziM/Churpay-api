@@ -148,6 +148,7 @@ export function createMoney(db) {
 export function createFinanceRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireOwner = requireSuperRole("OWNER");
+  const requireFinanceRead = requireSuperRole("OWNER", "ACCOUNTANT"); // the accountant reads Finance; only the owner changes it
   const actor = (req) => text(req.superAdmin?.email, 200).toLowerCase();
   const { ENTRY_COLUMNS, money } = createMoney(db);
 
@@ -238,7 +239,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
 
   router.get(
     "/finance",
-    requireOwner,
+    requireFinanceRead,
     wrap(async (req, res) => {
       const count = Math.min(Math.max(Number(req.query.months) || 12, 3), 24);
       const months = monthList(count);
@@ -283,7 +284,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
   // company-wide.
   router.get(
     "/finance/offices",
-    requireOwner,
+    requireFinanceRead,
     wrap(async (req, res) => {
       const months = monthList(12);
       const from = `${months[0]}-01`;

@@ -10,7 +10,9 @@
   function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
   function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
   function clear(node){ while(node&&node.firstChild) node.removeChild(node.firstChild); }
-  function btn(label, iconName, cls){ var b=make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); return b; }
+  function btn(label, iconName, cls){ var b=make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); if(readOnly()&&!/^(Download|Open the investor pack|Print)/.test(label)) b.hidden=true; return b; }
+  // the accountant's staff page reads Finance; only the owner adds, edits or deletes (founder 2026-10-08)
+  function readOnly(){ return !!window.CHURPAY_FINANCE_READONLY; }
   function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function rands(c){ var n=Math.round(Number(c||0))/100; var neg=n<0; n=Math.abs(n); var whole=Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); var cc=Math.round((n%1)*100); return (neg?'−':'')+'R '+whole+(cc?','+String(cc).padStart(2,'0'):''); }
   function randsK(c){ var n=Number(c||0)/100; var a=Math.abs(n); var s=a>=1e6?(a/1e6).toFixed(1).replace('.',',')+'m':a>=1e4?Math.round(a/1e3)+'k':Math.round(a).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); return (n<0?'−':'')+'R '+s; }
@@ -214,7 +216,7 @@
     var pathSel=make('select'); Object.keys(pl.paths).forEach(function(k){ var o=make('option','',pl.paths[k]); o.value=k; if(k===pl.path) o.selected=true; pathSel.appendChild(o); });
     var rateSel=make('select'); pl.rates.forEach(function(r){ var o=make('option','',r+' paying churches per rep a month'); o.value=r; if(r===pl.rate) o.selected=true; rateSel.appendChild(o); });
     function save(){ request('/finance/settings',{method:'PATCH',body:{planPath:pathSel.value,planRate:rateSel.value}}).then(load).catch(fail); }
-    pathSel.addEventListener('change',save); rateSel.addEventListener('change',save);
+    pathSel.addEventListener('change',save); rateSel.addEventListener('change',save); if(readOnly()){ pathSel.disabled=true; rateSel.disabled=true; }
     var l1=make('label','field'); l1.appendChild(make('span','','Plan')); l1.appendChild(pathSel); var l2=make('label','field'); l2.appendChild(make('span','','Sales pace')); l2.appendChild(rateSel); pick.appendChild(l1); pick.appendChild(l2); c.appendChild(pick);
     var facts=make('div','fin-tiles small');
     function fact(label,value){ var d=make('div','fin-tile'); d.appendChild(make('span','',label)); d.appendChild(make('b','num',value)); facts.appendChild(d); }

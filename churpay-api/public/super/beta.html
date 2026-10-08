@@ -113,6 +113,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/finance.js?v=20261007fin5"></script>
 <script src="/super/today.js?v=20261007today3"></script>
 <script src="/super/hr.js?v=20261007hr1"></script>
+<script src="/super/staff.js"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -242,6 +243,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button class="active" type="button"><span class="ci"><i class="ti ti-list" aria-hidden="true"></i></span><span class="qa-label">Directory</span></button>
       <button type="button"><span class="ci"><i class="ti ti-file-certificate" aria-hidden="true"></i></span><span class="qa-label">Onboarding</span></button>
       <button type="button"><span class="ci"><i class="ti ti-users" aria-hidden="true"></i></span><span class="qa-label">Members</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-heart-broken" aria-hidden="true"></i></span><span class="qa-label">At risk</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-mail-forward" aria-hidden="true"></i></span><span class="qa-label">Message churches</span></button>
     </div>
     <div class="section-page active" data-page="directory">
       <div class="row c-1"><div class="card"><i class="ti ti-building-church exp" aria-hidden="true"></i><h3>Church directory <span id="suChurchCount" class="sub" style="float:right"></span></h3>
@@ -257,6 +260,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <div class="row c-1"><div class="card"><i class="ti ti-users exp" aria-hidden="true"></i><h3>Member directory</h3>
         <div id="suMembersBody" class="beta-table-host"></div></div></div>
     </div>
+    <!-- At risk (2026-10-08): churches going quiet, from /api/super/drifting-churches (staff.js draws it) -->
+    <div class="section-page" data-page="atrisk"><div id="suAtRisk"></div></div>
+    <!-- Message churches (2026-10-08): one email to every church admin (staff.js) -->
+    <div class="section-page" data-page="messagechurches"><div id="suBroadcasts"></div></div>
   </section>
 
   <!-- GROWTH (owner only) -->
@@ -386,6 +393,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-history" aria-hidden="true"></i></span><span class="qa-label">Audit</span></button>
       <button type="button"><span class="ci"><i class="ti ti-inbox" aria-hidden="true"></i></span><span class="qa-label">Support</span></button>
       <button type="button"><span class="ci"><i class="ti ti-bell-ringing" aria-hidden="true"></i></span><span class="qa-label">Alerts</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-id-badge" aria-hidden="true"></i></span><span class="qa-label">Staff access</span></button>
     </div>
     <div class="section-page active" data-page="settings">
       <div class="row c-2">
@@ -410,6 +418,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     </div>
     <!-- Alerts: drawn by super-sunset.js from the same list Pulse's "Needs attention" reads -->
     <div class="section-page" data-page="alerts"></div>
+    <!-- Staff access (2026-10-08): accountant, HR and standby sign-ins (staff.js) -->
+    <div class="section-page" data-page="staffaccess"><div id="suStaffAccess"></div></div>
   </section>
 
   <section id="suChurchDetailPanel" class="beta-full-panel" hidden role="dialog" aria-modal="true" aria-labelledby="suChurchDetailTitle">
@@ -3205,6 +3215,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountFinanceWhenVisible,60); });
+    // Churches › At risk loads each time its pill is opened
+    document.addEventListener('click',function(ev){
+      var b=ev.target.closest&&ev.target.closest('.panel[data-panel="churches"] .section-tabs button'); if(!b||!window.ChurpayStaff) return;
+      if((b.querySelector('.qa-label')||b).textContent.trim().indexOf('At risk')===0) window.setTimeout(function(){ ChurpayStaff.atRisk($('suAtRisk')); },60);
+      if((b.querySelector('.qa-label')||b).textContent.trim()==='Message churches') window.setTimeout(function(){ ChurpayStaff.broadcasts($('suBroadcasts')); },60);
+    });
+    // Admin › Staff access loads each time its pill is opened
+    document.addEventListener('click',function(ev){
+      var b=ev.target.closest&&ev.target.closest('.panel[data-panel="admin"] .section-tabs button'); if(!b||!window.ChurpayStaff) return;
+      if((b.querySelector('.qa-label')||b).textContent.trim()==='Staff access') window.setTimeout(function(){ ChurpayStaff.mount($('suStaffAccess')); },60);
+    });
     // Today, at the top of Pulse
     if(window.ChurpayToday) ChurpayToday.mount($('suToday'));
     // a card corner that filters the pipeline (Follow up, Booked, Won) shows the Pipeline pill first
@@ -3491,6 +3512,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     if(!live.token){ redirectToLogin(); return; }
     apiRequest('/api/super/me').then(function(me){
       live.profile = (me && me.profile) || me || null; renderIdentity();
+      // a rep or one of the staff has their own page; nothing here would load for them
+      var signedRole=String((live.profile&&live.profile.superRole)||'').toUpperCase();
+      if(signedRole==='SALES'){ window.location.replace('/super/sales-beta.html'); return; }
+      if(signedRole==='ACCOUNTANT'||signedRole==='HR'||signedRole==='STANDBY'){ window.location.replace('/super/team-beta.html'); return; }
       return reloadSuperData();
     }).catch(function(err){ if(err&&err.status===401){ redirectToLogin(); return; } renderIdentity(); return reloadSuperData(); });
   }

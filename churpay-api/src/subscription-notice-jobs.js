@@ -156,3 +156,104 @@ export async function sendSubscriptionStageNotices({ limit = 250, now = new Date
   result.errors = result.errors.slice(0, 10);
   return result;
 }
+
+// ── Chasing a late invoice (founder 2026-10-08: "Build all") ─────────────────────────────────────────────────────────
+// An invoice still unpaid after its due date is chased 3, 7 and 14 days late: the church admin gets a reminder with the
+// PDF each time. At 14 days the church's rep (the lead that won the church) gets a call on their CRM list and the owner
+// is told. Only the latest stage reached is sent, so a church is never sent three emails in one morning. An invoice
+// more than 60 days late is left to the owner (void it as a write-off, or call). Demo churches are never chased.
+export const OVERDUE_CHASE_STAGES = Object.freeze([3, 7, 14]);
+
+export function overdueChaseStage({ dueAt, now = new Date() } = {}) {
+  const due = new Date(dueAt); if (!Number.isFinite(due.getTime())) return null;
+  const daysLate = Math.floor((now.getTime() - due.getTime()) / DAY);
+  if (daysLate < OVERDUE_CHASE_STAGES[0] || daysLate > 60) return null;
+  const stage = [...OVERDUE_CHASE_STAGES].reverse().find((s) => daysLate >= s);
+  return { stage, daysLate };
+}
+
+export async function sendOverdueInvoiceChasers({ limit = 250, now = new Date() } = {}) {
+  const result = { checked: 0, sent: 0, callsPlanned: 0, skipped: 0, failed: 0, errors: [] };
+  let rows;
+  try {
+    rows = await db.manyOrNone(
+      `select i.id, i.church_id as "churchId", c.name as "churchName", i.invoice_number as "invoiceNumber", i.amount_cents as "amountCents",
+              i.due_at as "dueAt", coalesce(i.kind, 'PLAN') as kind,
+              (select m.email from members m where m.church_id = i.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as "adminEmail",
+              (select m.full_name from members m where m.church_id = i.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as "adminName"
+       from church_subscription_invoices i join churches c on c.id = i.church_id
+       where i.status = 'ISSUED' and i.voided_at is null and coalesce(c.is_demo, false) = false
+         and i.due_at <= $1::timestamptz - interval '3 days' and i.due_at >= $1::timestamptz - interval '61 days'
+       order by i.due_at limit $2`,
+      [now, Math.min(Math.max(Math.trunc(Number(limit) || 250), 1), 1000)]
+    );
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return { ...result, skipped: true, reason: "invoice_schema_missing" };
+    throw err;
+  }
+  const owners = ownerRecipients();
+  for (const row of rows) {
+    result.checked += 1;
+    const due = overdueChaseStage({ dueAt: row.dueAt, now });
+    if (!due) { result.skipped += 1; continue; }
+    const eventKey = `EMAIL:INVOICE_OVERDUE:${row.id}:D${due.stage}`;
+    // a later stage already sent means this one is past
+    const later = OVERDUE_CHASE_STAGES.filter((s) => s >= due.stage).map((s) => `EMAIL:INVOICE_OVERDUE:${row.id}:D${s}`);
+    try {
+      if (await alreadySent(later)) { result.skipped += 1; continue; }
+      const pdf = subscriptionInvoicePdfUrl(row);
+      const what = row.kind === "MESSAGE_PACK" ? "message pack" : "subscription";
+      if (row.adminEmail) {
+        const message = buildBrandedInfoEmail({
+          subject: `Reminder: Churpay invoice ${row.invoiceNumber} is ${due.daysLate} days late`,
+          recipientName: row.adminName || "Church admin",
+          headline: "Your invoice is still open",
+          intro: `Invoice ${row.invoiceNumber} for ${row.churchName}'s Churpay ${what} was due on ${day(row.dueAt)} and we have not received the payment yet.`,
+          statusPill: `${due.daysLate} DAYS LATE`,
+          details: [["Church", row.churchName], ["Invoice", row.invoiceNumber], ["Amount", rand(row.amountCents)], ["Was due", day(row.dueAt)], ["Invoice PDF", pdf]],
+          notes: [
+            "Pay by EFT with the invoice number as the reference; the bank details are on the PDF.",
+            "Already paid? Reply to this email with the proof of payment and we will mark it paid.",
+            "Giving to the church keeps working either way.",
+          ],
+          actionLabel: "Open the invoice",
+          actionUrl: pdf,
+        });
+        await sendEmail({ to: row.adminEmail, subject: message.subject, text: message.text, html: message.html, idempotencyKey: eventKey });
+        result.sent += 1;
+      }
+      if (due.stage === 14) {
+        // the rep who won the church calls; the call lands on their CRM list today
+        const lead = await db.oneOrNone(
+          `select id, owner_email as "ownerEmail" from sales_leads where church_id = $1 and owner_email is not null order by (stage = 'WON') desc, updated_at desc limit 1`,
+          [row.churchId]
+        ).catch(() => null);
+        if (lead) {
+          const step = `Call about unpaid invoice ${row.invoiceNumber} (${rand(row.amountCents)}, ${due.daysLate} days late)`;
+          await db.none(`update sales_leads set next_step = $2, next_step_at = $3, updated_at = now() where id = $1`, [lead.id, step, now]);
+          await db.none(`insert into sales_notifications (recipient_email, kind, lead_id, title, body) values (lower($1), 'INVOICE_LATE', $2, $3, $4)`,
+            [lead.ownerEmail, lead.id, `${row.churchName}: invoice ${due.daysLate} days late`, `${step}. If they have paid, ask for the proof and tell the owner.`]).catch(() => {});
+          result.callsPlanned += 1;
+        }
+        if (owners.length) {
+          const note = buildBrandedInfoEmail({
+            subject: `${row.churchName}: invoice ${row.invoiceNumber} is ${due.daysLate} days late`,
+            recipientName: "Churpay",
+            headline: row.churchName,
+            intro: `Invoice ${row.invoiceNumber} (${rand(row.amountCents)}) was due on ${day(row.dueAt)}. The admin has been reminded at 3, 7 and 14 days. ${lead ? `A call is on ${lead.ownerEmail}'s CRM list today.` : "No rep is linked to this church: call them yourself."}`,
+            statusPill: `${due.daysLate} DAYS LATE`,
+            details: [["Invoice", row.invoiceNumber], ["Amount", rand(row.amountCents)], ["Admin", row.adminEmail || "no email on file"]],
+            notes: ["If the money arrived, mark the invoice paid on the church's page. If it will not come, void it there with the reason (a write-off or a credit)."],
+          });
+          for (const owner of owners) await sendEmail({ to: owner, subject: note.subject, text: note.text, html: note.html, idempotencyKey: `${eventKey}:owner:${owner}` });
+        }
+      }
+      await logSent(row.churchId, "INVOICE_OVERDUE_REMINDER_SENT", eventKey, { invoiceId: row.id, invoiceNumber: row.invoiceNumber, stage: due.stage, daysLate: due.daysLate, recipientEmail: row.adminEmail || null });
+    } catch (err) {
+      result.failed += 1; result.errors.push({ invoiceId: row.id, error: err?.message || String(err) });
+      console.error("[subscription-notices] overdue chase failed", { invoiceId: row.id, error: err?.message || err });
+    }
+  }
+  result.errors = result.errors.slice(0, 10);
+  return result;
+}

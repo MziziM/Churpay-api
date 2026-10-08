@@ -13,6 +13,7 @@ import superRoutes from "./routes.super.js";
 import publicRoutes from "./routes.public.js";
 import publicFeedbackRoutes from "./routes.public-feedback.js";
 import publicProposalRoutes from "./routes.public-proposals.js";
+import { createBroadcastPixelRouter } from "./routes.super-broadcasts.js";
 import authRoutes from "./routes.auth.js";
 import receiptRoutes from "./routes.receipts.js";
 import notificationRoutes from "./routes.notifications.js";
@@ -1424,6 +1425,7 @@ app.use("/auth", authRoutes);
 // Ratings from church pastors and admins, asked for by the sales reps (/f/<token>).
 app.use("/api/public/feedback", publicFeedbackRoutes);
 app.use("/api/public/proposals", publicProposalRoutes);
+app.use("/api/public/broadcasts", createBroadcastPixelRouter({ db })); // owner messages: who opened them
 app.use("/api/public", publicRoutes);
 app.use("/api", notificationRoutes);
 app.use("/api/admin/ai", aiRoutes);

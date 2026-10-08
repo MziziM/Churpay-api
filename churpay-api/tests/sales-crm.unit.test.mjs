@@ -62,6 +62,8 @@ test("SALES is named only where a rep is meant to reach", async () => {
   for (const [, , path, guard] of guards) {
     // The calendar feed is read by a phone's calendar app, which cannot sign in: its long private token is the key.
     if (path.startsWith("/sales/calendar/")) { assert.equal(guard, "requireCalendarToken", `${path} answers to its token only`); continue; }
+    if (guard === "requireOwnPassword") { assert.equal(path, "/sales/me/password", `${path}: staff only change their own password`); continue; }
+    if (guard === "requireHr") { assert.match(path, /^\/sales\/team-pay/, `${path}: only Team pay is open to the HR person`); continue; }
     assert.match(guard, /^(requireSales|requireOwner|requireSuperRole\("SALES"\))$/, `${path} must be guarded`);
     assert.match(path, /^\/sales\//, `${path} must stay under /sales`);
   }
@@ -268,7 +270,11 @@ test("a Lost church that signs up within 6 months goes back to the rep who worke
 
 test("Team pay: owner only, SARS deductions only once registered, a rep's CRM month is never paid twice (founder 2026-10-07)", async () => {
   const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
-  for (const m of source.matchAll(/router\.(get|post|patch|delete)\(\s*"\/sales\/team-pay[^"]*",\s*(\w+)/g)) assert.equal(m[2], "requireOwner", `${m[0]} must be owner only`);
+  for (const m of source.matchAll(/router\.(get|post|patch|delete)\(\s*"(\/sales\/team-pay[^"]*)",\s*(\w+)/g)) {
+    // the HR person prepares (team list, runs, lines); approving, paying, reopening, deleting and SARS settings are the owner's
+    const ownerOnly = /\/(approve|paid|reopen)$/.test(m[2]) || m[2] === "/sales/team-pay/settings" || m[1] === "delete";
+    assert.equal(m[3], ownerOnly ? "requireOwner" : "requireHr", `${m[1]} ${m[2]}`);
+  }
   const price = source.slice(source.indexOf("async function priceTeamItem"), source.indexOf("async function teamCommission"));
   assert.match(price, /if \(settings\.sarsRegistered\)/);
   const commission = source.slice(source.indexOf("async function teamCommission"), source.indexOf("async function buildTeamItems"));

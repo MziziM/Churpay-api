@@ -305,6 +305,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireSales = requireSuperRole("OWNER", "SALES");
   const requireOwner = requireSuperRole("OWNER");
+  // Team pay: the HR person keeps the team list and prepares the pay runs; approving and paying stay the owner's
+  const requireOwnPassword = requireSuperRole("SALES", "ACCOUNTANT", "HR", "STANDBY"); // staff are handed a temporary password too
+  const requireHr = requireSuperRole("OWNER", "HR");
 
   const actor = (req) => email(req.superAdmin?.email);
   const isRep = (req) => String(req.superAdmin?.superRole || "").toUpperCase() === "SALES";
@@ -322,6 +325,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!rep?.active) throw failure(403, "This sales account is no longer active.");
       return rep;
     }
+    if (!rep && String(req.superAdmin?.superRole || "").toUpperCase() !== "OWNER") return { email: me, fullName: "", active: true }; // HR and other staff are not on the sales team
     if (!rep) {
       rep = await db.one(
         `insert into sales_reps (email, full_name, earns_commission, referral_code)
@@ -915,18 +919,18 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // A rep is handed a temporary password by the owner; this is how they replace it with their own.
   router.post(
     "/sales/me/password",
-    requireSuperRole("SALES"),
+    requireOwnPassword,
     wrap(async (req, res) => {
       await loadActor(req);
       const current = String(req.body?.currentPassword || "");
       const next = String(req.body?.newPassword || "");
       if (next.length < 10) throw failure(400, "Choose a password of at least 10 characters.");
       const row = await db.oneOrNone(
-        `select password_hash as "passwordHash" from super_admin_credentials where lower(email) = $1 and super_role = 'SALES'`,
-        [actor(req)]
+        `select password_hash as "passwordHash" from super_admin_credentials where lower(email) = $1 and super_role = $2`,
+        [actor(req), String(req.superAdmin?.superRole || "SALES").toUpperCase()]
       );
       const matches = row ? await bcrypt.compare(current, row.passwordHash).catch(() => false) : false;
-      if (!matches) throw failure(401, "Your current password is not right.");
+      if (!matches) throw failure(422, "Your current password is not right."); // 422, not 401: a 401 signs the person out
       await db.none(`update super_admin_credentials set password_hash = $2, updated_at = now() where lower(email) = $1`, [
         actor(req),
         await bcrypt.hash(next, 10),
@@ -2742,6 +2746,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
        from sales_reps r
        where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')
          and not exists (select 1 from team_pay_employees e where lower(e.rep_email) = lower(r.email) or lower(e.email) = lower(r.email))`);
+    if (String(req.superAdmin?.superRole || "").toUpperCase() !== "OWNER") return; // the CEO line comes from the owner's own sign-in
     const ceoName = text(process.env.SUPER_ADMIN_NAME, 120) || "Mzwakhe Mzizi";
     await db.none(
       `insert into team_pay_employees (full_name, email, role_title, created_by)
@@ -2752,7 +2757,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
   router.get(
     "/sales/team-pay",
-    requireOwner,
+    requireHr,
     wrap(async (req, res) => {
       await loadActor(req);
       await syncTeam(req);
@@ -2810,13 +2815,13 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       throw err;
     }
   }
-  router.post("/sales/team-pay/employees", requireOwner, wrap(async (req, res) => { await loadActor(req); res.status(201).json({ employee: await saveTeamEmployee(req, null) }); }));
-  router.patch("/sales/team-pay/employees/:id", requireOwner, wrap(async (req, res) => { await loadActor(req); res.json({ employee: await saveTeamEmployee(req, uuid(req.params.id)) }); }));
+  router.post("/sales/team-pay/employees", requireHr, wrap(async (req, res) => { await loadActor(req); res.status(201).json({ employee: await saveTeamEmployee(req, null) }); }));
+  router.patch("/sales/team-pay/employees/:id", requireHr, wrap(async (req, res) => { await loadActor(req); res.json({ employee: await saveTeamEmployee(req, uuid(req.params.id)) }); }));
 
   // a month's run: made once, priced from the team list and the CRM; refreshed while it is a draft
   router.post(
     "/sales/team-pay/runs",
-    requireOwner,
+    requireHr,
     wrap(async (req, res) => {
       await loadActor(req);
       const month = monthStart(req.body?.month);
@@ -2833,10 +2838,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       res.status(201).json({ run: await teamRunWithItems(row.id) });
     })
   );
-  router.get("/sales/team-pay/runs/:id", requireOwner, wrap(async (req, res) => { await loadActor(req); res.json({ run: await teamRunWithItems(uuid(req.params.id)) }); }));
+  router.get("/sales/team-pay/runs/:id", requireHr, wrap(async (req, res) => { await loadActor(req); res.json({ run: await teamRunWithItems(uuid(req.params.id)) }); }));
   router.post(
     "/sales/team-pay/runs/:id/refresh",
-    requireOwner,
+    requireHr,
     wrap(async (req, res) => {
       await loadActor(req);
       const run = await draftRun(req.params.id);
@@ -2847,7 +2852,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   );
   router.patch(
     "/sales/team-pay/items/:id",
-    requireOwner,
+    requireHr,
     wrap(async (req, res) => {
       await loadActor(req);
       const item = await db.oneOrNone(`select ${TEAM_ITEM_COLUMNS} from team_pay_items where id = $1`, [uuid(req.params.id)]);

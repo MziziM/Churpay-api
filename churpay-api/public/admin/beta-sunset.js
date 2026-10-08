@@ -30,6 +30,15 @@
       commission: { il: 'il-give', vb: '0 0 160 150', h1: 'Commission', p: 'A flat amount per church, earned when its first paid invoice clears', ob: 'ob-coins', b: 'Month by month', s: 'A month is paid after it ends, so a payment on the last day is not missed.', chip: '', go: ['commission', ''] },
       me: { il: 'il-camper', vb: '0 0 150 104', h1: 'Claims and leave', p: 'Money you spent for Churpay, and time off', ob: 'ob-coins', b: 'Paid back with your pay', s: 'Send a claim with a photo of the slip; approved claims come with your next pay.', chip: '', go: ['me', ''] },
       account: { il: 'il-keys', vb: '0 0 150 104', h1: 'Account', p: 'Your sign-in', ob: 'ob-cert', b: 'Password', s: 'Replace a temporary password with your own.', chip: '', go: ['account', ''] }
+    },
+    // Churpay's own staff (super/team-beta.html, 2026-10-08): the accountant reads Finance, HR runs HR, the standby
+    // person watches Today and the alerts. Each sees only their own tabs.
+    team: {
+      today: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Today', p: 'What is waiting across Churpay', ob: 'ob-bell', b: 'Late first', s: 'Tell the owner about anything red.', chip: '', go: ['today', ''] },
+      alerts: { il: 'il-support', vb: '0 0 150 104', h1: 'Alerts', p: 'Errors the platform noticed', ob: 'ob-gift', b: 'Open', s: 'Most clear by themselves; the morning check looks at them at 06:00.', chip: '', go: ['alerts', ''] },
+      finance: { il: 'il-counter', vb: '0 0 150 104', h1: 'Finance', p: 'Churpay\u2019s income, costs and cash', ob: 'ob-coins', b: 'Read only', s: 'The owner adds and changes entries.', chip: '', go: ['finance', ''] },
+      hr: { il: 'il-builder', vb: '0 0 150 104', h1: 'HR', p: 'The team, their pay, claims and leave', ob: 'ob-people', b: 'Pay run', s: 'The owner approves the pay run and marks it paid.', chip: '', go: ['hr', ''] },
+      account: { il: 'il-keys', vb: '0 0 150 104', h1: 'Account', p: 'Your sign-in', ob: 'ob-cert', b: 'Password', s: 'Replace a temporary password with your own.', chip: '', go: ['account', ''] }
     }
   };
 
@@ -262,10 +271,10 @@
       var who = document.getElementById('betaWho') || document.querySelector('[data-admin-name]');
       var label = who ? (who.textContent || '').trim() : '';
       var i0 = $('[data-who-initials]'), n0 = $('[data-who-name]'), c0 = $('[data-who-church]');
-      var fallback = cfg.portal === 'super' ? 'Churpay owner' : (cfg.portal === 'sales' ? 'Sales' : 'Support');
+      var fallback = cfg.portal === 'super' ? 'Churpay owner' : (cfg.portal === 'sales' ? 'Sales' : (cfg.portal === 'team' ? 'Churpay team' : 'Support'));
       if (i0) i0.textContent = initials(label || fallback);
       if (n0) n0.textContent = label || fallback;
-      if (c0) c0.textContent = cfg.portal === 'super' ? 'Churpay · owner portal' : (cfg.portal === 'sales' ? 'Churpay · sales' : 'Churpay · support');
+      if (c0) c0.textContent = cfg.portal === 'super' ? 'Churpay · owner portal' : (cfg.portal === 'sales' ? 'Churpay · sales' : (cfg.portal === 'team' ? 'Churpay · team' : 'Churpay · support'));
       // the Alerts button: a count from the portal's own alerts, and no button where there is nowhere to go (sales)
       var railBell = $('.rail [data-rail="bell"]'); var al = EXT.alerts;
       if (railBell) {

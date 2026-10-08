@@ -14,7 +14,9 @@ if (!process.env.JWT_SECRET) {
 
 // SALES is a sales rep. It is the narrowest role: `requireSuperAdmin` refuses it outright, so a rep reaches only the
 // routes that name SALES through `requireSuperRole(...)` (the Growth › CRM ones) and nothing about a church's money.
-const SUPER_ROLE_VALUES = new Set(["OWNER", "SUPPORT", "SALES"]);
+const SUPER_ROLE_VALUES = new Set(["OWNER", "SUPPORT", "SALES", "ACCOUNTANT", "HR", "STANDBY"]);
+// The narrow roles: each is refused by every super route that does not name it (founder 2026-10-08: staff roles).
+export const LIMITED_SUPER_ROLES = new Set(["SALES", "ACCOUNTANT", "HR", "STANDBY"]);
 
 export function normalizeSuperRole(value) {
   const role = String(value || "")
@@ -202,6 +204,10 @@ export async function authenticateSuperAdmin(identifier, password) {
     salesRep = await loadSalesRepForSignIn(config.email);
     // A rep who has left keeps a credentials row (their leads still name them) but can no longer sign in.
     if (!salesRep?.active) return { ok: false, status: 401, error: "Invalid credentials" };
+  } else if (LIMITED_SUPER_ROLES.has(superRole)) {
+    // an accountant, HR person or standby person: switched off in Admin › Staff access means no sign-in
+    salesRep = await db.oneOrNone(`select full_name as "fullName", phone, active from company_staff where lower(email) = lower($1) and role = $2`, [config.email, superRole]).catch(() => null);
+    if (!salesRep?.active) return { ok: false, status: 401, error: "Invalid credentials" };
   }
 
   return {
@@ -220,6 +226,7 @@ export async function authenticateSuperAdmin(identifier, password) {
 export function superProfileName(superRole, salesRep = null) {
   const role = normalizeSuperRole(superRole);
   if (role === "SALES") return String(salesRep?.fullName || "").trim() || "Sales";
+  if (LIMITED_SUPER_ROLES.has(role)) return String(salesRep?.fullName || "").trim() || ({ ACCOUNTANT: "Accountant", HR: "HR", STANDBY: "Standby" }[role]);
   return role === "SUPPORT" ? "Support Admin" : "Super Admin";
 }
 
@@ -482,7 +489,7 @@ export function requireSuperAdmin(req, res, next) {
   return authenticateSuperRequest(req, res, next, { allowSales: false });
 }
 
-function authenticateSuperRequest(req, res, next, { allowSales = false } = {}) {
+function authenticateSuperRequest(req, res, next, { allowSales = false, allowedRoles = null } = {}) {
   try {
     const token = extractAuthToken(req.headers["authorization"]);
     if (!token) return res.status(401).json({ error: "Missing token" });
@@ -494,6 +501,9 @@ function authenticateSuperRequest(req, res, next, { allowSales = false } = {}) {
     }
     payload.superRole = normalizeSuperRole(payload.superRole || payload.super_role);
     if (payload.superRole === "SALES" && !allowSales) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    if (LIMITED_SUPER_ROLES.has(payload.superRole) && payload.superRole !== "SALES" && !(allowedRoles && allowedRoles.has(payload.superRole))) {
       return res.status(403).json({ error: "Forbidden" });
     }
     req.superAdmin = payload;
@@ -556,7 +566,13 @@ export function requireSuperRole(...allowedRoles) {
       if (!allowed.has(role)) {
         return res.status(403).json({ error: "Owner super admin access required" });
       }
+      // staff (accountant, HR, standby): a sign-in lasts 12 hours, so switching someone off has to bite at once
+      if (role === "ACCOUNTANT" || role === "HR" || role === "STANDBY") {
+        return db.oneOrNone(`select active from company_staff where lower(email) = lower($1) and role = $2`, [req.superAdmin?.email, role])
+          .then((row) => (row?.active ? next() : res.status(401).json({ error: "This account is switched off." })))
+          .catch(() => res.status(401).json({ error: "This account is switched off." }));
+      }
       return next();
-    }, { allowSales });
+    }, { allowSales, allowedRoles: allowed });
   };
 }

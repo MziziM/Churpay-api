@@ -5,7 +5,7 @@
   var TOKEN_KEY='churpay.super.token';
   function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
   function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
-  var ICON={signups:'building-church',invoices:'file-invoice',payouts:'alert-triangle','payouts-stuck':'clock',demos:'presentation','crm-overdue':'phone-call','crm-unassigned':'user-question',alerts:'bell-ringing',tickets:'message-question',projects:'checklist','pay-start':'wallet','pay-approve':'wallet','pay-paid':'wallet',bank:'building-bank',claims:'receipt',leave:'beach',deadline:'calendar-due',documents:'file-certificate',vat:'receipt-tax',kit:'packages'};
+  var ICON={'at-risk':'heart-broken',signups:'building-church',invoices:'file-invoice',payouts:'alert-triangle','payouts-stuck':'clock',demos:'presentation','crm-overdue':'phone-call','crm-unassigned':'user-question',alerts:'bell-ringing',tickets:'message-question',projects:'checklist','pay-start':'wallet','pay-approve':'wallet','pay-paid':'wallet',bank:'building-bank',claims:'receipt',leave:'beach',deadline:'calendar-due',documents:'file-certificate',vat:'receipt-tax',kit:'packages'};
   var host=null, timer=null;
   function go(target){
     var tab=target[0], label=target[1];
@@ -37,7 +37,10 @@
       var txt=make('span','today-txt'); txt.appendChild(make('b','',it.title)); txt.appendChild(make('small','',it.detail)); row.appendChild(txt);
       row.appendChild(make('em','stw '+(it.tone==='late'?'late':'wait'),it.tone==='late'?'Late':'To do'));
       var arrow=make('span','today-go'); arrow.appendChild(icon('arrow-right')); row.appendChild(arrow);
-      row.addEventListener('click',function(){ go(it.go); });
+      // the standby person's page has only Today and Alerts: a line whose tab is not there just reads
+      var target=it.go; if(it.key==='alerts'&&!document.querySelector('#nav button[data-tab="admin"]')) target=['alerts',''];
+      if(!document.querySelector('#nav button[data-tab="'+target[0]+'"]')){ arrow.hidden=true; row.disabled=true; row.classList.add('today-static'); }
+      row.addEventListener('click',function(){ go(target); });
       list.appendChild(row);
     });
     card.appendChild(list); host.appendChild(card);

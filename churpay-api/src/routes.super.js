@@ -4,6 +4,9 @@ import { createSalesCrmRouter } from "./routes.super-sales.js";
 import { createFinanceRouter } from "./routes.super-finance.js";
 import { createTodayRouter } from "./routes.super-today.js";
 import { createHrRouter } from "./routes.super-hr.js";
+import { createStaffRouter } from "./routes.super-staff.js";
+import { createDriftRouter } from "./routes.super-drift.js";
+import { createBroadcastRouter } from "./routes.super-broadcasts.js";
 import { churAiHandler, superSafetyIdentifier, churAiAllowanceFor } from "./routes.ai.js";
 import express from "express";
 import crypto from "node:crypto";
@@ -1906,7 +1909,7 @@ router.post("/login", superLoginRateLimiter, async (req, res) => {
       email: destinationEmail,
       recipientName: result.profile?.fullName || "there",
       phone: result.twoFactorPhone || null,
-      ownPhoneOnly: result.profile?.superRole === "SALES",
+      ownPhoneOnly: ["SALES", "ACCOUNTANT", "HR", "STANDBY"].includes(result.profile?.superRole), // a rep or staff code never goes to the owner's phone
     });
 
     return res.json({
@@ -2172,11 +2175,16 @@ router.post("/login/resend-2fa", superLoginRateLimiter, async (req, res) => {
   }
 });
 
-router.get("/me", requireSuperRole("OWNER", "SUPPORT", "SALES"), async (req, res) => {
+router.get("/me", requireSuperRole("OWNER", "SUPPORT", "SALES", "ACCOUNTANT", "HR", "STANDBY"), async (req, res) => {
   const config = await getResolvedSuperAdminConfig();
   const role = normalizeSuperRole(req.superAdmin?.superRole || config.superRole);
-  const salesRep = role === "SALES" ? await loadSalesRepForSignIn(req.superAdmin?.email) : null;
+  let salesRep = role === "SALES" ? await loadSalesRepForSignIn(req.superAdmin?.email) : null;
   if (role === "SALES" && !salesRep?.active) return res.status(401).json({ error: "Unauthorized" });
+  // staff (accountant, HR, standby): switched off in Admin › Staff access means signed out at once
+  if (["ACCOUNTANT", "HR", "STANDBY"].includes(role)) {
+    salesRep = await db.oneOrNone(`select full_name as "fullName", active from company_staff where lower(email) = lower($1) and role = $2`, [req.superAdmin?.email, role]).catch(() => null);
+    if (!salesRep?.active) return res.status(401).json({ error: "Unauthorized" });
+  }
   return res.json({
     profile: {
       role: "super",
@@ -7508,7 +7516,7 @@ router.get("/people/staff-duplicates", requireSuperAdmin, async (_req, res) => {
   }
 });
 
-router.get("/app-errors", requireSuperAdmin, async (_req, res) => {
+router.get("/app-errors", requireSuperRole("OWNER", "SUPPORT", "STANDBY"), async (_req, res) => {
   try {
     return res.json({ errors: await listOpenAppErrors({ limit: 100 }) });
   } catch (err) {
@@ -10546,6 +10554,9 @@ router.use(createSalesCrmRouter({ db, requireSuperRole }));
 router.use(createFinanceRouter({ db, requireSuperRole }));
 router.use(createTodayRouter({ db, requireSuperRole }));
 router.use(createHrRouter({ db, requireSuperRole }));
+router.use(createStaffRouter({ db, requireSuperRole }));
+router.use(createDriftRouter({ db, requireSuperRole }));
+router.use(createBroadcastRouter({ db, requireSuperRole }));
 // CHUR AI use for the owner (2026-10-01, before pricing it): answers and tokens this month and last, by church, with
 // each church's monthly allowance; Churpay's own portals as one line. Demo churches are listed but flagged.
 router.get("/ai/usage", requireSuperRole("OWNER"), async (req, res) => {

@@ -11,7 +11,12 @@
   const loginPath = loginContext === "owner" ? "/super/login/" : `/super/login/?for=${loginContext}`;
   const signInLabel = () => (loginContext === "support" ? "Sign in to support" : loginContext === "sales" ? "Sign in to sales" : "Sign in");
   // A sales rep can only use the sales workspace, whichever sign-in link they came through.
-  const destinationFor = (profile) => (String(profile?.superRole || "").toUpperCase() === "SALES" ? "/super/sales-beta.html" : loginDestination);
+  const destinationFor = (profile) => {
+    const role = String(profile?.superRole || "").toUpperCase();
+    if (role === "SALES") return "/super/sales-beta.html";
+    if (role === "ACCOUNTANT" || role === "HR" || role === "STANDBY") return "/super/team-beta.html"; // staff (2026-10-08)
+    return loginDestination;
+  };
 
   function applyTheme() {
     try {
