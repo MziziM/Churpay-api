@@ -120,7 +120,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   router.get("/company", requireOwner, wrap(async (req, res) => {
     const year = Number(req.query.year) >= 2024 && Number(req.query.year) <= 2100 ? Number(req.query.year) : thisYear();
     const [identity, items, policies, acceptances, people, minutes, members, goals, suggestions] = await Promise.all([
-      db.oneOrNone(`select mission, vision, values, approved_at as "approvedAt", updated_at as "updatedAt" from company_identity where id = 1`),
+      db.oneOrNone(`select mission, vision, values, values_line as "valuesLine", approved_at as "approvedAt", values_approved_at as "valuesApprovedAt", updated_at as "updatedAt" from company_identity where id = 1`),
       db.any(`select ${ITEM_COLUMNS} from company_record_items i left join company_deadlines d on d.id = i.deadline_id order by i.section, i.sort, i.created_at`),
       db.any(`select ${POLICY_COLUMNS} from company_policies p order by (p.status = 'RETIRED'), p.sort, p.created_at`),
       db.any(`select a.policy_id as "policyId", a.version, a.email, a.accepted_at as "acceptedAt" from company_policy_acceptances a`),
@@ -149,12 +149,13 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   // ---- who we are ----
   router.patch("/company/identity", requireOwner, wrap(async (req, res) => {
     const b = req.body || {};
-    const mission = text(b.mission, 600), vision = text(b.vision, 600), values = cleanValues(b.values);
+    const mission = text(b.mission, 600), vision = text(b.vision, 600), values = cleanValues(b.values), valuesLine = text(b.valuesLine, 200);
     if (!mission || !vision) throw failure(400, "Write the mission and the vision.");
     if (!values.length) throw failure(400, "Keep at least one value.");
-    await db.none(`insert into company_identity (id, mission, vision, values, approved_at, updated_by, updated_at) values (1, $1, $2, $3::jsonb, now(), $4, now())
-                   on conflict (id) do update set mission = excluded.mission, vision = excluded.vision, values = excluded.values, approved_at = now(), updated_by = excluded.updated_by, updated_at = now()`,
-      [mission, vision, JSON.stringify(values), actor(req)]);
+    await db.none(`insert into company_identity (id, mission, vision, values, values_line, approved_at, values_approved_at, updated_by, updated_at) values (1, $1, $2, $3::jsonb, $5, now(), now(), $4, now())
+                   on conflict (id) do update set mission = excluded.mission, vision = excluded.vision, values = excluded.values, values_line = excluded.values_line,
+                   approved_at = now(), values_approved_at = now(), updated_by = excluded.updated_by, updated_at = now()`,
+      [mission, vision, JSON.stringify(values), actor(req), valuesLine]);
     res.json({ ok: true });
   }));
 
@@ -363,7 +364,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   router.get("/company/me", requireTeam, wrap(async (req, res) => {
     const me = actor(req);
     const [identity, policies] = await Promise.all([
-      db.oneOrNone(`select mission, vision, values, approved_at as "approvedAt" from company_identity where id = 1`),
+      db.oneOrNone(`select mission, vision, values, values_line as "valuesLine", approved_at as "approvedAt" from company_identity where id = 1`),
       db.any(`select ${POLICY_COLUMNS}, exists (select 1 from company_policy_acceptances a where a.policy_id = p.id and a.version = p.version and a.email = $1) as accepted,
               (select a.accepted_at from company_policy_acceptances a where a.policy_id = p.id and a.version = p.version and a.email = $1) as "acceptedAt",
               (select json_agg(json_build_object('id', f.id, 'filename', f.filename)) from company_files f where f.owner_kind = 'POLICY' and f.owner_id = p.id) as files

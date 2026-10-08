@@ -47,3 +47,13 @@ test("Company: the starting words are drafts from the founder's documents, and p
   for (const title of ["Code of conduct", "Handling church money", "Privacy and member data (POPIA)", "Leave", "Expense claims", "Disciplinary", "Social media"]) assert.ok(sql.includes(`('${title}'`), title);
   for (const title of ["CIPC registration", "POPIA Information Officer", "PAIA manual", "B-BBEE affidavit", "Shareholders'' agreement"]) assert.ok(sql.includes(`'${title}'`), title);
 });
+
+test("Churpay's values are CARE: Church first, Accountability, Respect, Ethics, under 'Churpay exists because we care' (2026-10-08)", async () => {
+  const sql = await readFile(new URL("../migrations/20261008_1500__company_values_care.sql", import.meta.url), "utf8");
+  const titles = [...sql.matchAll(/"title":"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(titles, ["Church first", "Accountability", "Respect", "Ethics"]);
+  assert.equal(titles.map((t) => t[0]).join(""), "CARE");
+  assert.match(sql, /values_line = 'Churpay exists because we care\.'/);
+  // only replaces the drafts: a founder who already saved his own words keeps them
+  assert.match(sql, /where id = 1 and approved_at is null and values_approved_at is null/);
+});

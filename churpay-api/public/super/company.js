@@ -26,6 +26,8 @@
   function chip(tone, label){ return make('em','stw '+tone,label); }
   function cell(strong, muted){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',strong)); if(muted) w.appendChild(make('span','sales-crm-line muted',muted)); return w; }
   function confirmDelete(what){ return C().formPanel({title:'Delete '+what+'?',detail:'It cannot be brought back.',mode:'Company',submitText:'Delete',danger:true,fields:[]}); }
+  // a value's first letter stands out, so values like CARE read as the word they spell
+  function initialTitle(title){ var b=make('b','co-value-title'); var t=String(title||''); b.appendChild(make('span','co-initial',t.charAt(0))); b.appendChild(document.createTextNode(t.slice(1))); return b; }
   // a policy or minutes text: blank lines make paragraphs, "- " lines make a list
   function renderText(body){
     var w=make('div','co-text'); String(body||'').split(/\n{2,}/).forEach(function(block){
@@ -81,10 +83,11 @@
       var c=card('',''); var h=make('h3','',x[0]); if(draft) h.appendChild(make('em','co-draft','Draft · yours to change')); c.appendChild(h); c.appendChild(make('p','sub',x[1]));
       c.appendChild(make('p','co-statement',x[2]||'Not written yet')); grid.appendChild(c); });
     host.appendChild(grid);
-    var vc=card('',''); var vh=make('h3','','Values'); if(draft) vh.appendChild(make('em','co-draft','Draft · yours to change')); vc.appendChild(vh); vc.appendChild(make('p','sub','How we work'));
-    var vg=make('div','co-values'); (id.values||[]).forEach(function(v){ var b=make('div','co-value'); b.appendChild(icon(v.icon||'star')); b.appendChild(make('b','',v.title)); b.appendChild(make('p','',v.text)); vg.appendChild(b); });
+    var vc=card('',''); var vh=make('h3','','Values'); if(!id.valuesApprovedAt&&draft) vh.appendChild(make('em','co-draft','Draft · yours to change')); vc.appendChild(vh); vc.appendChild(make('p','sub','How we work'));
+    if(id.valuesLine) vc.appendChild(make('p','co-values-line',id.valuesLine));
+    var vg=make('div','co-values'); (id.values||[]).forEach(function(v){ var b=make('div','co-value'); b.appendChild(icon(v.icon||'star')); b.appendChild(initialTitle(v.title)); b.appendChild(make('p','',v.text)); vg.appendChild(b); });
     vc.appendChild(vg); host.appendChild(vc);
-    host.appendChild(make('p','table-count-note',draft?'These are drafts from your sales manual and Vision Series. Press Edit and Save to make them Churpay’s own; the Draft label goes.':'Last changed '+day(id.updatedAt)+'.'));
+    host.appendChild(make('p','table-count-note',draft?'The mission and vision are drafts from your sales manual and Vision Series. Press Edit and Save to make them Churpay’s own; the Draft label goes.':'Last changed '+day(id.updatedAt)+'.'));
   }
   function editIdentity(){
     var id=data.identity||{}; var rows=[];
@@ -101,8 +104,9 @@
     C().formPanel({title:'Who we are',detail:'Saving makes these Churpay’s own words; the team sees them straight away.',mode:'Company',submitText:'Save',fields:[
       {key:'mission',label:'Mission: what we do, every day',type:'textarea',rows:3,wide:true,required:true,value:id.mission||''},
       {key:'vision',label:'Vision: where we are going',type:'textarea',rows:3,wide:true,required:true,value:id.vision||''},
+      {key:'valuesLine',label:'One line above the values',value:id.valuesLine||'',wide:true,placeholder:'Churpay exists because we care.'},
       {key:'values',label:'Values: how we work',type:'custom',wide:true,build:function(){ return editor; }}
-    ]}).then(function(v){ if(!v) return; return request('/company/identity',{method:'PATCH',body:{mission:v.mission,vision:v.vision,values:v.values}}).then(function(){ C().toast('Saved'); return load(); }); }).catch(fail);
+    ]}).then(function(v){ if(!v) return; return request('/company/identity',{method:'PATCH',body:{mission:v.mission,vision:v.vision,values:v.values,valuesLine:v.valuesLine}}).then(function(){ C().toast('Saved'); return load(); }); }).catch(fail);
   }
 
   /* ---- Company record (and the owners' documents, on Owners and board) ---- */
@@ -283,7 +287,8 @@
     '.co-draft{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FBF0E1;color:#8A5A12;margin-left:8px;vertical-align:2px}'+
     '.co-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}'+
     '.co-value{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card)}.co-value i{font-size:22px;color:var(--cp-primary,#0EA5B7)}'+
-    '.co-value b{display:block;font-size:15px;margin:6px 0 4px;color:var(--ink)}.co-value p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}'+
+    '.co-value b{display:block;font-size:15px;margin:6px 0 4px;color:var(--ink)}.co-initial{color:var(--cp-primary,#0EA5B7);font-size:22px;font-weight:800;margin-right:1px}'+
+    '.co-values-line{margin:8px 0 0;font-size:17px;font-weight:700;color:var(--ink)}.co-value p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}'+
     '.co-values-edit{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px;width:100%;min-width:0}.co-values-edit>.co-value-row{width:100%;box-sizing:border-box}.co-values-edit>.btn{justify-self:start}label.field:has(.co-values-edit){grid-column:1/-1;display:grid;width:100%}.co-value-row{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px}'+
     '.co-value-top{display:grid;grid-template-columns:1fr 160px auto;gap:8px}.co-values-edit input,.co-values-edit select,.co-values-edit textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}'+
     '.co-text p{margin:0 0 10px;line-height:1.55}.co-text ul{margin:0 0 10px 18px;padding:0}.co-text li{margin:0 0 6px;line-height:1.5}'+
