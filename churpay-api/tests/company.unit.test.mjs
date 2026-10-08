@@ -64,3 +64,8 @@ test("Churpay's mission and vision are the founder's words (2026-10-08)", async 
   assert.match(sql, /vision = 'To build a Kingdom financial institution: owned by the Church, serving the Church\.'/);
   assert.match(sql, /where id = 1 and approved_at is null/);
 });
+
+test("only reps and staff are asked to accept policies, never the owner's own sign-ins", async () => {
+  const src = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
+  assert.match(src, /c\.super_role = 'SALES'\)\s*\n\s*union select lower\(email\), full_name from company_staff where active = true/);
+});

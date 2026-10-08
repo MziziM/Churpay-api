@@ -72,9 +72,11 @@ export function createCompanyRouter({ db, requireSuperRole }) {
     i.updated_at as "updatedAt", (select count(*)::int from company_files f where f.owner_kind = 'ITEM' and f.owner_id = i.id) as files`;
   const POLICY_COLUMNS = `p.id, p.title, p.summary, p.body, p.status, p.version, p.published_at as "publishedAt", p.sort, p.updated_at as "updatedAt"`;
 
-  // who should accept published policies: the active reps and staff (the owner writes them)
+  // who should accept published policies: the active reps and staff (the owner writes them). The owner's own sign-ins
+  // sit in sales_reps for the CRM, so a rep counts only when they sign in as SALES
   const team = () => db.any(
-    `select lower(email) as email, full_name as "fullName" from sales_reps where active = true
+    `select lower(r.email) as email, r.full_name as "fullName" from sales_reps r
+     where r.active = true and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')
      union select lower(email), full_name from company_staff where active = true`).catch(() => []);
 
   async function goalsWithProgress(year) {
