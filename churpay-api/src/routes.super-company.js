@@ -7,6 +7,8 @@
 import express from "express";
 import { readFileSync } from "node:fs";
 import { createMoney } from "./routes.super-finance.js";
+import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail } from "./email-branding.js";
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
@@ -60,6 +62,34 @@ export function sharePercents(people) {
   return people.map((p) => ({ ...p, percent: total && !p.leftOn ? Math.round((Number(p.shares || 0) / total) * 1000) / 10 : 0 }));
 }
 
+// The dates that follow from the financial year end ("MM-DD"), each the next one on or after today: the first provisional
+// tax payment (end of the sixth month of the year), the second (the year end itself), the annual financial statements
+// (six months after the year end) and the company tax return (twelve months after it). SARS moves a due date that falls
+// on a weekend; the owner can still change any date by hand.
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+function endOfMonthAfter(y, m, add) { const t = (m - 1) + add; const ny = y + Math.floor(t / 12), nm = (t % 12) + 1; return iso(ny, nm, lastDay(ny, nm)); }
+export function taxDates(yearEnd, today = new Date().toISOString().slice(0, 10)) {
+  const m = /^(\d{2})-(\d{2})$/.exec(String(yearEnd || "")); if (!m) return null;
+  const mm = Number(m[1]), dd = Number(m[2]);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > lastDay(2024, mm)) return null;
+  // a year ending on 28 February ends on the last day of February, the 29th in a leap year
+  const fye = (y) => iso(y, mm, mm === 2 && dd >= 28 ? lastDay(y, 2) : Math.min(dd, lastDay(y, mm)));
+  const ty = Number(today.slice(0, 4));
+  const next = (make) => { for (let y = ty - 2; y <= ty + 3; y += 1) { const d = make(y); if (d >= today) return d; } return make(ty + 1); };
+  return {
+    yearEnd: next(fye),
+    IRP6_1: next((y) => endOfMonthAfter(y, mm, 6)),
+    IRP6_2: next(fye),
+    AFS: next((y) => endOfMonthAfter(y, mm, 6)),
+    ITR14: next((y) => endOfMonthAfter(y, mm, 12)),
+  };
+}
+const OWNER_EMAILS = () => String(process.env.ONBOARDING_NOTIFICATION_EMAILS || process.env.CHURPAY_ONBOARDING_NOTIFICATION_EMAILS || process.env.SUPER_ADMIN_EMAIL || "super@churpay.com")
+  .split(/[,;\s]+/).map((v) => v.trim().toLowerCase()).filter(Boolean);
+const APP_BASE = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+
 export function createCompanyRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireOwner = requireSuperRole("OWNER");
@@ -67,7 +97,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   const actor = (req) => text(req.superAdmin?.email, 200).toLowerCase();
   const { money } = createMoney(db);
 
-  const ITEM_COLUMNS = `i.id, i.section, i.title, i.detail, i.why, i.status, i.reference, i.held_with as "heldWith",
+  const ITEM_COLUMNS = `i.id, i.key, i.section, i.title, i.detail, i.why, i.status, i.reference, i.held_with as "heldWith",
     to_char(coalesce(d.due_on, i.renews_on), 'YYYY-MM-DD') as "renewsOn", i.deadline_kind as "deadlineKind", i.deadline_id as "deadlineId", i.note, i.sort,
     i.updated_at as "updatedAt", (select count(*)::int from company_files f where f.owner_kind = 'ITEM' and f.owner_id = i.id) as files`;
   const POLICY_COLUMNS = `p.id, p.title, p.summary, p.body, p.status, p.version, p.published_at as "publishedAt", p.sort, p.updated_at as "updatedAt"`;
@@ -75,9 +105,28 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   // who should accept published policies: the active reps and staff (the owner writes them). The owner's own sign-ins
   // sit in sales_reps for the CRM, so a rep counts only when they sign in as SALES
   const team = () => db.any(
-    `select lower(r.email) as email, r.full_name as "fullName" from sales_reps r
+    `select lower(r.email) as email, r.full_name as "fullName", 'SALES' as role from sales_reps r
      where r.active = true and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')
-     union select lower(email), full_name from company_staff where active = true`).catch(() => []);
+     union select lower(email), full_name, role from company_staff where active = true`).catch(() => []);
+  // tell people a policy is waiting for them, by email, each person once per version
+  async function tellTeam(policy, people, changed) {
+    let sent = 0;
+    for (const m of people) {
+      const page = m.role === "SALES" ? "/super/sales-beta.html" : "/super/team-beta.html";
+      const mail = buildBrandedInfoEmail({
+        subject: changed ? `Policy changed: ${policy.title}` : `New policy to read: ${policy.title}`,
+        recipientName: m.fullName || "there",
+        headline: policy.title,
+        intro: `${changed ? "A Churpay policy has changed" : "There is a Churpay policy for you to read"}${policy.summary ? `: ${policy.summary}` : "."} Open your Churpay page, go to Account, then Policies, and press Read and accept.`,
+        statusPill: changed ? "CHANGED" : "TO READ",
+        actionLabel: "Open my Churpay page",
+        actionUrl: `${APP_BASE()}${page}`,
+      });
+      try { await sendEmail({ to: m.email, subject: mail.subject, text: mail.text, html: mail.html, idempotencyKey: `policy:${policy.id}:v${policy.version}:${m.email}:${Date.now() - (Date.now() % 3600000)}` }); sent += 1; }
+      catch (err) { console.error("[super/company] policy email", m.email, err?.message || err); }
+    }
+    return sent;
+  }
 
   async function goalsWithProgress(year) {
     const goals = await db.any(`select id, year, title, measure, target::float as target, current_value::float as "currentValue", unit, owner_name as "ownerName",
@@ -122,7 +171,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   router.get("/company", requireOwner, wrap(async (req, res) => {
     const year = Number(req.query.year) >= 2024 && Number(req.query.year) <= 2100 ? Number(req.query.year) : thisYear();
     const [identity, items, policies, acceptances, people, minutes, members, goals, suggestions] = await Promise.all([
-      db.oneOrNone(`select mission, vision, values, values_line as "valuesLine", approved_at as "approvedAt", values_approved_at as "valuesApprovedAt", updated_at as "updatedAt" from company_identity where id = 1`),
+      db.oneOrNone(`select mission, vision, values, values_line as "valuesLine", year_end as "yearEnd", approved_at as "approvedAt", values_approved_at as "valuesApprovedAt", updated_at as "updatedAt" from company_identity where id = 1`),
       db.any(`select ${ITEM_COLUMNS} from company_record_items i left join company_deadlines d on d.id = i.deadline_id order by i.section, i.sort, i.created_at`),
       db.any(`select ${POLICY_COLUMNS} from company_policies p order by (p.status = 'RETIRED'), p.sort, p.created_at`),
       db.any(`select a.policy_id as "policyId", a.version, a.email, a.accepted_at as "acceptedAt" from company_policy_acceptances a`),
@@ -135,13 +184,16 @@ export function createCompanyRouter({ db, requireSuperRole }) {
       goalsWithProgress(year),
       planSuggestions(year),
     ]);
+    const incidents = await db.any(`select id, title, to_char(happened_on, 'YYYY-MM-DD') as "happenedOn", to_char(found_on, 'YYYY-MM-DD') as "foundOn", what_happened as "whatHappened",
+      data_affected as "dataAffected", people_affected as "peopleAffected", reported_by as "reportedBy", to_char(regulator_told_on, 'YYYY-MM-DD') as "regulatorToldOn",
+      to_char(people_told_on, 'YYYY-MM-DD') as "peopleToldOn", actions, status, created_at as "createdAt" from company_incidents order by (status = 'OPEN') desc, found_on desc, created_at desc`).catch(() => []);
     const policyRows = policies.map((p) => {
       const accepted = acceptances.filter((a) => a.policyId === p.id && a.version === p.version);
       const done = new Set(accepted.map((a) => a.email));
       return { ...p, accepted: accepted.length, waiting: p.status === "PUBLISHED" ? members.filter((m) => !done.has(m.email)).map((m) => m.fullName || m.email) : [] };
     });
     res.json({
-      identity, year, goals, suggestions, team: members.length,
+      identity, year, goals, suggestions, team: members.length, incidents, taxDates: taxDates(identity?.yearEnd),
       record: items.filter((i) => i.section === "RECORD"), owners: items.filter((i) => i.section === "OWNERS"),
       policies: policyRows, people: sharePercents(people), minutes,
       statuses: ITEM_STATUSES, measures: GOAL_MEASURES, roles: PEOPLE_ROLES, minuteKinds: MINUTE_KINDS, icons: ICONS,
@@ -158,6 +210,59 @@ export function createCompanyRouter({ db, requireSuperRole }) {
                    on conflict (id) do update set mission = excluded.mission, vision = excluded.vision, values = excluded.values, values_line = excluded.values_line,
                    approved_at = now(), values_approved_at = now(), updated_by = excluded.updated_by, updated_at = now()`,
       [mission, vision, JSON.stringify(values), actor(req), valuesLine]);
+    res.json({ ok: true });
+  }));
+
+  // the financial year end: the provisional tax, statements and tax return dates follow from it, each a yearly deadline
+  router.patch("/company/year-end", requireOwner, wrap(async (req, res) => {
+    const yearEnd = String(req.body?.yearEnd || "");
+    const dates = taxDates(yearEnd);
+    if (!dates) throw failure(400, "Choose the day and month the financial year ends.");
+    await db.tx(async (t) => {
+      await t.none(`update company_identity set year_end = $1, updated_by = $2, updated_at = now() where id = 1`, [yearEnd, actor(req)]);
+      for (const key of ["IRP6_1", "IRP6_2", "AFS", "ITR14"]) {
+        const item = await t.oneOrNone(`update company_record_items set renews_on = $2, updated_by = $3, updated_at = now() where key = $1 returning id`, [key, dates[key], actor(req)]);
+        if (item) await syncDeadline(t, item.id);
+      }
+    });
+    res.json({ ok: true, dates });
+  }));
+
+  // ---- data incidents (POPIA): anyone on the team reports one; the owner records who was told and what was done ----
+  function incidentInput(b, current = {}) {
+    const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
+    const title = has("title") ? text(b.title, 160) : current.title; if (!title) throw failure(400, "Say in a few words what happened.");
+    const date = (k) => (has(k) ? (isDate(b[k]) ? b[k] : null) : current[k] || null);
+    const people = has("peopleAffected") ? (b.peopleAffected === "" || b.peopleAffected == null ? null : Math.max(0, Math.trunc(Number(b.peopleAffected) || 0))) : current.peopleAffected ?? null;
+    return { title, happenedOn: date("happenedOn"), foundOn: date("foundOn"), whatHappened: has("whatHappened") ? text(b.whatHappened, 4000) : current.whatHappened || "",
+      dataAffected: has("dataAffected") ? text(b.dataAffected, 600) : current.dataAffected || "", peopleAffected: people,
+      regulatorToldOn: date("regulatorToldOn"), peopleToldOn: date("peopleToldOn"), actions: has("actions") ? text(b.actions, 4000) : current.actions || "",
+      status: ["OPEN", "CLOSED"].includes(b.status) ? b.status : current.status || "OPEN" };
+  }
+  router.post("/company/incidents", requireTeam, wrap(async (req, res) => {
+    const v = incidentInput(req.body || {});
+    const row = await db.one(`insert into company_incidents (title, happened_on, found_on, what_happened, data_affected, people_affected, reported_by)
+      values ($1, $2, coalesce($3, current_date), nullif($4,''), nullif($5,''), $6, $7) returning id`,
+      [v.title, v.happenedOn, v.foundOn, v.whatHappened, v.dataAffected, v.peopleAffected, actor(req)]);
+    res.status(201).json({ id: row.id });
+    // the owner hears at once; POPIA asks for the regulator and the people affected to be told as soon as possible
+    if (String(req.superAdmin?.superRole || "").toUpperCase() !== "OWNER") {
+      const mail = buildBrandedInfoEmail({ subject: `Data incident reported: ${v.title}`, recipientName: "Churpay", headline: v.title,
+        intro: `${actor(req)} reported a possible data incident. Open Company › Record in the owner portal to record who was told and what was done.`,
+        statusPill: "DATA INCIDENT", details: [["What happened", v.whatHappened || "Not written"], ["Data", v.dataAffected || "Not written"]],
+        notes: ["POPIA: tell the Information Regulator and the people affected as soon as reasonably possible, unless their identity cannot be established."] });
+      for (const to of OWNER_EMAILS()) await sendEmail({ to, subject: mail.subject, text: mail.text, html: mail.html, idempotencyKey: `incident:${row.id}:${to}` }).catch((err) => console.error("[super/company] incident email", err?.message || err));
+    }
+  }));
+  router.patch("/company/incidents/:id", requireOwner, wrap(async (req, res) => {
+    const current = await db.oneOrNone(`select title, to_char(happened_on, 'YYYY-MM-DD') as "happenedOn", to_char(found_on, 'YYYY-MM-DD') as "foundOn", what_happened as "whatHappened",
+      data_affected as "dataAffected", people_affected as "peopleAffected", to_char(regulator_told_on, 'YYYY-MM-DD') as "regulatorToldOn", to_char(people_told_on, 'YYYY-MM-DD') as "peopleToldOn",
+      actions, status from company_incidents where id = $1`, [uuid(req.params.id)]);
+    if (!current) throw failure(404, "That incident was not found.");
+    const v = incidentInput(req.body || {}, current);
+    await db.none(`update company_incidents set title = $2, happened_on = $3, found_on = coalesce($4, found_on), what_happened = nullif($5,''), data_affected = nullif($6,''), people_affected = $7,
+      regulator_told_on = $8, people_told_on = $9, actions = nullif($10,''), status = $11, closed_at = case when $11 = 'CLOSED' then coalesce(closed_at, now()) else null end, updated_at = now() where id = $1`,
+      [req.params.id, v.title, v.happenedOn, v.foundOn, v.whatHappened, v.dataAffected, v.peopleAffected, v.regulatorToldOn, v.peopleToldOn, v.actions, v.status]);
     res.json({ ok: true });
   }));
 
@@ -279,13 +384,29 @@ export function createCompanyRouter({ db, requireSuperRole }) {
     if (!p) throw failure(404, "That policy was not found.");
     if (!String(p.body || "").trim()) throw failure(400, "Write the policy before publishing it.");
     const again = req.body?.newVersion === true && p.status === "PUBLISHED";
-    await db.none(`update company_policies set status = 'PUBLISHED', version = case when $2 then version + 1 else version end, published_at = now(), updated_at = now() where id = $1`, [p.id, again]);
-    res.json({ ok: true });
+    const wasPublished = p.status === "PUBLISHED";
+    const policy = await db.one(`update company_policies set status = 'PUBLISHED', version = case when $2 then version + 1 else version end, published_at = now(), updated_at = now() where id = $1
+      returning id, title, summary, version`, [p.id, again]);
+    const people = again || !wasPublished ? await team() : [];
+    res.json({ ok: true, telling: people.length });
+    // the team hears by email that something is waiting for them
+    if (people.length) await tellTeam(policy, people, again);
   }));
   router.post("/company/policies/:id/retire", requireOwner, wrap(async (req, res) => {
     const row = await db.oneOrNone(`update company_policies set status = case when status = 'RETIRED' then 'DRAFT' else 'RETIRED' end, updated_at = now() where id = $1 returning status`, [uuid(req.params.id)]);
     if (!row) throw failure(404, "That policy was not found.");
     res.json({ status: row.status });
+  }));
+
+  // remind the people who have not accepted a published policy yet
+  router.post("/company/policies/:id/remind", requireOwner, wrap(async (req, res) => {
+    const policy = await db.oneOrNone(`select id, title, summary, version from company_policies where id = $1 and status = 'PUBLISHED'`, [uuid(req.params.id)]);
+    if (!policy) throw failure(404, "That policy is not published.");
+    const done = new Set((await db.any(`select email from company_policy_acceptances where policy_id = $1 and version = $2`, [policy.id, policy.version])).map((r) => r.email));
+    const waiting = (await team()).filter((m) => !done.has(m.email));
+    if (!waiting.length) throw failure(400, "Everyone has accepted it.");
+    const sent = await tellTeam(policy, waiting, false);
+    res.json({ sent, names: waiting.map((m) => m.fullName || m.email) });
   }));
 
   // ---- goals ----

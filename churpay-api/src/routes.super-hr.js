@@ -84,7 +84,7 @@ export function createHrRouter({ db, requireSuperRole }) {
     `select id, full_name as "fullName", annual_leave_days as "annualLeaveDays", office_id as "officeId" from team_pay_employees
      where status = 'ACTIVE' and (lower(rep_email) = $1 or lower(email) = $1) order by (lower(rep_email) = $1) desc limit 1`, [actor(req)]);
   const CLAIM_COLUMNS = `x.id, x.employee_id as "employeeId", e.full_name as "employeeName", x.claimed_by as "claimedBy", x.category, x.description,
-    x.amount_cents as "amountCents", to_char(x.spent_on, 'YYYY-MM-DD') as "spentOn", (x.receipt_data is not null) as "hasReceipt", x.status,
+    x.amount_cents as "amountCents", x.km::float as km, x.km_rate_cents as "kmRateCents", to_char(x.spent_on, 'YYYY-MM-DD') as "spentOn", (x.receipt_data is not null) as "hasReceipt", x.status,
     x.decided_by as "decidedBy", x.decided_at as "decidedAt", x.reject_reason as "rejectReason", x.paid_run_id as "paidRunId", x.created_at as "createdAt"`;
   const LEAVE_COLUMNS = `l.id, l.employee_id as "employeeId", e.full_name as "employeeName", l.kind, to_char(l.from_date, 'YYYY-MM-DD') as "fromDate",
     to_char(l.to_date, 'YYYY-MM-DD') as "toDate", l.days, l.status, l.note, l.requested_by as "requestedBy", l.decided_by as "decidedBy", l.created_at as "createdAt"`;
@@ -132,6 +132,7 @@ export function createHrRouter({ db, requireSuperRole }) {
         deadlines: deadlines.map((d) => ({ ...d, state: deadlineState(d, today) })),
         vat: { turnoverCents: turnover, thresholdCents: VAT_THRESHOLD_CENTS, pct: Math.round((turnover / VAT_THRESHOLD_CENTS) * 1000) / 10 },
         kinds: { leave: LEAVE_KINDS, assets: ASSET_KINDS, documents: DOC_KINDS },
+        kmRateCents: await kmRate(),
       });
     })
   );
@@ -157,6 +158,15 @@ export function createHrRouter({ db, requireSuperRole }) {
 
   // ---- expense claims: a rep claims their own; the owner can claim for anyone; approved claims are refunded in the
   // next pay run (Team pay) and counted as a cost in Finance in the month the money was spent ---------------------
+  // travel by car is claimed by the kilometre at the owner's rate (founder 2026-10-08: the claims policy says so); the
+  // default is SARS's prescribed rate from 1 March 2025, R4,76 a km
+  const kmRate = () => db.oneOrNone(`select km_rate_cents as c from team_pay_settings where id = 1`).then((r) => Number(r?.c) || 476).catch(() => 476);
+  router.patch("/hr/km-rate", requireOwner, wrap(async (req, res) => {
+    const c = cents(req.body?.kmRateCents);
+    if (!Number.isFinite(c) || c < 1 || c > 10000) throw failure(400, "Write the rate per kilometre, like 4,76.");
+    await db.none(`update team_pay_settings set km_rate_cents = $1 where id = 1`, [c]);
+    res.json({ kmRateCents: c });
+  }));
   router.post("/hr/claims", requireTeam, requireActiveRep, wrap(async (req, res) => {
     const b = req.body || {};
     let employeeId = uuidOrNull(b.employeeId);
@@ -164,19 +174,23 @@ export function createHrRouter({ db, requireSuperRole }) {
       const me = await myEmployee(req);
       if (isRep(req) || !employeeId) { if (!me) throw failure(400, isRep(req) ? "You are not on Churpay's team list yet. Ask the owner to add you in HR." : "Choose who the claim is for."); employeeId = me.id; }
     }
-    const amount = cents(b.amountCents);
-    if (!Number.isFinite(amount) || amount <= 0) throw failure(400, "Write the amount, more than R0.");
+    const km = Number(String(b.km ?? "").replace(",", "."));
+    const byKm = Number.isFinite(km) && km > 0;
+    if (byKm && km > 5000) throw failure(400, "That is more than 5 000 km. Split it into trips.");
+    const rate = byKm ? await kmRate() : null;
+    const amount = byKm ? Math.round(Math.round(km * 10) / 10 * rate) : cents(b.amountCents);
+    if (!Number.isFinite(amount) || amount <= 0) throw failure(400, "Write the amount, or the kilometres driven.");
     const description = text(b.description, 200); if (!description) throw failure(400, "Say what the money was for.");
     if (!isDate(b.spentOn) || b.spentOn > localToday()) throw failure(400, "Choose the date you paid (not in the future).");
-    const category = text(b.category, 30).toUpperCase() || "TRAVEL";
+    const category = byKm ? "TRAVEL" : text(b.category, 30).toUpperCase() || "TRAVEL";
     const file = b.receipt ? decodeFile(b.receipt) : null;
     const row = await db.one(
-      `insert into team_expense_claims (employee_id, claimed_by, category, description, amount_cents, spent_on, receipt_data, receipt_mime, receipt_name, status, decided_by, decided_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+      `insert into team_expense_claims (employee_id, claimed_by, category, description, amount_cents, spent_on, receipt_data, receipt_mime, receipt_name, status, decided_by, decided_at, km, km_rate_cents)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id`,
       [employeeId, actor(req), category, description, amount, b.spentOn, file?.bytes || null, file?.mime || null, file?.name || null,
        // a claim the owner enters is approved as it is entered
-       isRep(req) ? "SUBMITTED" : "APPROVED", isRep(req) ? null : actor(req), isRep(req) ? null : new Date()]);
-    res.status(201).json({ id: row.id });
+       isRep(req) ? "SUBMITTED" : "APPROVED", isRep(req) ? null : actor(req), isRep(req) ? null : new Date(), byKm ? Math.round(km * 10) / 10 : null, rate]);
+    res.status(201).json({ id: row.id, amountCents: amount });
   }));
   router.get("/hr/claims/:id/receipt", requireTeam, requireActiveRep, wrap(async (req, res) => {
     const row = await db.oneOrNone(`select x.receipt_data as data, x.receipt_mime as mime, x.receipt_name as name, x.claimed_by as "claimedBy" from team_expense_claims x where x.id = $1`, [uuid(req.params.id)]);
@@ -320,7 +334,7 @@ export function createHrRouter({ db, requireSuperRole }) {
       db.any(`select ${LEAVE_COLUMNS} from team_leave l join team_pay_employees e on e.id = l.employee_id where l.employee_id = $1 order by l.from_date desc limit 50`, [me.id]),
       balances([me.id]),
     ]);
-    res.json({ employee: me, claims, leave, used: bal[me.id] || { annual: 0, sick: 0, family: 0 }, kinds: { leave: LEAVE_KINDS } });
+    res.json({ employee: me, claims, leave, used: bal[me.id] || { annual: 0, sick: 0, family: 0 }, kinds: { leave: LEAVE_KINDS }, kmRateCents: await kmRate() });
   }));
 
   return router;

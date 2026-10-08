@@ -43,31 +43,33 @@
   function render(d){
     clear(host);
     if(!d.employee){ host.appendChild(make('p','sub','You are not on Churpay’s team list yet. Ask the owner to add you in HR, then claims and leave open here.')); return; }
-    var bar=make('div','fin-actions'); var nc=btn('New claim','receipt','primary'); nc.addEventListener('click',claimForm); var nl=btn('Ask for leave','beach'); nl.addEventListener('click',function(){ leaveForm(d); }); bar.appendChild(nc); bar.appendChild(nl); host.appendChild(bar);
+    var bar=make('div','fin-actions'); var nc=btn('New claim','receipt','primary'); nc.addEventListener('click',function(){ claimForm(d.kmRateCents); }); var nl=btn('Ask for leave','beach'); nl.addEventListener('click',function(){ leaveForm(d); }); bar.appendChild(nc); bar.appendChild(nl); host.appendChild(bar);
     var left=make('div','fin-tiles small'); function tile(label,value){ var t=make('div','fin-tile'); t.appendChild(make('span','',label)); t.appendChild(make('b','num',value)); left.appendChild(t); }
     tile('Annual leave left', String(Math.max(0,Number(d.employee.annualLeaveDays)-Number(d.used.annual))).replace('.',',')+' days');
     tile('Sick leave left', String(Math.max(0,30-Number(d.used.sick))).replace('.',',')+' of 30');
     tile('Family responsibility', String(Math.max(0,3-Number(d.used.family))).replace('.',',')+' of 3');
     host.appendChild(left);
     var cc=make('section','card sunset sales-crm-records fin-card'); cc.appendChild(make('h3','','My claims')); cc.appendChild(make('p','sub','Paid back with your next pay once approved'));
-    var rows=make('div','fin-rows'); (d.claims||[]).forEach(function(x){ var r=make('div','fin-row'); var l=make('div'); l.appendChild(make('span','',x.description)); l.appendChild(make('small','',day(x.spentOn)+' · '+rands(x.amountCents)+(x.rejectReason?' · '+x.rejectReason:''))); r.appendChild(l); var s=CLAIM[x.status]||['off',x.status]; r.appendChild(make('em','stw '+s[0],s[1])); rows.appendChild(r); });
+    var rows=make('div','fin-rows'); (d.claims||[]).forEach(function(x){ var r=make('div','fin-row'); var l=make('div'); l.appendChild(make('span','',x.description)); l.appendChild(make('small','',day(x.spentOn)+' · '+rands(x.amountCents)+(x.km?' · '+String(x.km).replace('.',',')+' km':'')+(x.rejectReason?' · '+x.rejectReason:''))); r.appendChild(l); var s=CLAIM[x.status]||['off',x.status]; r.appendChild(make('em','stw '+s[0],s[1])); rows.appendChild(r); });
     if(!(d.claims||[]).length) rows.appendChild(make('p','sub','No claims yet.')); cc.appendChild(rows); host.appendChild(cc);
     var lc=make('section','card sunset sales-crm-records fin-card'); lc.appendChild(make('h3','','My leave'));
     var lr=make('div','fin-rows'); (d.leave||[]).forEach(function(x){ var r=make('div','fin-row'); var l=make('div'); l.appendChild(make('span','',(d.kinds.leave[x.kind]||x.kind))); l.appendChild(make('small','',day(x.fromDate)+(x.toDate!==x.fromDate?' – '+day(x.toDate):'')+' · '+String(Number(x.days)).replace('.',',')+' day'+(Number(x.days)===1?'':'s'))); r.appendChild(l); var s=LEAVE[x.status]||['off',x.status]; r.appendChild(make('em','stw '+s[0],s[1])); lr.appendChild(r); });
     if(!(d.leave||[]).length) lr.appendChild(make('p','sub','No leave yet.')); lc.appendChild(lr); host.appendChild(lc);
   }
   function load(){ if(!host) return; request('/hr/me').then(render).catch(fail); }
-  function claimForm(){
-    var file=null;
-    C().formPanel({title:'New claim',detail:'Money you spent for Churpay. Add a photo of the slip.',mode:'Claim',submitText:'Send',fields:[
-      {key:'description',label:'What for',required:true,placeholder:'Fuel: Soweto churches'},
+  function claimForm(kmRateCents){
+    var file=null; var rate=Number(kmRateCents)||476;
+    C().formPanel({title:'New claim',detail:'Money you spent for Churpay, with a photo of the slip. Driving your own car? Write the kilometres instead: paid at '+rands(rate)+' a km.',mode:'Claim',submitText:'Send',fields:[
+      {key:'description',label:'What for',required:true,placeholder:'Fuel: Soweto churches, or Visits: Tembisa to Soweto and back'},
       {key:'category',label:'Kind',type:'select',value:'TRAVEL',options:CATS.map(function(c){ return {value:c[0],label:c[1]}; })},
-      {key:'amount',label:'Amount (R)',inputmode:'decimal',required:true,placeholder:'450,00'},
+      {key:'amount',label:'Amount on the slip (R)',inputmode:'decimal',placeholder:'450,00'},
+      {key:'km',label:'Or kilometres driven',inputmode:'decimal',placeholder:'86'},
       {key:'spentOn',label:'Date paid',type:'date',required:true,value:today()},
       {key:'receipt',label:'Slip',type:'custom',build:function(){ var w=make('div'); var i=make('input'); i.type='file'; i.accept='image/*,application/pdf'; i.setAttribute('capture','environment'); i.addEventListener('change',function(){ file=i.files&&i.files[0]||null; }); w.appendChild(i); w.read=function(){ return file; }; return w; }}
-    ]}).then(function(v){ if(!v) return; var a=readMoney(v.amount); if(!isFinite(a)||a<=0){ fail(new Error('Write the amount, like 450,00')); return; }
-      return (v.receipt?readReceipt(v.receipt):Promise.resolve(null)).then(function(r){ return request('/hr/claims',{method:'POST',body:{description:v.description,category:v.category,amountCents:Math.round(a*100),spentOn:v.spentOn,receipt:r}}); })
-        .then(function(){ C().toast('Claim sent'); load(); });
+    ]}).then(function(v){ if(!v) return; var km=Number(String(v.km||'').replace(',','.')); var byKm=isFinite(km)&&km>0; var a=byKm?0:readMoney(v.amount);
+      if(!byKm&&(!isFinite(a)||a<=0)){ fail(new Error('Write the amount, like 450,00, or the kilometres driven')); return; }
+      return (v.receipt?readReceipt(v.receipt):Promise.resolve(null)).then(function(r){ return request('/hr/claims',{method:'POST',body:{description:v.description,category:byKm?'TRAVEL':v.category,amountCents:byKm?undefined:Math.round(a*100),km:byKm?km:undefined,spentOn:v.spentOn,receipt:r}}); })
+        .then(function(res){ C().toast(byKm?'Claim sent: '+rands(res.amountCents):'Claim sent'); load(); });
     }).catch(fail);
   }
   function leaveForm(d){

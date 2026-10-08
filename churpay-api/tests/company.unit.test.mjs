@@ -27,7 +27,7 @@ test("Company: the owner edits everything; the team only reads who we are and ac
   const src = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
   const routes = [...src.matchAll(/router\.(get|post|patch|delete)\("([^"]+)",\s*(\w+)/g)].map(([, v, p, g]) => [`${v} ${p}`, g]);
   assert.ok(routes.length >= 20);
-  const team = new Set(["get /company/me", "post /company/policies/:id/accept", "get /company/files/:id"]);
+  const team = new Set(["get /company/me", "post /company/policies/:id/accept", "get /company/files/:id", "post /company/incidents"]);
   for (const [route, guard] of routes) assert.equal(guard, team.has(route) ? "requireTeam" : "requireOwner", route);
   // a team member opens a file only when it belongs to a published policy
   assert.match(src, /row\.kind === "POLICY" && \(await db\.oneOrNone\(`select 1 from company_policies where id = \$1 and status = 'PUBLISHED'`/);
@@ -67,5 +67,32 @@ test("Churpay's mission and vision are the founder's words (2026-10-08)", async 
 
 test("only reps and staff are asked to accept policies, never the owner's own sign-ins", async () => {
   const src = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
-  assert.match(src, /c\.super_role = 'SALES'\)\s*\n\s*union select lower\(email\), full_name from company_staff where active = true/);
+  assert.match(src, /c\.super_role = 'SALES'\)\s*\n\s*union select lower\(email\), full_name, role from company_staff where active = true/);
+});
+
+test("the financial year end gives the provisional tax, statements and tax return dates, the next one on or after today", async () => {
+  const { taxDates } = await import("../src/routes.super-company.js");
+  assert.deepEqual(taxDates("02-28", "2026-10-08"), { yearEnd: "2027-02-28", IRP6_1: "2027-08-31", IRP6_2: "2027-02-28", AFS: "2027-08-31", ITR14: "2027-02-28" });
+  assert.deepEqual(taxDates("02-28", "2026-03-15"), { yearEnd: "2027-02-28", IRP6_1: "2026-08-31", IRP6_2: "2027-02-28", AFS: "2026-08-31", ITR14: "2027-02-28" });
+  assert.equal(taxDates("02-28", "2028-01-10").yearEnd, "2028-02-29", "a leap year's February ends on the 29th");
+  assert.equal(taxDates("06-30", "2026-10-08").IRP6_1, "2026-12-31");
+  assert.equal(taxDates("13-01"), null);
+});
+
+test("owner portal gaps (2026-10-08): IRP6 and statements lines, a data incident register anyone reports into, km claims, policy emails", async () => {
+  const sql = await readFile(new URL("../migrations/20261008_1700__company_tax_incidents_km.sql", import.meta.url), "utf8");
+  for (const key of ["IRP6_1", "IRP6_2", "AFS"]) assert.ok(sql.includes(`('${key}', 'RECORD'`), key);
+  assert.match(sql, /create table if not exists company_incidents/);
+  assert.match(sql, /km_rate_cents integer not null default 476/);
+  const src = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
+  assert.match(src, /router\.post\("\/company\/incidents", requireTeam,/);
+  assert.match(src, /router\.patch\("\/company\/incidents\/:id", requireOwner,/);
+  assert.match(src, /router\.patch\("\/company\/year-end", requireOwner,/);
+  assert.match(src, /router\.post\("\/company\/policies\/:id\/remind", requireOwner,/);
+  assert.match(src, /if \(people\.length\) await tellTeam\(policy, people, again\)/);
+  const hr = await readFile(new URL("../src/routes.super-hr.js", import.meta.url), "utf8");
+  assert.match(hr, /const amount = byKm \? Math\.round\(Math\.round\(km \* 10\) \/ 10 \* rate\) : cents\(b\.amountCents\)/);
+  assert.match(hr, /router\.patch\("\/hr\/km-rate", requireOwner,/);
+  const today = await readFile(new URL("../src/routes.super-today.js", import.meta.url), "utf8");
+  assert.match(today, /data incident is open/);
 });

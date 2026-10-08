@@ -61,12 +61,13 @@
   var CLAIM={SUBMITTED:['wait','To approve'],APPROVED:['new','Approved · next pay run'],REJECTED:['off','Declined'],PAID:['ok','Paid back']};
   function renderClaims(host){
     clear(host); var add=btn('Add a claim','receipt','primary'); add.addEventListener('click',function(){ claimForm(); });
-    host.appendChild(head('Claims','Money the team spent for Churpay: fuel, data, printing. Approved claims are paid back with the next pay run and counted in Finance.',[add]));
+    var rateBtn=btn('Rate per km · '+rands(data.kmRateCents||476),'car'); rateBtn.addEventListener('click',kmRateForm);
+    host.appendChild(head('Claims','Money the team spent for Churpay: fuel, data, printing. Driving their own car, they claim the kilometres at your rate. Approved claims are paid back with the next pay run and counted in Finance.',[rateBtn,add]));
     var c=card('','');
     table(c,[
       {label:'Who',render:function(x){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',x.employeeName||'Someone')); w.appendChild(make('span','sales-crm-line muted',day(x.spentOn)+' · '+catLabel(x.category))); return w; }},
       {label:'What',render:function(x){ return x.description; }},
-      {label:'Amount',align:'right',render:function(x){ return make('strong','num',rands(x.amountCents)); }},
+      {label:'Amount',align:'right',render:function(x){ if(!x.km) return make('strong','num',rands(x.amountCents)); var w=make('div'); w.appendChild(make('strong','num',rands(x.amountCents))); w.appendChild(make('small','muted',String(x.km).replace('.',',')+' km × '+rands(x.kmRateCents))); return w; }},
       {label:'Status',status:false,render:function(x){ var s=CLAIM[x.status]||['off',x.status]; var w=make('div'); w.appendChild(chip(s[0],s[1])); if(x.rejectReason) w.appendChild(make('small','hr-why',x.rejectReason)); return w; }},
       {label:'Actions',render:function(x){ var w=make('div','sales-crm-row-btns');
         if(x.hasReceipt){ var r=btn('Receipt','file-text'); r.addEventListener('click',function(){ openFile('/hr/claims/'+x.id+'/receipt','Receipt · '+x.description); }); w.appendChild(r); }
@@ -76,17 +77,25 @@
     ], data.claims, 'No claims yet. The team sends them from the sales app, or you add one here.', 'Claims');
     host.appendChild(c);
   }
+  function kmRateForm(){
+    C().formPanel({title:'Rate per kilometre',detail:'What Churpay pays a person for each km driven in their own car. SARS’s prescribed rate from 1 March 2025 is R4,76; change it when SARS does.',mode:'HR',submitText:'Save',fields:[
+      {key:'rate',label:'Rand per km',inputmode:'decimal',required:true,value:moneyText(data.kmRateCents||476)}
+    ]}).then(function(v){ if(!v) return; var a=readMoney(v.rate); if(!isFinite(a)||a<=0){ fail(new Error('Write the rate, like 4,76')); return; }
+      return request('/hr/km-rate',{method:'PATCH',body:{kmRateCents:Math.round(a*100)}}).then(function(){ C().toast('Saved'); return load(); }); }).catch(fail);
+  }
   function claimForm(){
     var receipt=null;
-    C().formPanel({title:'Add a claim',detail:'For someone on the team. Claims you add are approved as you add them.',mode:'HR',submitText:'Add',fields:[
+    C().formPanel({title:'Add a claim',detail:'For someone on the team. Claims you add are approved as you add them. For driving, write the kilometres: '+rands(data.kmRateCents||476)+' a km.',mode:'HR',submitText:'Add',fields:[
       {key:'employeeId',label:'Who spent it',type:'select',options:people().map(function(e){ return {value:e.id,label:e.fullName}; })},
       {key:'description',label:'What for',required:true,placeholder:'Fuel to Soweto churches'},
       {key:'category',label:'Kind',type:'select',value:'TRAVEL',options:CATS.map(function(c){ return {value:c[0],label:c[1]}; })},
-      {key:'amount',label:'Amount (R)',inputmode:'decimal',required:true,placeholder:'450,00'},
+      {key:'amount',label:'Amount on the slip (R)',inputmode:'decimal',placeholder:'450,00'},
+      {key:'km',label:'Or kilometres driven',inputmode:'decimal',placeholder:'86'},
       {key:'spentOn',label:'Date paid',type:'date',required:true,value:today()},
       {key:'receipt',label:'Receipt (photo or PDF)',type:'custom',build:function(){ var w=make('div'); var i=make('input'); i.type='file'; i.accept='image/*,application/pdf'; i.addEventListener('change',function(){ receipt=i.files&&i.files[0]||null; }); w.appendChild(i); w.read=function(){ return receipt; }; return w; }}
-    ]}).then(function(v){ if(!v) return; var a=readMoney(v.amount); if(!isFinite(a)||a<=0){ fail(new Error('Write the amount, like 450,00')); return; }
-      return (v.receipt?fileToData(v.receipt):Promise.resolve(null)).then(function(file){ return request('/hr/claims',{method:'POST',body:{employeeId:v.employeeId,description:v.description,category:v.category,amountCents:Math.round(a*100),spentOn:v.spentOn,receipt:file}}); })
+    ]}).then(function(v){ if(!v) return; var km=Number(String(v.km||'').replace(',','.')); var byKm=isFinite(km)&&km>0; var a=byKm?0:readMoney(v.amount);
+      if(!byKm&&(!isFinite(a)||a<=0)){ fail(new Error('Write the amount, like 450,00, or the kilometres driven')); return; }
+      return (v.receipt?fileToData(v.receipt):Promise.resolve(null)).then(function(file){ return request('/hr/claims',{method:'POST',body:{employeeId:v.employeeId,description:v.description,category:byKm?'TRAVEL':v.category,amountCents:byKm?undefined:Math.round(a*100),km:byKm?km:undefined,spentOn:v.spentOn,receipt:file}}); })
         .then(function(){ C().toast('Claim added'); return load(); });
     }).catch(fail);
   }

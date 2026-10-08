@@ -50,6 +50,7 @@ export function createTodayRouter({ db, requireSuperRole }) {
       ]);
 
       const drifting = await safe(loadDriftingChurches(db), []);
+      const incidents = await safe(db.one(`select count(*)::int as n from company_incidents where status = 'OPEN'`), { n: 0 });
       const kitWaiting = await safe(db.one(`select count(*)::int as n from sales_hardware_sales where status = 'PAID' and delivery_status = 'WAITING'`), { n: 0 });
       const [claims, leaveAsked, deadlines, docs] = await Promise.all([
         safe(db.one(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::bigint as cents from team_expense_claims where status = 'SUBMITTED'`), { n: 0 }),
@@ -84,6 +85,7 @@ export function createTodayRouter({ db, requireSuperRole }) {
         const late = d.dueOn < t.iso;
         add(late ? "late" : "wait", "deadline", `${d.title}`, late ? `Was due ${d.dueOn}` : `Due ${d.dueOn}`, ["hr", "Deadlines"]);
       }
+      if (incidents.n) add("late", "incidents", plural(incidents.n, "data incident is open", "data incidents are open"), "Tell the Information Regulator and the people affected, then close it", ["company", "Record"]);
       if (drifting.length) add("wait", "at-risk", plural(drifting.length, "church is going quiet", "churches are going quiet"), "Giving or check-ins stopped, or an invoice is late: call them before they leave", ["churches", "At risk"]);
       if (kitWaiting.n) add("wait", "kit", plural(kitWaiting.n, "paid church kit order to place", "paid church kit orders to place"), "Order from the supplier, then mark delivered", ["crm", "Kit stock"]);
       if (docs.n) add("wait", "documents", plural(docs.n, "contract or document expires within 30 days", "contracts or documents expire within 30 days"), "Renew them in HR › Team", ["hr", "Team"]);

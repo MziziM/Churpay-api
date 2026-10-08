@@ -33,7 +33,10 @@
       var vg=make('div','com-values'); (id.values||[]).forEach(function(v){ var b=make('div','com-value'); b.appendChild(icon(v.icon||'star')); var t=make('b'); var tt=String(v.title||''); t.appendChild(make('span','com-initial',tt.charAt(0))); t.appendChild(document.createTextNode(tt.slice(1))); b.appendChild(t); b.appendChild(make('p','',v.text)); vg.appendChild(b); });
       c.appendChild(vg); host.appendChild(c);
     }
-    var pol=d.policies||[]; if(!pol.length) return;
+    // anyone on the team reports a data problem: a lost phone, a list sent to the wrong person (POPIA)
+    var rc=make('section','card'); rc.style.gridColumn='1/-1'; rc.appendChild(make('h3','','Report a data problem')); rc.appendChild(make('div','sub','Lost your phone, sent a list to the wrong person, or think an account was broken into? Tell Churpay straight away; the owner is told at once.'));
+    var rb=make('button','btn ghost'); rb.type='button'; rb.appendChild(icon('alert-triangle')); rb.appendChild(document.createTextNode(' Report it')); rb.addEventListener('click',reportIncident); rc.appendChild(rb);
+    var pol=d.policies||[]; if(!pol.length){ host.appendChild(rc); return; }
     var open=pol.filter(function(p){ return !p.accepted; }).length;
     var pc=make('section','card'); pc.style.gridColumn='1/-1'; pc.appendChild(make('h3','','Policies')); pc.appendChild(make('div','sub',open?open+' to read and accept':'You have accepted them all'));
     var rows=make('div','com-policies');
@@ -41,7 +44,16 @@
       var right=make('div','com-policy-right'); right.appendChild(make('em','stw '+(p.accepted?'ok':'wait'),p.accepted?'Accepted '+day(p.acceptedAt):'To read'));
       var b=make('button','btn '+(p.accepted?'ghost':'primary')); b.type='button'; b.appendChild(icon(p.accepted?'eye':'book')); b.appendChild(document.createTextNode(p.accepted?' Read':' Read and accept'));
       b.addEventListener('click',function(){ readPolicy(p); }); right.appendChild(b); r.appendChild(right); rows.appendChild(r); });
-    pc.appendChild(rows); host.appendChild(pc);
+    pc.appendChild(rows); host.appendChild(pc); host.appendChild(rc);
+  }
+  function reportIncident(){
+    C().formPanel({title:'Report a data problem',detail:'Write what you know now. You do not have to be sure it is serious.',mode:'POPIA',submitText:'Send to the owner',fields:[
+      {key:'title',label:'In a few words',required:true,placeholder:'My phone with the sales app was stolen'},
+      {key:'happenedOn',label:'When it happened',type:'date'},
+      {key:'whatHappened',label:'What happened',type:'textarea',rows:4,wide:true},
+      {key:'dataAffected',label:'What data could be affected',placeholder:'Church contacts in my pipeline'}
+    ]}).then(function(v){ if(!v) return; return request('/company/incidents',{method:'POST',body:v}).then(function(){ C().toast('Sent. The owner has been told.'); }); })
+      .catch(function(err){ C().toast((err&&err.message)||'Could not send'); });
   }
   function readPolicy(p){
     C().formPanel({title:p.title,detail:(p.summary||'')+(p.version>1?' · version '+p.version:''),mode:'Policies',submitText:p.accepted?'Close':'I have read it and accept it',fields:[

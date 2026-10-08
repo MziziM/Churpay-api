@@ -129,8 +129,49 @@
     var add=btn('Add a line','plus','primary'); add.addEventListener('click',function(){ itemForm(null,'RECORD'); });
     var done=items.filter(function(i){ return i.status==='DONE'||i.status==='NOT_NEEDED'; }).length;
     host.appendChild(head('Company record','What a registered company must have: its numbers, its documents and when each renews. A renewal date goes to HR › Deadlines and shows on Today before it is due.',[add]));
+    // the financial year end: the provisional tax, statements and tax return dates follow from it
+    var ye=(data.identity||{}).yearEnd, fy=card('Financial year',ye?'Ends on '+yearEndLabel(ye)+' every year':'Set the day the financial year ends; the tax and statements dates below then fill in by themselves');
+    if(ye&&data.taxDates){ var tl=make('div','co-taxdates'); [['IRP6_1','Provisional tax, first payment'],['IRP6_2','Provisional tax, second payment'],['AFS','Annual financial statements'],['ITR14','Company tax return']].forEach(function(x){ var r=make('div'); r.appendChild(make('small','',x[1])); r.appendChild(make('b','',day(data.taxDates[x[0]]))); tl.appendChild(r); }); fy.appendChild(tl); }
+    var yb=btn(ye?'Change the year end':'Set the year end','calendar',ye?'ghost':'primary'); yb.addEventListener('click',yearEndForm); var yr=make('div','fin-actions'); yr.appendChild(yb); fy.appendChild(yr);
+    host.appendChild(fy);
     var c=card('',done+' of '+items.length+' in place');
     itemTable(c, items, 'Nothing here yet.'); host.appendChild(c);
+    // data incidents (POPIA): anyone on the team reports one from their own page; the owner records the rest
+    var open=(data.incidents||[]).filter(function(x){ return x.status==='OPEN'; }).length;
+    var ic=card('Data incidents (POPIA)',open?open+' open · tell the Information Regulator and the people affected as soon as reasonably possible':'Lost phones, a list sent to the wrong person, a hacked account: every time personal data may have reached the wrong hands');
+    table(ic,[
+      {label:'What',render:function(x){ return cell(x.title,'Found '+day(x.foundOn)+(x.reportedBy?' · by '+x.reportedBy:'')); }},
+      {label:'Data',render:function(x){ return make('span','',[x.dataAffected,x.peopleAffected!=null?x.peopleAffected+' people':''].filter(Boolean).join(' · ')||'—'); }},
+      {label:'Told',render:function(x){ return cell(x.regulatorToldOn?'Regulator '+day(x.regulatorToldOn):'Regulator not yet',x.peopleToldOn?'People '+day(x.peopleToldOn):'People not yet'); }},
+      {label:'Status',status:false,render:function(x){ return chip(x.status==='OPEN'?'late':'ok',x.status==='OPEN'?'Open':'Closed'); }},
+      {label:'Actions',render:function(x){ var w=make('div','sales-crm-row-btns'); var ed=btn('Open','pencil'); ed.addEventListener('click',function(){ incidentForm(x); }); w.appendChild(ed); return w; }}
+    ], data.incidents||[], 'No incidents recorded.', 'Data incidents');
+    var ib=btn('Log an incident','alert-triangle'); ib.addEventListener('click',function(){ incidentForm(null); }); var ir=make('div','fin-actions'); ir.appendChild(ib); ic.appendChild(ir);
+    host.appendChild(ic);
+  }
+  var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function yearEndLabel(ye){ var p=String(ye).split('-'); return Number(p[1])+' '+MONTHS[Number(p[0])-1]; }
+  function yearEndForm(){
+    var ye=(data.identity||{}).yearEnd||'02-28'; var p=ye.split('-');
+    C().formPanel({title:'Financial year end',detail:'Most South African companies end on 28 February. Your accountant and CIPC record say which day yours is. The provisional tax, statements and tax return dates follow, each a yearly line in HR › Deadlines.',mode:'Company',submitText:'Save',fields:[
+      {key:'month',label:'Month',type:'select',value:p[0],options:MONTHS.map(function(m,i){ return {value:String(i+1).padStart(2,'0'),label:m}; })},
+      {key:'day',label:'Day',type:'number',value:String(Number(p[1])),help:'The last day of the month for most companies'}
+    ]}).then(function(v){ if(!v) return; var d=Math.max(1,Math.min(31,Math.trunc(Number(v.day)||0))); return request('/company/year-end',{method:'PATCH',body:{yearEnd:v.month+'-'+String(d).padStart(2,'0')}}).then(function(){ C().toast('Saved: the dates are on the record and in HR › Deadlines'); return load(); }); }).catch(fail);
+  }
+  function incidentForm(x){
+    x=x||{}; var isNew=!x.id;
+    C().formPanel({title:isNew?'Log a data incident':x.title,detail:'POPIA: tell the Information Regulator and the people affected as soon as reasonably possible. Write what happened while it is fresh.',mode:'Company',submitText:isNew?'Log it':'Save',fields:[
+      {key:'title',label:'In a few words',required:true,value:x.title||'',placeholder:'Rep’s phone with the sales app was stolen'},
+      {key:'happenedOn',label:'When it happened',type:'date',value:x.happenedOn||''},
+      {key:'foundOn',label:'When we found out',type:'date',value:x.foundOn||''},
+      {key:'whatHappened',label:'What happened',type:'textarea',rows:4,wide:true,value:x.whatHappened||''},
+      {key:'dataAffected',label:'What data',value:x.dataAffected||'',placeholder:'Names and phone numbers of church admins'},
+      {key:'peopleAffected',label:'How many people',type:'number',value:x.peopleAffected==null?'':String(x.peopleAffected)},
+      {key:'regulatorToldOn',label:'Information Regulator told on',type:'date',value:x.regulatorToldOn||''},
+      {key:'peopleToldOn',label:'People affected told on',type:'date',value:x.peopleToldOn||''},
+      {key:'actions',label:'What we did',type:'textarea',rows:4,wide:true,value:x.actions||'',placeholder:'Signed the phone out, changed the password, told the churches…'},
+      {key:'status',label:'Status',type:'select',value:x.status||'OPEN',options:[{value:'OPEN',label:'Open'},{value:'CLOSED',label:'Closed: dealt with'}]}
+    ]}).then(function(v){ if(!v) return; return request(isNew?'/company/incidents':'/company/incidents/'+x.id,{method:isNew?'POST':'PATCH',body:v}).then(function(){ C().toast(isNew?'Logged':'Saved'); return load(); }); }).catch(fail);
   }
   function itemForm(i, section){
     i=i||{}; var isNew=!i.id;
@@ -164,6 +205,7 @@
       {label:'Actions',render:function(p){ var w=make('div','sales-crm-row-btns');
         var ed=btn('Read and edit','pencil'); ed.addEventListener('click',function(){ policyForm(p); }); w.appendChild(ed);
         if(p.status!=='RETIRED'){ var pb=btn(p.status==='PUBLISHED'?'Publish changes':'Publish','send'); pb.addEventListener('click',function(){ publish(p); }); w.appendChild(pb); }
+        if(p.status==='PUBLISHED'&&p.waiting.length){ var rm=btn('Remind','bell'); rm.addEventListener('click',function(){ request('/company/policies/'+p.id+'/remind',{method:'POST',body:{}}).then(function(r){ C().toast('Reminded by email: '+r.names.join(', ')); }).catch(fail); }); w.appendChild(rm); }
         var rt=btn(p.status==='RETIRED'?'Bring back':'Retire',p.status==='RETIRED'?'restore':'archive'); rt.addEventListener('click',function(){ request('/company/policies/'+p.id+'/retire',{method:'POST',body:{}}).then(function(r){ C().toast(r.status==='RETIRED'?'Retired':'Back as a draft'); load(); }).catch(fail); }); w.appendChild(rt);
         var fl=btn(p.files?'Files':'Files','paperclip'); fl.addEventListener('click',function(){ openFiles('POLICY',p.id,p.title); }); w.appendChild(fl);
         return w; }}
@@ -180,8 +222,8 @@
   }
   function publish(p){
     var again=p.status==='PUBLISHED';
-    C().formPanel({title:(again?'Publish the changes to ':'Publish ')+p.title+'?',detail:again?'Everyone is asked to read and accept the new version.':'Everyone on the team is asked to read and accept it on their own page.',mode:'Company',submitText:'Publish',fields:[{type:'custom',key:'preview',label:'',wide:true,build:function(){ var w=renderText(p.body); w.read=function(){ return null; }; return w; }}]})
-      .then(function(v){ if(!v) return; return request('/company/policies/'+p.id+'/publish',{method:'POST',body:{newVersion:again}}).then(function(){ C().toast('Published'); return load(); }); }).catch(fail);
+    C().formPanel({title:(again?'Publish the changes to ':'Publish ')+p.title+'?',detail:again?'Everyone is asked by email to read and accept the new version.':'Everyone on the team gets an email and is asked to read and accept it on their own page.',mode:'Company',submitText:'Publish',fields:[{type:'custom',key:'preview',label:'',wide:true,build:function(){ var w=renderText(p.body); w.read=function(){ return null; }; return w; }}]})
+      .then(function(v){ if(!v) return; return request('/company/policies/'+p.id+'/publish',{method:'POST',body:{newVersion:again}}).then(function(r){ C().toast(r.telling?'Published · '+r.telling+' '+(r.telling===1?'person':'people')+' told by email':'Published'); return load(); }); }).catch(fail);
   }
 
   /* ---- Goals ---- */
@@ -292,6 +334,7 @@
     '.co-values-edit{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px;width:100%;min-width:0}.co-values-edit>.co-value-row{width:100%;box-sizing:border-box}.co-values-edit>.btn{justify-self:start}label.field:has(.co-values-edit){grid-column:1/-1;display:grid;width:100%}.co-value-row{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px}'+
     '.co-value-top{display:grid;grid-template-columns:1fr 160px auto;gap:8px}.co-values-edit input,.co-values-edit select,.co-values-edit textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}'+
     '.co-text p{margin:0 0 10px;line-height:1.55}.co-text ul{margin:0 0 10px 18px;padding:0}.co-text li{margin:0 0 6px;line-height:1.5}'+
+    '.co-taxdates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}.co-taxdates>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.co-taxdates small{display:block;color:var(--muted);font-size:12px}.co-taxdates b{color:var(--ink);font-size:15px}'+
     '.co-goals{display:grid;gap:14px}.co-goal{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}.co-goal:last-child{border-bottom:0}'+
     '.co-goal-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.co-goal-top b{font-size:15px;color:var(--ink)}.co-goal small{color:var(--muted);font-size:12px}'+
     '.co-bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden}.co-bar span{display:block;height:100%;border-radius:999px;background:var(--cp-primary,#0EA5B7)}.co-bar span.done{background:#1F9D63}'+
