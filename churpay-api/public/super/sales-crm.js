@@ -1221,6 +1221,13 @@
 
         var timeline=make('div','card'); timeline.appendChild(make('h3','','Timeline')); timeline.appendChild(make('div','sub',acts.length?acts.length+' entr'+(acts.length===1?'y':'ies')+', newest first':'Nothing logged yet'));
         var tl=make('div','rows');
+        // a comment on the church itself, even when nothing is logged yet (founder 2026-10-08); it is not contact, so the
+        // status and next step stay as they are; the rep or the owner is told
+        var cbox=make('div','sales-crm-comment-box'); var cta=document.createElement('textarea'); cta.rows=2; cta.maxLength=2000; cta.placeholder=lead.ownerEmail&&state.role==='OWNER'?'Write a comment for '+(lead.ownerName||'the rep')+'…':'Write a comment about this church…'; cta.setAttribute('aria-label','Comment on this church');
+        var csend=make('button','btn primary'); csend.type='button'; csend.appendChild(icon('message-circle')); csend.appendChild(document.createTextNode(' Add comment'));
+        csend.addEventListener('click',function(){ var v=String(cta.value||'').trim(); if(!v){ cta.focus(); return; } csend.disabled=true;
+          request('/leads/'+lead.id+'/comments',{method:'POST',body:{body:v}}).then(function(){ toast('Comment added'); return refresh(); }).catch(function(err){ csend.disabled=false; toast(err.message||'Could not add the comment'); }); });
+        cbox.appendChild(cta); cbox.appendChild(csend); timeline.appendChild(cbox);
         acts.forEach(function(a){ var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER';
           var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?' · no answer':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
           var strip=attachmentStrip(a); if(strip) row.querySelector('span').appendChild(strip);
@@ -1246,7 +1253,7 @@
           var cb=make('button','btn ghost'); cb.type='button'; cb.appendChild(icon('message-circle')); cb.appendChild(document.createTextNode(' Comment')); cb.addEventListener('click',function(){ commentOn(a); }); fix.appendChild(cb);
           row.querySelector('span').appendChild(fix);
           tl.appendChild(row); });
-        if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps and notes land here'));
+        if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps, notes and comments land here'));
         timeline.appendChild(tl); body.appendChild(timeline);
 
         edit.addEventListener('click',function(){

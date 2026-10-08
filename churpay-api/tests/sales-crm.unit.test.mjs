@@ -343,3 +343,15 @@ test("a booked demo can be postponed; twice makes the church cooling; a passed d
   // a postponement is a timeline line, not a rep activity (activity counts leave STAGE out)
   assert.match(src, /logActivity\(t, lead\.id, \{ kind: "STAGE", note,/);
 });
+
+test("a comment on a church with no timeline is a note that is not contact, and tells the other side (2026-10-08)", async () => {
+  const src = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const route = src.slice(src.indexOf('"/sales/leads/:leadId/comments"'), src.indexOf("// Correct a timeline entry"));
+  assert.match(route, /requireSales/);
+  assert.match(route, /await loadLead\(req, req\.params\.leadId\)/, "a rep comments only on their own churches");
+  assert.match(route, /insert into sales_activities \(lead_id, kind, note, actor_email\) values \(\$1, 'NOTE'/);
+  assert.doesNotMatch(route, /last_activity_at|next_step|sequence/, "status, next step and follow-ups stay as they are");
+  assert.match(route, /kind: "COMMENT"/);
+  const crm = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(crm, /request\('\/leads\/'\+lead\.id\+'\/comments'/);
+});

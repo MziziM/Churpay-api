@@ -1597,6 +1597,31 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // A comment on the church itself (founder 2026-10-08: "churches that have no timeline, can I add comments on them"):
+  // a note on the timeline that is not contact with the church, so the status, next step and follow-ups stay as they
+  // are. The other side hears about it: a rep's comment reaches the owner, the owner's reaches the church's rep.
+  router.post(
+    "/sales/leads/:leadId/comments",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      const note = text(req.body?.body, 2000);
+      if (!note) throw failure(400, "Write the comment.");
+      const row = await db.one(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1, 'NOTE', $2, $3) returning id`, [lead.id, note, actor(req)]);
+      await db.none(`update sales_leads set updated_at = now() where id = $1`, [lead.id]);
+      const author = actor(req);
+      const to = isRep(req)
+        ? (await db.any(`select lower(email) as email from super_admin_credentials where upper(coalesce(super_role, '')) = 'OWNER'`)).map((r) => r.email)
+        : [String(lead.ownerEmail || "").toLowerCase()];
+      const name = String(me.fullName || author).split(" ")[0];
+      for (const email of [...new Set(to)].filter((e) => e && e !== author)) {
+        await addNotification({ to: email, kind: "COMMENT", leadId: lead.id, activityId: row.id, actorEmail: author, title: `${name} commented on ${lead.churchName}`, body: note }).catch(() => {});
+      }
+      res.status(201).json({ id: row.id });
+    })
+  );
+
   // Correct a timeline entry: fix the note, take off a wrong photo or voice note, add the right one. Only the person who
   // logged it (or the owner) may, and never Churpay's own entries; what happened, when and where stay as logged.
   async function loadOwnActivity(req, activityId) {
