@@ -277,7 +277,8 @@
   }
 
   (function style(){ var st=document.createElement('style'); st.textContent=
-    '.co-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.co-grid .card{margin:0}'+
+    '.co-host{display:grid;gap:16px;align-content:start}.co-host>*{margin:0!important}.co-host>.page-head{align-items:center}'+
+    '.co-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.co-grid .card{margin:0}'+
     '.co-statement{font-size:19px;line-height:1.45;color:var(--ink);font-weight:600;margin:6px 0 4px;max-width:60ch}'+
     '.co-draft{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FBF0E1;color:#8A5A12;margin-left:8px;vertical-align:2px}'+
     '.co-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}'+
@@ -292,6 +293,6 @@
     '@media (max-width:760px){.co-grid{grid-template-columns:1fr}.co-value-top{grid-template-columns:1fr}}';
     document.head.appendChild(st); })();
 
-  function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
+  function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr','co-host'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
   window.ChurpayCompany={mount:mount,reload:load,renderText:renderText};
 })();
