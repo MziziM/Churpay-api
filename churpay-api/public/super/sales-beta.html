@@ -61,6 +61,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <script src="/super/sales-crm.js?v=20260921crm18"></script>
 <script src="/super/hr-me.js?v=20261007me1"></script>
+<script src="/super/company-me.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -137,6 +138,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b id="slSignupLink">—</b><small>Opens the Churpay onboarding form</small></span></div></div>
         <a class="btn block" id="slCopyLinkBtn" role="button" tabindex="0">Copy link</a>
       </section>
+      <div id="slCompany" style="grid-column:1/-1;display:grid;gap:16px"></div>
       <div id="slSignatureCard" style="grid-column:1/-1"></div>
       <div id="slCalendar" style="grid-column:1/-1"></div>
       <section class="card"><h3>Messages</h3><div class="sub">The WhatsApp and email messages you send again and again.</div>
@@ -222,6 +224,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   nav.querySelector('button[data-tab="commission"]').addEventListener('click',function(){ SalesCrm.renderCommission($('slCommission'),{canPay:false}); });
   nav.querySelector('button[data-tab="me"]').addEventListener('click',function(){ if(window.ChurpayHrMe){ if(!$('slHrMe').firstChild) ChurpayHrMe.mount($('slHrMe')); else ChurpayHrMe.reload(); } });
 
+  // who we are, and the policies to accept (2026-10-08)
+  if(window.ChurpayCompanyMe) ChurpayCompanyMe.mount($('slCompany'));
   $('slChangePasswordBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); this.click(); } });
   $('slChangePasswordBtn').addEventListener('click',function(){
     SalesCrm.formPanel({title:'Change password',detail:'At least 10 characters. You stay signed in on this device.',mode:'Account',submitText:'Change password',fields:[

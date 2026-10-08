@@ -68,6 +68,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/finance.js"></script>
 <script src="/super/today.js"></script>
 <script src="/super/hr.js"></script>
+<script src="/super/company-me.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -156,6 +157,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b id="tmRole">—</b><small>What you can see. The owner changes it in Admin › Staff access.</small></span></div>
         </div>
       </section>
+      <div id="tmCompany" style="grid-column:1/-1;display:grid;gap:16px"></div>
       <section class="card"><h3>Password</h3><div class="sub">If you were given a temporary password, replace it now.</div>
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Your own password</b><small>At least 10 characters. You stay signed in on this device.</small></span></div></div>
         <a class="btn block" id="tmChangePasswordBtn" role="button" tabindex="0">Change password</a>
@@ -225,6 +227,7 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
     open(first||'account');
   }).catch(function(){});
 
+  if(window.ChurpayCompanyMe) ChurpayCompanyMe.mount($('tmCompany'));
   $('tmChangePasswordBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); this.click(); } });
   $('tmChangePasswordBtn').addEventListener('click',function(){
     SalesCrm.formPanel({title:'Change password',detail:'At least 10 characters. You stay signed in on this device.',mode:'Account',submitText:'Change password',fields:[

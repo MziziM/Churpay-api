@@ -114,6 +114,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/today.js?v=20261007today3"></script>
 <script src="/super/hr.js?v=20261007hr1"></script>
 <script src="/super/staff.js"></script>
+<script src="/super/company.js"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -130,6 +131,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button data-tab="crm"><i class="ti ti-address-book" aria-hidden="true"></i> CRM</button>
       <button data-tab="finance"><i class="ti ti-report-money" aria-hidden="true"></i> Finance</button>
       <button data-tab="hr"><i class="ti ti-users-group" aria-hidden="true"></i> HR</button>
+      <button data-tab="company"><i class="ti ti-building" aria-hidden="true"></i> Company</button>
       <button data-tab="growth"><i class="ti ti-chart-line" aria-hidden="true"></i> Growth</button>
       <button data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
     </nav>
@@ -329,6 +331,24 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="hrequipment"><div id="suHrEquipment"></div></div>
     <div class="section-page" data-page="hroffices"><div id="suHrOffices"></div></div>
     <div class="section-page" data-page="hrdeadlines"><div id="suHrDeadlines"></div></div>
+  </section>
+
+  <!-- COMPANY (founder 2026-10-08: "business values, mission and vision … everything that is needed for a company"):
+       who we are, the company record, policies the team accepts, goals, owners and board. company.js draws each pill;
+       page names start with "co" so no other tab's rule hides them -->
+  <section class="panel" data-panel="company">
+    <div class="section-tabs" aria-label="Company sections" data-sub="company">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-compass" aria-hidden="true"></i></span><span class="qa-label">Who we are</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">Record</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-file-text" aria-hidden="true"></i></span><span class="qa-label">Policies</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Goals</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-users-group" aria-hidden="true"></i></span><span class="qa-label">Owners</span></button>
+    </div>
+    <div class="section-page active" data-page="coidentity"><div id="suCoIdentity"></div></div>
+    <div class="section-page" data-page="corecord"><div id="suCoRecord"></div></div>
+    <div class="section-page" data-page="copolicies"><div id="suCoPolicies"></div></div>
+    <div class="section-page" data-page="cogoals"><div id="suCoGoals"></div></div>
+    <div class="section-page" data-page="coboard"><div id="suCoBoard"></div></div>
   </section>
 
   <section class="panel" data-panel="growth">
@@ -3221,6 +3241,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       if((b.querySelector('.qa-label')||b).textContent.trim().indexOf('At risk')===0) window.setTimeout(function(){ ChurpayStaff.atRisk($('suAtRisk')); },60);
       if((b.querySelector('.qa-label')||b).textContent.trim()==='Message churches') window.setTimeout(function(){ ChurpayStaff.broadcasts($('suBroadcasts')); },60);
     });
+    // Company mounts the first time its tab is open
+    document.addEventListener('click',function(){ window.setTimeout(function(){
+      var panel=document.querySelector('.panel[data-panel="company"]');
+      if(panel&&panel.classList.contains('active')&&window.ChurpayCompany&&window.SalesCrm) ChurpayCompany.mount({identity:$('suCoIdentity'),record:$('suCoRecord'),policies:$('suCoPolicies'),goals:$('suCoGoals'),board:$('suCoBoard')});
+    },60); });
     // Admin › Staff access loads each time its pill is opened
     document.addEventListener('click',function(ev){
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="admin"] .section-tabs button'); if(!b||!window.ChurpayStaff) return;

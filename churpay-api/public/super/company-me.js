@@ -1,0 +1,60 @@
+/* Who we are, and the policies to read and accept (founder 2026-10-08), on each team member's own page: the sales app
+   and the staff page, under Account. Reads GET /api/super/company/me; accepting is POST /company/policies/:id/accept. */
+(function(){
+  'use strict';
+  var API='/api/super', TOKEN_KEY='churpay.super.token', ZONE='Africa/Johannesburg';
+  function C(){ return window.SalesCrm; }
+  function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
+  function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
+  function clear(node){ while(node&&node.firstChild) node.removeChild(node.firstChild); }
+  function token(){ try{ return localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }
+  function request(path, opts){
+    opts=opts||{}; var headers={Authorization:'Bearer '+token()}; if(typeof opts.body!=='undefined') headers['Content-Type']='application/json';
+    return fetch(API+path,{method:opts.method||'GET',headers:headers,credentials:'same-origin',body:typeof opts.body!=='undefined'?JSON.stringify(opts.body):undefined})
+      .then(function(res){ return res.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(_e){} if(!res.ok) throw new Error((j&&j.error)||('HTTP '+res.status)); return j; }); });
+  }
+  function day(v){ var d=new Date(v); return isNaN(d)?'':d.toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}); }
+  function renderText(body){
+    var w=make('div','co-text'); String(body||'').split(/\n{2,}/).forEach(function(block){
+      var lines=block.split('\n'); if(lines.every(function(l){ return /^\s*[-•]\s+/.test(l); })){ var ul=make('ul'); lines.forEach(function(l){ ul.appendChild(make('li','',l.replace(/^\s*[-•]\s+/,''))); }); w.appendChild(ul); }
+      else w.appendChild(make('p','',block)); });
+    return w;
+  }
+  var host=null;
+  function load(){ if(!host) return; request('/company/me').then(render).catch(function(){ clear(host); }); }
+  function render(d){
+    clear(host); var id=d.identity||{};
+    if(id.mission||id.vision){
+      var c=make('section','card'); c.style.gridColumn='1/-1'; c.appendChild(make('h3','','Who we are')); c.appendChild(make('div','sub','Churpay’s mission, vision and values'));
+      var mv=make('div','com-mv');
+      [['Mission',id.mission],['Vision',id.vision]].forEach(function(x){ if(!x[1]) return; var b=make('div'); b.appendChild(make('small','',x[0])); b.appendChild(make('p','',x[1])); mv.appendChild(b); });
+      c.appendChild(mv);
+      var vg=make('div','com-values'); (id.values||[]).forEach(function(v){ var b=make('div','com-value'); b.appendChild(icon(v.icon||'star')); b.appendChild(make('b','',v.title)); b.appendChild(make('p','',v.text)); vg.appendChild(b); });
+      c.appendChild(vg); host.appendChild(c);
+    }
+    var pol=d.policies||[]; if(!pol.length) return;
+    var open=pol.filter(function(p){ return !p.accepted; }).length;
+    var pc=make('section','card'); pc.style.gridColumn='1/-1'; pc.appendChild(make('h3','','Policies')); pc.appendChild(make('div','sub',open?open+' to read and accept':'You have accepted them all'));
+    var rows=make('div','com-policies');
+    pol.forEach(function(p){ var r=make('div','com-policy'); var l=make('div'); l.appendChild(make('b','',p.title)); l.appendChild(make('small','',p.summary||'')); r.appendChild(l);
+      var right=make('div','com-policy-right'); right.appendChild(make('em','stw '+(p.accepted?'ok':'wait'),p.accepted?'Accepted '+day(p.acceptedAt):'To read'));
+      var b=make('button','btn '+(p.accepted?'ghost':'primary')); b.type='button'; b.appendChild(icon(p.accepted?'eye':'book')); b.appendChild(document.createTextNode(p.accepted?' Read':' Read and accept'));
+      b.addEventListener('click',function(){ readPolicy(p); }); right.appendChild(b); r.appendChild(right); rows.appendChild(r); });
+    pc.appendChild(rows); host.appendChild(pc);
+  }
+  function readPolicy(p){
+    C().formPanel({title:p.title,detail:(p.summary||'')+(p.version>1?' · version '+p.version:''),mode:'Policies',submitText:p.accepted?'Close':'I have read it and accept it',fields:[
+      {key:'text',label:'',type:'custom',wide:true,build:function(){ var w=renderText(p.body); w.read=function(){ return null; }; return w; }}
+    ]}).then(function(v){ if(!v||p.accepted) return; return request('/company/policies/'+p.id+'/accept',{method:'POST',body:{}}).then(function(){ C().toast('Accepted'); load(); }); })
+      .catch(function(err){ C().toast((err&&err.message)||'Could not save'); });
+  }
+  (function style(){ var st=document.createElement('style'); st.textContent=
+    '.com-mv{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:8px 0 12px}.com-mv small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.com-mv p{margin:4px 0 0;font-size:16px;font-weight:600;line-height:1.45;color:var(--ink)}'+
+    '.com-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.com-value{border:1px solid var(--line);border-radius:12px;padding:12px}.com-value i{font-size:20px;color:var(--cp-primary,#0EA5B7)}.com-value b{display:block;margin:4px 0 2px;color:var(--ink)}.com-value p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}'+
+    '.com-policies{display:grid;gap:0;margin-top:6px}.com-policy{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.com-policy:last-child{border-bottom:0}.com-policy b{display:block;color:var(--ink)}.com-policy small{color:var(--muted);font-size:12px}'+
+    '.com-policy-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}'+
+    '.co-text p{margin:0 0 10px;line-height:1.55}.co-text ul{margin:0 0 10px 18px;padding:0}.co-text li{margin:0 0 6px;line-height:1.5}'+
+    '@media (max-width:640px){.com-mv{grid-template-columns:1fr}.com-policy{flex-direction:column;align-items:flex-start}}';
+    document.head.appendChild(st); })();
+  window.ChurpayCompanyMe={mount:function(el){ host=el; load(); },reload:load};
+})();
