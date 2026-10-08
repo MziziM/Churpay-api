@@ -322,3 +322,24 @@ test("CRM release 2 (founder 2026-10-08): email from Churpay refuses a bounced a
   assert.match(pub, /\^\[A-Za-z0-9_-\]\{16,64\}\$/);
   assert.doesNotMatch(pub, /select \*/);
 });
+
+test("a booked demo can be postponed; twice makes the church cooling; a passed demo asks what happened (2026-10-08)", async () => {
+  const { demoAwaiting, isCooling, leadStatus, leadScore, POSTPONE_REASONS } = await import("../src/routes.super-sales.js");
+  const now = new Date("2026-10-08T10:00:00Z");
+  const booked = { stage: "DEMO", nextStep: "Demo", nextStepAt: "2026-10-09T08:00:00Z", sequence: null, postponedCount: 0 };
+  assert.equal(demoAwaiting(booked), true);
+  assert.equal(demoAwaiting({ ...booked, sequence: "AFTER_DEMO" }), false, "the demo was held: follow-ups run");
+  assert.equal(demoAwaiting({ ...booked, nextStep: "Call again" }), false, "a Demo-stage lead whose step is a call is not waiting on a demo");
+  assert.equal(leadStatus(booked, now).label, "Booked");
+  assert.equal(leadStatus({ ...booked, nextStepAt: "2026-10-08T07:00:00Z" }, now).label, "Did it happen?");
+  assert.equal(leadStatus({ ...booked, nextStep: "Call again", nextStepAt: "2026-10-08T07:00:00Z" }, now).label, "Overdue");
+  assert.equal(isCooling({ ...booked, postponedCount: 1 }), false);
+  assert.equal(isCooling({ ...booked, postponedCount: 2 }), true);
+  assert.ok(leadScore({ ...booked, postponedCount: 2 }, now) < leadScore(booked, now));
+  assert.deepEqual(Object.keys(POSTPONE_REASONS), ["CHURCH", "REP", "NO_SHOW"]);
+  const src = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.match(src, /"\/sales\/leads\/:leadId\/postpone",\s*requireSales/);
+  assert.match(src, /postponed_count = postponed_count \+ 1/);
+  // a postponement is a timeline line, not a rep activity (activity counts leave STAGE out)
+  assert.match(src, /logActivity\(t, lead\.id, \{ kind: "STAGE", note,/);
+});

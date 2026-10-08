@@ -460,7 +460,7 @@
     add.addEventListener('click',function(){ templateForm(state,null).then(function(ok){ if(ok) load(); }); }); load();
   }
   /* pick a template for this lead, adjust the words, open WhatsApp or the mail app with them, then log it */
-  function openMessagePicker(state, lead, channel, afterSend, onSentByChurpay){
+  function openMessagePicker(state, lead, channel, afterSend, onSentByChurpay, preset){
     var isMail=channel==='EMAIL'; var p=openPanel((isMail?'Email · ':'WhatsApp · ')+lead.churchName,[lead.contactName,isMail?lead.email:lead.phone].filter(Boolean).join(' · '),'Templates'); p.focus();
     var body=make('div','sunset-overview'); p.shell.appendChild(body);
     function list(){
@@ -485,7 +485,7 @@
       go.addEventListener('click',function(){ window.setTimeout(function(){ p.close(null); if(afterSend) afterSend(t.name?'Sent “'+t.name+'”':''); },300); });
       actions.appendChild(back); actions.appendChild(go); if(viaChurpay) actions.appendChild(viaChurpay); form.appendChild(actions); card.appendChild(form); body.appendChild(card); msg.focus();
     }
-    list();
+    if(preset) compose(preset); else list();
   }
   /* ---- which sources sell (owner, founder 2026-10-08): from lead to paying church, last 12 months ---- */
   var SOURCE_LABEL={BOOK_DEMO:'Booked a demo online',WEBSITE:'Signed up on churpay.com',REP_LINK:'A rep’s sign-up link',REFERRAL:'Referral',APP_STORE:'App store',CONFERENCE:'Conference',NETWORK:'Denomination or network',WALK_IN:'Walk-in or visit',OTHER:'Lists and other'};
@@ -677,6 +677,7 @@
       var nm=line(l.churchName,'strong'); if(l.stage==='NEW'&&!closed(l)) nm.appendChild(make('em','sales-crm-new','New'));
       // how promising it is (founder 2026-10-08): Hot from 70, Warm from 40
       if(l.score!=null&&l.score>=40){ var sc=make('em','sales-crm-score '+(l.score>=70?'hot':'warm'),l.score>=70?'Hot':'Warm'); sc.title='Score '+l.score+' of 100: stage, church size, how they came in, whether they answered lately'; nm.appendChild(sc); }
+      if(l.cooling){ var co=make('em','sales-crm-score cooling','Cooling'); co.title='Moved the demo '+l.postponedCount+' times'; nm.appendChild(co); }
       b.appendChild(nm); who.appendChild(b);
       var sub=[l.contactName,l.area].filter(Boolean).join(' · '); if(sub) who.appendChild(line(sub,'muted'));
       r.appendChild(who);
@@ -1142,7 +1143,23 @@
         DONE_ACTIONS.forEach(function(q){
           if(planned&&q===planned) return;
           var b=make('button','btn ghost'); b.type='button'; b.appendChild(icon(q[3])); b.appendChild(document.createTextNode(' '+q[2])); b.addEventListener('click',function(){ logActivity(lead,q[0],q[1],q[2]); }); quick.appendChild(b); });
-        next.appendChild(quick); grid.appendChild(next);
+        next.appendChild(quick);
+        // a booked demo (founder 2026-10-08: "what happens if booking is postponed?"): move it with a reason, and when its
+        // time has passed ask what happened instead of just saying Overdue
+        if(lead.stage==='DEMO'&&lead.sequence!=='AFTER_DEMO'&&/\bdemo\b/i.test(lead.nextStep||'')&&lead.nextStepAt){
+          var passed=new Date(lead.nextStepAt).getTime()<Date.now();
+          var dm=make('div','sales-crm-demo-check'+(passed?' passed':''));
+          dm.appendChild(make('b','',passed?'The demo was due '+whenLabel(lead.nextStepAt)+'. What happened?':'The church can’t make it?'));
+          var dmb=make('div','sales-crm-quick');
+          if(passed){ var dd=make('button','btn primary'); dd.type='button'; dd.appendChild(icon('presentation')); dd.appendChild(document.createTextNode(' Demo done')); dd.addEventListener('click',function(){ logActivity(lead,'DEMO','','Demo done'); }); dmb.appendChild(dd); }
+          var pp=make('button','btn ghost'); pp.type='button'; pp.appendChild(icon('calendar-time')); pp.appendChild(document.createTextNode(' Postponed')); pp.addEventListener('click',function(){ postponeDemo(lead,'CHURCH'); }); dmb.appendChild(pp);
+          if(passed){ var ns=make('button','btn ghost'); ns.type='button'; ns.appendChild(icon('user-off')); ns.appendChild(document.createTextNode(' No-show')); ns.addEventListener('click',function(){ postponeDemo(lead,'NO_SHOW'); }); dmb.appendChild(ns); }
+          dm.appendChild(dmb);
+          if(Number(lead.postponedCount||0)>0) dm.appendChild(make('p','beta-form-help',lead.cooling?'Moved '+lead.postponedCount+' times: this church is cooling. Ask what is holding them back before booking again.':'Moved once already.'));
+          next.insertBefore(dm, next.children[3]||null);
+          if(passed&&typeof done!=='undefined'&&done&&done.parentNode) done.parentNode.removeChild(done); // the question above already offers Demo done
+        }
+        grid.appendChild(next);
 
         var facts=make('div','card'); facts.appendChild(make('h3','','Lead')); var lst=make('div','rows');
         function fact(illo,title,value){ if(value) lst.appendChild(illoRow(illo,value,title)); }
@@ -1323,6 +1340,29 @@
           copyText(r.url,'Proposal link copied: paste it in WhatsApp or an email');
           var wa=waLink(lead.phone); if(wa) window.open(wa+'?text='+encodeURIComponent('Here is your Churpay proposal: '+r.url),'_blank','noopener');
           return refresh(); }); }).catch(function(err){ toast(err.message||'Could not make the proposal'); });
+      }
+      function postponeDemo(lead, reason){
+        var noShow=reason==='NO_SHOW';
+        formPanel({title:noShow?'Nobody came: book a new time':'Move the demo',detail:lead.churchName+(lead.nextStepAt?' · was '+whenLabel(lead.nextStepAt):''),mode:'Demo',submitText:'Move the demo',fields:[
+          {key:'nextStepAt',label:'New day and time',type:'datetime-local',required:true},
+          {key:'reason',label:'Why',type:'select',value:reason,options:[{value:'CHURCH',label:'The church asked'},{value:'REP',label:'I could not make it'},{value:'NO_SHOW',label:'Nobody was there at the time'}]},
+          {key:'tell',label:'Tell the church',type:'select',value:lead.phone?'WHATSAPP':(lead.email?'EMAIL':'NONE'),options:[].concat(lead.phone?[{value:'WHATSAPP',label:'WhatsApp the new time'}]:[],lead.email?[{value:'EMAIL',label:'Email the new time'}]:[],[{value:'NONE',label:'They already know'}])},
+          {key:'note',label:'Note',type:'textarea',rows:2,wide:true,placeholder:'Optional: what they said'}
+        ]}).then(function(values){ if(!values) return;
+          var at=fromLocalInput(values.nextStepAt);
+          return request('/leads/'+lead.id+'/postpone',{method:'POST',body:{nextStepAt:at,reason:values.reason,note:values.note}}).then(function(r){
+            toast(r.cooling?'Demo moved · moved '+r.lead.postponedCount+' times now, the church is cooling':'Demo moved');
+            return refresh().then(function(){
+              if(values.tell==='NONE') return;
+              var day=new Date(at).toLocaleString('en-ZA',{timeZone:ZONE,weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+              var hi='Hello'+(lead.contactName?' '+String(lead.contactName).split(/\s+/)[0]:'')+',';
+              var me=(state.me&&state.me.fullName)||'';
+              var text=values.reason==='NO_SHOW'?hi+'\n\nWe missed each other for the Churpay demo. I have moved it to '+day+'. If another time suits '+lead.churchName+' better, just reply.\n\n'+me
+                :hi+'\n\nAs agreed, the Churpay demo for '+lead.churchName+' is now on '+day+'. See you then.\n\n'+me;
+              openMessagePicker(state, r.lead, values.tell, function(){ toast('Message ready in WhatsApp'); }, function(){ refresh(); }, {name:'',subject:'Churpay demo: new time',body:text.trim()});
+            });
+          });
+        }).catch(function(err){ toast(err.message||'Could not move the demo'); });
       }
       function logActivity(lead, kind, outcome, label, presetNote){
         var noAnswer=outcome==='NO_ANSWER', booked=outcome==='BOOKED';

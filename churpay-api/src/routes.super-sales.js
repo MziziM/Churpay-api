@@ -95,6 +95,8 @@ export function leadStatus(lead, now = new Date()) {
   const due = lead.nextStepAt ? new Date(lead.nextStepAt) : null;
   const overdue = due && due.getTime() < now.getTime();
   if (stage === "DEMO" && due && !overdue) return { label: "Booked", tone: "new" };
+  // the demo's time has passed and nobody said what happened (founder 2026-10-08): done, postponed or no-show?
+  if (stage === "DEMO" && overdue && demoAwaiting(lead)) return { label: "Did it happen?", tone: "late" };
   if (Number(lead.noAnswerCount || 0) >= 2) return { label: `No answer ×${Number(lead.noAnswerCount)}`, tone: "late" };
   if (overdue) return { label: "Overdue", tone: "late" };
   if (stage === "TRIAL") return { label: "Nudge", tone: "wait" };
@@ -136,7 +138,8 @@ const LEAD_COLUMNS = `
   l.updated_at as "updatedAt",
   l.sequence,
   l.sequence_step as "sequenceStep",
-  l.handover
+  l.handover,
+  l.postponed_count as "postponedCount"
 `;
 const LEAD_FROM = `from sales_leads l left join sales_reps r on lower(r.email) = lower(l.owner_email)`;
 // a demo booking or website message (m) from someone the pipeline already has: same email, or same phone (last nine digits)
@@ -174,8 +177,19 @@ export function leadScore(lead, now = new Date()) {
   const last = lead.lastActivityAt ? new Date(lead.lastActivityAt) : null;
   if (last && now - last < 7 * 864e5 && !Number(lead.noAnswerCount || 0)) score += 10;
   if (Number(lead.noAnswerCount || 0) >= 3) score -= 15;
+  if (isCooling(lead)) score -= 25; // moved their demo twice or more
   return Math.max(0, Math.min(100, score));
 }
+// A demo is booked and not yet held: the lead is at Demo, the after-demo follow-ups have not started, and the planned
+// step is the demo itself (booking writes "Demo"; a Demo-stage lead whose step is "Call again" is not waiting on one)
+export function demoAwaiting(lead) {
+  return String(lead.stage || "").toUpperCase() === "DEMO" && lead.sequence !== "AFTER_DEMO" && /\bdemo\b/i.test(String(lead.nextStep || ""));
+}
+// a church that moved its demo twice or more is cooling (founder 2026-10-08)
+export function isCooling(lead) {
+  return demoAwaiting(lead) && Number(lead.postponedCount || 0) >= 2;
+}
+export const POSTPONE_REASONS = Object.freeze({ CHURCH: "the church asked", REP: "the rep could not make it", NO_SHOW: "nobody was there at the time" });
 // After a demo the next steps come by themselves, each when the one before is done (founder 2026-10-08)
 export const AFTER_DEMO_SEQUENCE = Object.freeze([
   { step: "WhatsApp: thank them and send the sign-up link", days: 2 },
@@ -758,7 +772,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     return lead;
   }
 
-  const present = (lead) => ({ ...lead, status: leadStatus(lead), score: leadScore(lead) });
+  const present = (lead) => ({ ...lead, status: leadStatus(lead), score: leadScore(lead), cooling: isCooling(lead) });
 
   // Give churches with no next step a first one, spread over the rep's coming working days (founder 2026-10-08: an
   // import of 82 churches left 77 with nothing planned, so they never showed in This week): a call when there is a
@@ -1300,6 +1314,32 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       });
       await logActivity(db, sale.lead_id, { kind: "NOTE", note: `Church kit ${status === "DELIVERED" ? "delivered" : "ordered from the supplier"}: ${sale.quantity} × ${sale.item_label}`, actorEmail: me.email });
       res.json({ ok: true });
+    })
+  );
+
+  // ---- a booked demo postponed (founder 2026-10-08): the new time, why, a line on the timeline, and the count that
+  // marks a church cooling after two moves. The follow-ups after a demo still wait for "Demo done".
+  router.post(
+    "/sales/leads/:leadId/postpone",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      if (!demoAwaiting(lead)) throw failure(409, "Only a booked demo that has not happened yet can be postponed.");
+      const reason = POSTPONE_REASONS[req.body?.reason] ? req.body.reason : null;
+      if (!reason) throw failure(400, "Say why it moved.");
+      const when = new Date(String(req.body?.nextStepAt || ""));
+      if (!Number.isFinite(when.getTime())) throw failure(400, "Choose the new day and time.");
+      if (when.getTime() < Date.now() - 5 * 60000) throw failure(400, "The new time is in the past.");
+      const fmt = (d) => new Date(d).toLocaleString("en-ZA", { timeZone: SALES_TIMEZONE, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      const note = [`Demo postponed: ${lead.nextStepAt ? `${fmt(lead.nextStepAt)} → ` : ""}${fmt(when)}`, POSTPONE_REASONS[reason], text(req.body?.note, 300)].filter(Boolean).join(" · ");
+      await db.tx(async (t) => {
+        await t.none(`update sales_leads set next_step = coalesce(nullif(next_step, ''), 'Demo'), next_step_at = $2, postponed_count = postponed_count + 1, updated_at = now() where id = $1`, [lead.id, when]);
+        await logActivity(t, lead.id, { kind: "STAGE", note, actorEmail: me.email || actor(req) });
+      });
+      const updated = present(await loadLead(req, lead.id));
+      // the owner sees a cooling church on the CRM; the rep is told here
+      res.json({ lead: updated, cooling: updated.cooling });
     })
   );
 
