@@ -14,5 +14,6 @@ def img(m):  # {{IMG:name}} -> the screenshot shots/name.jpg (or .png) as a data
     raise SystemExit(f"missing screenshot shots/{m.group(1)}")
 for src in here.glob("*.src.html"):
     html = src.read_text().replace("{{CSS}}", css).replace("{{SPRITE}}", sprite).replace("{{DECK_CSS}}", deck_css).replace("{{DECK_JS}}", deck_js)
+    html = re.sub(r"\{\{SVGIMG:([a-z0-9-]+)\}\}", lambda m: "data:image/svg+xml;base64," + base64.b64encode((here.parent.parent / "churpay-api/public/assets/brand" / f"{m.group(1)}.svg").read_bytes()).decode(), html)  # live logo files, isolated as images
     html = re.sub(r"\{\{IMG:([a-z0-9-]+)\}\}", img, html)
     (out / src.name.replace(".src", "")).write_text(html); print(out / src.name.replace(".src", ""))

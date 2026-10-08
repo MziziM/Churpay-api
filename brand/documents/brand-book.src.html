@@ -1,0 +1,226 @@
+<title>Churpay Brand Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 64px;display:grid;gap:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{height:26px}
+section{display:grid;gap:14px;scroll-margin-top:16px}
+section>h2{font-size:24px}
+section>.lead{color:var(--muted);max-width:66ch}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:500;background:var(--art-pale);color:var(--art-dark);vertical-align:middle;margin-left:6px}
+.tile{border-radius:18px;display:grid;place-items:center;padding:34px 24px;min-height:150px;box-shadow:inset 0 0 0 1px var(--line)}
+.tile img{max-width:100%;height:auto}
+.tile.light{background:#fff}.tile.dark{background:#141B22}.tile.cream{background:#FBF0E6}
+.cap{font-size:13px;margin-top:10px}.cap b{font-weight:500}.cap span{display:block;color:var(--muted);font-size:12.5px}
+.quote{font-size:26px;line-height:1.25;font-weight:600;letter-spacing:-.02em;max-width:30ch}
+.sw{border-radius:16px;overflow:hidden;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.sw i{display:block;height:84px}
+.sw div{padding:10px 12px;font-size:12.5px}.sw b{display:block;font-weight:500;font-size:13.5px}.sw code{font-size:12px;color:var(--muted)}
+.sw.sm i{height:44px}
+.dont{display:grid;gap:8px}
+.dont>div{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;background:var(--page);border-radius:14px;padding:11px 14px;font-size:13.5px}
+.dont>div::before{content:"×";color:var(--art-dark);font-weight:700;font-size:16px;line-height:1.2}
+.dont.do>div::before{content:"✓";color:var(--teal-deep)}
+.type-row{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line-2)}
+.type-row:last-child{border-bottom:0}
+.type-row small{color:var(--muted);font-size:12px}
+.ills{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.ills div{background:var(--art-pale2);border-radius:14px;padding:10px;text-align:center;font-size:11.5px;color:var(--muted)}
+.ills svg{width:100%;height:64px}
+.pal{display:flex;gap:3px;height:26px;border-radius:8px;overflow:hidden;margin-top:8px}
+.pal i{flex:1}
+.toc{display:flex;gap:6px;flex-wrap:wrap}
+.say{display:grid;grid-template-columns:1fr 1fr;gap:0;border-radius:16px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);background:var(--card)}
+.say>div{padding:11px 14px;font-size:13.5px;border-bottom:1px solid var(--line-2)}
+.say>div:nth-last-child(-n+2){border-bottom:0}
+.say .h{font-size:12px;color:var(--muted);font-weight:500}
+.say .no{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--art)}
+.app img{width:96px;height:96px;border-radius:22px;box-shadow:0 0 0 1px var(--line)}
+.wa img{width:96px;height:96px;border-radius:50%}
+@media (max-width:760px){.g2,.g3,.g4{grid-template-columns:1fr}.ills{grid-template-columns:repeat(3,minmax(0,1fr))}.type-row{grid-template-columns:1fr;gap:4px}.say{grid-template-columns:1fr}.say>div:nth-last-child(2){border-bottom:1px solid var(--line-2)}}
+@media print{.toc{display:none}section{break-inside:avoid-page}}
+</style>
+{{SPRITE}}
+<div class="wrap">
+  <div class="top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <span class="eyebrow">Brand book · version 1 · October 2026</span>
+  </div>
+
+  <div class="greet">
+    <div>
+      <div class="eyebrow">For the team, reps, printers and partners</div>
+      <h1 style="margin-top:8px">How Churpay looks, sounds and shows up.</h1>
+      <p>One page for everyone who makes something with our name on it: a poster, a WhatsApp post, a slide, a T-shirt, a screen. Everything here is taken from what is live in the app, portal and churpay.com.</p>
+    </div>
+    <svg class="il" aria-hidden="true"><use href="#il-growth"/></svg>
+  </div>
+
+  <nav class="toc" aria-label="Sections">
+    <a class="page-pill" href="#who">Who we are</a><a class="page-pill" href="#logo">Logo</a><a class="page-pill" href="#colour">Colour</a><a class="page-pill" href="#type">Type</a><a class="page-pill" href="#pictures">Pictures</a><a class="page-pill" href="#voice">Voice</a><a class="page-pill" href="#use">In use</a><a class="page-pill" href="#files">Files</a>
+  </nav>
+
+  <section id="who">
+    <h2>Who we are</h2>
+    <div class="g2">
+      <div class="card"><div class="eyebrow">Mission</div><p class="quote" style="margin-top:10px">To gather the Church's tithes and offerings, safely and simply, for a greater purpose.</p></div>
+      <div class="card"><div class="eyebrow">Vision</div><p class="quote" style="margin-top:10px">To build a Kingdom financial institution: owned by the Church, serving the Church.</p></div>
+    </div>
+    <div class="notes">
+      <div><b>In one line</b><span>Church giving, and the whole church, in one place. Built in South Africa for South African churches.</span></div>
+      <div><b>What people should feel</b><span>Safe with their money, respected as a church, and that it is simple. Warm like a Sunday, exact like a bank statement.</span></div>
+    </div>
+  </section>
+
+  <section id="logo">
+    <h2>Logo</h2>
+    <p class="lead">The logo is the founder's Canva file <b>CHURPAY FINAL LoGO</b>, placed as it is. It is never redrawn, retyped or rebuilt from scratch. If it changes, it changes in Canva first and is exported again.</p>
+    <div class="g3">
+      <div><div class="tile light"><img src="{{SVGIMG:churpay-logo}}" alt="churpay logo, teal mark and black word" width="260"></div><p class="cap"><b>Main logo</b><span>Teal mark, black word. White, cream and light backgrounds.</span></p></div>
+      <div><div class="tile dark"><img src="{{SVGIMG:churpay-logo-light}}" alt="churpay logo, teal mark and white word" width="260"></div><p class="cap"><b>On dark</b><span>Teal mark, white word. Ink or dark photos only.</span></p></div>
+      <div><div class="tile cream"><img src="{{SVGIMG:churpay-mark}}" alt="churpay mark alone" width="92"></div><p class="cap"><b>Mark alone</b><span>App icon, favicon, profile pictures, stamps. Only where the name is already nearby or the space is square.</span></p></div>
+    </div>
+    <div class="g2">
+      <div class="card">
+        <h3>Space and size <span class="tag">Proposed</span></h3>
+        <div class="rows" style="margin-top:12px">
+          <div><svg class="il" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Clear space</b><small>Keep empty space around the logo at least as tall as the mark's small middle square, on every side.</small></span><span></span></div>
+          <div><svg class="il" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Smallest size</b><small>Full logo 24 px tall on screen, 25 mm wide in print. Below that, use the mark alone.</small></span><span></span></div>
+          <div><svg class="il" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Next to a church's name</b><small>The church's own logo leads on their pages; ours sits smaller, as "Powered by churpay".</small></span><span></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Never</h3>
+        <div class="dont" style="margin-top:12px">
+          <div>Redraw, retype or "clean up" the logo, or use AI to make a version of it</div>
+          <div>Change its colours, stretch it, rotate it, or add shadows, outlines or gradients</div>
+          <div>Put it on a busy photo or a colour where it is hard to read</div>
+          <div>Use the old pill logo, the "Vessel" C, or any file from before September 2026</div>
+          <div>Write the name in the logo's place in another font</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="colour">
+    <h2>Colour</h2>
+    <p class="lead">Each colour has a job. Teal is ours and means money and the brand. Ink carries words. The sunset colours bring warmth to pictures and marketing, and stay out of money screens.</p>
+    <div class="g4">
+      <div class="sw"><i style="background:#09A895"></i><div><b>Churpay teal</b><code>#09A895</code><br>Logo, brand moments, decoration. Not behind small white text.</div></div>
+      <div class="sw"><i style="background:#087F73"></i><div><b>Action teal</b><code>#087F73</code><br>Give and pay buttons, links, "done" states. White text passes.</div></div>
+      <div class="sw"><i style="background:#141B22"></i><div><b>Ink</b><code>#141B22</code><br>Text and serious surfaces. Main buttons <code>#1B2430</code>.</div></div>
+      <div class="sw"><i style="background:#F4F7F6;box-shadow:inset 0 -1px 0 var(--line)"></i><div><b>Page</b><code>#F4F7F6</code><br>Background behind white cards <code>#FFFFFF</code>.</div></div>
+    </div>
+    <div class="card">
+      <h3>Sunset colours, for warmth only</h3>
+      <div class="g4" style="margin-top:12px">
+        <div class="sw sm"><i style="background:#E07A5F"></i><div><b>Coral</b><code>#E07A5F</code></div></div>
+        <div class="sw sm"><i style="background:#F2CC8F"></i><div><b>Sand</b><code>#F2CC8F</code></div></div>
+        <div class="sw sm"><i style="background:#FBF0E6;box-shadow:inset 0 -1px 0 var(--line)"></i><div><b>Cream</b><code>#FBF0E6</code></div></div>
+        <div class="sw sm"><i style="background:#CFE5F2"></i><div><b>Sky</b><code>#CFE5F2</code></div></div>
+      </div>
+      <p class="fine" style="margin-top:12px">Coral sits close to our warning colour (<code>#A84B34</code>), so it never appears on giving, banking or finance screens. On light screens the app and portal are light; dark versions exist for phones set to dark mode, and nowhere else.</p>
+    </div>
+  </section>
+
+  <section id="type">
+    <h2>Type</h2>
+    <p class="lead"><b>Figtree</b> is the one typeface for everything we write: app, portal, website, documents, posters. Free from Google Fonts. The word "churpay" in the logo is part of the logo file and is not typed.</p>
+    <div class="card">
+      <div class="type-row"><small>Big heading<br>SemiBold 600</small><span style="font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.1">Every gift in the right fund.</span></div>
+      <div class="type-row"><small>Heading<br>SemiBold 600</small><span style="font-size:22px;font-weight:600;letter-spacing:-.02em">Sunday, counted before lunch</span></div>
+      <div class="type-row"><small>Label<br>Medium 500</small><span style="font-size:15px;font-weight:500">Tithe · R 1 500,00</span></div>
+      <div class="type-row"><small>Body<br>Regular 400</small><span style="font-size:15px">Members give by card or QR, and the church sees each gift in the right fund with a receipt sent by WhatsApp.</span></div>
+      <div class="type-row"><small>Small caps label<br>Medium, spaced</small><span class="eyebrow">This month</span></div>
+    </div>
+    <p class="fine">Headings in sentence case, never all capitals. Numbers line up (tabular figures) in tables and statements. Body text at least 15 px on screens, 10 pt in print.</p>
+  </section>
+
+  <section id="pictures">
+    <h2>Pictures</h2>
+    <p class="lead">Our illustrations show South African church life: people of colour, real Sunday jobs, warm sunset colours. They are drawn by colour role, so a church can switch the palette and every picture follows.</p>
+    <div class="ills">
+      <div><svg aria-hidden="true"><use href="#il-give"/></svg>Giving</div>
+      <div><svg aria-hidden="true"><use href="#il-greeter"/></svg>Greeter</div>
+      <div><svg aria-hidden="true"><use href="#il-counter"/></svg>Counting</div>
+      <div><svg aria-hidden="true"><use href="#il-growth"/></svg>Growth</div>
+      <div><svg aria-hidden="true"><use href="#il-support"/></svg>Support</div>
+      <div><svg aria-hidden="true"><use href="#il-builder"/></svg>Building</div>
+      <div><svg aria-hidden="true"><use href="#il-keys"/></svg>Keys</div>
+      <div><svg aria-hidden="true"><use href="#ob-church"/></svg>Church</div>
+      <div><svg aria-hidden="true"><use href="#ob-coins"/></svg>Money</div>
+      <div><svg aria-hidden="true"><use href="#ob-people"/></svg>People</div>
+      <div><svg aria-hidden="true"><use href="#ob-qr"/></svg>QR</div>
+      <div><svg aria-hidden="true"><use href="#ob-cert"/></svg>Certificate</div>
+      <div><svg aria-hidden="true"><use href="#ob-globe"/></svg>Online</div>
+      <div><svg aria-hidden="true"><use href="#il-notes"/></svg>Notes</div>
+    </div>
+    <div class="g4">
+      <div class="card"><b style="font-weight:500">Soweto sunset</b> <span class="fine">· default</span><div class="pal"><i style="background:#E07A5F"></i><i style="background:#F2CC8F"></i><i style="background:#C25E45"></i><i style="background:#F6DCC8"></i><i style="background:#CFE5F2"></i><i style="background:#3D405B"></i></div></div>
+      <div class="card"><b style="font-weight:500">Highveld</b><div class="pal"><i style="background:#D98E32"></i><i style="background:#F2B65C"></i><i style="background:#B8721F"></i><i style="background:#F3E2C7"></i><i style="background:#D8EAF2"></i><i style="background:#3B3A36"></i></div></div>
+      <div class="card"><b style="font-weight:500">Jozi market</b><div class="pal"><i style="background:#FF7F66"></i><i style="background:#FFC145"></i><i style="background:#E0603F"></i><i style="background:#FFE0D6"></i><i style="background:#DCE0FF"></i><i style="background:#2E2A4A"></i></div></div>
+      <div class="card"><b style="font-weight:500">Black &amp; white</b><div class="pal"><i style="background:#3A4452"></i><i style="background:#8A939C"></i><i style="background:#1B2430"></i><i style="background:#DCE0E3"></i><i style="background:#F4F5F6"></i><i style="background:#0B0D0F"></i></div></div>
+    </div>
+    <div class="dont do">
+      <div>Use our illustrations, or photos of real South African churches with permission</div>
+      <div>Teal shows up in a picture only as a small cameo (a phone screen, a card)</div>
+    </div>
+    <div class="dont">
+      <div>Stock photos of generic smiling office people, or pictures that don't look like our churches</div>
+      <div>Emojis as icons, or AI images with made-up people presented as members</div>
+    </div>
+  </section>
+
+  <section id="voice">
+    <h2>Voice</h2>
+    <p class="lead">We talk like a trusted church treasurer: plain, warm, exact. Short sentences. Say what happens, not what the technology is. English, isiZulu and Sesotho in the app.</p>
+    <div class="say">
+      <div class="h">We say</div><div class="h">Not</div>
+      <div>Give R 200 to Tithe</div><div class="no">Initiate a payment transaction</div>
+      <div>Checking the total</div><div class="no">Processing your payment (before anything is charged)</div>
+      <div>Add · Approve · Reject</div><div class="no">Submit · Action · Decline request</div>
+      <div>Your church gets the money in its own bank account</div><div class="no">Seamless, revolutionary, AI-powered giving</div>
+      <div>Something went wrong. Your money was not taken.</div><div class="no">Error 500</div>
+    </div>
+    <div class="g3">
+      <div class="card"><h3>Money</h3><p class="sub" style="margin-top:6px">R 1 500,00: R, a space, spaces between thousands, comma before cents. Show the fee before anyone pays.</p></div>
+      <div class="card"><h3>Dates</h3><p class="sub" style="margin-top:6px">Sunday 12 October 2026, or 12 Oct. 08:30 for times. No 10/12/26.</p></div>
+      <div class="card"><h3>The name</h3><p class="sub" style="margin-top:6px">"Churpay" in sentences, lowercase only inside the logo. Never ChurPay or CHURPAY in text. "Church", not "organisation".</p></div>
+    </div>
+    <div class="notes"><div><b>CP Bank</b><span>The future bank is called CP Bank, with "by churpay" under it. "Bank" is a protected word in South Africa until the Prudential Authority grants a licence, so do not use "CP Bank" in public material yet without checking first.</span></div></div>
+  </section>
+
+  <section id="use">
+    <h2>In use</h2>
+    <div class="g3">
+      <div class="card app"><img src="{{IMG:brand-app-icon}}" alt="Churpay app icon"><h3 style="margin-top:12px">App icon</h3><p class="sub">White tile, teal mark. Same on iPhone and Android.</p></div>
+      <div class="card wa"><img src="{{IMG:brand-whatsapp}}" alt="Churpay WhatsApp profile picture"><h3 style="margin-top:12px">WhatsApp and socials</h3><p class="sub">The same profile picture on WhatsApp, Facebook, Instagram, LinkedIn and TikTok.</p></div>
+      <div class="card"><svg class="il" style="height:96px;width:auto" aria-hidden="true"><use href="#ob-cert"/></svg><h3 style="margin-top:12px">Documents and decks</h3><p class="sub">Every plan, proposal and deck starts from the Churpay document template so it looks like the portal.</p></div>
+    </div>
+  </section>
+
+  <section id="files">
+    <h2>Where the files live</h2>
+    <div class="tbl-wrap card" style="padding:6px 12px">
+      <table class="tbl">
+        <thead><tr><th>What</th><th>Where</th><th>Who changes it</th></tr></thead>
+        <tbody>
+          <tr><td><b>Logo master</b></td><td>Canva: CHURPAY FINAL LoGO (page 1 main, 2 on dark, 3 mark)</td><td>Founder</td></tr>
+          <tr><td><b>Logo files for screens</b></td><td>churpay-api/public/assets/brand (SVG and PNG)</td><td>Made from the Canva export by script</td></tr>
+          <tr><td><b>Colours and type</b></td><td>brand/brand.js, brand/experience.css, documents template</td><td>Development</td></tr>
+          <tr><td><b>Illustrations and palettes</b></td><td>brand/illustrations, brand/illustration-palettes.json</td><td>Development</td></tr>
+          <tr><td><b>Documents, decks, posters</b></td><td>brand/documents (this book is one of them)</td><td>Anyone, from the template</td></tr>
+          <tr><td><b>Email signature</b></td><td>brand/documents/email-signature.html</td><td>Each person, own details</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Questions about using the brand, or a request for a file that isn't here: ask the founder before printing or posting anything new.</p>
+  </section>
+
+  <div class="top" style="margin-top:12px"><span class="logo" style="height:20px"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span class="fine">churpay.com · Brand book v1 · 8 October 2026</span></div>
+</div>
