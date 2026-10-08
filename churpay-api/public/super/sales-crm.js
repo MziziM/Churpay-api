@@ -535,6 +535,9 @@
     headText.appendChild(make('h3','','Demo bookings and leads')); var sub=make('p','','From the website, the app store and referrals'); headText.appendChild(sub);
     var headActions=make('div','page-head-actions');
     var teamBtn=make('button','btn ghost'); teamBtn.type='button'; teamBtn.setAttribute('data-crm','team'); teamBtn.appendChild(icon('users')); teamBtn.appendChild(document.createTextNode(' Sales team')); teamBtn.hidden=true;
+    // churches with nothing planned get first steps, and a day of visits is booked by area (founder 2026-10-08)
+    var planBtn=make('button','btn primary'); planBtn.type='button'; planBtn.setAttribute('data-crm','plan'); planBtn.hidden=true;
+    var visitsBtn=make('button','btn ghost'); visitsBtn.type='button'; visitsBtn.setAttribute('data-crm','visits'); visitsBtn.appendChild(icon('route')); visitsBtn.appendChild(document.createTextNode(' Plan visits'));
     var assignBtn=make('button','btn ghost'); assignBtn.type='button'; assignBtn.setAttribute('data-crm','assign'); assignBtn.appendChild(icon('user-check')); assignBtn.appendChild(document.createTextNode(' Assign leads')); assignBtn.hidden=true;
     var waitingBtn=make('button','btn ghost sales-crm-waiting'); waitingBtn.type='button'; waitingBtn.hidden=true;
     var outboxItems=[];
@@ -556,7 +559,7 @@
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(planBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
@@ -615,7 +618,10 @@
       var r=make('div','sales-crm-agenda-row'+(g==='late'?' is-late':''));
       r.appendChild(timeNode(l,g));
       var who=make('div','sales-crm-cell'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id);
-      var nm=line(l.churchName,'strong'); if(l.stage==='NEW'&&!closed(l)) nm.appendChild(make('em','sales-crm-new','New')); b.appendChild(nm); who.appendChild(b);
+      var nm=line(l.churchName,'strong'); if(l.stage==='NEW'&&!closed(l)) nm.appendChild(make('em','sales-crm-new','New'));
+      // how promising it is (founder 2026-10-08): Hot from 70, Warm from 40
+      if(l.score!=null&&l.score>=40){ var sc=make('em','sales-crm-score '+(l.score>=70?'hot':'warm'),l.score>=70?'Hot':'Warm'); sc.title='Score '+l.score+' of 100: stage, church size, how they came in, whether they answered lately'; nm.appendChild(sc); }
+      b.appendChild(nm); who.appendChild(b);
       var sub=[l.contactName,l.area].filter(Boolean).join(' · '); if(sub) who.appendChild(line(sub,'muted'));
       r.appendChild(who);
       var step=make('div','sales-crm-cell'); step.appendChild(line(closed(l)?(l.stage==='LOST'?(l.lostReason||'Lost'):'On Churpay'):(l.nextStep||'Nothing planned')));
@@ -678,6 +684,7 @@
       meta.textContent=state.search ? n+' lead'+(n===1?'':'s')+' match “'+state.search+'”' : (state.role==='OWNER'&&state.counts.unassigned ? state.counts.unassigned+' open lead'+(state.counts.unassigned===1?' has':'s have')+' no rep yet' : n+' lead'+(n===1?'':'s'));
       renderAgenda();
       assignBtn.hidden=!(state.role==='OWNER'&&state.counts.unassigned>0);
+      var unplanned=Number(state.counts.unplanned||0); planBtn.hidden=!unplanned; clear(planBtn); planBtn.appendChild(icon('calendar-plus')); planBtn.appendChild(document.createTextNode(' Plan '+unplanned+' church'+(unplanned===1?'':'es')+' with no step'));
       if(opts.onCounts) opts.onCounts(state.counts);
     }
     function loadScore(){
@@ -987,6 +994,41 @@
     }
 
     /* ---- hand leads nobody owns to one person, in one go (owner only) ---- */
+    // first steps for churches with nothing planned, ten a day from the next working day
+    function planFirst(){
+      var reps=(state.reps||[]).filter(function(r){ return r.active; });
+      var fields=state.role==='OWNER'?[{key:'ownerEmail',label:'Whose churches',type:'select',value:state.owner&&state.owner!=='unassigned'?state.owner:(reps[0]&&reps[0].email)||'',options:reps.map(function(r){ return {value:r.email,label:r.fullName}; })}]:[];
+      formPanel({title:'Plan the churches with no step',detail:'Each gets a first step in the coming working days, ten a day from 09:00: a call when there is a phone, an email when there is only an email, a visit when there is neither. They then show in This week.',mode:'CRM',submitText:'Plan them',fields:fields})
+        .then(function(v){ if(!v) return; return request('/leads/plan-first-steps',{method:'POST',body:{ownerEmail:v.ownerEmail}}).then(function(r){ toast(r.planned?r.planned+' church'+(r.planned===1?'':'es')+' planned':'Nothing to plan'); load(); }); })
+        .catch(function(err){ toast(err.message||'Could not plan them'); });
+    }
+    // a day of visits: pick an area, tick the churches in visiting order, choose the day and the first time
+    function planVisits(){
+      var q=state.role==='OWNER'&&state.owner&&state.owner!=='unassigned'?'?owner='+encodeURIComponent(state.owner):'';
+      request('/visits/areas'+q).then(function(d){
+        var p=openPanel('Plan visits','Visits sell: one visit is often a demo. Pick an area, tick up to 12 churches in the order you will drive, then choose the day.','Visits'); p.focus(); p.onClose=function(){ load(); };
+        var body=make('div','card sunset-overview'); p.shell.appendChild(body);
+        if(!d.areas.length){ body.appendChild(make('p','sub','No open churches to visit.')); return; }
+        var areaSel=make('select'); d.areas.forEach(function(a,i){ var o=make('option','',a.area+' · '+a.count); o.value=String(i); areaSel.appendChild(o); });
+        var af=make('label','field'); af.appendChild(make('span','','Area')); af.appendChild(areaSel); body.appendChild(af);
+        var list=make('div','rows sales-crm-visit-list'); body.appendChild(list); var picked=[];
+        function paint(){ clear(list); picked=[]; var a=d.areas[Number(areaSel.value)];
+          a.leads.forEach(function(l){ var row=make('label','sales-crm-visit-row'); var cb=make('input'); cb.type='checkbox'; cb.addEventListener('change',function(){ if(cb.checked){ if(picked.length>=12){ cb.checked=false; toast('Twelve visits is a full day'); return; } picked.push(l.id); } else picked=picked.filter(function(x){ return x!==l.id; }); num.textContent=cb.checked?String(picked.indexOf(l.id)+1):''; renumber(); });
+            var num=make('b','sales-crm-visit-num',''); var txt=make('span'); txt.appendChild(make('strong','',l.churchName)); txt.appendChild(make('small','',[l.area,l.nextStep?(l.nextStep+(l.nextStepAt?' · '+whenLabel(l.nextStepAt):'')):'No step'].filter(Boolean).join(' · ')));
+            row.appendChild(cb); row.appendChild(num); row.appendChild(txt); row.setAttribute('data-id',l.id); list.appendChild(row); }); }
+        function renumber(){ list.querySelectorAll('.sales-crm-visit-row').forEach(function(r){ var i=picked.indexOf(r.getAttribute('data-id')); r.querySelector('.sales-crm-visit-num').textContent=i>=0?String(i+1):''; }); }
+        areaSel.addEventListener('change',paint); paint();
+        var foot=make('div','beta-tools inline-action-card'); var dayF=make('label','field'); dayF.appendChild(make('span','','Day')); var dayI=make('input'); dayI.type='date'; var tm=new Date(Date.now()+864e5); dayI.value=tm.toLocaleDateString('en-CA',{timeZone:ZONE}); dayF.appendChild(dayI);
+        var tf=make('label','field'); tf.appendChild(make('span','','First visit')); var ti=make('input'); ti.type='time'; ti.value='09:00'; tf.appendChild(ti);
+        var go=make('button','btn primary'); go.type='button'; go.appendChild(icon('route')); go.appendChild(document.createTextNode(' Book the visits')); foot.appendChild(dayF); foot.appendChild(tf); foot.appendChild(go); body.appendChild(foot);
+        var out=make('div'); body.appendChild(out);
+        go.addEventListener('click',function(){ if(!picked.length){ toast('Tick the churches to visit'); return; }
+          request('/visits/plan',{method:'POST',body:{leadIds:picked,date:dayI.value,start:ti.value}}).then(function(r){ clear(out);
+            out.appendChild(make('p','sub',r.planned+' visit'+(r.planned===1?'':'s')+' booked, an hour apart. They show in your list on the day.'));
+            var a=make('a','btn primary'); a.href=r.route; a.target='_blank'; a.rel='noopener'; a.appendChild(icon('map-route')); a.appendChild(document.createTextNode(' Open the route in Google Maps')); out.appendChild(a);
+            toast('Visits booked'); picked=[]; renumber(); list.querySelectorAll('input').forEach(function(c){ c.checked=false; }); }).catch(function(err){ toast(err.message||'Could not book the visits'); }); });
+      }).catch(function(err){ toast(err.message||'Could not load the areas'); });
+    }
     function openAssign(){
       var p=openPanel('Assign leads','Open leads with no rep yet — demo bookings and website enquiries land here. Tick the ones to hand over.','Owner only'); p.focus(); p.onClose=function(){ load(); };
       var card=make('div','card sunset-overview'); card.appendChild(make('h3','','Leads with no rep')); var list=make('div','rows'); card.appendChild(list);
@@ -1024,6 +1066,7 @@
         var next=make('div','card'); next.appendChild(make('h3','','Next step'));
         var lead1=make('div','lead'); lead1.appendChild(make('b','',lead.nextStep||'Nothing planned')); next.appendChild(lead1);
         var when=make('div','sub'); when.appendChild(statusNode(lead.status)); if(lead.nextStepAt) when.appendChild(document.createTextNode('  '+whenLabel(lead.nextStepAt))); next.appendChild(when);
+        if(lead.sequence==='AFTER_DEMO'){ var sq=make('p','beta-form-help sales-crm-seq'); sq.appendChild(icon('route-2')); sq.appendChild(document.createTextNode(' Follow-up after the demo · step '+(Number(lead.sequenceStep||0)+1)+' of 3. The next step comes by itself when this one is done.')); next.appendChild(sq); }
         if(lead.nextStepAt&&lead.stage!=='WON'&&lead.stage!=='LOST'){
           // straight into Google Calendar (the team's calendar), filled in the way the calendar feed writes it
           var g=make('a','sales-crm-text-action sales-crm-cal'); g.href=googleCalendarUrl(lead); g.target='_blank'; g.rel='noopener'; g.appendChild(icon('brand-google')); g.appendChild(document.createTextNode(' Add to Google Calendar')); when.appendChild(g);
@@ -1064,6 +1107,20 @@
           .catch(function(err){ toast(err.message||'Could not save'); }); });
         stageRow.appendChild(denBtn);
         facts.appendChild(stageRow); grid.appendChild(facts); body.appendChild(grid);
+        // the handover once the church has signed up (founder 2026-10-08): the sale does not end at the sign-up
+        if(['ONBOARDING','TRIAL','WON'].indexOf(lead.stage)>=0){
+          var ho=lead.handover||{}; var hc=make('div','card sales-crm-handover'); hc.appendChild(make('h3','','Handover')); hc.appendChild(make('div','sub','From sign-up to a church that gives every Sunday'));
+          var hrows=make('div','rows');
+          var dueCheck=lead.wonAt?new Date(new Date(lead.wonAt).getTime()+30*864e5):null;
+          [['setupCall','Set-up call','Help them finish sign-up, add funds and their team'],['training','Training','Show the admin and the pastor the portal and the app'],['firstGiving','First online giving','From the records: their first gift online'],['check30','30-day check','Call: is giving growing, is anything stuck?'+(dueCheck?' Due '+dueCheck.toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short'}):'')]].forEach(function(it){
+            var doneAt=it[0]==='firstGiving'?data.firstGivingAt:ho[it[0]];
+            var right=make('span','sales-crm-row-actions');
+            if(doneAt) right.appendChild(make('em','stw ok','Done '+new Date(doneAt).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short'})));
+            else if(it[0]==='firstGiving') right.appendChild(make('em','stw wait','Not yet'));
+            else { var tick=make('button','sales-crm-text-action','Mark done'); tick.type='button'; tick.addEventListener('click',function(){ request('/leads/'+lead.id+'/handover',{method:'POST',body:{item:it[0],done:true}}).then(function(){ toast('Done'); return refresh(); }).catch(function(err){ toast(err.message||'Could not save'); }); }); right.appendChild(tick); }
+            hrows.appendChild(illoRow(doneAt?'ob-cert':'ob-cal',it[1],it[2],right)); });
+          hc.appendChild(hrows); body.appendChild(hc);
+        }
         if(data.health) body.appendChild(goingLiveCard(data.health));
         body.appendChild(ratingsCard(lead, data.feedback||{answers:[]}));
         body.appendChild(kitCard(lead, data.hardware||[]));
@@ -1323,6 +1380,7 @@
     tabs.addEventListener('keydown',function(ev){ if(ev.key!=='Enter'&&ev.key!==' ') return; var s=ev.target.closest('[data-view]'); if(!s) return; ev.preventDefault(); s.click(); });
     var searchTimer=null; searchInput.addEventListener('input',function(){ window.clearTimeout(searchTimer); searchTimer=window.setTimeout(function(){ state.search=searchInput.value.trim(); load(); },280); });
     ownerSelect.addEventListener('change',function(){ state.owner=ownerSelect.value; load(); });
+    planBtn.addEventListener('click',planFirst); visitsBtn.addEventListener('click',planVisits);
     addBtn.addEventListener('click',addLead); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); notifBtn.addEventListener('click',openNotifications); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
     // churches already on Churpay: each gets its own link, emailed to its pastor and admins, after the owner sees the list
     ratingsBtn.addEventListener('click',function(){

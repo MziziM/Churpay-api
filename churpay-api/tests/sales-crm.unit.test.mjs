@@ -289,3 +289,15 @@ test("HR fills itself: every active sales rep who can sign in, and the CEO, once
   assert.match(sync, /e\.role_title = 'CEO'/);
   assert.match(source, /await syncTeam\(req\);/);
 });
+
+test("CRM release 1 (founder 2026-10-08): first steps ten a day on working days, scores, the after-demo sequence", async () => {
+  const { planSlots, leadScore, AFTER_DEMO_SEQUENCE } = await import("../src/routes.super-sales.js");
+  const slots = planSlots(12, { "2026-10-09": 8 }, { from: new Date("2026-10-08T10:00:00Z") }).map((d) => d.toISOString());
+  assert.equal(slots[0], "2026-10-09T11:00:00.000Z"); // Friday 13:00 SAST, after the 8 already planned
+  assert.equal(slots[2], "2026-10-12T07:00:00.000Z"); // the weekend skipped: Monday 09:00 SAST
+  assert.equal(leadScore({ stage: "DEMO", sizeBand: "LARGE", source: "REFERRAL", lastActivityAt: new Date(), noAnswerCount: 0 }), 95);
+  assert.equal(leadScore({ stage: "WON" }), null);
+  for (const [i, kind] of [[0, "WHATSAPP"], [1, "CALL"], [2, "EMAIL"]]) assert.ok(stepFinishedBy(AFTER_DEMO_SEQUENCE[i].step, kind, "REACHED"), `step ${i + 1} is finished by ${kind}`);
+  const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.match(source, /const planned = ownerEmail \? await db\.tx\(\(t\) => planFirstSteps\(t, ownerEmail, newIds\)\) : 0;/);
+});

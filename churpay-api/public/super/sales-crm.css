@@ -308,3 +308,13 @@
 .hr-docs .fin-row:first-child{border-top:0}.hr-docs small{display:block;font-size:12px;color:var(--muted)}
 .hr-file-img{display:block;max-width:100%;max-height:calc(min(88vh,1000px) - 96px);margin:0 auto;border-radius:12px}
 .finance .fin-table strong.neg,.finance strong.num.neg{color:#B5532F}
+
+/* CRM release 1 (founder 2026-10-08): lead scores, visit planning, the after-demo sequence, the handover */
+.sales-crm-score{font-style:normal;font-size:11px;font-weight:600;margin-left:6px;padding:2px 8px;border-radius:999px;vertical-align:2px}
+.sales-crm-score.hot{background:#FBE5DC;color:#9A3C1E}.sales-crm-score.warm{background:#FBF0E1;color:#8A5A12}
+.sales-crm-visit-list{max-height:46vh;overflow:auto;margin:10px 0}
+.sales-crm-visit-row{display:grid;grid-template-columns:22px 22px minmax(0,1fr);gap:10px;align-items:center;padding:9px 4px;border-top:1px solid var(--line,#E4E7EA);cursor:pointer}
+.sales-crm-visit-row:first-child{border-top:0}.sales-crm-visit-row strong{display:block;font-size:14px}.sales-crm-visit-row small{display:block;font-size:12px;color:var(--muted)}
+.sales-crm-visit-num{font-size:13px;color:var(--teal-deep,#087F73);text-align:center}
+.sales-crm-seq{display:flex;gap:6px;align-items:flex-start;color:var(--teal-deep,#087F73)!important}
+.sales-crm-handover{margin-top:14px}

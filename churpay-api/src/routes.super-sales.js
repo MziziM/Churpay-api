@@ -133,7 +133,10 @@ const LEAD_COLUMNS = `
   l.won_at as "wonAt",
   l.lost_at as "lostAt",
   l.created_at as "createdAt",
-  l.updated_at as "updatedAt"
+  l.updated_at as "updatedAt",
+  l.sequence,
+  l.sequence_step as "sequenceStep",
+  l.handover
 `;
 const LEAD_FROM = `from sales_leads l left join sales_reps r on lower(r.email) = lower(l.owner_email)`;
 // a demo booking or website message (m) from someone the pipeline already has: same email, or same phone (last nine digits)
@@ -160,6 +163,42 @@ const PAID_SUBSCRIPTION_SQL = `
   and upper(coalesce(pi.status, '')) in ('PAID', 'COMPLETE', 'COMPLETED', 'CONFIRMED', 'SUCCESS', 'SUCCESSFUL')`;
 
 // Which of the three commissions a plan earns. Annual wins over tier: the workbook pays R1,000 for any annual plan.
+// How promising a lead is, 0–100 (founder 2026-10-08): how far along it is, how big the church is, how it came in,
+// whether they answered lately; three unanswered tries in a row count against it. "Hot" from 70, "Warm" from 40.
+export function leadScore(lead, now = new Date()) {
+  const stage = { NEW: 10, CONTACTED: 30, DEMO: 60, ONBOARDING: 80, TRIAL: 85 }[String(lead.stage || "").toUpperCase()];
+  if (stage == null) return null; // won or lost
+  let score = stage;
+  score += { LARGE: 15, MEDIUM: 8 }[String(lead.sizeBand || "").toUpperCase()] || 0;
+  if (["REFERRAL", "BOOK_DEMO", "WEBSITE", "REP_LINK", "NETWORK"].includes(String(lead.source || "").toUpperCase())) score += 10;
+  const last = lead.lastActivityAt ? new Date(lead.lastActivityAt) : null;
+  if (last && now - last < 7 * 864e5 && !Number(lead.noAnswerCount || 0)) score += 10;
+  if (Number(lead.noAnswerCount || 0) >= 3) score -= 15;
+  return Math.max(0, Math.min(100, score));
+}
+// After a demo the next steps come by themselves, each when the one before is done (founder 2026-10-08)
+export const AFTER_DEMO_SEQUENCE = Object.freeze([
+  { step: "WhatsApp: thank them and send the sign-up link", days: 2 },
+  { step: "Call: answer their questions and help them sign up", days: 3 },
+  { step: "Send the sign-up link again by WhatsApp or email, and offer to fill it in together", days: 2 },
+]);
+// The next working-day slots for a rep, at most `perDay` steps a day from 09:00, half an hour apart, after what they
+// already have planned. Dates are church time (SAST, UTC+2 all year).
+export function planSlots(count, taken = {}, { perDay = 10, from = new Date() } = {}) {
+  const out = []; const day = new Date(from.getTime() + 2 * 3600e3); // SAST wall clock
+  day.setUTCHours(0, 0, 0, 0);
+  while (out.length < count) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    const dow = day.getUTCDay(); if (dow === 0 || dow === 6) continue;
+    const key = day.toISOString().slice(0, 10);
+    for (let i = Number(taken[key] || 0); i < perDay && out.length < count; i += 1) {
+      const minutes = 9 * 60 + i * 30; // 09:00, 09:30 … 13:30
+      out.push(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), Math.floor(minutes / 60) - 2, minutes % 60)));
+    }
+  }
+  return out;
+}
+
 export function commissionKind(planCode) {
   const code = String(planCode || "").toUpperCase();
   if (/ANNUAL|YEAR/.test(code)) return "ANNUAL";
@@ -715,7 +754,26 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     return lead;
   }
 
-  const present = (lead) => ({ ...lead, status: leadStatus(lead) });
+  const present = (lead) => ({ ...lead, status: leadStatus(lead), score: leadScore(lead) });
+
+  // Give churches with no next step a first one, spread over the rep's coming working days (founder 2026-10-08: an
+  // import of 82 churches left 77 with nothing planned, so they never showed in This week): a call when there is a
+  // phone, an email when there is only an email, a visit when there is neither.
+  async function planFirstSteps(t, ownerEmail, leadIds) {
+    if (!ownerEmail || !leadIds.length) return 0;
+    const leads = await t.any(`select id, phone, email from sales_leads where id = any($1::uuid[]) and next_step_at is null and stage in ('NEW','CONTACTED') order by created_at, church_name`, [leadIds]);
+    if (!leads.length) return 0;
+    const busy = await t.any(
+      `select to_char(next_step_at at time zone '${SALES_TIMEZONE}', 'YYYY-MM-DD') as d, count(*)::int as n from sales_leads
+       where lower(owner_email) = lower($1) and next_step_at >= now() and stage not in ('WON','LOST') group by 1`, [ownerEmail]);
+    const slots = planSlots(leads.length, Object.fromEntries(busy.map((b) => [b.d, b.n])));
+    for (let i = 0; i < leads.length; i += 1) {
+      const l = leads[i];
+      const step = String(l.phone || "").replace(/\D/g, "").length >= 9 ? "First call: introduce Churpay and book a demo" : l.email ? "Email: introduce Churpay and ask for a call" : "Visit the church: introduce Churpay";
+      await t.none(`update sales_leads set next_step = $2, next_step_at = $3, updated_at = now() where id = $1`, [l.id, step, slots[i]]);
+    }
+    return leads.length;
+  }
 
   // an open or won lead that looks like this one: same phone (last nine digits), same email, or the same church name
   async function findDuplicate({ churchName, phone, email: mail, area = "", exceptId = null }) {
@@ -911,7 +969,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
            count(*) filter (where ${VIEW_SQL.won})::int as won,
            count(*) filter (where ${VIEW_SQL.lost})::int as lost,
            count(*)::int as "all",
-           count(*) filter (where l.owner_email is null and l.stage not in ('WON','LOST'))::int as unassigned
+           count(*) filter (where l.owner_email is null and l.stage not in ('WON','LOST'))::int as unassigned,
+           count(*) filter (where l.owner_email is not null and l.next_step_at is null and l.stage in ('NEW','CONTACTED'))::int as unplanned
          ${LEAD_FROM} where ${base}`,
         params
       );
@@ -1021,7 +1080,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 500) : [];
       if (!rows.length) throw failure(400, "Nothing to import.");
       const ownerEmail = await resolveOwner(req, req.body?.ownerEmail, actor(req));
-      const seen = new Set(); const skipped = []; let imported = 0;
+      const seen = new Set(); const skipped = []; let imported = 0; const newIds = [];
       for (let i = 0; i < rows.length; i += 1) {
         const r = rows[i] || {}; const churchName = text(r.churchName || r.church || r.name, 160);
         if (!churchName) { skipped.push({ row: i + 1, churchName: "", reason: "No church name" }); continue; }
@@ -1038,10 +1097,95 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           );
           if (text(r.note || r.notes, 2000)) await logActivity(t, lead.id, { kind: "NOTE", note: r.note || r.notes, actorEmail: actor(req) });
           await logActivity(t, lead.id, { kind: "STAGE", note: "Imported from a spreadsheet", actorEmail: actor(req) });
+          newIds.push(lead.id);
         });
         inBatch.forEach((k) => seen.add(k)); seen.add(key); imported += 1;
       }
-      res.status(201).json({ imported, skipped });
+      // every imported church gets a first step in the rep's coming days, ten a day
+      const planned = ownerEmail ? await db.tx((t) => planFirstSteps(t, ownerEmail, newIds)) : 0;
+      res.status(201).json({ imported, skipped, planned });
+    })
+  );
+
+  // the churches a rep has with nothing planned, given first steps ten a day (the owner can do it for any rep)
+  router.post(
+    "/sales/leads/plan-first-steps",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ownerEmail = isRep(req) ? actor(req) : email(req.body?.ownerEmail);
+      if (!ownerEmail) throw failure(400, "Choose whose churches to plan.");
+      const ids = (await db.any(`select id from sales_leads where lower(owner_email) = $1 and next_step_at is null and stage in ('NEW','CONTACTED')`, [ownerEmail])).map((r) => r.id);
+      const planned = await db.tx((t) => planFirstSteps(t, ownerEmail, ids));
+      res.json({ planned });
+    })
+  );
+
+  // ---- visit planning (founder 2026-10-08): churches grouped by area, a day's visits booked in one go, with the route ----
+  router.get(
+    "/sales/visits/areas",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ownerEmail = isRep(req) ? actor(req) : email(req.query.owner) || null;
+      const params = []; let where = "l.stage not in ('WON','LOST')";
+      if (ownerEmail) { params.push(ownerEmail); where += ` and lower(l.owner_email) = $${params.length}`; }
+      const rows = await db.any(
+        `select l.id, l.church_name as "churchName", coalesce(nullif(trim(l.area), ''), 'Area not set') as area, l.stage, l.next_step as "nextStep",
+                l.next_step_at as "nextStepAt", l.phone, l.contact_name as "contactName", l.owner_email as "ownerEmail"
+         from sales_leads l where ${where} order by 3, l.church_name`, params);
+      // an area is the part before the first comma ("Protea Glen, Soweto" → Protea Glen) grouped with its town
+      const groups = new Map();
+      for (const r of rows) {
+        const parts = String(r.area).split(",").map((x) => x.trim()).filter(Boolean);
+        const key = parts.length > 1 ? parts[parts.length - 1] : parts[0] || "Area not set";
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      }
+      res.json({ areas: [...groups.entries()].map(([area, leads]) => ({ area, count: leads.length, leads })).sort((a, b) => b.count - a.count) });
+    })
+  );
+  router.post(
+    "/sales/visits/plan",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ids = (Array.isArray(req.body?.leadIds) ? req.body.leadIds : []).filter((x) => /^[0-9a-f-]{36}$/i.test(String(x))).slice(0, 12);
+      if (!ids.length) throw failure(400, "Choose the churches to visit.");
+      const date = String(req.body?.date || ""); const start = String(req.body?.start || "09:00");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(start)) throw failure(400, "Choose the day and the time of the first visit.");
+      const minutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
+      const params = [ids]; const leads = await db.any(`select l.id, l.church_name as "churchName", l.area from sales_leads l where l.id = any($1::uuid[]) and ${scope(req, params)}`, params);
+      const order = ids.map((id) => leads.find((l) => l.id === id)).filter(Boolean);
+      if (!order.length) throw failure(404, "Those churches were not found.");
+      await db.tx(async (t) => {
+        for (let i = 0; i < order.length; i += 1) {
+          const m = minutes + i * 60; // an hour each: the visit and the drive to the next
+          const at = new Date(`${date}T${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00+02:00`);
+          await t.none(`update sales_leads set next_step = 'Visit the church', next_step_at = $2, updated_at = now() where id = $1`, [order[i].id, at]);
+        }
+      });
+      const place = (l) => encodeURIComponent([l.churchName, l.area].filter(Boolean).join(", "));
+      const last = order[order.length - 1];
+      const route = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${place(last)}${order.length > 1 ? `&waypoints=${order.slice(0, -1).map(place).join("%7C")}` : ""}`;
+      res.json({ planned: order.length, route });
+    })
+  );
+
+  // ---- handover after sign-up (founder 2026-10-08): set-up call, training, first online giving (from the records) and the
+  // 30-day check, ticked on the church's lead ---------------------------------------------------------------------------
+  router.post(
+    "/sales/leads/:leadId/handover",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      const item = String(req.body?.item || "");
+      if (!["setupCall", "training", "check30"].includes(item)) throw failure(400, "Choose a step of the handover.");
+      const done = req.body?.done !== false;
+      await db.none(`update sales_leads set handover = case when $3 then coalesce(handover, '{}'::jsonb) || jsonb_build_object($2::text, now()) else coalesce(handover, '{}'::jsonb) - $2::text end, updated_at = now() where id = $1`, [lead.id, item, done]);
+      if (done) await logActivity(db, lead.id, { kind: "STAGE", note: { setupCall: "Handover: set-up call done", training: "Handover: training done", check30: "Handover: 30-day check done" }[item], actorEmail: actor(req) });
+      res.json({ lead: present(await loadLead(req, lead.id)) });
     })
   );
 
@@ -1112,7 +1256,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const feedback = await loadFeedback(lead.id);
       const health = lead.churchId ? (await churchHealth(db, "l.id = $1", [lead.id]))[0] || null : null;
       const account = lead.accountId ? await db.oneOrNone(`select id, name, kind from sales_accounts where id = $1`, [lead.accountId]) : null;
-      res.json({ lead: present(lead), activities, hardware, feedback, health, account });
+      // the handover's "first giving" comes from the records: the church's first online gift
+      const firstGiving = lead.churchId ? await db.oneOrNone(
+        `select min(t.created_at) as at from transactions t where t.church_id = $1 and t.provider in ('paystack','payfast')`, [lead.churchId]).catch(() => null) : null;
+      res.json({ lead: present(lead), activities, hardware, feedback, health, account, firstGivingAt: firstGiving?.at || null });
     })
   );
 
@@ -1216,6 +1363,19 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       // 2026-10-05: "church visited yesterday can't say overdue" — the old form kept "Visit church" after the visit)
       const keptSameStep = !has("nextStep") || text(body.nextStep, 160) === text(lead.nextStep, 160);
       if (keptSameStep && (stepFinishedBy(lead.nextStep, kind, outcome, { booked: body.stage === "DEMO" }) || contactFinishesStep(lead, kind, outcome))) { body.nextStep = ""; body.nextStepAt = null; }
+      // after a demo the follow-ups come by themselves (founder 2026-10-08): a demo starts the sequence, and each
+      // sequence step done (without the rep choosing another step) brings the next one
+      let sequence = lead.sequence || null, sequenceStep = Number(lead.sequenceStep || 0);
+      const repChoseStep = has("nextStep") && text(body.nextStep, 160) && text(body.nextStep, 160) !== text(lead.nextStep, 160);
+      const at = (days) => { const d = new Date(Date.now() + days * 864e5); d.setUTCHours(8, 0, 0, 0); return d; }; // 10:00 church time
+      if (kind === "DEMO" && !repChoseStep) {
+        sequence = "AFTER_DEMO"; sequenceStep = 0;
+        body.nextStep = AFTER_DEMO_SEQUENCE[0].step; body.nextStepAt = at(AFTER_DEMO_SEQUENCE[0].days).toISOString();
+      } else if (sequence === "AFTER_DEMO" && !repChoseStep && kind !== "NOTE" && text(lead.nextStep, 160) === AFTER_DEMO_SEQUENCE[sequenceStep]?.step && body.nextStep === "") {
+        sequenceStep += 1;
+        if (AFTER_DEMO_SEQUENCE[sequenceStep]) { body.nextStep = AFTER_DEMO_SEQUENCE[sequenceStep].step; body.nextStepAt = at(AFTER_DEMO_SEQUENCE[sequenceStep].days).toISOString(); }
+        else sequence = null;
+      } else if (repChoseStep) sequence = null; // the rep took over
 
       await db.tx(async (t) => {
         const activity = await t.one(
@@ -1234,6 +1394,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
              stage = case when $9 and stage in ('NEW','CONTACTED') then 'DEMO' when stage = 'NEW' and $4 then 'CONTACTED' else stage end,
              next_step = case when $5 then nullif($6,'') else next_step end,
              next_step_at = case when $7 then $8 else next_step_at end,
+             sequence = $10, sequence_step = $11,
              updated_at = now()
            where id = $1`,
           [
@@ -1246,6 +1407,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             has("nextStepAt"),
             has("nextStepAt") ? parseWhen(body.nextStepAt) : null,
             body.stage === "DEMO", // "Demo booked": the lead moves to Demo (never backwards)
+            sequence,
+            sequenceStep,
           ]
         );
         if (body.stage === "DEMO" && ["NEW", "CONTACTED"].includes(String(lead.stage || "").toUpperCase())) {
