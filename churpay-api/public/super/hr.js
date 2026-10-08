@@ -308,5 +308,5 @@
   }
 
   function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
-  window.ChurpayHr={mount:mount,reload:load,openDocuments:openDocuments,openReviews:openReviews,offboard:offboard,offices:function(){ return data?data.offices:[]; }};
+  window.ChurpayHr={mount:mount,reload:function(){ if(mounted) return load(); },openDocuments:openDocuments,openReviews:openReviews,offboard:offboard,offices:function(){ return data?data.offices:[]; }};
 })();

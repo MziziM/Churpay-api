@@ -115,6 +115,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/hr.js?v=20261007hr1"></script>
 <script src="/super/staff.js"></script>
 <script src="/super/company.js"></script>
+<script src="/super/live.js"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -3253,6 +3254,24 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="admin"] .section-tabs button'); if(!b||!window.ChurpayStaff) return;
       if((b.querySelector('.qa-label')||b).textContent.trim()==='Staff access') window.setTimeout(function(){ ChurpayStaff.mount($('suStaffAccess')); },60);
     });
+    // Live (founder 2026-10-08: "real time"): Today, HR and Company refresh when something changes; the rest of the
+    // portal's numbers refresh at most every 20 seconds, only while the page is in view and no form is open
+    if(window.ChurpayLive){
+      var liveToday=ChurpayLive.debounce(function(){ if(window.ChurpayToday) ChurpayToday.reload(); },3000,15000);
+      var liveHr=ChurpayLive.debounce(function(){ if(window.ChurpayHr) ChurpayHr.reload(); },2000,5000);
+      var liveCompany=ChurpayLive.debounce(function(){ if(window.ChurpayCompany) ChurpayCompany.reload(); },2000,5000);
+      var livePortal=ChurpayLive.debounce(function(){
+        if(document.visibilityState!=='visible'||document.querySelector('.beta-modal-backdrop.open,.beta-full-panel:not([hidden]),form:focus-within')){ livePortal(); return; }
+        reloadSuperData();
+      },4000,20000);
+      var PORTAL_TABLES={church_onboarding_requests:1,support_tickets:1,app_error_events:1,church_payouts:1,transactions:1,church_subscription_invoices:1};
+      ChurpayLive.on(function(ev){
+        liveToday();
+        if(ev.t==='resync'||ev.t==='team_expense_claims'||ev.t==='team_leave') liveHr();
+        if(ev.t==='resync'||ev.t==='company_incidents') liveCompany();
+        if(ev.t==='resync'||PORTAL_TABLES[ev.t]) livePortal();
+      });
+    }
     // Today, at the top of Pulse
     if(window.ChurpayToday) ChurpayToday.mount($('suToday'));
     // a card corner that filters the pipeline (Follow up, Booked, Won) shows the Pipeline pill first

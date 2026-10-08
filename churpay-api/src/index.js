@@ -270,6 +270,7 @@ app.use(
     threshold: 1024,
     filter: (req, res) => {
       if (req.headers["x-no-compression"]) return false;
+      if (req.path === "/api/super/stream") return false; // live updates are streamed, never held back to compress
       return compression.filter(req, res);
     },
   })

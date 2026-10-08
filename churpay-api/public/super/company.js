@@ -409,5 +409,5 @@
     document.head.appendChild(st); })();
 
   function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr','co-host'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
-  window.ChurpayCompany={mount:mount,reload:load,renderText:renderText};
+  window.ChurpayCompany={mount:mount,reload:function(){ if(mounted) return load(); },renderText:renderText};
 })();

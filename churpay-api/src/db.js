@@ -1,4 +1,4 @@
-import { Pool, types } from "pg";
+import { Client, Pool, types } from "pg";
 
 const connectionString = process.env.DATABASE_URL;
 const insecureFlag = (process.env.PGSSLINSECURE || "").toLowerCase();
@@ -195,6 +195,19 @@ async function tx(fn) {
 
 async function close() {
   await pool.end();
+}
+
+// A connection of its own for LISTEN (live updates, src/realtime.js): it stays open, so it never comes from the pool.
+export function createListenClient() {
+  return new Client({
+    host: dbUrl.hostname,
+    port: dbUrl.port ? Number(dbUrl.port) : 5432,
+    user: decodeURIComponent(dbUrl.username || ""),
+    password: decodeURIComponent(dbUrl.password || ""),
+    database: (dbUrl.pathname || "/").replace(/^\//, ""),
+    ssl,
+    keepAlive: true,
+  });
 }
 
 export const db = { query, any, manyOrNone, one, oneOrNone, none, result, tx, close };

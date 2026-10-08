@@ -920,6 +920,22 @@
     /* ---- notifications: comments and assigned churches, unread count on the button (founder 2026-10-07) ---- */
     function paintNotifCount(n){ notifCount.hidden=!n; notifCount.textContent=n>99?'99+':String(n||''); notifBtn.setAttribute('aria-label','Notifications'+(n?', '+n+' unread':'')); }
     function loadNotifCount(){ return request('/notifications').then(function(d){ paintNotifCount(d.unread||0); return d; }).catch(function(){ return null; }); }
+    /* live (founder 2026-10-08: "real time"): a change to a church, a log entry, a proposal or a notification refreshes
+       the list and the bell, and the church page that is open, unless a form is open on top (it waits until it closes) */
+    var liveLeads={}, liveAll=false, liveNotif=false, openLeadLive=null;
+    var liveFlush=window.ChurpayLive?window.ChurpayLive.debounce(function(){
+      var leads=liveLeads, all=liveAll, notif=liveNotif; liveLeads={}; liveAll=false; liveNotif=false;
+      if(notif||all) loadNotifCount();
+      if(!panelStack.length&&host.offsetParent!==null) load();
+      if(openLeadLive&&(all||leads[openLeadLive.id])&&panelStack[panelStack.length-1]===openLeadLive.panel) openLeadLive.refresh();
+    },1200,3000):null;
+    if(window.ChurpayLive) window.ChurpayLive.on(function(ev){
+      if(ev.t==='resync'){ liveAll=true; liveFlush(); return; }
+      if(!/^sales_/.test(ev.t)) return;
+      if(ev.t==='sales_notifications') liveNotif=true;
+      if(ev.lead) liveLeads[ev.lead]=true; else liveAll=true;
+      liveFlush();
+    });
     function openNotifications(){
       var p=openPanel('Notifications','Comments on your churches and churches given to you. Open one to see it on the timeline.','CRM'); p.focus();
       var tools=make('div','sales-crm-head'); var all=make('button','btn ghost','Mark all read'); all.type='button'; tools.appendChild(make('span','')); tools.appendChild(all); p.shell.appendChild(tools);
@@ -1104,7 +1120,7 @@
     /* ---- the lead page ---- */
     function openLead(leadId, how){
       var pendingLog=how&&how.log;
-      var p=openPanel('Loading…','', ''); p.panel.classList.add('sales-crm-lead'); p.focus(); p.onClose=function(){ load(); };
+      var p=openPanel('Loading…','', ''); p.panel.classList.add('sales-crm-lead'); p.focus(); p.onClose=function(){ if(openLeadLive&&openLeadLive.panel===p.panel) openLeadLive=null; load(); };
       var body=make('div','sales-crm-lead-body sunset-overview'); p.shell.appendChild(body);
       function paint(data){
         var lead=data.lead, acts=data.activities||[]; clear(body);
@@ -1327,6 +1343,7 @@
         return card;
       }
       function refresh(){ return request('/leads/'+leadId).then(paint).catch(function(err){ toast(err.message||'Could not open the lead'); p.close(null); }); }
+      openLeadLive={id:leadId,panel:p.panel,refresh:refresh};
       function patch(id, body, done){ return request('/leads/'+id,{method:'PATCH',body:body}).then(function(){ toast(done); return refresh(); }).catch(function(err){ toast(err.message||'Could not save'); }); }
       // a priced offer the church opens and accepts (founder 2026-10-08)
       function makeProposal(lead){

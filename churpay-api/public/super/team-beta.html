@@ -69,6 +69,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/today.js"></script>
 <script src="/super/hr.js"></script>
 <script src="/super/company-me.js"></script>
+<script src="/super/live.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -228,6 +229,13 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
   }).catch(function(){});
 
   if(window.ChurpayCompanyMe) ChurpayCompanyMe.mount($('tmCompany'));
+  // live: Today, the alerts and HR refresh when something changes (2026-10-08)
+  if(window.ChurpayLive){
+    var lt=ChurpayLive.debounce(function(){ if(mounted.today&&window.ChurpayToday) ChurpayToday.reload(); },3000,15000);
+    var la=ChurpayLive.debounce(function(){ var p=document.querySelector('.panel[data-panel="alerts"]'); if(p&&p.classList.contains('active')) loadAlerts(); },2000,5000);
+    var lh=ChurpayLive.debounce(function(){ if(window.ChurpayHr) ChurpayHr.reload(); },2000,5000);
+    ChurpayLive.on(function(ev){ lt(); if(ev.t==='app_error_events'||ev.t==='resync') la(); if(ev.t==='team_expense_claims'||ev.t==='team_leave'||ev.t==='resync') lh(); });
+  }
   $('tmChangePasswordBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); this.click(); } });
   $('tmChangePasswordBtn').addEventListener('click',function(){
     SalesCrm.formPanel({title:'Change password',detail:'At least 10 characters. You stay signed in on this device.',mode:'Account',submitText:'Change password',fields:[
