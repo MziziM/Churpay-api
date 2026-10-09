@@ -1,0 +1,41 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Faq from '../components/Faq.astro';
+import Button from '../components/Button.astro';
+import Illo from '../components/Illo.astro';
+const PORTAL = 'https://api.churpay.com/admin/';
+const groups = [
+  ['start', 'Getting started', 'Signing up, documents, the first week, members joining.'],
+  ['giving', 'Giving and payouts', 'Fees, where the money goes, refunds, cash, 18A.'],
+  ['run', 'Running the church', 'The kiosk, messages, projects, statements, your plan, privacy.'],
+  ['stuck', 'When you are stuck', 'Something broken, an idea, a person to talk to.'],
+];
+---
+<Base title="Churpay help · Answers for church admins and pastors" description="How Churpay works for your church: signing up, giving and payouts, fees, the kiosk, messages, statements, your plan, and how to reach support.">
+  <PageHead eyebrow="Help" lead="Short answers for the people who run the church. Signed in? Admin › Support in your portal reaches us fastest and keeps the history.">Answers, <b>plainly.</b>
+    <div slot="aside" class="help-aside">
+      <Button href={PORTAL + '#admin/support'} kind="teal">Ask Churpay in the portal</Button>
+      <Button href="/contact" kind="outl">Contact us</Button>
+    </div>
+  </PageHead>
+  <nav class="help-jump" aria-label="Help sections">{groups.map(([k, t, l]) => <a href={'#' + k}><b>{t}</b><span>{l}</span></a>)}</nav>
+  {groups.map(([k, t, l]) => <div id={k} class="help-group"><Faq set={'help_' + k} title={t + ' answers'} lead={l} /></div>)}
+  <section class="help-foot">
+    <Illo name="ob-cert" vb="0 0 64 60" class="help-art" />
+    <div><h2>Still stuck?</h2><p>Write to us in the portal under Admin › Support (you get a reply there and by email), or <a href="mailto:support@churpay.com">support@churpay.com</a>. Monday to Friday 08:00–17:00; on Sunday mornings we watch the platform live.</p></div>
+  </section>
+</Base>
+<style>
+.help-aside{display:grid;gap:10px}
+.help-jump{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0 0}
+.help-jump a{display:grid;gap:4px;padding:16px 18px;border-radius:18px;background:var(--page,#F7F8F8);text-decoration:none;color:inherit;border:1px solid transparent}
+.help-jump a:hover{border-color:var(--art-dark,#A84B34)}
+.help-jump b{font-weight:500;font-size:17px}.help-jump span{color:var(--muted,#6B7580);font-size:14px;line-height:1.4}
+.help-group{scroll-margin-top:96px}
+.help-foot{display:flex;gap:26px;align-items:center;padding:30px 0 70px}
+.help-foot h2{font-size:28px;font-weight:400;margin:0 0 6px}.help-foot p{margin:0;color:var(--muted,#6B7580);font-size:16px;max-width:60ch;line-height:1.55}
+.help-art{width:90px;height:auto;flex:none}
+@media (max-width:860px){.help-jump{grid-template-columns:1fr 1fr}.help-foot{flex-direction:column;align-items:flex-start}}
+@media (max-width:520px){.help-jump{grid-template-columns:1fr}}
+</style>

@@ -1,17 +1,150 @@
 {
   "home": [
-    { "q": "Which plan should our church choose?", "a": "Starter is for churches of 0–99 people and is free: giving, funds, QR codes, pledges and 18A certificates. Growth is for 100–499 people and adds the church operating side: people, attendance, volunteers, events, finance and reporting, with a one-page month-end summary for the council. Church+ is for 500 people and more, with the lowest fee per gift, governance tools and higher capacity. Each plan keeps everything from the one below it." },
-    { "q": "What does a gift cost?", "a": "The platform fee is R2,50 plus a percentage per successful gift: 1,5% on Starter, 1,25% on Growth, 1% on Church+. It is added on top of the gift and the member sees it before paying, so a R500 tithe on Growth costs the member R508,75. Paystack's card processing fee (2,9% + R1, plus VAT, on the amount paid) comes off at payout: on that tithe it is R18,13, so R481,87 reaches the church's bank. The fee calculator shows every amount, and each payout itemises them." },
-    { "q": "Is the money safe?", "a": "Paystack processes every payment and settles straight into the church's own bank account, two days after the gift. Churpay never holds the money; it records the gift, the fee and the receipt so the treasurer has a full audit trail." },
-    { "q": "Do members need to download an app?", "a": "Members use the Churpay app on iPhone or Android to give, check in and see their giving. Guests can give from a QR code or a link without an account. Church teams use the portal on the web." },
-    { "q": "Can we move up a plan later?", "a": "Yes. Start on Starter or Growth and move up when the congregation, reporting or compliance needs grow. Moving up keeps everything and adds the next plan's features." },
-    { "q": "How quickly can we start?", "a": "Set up takes an afternoon: church details, the admin, the bank account and the papers. We review and verify within a day, and most churches take their first Sunday offering on Churpay the following week." }
+    {
+      "q": "Which plan should our church choose?",
+      "a": "Starter is for churches of 0–99 people and is free: giving, funds, QR codes, pledges and 18A certificates. Growth is for 100–499 people and adds the church operating side: people, attendance, volunteers, events, finance and reporting, with a one-page month-end summary for the council. Church+ is for 500 people and more, with the lowest fee per gift, governance tools and higher capacity. Each plan keeps everything from the one below it."
+    },
+    {
+      "q": "What does a gift cost?",
+      "a": "The platform fee is R2,50 plus a percentage per successful gift: 1,5% on Starter, 1,25% on Growth, 1% on Church+. It is added on top of the gift and the member sees it before paying, so a R500 tithe on Growth costs the member R508,75. Paystack's card processing fee (2,9% + R1, plus VAT, on the amount paid) comes off at payout: on that tithe it is R18,13, so R481,87 reaches the church's bank. The fee calculator shows every amount, and each payout itemises them."
+    },
+    {
+      "q": "Is the money safe?",
+      "a": "Paystack processes every payment and settles straight into the church's own bank account, two days after the gift. Churpay never holds the money; it records the gift, the fee and the receipt so the treasurer has a full audit trail."
+    },
+    {
+      "q": "Do members need to download an app?",
+      "a": "Members use the Churpay app on iPhone or Android to give, check in and see their giving. Guests can give from a QR code or a link without an account. Church teams use the portal on the web."
+    },
+    {
+      "q": "Can we move up a plan later?",
+      "a": "Yes. Start on Starter or Growth and move up when the congregation, reporting or compliance needs grow. Moving up keeps everything and adds the next plan's features."
+    },
+    {
+      "q": "How quickly can we start?",
+      "a": "Set up takes an afternoon: church details, the admin, the bank account and the papers. We review and verify within a day, and most churches take their first Sunday offering on Churpay the following week."
+    }
   ],
   "pricing": [
-    { "q": "What counts toward the size of the church?", "a": "Everyone on the roll: adults, children, youth and regular attendees. Starter covers 0–99 people, Growth 100–499, Church+ 500 and more." },
-    { "q": "When does billing start?", "a": "Starter is free with no trial needed. Growth and Church+ start with a 30-day trial; monthly or annual billing begins after it, and you can cancel before the trial ends." },
-    { "q": "Can guests give without signing up?", "a": "Yes. The church QR code and giving links open a page where anyone can give with a card or instant EFT, with or without their details." },
-    { "q": "Do you support QR codes and recurring giving?", "a": "Yes. Every fund has a QR code for the foyer screen or the bulletin, and members can set up a monthly gift from the app." },
-    { "q": "What about 18A certificates?", "a": "Churpay issues Section 18A certificates for registered churches and prepares the IT3(d) file for SARS, from the same giving records." }
+    {
+      "q": "What counts toward the size of the church?",
+      "a": "Everyone on the roll: adults, children, youth and regular attendees. Starter covers 0–99 people, Growth 100–499, Church+ 500 and more."
+    },
+    {
+      "q": "When does billing start?",
+      "a": "Starter is free with no trial needed. Growth and Church+ start with a 30-day trial; monthly or annual billing begins after it, and you can cancel before the trial ends."
+    },
+    {
+      "q": "Can guests give without signing up?",
+      "a": "Yes. The church QR code and giving links open a page where anyone can give with a card or instant EFT, with or without their details."
+    },
+    {
+      "q": "Do you support QR codes and recurring giving?",
+      "a": "Yes. Every fund has a QR code for the foyer screen or the bulletin, and members can set up a monthly gift from the app."
+    },
+    {
+      "q": "What about 18A certificates?",
+      "a": "Churpay issues Section 18A certificates for registered churches and prepares the IT3(d) file for SARS, from the same giving records."
+    }
+  ],
+  "help_start": [
+    {
+      "q": "How does a church start on Churpay?",
+      "a": "Sign up at churpay.com/onboarding. The form takes an afternoon: the church, the person representing it, the setup, the verification documents, and a review. You can save it and finish later. Churpay checks the documents within one working day and emails the admin their sign-in."
+    },
+    {
+      "q": "Which documents do we need?",
+      "a": "CIPC or NPO registration papers; a bank letter or stamped statement in the church’s name, not older than three months; the representative’s ID; a recent proof of address; a resolution or authorisation letter only if the representative is not named on the registration; and the church logo. The bank account must be in the church’s name, never a pastor’s personal account: that is FICA, the law that protects churches and givers."
+    },
+    {
+      "q": "What should we set up in the first week?",
+      "a": "Create the funds (Tithe, Offering, Building and any project), make one test gift of R10 to see it arrive, print the giving QR code for the screen and the door, and load or import the member list (Excel or CSV). Then announce it from the front on Sunday with the QR code on the screen."
+    },
+    {
+      "q": "How do members join our church in the app?",
+      "a": "They download Churpay from the App Store or Google Play, enter their phone number, and pick your church. Your own link, churpay.com/app?church=YOURCODE, opens the app already pointed at your church; it is on the portal’s Admin page and on the QR code."
+    },
+    {
+      "q": "Can we import our members and giving history?",
+      "a": "Yes. Members import from Excel or CSV in People › Import, with names split and columns mapped for you. Giving history and migration from another system is a once-off service of R2,500: ask support and we do it with you."
+    },
+    {
+      "q": "Can more than one person run the portal?",
+      "a": "Yes. Admin › Staff adds people by role: owner, admin, finance, pastor, usher, kids desk, secretary and kiosk. Each sees only their part, and staff sign-in asks for a second code by email or WhatsApp."
+    }
+  ],
+  "help_giving": [
+    {
+      "q": "Does Churpay hold our money?",
+      "a": "Never. Every gift settles into your church’s own bank account through your own Paystack subaccount. Churpay cannot touch a cent. Payouts arrive on the next working day after the gift."
+    },
+    {
+      "q": "What does a gift cost?",
+      "a": "Two fees, both shown to the giver before they pay. The Churpay platform fee is added on top of the gift and paid by the giver: R2,50 + 1,5% on Starter, R2,50 + 1,25% on Growth, R2,50 + 1% on Church+. The card fee, about 2,9% + R1, is what any card machine or payment link charges and is settled by Paystack. Cash recorded in Churpay costs nothing."
+    },
+    {
+      "q": "A member says they gave but we cannot see it",
+      "a": "Open Finance › Transactions and search their name or the time. A card payment that was declined never reaches the church and never shows. If the gift shows as pending, the bank is still confirming it; it clears within minutes, sometimes an hour. Still missing after that: send us the member’s name and the time through Admin › Support."
+    },
+    {
+      "q": "Where is our payout?",
+      "a": "Finance › Payouts lists every settlement with its bank reference. Paystack pays the next working day; a Saturday gift lands on Monday. A payout can fail when the bank account was changed or closed: fix the details under Admin › Bank, press Verify, and the next settlement goes through."
+    },
+    {
+      "q": "How do we refund a gift made by mistake?",
+      "a": "Finance › Transactions › open the gift › Refund. The owner or an administrator can do it; the money goes back to the member’s card within a few days and the register shows the reversal."
+    },
+    {
+      "q": "How do we count cash?",
+      "a": "Church Life › Cash count on Sunday: two people record the count, each line is matched to members’ envelopes where known, and the owner approves it. Approved counts go to the bank deposit and into the books, so cash givers get statements too."
+    },
+    {
+      "q": "Can members give every month without thinking about it?",
+      "a": "Yes, on Growth and Church+. In the app, under Give, a member chooses the fund, the amount and the day of the month. They can stop it any time. Recurring gifts show in the portal with the rest."
+    },
+    {
+      "q": "Section 18A certificates",
+      "a": "If your church is approved by SARS for Section 18A, the portal issues certificates for the tax year under Finance › Section 18A, one per giver, from the gifts on record. Members download theirs in the app. Every plan includes it."
+    }
+  ],
+  "help_run": [
+    {
+      "q": "What does the kiosk do?",
+      "a": "The kiosk is a tablet at the door or the children’s desk: members and families check in, children are checked in and collected safely (only by the people the parents named), newcomers are captured, and the offering is counted after the service. It works offline and syncs when the signal returns."
+    },
+    {
+      "q": "How do we message members?",
+      "a": "Church Life › Broadcasts sends to everyone, a group or a service: in the app, by WhatsApp and by email. WhatsApp messages are counted against your plan (50 a month on Starter, 300 on Growth, 1 000 on Church+); messages in the app are free."
+    },
+    {
+      "q": "Can we run a building project or a campaign?",
+      "a": "Yes. Projects has a target, a page members can give to, and progress everyone sees. Members can also pledge towards any fund, and the portal shows pledges against what has arrived."
+    },
+    {
+      "q": "How do statements and the month-end work?",
+      "a": "Finance › Statements gives each member their giving statement for any period, and the month-end summary for the council: income by fund, cash counted, payouts received and what is still on its way. Growth and Church+ add bank statement import, budgets and payroll."
+    },
+    {
+      "q": "How do we change our plan?",
+      "a": "Admin › Subscription. Starter is free. Growth and Church+ have a 30-day trial and can be paid by card (renews by itself) or by EFT against an invoice. You can move between plans at any time; the lower platform fee applies from the next gift."
+    },
+    {
+      "q": "Is our members’ information safe?",
+      "a": "Churpay follows POPIA. Each person sees only what their role allows, payments are processed by Paystack (cards never touch Churpay), everything is encrypted, and the church owns its data. A member can delete their own account from the app. Our security page has the detail."
+    }
+  ],
+  "help_stuck": [
+    {
+      "q": "Something is broken on a Sunday morning",
+      "a": "Open the portal › Admin › Support › New request, choose ‘Something is broken’ and mark it Urgent. Churpay support sees it at once and you get a reply in the portal and by email. For a kiosk or app crash, the error has usually already reached us; the request tells us which church it hit."
+    },
+    {
+      "q": "We have an idea for Churpay",
+      "a": "Admin › Support › New request › ‘An idea for Churpay’. Every idea reaches the founder; the ones many churches ask for are built first, and the What’s new card on your Home tells you when they ship."
+    },
+    {
+      "q": "How do we reach a person?",
+      "a": "Admin › Support in the portal is fastest and keeps the history. Otherwise support@churpay.com, or the contact form on this site. Our office hours are Monday to Friday 08:00–17:00; Sunday mornings we watch the platform live."
+    }
   ]
 }
