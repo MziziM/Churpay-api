@@ -5,6 +5,7 @@
 import { loadTeamActivity, todayInJohannesburg } from "./sales-team-activity.js";
 import express from "express";
 import { delegatedApproval } from "./approvals.js";
+import { replyAddressFor } from "./crm-mail-inbox.js";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
@@ -1260,7 +1261,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const signature = [me.fullName, "Churpay", me.phone, me.email].filter(Boolean);
       const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#141B22">${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}`
         + `<p style="margin:22px 0 0;font-size:13px;color:#525C66">${signature.map(esc).join("<br>")}</p></div>`;
-      const sent = await sendEmail({ to: lead.email, subject, html, text: `${body}\n\n${signature.join("\n")}`, replyTo: me.email, fromName: String(me.fullName || "").split(" ")[0] || "Churpay",
+      // replies go to the CRM mailbox (crm+<leadId>@churpay.com) when it is set up, and land on the timeline; the rep is copied
+      const sent = await sendEmail({ to: lead.email, subject, html, text: `${body}\n\n${signature.join("\n")}`, replyTo: replyAddressFor(lead.id) || me.email, fromName: String(me.fullName || "").split(" ")[0] || "Churpay",
         idempotencyKey: `crm-email:${lead.id}:${crypto.createHash("sha1").update(subject + body).digest("hex").slice(0, 16)}` });
       if (!sent || sent.provider !== "resend") throw failure(502, "The email could not be sent right now. Try again in a minute.");
       await db.tx(async (t) => {

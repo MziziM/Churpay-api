@@ -24,6 +24,7 @@ import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
 import { runPaystackFeeCheck } from "./paystack-fee-check.js";
 import { runPageCheck } from "./page-check.js";
 import { runRetention } from "./retention-job.js";
+import { runCrmMailInbox } from "./crm-mail-inbox.js";
 import { runGrowthSubscriptionRetryJobs } from "./growth-subscription-retry-jobs.js";
 import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
 import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
@@ -1820,6 +1821,17 @@ function startRetentionLoop() {
   scheduleDailySast(run, 4, 0);
 }
 
+// church replies from the CRM mailbox onto the timeline, every five minutes (2026-10-09)
+function startCrmMailInboxLoop() {
+  if (!parseBool(process.env.CRM_MAIL_INBOX_ENABLED, true) || !process.env.GMAIL_CRM_SERVICE_ACCOUNT_BASE64) return;
+  const run = async () => {
+    try { const r = await runCrmMailInbox(); if (r.seen || r.error) console.log("[jobs] crm mail inbox", r); }
+    catch (err) { console.error("[jobs] crm mail inbox failed", err?.message || err); }
+  };
+  const timer = setInterval(run, 5 * 60 * 1000); if (!keepJobTimersReferenced) timer.unref();
+  setTimeout(run, 20000).unref?.();
+}
+
 function startSuperPayoutDigestLoop() {
   const enabled = parseBool(process.env.PAYOUT_SUPER_DIGEST_ENABLED, true);
   if (!enabled) return;
@@ -1996,6 +2008,7 @@ async function boot() {
     startSuperPayoutDigestLoop();
     startPaystackFeeCheckLoop();
     startPageCheckLoop();
+    startCrmMailInboxLoop();
     startRetentionLoop();
     startSalesDigestLoop();
     startOpsReportsLoop();
