@@ -3476,7 +3476,7 @@ function detectStatementImportFileType(fileName, mimeType = "") {
   return "unknown";
 }
 
-function parseStatementPdfDate(line) {
+function parseStatementPdfDate(line, yearFor = null) {
   const text = String(line || "");
   const monthMap = {
     jan: "01",
@@ -3518,7 +3518,9 @@ function parseStatementPdfDate(line) {
     return { value: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, raw: match[0] };
   }
 
-  match = text.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{2,4})\b/);
+  // "29 Aug 2026" / "29 Aug 26": a year is four digits, or two digits that are not the start of an amount
+  // (FNB prints "29 Aug  37,50 …" — the 37 is money, not 2037; founder 2026-10-09)
+  match = text.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4}|\d{2}(?![.,\d]))(?!\s*[.,]\d)\b/);
   if (match) {
     const [, day, rawMonth, rawYear] = match;
     const month = monthMap[String(rawMonth || "").toLowerCase()];
@@ -3528,7 +3530,43 @@ function parseStatementPdfDate(line) {
     }
   }
 
+  // a day and month with no year at all: the year comes from the statement's own period (yearFor), else today's
+  match = text.match(/^(?:.{0,12}?\b)?(\d{1,2})\s+([A-Za-z]{3,9})\b/);
+  if (match) {
+    const [, day, rawMonth] = match;
+    const month = monthMap[String(rawMonth || "").toLowerCase()];
+    if (month && Number(day) >= 1 && Number(day) <= 31) {
+      const year = typeof yearFor === "function" ? yearFor(Number(month), Number(day)) : new Date().getFullYear();
+      return { value: `${year}-${month}-${String(day).padStart(2, "0")}`, raw: match[0].slice(match[0].indexOf(day)), noYear: true };
+    }
+  }
+
   return null;
+}
+
+// The years a statement covers, read from its header ("Statement Period: 29 August 2026 to 28 September 2026",
+// "01/09/2026 - 30/09/2026", "September 2026"). Lines that print only "29 Aug" get the year their month falls in;
+// a period that crosses New Year gives December the first year and January the second.
+function statementYearResolver(text) {
+  const monthIndex = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const found = []; // [month, year]
+  const head = String(text || "").slice(0, 6000);
+  for (const m of head.matchAll(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(20\d{2})\b/g)) {
+    const mi = monthIndex[m[2].slice(0, 3).toLowerCase()]; if (mi) found.push([mi, Number(m[3])]);
+  }
+  for (const m of head.matchAll(/\b([A-Za-z]{3,9})\s+(20\d{2})\b/g)) {
+    const mi = monthIndex[m[1].slice(0, 3).toLowerCase()]; if (mi) found.push([mi, Number(m[2])]);
+  }
+  for (const m of head.matchAll(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})\b/g)) found.push([Number(m[2]), Number(m[3])]);
+  for (const m of head.matchAll(/\b(20\d{2})[\/.-](\d{1,2})[\/.-](\d{1,2})\b/g)) found.push([Number(m[2]), Number(m[1])]);
+  const now = new Date();
+  if (!found.length) return (month) => (month > now.getMonth() + 1 ? now.getFullYear() - 1 : now.getFullYear());
+  const years = Array.from(new Set(found.map((f) => f[1]))).sort();
+  if (years.length === 1) return () => years[0];
+  const first = years[0], last = years[years.length - 1];
+  const firstMonths = found.filter((f) => f[1] === first).map((f) => f[0]);
+  const startMonth = Math.min(...firstMonths);
+  return (month) => (month >= startMonth ? first : last);
 }
 
 function parseStatementPdfMoneyToken(token) {
@@ -3561,7 +3599,7 @@ function resolveStatementPdfDirection(line, amountToken = "") {
   return "";
 }
 
-function splitStatementPdfLogicalLines(text) {
+function splitStatementPdfLogicalLines(text, yearFor = null) {
   const lines = String(text || "")
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
@@ -3573,7 +3611,7 @@ function splitStatementPdfLogicalLines(text) {
   const logicalLines = [];
   let current = "";
   for (const line of lines) {
-    if (parseStatementPdfDate(line)) {
+    if (parseStatementPdfDate(line, yearFor)) {
       if (current) logicalLines.push(current);
       current = line;
     } else if (current && statementNoiseLineRegex.test(line)) {
@@ -3638,15 +3676,22 @@ async function extractStatementPdfText(buffer) {
 }
 
 function parseStatementPdfText(text) {
-  const logicalLines = splitStatementPdfLogicalLines(text);
+  const yearFor = statementYearResolver(text);
+  const logicalLines = splitStatementPdfLogicalLines(text, yearFor);
   const rows = [];
   const skipped = { unclearDirection: 0, noAmount: 0 };
   const moneyRegex = /(?:R\s*)?\(?-?\d{1,3}(?:[ ,]\d{3})*(?:[.,]\d{2})\)?(?:\s*(?:CR|DR))?|(?:R\s*)?\(?-?\d+[.,]\d{2}\)?(?:\s*(?:CR|DR))?/gi;
 
+  // The running balance, once known, says which money value on a line is the movement: the one that takes the
+  // previous balance to this line's balance. That reads FNB's Amount | Balance | Accrued charges rows right and
+  // tells a credit from a debit without a Cr marker (founder 2026-10-09).
+  let prevBalance = null;
+  const lastMoney = (text) => { const all = Array.from(String(text).matchAll(moneyRegex)).map((x) => parseStatementPdfMoneyToken(x[0])).filter((x) => x.amount > 0); return all.length ? all[all.length - 1].amount : null; };
   for (const line of logicalLines) {
-    const date = parseStatementPdfDate(line);
+    const date = parseStatementPdfDate(line, yearFor);
     if (!date?.value) continue;
-    if (/\b(opening balance|closing balance|balance brought forward|carried forward)\b/i.test(line)) continue;
+    if (/\b(opening balance|balance brought forward)\b/i.test(line)) { const b = lastMoney(line); if (b != null) prevBalance = b; continue; }
+    if (/\b(closing balance|carried forward)\b/i.test(line)) continue;
 
     const withoutDate = line.replace(date.raw, " ");
     const transactionText = withoutDate
@@ -3671,16 +3716,35 @@ function parseStatementPdfText(text) {
     // Most PDF statements print the running balance as the final money value.
     // Capitec-style rows may include Fees, Amount, then Balance. The movement is
     // the last money value before the balance; earlier debit values are bank fees.
-    const movementMatches = moneyMatches.length > 1 ? moneyMatches.slice(0, -1) : moneyMatches;
-    const movement = movementMatches[movementMatches.length - 1];
+    let movementMatches = moneyMatches.length > 1 ? moneyMatches.slice(0, -1) : moneyMatches;
+    let movement = movementMatches[movementMatches.length - 1];
+    let direction = null;
+    let balanceHere = moneyMatches.length > 1 ? moneyMatches[moneyMatches.length - 1].amount : null;
+    if (prevBalance != null && moneyMatches.length > 1) {
+      // which value, added to or taken from the previous balance, lands on another value on this line?
+      let hit = null;
+      for (let bi = moneyMatches.length - 1; bi >= 0 && !hit; bi -= 1) {
+        for (let mi = 0; mi < moneyMatches.length && !hit; mi += 1) {
+          if (mi === bi) continue;
+          const bal = moneyMatches[bi].amount, mv = moneyMatches[mi].amount;
+          if (Math.abs(prevBalance - mv - bal) < 0.011) hit = { bi, mi, direction: "debit" };
+          else if (Math.abs(prevBalance + mv - bal) < 0.011) hit = { bi, mi, direction: "credit" };
+        }
+      }
+      if (hit) {
+        movement = moneyMatches[hit.mi]; direction = hit.direction; balanceHere = moneyMatches[hit.bi].amount;
+        movementMatches = moneyMatches.filter((_, i) => i !== hit.bi && i <= hit.mi);
+      }
+    }
     const feeMatches = movementMatches
-      .slice(0, -1)
+      .filter((match) => match !== movement)
       .filter((match) => match?.amount > 0 && (match.negative || resolveStatementPdfDirection(transactionText, match.raw) === "debit"));
-    const direction = movement.negative ? "debit" : resolveStatementPdfDirection(transactionText, movement.raw);
+    if (!direction) direction = movement.negative ? "debit" : resolveStatementPdfDirection(transactionText, movement.raw);
     if (!direction) {
       skipped.unclearDirection += 1;
       continue;
     }
+    if (balanceHere != null) prevBalance = balanceHere;
 
     const description = transactionText
       .replace(moneyRegex, " ")
