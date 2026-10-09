@@ -6,6 +6,11 @@
   function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
   function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
   var ICON={'at-risk':'heart-broken',paystack:'scale',delegated:'user-check',runway:'flame',loss:'trending-down','tickets-late':'message-question',incidents:'alert-triangle',goals:'target-arrow',reviews:'messages',policies:'file-text',record:'building',signups:'building-church',invoices:'file-invoice',payouts:'alert-triangle','payouts-stuck':'clock',demos:'presentation','crm-overdue':'phone-call','crm-unassigned':'user-question',alerts:'bell-ringing',tickets:'message-question',projects:'checklist','pay-start':'wallet','pay-approve':'wallet','pay-paid':'wallet',bank:'building-bank',claims:'receipt',leave:'beach',deadline:'calendar-due',documents:'file-certificate',vat:'receipt-tax',kit:'packages'};
+  // the lock's rows carry an illustration from the sunset sprite, not a line icon in a circle (founder 2026-10-09:
+  // "why is this not like our ui/ux")
+  var ILLO={'at-risk':'ob-house',paystack:'ob-coins',delegated:'ob-cert',runway:'ob-candle',loss:'ob-coins','tickets-late':'ob-chat',incidents:'ob-switch',goals:'ob-globe',reviews:'ob-profile',policies:'ob-cert',record:'ob-statement',signups:'ob-church',invoices:'ob-statement',payouts:'ob-bank','payouts-stuck':'ob-bank',demos:'ob-projector','crm-overdue':'ob-call','crm-unassigned':'ob-people','crm-nostep':'ob-cal',alerts:'ob-bell',tickets:'ob-chat',projects:'ob-tools','pay-start':'ob-coins','pay-approve':'ob-coins','pay-paid':'ob-coins',bank:'ob-bank',claims:'ob-plate',leave:'ob-tent',deadline:'ob-cal',documents:'ob-cert',vat:'ob-statement',kit:'ob-laptop'};
+  function illo(id){ var svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true'); var use=document.createElementNS('http://www.w3.org/2000/svg','use'); use.setAttribute('href','#'+id); svg.appendChild(use); return svg; }
+  function statusWord(kind, text){ var em=make('em','stw '+kind); var i=icon(kind==='late'?'alert-circle':'clock'); em.appendChild(i); em.appendChild(document.createTextNode(text)); return em; }
   var host=null, timer=null;
   function go(target){
     var tab=target[0], label=target[1];
@@ -33,9 +38,9 @@
     var list=make('div','today-list');
     items.forEach(function(it){
       var row=make('button','today-row '+it.tone); row.type='button';
-      var ic=make('span','today-ic'); ic.appendChild(icon(ICON[it.key]||'point')); row.appendChild(ic);
+      row.appendChild(illo(ILLO[it.key]||'ob-more'));
       var txt=make('span','today-txt'); txt.appendChild(make('b','',it.title)); txt.appendChild(make('small','',it.detail)); row.appendChild(txt);
-      row.appendChild(make('em','stw '+(it.tone==='late'?'late':'wait'),it.tone==='late'?'Late':'To do'));
+      row.appendChild(statusWord(it.tone==='late'?'late':'wait', it.tone==='late'?'Late':'To do'));
       var arrow=make('span','today-go'); arrow.appendChild(icon('arrow-right')); row.appendChild(arrow);
       // the standby person's page has only Today and Alerts: a line whose tab is not there just reads
       var target=it.go; if(it.key==='alerts'&&!document.querySelector('#nav button[data-tab="admin"]')) target=['alerts',''];
