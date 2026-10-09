@@ -86,7 +86,7 @@
       row.appendChild(amt); row.appendChild(often); row.appendChild(since); list.appendChild(row); rows.push({sv:sv,amt:amt,often:often,since:since});
     });
     list.read=function(){ var out=[], bad=null; rows.forEach(function(r){ var raw=String(r.amt.value||'').trim(); if(!raw||r.often.value==='N') return; var a=readMoney(raw); if(!isFinite(a)||a<=0){ bad=r.sv[0]; return; }
-      out.push({category:r.sv[2],description:r.sv[0],supplier:r.sv[1],amountCents:Math.round(a*100),spentOn:r.since.value||first,recurring:true,yearly:r.often.value==='Y'}); }); if(bad) throw new Error('Check the amount for '+bad); return out; };
+      out.push({category:r.sv[2],description:r.sv[0],supplier:r.sv[1],amountCents:Math.round(a*100),spentOn:r.since.value||first,recurring:true,yearly:r.often.value==='Y'}); }); if(bad) throw new Error('Check the amount for '+bad+' — write it in rands, like 350,00'); return out; };
     C().formPanel({title:'Our subscriptions',detail:'The services Churpay runs on. Fill in what you pay (check your card or bank statement); each one then repeats by itself. Leave a line empty if you don’t pay for it.',mode:'Finance',submitText:'Add these',fields:[{key:'subs',label:'Services',type:'custom',wide:true,build:function(){ return list; }}]})
       .then(function(v){ if(!v) return; var items; try{ items=list.read(); }catch(err){ fail(err); return; } if(!items.length){ C().toast('Nothing filled in'); return; }
         return request('/finance/entries/bulk',{method:'POST',body:{entries:items}}).then(function(r){ C().toast(r.added+' subscription'+(r.added===1?'':'s')+' added'); return load(); }); }).catch(fail);

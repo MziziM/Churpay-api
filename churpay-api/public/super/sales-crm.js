@@ -336,7 +336,8 @@
       form.addEventListener('submit',function(ev){
         ev.preventDefault(); var payload={};
         for(var i=0;i<controls.length;i++){ var c=controls[i];
-          if(c.f.type==='custom'){ payload[c.f.key]=c.input.read(); continue; }
+          // a custom field may refuse what was typed (a money field, say): tell the person and keep the form open, never crash
+          if(c.f.type==='custom'){ try{ payload[c.f.key]=c.input.read(); }catch(err){ toast((err&&err.message)||'Check what you typed'); return; } continue; }
           var v=String(c.input.value||'').trim();
           if(c.f.required&&!v){ c.input.focus(); c.input.style.borderColor='var(--bad)'; return; }
           payload[c.f.key]=v; }
