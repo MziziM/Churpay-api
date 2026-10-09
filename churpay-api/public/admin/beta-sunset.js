@@ -213,7 +213,11 @@
       if (k === 'search') { var s = $('#portalSearchBtn'); if (s) { s.click(); } else { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true })); } }
       if (k === 'bell') {
         var n = $('.topnav [data-action="notifications"]'); if (n) { n.click(); return; }
-        // owner and support portals have no notifications drawer: the bell opens their own alerts page
+        // owner portal (2026-10-09): the bell is the team's updates — the CRM notifications drawer, from any tab
+        if (window.BETA_SUNSET && window.BETA_SUNSET.portal === 'super' && window.SalesCrm && window.SalesCrm.openNotifications) {
+          goTab('crm'); var tries = 0; (function waitCrm() { var crm = document.querySelector('.panel[data-panel="crm"] .sales-crm-notif-btn'); if (crm) { window.SalesCrm.openNotifications(); return; } if (tries++ < 30) window.setTimeout(waitCrm, 100); })(); return;
+        }
+        // support portal has no notifications drawer: the bell opens its alerts page
         var al = EXT.alerts; if (al && al.go) { goTab(al.go[0]); if (al.go[1]) window.setTimeout(function () { goSection(al.go[0], al.go[1]); }, 60); }
       }
       if (k === 'ai') { var a = $('#churAiLauncher'); if (a) a.click(); }
@@ -278,7 +282,9 @@
       if (c0) c0.textContent = cfg.portal === 'super' ? 'Churpay · owner portal' : (cfg.portal === 'sales' ? 'Churpay · sales' : (cfg.portal === 'team' ? 'Churpay · team' : 'Churpay · support'));
       // the Alerts button: a count from the portal's own alerts, and no button where there is nowhere to go (sales)
       var railBell = $('.rail [data-rail="bell"]'); var al = EXT.alerts;
-      if (railBell) {
+      // owner portal: the bell is the CRM's notifications (sales-crm.js paints its count and label), not the alerts
+      if (railBell && cfg.portal === 'super' && window.SalesCrm) { railBell.hidden = false; }
+      else if (railBell) {
         railBell.hidden = !(al && al.go);
         var dot = railBell.querySelector('b'); var n0 = 0; try { n0 = al && al.count ? Number(al.count()) || 0 : 0; } catch (err) {}
         if (dot) dot.hidden = !n0;

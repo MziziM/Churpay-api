@@ -27,6 +27,7 @@
   function options(list){ return list.map(function(p){ return {value:p[0],label:p[1]}; }); }
   function token(){ try{ return window.localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }
 
+  var exposed={}; var IS_OWNER_PORTAL=/\/super\/beta\.html/.test(location.pathname);
   function request(path, opts){
     opts=opts||{};
     var headers={Authorization:'Bearer '+token()};
@@ -919,7 +920,8 @@
 
     /* ---- the report: how the pipeline is doing ---- */
     /* ---- notifications: comments and assigned churches, unread count on the button (founder 2026-10-07) ---- */
-    function paintNotifCount(n){ notifCount.hidden=!n; notifCount.textContent=n>99?'99+':String(n||''); notifBtn.setAttribute('aria-label','Notifications'+(n?', '+n+' unread':'')); }
+    function paintNotifCount(n){ notifCount.hidden=!n; notifCount.textContent=n>99?'99+':String(n||''); notifBtn.setAttribute('aria-label','Notifications'+(n?', '+n+' unread':'')); updateRailBell(n); }
+    exposed.openNotifications=function(){ openNotifications(); }; exposed.loadNotifCount=loadNotifCount;
     function loadNotifCount(){ return request('/notifications').then(function(d){ paintNotifCount(d.unread||0); return d; }).catch(function(){ return null; }); }
     /* live (founder 2026-10-08: "real time"): a change to a church, a log entry, a proposal or a notification refreshes
        the list and the bell, and the church page that is open, unless a form is open on top (it waits until it closes) */
@@ -938,17 +940,20 @@
       liveFlush();
     });
     function openNotifications(){
-      var p=openPanel('Notifications','Comments on your churches and churches given to you. Open one to see it on the timeline.','CRM'); p.focus();
+      var p=openPanel('Notifications',IS_OWNER_PORTAL?'Every update from the team, comments and churches given to you. Open one to see that rep’s activity, or the church.':'Comments on your churches and churches given to you. Open one to see it on the timeline.','CRM'); p.focus();
       var tools=make('div','sales-crm-head'); var all=make('button','btn ghost','Mark all read'); all.type='button'; tools.appendChild(make('span','')); tools.appendChild(all); p.shell.appendChild(tools);
       var card=make('section','card'); var rows=make('div','rows'); card.appendChild(rows); p.shell.appendChild(card);
       function paint(d){
         clear(rows); paintNotifCount(d.unread||0);
-        if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet','Comments on your churches and churches given to you show here')); return; }
+        if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet',IS_OWNER_PORTAL?'Updates from the team and comments show here':'Comments on your churches and churches given to you show here')); return; }
         d.items.forEach(function(n){
-          var row=illoRow(n.kind==='COMMENT'?'ob-chat':'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
+          var row=illoRow(n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
           if(!n.readAt) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
-          var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); }); if(n.leadId){ p.close(null); openLead(n.leadId); } };
+          var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
+            // a rep's update opens that rep's Team activity for the week (founder 2026-10-09); a comment or a handed-over church opens the church
+            if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); openActivity({rep:n.actorEmail,when:'week',leadId:n.leadId}); return; }
+            if(n.leadId){ p.close(null); openLead(n.leadId); } };
           row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });
           rows.appendChild(row);
         });
@@ -958,11 +963,14 @@
     }
 
     /* ---- team activity (owner): what each rep did in a day or a week, without opening every church ---- */
-    function openActivity(){
+    function openActivity(opts){
+      opts=opts||{};
       var p=openPanel('Team activity','What each rep logged: calls, WhatsApps, visits, demos and notes. Open a church from any line.','Owner only'); p.focus();
       var tools=make('div','beta-tools inline-action-card');
       var rf=make('label','field'); rf.appendChild(make('span','','Who')); var repSel=make('select'); [['','Everyone']].concat(state.reps.map(function(r){ return [r.email,r.fullName]; })).forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; repSel.appendChild(op); }); rf.appendChild(repSel); tools.appendChild(rf);
       var wf=make('label','field'); wf.appendChild(make('span','','When')); var whenSel=make('select'); [['today','Today'],['yesterday','Yesterday'],['week','This week'],['lastweek','Last week'],['30','Last 30 days']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; whenSel.appendChild(op); }); wf.appendChild(whenSel); tools.appendChild(wf);
+      if(opts.rep){ repSel.value=opts.rep; if(repSel.value!==opts.rep){ var extra=document.createElement('option'); extra.value=opts.rep; extra.textContent=opts.rep; repSel.appendChild(extra); repSel.value=opts.rep; } }
+      if(opts.when) whenSel.value=opts.when;
       p.shell.appendChild(tools);
       var body=make('div','sunset-overview'); p.shell.appendChild(body);
       function ymd(d){ return new Date(d.getTime()+2*3600*1000).toISOString().slice(0,10); }
@@ -1634,5 +1642,9 @@
     card.appendChild(steps);
     host.appendChild(card);
   }
-  window.SalesCrm={renderSources:renderSources,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  // the owner portal's rail bell: unread CRM notifications, opened from any tab (founder 2026-10-09)
+  function updateRailBell(n){ var bell=document.querySelector('.rail [data-rail="bell"]'); if(!bell||!IS_OWNER_PORTAL) return; var dot=bell.querySelector('b'); if(dot) dot.hidden=!n; bell.setAttribute('aria-label',n?'Notifications, '+n+' unread':'Notifications'); bell.setAttribute('title',n?n+' unread':'Notifications'); }
+  function railCount(){ var t=''; try{ t=localStorage.getItem('churpay.super.token')||''; }catch(_e){} if(!t||!IS_OWNER_PORTAL) return; request('/notifications').then(function(d){ updateRailBell(d.unread||0); }).catch(function(){}); }
+  if(IS_OWNER_PORTAL){ window.setTimeout(railCount,800); window.setInterval(railCount,120000); if(window.ChurpayLive) window.ChurpayLive.on(function(ev){ if(ev.t==='sales_notifications'||ev.t==='resync') railCount(); }); }
+  window.SalesCrm={openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();

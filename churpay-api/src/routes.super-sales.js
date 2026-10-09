@@ -434,11 +434,35 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // through a rep's link has been worked. Without this the pipeline shows "Last activity: -" on a lead whose own
   // history says otherwise, which is the column you read to decide who to chase.
   async function logActivity(t, leadId, { kind, outcome = null, note = null, actorEmail }) {
-    await t.none(
-      `insert into sales_activities (lead_id, kind, outcome, note, actor_email) values ($1,$2,$3,nullif($4,''),$5)`,
+    const row = await t.one(
+      `insert into sales_activities (lead_id, kind, outcome, note, actor_email) values ($1,$2,$3,nullif($4,''),$5) returning id`,
       [leadId, kind, outcome, text(note, 2000), actorEmail]
     );
     await t.none(`update sales_leads set last_activity_at = now(), updated_at = now() where id = $1`, [leadId]);
+    await notifyOwnersOfRepActivity(t, leadId, { id: row.id, kind, outcome, note, actorEmail }).catch((err) => console.error("[sales] owner notification", err?.message || err));
+  }
+
+  // Every update a rep logs reaches the owner as a notification (founder 2026-10-09: "any update we get from Sine
+  // should be on notification, then open her team activity"). Only reps' own entries: the owner's and Churpay's are
+  // not news to the owner.
+  const OUTCOME_WORDS = { REACHED: "answered", NO_ANSWER: "no answer", VOICEMAIL: "voicemail", BUSY: "busy", CALLBACK: "call back", WRONG_NUMBER: "wrong number" };
+  async function notifyOwnersOfRepActivity(t, leadId, { id, kind, outcome, note, actorEmail }) {
+    const rep = await t.oneOrNone(
+      `select coalesce(r.full_name, c.email) as name from super_admin_credentials c left join sales_reps r on lower(r.email) = lower(c.email)
+        where lower(c.email) = lower($1) and upper(coalesce(c.super_role, '')) = 'SALES'`, [actorEmail || ""]);
+    if (!rep) return;
+    const lead = await t.oneOrNone(`select church_name as "churchName" from sales_leads where id = $1`, [leadId]);
+    const owners = (await t.any(`select lower(email) as email from super_admin_credentials where upper(coalesce(super_role, '')) = 'OWNER'`)).map((r) => r.email).filter((e) => e !== String(actorEmail || "").toLowerCase());
+    if (!owners.length) return;
+    const first = String(rep.name || "").split(" ")[0] || rep.name;
+    const verb = { CALL: "called", WHATSAPP: "WhatsApped", EMAIL: "emailed", VISIT: "visited", NOTE: "left a note on", STAGE: "moved", DEMO: "had a demo with", SMS: "texted" }[kind] || String(kind || "").toLowerCase();
+    const title = `${first} ${verb} ${lead?.churchName || "a church"}${outcome ? " · " + (OUTCOME_WORDS[outcome] || String(outcome).toLowerCase().replace(/_/g, " ")) : ""}`;
+    for (const to of owners) {
+      await t.none(
+        `insert into sales_notifications (recipient_email, kind, lead_id, activity_id, actor_email, title, body) values ($1, 'TEAM', $2, $3, $4, $5, $6)`,
+        [to, leadId, id || null, actorEmail, text(title, 200), note ? text(note, 500) : null]
+      ).catch((err) => { if (err?.code !== "42P01") throw err; });
+    }
   }
 
   // Keeps the pipeline honest without anyone typing: demo bookings and church enquiries become leads, a lead whose
@@ -1294,7 +1318,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         idempotencyKey: `crm-email:${lead.id}:${crypto.createHash("sha1").update(subject + body).digest("hex").slice(0, 16)}` });
       if (!sent || sent.provider !== "resend") throw failure(502, "The email could not be sent right now. Try again in a minute.");
       await db.tx(async (t) => {
-        await t.none(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1, 'EMAIL', $2, $3)`, [lead.id, `Sent from Churpay: ${subject}`, me.email]);
+        await logActivity(t, lead.id, { kind: "EMAIL", note: `Sent from Churpay: ${subject}`, actorEmail: me.email }); // the owner hears of it too
         await t.none(`update sales_leads set last_activity_at = now(), stage = case when stage = 'NEW' then 'CONTACTED' else stage end, updated_at = now() where id = $1`, [lead.id]);
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
@@ -1643,6 +1667,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place, client_ref) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,''),$9) returning id`,
           [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : "", clientRef]
         );
+        await notifyOwnersOfRepActivity(t, lead.id, { id: activity.id, kind, outcome, note, actorEmail: actor(req) }).catch((err) => console.error("[sales] owner notification", err?.message || err));
         for (const file of files) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
         }
@@ -1761,8 +1786,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const me = actor(req);
       const [items, unread] = await Promise.all([
         db.any(
-          `select n.id, n.kind, n.lead_id as "leadId", n.title, n.body, n.created_at as "createdAt", n.read_at as "readAt"
-             from sales_notifications n where lower(n.recipient_email) = $1 order by n.created_at desc limit 40`, [me]),
+          `select n.id, n.kind, n.lead_id as "leadId", n.actor_email as "actorEmail", n.title, n.body, n.created_at as "createdAt", n.read_at as "readAt"
+             from sales_notifications n where lower(n.recipient_email) = $1 order by n.created_at desc limit 60`, [me]),
         db.one(`select count(*)::int as n from sales_notifications where lower(recipient_email) = $1 and read_at is null`, [me]),
       ]).catch((err) => { if (err?.code === "42P01") return [[], { n: 0 }]; throw err; });
       res.json({ items, unread: unread.n });
