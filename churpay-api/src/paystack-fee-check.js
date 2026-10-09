@@ -8,6 +8,7 @@ import { paystackRequest } from "./paystack-church.js";
 
 const PAGE = 200;
 
+export function parseSplit(v) { if (typeof v === "string") { try { return JSON.parse(v); } catch { return null; } } return v || null; }
 export function shareMismatch(bookedFeeRand, ourShareCents) {
   if (ourShareCents == null || bookedFeeRand == null) return false;
   return Math.abs(Math.round(Number(bookedFeeRand) * 100) - Number(ourShareCents)) > 1; // a cent of rounding is not a leak
@@ -22,7 +23,9 @@ export async function runPaystackFeeCheck({ days = 3, now = new Date(), maxPages
       const list = Array.isArray(res?.data) ? res.data : [];
       result.pages += 1; result.fetched += list.length;
       for (const t of list) {
-        const share = t?.fees_split?.integration;
+        // Paystack's list gives fees_split as a JSON string ("{\"paystack\":969,\"integration\":\"563\",...}")
+        const split = parseSplit(t?.fees_split);
+        const share = split?.integration;
         const ourShare = share == null || share === "" ? null : Math.round(Number(share));
         const fee = t?.fees == null ? null : Math.round(Number(t.fees));
         const row = await db.oneOrNone(
@@ -46,8 +49,8 @@ export async function runPaystackFeeCheck({ days = 3, now = new Date(), maxPages
 export async function paystackCheckSummary(client = db) {
   return client.one(
     `select count(*)::int as gifts, count(paystack_checked_at)::int as checked,
-            count(*) filter (where paystack_checked_at is not null and abs(round(coalesce(platform_fee_amount, 0) * 100) - coalesce(paystack_our_share_cents, 0)) > 1)::int as mismatched,
-            coalesce(sum(round(coalesce(platform_fee_amount, 0) * 100) - coalesce(paystack_our_share_cents, 0)) filter (where paystack_checked_at is not null), 0)::bigint as "shortCents",
+            count(*) filter (where paystack_our_share_cents is not null and abs(round(coalesce(platform_fee_amount, 0) * 100) - paystack_our_share_cents) > 1)::int as mismatched,
+            coalesce(sum(round(coalesce(platform_fee_amount, 0) * 100) - paystack_our_share_cents) filter (where paystack_our_share_cents is not null and abs(round(coalesce(platform_fee_amount, 0) * 100) - paystack_our_share_cents) > 1), 0)::bigint as "shortCents",
             max(paystack_checked_at) as "lastCheckedAt"
      from transactions t where t.provider = 'paystack' and t.created_at > now() - interval '30 days'
        and t.church_id not in (select id from churches where coalesce(is_demo, false) = true)`).catch(() => ({ gifts: 0, checked: 0, mismatched: 0, shortCents: 0, lastCheckedAt: null }));
