@@ -1872,6 +1872,7 @@ function serializeSupportTicket(row = {}) {
     updatedAt: row.updatedAt || null,
     firstResponseAt: row.firstResponseAt || null,
     churchVisible: row.churchVisible === true,
+    kind: row.kind || "QUESTION",
     waitingSince: row.waitingSince || null,
     waitingHours: row.waitingSince ? Math.round((Date.now() - new Date(row.waitingSince).getTime()) / 36e5) : null,
   };
@@ -8215,6 +8216,7 @@ router.get("/tickets", requireSuperAdmin, async (req, res) => {
           t.updated_at as "updatedAt",
           t.first_response_at as "firstResponseAt",
           t.church_visible as "churchVisible",
+          t.kind,
           -- how long the church has been waiting on us: since it was opened, or since their last message after our last answer
           case when t.status in ('RESOLVED', 'CLOSED') then null
                when t.first_response_at is null then t.created_at

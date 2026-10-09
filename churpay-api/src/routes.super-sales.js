@@ -863,9 +863,44 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const me = await loadActor(req);
       const { calendarToken, ...safe } = me;
-      res.json({ role: isRep(req) ? "SALES" : "OWNER", me: { ...safe, calendarUrl: calendarUrl(calendarToken) } });
+      res.json({ role: isRep(req) ? "SALES" : "OWNER", me: { ...safe, calendarUrl: calendarUrl(calendarToken) }, plan: isRep(req) ? await repPlan(me.email) : null });
     })
   );
+
+  // A new rep's first 30 days (founder 2026-10-09, batch 4): what to do, and what the records show done by themselves.
+  const PLAN_ITEMS = Object.freeze([
+    { key: "manual", title: "Read the sales manual and the brand book", manual: true },
+    { key: "policies", title: "Read and accept Churpay's policies" },
+    { key: "shadow", title: "Sit in on a demo with the owner", manual: true },
+    { key: "firstStep", title: "Log your first call, visit or WhatsApp" },
+    { key: "firstDemo", title: "Give your first demo" },
+    { key: "firstChurch", title: "First church paying" },
+  ]);
+  async function repPlan(repEmail) {
+    const r = await db.oneOrNone(`select onboarding, created_at as "createdAt" from sales_reps where lower(email) = $1`, [repEmail]);
+    if (!r) return null;
+    const ticks = r.onboarding || {};
+    const [policies, waiting, firstStep, firstDemo, firstChurch] = await Promise.all([
+      db.one(`select count(*)::int as n from company_policies where status = 'PUBLISHED'`).catch(() => ({ n: 0 })),
+      db.one(`select count(*)::int as n from company_policies p where p.status = 'PUBLISHED' and not exists (select 1 from company_policy_acceptances a where a.policy_id = p.id and a.version = p.version and a.email = $1)`, [repEmail]).catch(() => ({ n: 0 })),
+      db.oneOrNone(`select min(created_at) as at from sales_activities where lower(actor_email) = $1 and kind in ('CALL','VISIT','WHATSAPP','EMAIL')`, [repEmail]),
+      db.oneOrNone(`select min(created_at) as at from sales_activities where lower(actor_email) = $1 and kind = 'DEMO'`, [repEmail]),
+      db.oneOrNone(`select min(earned_at) as at from sales_commissions where lower(rep_email) = $1 and status in ('EARNED','PAID')`, [repEmail]),
+    ]);
+    const auto = { policies: policies.n > 0 && waiting.n === 0 ? new Date() : null, firstStep: firstStep?.at || null, firstDemo: firstDemo?.at || null, firstChurch: firstChurch?.at || null };
+    const items = PLAN_ITEMS.map((i) => ({ ...i, doneAt: i.manual ? ticks[i.key] || null : auto[i.key] }));
+    const day = Math.max(1, Math.floor((Date.now() - new Date(r.createdAt).getTime()) / 864e5) + 1);
+    return { day, items, done: items.filter((i) => i.doneAt).length, total: items.length };
+  }
+  router.patch("/sales/me/plan", requireSales, wrap(async (req, res) => {
+    const me = await loadActor(req);
+    const target = isRep(req) ? me.email : email(req.body?.repEmail || "") || me.email;
+    const item = PLAN_ITEMS.find((i) => i.key === String(req.body?.key || "") && i.manual);
+    if (!item) throw failure(400, "That step is ticked by the records, not by hand.");
+    await db.none(`update sales_reps set onboarding = case when $3 then coalesce(onboarding, '{}'::jsonb) || jsonb_build_object($2::text, now()) else coalesce(onboarding, '{}'::jsonb) - $2::text end, updated_at = now() where lower(email) = $1`,
+      [target, item.key, req.body?.done !== false]);
+    res.json({ plan: await repPlan(target) });
+  }));
 
   // a leaked calendar address is cured by a new one; the old one stops answering at once
   router.post(
@@ -1454,7 +1489,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const proposals = await db.any(
         `select id, token, plan_code as "planCode", free_months as "freeMonths", created_at as "createdAt", viewed_at as "viewedAt", accepted_at as "acceptedAt", accepted_name as "acceptedName"
          from sales_proposals where lead_id = $1 order by created_at desc limit 5`, [lead.id]).catch(() => []);
-      res.json({ lead: present(lead), activities, hardware, feedback, health, account, firstGivingAt: firstGiving?.at || null, emailBounce: bounce, proposals,
+      res.json({ lead: present(lead), contacts: await db.any(`select id, full_name as "fullName", role, phone, email, note from sales_lead_contacts where lead_id = $1 order by created_at`, [lead.id]), activities, hardware, feedback, health, account, firstGivingAt: firstGiving?.at || null, emailBounce: bounce, proposals,
         proposalBase: `${apiBase()}/p/` });
     })
   );
@@ -1614,6 +1649,30 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
     })
   );
+
+  // ---- several people at one church (founder 2026-10-09, batch 4): the pastor, the admin, the treasurer, each with a
+  // phone and an email; the lead's own contact stays the main one. A rep edits only on their own churches.
+  const contactInput = (b) => {
+    const fullName = text(b?.fullName, 120); if (!fullName) throw failure(400, "Write their name.");
+    return [fullName, text(b?.role, 60), text(b?.phone, 40), email(b?.email || ""), text(b?.note, 300)];
+  };
+  router.post("/sales/leads/:leadId/contacts", requireSales, wrap(async (req, res) => {
+    await loadActor(req); const lead = await loadLead(req, req.params.leadId);
+    const row = await db.one(`insert into sales_lead_contacts (lead_id, full_name, role, phone, email, note, created_by) values ($1,$2,nullif($3,''),nullif($4,''),nullif($5,''),nullif($6,''),$7) returning id`, [lead.id, ...contactInput(req.body), actor(req)]);
+    res.status(201).json({ id: row.id });
+  }));
+  router.patch("/sales/leads/:leadId/contacts/:contactId", requireSales, wrap(async (req, res) => {
+    await loadActor(req); const lead = await loadLead(req, req.params.leadId);
+    const row = await db.oneOrNone(`update sales_lead_contacts set full_name = $3, role = nullif($4,''), phone = nullif($5,''), email = nullif($6,''), note = nullif($7,''), updated_at = now() where id = $1 and lead_id = $2 returning id`, [uuid(req.params.contactId), lead.id, ...contactInput(req.body)]);
+    if (!row) throw failure(404, "That person was not found.");
+    res.json({ ok: true });
+  }));
+  router.delete("/sales/leads/:leadId/contacts/:contactId", requireOwner, wrap(async (req, res) => { // a rep edits; only the owner removes (the CRM's rule for every delete)
+    await loadActor(req); const lead = await loadLead(req, req.params.leadId);
+    const row = await db.oneOrNone(`delete from sales_lead_contacts where id = $1 and lead_id = $2 returning id`, [uuid(req.params.contactId), lead.id]);
+    if (!row) throw failure(404, "That person was not found.");
+    res.json({ ok: true });
+  }));
 
   // A comment on the church itself (founder 2026-10-08: "churches that have no timeline, can I add comments on them"):
   // a note on the timeline that is not contact with the church, so the status, next step and follow-ups stay as they
@@ -2035,6 +2094,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       if (isRep(req)) return res.json({ reps: [] });
       const reps = await db.any(`select ${REP_COLUMNS} from sales_reps r order by r.active desc, r.created_at asc`);
+      // the first-30-days plan is for people who sign in as reps; the owner's own rows in this list are not new reps
+      const repRoles = new Set((await db.any(`select lower(email) as email from super_admin_credentials where super_role = 'SALES'`)).map((x) => x.email));
+      for (const r of reps) { if (!repRoles.has(r.email)) continue; const p = await repPlan(r.email).catch(() => null); if (p && p.done < p.total) r.plan = { day: p.day, done: p.done, total: p.total }; }
       res.json({ reps });
     })
   );

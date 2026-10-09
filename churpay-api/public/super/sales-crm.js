@@ -1187,6 +1187,18 @@
         fact('ob-church','On Churpay',lead.churchId?'Church is on Churpay':(lead.onboardingRequestId?'Onboarding started':''));
         fact('ob-people','Denomination or network',data.account?data.account.name:'');
         facts.appendChild(lst);
+        // several people at the church (founder 2026-10-09): pastor, admin, treasurer, each with WhatsApp and call
+        var pc=make('div','sales-crm-people'); pc.appendChild(make('h3','','People at the church'));
+        var plist=make('div','rows');
+        (data.contacts||[]).forEach(function(c){
+          var right=make('span','sales-crm-row-actions');
+          var w=waLink(c.phone); if(w){ var wb=make('a','sales-crm-text-action'); wb.href=w; wb.target='_blank'; wb.rel='noopener'; wb.textContent='WhatsApp'; right.appendChild(wb); }
+          if(c.phone){ var cb=make('a','sales-crm-text-action'); cb.href='tel:'+String(c.phone).replace(/\s+/g,''); cb.textContent='Call'; right.appendChild(cb); }
+          var eb=make('button','sales-crm-text-action','Edit'); eb.type='button'; eb.addEventListener('click',function(){ contactForm(lead,c); }); right.appendChild(eb);
+          plist.appendChild(illoRow('ob-profile',c.fullName,[c.role,c.phone,c.email,c.note].filter(Boolean).join(' · '),right)); });
+        if(!(data.contacts||[]).length) plist.appendChild(illoRow('ob-profile','Only '+(lead.contactName||'one contact')+' so far','Add the pastor, the admin and the treasurer so anyone can reach the right person'));
+        pc.appendChild(plist); var pAdd=make('button','btn ghost'); pAdd.type='button'; pAdd.appendChild(icon('user-plus')); pAdd.appendChild(document.createTextNode(' Add a person')); pAdd.addEventListener('click',function(){ contactForm(lead,null); }); var pq=make('div','sales-crm-quick'); pq.appendChild(pAdd); pc.appendChild(pq);
+        facts.appendChild(pc);
         var stageRow=make('div','sales-crm-quick');
         if(lead.stage!=='WON'&&lead.stage!=='LOST'){
           var stageBtn=make('button','btn ghost'); stageBtn.type='button'; stageBtn.appendChild(icon('arrows-right')); stageBtn.appendChild(document.createTextNode(' Move stage')); stageBtn.addEventListener('click',function(){ moveStage(lead); }); stageRow.appendChild(stageBtn);
@@ -1365,6 +1377,19 @@
           var wa=waLink(lead.phone); if(wa) window.open(wa+'?text='+encodeURIComponent('Here is your Churpay proposal: '+r.url),'_blank','noopener');
           return refresh(); }); }).catch(function(err){ toast(err.message||'Could not make the proposal'); });
       }
+      function contactForm(lead, c){
+        c=c||{}; var isNew=!c.id;
+        formPanel({title:isNew?'Add a person at '+lead.churchName:c.fullName,detail:'Who they are and how to reach them',mode:'CRM',submitText:isNew?'Add':'Save',fields:[
+          {key:'fullName',label:'Name',required:true,value:c.fullName||''},
+          {key:'role',label:'Role',value:c.role||'',placeholder:'Senior pastor, Administrator, Treasurer'},
+          {key:'phone',label:'Phone',inputmode:'tel',value:c.phone||''},
+          {key:'email',label:'Email',type:'email',value:c.email||''},
+          {key:'note',label:'Note',value:c.note||'',wide:true,placeholder:'Best time to call, what they care about'}
+        ].concat(isNew||state.role!=='OWNER'?[]:[{key:'remove',label:'Remove this person',type:'select',value:'no',options:[{value:'no',label:'Keep'},{value:'yes',label:'Remove'}]}])}).then(function(v){ if(!v) return;
+          if(v.remove==='yes') return request('/leads/'+lead.id+'/contacts/'+c.id,{method:'DELETE'}).then(function(){ toast('Removed'); return refresh(); });
+          delete v.remove; return request(isNew?'/leads/'+lead.id+'/contacts':'/leads/'+lead.id+'/contacts/'+c.id,{method:isNew?'POST':'PATCH',body:v}).then(function(){ toast(isNew?'Added':'Saved'); return refresh(); });
+        }).catch(function(err){ toast(err.message||'Could not save'); });
+      }
       function postponeDemo(lead, reason){
         var noShow=reason==='NO_SHOW';
         formPanel({title:noShow?'Nobody came: book a new time':'Move the demo',detail:lead.churchName+(lead.nextStepAt?' · was '+whenLabel(lead.nextStepAt):''),mode:'Demo',submitText:'Move the demo',fields:[
@@ -1486,6 +1511,7 @@
           {label:'Open leads',align:'right',render:function(r){ return String(r.openLeads||0); }},
           {label:'Target',align:'right',render:function(r){ return r.canSignIn?String(r.monthlyTarget||0)+' a month':'-'; }},
           {label:'Won · 30d',align:'right',render:function(r){ return String(r.won30d||0); }},
+          {label:'First 30 days',render:function(r){ if(!r.plan) return make('span','muted','—'); var e=make('em','stw '+(r.plan.day>30?'late':'wait'),'Day '+r.plan.day+' · '+r.plan.done+' of '+r.plan.total); e.title='The new rep’s plan: manual, policies, a demo shadowed, first step, first demo, first paying church'; return e; }},
           {label:'Last activity',render:function(r){ return r.lastActivityAt?whenLabel(r.lastActivityAt):'-'; }},
           {label:'Status',render:function(r){ return !r.active?'Inactive':(r.canSignIn?'Active':'Owner'); }},
           {label:'Actions',render:function(r){ if(!r.canSignIn) return BetaTables.actionButtons([{label:'Edit',action:'edit',cls:'ghost',extra:{'rep-id':r.id}},{label:'Copy signup link',action:'link',cls:'ghost',more:true,extra:{'rep-id':r.id}}]);
@@ -1542,7 +1568,7 @@
     if(window.SalesCrm){ window.SalesCrm.openLead=openLead; window.SalesCrm.reload=load; }
     renderTabs();
     var ready=request('/me').then(function(data){
-      state.role=data.role; state.me=data.me||{}; outboxWho=String(state.me.email||'').toLowerCase();
+      state.role=data.role; state.me=data.me||{}; state.plan=data.plan||null; outboxWho=String(state.me.email||'').toLowerCase();
       if(state.role==='OWNER'){ teamBtn.hidden=false; activityBtn.hidden=false; ownerField.hidden=false; ratingsBtn.hidden=false; }
       else { headText.querySelector('h3').textContent='Your leads'; sub.textContent='Every church you are speaking to. Demo bookings the owner hands you land here too.'; }
       if(opts.onReady && opts.onReady(state)===false) return;
@@ -1572,6 +1598,18 @@
       '<tr><td style="'+line+'padding-top:10px;">Giving and church admin in one place. <a href="'+esc(link)+'" style="color:#087F73;font-weight:bold;text-decoration:none;">Start your church free</a></td></tr>'+
       '</table>';
   }
+  /* a new rep's first 30 days (founder 2026-10-09): what to do, and what the records already show done */
+  function planCard(host, plan, opts){
+    if(!host||!plan) return; clear(host); opts=opts||{};
+    var c=make('section','card'); c.appendChild(make('h3','','Your first 30 days'+(opts.name?' · '+opts.name:'')));
+    c.appendChild(make('div','sub',plan.done+' of '+plan.total+' done · day '+plan.day+(plan.done===plan.total?' · all done, well done':'')));
+    var rows=make('div','rows');
+    plan.items.forEach(function(it){
+      var right=make('span','sales-crm-row-actions'); right.appendChild(make('em','stw '+(it.doneAt?'ok':'wait'),it.doneAt?'Done'+(it.manual?'':' · from the records'):(it.manual?'To do':'Not yet')));
+      if(it.manual){ var b=make('button','sales-crm-text-action',it.doneAt?'Untick':'Tick'); b.type='button'; b.addEventListener('click',function(){ request('/me/plan',{method:'PATCH',body:{key:it.key,done:!it.doneAt,repEmail:opts.repEmail}}).then(function(r){ planCard(host,r.plan,opts); }).catch(function(err){ toast(err.message||'Could not save'); }); }); right.appendChild(b); }
+      rows.appendChild(illoRow(it.doneAt?'ob-cert':'ob-more',it.title,it.doneAt?whenLabel(it.doneAt):'',right)); });
+    c.appendChild(rows); host.appendChild(c);
+  }
   function signatureCard(host, me, title){
     if(!host||!me) return;
     while(host.firstChild) host.removeChild(host.firstChild);
@@ -1595,5 +1633,5 @@
     card.appendChild(steps);
     host.appendChild(card);
   }
-  window.SalesCrm={renderSources:renderSources,renderKitStock:renderKitStock,calendarCard:calendarCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  window.SalesCrm={renderSources:renderSources,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();

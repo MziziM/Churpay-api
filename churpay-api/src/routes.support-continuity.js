@@ -101,10 +101,11 @@ export function createSupportContinuityRouter({ db, requireAdmin }) {
         body = text(req.body.body);
       if (!subject || !body) throw failure(400, "Add a subject and describe the issue.");
       const priority = ["LOW", "NORMAL", "HIGH", "URGENT"].includes(req.body.priority) ? req.body.priority : "NORMAL";
+      const kind = ["QUESTION", "PROBLEM", "IDEA"].includes(req.body.kind) ? req.body.kind : "QUESTION"; // a question, something broken, an idea (batch 4)
       const ticket = await db.tx(async (t) => {
         const row = await t.one(
-          "insert into support_tickets(church_id,subject,body,priority,created_by,source,church_visible,requester_member_id)values($1,$2,$3,$4,$5::text,'church_portal',true,$5::text::uuid)returning id,subject,status,priority,version",
-          [church(req), subject, body, priority, req.user.id]
+          "insert into support_tickets(church_id,subject,body,priority,created_by,source,church_visible,requester_member_id,kind)values($1,$2,$3,$4,$5::text,'church_portal',true,$5::text::uuid,$6)returning id,subject,status,priority,version,kind",
+          [church(req), subject, body, priority, req.user.id, kind]
         );
         await t.none("insert into church_support_updates(ticket_id,author,body)values($1,$2,$3)", [
           row.id,

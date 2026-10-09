@@ -139,6 +139,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b id="slSignupLink">—</b><small>Opens the Churpay onboarding form</small></span></div></div>
         <a class="btn block" id="slCopyLinkBtn" role="button" tabindex="0">Copy link</a>
       </section>
+      <div id="slPlan" style="grid-column:1/-1"></div>
       <div id="slCompany" style="grid-column:1/-1;display:grid;gap:16px"></div>
       <div id="slSignatureCard" style="grid-column:1/-1"></div>
       <div id="slCalendar" style="grid-column:1/-1"></div>
@@ -210,6 +211,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       setText('slName', me.fullName); setText('slEmail', me.email); setText('slPhone', me.phone);
       signupLink=SalesCrm.signupLink(me.referralCode); setText('slSignupLink', signupLink.replace(/^https:\/\//,''));
       SalesCrm.calendarCard($('slCalendar'), me); crmState=state;
+      if(state.plan&&SalesCrm.planCard) SalesCrm.planCard($('slPlan'), state.plan);
       SalesCrm.signatureCard($('slSignatureCard'), me, 'Church Growth Partner');
     }
   });

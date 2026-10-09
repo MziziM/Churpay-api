@@ -59,16 +59,18 @@
   function showError(wrap, err) { var box = $('.cal-error', wrap); if (box) { box.hidden = false; box.textContent = (err && err.message) || 'Could not save.'; } }
 
   function newRequest() {
-    var pr = 'NORMAL';
+    var pr = 'NORMAL', kind = 'QUESTION';
     var wrap = modal('New support request', 'Churpay support reads every one', '<label class="fld"><span>Subject</span><input name="subject" required maxlength="160" placeholder="Card gifts not showing since Sunday"></label>' +
       '<label class="fld"><span>What happened? Include the task and any reference</span><textarea name="body" rows="4" required placeholder="What you were doing, what you expected, and what you saw"></textarea></label>' +
+      '<div class="fld"><span>What is it?</span><div class="fopts" data-sp-kind>' + [['QUESTION', 'A question'], ['PROBLEM', 'Something is broken'], ['IDEA', 'An idea for Churpay']].map(function (k) { return '<button type="button" class="chip' + (k[0] === kind ? ' on' : '') + '" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="fld"><span>Priority</span><div class="fopts" data-sp-prio>' + Object.keys(PRIORITY).map(function (k) { return '<button type="button" class="chip' + (k === pr ? ' on' : '') + '" data-p="' + k + '">' + PRIORITY[k] + '</button>'; }).join('') + '</div></div>',
       '<button type="button" class="btn ghost sm" data-sp-close>Cancel</button><button type="submit" class="chip dark">Send to Churpay</button>');
     var form = $('form', wrap); form.subject.focus();
+    $('[data-sp-kind]', wrap).addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; kind = b.getAttribute('data-k'); wrap.querySelectorAll('[data-k]').forEach(function (x) { x.classList.toggle('on', x === b); }); });
     $('[data-sp-prio]', wrap).addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (!b) return; pr = b.getAttribute('data-p'); wrap.querySelectorAll('[data-p]').forEach(function (x) { x.classList.toggle('on', x === b); }); });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var btn = $('button[type="submit"]', wrap); btn.disabled = true;
-      request('/api/admin/support', { method: 'POST', body: { subject: form.subject.value.trim(), body: form.body.value.trim(), priority: pr } })
+      request('/api/admin/support', { method: 'POST', body: { subject: form.subject.value.trim(), body: form.body.value.trim(), priority: pr, kind: kind } })
         .then(function (d) { closeModal(); toast('Sent · reference ' + String(d.ticket && d.ticket.id || '').slice(0, 8)); loadTickets(); })
         .catch(function (err) { btn.disabled = false; showError(wrap, err); });
     });

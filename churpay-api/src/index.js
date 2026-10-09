@@ -22,6 +22,8 @@ import { runNotificationJobs, runNotificationOutboxJobs } from "./notification-j
 import { runChurchGrowthJobs } from "./church-growth-jobs.js";
 import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
 import { runPaystackFeeCheck } from "./paystack-fee-check.js";
+import { runPageCheck } from "./page-check.js";
+import { runRetention } from "./retention-job.js";
 import { runGrowthSubscriptionRetryJobs } from "./growth-subscription-retry-jobs.js";
 import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
 import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
@@ -1797,6 +1799,27 @@ function startPaystackFeeCheckLoop() {
   scheduleDailySast(run, 3, 30);
 }
 
+// the portals still render, checked nightly at 05:30 before the morning check (batch 4, 2026-10-09)
+function startPageCheckLoop() {
+  if (!parseBool(process.env.PAGE_CHECK_ENABLED, true)) return;
+  const run = async () => {
+    try { const r = await runPageCheck(); console.log("[jobs] page check ran", { pages: r.pages, assets: r.assets, failures: r.failures.length }); }
+    catch (err) { console.error("[jobs] page check failed", err?.message || err); }
+  };
+  scheduleDailySast(run, 5, 30);
+}
+// the data-retention policy's monthly clean-up, on the 1st at 04:00
+function startRetentionLoop() {
+  if (!parseBool(process.env.RETENTION_JOB_ENABLED, true)) return;
+  const run = async () => {
+    const day = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Johannesburg" })).getDate();
+    if (day !== 1) return;
+    try { console.log("[jobs] retention ran", await runRetention()); }
+    catch (err) { console.error("[jobs] retention failed", err?.message || err); }
+  };
+  scheduleDailySast(run, 4, 0);
+}
+
 function startSuperPayoutDigestLoop() {
   const enabled = parseBool(process.env.PAYOUT_SUPER_DIGEST_ENABLED, true);
   if (!enabled) return;
@@ -1972,6 +1995,8 @@ async function boot() {
     startPayoutReconciliationLoop();
     startSuperPayoutDigestLoop();
     startPaystackFeeCheckLoop();
+    startPageCheckLoop();
+    startRetentionLoop();
     startSalesDigestLoop();
     startOpsReportsLoop();
     // once per start: households saved before 2026-09-27 without an address take their head's (idempotent)
