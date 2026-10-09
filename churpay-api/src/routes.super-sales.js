@@ -11,6 +11,7 @@ import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
 import { churchHealth } from "./sales-church-health.js";
+import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
 const text = (v, max = 300) =>
@@ -215,6 +216,40 @@ export function planSlots(count, taken = {}, { perDay = 10, from = new Date() } 
   return out;
 }
 
+// Give churches with no next step a first one, spread over the rep's coming working days, ten a day (founder
+// 2026-10-08: an import of 82 churches left 77 with nothing planned, so they never showed in This week; 2026-10-09:
+// 80 open leads had no step again, so this now also runs for every rep each morning): a call when there is a phone,
+// an email when there is only an email, a visit when there is neither.
+export async function planFirstStepsFor(t, ownerEmail, leadIds = null) {
+  if (!ownerEmail) return 0;
+  const leads = await t.any(
+    `select id, phone, email from sales_leads
+      where lower(owner_email) = lower($1) and next_step_at is null and stage in ('NEW','CONTACTED')
+        and ($2::uuid[] is null or id = any($2::uuid[]))
+      order by created_at, church_name`,
+    [ownerEmail, leadIds && leadIds.length ? leadIds : null]
+  );
+  if (!leads.length) return 0;
+  const busy = await t.any(
+    `select to_char(next_step_at at time zone '${SALES_TIMEZONE}', 'YYYY-MM-DD') as d, count(*)::int as n from sales_leads
+     where lower(owner_email) = lower($1) and next_step_at >= now() and stage not in ('WON','LOST') group by 1`, [ownerEmail]);
+  const slots = planSlots(leads.length, Object.fromEntries(busy.map((b) => [b.d, b.n])));
+  for (let i = 0; i < leads.length; i += 1) {
+    const l = leads[i];
+    const step = String(l.phone || "").replace(/\D/g, "").length >= 9 ? "First call: introduce Churpay and book a demo" : l.email ? "Email: introduce Churpay and ask for a call" : "Visit the church: introduce Churpay";
+    await t.none(`update sales_leads set next_step = $2, next_step_at = $3, updated_at = now() where id = $1`, [l.id, step, slots[i]]);
+  }
+  return leads.length;
+}
+
+// Every active rep's unplanned churches, each morning before the digest (so the digest already shows them).
+export async function planFirstStepsForEveryone(dbLike = defaultDb) {
+  const reps = await dbLike.any(`select distinct lower(owner_email) as email from sales_leads where owner_email is not null and next_step_at is null and stage in ('NEW','CONTACTED')`);
+  let planned = 0;
+  for (const r of reps) planned += await dbLike.tx((t) => planFirstStepsFor(t, r.email));
+  return planned;
+}
+
 export function commissionKind(planCode) {
   const code = String(planCode || "").toUpperCase();
   if (/ANNUAL|YEAR/.test(code)) return "ANNUAL";
@@ -343,6 +378,16 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       return rep;
     }
     if (!rep && String(req.superAdmin?.superRole || "").toUpperCase() !== "OWNER") return { email: me, fullName: "", active: true }; // HR and other staff are not on the sales team
+    if (!rep) {
+      // the owner has more than one sign-in email; they are one person on the sales team (2026-10-09: a second
+      // "Owner" row appeared for the Gmail address)
+      rep = await db.oneOrNone(
+        `select r.id, lower(r.email) as email, r.full_name as "fullName", r.phone, r.active, r.earns_commission as "earnsCommission",
+                r.referral_code as "referralCode", r.calendar_token as "calendarToken", r.monthly_target as "monthlyTarget"
+           from sales_reps r join super_admin_credentials c on lower(c.email) = lower(r.email)
+          where coalesce(c.super_role, 'OWNER') = 'OWNER' and r.active order by r.created_at limit 1`
+      );
+    }
     if (!rep) {
       rep = await db.one(
         `insert into sales_reps (email, full_name, earns_commission, referral_code)
@@ -793,24 +838,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
   const present = (lead) => ({ ...lead, status: leadStatus(lead), score: leadScore(lead), cooling: isCooling(lead) });
 
-  // Give churches with no next step a first one, spread over the rep's coming working days (founder 2026-10-08: an
-  // import of 82 churches left 77 with nothing planned, so they never showed in This week): a call when there is a
-  // phone, an email when there is only an email, a visit when there is neither.
-  async function planFirstSteps(t, ownerEmail, leadIds) {
-    if (!ownerEmail || !leadIds.length) return 0;
-    const leads = await t.any(`select id, phone, email from sales_leads where id = any($1::uuid[]) and next_step_at is null and stage in ('NEW','CONTACTED') order by created_at, church_name`, [leadIds]);
-    if (!leads.length) return 0;
-    const busy = await t.any(
-      `select to_char(next_step_at at time zone '${SALES_TIMEZONE}', 'YYYY-MM-DD') as d, count(*)::int as n from sales_leads
-       where lower(owner_email) = lower($1) and next_step_at >= now() and stage not in ('WON','LOST') group by 1`, [ownerEmail]);
-    const slots = planSlots(leads.length, Object.fromEntries(busy.map((b) => [b.d, b.n])));
-    for (let i = 0; i < leads.length; i += 1) {
-      const l = leads[i];
-      const step = String(l.phone || "").replace(/\D/g, "").length >= 9 ? "First call: introduce Churpay and book a demo" : l.email ? "Email: introduce Churpay and ask for a call" : "Visit the church: introduce Churpay";
-      await t.none(`update sales_leads set next_step = $2, next_step_at = $3, updated_at = now() where id = $1`, [l.id, step, slots[i]]);
-    }
-    return leads.length;
-  }
+  const planFirstSteps = (t, ownerEmail, leadIds) => planFirstStepsFor(t, ownerEmail, leadIds);
 
   // an open or won lead that looks like this one: same phone (last nine digits), same email, or the same church name
   async function findDuplicate({ churchName, phone, email: mail, area = "", exceptId = null }) {
@@ -2256,6 +2284,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           [ids, ownerEmail]
         );
         for (const row of rows) await logActivity(t, row.id, { kind: "STAGE", note: `Assigned to ${ownerEmail}`, actorEmail: actor(req) });
+        await planFirstSteps(t, ownerEmail, rows.map((r) => r.id)); // a church handed over gets a first step at once
         return rows.map((r) => r.id);
       });
       if (moved.length) {

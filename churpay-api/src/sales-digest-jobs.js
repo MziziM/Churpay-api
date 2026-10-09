@@ -6,6 +6,7 @@ import { buildBrandedInfoEmail } from "./email-branding.js";
 import { sendProviderSms, smsEnabled } from "./messaging-router.js";
 import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 import { churchHealth } from "./sales-church-health.js";
+import { planFirstStepsForEveryone } from "./routes.super-sales.js";
 
 const TZ = "Africa/Johannesburg";
 const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
@@ -84,6 +85,8 @@ export async function runSalesDailyDigest() {
     if (err?.code === "42P01" || err?.code === "42703") return { ok: true, skipped: true, reason: "not_migrated", sent: 0 };
     throw err;
   }
+  // churches with nothing planned get a first step before the digest is built, so the digest already lists them
+  const planned = await planFirstStepsForEveryone().catch((err) => { console.error("[sales-digest] plan first steps", err?.message || err); return 0; });
   let sent = 0;
   let smsSent = 0;
   for (const recipient of recipients) {
@@ -123,5 +126,5 @@ export async function runSalesDailyDigest() {
       console.error("[sales-digest] failed for", recipient.email, err?.message || err);
     }
   }
-  return { ok: true, sent, smsSent, recipients: recipients.length };
+  return { ok: true, planned, sent, smsSent, recipients: recipients.length };
 }
