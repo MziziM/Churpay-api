@@ -500,6 +500,31 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       res.status(201).json({ added: values.length + trials.length, trials: trials.length });
     })
   );
+  // the bank sent a PDF (founder 2026-10-09): read it with the same parser the church portal uses for PDF statements
+  // and hand back plain lines (date, description, cents; money out negative) for the import preview
+  router.post(
+    "/finance/import/pdf",
+    requireOwner,
+    wrap(async (req, res) => {
+      const raw = String(req.body?.fileBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+      if (!raw) throw failure(400, "Choose the PDF statement.");
+      const buffer = Buffer.from(raw, "base64");
+      if (!buffer.length) throw failure(400, "That file is empty.");
+      if (buffer.length > 12 * 1024 * 1024) throw failure(413, "That PDF is too large. Use a file under 12 MB.");
+      const { extractStatementPdfText, parseStatementPdfText } = await import("./routes.payments.js");
+      const pdf = await extractStatementPdfText(buffer).catch(() => null);
+      const textOut = String(pdf?.text || "").trim();
+      if (!textOut) throw failure(400, "We could not read text from this PDF. Ask the bank for the text PDF statement, or export CSV from online banking.");
+      const parsed = parseStatementPdfText(textOut);
+      const lines = (parsed.rows || []).map((r) => ({
+        date: String(r.date).slice(0, 10),
+        description: String(r.description || "Bank line").slice(0, 200),
+        cents: Math.round((Number(r.incomeAmount || 0) - Number(r.expenseAmount || 0)) * 100),
+      })).filter((l) => l.cents);
+      if (!lines.length) throw failure(400, "No dated lines with an amount were found in this PDF. Try the bank's detailed statement or its CSV export.");
+      res.json({ lines, pages: Number(pdf.pages || 0), skipped: parsed.skipped || {} });
+    })
+  );
   // bank statement lines, already read from the CSV in the browser and given a category by the owner; a line imported
   // before (same date, amount and description) is skipped, so importing the same statement twice changes nothing
   router.post(

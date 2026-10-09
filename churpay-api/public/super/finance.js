@@ -423,8 +423,15 @@
     [/engen|shell|sasol|caltex|total|bp |fuel|uber|bolt|toll|flysafair|airlink|lift|avis|gautrain/i,'TRAVEL'],[/vodacom|mtn|telkom|cell c|rain|airtime|data|afrihost/i,'OFFICE'],[/fee|charge|commission|monthly account|service fee/i,'BANK'],[/accountant|cipc|sars|attorney|legal|audit/i,'PROFESSIONAL'],[/facebook ads|google ads|print|banner|marketing/i,'MARKETING']];
   function guess(desc){ for(var i=0;i<GUESS.length;i++){ if(GUESS[i][0].test(desc)) return GUESS[i][1]; } return 'OTHER'; }
   function importBank(){
-    var input=make('input'); input.type='file'; input.accept='.csv,text/csv';
-    input.addEventListener('change',function(){ var f=input.files&&input.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ previewImport(String(r.result||'')); }; r.readAsText(f); });
+    var input=make('input'); input.type='file'; input.accept='.csv,.pdf,text/csv,application/pdf';
+    input.addEventListener('change',function(){ var f=input.files&&input.files[0]; if(!f) return; var r=new FileReader();
+      if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){
+        // the bank sent a PDF (founder 2026-10-09): the server reads it with the church portal's statement parser
+        C().toast('Reading the PDF…');
+        r.onload=function(){ request('/finance/import/pdf',{method:'POST',body:{fileBase64:String(r.result||'')}}).then(function(d){ previewLines(d.lines||[]); }).catch(fail); };
+        r.readAsDataURL(f); return;
+      }
+      r.onload=function(){ previewImport(String(r.result||'')); }; r.readAsText(f); });
     input.click();
   }
   function previewImport(raw){
@@ -438,6 +445,9 @@
     rows.slice(hi+1).forEach(function(r){ var d=readDate(r[cDate]); if(!d) return; var desc=String(cDesc>=0?r[cDesc]:'').trim()||'Bank line';
       var amt=cAmt>=0?readMoney(r[cAmt]):((readMoney(r[cCredit])||0)-Math.abs(readMoney(r[cDebit])||0)); if(!isFinite(amt)||!amt) return;
       lines.push({date:d,description:desc.slice(0,200),cents:Math.round(amt*100)}); });
+    previewLines(lines);
+  }
+  function previewLines(lines){
     if(!lines.length){ fail(new Error('No dated lines with an amount were found')); return; }
     var list=make('div','fin-import');
     var opts='<option value="SKIP">Skip</option>'+Object.keys(data.categories).map(function(k){ return '<option value="C:'+k+'">Cost · '+esc(data.categories[k])+'</option>'; }).join('')+Object.keys(data.fundingCategories).map(function(k){ return '<option value="F:'+k+'">Money in · '+esc(data.fundingCategories[k])+'</option>'; }).join('');

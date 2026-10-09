@@ -59290,6 +59290,8 @@ router.post(
 );
 
 export {
+  extractStatementPdfText,
+  parseStatementPdfText,
   buildSection18aIt3dBRSFile,
   buildSection18aIt3dPreflight,
   section18aIt3dValidationDetails,
