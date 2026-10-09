@@ -172,6 +172,9 @@
     var lo=data.lost||{n:0,perMonthCents:0}; var l=card('Lost',lo.n?lo.n+' paying church'+(lo.n===1?'':'es')+' stopped in the last 12 months · '+rands(lo.perMonthCents)+' a month gone':'No paying church stopped in the last 12 months');
     l.appendChild(make('p','sub','A church that stops paying gets a win-back call from its rep on day 1 and day 30; after 90 days unpaid the plan is cancelled by itself.'));
     host.appendChild(l);
+    var pc=data.paystackCheck||{gifts:0,checked:0,mismatched:0,shortCents:0}; var pk=card('Paystack check',pc.checked?pc.checked+' of '+pc.gifts+' gifts in the last 30 days checked against Paystack’s own record · '+(pc.mismatched?pc.mismatched+' where Churpay’s share differs ('+rands(pc.shortCents)+' short)':'every share matches what we booked'):'Runs every night at 03:30: Paystack’s fee and Churpay’s share on each gift, against what we booked');
+    if(pc.lastCheckedAt) pk.appendChild(make('p','sub','Last checked '+new Date(pc.lastCheckedAt).toLocaleString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
+    host.appendChild(pk);
   }
 
   /* ---- Costs ---- */

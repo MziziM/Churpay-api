@@ -29,7 +29,7 @@
     var roles=(data&&data.roles)||{};
     var cols=[
       {label:'Name',render:function(s){ var w=make('div'); w.style.display='grid'; w.style.gap='2px'; w.appendChild(make('strong','',s.fullName)); w.appendChild(make('small','',s.email+(s.phone?' · '+s.phone:''))); return w; }},
-      {label:'Sees',render:function(s){ return make('span','',roles[s.role]||s.role); }},
+      {label:'Sees',render:function(s){ var w=make('div'); w.appendChild(make('span','',roles[s.role]||s.role)); if(Number(s.approveLimitCents)>0) w.appendChild(make('small','muted',' · approves up to R '+(Number(s.approveLimitCents)/100).toLocaleString('en-ZA',{minimumFractionDigits:2}))); return w; }},
       {label:'Status',render:function(s){ return make('em','stw '+(s.active?'ok':'late'),s.active?'Can sign in':'Switched off'); }},
       {label:'Actions',render:function(s){ var w=make('div','sales-crm-row-btns');
         var ch=btn('Change','pencil'); ch.addEventListener('click',function(){ changeRole(s); }); w.appendChild(ch);
@@ -43,9 +43,10 @@
       {key:'fullName',label:'Name',required:true},
       {key:'email',label:'Email',type:'email',required:true,placeholder:'name@churpay.com'},
       {key:'phone',label:'Phone',placeholder:'Optional'},
-      {key:'role',label:'What they may see',type:'select',required:true,options:roleOptions()}
+      {key:'role',label:'What they may see',type:'select',required:true,options:roleOptions()},
+      {key:'approveLimitRands',label:'May approve money actions up to (R)',inputmode:'decimal',value:'0',help:'0 = none. Within this, they may mark an invoice paid, write one off, or pay a rep’s commission month, each one on your Today.'}
     ]}).then(function(v){ if(!v) return;
-      return request('/staff',{method:'POST',body:{fullName:v.fullName,email:v.email,phone:v.phone,role:v.role}}).then(function(r){
+      return request('/staff',{method:'POST',body:{fullName:v.fullName,email:v.email,phone:v.phone,role:v.role,approveLimitRands:v.approveLimitRands}}).then(function(r){
         load(); showPassword(r.staff, r.temporaryPassword);
       });
     }).catch(fail);
@@ -59,8 +60,9 @@
   }
   function changeRole(s){
     C().formPanel({title:'Change what '+s.fullName+' sees',detail:'They are signed out and sign in again to see the change.',mode:'Staff access',submitText:'Save',fields:[
-      {key:'role',label:'What they may see',type:'select',required:true,value:s.role,options:roleOptions()}
-    ]}).then(function(v){ if(!v||v.role===s.role) return; return request('/staff/'+s.id,{method:'PATCH',body:{role:v.role}}).then(function(){ C().toast('Changed'); return load(); }); }).catch(fail);
+      {key:'role',label:'What they may see',type:'select',required:true,value:s.role,options:roleOptions()},
+      {key:'approveLimitRands',label:'May approve money actions up to (R)',inputmode:'decimal',value:((s.approveLimitCents||0)/100).toFixed(2).replace('.',','),help:'0 = none. Within this, they may mark an invoice paid, write one off, or pay a rep’s commission month, each one on your Today.'}
+    ]}).then(function(v){ if(!v) return; return request('/staff/'+s.id,{method:'PATCH',body:{role:v.role,approveLimitRands:v.approveLimitRands}}).then(function(){ C().toast('Changed'); return load(); }); }).catch(fail);
   }
   function toggle(s){
     var off=s.active;

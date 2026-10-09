@@ -21,6 +21,7 @@ import aiRoutes from "./routes.ai.js";
 import { runNotificationJobs, runNotificationOutboxJobs } from "./notification-jobs.js";
 import { runChurchGrowthJobs } from "./church-growth-jobs.js";
 import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
+import { runPaystackFeeCheck } from "./paystack-fee-check.js";
 import { runGrowthSubscriptionRetryJobs } from "./growth-subscription-retry-jobs.js";
 import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
 import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
@@ -1786,6 +1787,16 @@ function startPayoutReconciliationLoop() {
   scheduleDailySast(run, 2, 0);
 }
 
+// Paystack's record of each gift against ours, nightly at 03:30 (batch 3, 2026-10-09)
+function startPaystackFeeCheckLoop() {
+  if (!parseBool(process.env.PAYSTACK_FEE_CHECK_ENABLED, true)) return;
+  const run = async () => {
+    try { console.log("[jobs] paystack fee check ran", await runPaystackFeeCheck({ days: 3 })); }
+    catch (err) { console.error("[jobs] paystack fee check failed", err?.message || err); }
+  };
+  scheduleDailySast(run, 3, 30);
+}
+
 function startSuperPayoutDigestLoop() {
   const enabled = parseBool(process.env.PAYOUT_SUPER_DIGEST_ENABLED, true);
   if (!enabled) return;
@@ -1960,6 +1971,7 @@ async function boot() {
     startPayoutPollerLoop();
     startPayoutReconciliationLoop();
     startSuperPayoutDigestLoop();
+    startPaystackFeeCheckLoop();
     startSalesDigestLoop();
     startOpsReportsLoop();
     // once per start: households saved before 2026-09-27 without an address take their head's (idempotent)

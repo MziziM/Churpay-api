@@ -36,16 +36,17 @@ test("each staff role is named only on its own routes", async () => {
   const read = (f) => readFile(new URL(`../src/${f}`, import.meta.url), "utf8");
   const [superJs, finance, hr, today, staff, sales] = await Promise.all(["routes.super.js", "routes.super-finance.js", "routes.super-hr.js", "routes.super-today.js", "routes.super-staff.js", "routes.super-sales.js"].map(read));
   const naming = (src, role) => src.split("\n").filter((l) => new RegExp(`requireSuperRole\\([^)]*"${role}"`).test(l));
-  assert.equal(naming(superJs, "ACCOUNTANT").length, 1, "routes.super.js: /me only");
-  assert.equal(naming(superJs, "HR").length, 1, "routes.super.js: /me only");
-  assert.equal(naming(superJs, "STANDBY").length, 2, "routes.super.js: /me and the alerts list");
+  assert.equal(naming(superJs, "ACCOUNTANT").length, 2, "routes.super.js: /me and the money approver guard");
+  assert.equal(naming(superJs, "HR").length, 2, "routes.super.js: /me and the money approver guard");
+  assert.equal(naming(superJs, "STANDBY").length, 3, "routes.super.js: /me, the alerts list and the money approver guard");
   assert.ok(naming(superJs, "STANDBY").some((l) => /router\.get\("\/app-errors"/.test(l)));
   assert.equal(naming(finance, "ACCOUNTANT").length, 1);
   assert.equal(naming(finance, "HR").length + naming(finance, "STANDBY").length, 0);
   assert.equal(naming(hr, "HR").length, 1);
   assert.equal(naming(today, "STANDBY").length, 1);
   assert.match(staff, /const requireOwner = requireSuperRole\("OWNER"\);/);
-  assert.doesNotMatch(staff, /requireSuperRole\("(?!OWNER"\))/, "Staff access is the owner's alone");
+  assert.equal(naming(staff, "STANDBY").length, 1, "the staff router opens only /approvals to staff");
+  assert.match(staff, /router\.get\("\/approvals", requireSuperRole\("OWNER", "STANDBY", "ACCOUNTANT", "HR"\)/);
   // approving and paying a pay run stay the owner's
   const guards = new Map([...sales.matchAll(/router\.(\w+)\(\s*"(\/sales\/team-pay[^"]*)",\s*(\w+)/g)].map(([, v, p, g]) => [`${v} ${p}`, g]));
   for (const key of ["post /sales/team-pay/runs/:id/approve", "post /sales/team-pay/runs/:id/reopen", "post /sales/team-pay/runs/:id/paid", "patch /sales/team-pay/settings", "delete /sales/team-pay/runs/:id"]) {

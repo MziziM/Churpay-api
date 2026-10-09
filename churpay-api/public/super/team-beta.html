@@ -82,6 +82,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button data-tab="alerts" data-role="STANDBY" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i> Alerts</button>
       <button data-tab="finance" data-role="ACCOUNTANT" hidden><i class="ti ti-report-money" aria-hidden="true"></i> Finance</button>
       <button data-tab="hr" data-role="HR" hidden><i class="ti ti-users" aria-hidden="true"></i> HR</button>
+      <button data-tab="approvals" data-role="STAFF" hidden><i class="ti ti-checkbox" aria-hidden="true"></i> Approvals</button>
       <button data-tab="account"><i class="ti ti-user-circle" aria-hidden="true"></i> Account</button>
     </nav>
     <div class="me-menu">
@@ -103,6 +104,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   <section class="panel" data-panel="alerts">
     <div class="page-head" data-sunset-head="1"><div><h3>Alerts</h3><p>Errors the platform noticed in the last days.</p></div></div>
     <section class="card sunset sales-crm-records" data-sunset-record="1"><h3>Open errors</h3><div class="sub">Most clear by themselves. If churches phone about the same thing, call the owner.</div><div id="tmAlerts"><p class="sub">Loading…</p></div></section>
+  </section>
+
+  <!-- APPROVALS (any staff, within the limit the owner set; batch 3 2026-10-09): late invoices to mark paid or write off,
+       rep commission months to pay. Over the limit, the button says "Ask the owner". -->
+  <section class="panel" data-panel="approvals">
+    <div class="page-head" data-sunset-head="1"><div><h3>Approvals</h3><p>Money actions waiting. You may approve each one up to your limit; the owner sees every approval on Today.</p></div></div>
+    <div id="tmApprovals" class="sales-crm finance"><p class="sub">Loading…</p></div>
   </section>
 
   <!-- FINANCE (accountant): the owner's Finance tab, read-only -->
@@ -195,6 +203,7 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
     window.scrollTo(0,0);
     if(tab==='today'&&window.ChurpayToday){ if(!mounted.today){ mounted.today=1; ChurpayToday.mount($('tmToday')); } else ChurpayToday.reload(); }
     if(tab==='alerts') loadAlerts();
+    if(tab==='approvals') loadApprovals();
     if(tab==='finance'&&window.ChurpayFinance) ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack')});
     if(tab==='hr'&&!mounted.hr){ mounted.hr=1; if(window.TeamPay) TeamPay.mount({team:$('suHrTeam'),pay:$('suHrPay')}); if(window.ChurpayHr) ChurpayHr.mount({claims:$('suHrClaims'),leave:$('suHrLeave'),equipment:$('suHrEquipment'),offices:$('suHrOffices'),deadlines:$('suHrDeadlines')}); }
   }
@@ -217,6 +226,42 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
     }).catch(function(err){ host.textContent=err.message||'Could not load the alerts'; });
   }
 
+  // approvals within the limit (batch 3): the same routes the owner uses; the server checks the limit
+  function post(path, body){ return fetch('/api/super'+path,{method:'POST',headers:{Authorization:'Bearer '+token(),'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body||{})}).then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d&&d.error||'Could not save'); return d; }); }); }
+  function rands(c){ return 'R '+(Math.round(Number(c||0))/100).toLocaleString('en-ZA',{minimumFractionDigits:2}); }
+  function loadApprovals(){
+    var host=$('tmApprovals');
+    api('/approvals').then(function(d){
+      while(host.firstChild) host.removeChild(host.firstChild);
+      var limit=d.limitCents; var can=function(c){ return limit==null||(Number(limit)>0&&Number(c)<=Number(limit)); };
+      var top=document.createElement('p'); top.className='sub'; top.textContent=limit==null?'You may approve anything.':(Number(limit)>0?'Your limit is '+rands(limit)+' per action.':'The owner has not given you an approval limit yet. You can see what is waiting, and ask.'); host.appendChild(top);
+      function card(title,sub){ var c=document.createElement('section'); c.className='card sunset sales-crm-records'; c.setAttribute('data-sunset-record','1'); var h=document.createElement('h3'); h.textContent=title; c.appendChild(h); var p=document.createElement('div'); p.className='sub'; p.textContent=sub; c.appendChild(p); return c; }
+      function btn(label,primary){ var b=document.createElement('button'); b.type='button'; b.className='btn '+(primary?'primary':'ghost'); b.textContent=label; return b; }
+      var ic=card('Late invoices',(d.invoices.length||'No')+' invoice'+(d.invoices.length===1?'':'s')+' past due');
+      var it=document.createElement('div'); it.className='beta-table-host'; ic.appendChild(it); host.appendChild(ic);
+      BetaTables.renderInto(it,[
+        {label:'Church',render:function(i){ var w=document.createElement('div'); var b=document.createElement('strong'); b.textContent=i.churchName; w.appendChild(b); var s=document.createElement('small'); s.className='muted'; s.textContent=' '+i.invoiceNumber+' · '+i.daysLate+' days late'; w.appendChild(s); return w; }},
+        {label:'Amount',align:'right',render:function(i){ return rands(i.amountCents); }},
+        {label:'Actions',render:function(i){ var w=document.createElement('div'); w.className='sales-crm-row-btns'; if(!can(i.amountCents)){ var a=btn('Ask the owner'); a.disabled=true; w.appendChild(a); return w; }
+          var mp=btn('Mark paid',true); mp.addEventListener('click',function(){ SalesCrm.formPanel({title:'Mark '+i.invoiceNumber+' paid',detail:i.churchName+' · '+rands(i.amountCents),mode:'Approvals',submitText:'Mark paid',fields:[
+            {key:'reference',label:'Reference on the bank statement',required:true,wide:true},{key:'paidAt',label:'Date received',type:'date'},{key:'method',label:'How it arrived',type:'select',value:'EFT',options:[{value:'EFT',label:'EFT'},{value:'CASH_DEPOSIT',label:'Cash deposit'},{value:'OTHER',label:'Other'}]}
+          ]}).then(function(v){ if(!v) return; return post('/subscription-invoices/'+i.id+'/mark-paid',{reference:v.reference,paidAt:v.paidAt||null,method:v.method}).then(function(){ SalesCrm.toast('Marked paid; the owner has been told'); loadApprovals(); }); }).catch(function(e){ SalesCrm.toast(e.message); }); }); w.appendChild(mp);
+          var wo=btn('Write off'); wo.addEventListener('click',function(){ SalesCrm.formPanel({title:'Write off '+i.invoiceNumber+'?',detail:'The church will not be asked for this money again.',mode:'Approvals',submitText:'Write off',danger:true,fields:[{key:'reason',label:'Why',required:true,wide:true}]})
+            .then(function(v){ if(!v) return; return post('/subscription-invoices/'+i.id+'/void',{reason:v.reason}).then(function(){ SalesCrm.toast('Written off; the owner has been told'); loadApprovals(); }); }).catch(function(e){ SalesCrm.toast(e.message); }); }); w.appendChild(wo);
+          return w; }}
+      ], d.invoices, 'No late invoices.', {ariaLabel:'Late invoices', noPaging:true});
+      var cc=card('Commission months to pay',(d.commission.length||'No')+' month'+(d.commission.length===1?'':'s')+' earned and not yet paid');
+      var ct=document.createElement('div'); ct.className='beta-table-host'; cc.appendChild(ct); host.appendChild(cc);
+      BetaTables.renderInto(ct,[
+        {label:'Rep',render:function(c){ return c.fullName; }},{label:'Month',render:function(c){ return c.month; }},{label:'Churches',align:'right',render:function(c){ return String(c.churches); }},
+        {label:'About',align:'right',render:function(c){ return rands(c.amountCents); }},
+        {label:'Actions',render:function(c){ var w=document.createElement('div'); w.className='sales-crm-row-btns'; if(!can(c.amountCents)){ var a=btn('Ask the owner'); a.disabled=true; w.appendChild(a); return w; }
+          var pb=btn('Mark paid',true); pb.addEventListener('click',function(){ SalesCrm.formPanel({title:'Pay '+c.fullName+' for '+c.month+'?',detail:'Mark the month paid once the money has left the bank. The exact total (bonus and kit included) is checked on the server.',mode:'Approvals',submitText:'Mark paid',fields:[]})
+            .then(function(v){ if(!v) return; return post('/sales/commission/pay',{repEmail:c.repEmail,month:c.month}).then(function(){ SalesCrm.toast('Month marked paid; the owner has been told'); loadApprovals(); }); }).catch(function(e){ SalesCrm.toast(e.message); }); }); w.appendChild(pb); return w; }}
+      ], d.commission, 'Nothing to pay.', {ariaLabel:'Commission to pay', noPaging:true});
+      if((d.recent||[]).length){ var rc=card('Approved by staff · last 30 days',''); (d.recent||[]).forEach(function(r){ var p=document.createElement('p'); p.className='sub'; p.textContent=new Date(r.at).toLocaleDateString('en-ZA',{day:'numeric',month:'short'})+' · '+r.by+' · '+r.what+' · '+rands(r.amountCents); rc.appendChild(p); }); host.appendChild(rc); }
+    }).catch(function(err){ host.textContent=err.message||'Could not load'; });
+  }
   api('/me').then(function(me){
     var p=(me&&me.profile)||me||{}; var role=String(p.superRole||'').toUpperCase();
     if(!ROLE_NAMES[role]){ window.location.replace(role==='SALES'?'/super/sales-beta.html':'/super/beta.html'); return; }
@@ -224,7 +269,7 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
     setText('betaUserName',name); setText('betaAvatar',initials(name)); setText('betaWho',name);
     setText('tmName',name); setText('tmEmail',p.email); setText('tmRole',ROLE_NAMES[role]);
     var first=null;
-    nav.querySelectorAll('button[data-role]').forEach(function(b){ var mine=b.getAttribute('data-role')===role; b.hidden=!mine; if(mine&&!first) first=b.getAttribute('data-tab'); });
+    nav.querySelectorAll('button[data-role]').forEach(function(b){ var want=b.getAttribute('data-role'); var mine=want===role||want==='STAFF'; b.hidden=!mine; if(mine&&want!=='STAFF'&&!first) first=b.getAttribute('data-tab'); });
     open(first||'account');
   }).catch(function(){});
 

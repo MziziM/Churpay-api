@@ -62,6 +62,7 @@ test("SALES is named only where a rep is meant to reach", async () => {
   for (const [, , path, guard] of guards) {
     // The calendar feed is read by a phone's calendar app, which cannot sign in: its long private token is the key.
     if (path.startsWith("/sales/calendar/")) { assert.equal(guard, "requireCalendarToken", `${path} answers to its token only`); continue; }
+    if (guard === "requireApprover") { assert.equal(path, "/sales/commission/pay", `${path}: only paying a commission month is open to approvers`); continue; }
     if (guard === "requireOwnPassword") { assert.equal(path, "/sales/me/password", `${path}: staff only change their own password`); continue; }
     if (guard === "requireHr") { assert.match(path, /^\/sales\/team-pay/, `${path}: only Team pay is open to the HR person`); continue; }
     assert.match(guard, /^(requireSales|requireOwner|requireSuperRole\("SALES"\))$/, `${path} must be guarded`);
@@ -73,7 +74,7 @@ test("SALES is named only where a rep is meant to reach", async () => {
   assert.match(salesRoutes, /current\.shared \? isRep\(req\) : current\.ownerEmail !== actor\(req\)/);
   // Paying commission and handing leads around are the owner's alone; a rep can only read their own statement.
   const guardOf = (verb, path) => (guards.find(([, v, p]) => v === verb && p === path) || [])[3];
-  assert.equal(guardOf("post", "/sales/commission/pay"), "requireOwner");
+  assert.equal(guardOf("post", "/sales/commission/pay"), "requireApprover"); // the owner, or staff within their limit (batch 3)
   assert.equal(guardOf("post", "/sales/leads/assign"), "requireOwner");
   assert.equal(guardOf("get", "/sales/commission"), "requireSales");
   assert.match(salesRoutes, /const repEmail = isRep\(req\) \? me\.email :/, "a rep's statement is always their own");

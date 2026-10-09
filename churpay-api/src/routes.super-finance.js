@@ -5,6 +5,7 @@
 // investor deck (src/data/finance-plan.json, from brand/documents/funding/model.py). Owner only.
 import express from "express";
 import { readFileSync } from "node:fs";
+import { paystackCheckSummary } from "./paystack-fee-check.js";
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
@@ -308,6 +309,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
         [`${months[0]}-01`, JSON.stringify(LIST)]).catch(() => ({ n: 0, perMonthCents: 0 }));
       res.json({
         givenAway, givenAwayPerMonthCents: givenAway.reduce((t, g) => t + g.perMonthCents, 0), lost,
+        paystackCheck: await paystackCheckSummary(db),
         settings: s, months: rows, entries, cash, balances, checks, debtors: owed, measures: await measures(rows),
         owedCents: owed.reduce((a, d) => a + Number(d.amountCents || 0), 0),
         runway: cash == null ? null : runwayMonths(cash, rows.map((r) => r.profit)),

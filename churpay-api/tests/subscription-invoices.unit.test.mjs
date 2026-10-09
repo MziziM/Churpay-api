@@ -61,7 +61,7 @@ test("the PDF is produced with the bank details and reference", async () => {
 test("routes exist for the church, the owner and the emailed link; trial notices moved to the staged job", async () => {
   const [payments, superRoutes, publicRoutes, subs, jobs] = await Promise.all(["routes.payments.js", "routes.super.js", "routes.public.js", "church-subscriptions.js", "subscription-jobs.js"].map((f) => readFile(new URL(`../src/${f}`, import.meta.url), "utf8")));
   assert.match(payments, /router\.post\("\/admin\/church-operations\/subscription\/invoices", requireAdmin/);
-  assert.match(superRoutes, /router\.post\("\/subscription-invoices\/:invoiceId\/mark-paid", requireSuperOwner/);
+  assert.match(superRoutes, /router\.post\("\/subscription-invoices\/:invoiceId\/mark-paid", requireMoneyApprover/);
   assert.match(superRoutes, /router\.put\("\/billing-settings", requireSuperOwner/);
   assert.match(publicRoutes, /verifySubscriptionInvoiceToken\(req\.query\.token, invoiceId\)/);
   assert.match(subs, /and false -- trial notices moved to subscription-notice-jobs\.js/);

@@ -9,6 +9,7 @@ import { createDriftRouter } from "./routes.super-drift.js";
 import { createBroadcastRouter } from "./routes.super-broadcasts.js";
 import { createCompanyRouter } from "./routes.super-company.js";
 import { createStreamRouter } from "./routes.super-stream.js";
+import { delegatedApproval } from "./approvals.js";
 import { churAiHandler, superSafetyIdentifier, churAiAllowanceFor } from "./routes.ai.js";
 import express from "express";
 import crypto from "node:crypto";
@@ -282,6 +283,8 @@ const superRecoveryRateLimiter = createRouteRateLimiter({
   keyPrefix: "super-recovery",
 });
 const requireSuperOwner = requireSuperRole("OWNER");
+// money actions a staff member may take within the limit the owner set (src/approvals.js, batch 3 2026-10-09)
+const requireMoneyApprover = requireSuperRole("OWNER", "STANDBY", "ACCOUNTANT", "HR");
 
 function applyPlatformTierPortalRules(settings, platformFeeTier) {
   const nextSettings = settings && typeof settings === "object" && !Array.isArray(settings) ? { ...settings } : {};
@@ -7639,11 +7642,15 @@ router.get("/subscription-invoices/:invoiceId/pdf", requireSuperAdmin, async (re
 });
 
 // The money is in Churpay's account: close the invoice and extend the church's plan.
-router.post("/subscription-invoices/:invoiceId/mark-paid", requireSuperOwner, async (req, res) => {
+router.post("/subscription-invoices/:invoiceId/mark-paid", requireMoneyApprover, async (req, res) => {
   try {
     const invoiceId = normalize(req.params.invoiceId);
     if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
     const amountRand = req.body?.amountRand;
+    const inv = await db.oneOrNone(`select amount_cents as "amountCents", invoice_number as "invoiceNumber", church_id as "churchId" from church_subscription_invoices where id = $1`, [invoiceId]);
+    if (!inv) return res.status(404).json({ error: "Invoice not found" });
+    const gate = await delegatedApproval(db, req, { amountCents: inv.amountCents, what: `Invoice ${inv.invoiceNumber} marked paid`, targetType: "church_subscription_invoice", targetId: invoiceId, detail: `Reference: ${normalize(req.body?.reference) || "none"}.` });
+    if (!gate.ok) return res.status(gate.status).json({ error: gate.error });
     const result = await markSubscriptionInvoicePaid({
       id: invoiceId,
       amountCents: amountRand === undefined || amountRand === null || amountRand === "" ? null : Math.round(Number(amountRand) * 100),
@@ -7673,10 +7680,14 @@ router.post("/subscription-invoices/:invoiceId/send", requireSuperOwner, async (
   }
 });
 
-router.post("/subscription-invoices/:invoiceId/void", requireSuperOwner, async (req, res) => {
+router.post("/subscription-invoices/:invoiceId/void", requireMoneyApprover, async (req, res) => {
   try {
     const invoiceId = normalize(req.params.invoiceId);
     if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
+    const inv = await db.oneOrNone(`select amount_cents as "amountCents", invoice_number as "invoiceNumber" from church_subscription_invoices where id = $1`, [invoiceId]);
+    if (!inv) return res.status(404).json({ error: "Invoice not found" });
+    const gate = await delegatedApproval(db, req, { amountCents: inv.amountCents, what: `Invoice ${inv.invoiceNumber} written off`, targetType: "church_subscription_invoice", targetId: invoiceId, detail: `Reason: ${normalize(req.body?.reason) || "none"}.` });
+    if (!gate.ok) return res.status(gate.status).json({ error: gate.error });
     const invoice = await voidSubscriptionInvoice({ id: invoiceId, reason: normalize(req.body?.reason), actor: superAdminEmail(req) });
     await recordSuperAudit(req, { action: "subscription_invoice.void", targetType: "church_subscription_invoice", targetId: invoiceId, churchId: invoice.churchId, metadata: { invoiceNumber: invoice.invoiceNumber } });
     return res.json({ ok: true, invoice });

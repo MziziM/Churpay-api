@@ -228,7 +228,7 @@ export async function getPrimaryChurchPaystackBankAccount(churchId) {
   );
 }
 
-async function paystackRequest(path, { method = "GET", body } = {}) {
+export async function paystackRequest(path, { method = "GET", body } = {}) {
   const secretKey = paystackSecretKey();
   if (!secretKey) {
     const err = new Error("PAYSTACK_SECRET_KEY is not configured");

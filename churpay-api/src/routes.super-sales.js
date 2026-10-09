@@ -4,6 +4,7 @@
 // only the leads they own, and can reach nothing else under /api/super (see requireSuperAdmin in auth.js).
 import { loadTeamActivity, todayInJohannesburg } from "./sales-team-activity.js";
 import express from "express";
+import { delegatedApproval } from "./approvals.js";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
@@ -322,6 +323,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // Team pay: the HR person keeps the team list and prepares the pay runs; approving and paying stay the owner's
   const requireOwnPassword = requireSuperRole("SALES", "ACCOUNTANT", "HR", "STANDBY"); // staff are handed a temporary password too
   const requireHr = requireSuperRole("OWNER", "HR");
+  const requireApprover = requireSuperRole("OWNER", "STANDBY", "ACCOUNTANT", "HR"); // staff within their approval limit (batch 3)
 
   const actor = (req) => email(req.superAdmin?.email);
   const isRep = (req) => String(req.superAdmin?.superRole || "").toUpperCase() === "SALES";
@@ -2706,7 +2708,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // Paying a month freezes it: the rows are marked paid and the totals are kept as they were paid, bonus included.
   router.post(
     "/sales/commission/pay",
-    requireOwner,
+    requireApprover,
     wrap(async (req, res) => {
       await loadActor(req);
       const repEmail = email(req.body?.repEmail);
@@ -2716,6 +2718,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const statement = await commissionStatement(repEmail, month);
       if (statement.paid) throw failure(409, "That month is already marked paid.");
       if (!statement.rows.length && !statement.hardware.length) throw failure(400, "Nothing was earned in that month.");
+      const gate = await delegatedApproval(db, req, { amountCents: statement.totalCents, what: `Commission ${month} paid to ${repEmail}`, targetType: "sales_commission_statement", targetId: `${repEmail}:${month}` });
+      if (!gate.ok) throw failure(gate.status, gate.error);
       await db.tx(async (t) => {
         await t.none(
           `insert into sales_commission_statements (rep_email, month, churches, commission_cents, bonus_cents, hardware_cents, note, paid_by)
