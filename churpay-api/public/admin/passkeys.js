@@ -53,7 +53,10 @@
     var challengeId;
     return request('/login/options',{method:'POST',body:{portal:portal==='super'?'super':'admin'}}).then(function(d){
       challengeId=d.challengeId;
-      return navigator.credentials.get({publicKey:requestOptions(d.options)}).catch(function(e){ throw friendly(e); });
+      return navigator.credentials.get({publicKey:requestOptions(d.options)}).catch(function(e){
+        // the usual reason on a first try: this device has no passkey for Churpay yet (founder 2026-10-09)
+        if(String(e&&e.name)==='NotAllowedError') throw new Error('No passkey on this device yet, or the prompt was closed. Sign in with your password once, then add this device under '+(portal==='super'?'Account (owner: Admin › Staff access)':'Admin › Access')+' › Passkeys.');
+        throw friendly(e); });
     }).then(function(cred){
       if(!cred) throw new Error('No passkey was chosen.');
       return request('/login/verify',{method:'POST',body:{challengeId:challengeId,response:credentialJson(cred)}});
