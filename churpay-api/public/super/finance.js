@@ -158,6 +158,20 @@
       {label:'Churches giving online',align:'right',render:function(m){ return String(m.liveChurches); }}
     ]), ms, '', 'Income by month');
     host.appendChild(c);
+    // what is given away and what was lost (founder 2026-10-09: "not to lose money")
+    var ga=data.givenAway||[]; var g=card('Given away',ga.length?rands(data.givenAwayPerMonthCents)+' a month in free months and cut prices, on '+ga.length+' church'+(ga.length===1?'':'es'):'No free months or cut prices running');
+    if(ga.length) tableInto(g,[
+      {label:'Church',render:function(x){ return make('strong','',x.churchName); }},
+      {label:'Plan',render:function(x){ return String(x.planCode||'').replace(/_/g,' ').toLowerCase(); }},
+      {label:'What',render:function(x){ return x.why; }},
+      {label:'Given by',render:function(x){ return x.repEmail||'You'; }},
+      {label:'Until',render:function(x){ return x.until?new Date(x.until).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}):'No end set'; }},
+      {label:'A month',align:'right',render:function(x){ return make('strong','num',rands(x.perMonthCents)); }}
+    ], ga, '', 'Given away');
+    host.appendChild(g);
+    var lo=data.lost||{n:0,perMonthCents:0}; var l=card('Lost',lo.n?lo.n+' paying church'+(lo.n===1?'':'es')+' stopped in the last 12 months · '+rands(lo.perMonthCents)+' a month gone':'No paying church stopped in the last 12 months');
+    l.appendChild(make('p','sub','A church that stops paying gets a win-back call from its rep on day 1 and day 30; after 90 days unpaid the plan is cancelled by itself.'));
+    host.appendChild(l);
   }
 
   /* ---- Costs ---- */

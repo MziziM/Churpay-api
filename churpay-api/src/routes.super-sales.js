@@ -757,6 +757,22 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     for (const row of reversed) {
       await logActivity(db, row.leadId, { kind: "STAGE", note: `The church's plan payment was refunded · commission R${(Number(row.amountCents) / 100).toFixed(0)} taken back`, actorEmail: "system" });
     }
+    // Clawback (founder 2026-10-09, the money batch): a church that stops paying within the rep's clawback period
+    // (sales_reps.commission_clawback_days, default 90; 0 = never) gives the commission back the same way.
+    const clawed = await db.any(
+      `update sales_commissions c
+          set status = case when c.status = 'EARNED' then 'REVERSED' else c.status end,
+              reversed_at = now(), note = 'The church stopped paying within ' || r.commission_clawback_days || ' days'
+        from sales_reps r, church_subscriptions s
+        where lower(r.email) = lower(c.rep_email) and s.church_id = c.church_id
+          and c.status in ('EARNED', 'PAID') and c.reversed_at is null and r.commission_clawback_days > 0
+          and upper(s.status) in ('SUSPENDED', 'CANCELED')
+          and coalesce(s.canceled_at, s.suspended_at, s.past_due_at) < c.earned_at + (r.commission_clawback_days * interval '1 day')
+        returning c.lead_id as "leadId", c.amount_cents as "amountCents", r.commission_clawback_days as days`
+    );
+    for (const row of clawed) {
+      if (row.leadId) await logActivity(db, row.leadId, { kind: "STAGE", note: `The church stopped paying within ${row.days} days · commission R${(Number(row.amountCents) / 100).toFixed(0)} taken back`, actorEmail: "system" });
+    }
   }
 
   function scope(req, params) {
@@ -2002,7 +2018,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     r.id, lower(r.email) as email, r.full_name as "fullName", r.phone, r.active,
     r.earns_commission as "earnsCommission", r.created_at as "createdAt", r.referral_code as "referralCode",
     r.commission_growth_cents as "commissionGrowthCents", r.commission_church_plus_cents as "commissionChurchPlusCents",
-    r.commission_annual_cents as "commissionAnnualCents", r.bonus_target as "bonusTarget", r.bonus_cents as "bonusCents",
+    r.commission_annual_cents as "commissionAnnualCents", r.bonus_target as "bonusTarget", r.bonus_cents as "bonusCents", r.commission_clawback_days as "clawbackDays",
     r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as "openLeads",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON' and l.won_at >= now() - interval '30 days') as "won30d",
@@ -2120,6 +2136,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const rands = Number(body[key]);
         if (!Number.isFinite(rands) || rands < 0 || rands > 100000) throw failure(400, "Commission amounts must be between R0 and R100,000.");
         await db.none(`update sales_reps set ${column} = $2, updated_at = now() where id = $1`, [rep.id, Math.round(rands * 100)]);
+      }
+      if (has("clawbackDays")) {
+        const days = Math.round(Number(body.clawbackDays));
+        if (!Number.isFinite(days) || days < 0 || days > 365) throw failure(400, "The clawback period is 0 to 365 days (0 = never taken back).");
+        await db.none(`update sales_reps set commission_clawback_days = $2, updated_at = now() where id = $1`, [rep.id, days]);
       }
       if (has("bonusTarget")) {
         const target = Math.round(Number(body.bonusTarget));

@@ -1,6 +1,7 @@
 import { reconcileSubscriptions, sendSubscriptionLifecycleReminderEmails, syncLapsedSubscriptionFeeTiers } from "./church-subscriptions.js";
 import { sendSubscriptionFailureEmails } from "./subscription-failure-jobs.js";
 import { sendOverdueInvoiceChasers, sendSubscriptionStageNotices } from "./subscription-notice-jobs.js";
+import { runWinBack } from "./subscription-winback.js";
 
 export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit = 250 } = {}) {
   const reconcile = await reconcileSubscriptions({ limit });
@@ -8,6 +9,7 @@ export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit
   const failureEmails = await sendSubscriptionFailureEmails({ limit: reminderLimit });
   const stageNotices = await sendSubscriptionStageNotices({ limit: reminderLimit }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
   const overdueChasers = await sendOverdueInvoiceChasers({ limit: reminderLimit }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
+  const winBack = await runWinBack({ limit: reminderLimit }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
   // a plan that lapsed with time alone (grace or trial over) moves to Starter pricing until paid
   const lapsedPricing = await syncLapsedSubscriptionFeeTiers().catch((err) => ({ ok: false, error: err?.message || String(err) }));
   return {
@@ -17,6 +19,7 @@ export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit
     failureEmails,
     stageNotices,
     overdueChasers,
+    winBack,
     reminderEmailsSent: Number(reminderEmails?.sent || 0),
     reminderEmailsFailed: Number(reminderEmails?.failed || 0),
   };

@@ -4,6 +4,7 @@
 import express from "express";
 import { loadDriftingChurches } from "./routes.super-drift.js";
 import { companyToday } from "./routes.super-company.js";
+import { cashAndRunway } from "./routes.super-finance.js";
 
 const TZ = "Africa/Johannesburg";
 const NOT_DEMO = (col) => `${col} not in (select id from churches where coalesce(is_demo, false) = true)`;
@@ -55,6 +56,7 @@ export function createTodayRouter({ db, requireSuperRole }) {
       const drifting = await safe(loadDriftingChurches(db), []);
       const incidents = await safe(db.one(`select count(*)::int as n from company_incidents where status = 'OPEN'`), { n: 0 });
       const company = await safe(companyToday(db), { recordTodo: 0, policyWaiting: 0, reviewsDue: 0, goalsBehind: [] });
+      const fin = await safe(cashAndRunway(db), { cash: null, runway: null, lastMonth: null });
       const kitWaiting = await safe(db.one(`select count(*)::int as n from sales_hardware_sales where status = 'PAID' and delivery_status = 'WAITING'`), { n: 0 });
       const [claims, leaveAsked, deadlines, docs] = await Promise.all([
         safe(db.one(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::bigint as cents from team_expense_claims where status = 'SUBMITTED'`), { n: 0 }),
@@ -91,6 +93,9 @@ export function createTodayRouter({ db, requireSuperRole }) {
         add(late ? "late" : "wait", "deadline", `${d.title}`, late ? `Was due ${d.dueOn}` : `Due ${d.dueOn}`, ["hr", "Deadlines"]);
       }
       if (incidents.n) add("late", "incidents", plural(incidents.n, "data incident is open", "data incidents are open"), "Tell the Information Regulator and the people affected, then close it", ["company", "Record"]);
+      // the runway (money batch): red under 6 months, and a month that cost more than it earned
+      if (fin.runway != null && fin.runway < 6) add("late", "runway", `Runway is ${plural(fin.runway, "month", "months")}`, `R ${(Number(fin.cash) / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 })} in the bank at the current loss: cut costs or bring money in`, ["finance", "Overview"]);
+      else if (fin.lastMonth && fin.lastMonth.profit < 0 && fin.lastMonth.income.total > 0 && -fin.lastMonth.profit > 0.2 * fin.lastMonth.income.total) add("wait", "loss", `${monthName(Number(fin.lastMonth.month.slice(0, 4)), Number(fin.lastMonth.month.slice(5, 7)))} cost R ${(-fin.lastMonth.profit / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 })} more than it earned`, "Look at Finance › Costs", ["finance", "Costs"]);
       if (company.goalsBehind.length) add("wait", "goals", company.goalsBehind.length === 1 ? `Behind on a goal: ${company.goalsBehind[0]}` : plural(company.goalsBehind.length, "goal is behind pace", "goals are behind pace"), "Under 80% of where an even pace would put it", ["company", "Goals"]);
       if (company.reviewsDue) add("wait", "reviews", plural(company.reviewsDue, "staff review is due", "staff reviews are due"), "A check-in: what went well, what to improve, goals until the next one", ["hr", "Team"]);
       if (company.policyWaiting) add("wait", "policies", plural(company.policyWaiting, "policy acceptance is waiting", "policy acceptances are waiting"), "Published over three days ago; press Remind", ["company", "Policies"]);

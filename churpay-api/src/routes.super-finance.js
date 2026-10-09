@@ -75,6 +75,21 @@ export function runwayMonths(cashCents, monthlyProfitCents) {
   return Math.max(0, Math.floor(cashCents / burn));
 }
 
+// Cash and runway, as the Finance Overview computes them (the latest month-end bank balance plus what happened
+// since), so Today can shout when the runway is short (founder 2026-10-09, the money batch)
+export async function cashAndRunway(db) {
+  const { money } = createMoney(db);
+  const s = await db.oneOrNone(`select card_fee_bp as "cardFeeBp", card_fee_fixed_cents as "cardFeeFixedCents", card_fee_vat as "cardFeeVat" from finance_settings where id = 1`).catch(() => null);
+  const fee = { bp: Number(s?.cardFeeBp ?? 290), fixedCents: Number(s?.cardFeeFixedCents ?? 100), vat: s?.cardFeeVat !== false };
+  const last = await db.oneOrNone(`select on_date as "onDate", balance_cents as "balanceCents" from finance_bank_balances order by on_date desc limit 1`).catch(() => null);
+  const rows = await money(monthList(6), fee);
+  if (!last) return { cash: null, runway: null, lastMonth: rows[rows.length - 2] || null };
+  const first = String(last.onDate).slice(0, 7);
+  const since = rows.filter((r) => r.month > first).reduce((t, r) => t + r.profit + r.funding, 0);
+  const cash = Number(last.balanceCents) + since;
+  return { cash, runway: runwayMonths(cash, rows.map((r) => r.profit)), lastMonth: rows[rows.length - 2] || null };
+}
+
 // income and costs by month, shared by Finance and HR (the VAT line); see createFinanceRouter for what counts
 export function createMoney(db) {
   const ENTRY_COLUMNS = `id, kind, category, description, supplier, amount_cents as "amountCents", to_char(spent_on, 'YYYY-MM-DD') as "spentOn", recurring, yearly,
@@ -267,7 +282,32 @@ export function createFinanceRouter({ db, requireSuperRole }) {
         cash = Number(last.balanceCents) + between(monthOfDate(last.onDate), "9999-12");
       }
       const plan = PLAN.plans[`${s?.planPath || "P"}${s?.planRate || "10"}`] || PLAN.plans.P10;
+      // what is given away (founder 2026-10-09): paying plans on a cut or zero price, or still in free months, with the
+      // rep who gave it; and what was lost: paying churches that stopped in the last 12 months
+      const LIST = { GROWTH_MONTHLY: 49900, GROWTH_ANNUAL: 499900, CHURCH_PLUS_MONTHLY: 149900, CHURCH_PLUS_ANNUAL: 1499900 };
+      const given = await db.any(
+        `select c.name as "churchName", s.plan_code as "planCode", s.price_cents as "priceCents", s.trial_ends_at as "freeUntil", s.price_override_ends_at as "priceUntil",
+                (select lower(l.owner_email) from sales_leads l where l.church_id = c.id and l.owner_email is not null order by (l.stage = 'WON') desc, l.updated_at desc limit 1) as "repEmail"
+         from church_subscriptions s join churches c on c.id = s.church_id
+         where coalesce(c.is_demo, false) = false and upper(s.status) in ('ACTIVE', 'TRIALING') and s.plan_code ~ '^(GROWTH|CHURCH_PLUS)'
+           and (coalesce(s.trial_ends_at, now() - interval '1 day') > now() or (s.price_cents is not null and s.price_cents < $1::jsonb->>s.plan_code))`, [JSON.stringify(LIST)]
+      ).catch(() => []);
+      const givenAway = given.map((g) => {
+        const list = LIST[g.planCode] || 0, annual = /ANNUAL/.test(g.planCode);
+        const free = g.freeUntil && new Date(g.freeUntil) > new Date();
+        const perMonth = Math.round((free ? list : Math.max(0, list - Number(g.priceCents || 0))) / (annual ? 12 : 1));
+        return { ...g, perMonthCents: perMonth, why: free ? "Free months" : "Cut price", until: free ? g.freeUntil : g.priceUntil };
+      });
+      const lost = await db.one(
+        `with latest as (select distinct on (church_id) * from church_subscriptions order by church_id, updated_at desc)
+         select count(*)::int as n, coalesce(sum(case when s.plan_code like '%ANNUAL' then coalesce(nullif(s.price_cents, 0), ($2::jsonb->>s.plan_code)::int) / 12
+                                                  else coalesce(nullif(s.price_cents, 0), ($2::jsonb->>s.plan_code)::int) end), 0)::bigint as "perMonthCents"
+         from latest s join churches c on c.id = s.church_id
+         where coalesce(c.is_demo, false) = false and upper(s.status) in ('CANCELED', 'CANCELLED', 'SUSPENDED') and coalesce(s.canceled_at, s.suspended_at) >= $1::date
+           and exists (select 1 from church_subscription_invoices i where i.church_id = s.church_id and i.status = 'PAID' and coalesce(i.kind, 'PLAN') = 'PLAN')`,
+        [`${months[0]}-01`, JSON.stringify(LIST)]).catch(() => ({ n: 0, perMonthCents: 0 }));
       res.json({
+        givenAway, givenAwayPerMonthCents: givenAway.reduce((t, g) => t + g.perMonthCents, 0), lost,
         settings: s, months: rows, entries, cash, balances, checks, debtors: owed, measures: await measures(rows),
         owedCents: owed.reduce((a, d) => a + Number(d.amountCents || 0), 0),
         runway: cash == null ? null : runwayMonths(cash, rows.map((r) => r.profit)),
