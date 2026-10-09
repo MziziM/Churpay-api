@@ -19,6 +19,14 @@ function serviceAccount() {
   try { return JSON.parse(raw); } catch { try { return JSON.parse(Buffer.from(raw, "base64").toString("utf8")); } catch { return null; } }
 }
 export function mailbox() { return String(process.env.GMAIL_CRM_MAILBOX || "").trim().toLowerCase(); }
+// the Workspace user whose mailbox holds the crm@ address (founder's choice 2026-10-09: an alias on his own mailbox,
+// no extra seat); only mail addressed to the alias is ever read or labelled
+export function mailboxUser() { return String(process.env.GMAIL_CRM_USER || mailbox()).trim().toLowerCase(); }
+export function addressedToAlias(addresses, box = mailbox()) {
+  const [user, domain] = String(box || "").split("@"); if (!user) return false;
+  const re = new RegExp(`(^|[<,\\s])${user.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\+[^@\\s>]*)?@${domain.replace(/\./g, "\\.")}`, "i");
+  return addresses.some((a) => re.test(String(a || "")));
+}
 export function replyAddressFor(leadId) {
   const box = mailbox(); if (!box || !leadId) return null;
   const [user, domain] = box.split("@"); return `${user}+${leadId}@${domain}`;
@@ -50,7 +58,7 @@ async function accessToken() {
   const sa = serviceAccount(); const box = mailbox();
   if (!sa || !box) throw new Error("GMAIL_CRM_SERVICE_ACCOUNT_BASE64 or GMAIL_CRM_MAILBOX is not set");
   const now = Math.floor(Date.now() / 1000);
-  const assertion = jwt.sign({ iss: sa.client_email, sub: box, scope: SCOPE, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }, sa.private_key, { algorithm: "RS256" });
+  const assertion = jwt.sign({ iss: sa.client_email, sub: mailboxUser(), scope: SCOPE, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }, sa.private_key, { algorithm: "RS256" });
   const res = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new Error(`Google refused the mailbox token: ${data.error_description || data.error || res.status}`);
@@ -76,14 +84,16 @@ export async function runCrmMailInbox({ limit = 25 } = {}) {
   if (!serviceAccount() || !mailbox()) return { ...result, skipped: true, reason: "not configured" };
   try {
     const labelId = await filedLabelId();
-    const list = await gmail(`messages?q=${encodeURIComponent(`-label:"${LABEL}" newer_than:7d -from:me`)}&maxResults=${limit}`);
+    const [aliasUser] = mailbox().split("@");
+    const list = await gmail(`messages?q=${encodeURIComponent(`-label:"${LABEL}" newer_than:7d -from:me to:${aliasUser}`)}&maxResults=${limit}`);
     for (const m of list.messages || []) {
       result.seen += 1;
       try {
         const msg = await gmail(`messages/${m.id}?format=full`);
         const h = Object.fromEntries((msg.payload?.headers || []).map((x) => [x.name.toLowerCase(), x.value]));
         const sender = fromEmail(h.from);
-        const addresses = [h.to, h.cc, h["delivered-to"], h["x-original-to"]];
+        const addresses = [h.to, h.cc, h["delivered-to"], h["x-original-to"], h["x-forwarded-to"]];
+        if (!addressedToAlias(addresses)) continue; // someone else's mail in a shared mailbox: never read further, never labelled
         let leadId = leadIdFromAddresses(addresses);
         if (leadId && !(await db.oneOrNone(`select 1 from sales_leads where id = $1`, [leadId]))) leadId = null;
         if (!leadId && sender) {
