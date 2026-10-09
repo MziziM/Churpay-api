@@ -1,9 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
-import Faq from '../components/Faq.astro';
 import Button from '../components/Button.astro';
-import Illo from '../components/Illo.astro';
+import faq from '../data/faq.json';
 const PORTAL = 'https://api.churpay.com/admin/';
 const groups = [
   ['start', 'Getting started', 'Signing up, documents, the first week, members joining.'],
@@ -19,23 +18,44 @@ const groups = [
       <Button href="/contact" kind="outl">Contact us</Button>
     </div>
   </PageHead>
-  <nav class="help-jump" aria-label="Help sections">{groups.map(([k, t, l]) => <a href={'#' + k}><b>{t}</b><span>{l}</span></a>)}</nav>
-  {groups.map(([k, t, l]) => <div id={k} class="help-group"><Faq set={'help_' + k} title={t + ' answers'} lead={l} /></div>)}
-  <section class="help-foot">
-    <Illo name="ob-cert" vb="0 0 64 60" class="help-art" />
-    <div><h2>Still stuck?</h2><p>Write to us in the portal under Admin › Support (you get a reply there and by email), or <a href="mailto:support@churpay.com">support@churpay.com</a>. Monday to Friday 08:00–17:00; on Sunday mornings we watch the platform live.</p></div>
+  <section class="help">
+    <nav class="help-nav" aria-label="Help sections">
+      {groups.map(([k, t, l]) => <a href={'#' + k}><b>{t}</b><span>{l}</span></a>)}
+      <p class="help-nav-foot">Still stuck? <a href="mailto:support@churpay.com">support@churpay.com</a><br />Mon–Fri 08:00–17:00 · Sunday mornings we watch the platform live.</p>
+    </nav>
+    <div class="help-body">
+      {groups.map(([k, t, l]) => (
+        <section id={k} class="help-group">
+          <h2>{t}</h2>
+          <p class="help-lead">{l}</p>
+          <div class="help-list">{(faq['help_' + k] || []).map((it) => <details><summary>{it.q}</summary><p>{it.a}</p></details>)}</div>
+        </section>
+      ))}
+    </div>
   </section>
 </Base>
 <style>
 .help-aside{display:grid;gap:10px}
-.help-jump{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0 0}
-.help-jump a{display:grid;gap:4px;padding:16px 18px;border-radius:18px;background:var(--page,#F7F8F8);text-decoration:none;color:inherit;border:1px solid transparent}
-.help-jump a:hover{border-color:var(--art-dark,#A84B34)}
-.help-jump b{font-weight:500;font-size:17px}.help-jump span{color:var(--muted,#6B7580);font-size:14px;line-height:1.4}
+.help{display:grid;grid-template-columns:300px minmax(0,1fr);gap:56px;padding:10px 0 80px;align-items:start}
+.help-nav{position:sticky;top:96px;display:grid;gap:8px}
+.help-nav a{display:grid;gap:3px;padding:14px 16px;border-radius:16px;background:var(--page,#F7F8F8);text-decoration:none;color:inherit;border:1px solid transparent}
+.help-nav a:hover{border-color:var(--art-dark,#A84B34)}
+.help-nav b{font-weight:500;font-size:16px}.help-nav span{color:var(--muted,#6B7580);font-size:13.5px;line-height:1.4}
+.help-nav-foot{margin:14px 4px 0;color:var(--muted,#6B7580);font-size:13.5px;line-height:1.5}
+.help-nav-foot a{color:inherit}
+.help-body{display:grid;gap:56px}
 .help-group{scroll-margin-top:96px}
-.help-foot{display:flex;gap:26px;align-items:center;padding:30px 0 70px}
-.help-foot h2{font-size:28px;font-weight:400;margin:0 0 6px}.help-foot p{margin:0;color:var(--muted,#6B7580);font-size:16px;max-width:60ch;line-height:1.55}
-.help-art{width:90px;height:auto;flex:none}
-@media (max-width:860px){.help-jump{grid-template-columns:1fr 1fr}.help-foot{flex-direction:column;align-items:flex-start}}
-@media (max-width:520px){.help-jump{grid-template-columns:1fr}}
+.help-group h2{font-size:clamp(28px,3vw,38px);font-weight:400;line-height:1.1;margin:0 0 6px}
+.help-lead{margin:0 0 18px;color:var(--muted,#6B7580);font-size:16px}
+.help-list{display:grid;gap:10px}
+.help-list details{background:var(--art-pale2,#FBF0E6);border-radius:22px;padding:0 22px}
+.help-list details:nth-child(3n+2){background:var(--art-sky,#CFE5F2)}
+.help-list details:nth-child(3n){background:var(--page,#F7F8F8)}
+.help-list summary{cursor:pointer;list-style:none;font-size:17px;font-weight:500;padding:18px 32px 18px 0;position:relative}
+.help-list summary::-webkit-details-marker{display:none}
+.help-list summary::after{content:"+";position:absolute;right:0;top:14px;font-size:24px;font-weight:300;color:var(--art-dark,#A84B34)}
+.help-list details[open] summary::after{content:"−"}
+.help-list p{margin:0;padding:0 0 20px;color:var(--muted,#6B7580);font-size:15.5px;line-height:1.55;max-width:62ch}
+@media (max-width:900px){.help{grid-template-columns:1fr;gap:28px}.help-nav{position:static;grid-template-columns:1fr 1fr}.help-nav-foot{grid-column:1/-1}}
+@media (max-width:520px){.help-nav{grid-template-columns:1fr}}
 </style>
