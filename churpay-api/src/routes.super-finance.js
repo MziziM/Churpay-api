@@ -291,7 +291,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
                 (select lower(l.owner_email) from sales_leads l where l.church_id = c.id and l.owner_email is not null order by (l.stage = 'WON') desc, l.updated_at desc limit 1) as "repEmail"
          from church_subscriptions s join churches c on c.id = s.church_id
          where coalesce(c.is_demo, false) = false and upper(s.status) in ('ACTIVE', 'TRIALING') and s.plan_code ~ '^(GROWTH|CHURCH_PLUS)'
-           and (coalesce(s.trial_ends_at, now() - interval '1 day') > now() or (s.price_cents is not null and s.price_cents < $1::jsonb->>s.plan_code))`, [JSON.stringify(LIST)]
+           and (coalesce(s.trial_ends_at, now() - interval '1 day') > now() or (s.price_cents is not null and s.price_cents < ($1::jsonb->>s.plan_code)::int))`, [JSON.stringify(LIST)]
       ).catch(() => []);
       const givenAway = given.map((g) => {
         const list = LIST[g.planCode] || 0, annual = /ANNUAL/.test(g.planCode);
