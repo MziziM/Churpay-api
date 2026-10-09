@@ -248,6 +248,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-users" aria-hidden="true"></i></span><span class="qa-label">Members</span></button>
       <button type="button"><span class="ci"><i class="ti ti-heart-broken" aria-hidden="true"></i></span><span class="qa-label">At risk</span></button>
       <button type="button"><span class="ci"><i class="ti ti-mail-forward" aria-hidden="true"></i></span><span class="qa-label">Message churches</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-sparkles" aria-hidden="true"></i></span><span class="qa-label">What’s new</span></button>
     </div>
     <div class="section-page active" data-page="directory">
       <div class="row c-1"><div class="card"><i class="ti ti-building-church exp" aria-hidden="true"></i><h3>Church directory <span id="suChurchCount" class="sub" style="float:right"></span></h3>
@@ -267,6 +268,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="atrisk"><div id="suAtRisk"></div></div>
     <!-- Message churches (2026-10-08): one email to every church admin (staff.js) -->
     <div class="section-page" data-page="messagechurches"><div id="suBroadcasts"></div></div>
+    <!-- What's new (2026-10-09): notes churches see on their Home (staff.js) -->
+    <div class="section-page" data-page="whatsnew"><div id="suWhatsNew"></div></div>
   </section>
 
   <!-- GROWTH (owner only) -->
@@ -3251,6 +3254,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="churches"] .section-tabs button'); if(!b||!window.ChurpayStaff) return;
       if((b.querySelector('.qa-label')||b).textContent.trim().indexOf('At risk')===0) window.setTimeout(function(){ ChurpayStaff.atRisk($('suAtRisk')); },60);
       if((b.querySelector('.qa-label')||b).textContent.trim()==='Message churches') window.setTimeout(function(){ ChurpayStaff.broadcasts($('suBroadcasts')); },60);
+      if((b.querySelector('.qa-label')||b).textContent.trim()==='What’s new') window.setTimeout(function(){ ChurpayStaff.whatsNew($('suWhatsNew')); },60);
     });
     // Company mounts the first time its tab is open
     document.addEventListener('click',function(){ window.setTimeout(function(){

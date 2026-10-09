@@ -126,6 +126,44 @@ export function createBroadcastRouter({ db, requireSuperRole }) {
     }
   });
 
+  // ---- "What's new" (batch 4b): short notes churches see on their portal's Home; drafts until published ----
+  const UPDATE_COLUMNS = `id, title, body, audience, link, published_at as "publishedAt", created_by as "createdBy", created_at as "createdAt", updated_at as "updatedAt"`;
+  function updateInput(b) {
+    const title = text(b?.title, 120); if (!title) throw Object.assign(new Error("Give the update a title."), { status: 400 });
+    const link = text(b?.link, 600);
+    if (link && !/^https:\/\//i.test(link)) throw Object.assign(new Error("A link starts with https://"), { status: 400 });
+    return [title, text(b?.body, 4000), ["ALL", "PAYING", "STARTER"].includes(b?.audience) ? b.audience : "ALL", link];
+  }
+  const updErr = (res, err) => { if (!err?.status) console.error("[super/updates]", err?.message || err); res.status(err?.status || 500).json({ error: err?.status ? err.message : "Internal server error" }); };
+  router.get("/updates", requireOwner, async (_req, res) => {
+    try { res.json({ updates: await db.any(`select ${UPDATE_COLUMNS} from owner_updates order by coalesce(published_at, created_at) desc limit 100`) }); }
+    catch (err) { if (err?.code === "42P01") return res.json({ updates: [] }); updErr(res, err); }
+  });
+  router.post("/updates", requireOwner, async (req, res) => {
+    try {
+      const v = updateInput(req.body || {});
+      const row = await db.one(`insert into owner_updates (title, body, audience, link, published_at, created_by) values ($1,$2,$3,nullif($4,''),case when $5 then now() end,$6) returning id`, [...v, req.body?.publish === true, String(req.superAdmin?.email || "").toLowerCase()]);
+      res.status(201).json({ id: row.id });
+    } catch (err) { updErr(res, err); }
+  });
+  router.patch("/updates/:id", requireOwner, async (req, res) => {
+    try {
+      if (!/^[0-9a-f-]{36}$/i.test(String(req.params.id))) return res.status(404).json({ error: "Not found." });
+      const v = updateInput(req.body || {});
+      const row = await db.oneOrNone(`update owner_updates set title = $2, body = $3, audience = $4, link = nullif($5,''),
+        published_at = case when $6 = 'publish' then coalesce(published_at, now()) when $6 = 'unpublish' then null else published_at end, updated_at = now() where id = $1 returning id`,
+        [req.params.id, ...v, req.body?.publish === true ? "publish" : req.body?.publish === false ? "unpublish" : "keep"]);
+      if (!row) return res.status(404).json({ error: "Not found." });
+      res.json({ ok: true });
+    } catch (err) { updErr(res, err); }
+  });
+  router.delete("/updates/:id", requireOwner, async (req, res) => {
+    if (!/^[0-9a-f-]{36}$/i.test(String(req.params.id))) return res.status(404).json({ error: "Not found." });
+    const row = await db.oneOrNone(`delete from owner_updates where id = $1 returning id`, [req.params.id]).catch(() => null);
+    if (!row) return res.status(404).json({ error: "Not found." });
+    res.json({ ok: true });
+  });
+
   router.get("/broadcasts/:id", requireOwner, async (req, res) => {
     try {
       if (!/^[0-9a-f-]{36}$/i.test(String(req.params.id))) return fail(res, 404, "Not found.");

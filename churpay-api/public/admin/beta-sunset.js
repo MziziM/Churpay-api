@@ -517,6 +517,7 @@
   function homeOverview() {
     // the messages bar reads the same feed as these cards, so it follows every Home render (the feed can land late)
     window.setTimeout(function () { try { syncMessageBar(); } catch (_e) {} }, 0);
+    loadNews();
     var l = live(); var close = closeProgress(); var awaiting = awaitingItems(); var recon = reconSummary(); var months = monthlySeries(); var rangeKey = homeLayout().range; var series = homeRangeSeries(rangeKey, months);
     var max = Math.max.apply(null, series.map(function (s) { return s.value; }).concat([1]));
     var recent = arr(l.recent).slice(0, 4); var kids = kidsSummary(); var care = careCounts(); var att = lastSunday();
@@ -543,6 +544,7 @@
       recent: card('', 'Recent giving', 'Last 24 hours · all rails', '<div class="rows">' + (recent.length ? recent.map(function (t) { var k = txKind(t); return row(fundIllo(t.fundName || t.fund), shortName(t.payerName || t.memberName || t.giverName || 'Anonymous') + ' · ' + (t.fundName || t.fund || 'Fund'), money2(t.amount) + ' · ' + methodName(t) + ' · ' + ago(t.createdAt || t.paidAt), k.kind, k.word); }).join('') : row('ob-gift', 'No gifts yet today', 'Gifts from every rail land here', 'off', 'Quiet')) + '</div>'),
       s18: card(s18count ? '' : 'empty', 'Section 18A', 'Tax certificates for givers · ' + taxYear(), s18count ? '<div class="close-num"><b class="num">' + s18count + '</b><span>certificates</span></div><div class="rows">' + row('ob-cert', givers + ' givers on track', 'Certificates go out in February', 'ok', 'Ready') + '</div>' : '<div class="empty-state sunset">' + svg('ob-cert', '0 0 64 60') + '<b>Nothing to issue yet</b><span>Certificates go out in February. ' + givers + ' giver' + (givers === 1 ? ' is' : 's are') + ' on track.</span><a class="btn block" data-go-panel="giving" data-go-section="18A">Preview a certificate</a></div>'),
       life: card('', 'Church Life this week', 'From the kiosk and the app', '<div class="kpis two"><div><span>Checked in</span><b class="num">' + checkedIn + '</b></div><div><span>Kids in rooms</span><b class="num">' + kids.present + '</b></div><div><span>Apologies</span><b class="num">' + care.apologies + '</b></div><div><span>New converts</span><b class="num">' + care.newConverts + '</b></div></div><div class="rows">' + lifeRows.join('') + '</div>'),
+      news: newsCard()
     };
     return homeAssemble(blocks);
   }
@@ -558,13 +560,31 @@
     { key: 'calendar', title: 'Calendar & tasks', meta: 'Today and this week' },
     { key: 'recent', title: 'Recent giving', meta: 'Last gifts on every rail' },
     { key: 's18', title: 'Section 18A', meta: 'Certificates this tax year' },
-    { key: 'life', title: 'Church Life this week', meta: 'Check-ins, kids, apologies' }
+    { key: 'life', title: 'Church Life this week', meta: 'Check-ins, kids, apologies' },
+    { key: 'news', title: 'What’s new from Churpay', meta: 'Notes from Churpay each time something ships' }
   ];
   var homeEditing = false, homeDraft = null;
   /* One Home for the pastor and the admin at the same time: Sunday, what needs a person, and the money side by
      side. The order puts "now" first (this Sunday, waiting items, month close), then people and giving, then the
      bookkeeping. Anyone can rearrange it in Customise Home. */
-  var HOME_DEFAULT = ['sunday', 'awaiting', 'close', 'care', 'performance', 'life', 'calendar', 'recent', 'recon', 'timeline', 's18'];
+  var HOME_DEFAULT = ['sunday', 'awaiting', 'close', 'care', 'performance', 'life', 'calendar', 'recent', 'recon', 'timeline', 's18', 'news'];
+  /* "What's new from Churpay" (2026-10-09): the owner's published notes, fetched once per visit; a note newer than the
+     last visit is marked New */
+  var NEWS = null, NEWS_LOADING = false;
+  function loadNews() {
+    if (!IS_ADMIN || NEWS || NEWS_LOADING) return; NEWS_LOADING = true;
+    api('/api/admin/whats-new').then(function (d) { NEWS = arr(d && d.updates); placeOverviews(); }).catch(function () { NEWS = []; });
+  }
+  function newsCard() {
+    var seen = ''; try { seen = localStorage.getItem('churpay.news.seen') || ''; } catch (e) {}
+    var items = arr(NEWS).slice(0, 4);
+    var rows = items.length ? items.map(function (u) {
+      var fresh = String(u.publishedAt || '') > seen; var body = String(u.body || '').replace(/\s+/g, ' ');
+      return row('ob-cert', u.title, (body.length > 140 ? body.slice(0, 140) + '…' : body) + (u.link ? ' · <a href="' + esc(u.link) + '" target="_blank" rel="noopener">Open</a>' : ''), fresh ? 'new' : 'ok', fresh ? 'New' : dayShort(u.publishedAt));
+    }).join('') : row('ob-cert', 'Nothing new yet', 'Churpay writes here each time something ships for your church', 'off', '');
+    if (items.length) { try { window.setTimeout(function () { localStorage.setItem('churpay.news.seen', String(items[0].publishedAt || '')); }, 8000); } catch (e) {} }
+    return card('', 'What’s new from Churpay', NEWS === null ? 'Loading…' : (items.length ? 'Latest ' + dayShort(items[0].publishedAt) : ''), '<div class="rows">' + rows + '</div>');
+  }
   /* The people half of the welcome line; the money half follows it. */
   function homeHeroLine() {
     var care = careCounts(); var att = lastSunday();

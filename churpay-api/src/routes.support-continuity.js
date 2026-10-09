@@ -70,7 +70,7 @@ export const activationItems = [
 ];
 export function createSupportContinuityRouter({ db, requireAdmin }) {
   const r = express.Router();
-  r.use(["/admin/support", "/admin/activation"], requireAdmin);
+  r.use(["/admin/support", "/admin/activation", "/admin/whats-new"], requireAdmin);
   const church = (req) => req.user.church_id;
   const audit = (t, req, action, id, details = {}) =>
     t.none(
@@ -92,6 +92,19 @@ export function createSupportContinuityRouter({ db, requireAdmin }) {
         [church(req), status]
       );
       res.json({ tickets: rows, meta: { offset, limit: 50, count: total.count } });
+    })
+  );
+  // "What's new" from Churpay (batch 4b): the latest published notes for this church's plan
+  r.get(
+    "/admin/whats-new",
+    wrap(async (req, res) => {
+      const plan = await db.oneOrNone(
+        `select case when upper(s.status) in ('ACTIVE','TRIALING') and s.plan_code ~ '^(GROWTH|CHURCH_PLUS)' then 'PAYING' else 'STARTER' end as tier
+         from church_subscriptions s where s.church_id = $1 order by s.updated_at desc limit 1`, [church(req)]).catch(() => null);
+      const tier = plan?.tier || "STARTER";
+      const updates = await db.manyOrNone(
+        `select id, title, body, link, published_at as "publishedAt" from owner_updates where published_at is not null and audience in ('ALL', $1) order by published_at desc limit 10`, [tier]).catch(() => []);
+      res.json({ updates });
     })
   );
   r.post(

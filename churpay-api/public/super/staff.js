@@ -143,5 +143,38 @@
     '.bc-form textarea{min-height:200px;line-height:1.5;resize:vertical}.bc-form .bc-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}'+
     '@media (max-width:640px){.bc-form .bc-two{grid-template-columns:1fr}}';
     document.head.appendChild(st); })();
-  window.ChurpayStaff={mount:mount,reload:load,atRisk:atRisk,broadcasts:broadcasts};
+  // Churches › What's new: short notes churches see on their portal's Home each time something ships
+  function whatsNew(el){
+    if(!el) return; el.classList.add('sales-crm','finance'); clear(el);
+    var c=card('What’s new for churches','A short note each time something ships. Published notes show on every church admin’s Home, newest first. Keep it to what it does for them, in plain words.');
+    var bar=make('div','fin-actions'); var add=btn('Write an update','plus','primary'); add.addEventListener('click',function(){ updateForm(null); }); bar.appendChild(add); c.appendChild(bar);
+    var t=make('div','beta-table-host'); c.appendChild(t); el.appendChild(c);
+    function AUD(a){ return {ALL:'Every church',PAYING:'Growth and Church+',STARTER:'Starter'}[a]||a; }
+    request('/updates').then(function(d){ clear(t);
+      var cols=[
+        {label:'Update',render:function(u){ var w=make('div'); w.style.display='grid'; w.style.gap='2px'; w.appendChild(make('strong','',u.title)); w.appendChild(make('small','',String(u.body||'').replace(/\s+/g,' ').slice(0,110)+(u.body&&u.body.length>110?'…':''))); return w; }},
+        {label:'Who sees it',render:function(u){ return make('span','',AUD(u.audience)); }},
+        {label:'Status',status:false,render:function(u){ return u.publishedAt?chip('ok','Published '+day(u.publishedAt)):chip('wait','Draft'); }},
+        {label:'Actions',render:function(u){ var w=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ updateForm(u); }); w.appendChild(ed);
+          var pb=btn(u.publishedAt?'Unpublish':'Publish',u.publishedAt?'eye-off':'send'); pb.addEventListener('click',function(){ request('/updates/'+u.id,{method:'PATCH',body:{title:u.title,body:u.body,audience:u.audience,link:u.link,publish:!u.publishedAt}}).then(function(){ C().toast(u.publishedAt?'Taken down':'Published: churches see it on Home'); whatsNew(el); }).catch(fail); }); w.appendChild(pb);
+          return w; }}
+      ];
+      if(window.BetaTables) BetaTables.renderInto(t, cols, d.updates||[], 'Nothing written yet. Start with the last three things that shipped.', {ariaLabel:'What’s new', noPaging:true});
+    }).catch(fail);
+    function updateForm(u){
+      u=u||{}; var isNew=!u.id;
+      C().formPanel({title:isNew?'Write an update':u.title,detail:'What it does for the church, in two or three sentences. Churches read it on Home.',mode:'What’s new',submitText:'Save',fields:[
+        {key:'title',label:'Title',required:true,value:u.title||'',placeholder:'Members can now pledge towards a fund'},
+        {key:'body',label:'What it does for you',type:'textarea',rows:6,wide:true,value:u.body||'',placeholder:'Open Finance › Funds, set a target, and members see “Pledge” in the app under their Profile…'},
+        {key:'audience',label:'Who sees it',type:'select',value:u.audience||'ALL',options:[{value:'ALL',label:'Every church'},{value:'PAYING',label:'Growth and Church+ only'},{value:'STARTER',label:'Starter only'}]},
+        {key:'link',label:'Link (optional)',value:u.link||'',placeholder:'https://churpay.com/…',wide:true},
+        {key:'publish',label:'When',type:'select',value:u.publishedAt?'keep':'draft',options:[{value:'draft',label:'Save as a draft'},{value:'publish',label:'Publish now'}].concat(u.publishedAt?[{value:'keep',label:'Keep as published'}]:[])}
+      ].concat(isNew?[]:[{key:'remove',label:'Delete this update',type:'select',value:'no',options:[{value:'no',label:'Keep'},{value:'yes',label:'Delete'}]}])}).then(function(v){ if(!v) return;
+        if(v.remove==='yes') return request('/updates/'+u.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); whatsNew(el); });
+        var body={title:v.title,body:v.body,audience:v.audience,link:v.link}; if(v.publish==='publish') body.publish=true; if(v.publish==='draft'&&u.publishedAt) body.publish=false;
+        return request(isNew?'/updates':'/updates/'+u.id,{method:isNew?'POST':'PATCH',body:body}).then(function(){ C().toast(v.publish==='publish'?'Published: churches see it on Home':'Saved'); whatsNew(el); });
+      }).catch(fail);
+    }
+  }
+  window.ChurpayStaff={mount:mount,reload:load,atRisk:atRisk,broadcasts:broadcasts,whatsNew:whatsNew};
 })();

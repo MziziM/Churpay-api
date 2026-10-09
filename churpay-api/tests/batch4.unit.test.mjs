@@ -36,3 +36,14 @@ test("batch 4 is wired: request kinds, several contacts per church, the first-30
   const mig = await readFile(new URL("../migrations/20261009_1200__batch4.sql", import.meta.url), "utf8");
   assert.match(mig, /'Data retention'/);
 });
+
+test("What's new (batch 4b): the owner publishes, a church reads only published notes for its plan", async () => {
+  const bc = await readFile(new URL("../src/routes.super-broadcasts.js", import.meta.url), "utf8");
+  for (const v of ["get", "post", "patch", "delete"]) assert.match(bc, new RegExp(`router\\.${v}\\("/updates(/:id)?", requireOwner`));
+  assert.match(bc, /if \(link && !\/\^https:/);
+  const cont = await readFile(new URL("../src/routes.support-continuity.js", import.meta.url), "utf8");
+  assert.match(cont, /"\/admin\/whats-new"/);
+  assert.match(cont, /where published_at is not null and audience in \('ALL', \$1\)/);
+  const sunset = await readFile(new URL("../public/admin/beta-sunset.js", import.meta.url), "utf8");
+  assert.match(sunset, /\/api\/admin\/whats-new/);
+});
