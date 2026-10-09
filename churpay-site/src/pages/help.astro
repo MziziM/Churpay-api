@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import Button from '../components/Button.astro';
+import Illo from '../components/Illo.astro';
 import faq from '../data/faq.json';
 const PORTAL = 'https://api.churpay.com/admin/';
 const groups = [
@@ -22,6 +23,7 @@ const groups = [
     <nav class="help-nav" aria-label="Help sections">
       {groups.map(([k, t, l]) => <a href={'#' + k}><b>{t}</b><span>{l}</span></a>)}
       <p class="help-nav-foot">Still stuck? <a href="mailto:support@churpay.com">support@churpay.com</a><br />Mon–Fri 08:00–17:00 · Sunday mornings we watch the platform live.</p>
+      <Illo name="ob-more" vb="0 0 64 60" class="help-art" />
     </nav>
     <div class="help-body">
       {groups.map(([k, t, l]) => (
@@ -43,6 +45,7 @@ const groups = [
 .help-nav b{font-weight:500;font-size:16px}.help-nav span{color:var(--muted,#6B7580);font-size:13.5px;line-height:1.4}
 .help-nav-foot{margin:14px 4px 0;color:var(--muted,#6B7580);font-size:13.5px;line-height:1.5}
 .help-nav-foot a{color:inherit}
+.help-art{width:150px;height:auto;display:block;margin:22px 4px 0}
 .help-body{display:grid;gap:56px}
 .help-group{scroll-margin-top:96px}
 .help-group h2{font-size:clamp(28px,3vw,38px);font-weight:400;line-height:1.1;margin:0 0 6px}
@@ -56,6 +59,6 @@ const groups = [
 .help-list summary::after{content:"+";position:absolute;right:0;top:14px;font-size:24px;font-weight:300;color:var(--art-dark,#A84B34)}
 .help-list details[open] summary::after{content:"−"}
 .help-list p{margin:0;padding:0 0 20px;color:var(--muted,#6B7580);font-size:15.5px;line-height:1.55;max-width:62ch}
-@media (max-width:900px){.help{grid-template-columns:1fr;gap:28px}.help-nav{position:static;grid-template-columns:1fr 1fr}.help-nav-foot{grid-column:1/-1}}
+@media (max-width:900px){.help{grid-template-columns:1fr;gap:28px}.help-nav{position:static;grid-template-columns:1fr 1fr}.help-nav-foot{grid-column:1/-1}.help-art{display:none}}
 @media (max-width:520px){.help-nav{grid-template-columns:1fr}}
 </style>
