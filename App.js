@@ -967,8 +967,24 @@ async function openExternalDonationCheckout(url) {
   }
 }
 
+// One answer to "Given this year" everywhere (Home, Transactions, Profile): gifts the church has actually received
+// (paid online or counted cash — a cash gift that is only recorded or prepared is still a pledge) dated this calendar
+// year by the service date, else the day it was made.
+const RECEIVED_GIFT_STATUSES = new Set(["PAID", "CONFIRMED", "COMPLETED"]);
+const isReceivedGift = (tx) => RECEIVED_GIFT_STATUSES.has(String(tx?.status || "").trim().toUpperCase());
+const givenThisYearFromTransactions = (transactions = []) => {
+  const thisYear = new Date().getFullYear();
+  return roundCurrency(
+    (Array.isArray(transactions) ? transactions : []).reduce((sum, tx) => {
+      if (!isReceivedGift(tx)) return sum;
+      const when = new Date(tx?.serviceDate || tx?.createdAt || 0);
+      return when.getFullYear() === thisYear ? sum + Number(tx?.amount || 0) : sum;
+    }, 0)
+  );
+};
+
 const summarizeMemberGivingTransactions = (transactions = []) => {
-  const paidStatuses = new Set(["PAID", "CONFIRMED", "COMPLETED"]);
+  const paidStatuses = RECEIVED_GIFT_STATUSES;
   const paidTransactions = (Array.isArray(transactions) ? transactions : []).filter((tx) =>
     paidStatuses.has(String(tx?.status || "").trim().toUpperCase())
   );
@@ -981,6 +997,7 @@ const summarizeMemberGivingTransactions = (transactions = []) => {
 
   return {
     totalAmount: roundCurrency(paidTransactions.reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
+    yearAmount: givenThisYearFromTransactions(transactions),
     totalCount: paidTransactions.length,
     monthlyAmount: roundCurrency(monthlyTransactions.reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
     monthlyCount: monthlyTransactions.length,
@@ -7061,7 +7078,7 @@ function IosGivingLinkScreen({ navigation }) {
     return t("Card");
   };
   const historyRows = (givingProfile.recentRows || []).slice(0, 8);
-  const totalGivenIos = Number(givingProfile.totalAmount || 0);
+  const totalGivenIos = Number(givingProfile.yearAmount || 0);
 
   return (
     <Screen
@@ -7284,6 +7301,7 @@ function GiveScreen({ navigation, route }) {
       );
       setGivingProfile({
         totalAmount: roundCurrency(transactions.filter((tx) => paidStatuses.has(String(tx?.status || "").trim().toUpperCase())).reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
+        yearAmount: givenThisYearFromTransactions(transactions),
         totalCount: transactions.filter((tx) => paidStatuses.has(String(tx?.status || "").trim().toUpperCase())).length,
         monthlyAmount: roundCurrency(paidRows.reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
         monthlyCount: paidRows.length,
@@ -7894,7 +7912,7 @@ function GiveScreen({ navigation, route }) {
 
   const fundTilesAcross = tilesAcross(4, windowWidth);
   const fundTileWidth = Math.floor((tileRowWidth(windowWidth, ui(32)) - ui(8) * (fundTilesAcross - 1)) / fundTilesAcross);
-  const totalGiven = Number(givingProfile.totalAmount || 0);
+  const totalGiven = Number(givingProfile.yearAmount || 0);
   const lastGift = recentGifts[0];
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
   const lastGiftProvider = (() => {
@@ -13443,21 +13461,15 @@ function MemberTransactionsScreen({ navigation }) {
   }, [load]);
 
   const [fundFilter, setFundFilter] = useState("all");
-  const receivedStatuses = ["PAID", "CONFIRMED", "COMPLETED", "SUCCESS", "SUCCESSFUL", "CLEARED", "SETTLED", "RECORDED", "VERIFIED"];
   const thisYear = new Date().getFullYear();
-  const givenThisYear = txns.reduce((sum, tx) => {
-    const when = new Date(tx?.serviceDate || tx?.createdAt || 0);
-    if (when.getFullYear() !== thisYear) return sum;
-    if (!receivedStatuses.includes(String(tx?.status || "").toUpperCase())) return sum;
-    return sum + Number(tx?.amount || 0);
-  }, 0);
+  const givenThisYear = givenThisYearFromTransactions(txns);
   const fundNames = Array.from(new Set(txns.map((tx) => String(tx?.fundName || tx?.fundCode || "").trim()).filter(Boolean)));
   const fundChips = [{ key: "all", label: t("All") }, ...fundNames.slice(0, 3).map((name) => ({ key: name, label: name }))];
   // A tablet has room beside the list for what the year actually looks like: where the giving went, fund by fund.
   const fundTotals = (() => {
     const totals = new Map();
     for (const row of txns) {
-      if (!receivedStatuses.includes(String(row?.status || "").toUpperCase())) continue;
+      if (!isReceivedGift(row)) continue;
       const name = String(row?.fundName || row?.fundCode || t("Gift")).trim() || t("Gift");
       totals.set(name, (totals.get(name) || 0) + Number(row?.amount || 0));
     }
@@ -15448,15 +15460,7 @@ function ProfileScreen({ navigation, route }) {
     (async () => {
       const res = await safe(listTransactions({ limit: 200 }));
       if (cancelled || !res) return;
-      const receivedStatuses = ["PAID", "CONFIRMED", "COMPLETED", "SUCCESS", "SUCCESSFUL", "CLEARED", "SETTLED", "RECORDED", "VERIFIED"];
-      const thisYear = new Date().getFullYear();
-      const total = (res?.transactions || []).reduce((sum, tx) => {
-        const when = new Date(tx?.serviceDate || tx?.createdAt || 0);
-        if (when.getFullYear() !== thisYear) return sum;
-        if (!receivedStatuses.includes(String(tx?.status || "").toUpperCase())) return sum;
-        return sum + Number(tx?.amount || 0);
-      }, 0);
-      setGivenThisYear(total);
+      setGivenThisYear(givenThisYearFromTransactions(res?.transactions || []));
     })();
     return () => {
       cancelled = true;
