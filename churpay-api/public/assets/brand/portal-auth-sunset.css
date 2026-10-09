@@ -186,3 +186,16 @@
 #authView.portal-auth .field{gap:3px!important}
 #authView.portal-auth .field input{min-height:22px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
 #authView.portal-auth .field input:focus{box-shadow:none!important;border:0!important}
+
+/* passkey sign-in (2026-10-09): a real second button under Sign in, not a text link like Forgot password */
+#authView.portal-auth .btn.ghost.full.auth-passkey,#workspaceAuthView.portal-auth .btn.ghost.full.auth-passkey{
+  display:flex!important;align-items:center;justify-content:center;gap:8px;width:100%!important;min-height:44px!important;height:44px!important;margin-top:8px;
+  padding:0 16px!important;border:1px solid var(--sun-line,#E4E7EA)!important;border-radius:999px!important;background:var(--sun-card,#fff)!important;
+  color:var(--sun-ink)!important;font-size:14px!important;font-weight:500!important
+}
+#authView.portal-auth .btn.ghost.full.auth-passkey::before,#workspaceAuthView.portal-auth .btn.ghost.full.auth-passkey::before{
+  content:"";width:18px;height:18px;flex:0 0 18px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18.9 7a8 8 0 0 1 1.1 5v1a6 6 0 0 0 .8 3'/%3E%3Cpath d='M8 11a4 4 0 0 1 8 0v1a10 10 0 0 0 2 6'/%3E%3Cpath d='M12 11v2a14 14 0 0 0 2.5 8'/%3E%3Cpath d='M8 15a18 18 0 0 0 1.8 6'/%3E%3Cpath d='M4.9 19a22 22 0 0 1-.9-7v-1a8 8 0 0 1 12-6.95'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18.9 7a8 8 0 0 1 1.1 5v1a6 6 0 0 0 .8 3'/%3E%3Cpath d='M8 11a4 4 0 0 1 8 0v1a10 10 0 0 0 2 6'/%3E%3Cpath d='M12 11v2a14 14 0 0 0 2.5 8'/%3E%3Cpath d='M8 15a18 18 0 0 0 1.8 6'/%3E%3Cpath d='M4.9 19a22 22 0 0 1-.9-7v-1a8 8 0 0 1 12-6.95'/%3E%3C/svg%3E") center/contain no-repeat
+}
+#authView.portal-auth .btn.ghost.full.auth-passkey:hover,#workspaceAuthView.portal-auth .btn.ghost.full.auth-passkey:hover{border-color:var(--sun-teal-deep)!important;color:var(--sun-teal-deep)!important;background:var(--sun-card,#fff)!important}

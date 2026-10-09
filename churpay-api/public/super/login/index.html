@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="/admin/styles.css?v=20260708financeforms1" />
   <link rel="stylesheet" href="/assets/brand/portal-auth-sunset.css?v=20260912sunset1" />
   <script src="/assets/brand/portal-auth-sunset.js?v=20260912sunset1" defer></script>
+  <script src="/admin/passkeys.js?v=20261009pk1" defer></script>
   <script src="/super/login/app.js?v=20261008staff1" defer></script>
 </head>
 <body>
@@ -102,6 +103,7 @@
         <div id="authError" class="inline-error hidden" aria-live="assertive"></div>
         <div id="authStatus" class="inline-note hidden" aria-live="polite"></div>
         <button id="loginBtn" type="submit" class="btn primary full auth-submit">Sign in</button>
+        <button id="passkeyBtn" type="button" class="btn ghost full auth-passkey" hidden>Sign in with a passkey</button>
       </form>
       <p class="auth-secure"><span aria-hidden="true">&#10003;</span> Protected with two-step verification</p>
       </div>

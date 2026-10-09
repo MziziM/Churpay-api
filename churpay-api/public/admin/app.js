@@ -27065,6 +27065,41 @@
     });
 
     el.loginForm.addEventListener("submit", onLoginSubmit);
+    // passkeys (2026-10-09): Face ID / Touch ID / Windows Hello instead of the password and the code
+    const passkeyBtn = document.getElementById("passkeyBtn");
+    if (passkeyBtn && window.ChurpayPasskeys && ChurpayPasskeys.supported()) {
+      passkeyBtn.hidden = false;
+      passkeyBtn.addEventListener("click", async () => {
+        showAuthError("");
+        showAuthStatus("Follow your device’s prompt…");
+        setBusy(passkeyBtn, true, "Waiting for your device…", "Sign in with a passkey");
+        try {
+          const data = await ChurpayPasskeys.signIn("admin");
+          if (!data?.token) throw new Error("Sign-in failed");
+          showAuthStatus("");
+          setToken(data.token);
+          writeSharedLastActivity(Date.now());
+          if (redirectToBetaIfRequested()) return;
+          setAuthStep(null);
+          showAuth(false);
+          startInactivityWatch();
+          showLoading(true);
+          state.currentTab = "dashboard";
+          state.operationsView = "overview";
+          if (window.location.pathname !== TAB_PATHS.dashboard) {
+            window.history.replaceState({ tab: "dashboard" }, "", TAB_PATHS.dashboard);
+          }
+          await bootstrapPortal();
+          toast("Welcome back.", "success");
+        } catch (err) {
+          setToken("");
+          showAuthStatus("");
+          showAuthError(err.message || "The passkey did not work. Sign in with your password.");
+        } finally {
+          setBusy(passkeyBtn, false, "Waiting for your device…", "Sign in with a passkey");
+        }
+      });
+    }
     if (el.forgotPasswordBtn) {
       el.forgotPasswordBtn.addEventListener("click", async () => {
         const fallbackIdentifier = String(el.identifierInput?.value || "").trim();

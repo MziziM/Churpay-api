@@ -467,6 +467,27 @@
       }
     });
 
+    // passkeys (2026-10-09): the device's face, finger or PIN instead of the password and the code
+    const passkeyBtn = document.getElementById("passkeyBtn");
+    if (passkeyBtn && window.ChurpayPasskeys && window.ChurpayPasskeys.supported()) {
+      passkeyBtn.hidden = false;
+      passkeyBtn.addEventListener("click", async function () {
+        showError("");
+        showStatus("Follow your device’s prompt…");
+        passkeyBtn.disabled = true;
+        try {
+          const payload = await window.ChurpayPasskeys.signIn("super");
+          if (!payload?.token) throw new Error("Login failed");
+          window.localStorage.setItem(TOKEN_KEY, payload.token);
+          window.location.assign(destinationFor(payload.profile));
+        } catch (err) {
+          showStatus("");
+          showError(err?.message || "The passkey did not work. Sign in with your password.");
+          passkeyBtn.disabled = false;
+        }
+      });
+    }
+
     void handlePasswordResetFromUrl(showError, showStatus);
   }
 

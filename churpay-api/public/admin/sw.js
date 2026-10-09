@@ -1,4 +1,4 @@
-const CACHE_NAME = "churpay-admin-v20260708reportsux1";
+const CACHE_NAME = "churpay-admin-v20261009passkeys1";
 const ADMIN_SHELL_URL = "/admin/";
 const ADMIN_BETA_URL = "/admin/beta.html";
 const ADMIN_DASHBOARD_CSS = "/admin/dashboard.css";

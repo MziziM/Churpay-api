@@ -45,7 +45,7 @@ function isMissingSuperAdminCredentialTable(err) {
   return message.includes("super_admin_credentials") && message.includes("does not exist");
 }
 
-async function loadStoredSuperAdminCredential(email) {
+export async function loadStoredSuperAdminCredential(email) {
   const normalizedEmail = String(email || "").toLowerCase().trim();
   if (!normalizedEmail) return null;
   try {
@@ -148,6 +148,30 @@ export async function getResolvedSuperAdminConfig() {
     };
   }
   return { ...config, superRole: "OWNER" };
+}
+
+// A session for a super credential that has already proven who it is another way (a passkey, 2026-10-09): the same
+// role and switched-off checks as a password sign-in, without the password.
+export async function superSessionForEmail(email) {
+  const normalizedEmail = String(email || "").toLowerCase().trim();
+  if (!normalizedEmail) return { ok: false, status: 401, error: "Invalid credentials" };
+  const stored = await loadStoredSuperAdminCredential(normalizedEmail);
+  const config = stored?.passwordHash ? { email: stored.email, superRole: normalizeSuperRole(stored.superRole) } : await getResolvedSuperAdminConfig();
+  if (!config?.email || normalizedEmail !== String(config.email).toLowerCase()) return { ok: false, status: 401, error: "Invalid credentials" };
+  const superRole = normalizeSuperRole(config.superRole);
+  let salesRep = null;
+  if (superRole === "SALES") {
+    salesRep = await loadSalesRepForSignIn(config.email);
+    if (!salesRep?.active) return { ok: false, status: 401, error: "Invalid credentials" };
+  } else if (LIMITED_SUPER_ROLES.has(superRole)) {
+    salesRep = await db.oneOrNone(`select full_name as "fullName", phone, active from company_staff where lower(email) = lower($1) and role = $2`, [config.email, superRole]);
+    if (!salesRep?.active) return { ok: false, status: 401, error: "Invalid credentials" };
+  }
+  return {
+    ok: true,
+    token: signSuperToken(config.email, superRole),
+    profile: { role: "super", superRole, email: config.email, fullName: superProfileName(superRole, salesRep) },
+  };
 }
 
 export async function authenticateSuperAdmin(identifier, password) {

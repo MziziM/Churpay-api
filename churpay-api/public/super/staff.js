@@ -36,6 +36,7 @@
         var tg=btn(s.active?'Switch off':'Switch on',s.active?'lock':'lock-open'); tg.addEventListener('click',function(){ toggle(s); }); w.appendChild(tg);
         return w; }}
     ];
+    if(window.ChurpayPasskeys){ var pk=make('div','pk-host'); host.appendChild(pk); ChurpayPasskeys.mount(pk,{token:function(){ try{ return localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }}); }
     if(window.BetaTables) BetaTables.renderInto(t, cols, (data&&data.staff)||[], 'No staff yet. Add your accountant, an HR person or the person on standby.', {ariaLabel:'Staff access', noPaging:true});
   }
   function addPerson(){

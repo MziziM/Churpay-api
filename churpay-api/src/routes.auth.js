@@ -4352,5 +4352,5 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
   }
 });
 
-export { handleGetMe };
+export { handleGetMe, fetchMember, toProfile, isAdminRole, touchMemberLastActive };
 export default router;

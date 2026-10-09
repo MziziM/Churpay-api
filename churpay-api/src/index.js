@@ -10,6 +10,7 @@ import payments from "./routes.payments.js";
 import { summaryCacheInvalidator } from "./summary-cache.js";
 import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
+import { createPasskeysRouter } from "./passkeys.js";
 import publicRoutes from "./routes.public.js";
 import publicFeedbackRoutes from "./routes.public-feedback.js";
 import publicProposalRoutes from "./routes.public-proposals.js";
@@ -1977,6 +1978,8 @@ app.use("/api", receiptRoutes);
 if (superRoutesEnabled) {
   app.use("/api/super", superRoutes);
 }
+// passkeys (Face ID / Touch ID / Windows Hello) for every portal sign-in
+app.use("/api/passkeys", createPasskeysRouter());
 app.use("/webhooks", webhooks);
 
 // 404 catch-all for API routes.

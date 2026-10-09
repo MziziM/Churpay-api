@@ -7384,6 +7384,7 @@
         {label:'Phone', value:me.phone},
         {label:'Role', value:staffRoleWord(me.role)}
       ], 'Your profile has not loaded yet.');
+      if(window.ChurpayPasskeys){ var pkHost = document.createElement('div'); pkHost.className = 'pk-host'; card.appendChild(pkHost); ChurpayPasskeys.mount(pkHost, { token: live.token }); }
       appendPageSubhead(card, 'Staff access', 'Find a person and give them the role they need. Saving a changed role ends their existing sessions.');
       renderDirectoryPage(card, '', true);
       if(hasBranches()){

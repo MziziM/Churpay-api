@@ -69,6 +69,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/today.js"></script>
 <script src="/super/hr.js"></script>
 <script src="/super/company-me.js"></script>
+<script src="/admin/passkeys.js"></script>
 <script src="/super/live.js"></script>
 </head>
 <body>
@@ -166,6 +167,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b id="tmRole">—</b><small>What you can see. The owner changes it in Admin › Staff access.</small></span></div>
         </div>
       </section>
+      <div id="tmPasskeys" style="grid-column:1/-1"></div>
       <div id="tmCompany" style="grid-column:1/-1;display:grid;gap:16px"></div>
       <section class="card"><h3>Password</h3><div class="sub">If you were given a temporary password, replace it now.</div>
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Your own password</b><small>At least 10 characters. You stay signed in on this device.</small></span></div></div>
@@ -274,6 +276,7 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
   }).catch(function(){});
 
   if(window.ChurpayCompanyMe) ChurpayCompanyMe.mount($('tmCompany'));
+  if(window.ChurpayPasskeys) ChurpayPasskeys.mount($('tmPasskeys'),{token:function(){ return localStorage.getItem('churpay.super.token')||''; }});
   // live: Today, the alerts and HR refresh when something changes (2026-10-08)
   if(window.ChurpayLive){
     var lt=ChurpayLive.debounce(function(){ if(mounted.today&&window.ChurpayToday) ChurpayToday.reload(); },3000,15000);
