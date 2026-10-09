@@ -1867,6 +1867,10 @@ function serializeSupportTicket(row = {}) {
     source: row.source || null,
     createdAt: row.createdAt || null,
     updatedAt: row.updatedAt || null,
+    firstResponseAt: row.firstResponseAt || null,
+    churchVisible: row.churchVisible === true,
+    waitingSince: row.waitingSince || null,
+    waitingHours: row.waitingSince ? Math.round((Date.now() - new Date(row.waitingSince).getTime()) / 36e5) : null,
   };
 }
 
@@ -8197,7 +8201,14 @@ router.get("/tickets", requireSuperAdmin, async (req, res) => {
           t.created_by as "createdBy",
           t.source,
           t.created_at as "createdAt",
-          t.updated_at as "updatedAt"
+          t.updated_at as "updatedAt",
+          t.first_response_at as "firstResponseAt",
+          t.church_visible as "churchVisible",
+          -- how long the church has been waiting on us: since it was opened, or since their last message after our last answer
+          case when t.status in ('RESOLVED', 'CLOSED') then null
+               when t.first_response_at is null then t.created_at
+               else (select max(u.created_at) from church_support_updates u where u.ticket_id = t.id and u.author = 'Church administrator'
+                       and u.created_at > coalesce((select max(u2.created_at) from church_support_updates u2 where u2.ticket_id = t.id and u2.author <> 'Church administrator'), t.first_response_at)) end as "waitingSince"
         from support_tickets t
         left join churches c on c.id = t.church_id
         where ${where.join(" and ")}
@@ -8314,6 +8325,8 @@ router.patch("/tickets/:id", requireSuperAdmin, async (req, res) => {
       params.push(status);
       patchMeta.status = status;
       idx++;
+      // taking a ticket out of Open is the first answer, when nothing was written to the church (support has a clock)
+      if (status !== "OPEN") sets.push("first_response_at = coalesce(first_response_at, now())");
     }
     if (Object.prototype.hasOwnProperty.call(req.body || {}, "priority")) {
       const priority = normalizeSupportTicketPriority(req.body?.priority, "");

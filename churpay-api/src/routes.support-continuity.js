@@ -1,4 +1,7 @@
 import express from "express";
+import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail } from "./email-branding.js";
+import { sendInAppNotification } from "./notifications.js";
 const failure = (status, message) => Object.assign(new Error(message), { status });
 const text = (v, max = 3000) =>
   String(v ?? "")
@@ -112,6 +115,12 @@ export function createSupportContinuityRouter({ db, requireAdmin }) {
         return row;
       });
       res.status(201).json({ ticket });
+      // the church hears at once that someone has it (founder 2026-10-09: support has a clock)
+      tellRequester(db, ticket.id, {
+        title: "We have your question",
+        body: `Thank you. Churpay support has “${subject.slice(0, 80)}” and will answer within one working day. You will see the answer here and by email.`,
+        type: "SUPPORT",
+      }).catch((err) => console.error("[support] got-it notice", err?.message || err));
     })
   );
   r.get(
@@ -206,6 +215,23 @@ export function createSupportContinuityRouter({ db, requireAdmin }) {
   );
   return r;
 }
+// the church admin who asked: an in-app notification (push too) and an email, so they are not left wondering
+async function tellRequester(db, ticketId, { title, body, type }) {
+  const t = await db.oneOrNone(
+    `select t.id, t.church_id as "churchId", t.subject, m.id as "memberId", m.email, m.full_name as "fullName"
+     from support_tickets t left join members m on m.id = t.requester_member_id where t.id = $1`, [ticketId]);
+  if (!t) return;
+  if (t.memberId) await sendInAppNotification(t.churchId, t.memberId, title, body, { ticketId: t.id }, { type, sendWhatsApp: false }).catch(() => {});
+  if (t.email) {
+    const mail = buildBrandedInfoEmail({
+      subject: `${title}: ${String(t.subject || "").slice(0, 60)}`, recipientName: t.fullName || "there", headline: title, intro: body,
+      statusPill: "SUPPORT", notes: ["Reply in the portal under Admin › Support, or answer this email."],
+      actionLabel: "Open support", actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/admin/beta.html#admin/support`,
+    });
+    await sendEmail({ to: t.email, subject: mail.subject, text: mail.text, html: mail.html, idempotencyKey: `support:${t.id}:${type}:${Date.now()}` }).catch(() => {});
+  }
+}
+
 export function createSupportRepliesRouter({ db, requireSuperAdmin }) {
   const r = express.Router();
   r.get(
@@ -235,9 +261,11 @@ export function createSupportRepliesRouter({ db, requireSuperAdmin }) {
           "Churpay support",
           body,
         ]);
-        await t.none("update support_tickets set updated_at=now()where id=$1", [ticket.id]);
+        await t.none("update support_tickets set updated_at=now(), first_response_at=coalesce(first_response_at, now()) where id=$1", [ticket.id]);
       });
       res.status(201).json({ ok: true });
+      tellRequester(db, req.params.id, { title: "Churpay answered your question", body: body.slice(0, 480), type: "SUPPORT" })
+        .catch((err) => console.error("[support] answer notice", err?.message || err));
     })
   );
   return r;

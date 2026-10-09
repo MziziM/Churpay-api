@@ -43,7 +43,9 @@ export function createTodayRouter({ db, requireSuperRole }) {
                             count(*) filter (where l.stage = 'DEMO' and (l.next_step_at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date)::int as "demosToday"
                      from sales_leads l where l.stage not in ('WON', 'LOST')`), { overdue: 0, unassigned: 0, demosToday: 0 }),
         safe(db.one(`select count(*)::int as n from app_error_events where resolved_at is null and last_seen_at > now() - interval '3 days'`), { n: 0 }),
-        safe(db.one(`select count(*)::int as n from support_tickets where upper(coalesce(status, 'OPEN')) not in ('RESOLVED', 'CLOSED')`), { n: 0 }),
+        safe(db.one(`select count(*)::int as n,
+                            count(*) filter (where first_response_at is null and created_at < now() - interval '24 hours')::int as "unanswered"
+                     from support_tickets where upper(coalesce(status, 'OPEN')) not in ('RESOLVED', 'CLOSED')`), { n: 0, unanswered: 0 }),
         safe(db.one(`select count(*) filter (where status = 'ACTIVE' and (base_salary_cents > 0 or rep_email is not null))::int as payable,
                             (select pay_day from team_pay_settings where id = 1) as "payDay" from team_pay_employees`), { payable: 0, payDay: 25 }),
         safe(db.oneOrNone(`select id, status, pay_date as "payDate" from team_pay_runs where month = $1::date`, [thisMonth]), null),
@@ -72,7 +74,8 @@ export function createTodayRouter({ db, requireSuperRole }) {
       if (crm.overdue) add("late", "crm-overdue", plural(crm.overdue, "sales step is overdue", "sales steps are overdue"), "Calls, visits or messages the reps planned and have not done", ["crm", "Pipeline"]);
       if (crm.unassigned) add("wait", "crm-unassigned", plural(crm.unassigned, "lead has no rep", "leads have no rep"), "Give them to a rep so someone calls", ["crm", "Pipeline"]);
       if (alerts.n) add("wait", "alerts", plural(alerts.n, "error the platform noticed", "errors the platform noticed"), "Most clear by themselves; the morning check looks at them at 06:00", ["admin", "Alerts"]);
-      if (tickets.n) add("wait", "tickets", plural(tickets.n, "support question is open", "support questions are open"), "Churches waiting for an answer", ["admin", "Support"]);
+      if (tickets.unanswered) add("late", "tickets-late", plural(tickets.unanswered, "church has waited over a day for a first answer", "churches have waited over a day for a first answer"), "Answer them first: a church that hears nothing phones the pastor", ["admin", "Support"]);
+      if (tickets.n - tickets.unanswered > 0) add("wait", "tickets", plural(tickets.n - tickets.unanswered, "support question is open", "support questions are open"), "Churches waiting for an answer", ["admin", "Support"]);
       if (projects.n) add("wait", "projects", plural(projects.n, "church project to review", "church projects to review"), "Approve them before they show to members", ["growth", "Projects"]);
       // pay: from five days before pay day, until the run is paid
       const payDay = Math.min(28, Math.max(1, Number(team.payDay || 25)));

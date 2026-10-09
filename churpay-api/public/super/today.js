@@ -5,7 +5,7 @@
   var TOKEN_KEY='churpay.super.token';
   function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
   function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
-  var ICON={'at-risk':'heart-broken',incidents:'alert-triangle',goals:'target-arrow',reviews:'messages',policies:'file-text',record:'building',signups:'building-church',invoices:'file-invoice',payouts:'alert-triangle','payouts-stuck':'clock',demos:'presentation','crm-overdue':'phone-call','crm-unassigned':'user-question',alerts:'bell-ringing',tickets:'message-question',projects:'checklist','pay-start':'wallet','pay-approve':'wallet','pay-paid':'wallet',bank:'building-bank',claims:'receipt',leave:'beach',deadline:'calendar-due',documents:'file-certificate',vat:'receipt-tax',kit:'packages'};
+  var ICON={'at-risk':'heart-broken','tickets-late':'message-question',incidents:'alert-triangle',goals:'target-arrow',reviews:'messages',policies:'file-text',record:'building',signups:'building-church',invoices:'file-invoice',payouts:'alert-triangle','payouts-stuck':'clock',demos:'presentation','crm-overdue':'phone-call','crm-unassigned':'user-question',alerts:'bell-ringing',tickets:'message-question',projects:'checklist','pay-start':'wallet','pay-approve':'wallet','pay-paid':'wallet',bank:'building-bank',claims:'receipt',leave:'beach',deadline:'calendar-due',documents:'file-certificate',vat:'receipt-tax',kit:'packages'};
   var host=null, timer=null;
   function go(target){
     var tab=target[0], label=target[1];

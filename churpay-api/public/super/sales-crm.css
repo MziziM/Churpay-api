@@ -335,7 +335,7 @@
 /* row buttons wrap on a phone instead of spilling out of the row card (HR, Finance, Company tables; 2026-10-08) */
 @media (max-width:760px){.sales-crm-row-btns{flex-wrap:wrap;justify-content:flex-start}}
 /* on a phone the table row is a card: its actions take the row's width (the sunset layer pins them to 1% for desktop) */
-@media (max-width:1100px){.panel .sales-crm .beta-app-list tbody td.beta-list-actions{width:auto!important;white-space:normal!important}}
+@media (max-width:1100px){.panel .beta-app-list tbody td.beta-list-actions{width:auto!important;white-space:normal!important}.panel .beta-app-list tbody td.beta-list-actions .page-table-actions.beta-row-actions{flex-wrap:wrap;justify-content:flex-start}}
 /* a comment on the church itself, at the top of the timeline (2026-10-08) */
 .sales-crm-comment-box{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin:10px 0 6px}
 .sales-crm-comment-box textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);resize:vertical;min-height:44px}
