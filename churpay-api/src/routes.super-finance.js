@@ -260,11 +260,14 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       const count = Math.min(Math.max(Number(req.query.months) || 12, 3), 24);
       const months = monthList(count);
       const s = await settings();
-      const [rows, entries, balances, owed] = await Promise.all([
+      const [rows, entries, balances, owed, trials] = await Promise.all([
         money(months, feeOf(s)),
         db.any(`select ${ENTRY_COLUMNS} from finance_entries order by spent_on desc, created_at desc limit 300`),
         db.any(`select id, on_date as "onDate", balance_cents as "balanceCents", note from finance_bank_balances order by on_date`),
         debtors(),
+        // services still on a free trial (founder 2026-10-09): a deadline each, so Today says when one is about to start costing
+        db.any(`select id, substr(title, length('Free trial ends: ') + 1) as "description", to_char(due_on, 'YYYY-MM-DD') as "endsOn", note
+                  from company_deadlines where title like 'Free trial ends: %' and done_at is null order by due_on`).catch(() => []),
       ]);
       // cash: the latest month-end bank balance, plus every month's profit and money in since; each balance is also
       // checked against the one before it (balance before + what happened in between = what the bank should say)
@@ -310,7 +313,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       res.json({
         givenAway, givenAwayPerMonthCents: givenAway.reduce((t, g) => t + g.perMonthCents, 0), lost,
         paystackCheck: await paystackCheckSummary(db),
-        settings: s, months: rows, entries, cash, balances, checks, debtors: owed, measures: await measures(rows),
+        settings: s, months: rows, entries, trials, cash, balances, checks, debtors: owed, measures: await measures(rows),
         owedCents: owed.reduce((a, d) => a + Number(d.amountCents || 0), 0),
         runway: cash == null ? null : runwayMonths(cash, rows.map((r) => r.profit)),
         categories: FINANCE_COST_CATEGORIES, fundingCategories: FINANCE_FUNDING_CATEGORIES,
@@ -470,14 +473,31 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const items = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 40) : [];
       if (!items.length) throw failure(400, "Fill in at least one amount.");
-      const values = items.map((b) => readEntry({ ...b, kind: "COST" }));
+      // a service on a free trial costs nothing yet: a deadline for the day it ends (Today warns three days before), and
+      // if the price after is known, a repeating cost that starts that day
+      const trials = items.filter((b) => b.trial === true).map((b) => {
+        const description = text(b.description, 200);
+        if (!description) throw failure(400, "Say what it was for.");
+        if (!isDate(b.trialEndsOn)) throw failure(400, `Choose the day the free trial of ${description} ends.`);
+        const amount = cents(b.amountCents);
+        return { description, endsOn: b.trialEndsOn, amount: Number.isFinite(amount) && amount > 0 ? amount : 0, yearly: b.yearly === true,
+          entry: Number.isFinite(amount) && amount > 0 ? readEntry({ ...b, kind: "COST", spentOn: b.trialEndsOn, recurring: true, note: "After the free trial" }) : null };
+      });
+      const values = items.filter((b) => b.trial !== true).map((b) => readEntry({ ...b, kind: "COST" }));
       await db.tx(async (t) => {
         for (const v of values) {
           await t.none(`insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, office_id, source, created_by)
                         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'MANUAL',$12)`, [...v, actor(req)]);
         }
+        for (const tr of trials) {
+          await t.none(`delete from company_deadlines where title = $1 and done_at is null`, [`Free trial ends: ${tr.description}`]);
+          await t.none(`insert into company_deadlines (title, kind, due_on, repeat, remind_days, note) values ($1, 'RENEWAL', $2, 'NONE', 3, $3)`,
+            [`Free trial ends: ${tr.description}`, tr.endsOn, tr.amount ? `Then R${(tr.amount / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${tr.yearly ? "a year" : "a month"} unless cancelled` : "Decide: pay or cancel"]);
+          if (tr.entry) await t.none(`insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, recurring, end_month, note, yearly, office_id, source, created_by)
+                        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'MANUAL',$12)`, [...tr.entry, actor(req)]);
+        }
       });
-      res.status(201).json({ added: values.length });
+      res.status(201).json({ added: values.length + trials.length, trials: trials.length });
     })
   );
   // bank statement lines, already read from the CSV in the browser and given a category by the owner; a line imported

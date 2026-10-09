@@ -74,22 +74,28 @@
   ];
   function ourSubscriptions(){
     var have={}; (data.entries||[]).forEach(function(e){ if(e.recurring) have[String(e.description).toLowerCase()]=e; });
+    var trial={}; (data.trials||[]).forEach(function(t){ trial[String(t.description).toLowerCase()]=t; });
     var first=(function(){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; })();
     var list=make('div','fin-subs'); var rows=[];
     SERVICES.forEach(function(sv){
       var row=make('div','fin-sub'); var name=make('div'); name.appendChild(make('strong','',sv[0])); name.appendChild(make('small','',sv[1])); row.appendChild(name);
-      var got=have[sv[0].toLowerCase()];
+      var got=have[sv[0].toLowerCase()], onTrial=trial[sv[0].toLowerCase()];
+      if(onTrial){ row.appendChild(make('em','stw wait','Free trial until '+onTrial.endsOn+(got?' · then '+rands(got.amountCents)+(got.yearly?' a year':' a month'):''))); list.appendChild(row); return; }
       if(got){ row.appendChild(make('em','stw ok','Added · '+rands(got.amountCents)+(got.yearly?' a year':' a month'))); list.appendChild(row); return; }
       var amt=make('input'); amt.setAttribute('inputmode','decimal'); amt.placeholder='Amount (R)'; amt.setAttribute('aria-label','Amount for '+sv[0]);
-      var often=make('select'); often.innerHTML='<option value="M">a month</option><option value="Y">a year</option><option value="N">we don’t use it</option>'; often.value=sv[3]; often.setAttribute('aria-label','How often for '+sv[0]);
-      var since=make('input'); since.type='date'; since.value=first; since.setAttribute('aria-label','Paid since for '+sv[0]); since.title='Paid since (a yearly one: the day it renews)';
+      var often=make('select'); often.innerHTML='<option value="M">a month</option><option value="Y">a year</option><option value="T">free trial</option><option value="N">we don’t use it</option>'; often.value=sv[3]; often.setAttribute('aria-label','How often for '+sv[0]);
+      var since=make('input'); since.type='date'; since.value=first; since.setAttribute('aria-label','Paid since for '+sv[0]); since.title='Paid since (a yearly one: the day it renews; a free trial: the day it ends)';
+      often.addEventListener('change',function(){ var t=often.value==='T'; since.title=t?'The day the free trial ends':'Paid since (a yearly one: the day it renews)'; amt.placeholder=t?'Price after (R), if known':'Amount (R)'; });
       row.appendChild(amt); row.appendChild(often); row.appendChild(since); list.appendChild(row); rows.push({sv:sv,amt:amt,often:often,since:since});
     });
-    list.read=function(){ var out=[], bad=null; rows.forEach(function(r){ var raw=String(r.amt.value||'').trim(); if(!raw||r.often.value==='N') return; var a=readMoney(raw); if(!isFinite(a)||a<=0){ bad=r.sv[0]; return; }
+    list.read=function(){ var out=[], bad=null; rows.forEach(function(r){ var raw=String(r.amt.value||'').trim();
+      if(r.often.value==='T'){ if(!r.since.value) throw new Error('Choose the day the free trial of '+r.sv[0]+' ends'); var after=raw?readMoney(raw):0; if(raw&&(!isFinite(after)||after<0)){ bad=r.sv[0]; return; }
+        out.push({category:r.sv[2],description:r.sv[0],supplier:r.sv[1],trial:true,trialEndsOn:r.since.value,amountCents:Math.round((after||0)*100),yearly:false}); return; }
+      if(!raw||r.often.value==='N') return; var a=readMoney(raw); if(!isFinite(a)||a<=0){ bad=r.sv[0]; return; }
       out.push({category:r.sv[2],description:r.sv[0],supplier:r.sv[1],amountCents:Math.round(a*100),spentOn:r.since.value||first,recurring:true,yearly:r.often.value==='Y'}); }); if(bad) throw new Error('Check the amount for '+bad+' — write it in rands, like 350,00'); return out; };
-    C().formPanel({title:'Our subscriptions',detail:'The services Churpay runs on. Fill in what you pay (check your card or bank statement); each one then repeats by itself. Leave a line empty if you don’t pay for it.',mode:'Finance',submitText:'Add these',fields:[{key:'subs',label:'Services',type:'custom',wide:true,build:function(){ return list; }}]})
+    C().formPanel({title:'Our subscriptions',detail:'The services Churpay runs on. Fill in what you pay (check your card or bank statement); each one then repeats by itself. Still on a free trial? Choose “free trial” and the day it ends — Today will remind you three days before. Leave a line empty if you don’t pay for it.',mode:'Finance',submitText:'Add these',fields:[{key:'subs',label:'Services',type:'custom',wide:true,build:function(){ return list; }}]})
       .then(function(v){ if(!v) return; var items; try{ items=list.read(); }catch(err){ fail(err); return; } if(!items.length){ C().toast('Nothing filled in'); return; }
-        return request('/finance/entries/bulk',{method:'POST',body:{entries:items}}).then(function(r){ C().toast(r.added+' subscription'+(r.added===1?'':'s')+' added'); return load(); }); }).catch(fail);
+        return request('/finance/entries/bulk',{method:'POST',body:{entries:items}}).then(function(r){ C().toast(r.added+' subscription'+(r.added===1?'':'s')+' added'+(r.trials?' ('+r.trials+' on free trial)':'')); return load(); }); }).catch(fail);
   }
 
   /* ---- Overview ---- */
