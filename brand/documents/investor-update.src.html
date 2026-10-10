@@ -1,0 +1,65 @@
+<title>Churpay investor update</title>
+<style>
+@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}
+{{CSS}}
+/* The monthly investor update: one page from the Board's scorecard, in the document template (business-plan layout). Filled by routes.super-board.js. */
+.wrap{max-width:880px;margin:0 auto;padding-inline:24px;padding-block:24px 48px;display:grid;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{height:30px}
+.top .meta{font-size:12.5px;color:var(--muted);text-align:right}
+.greet{grid-template-columns:1fr 180px;padding:22px 26px}.greet h1{font-size:28px}.greet .il{height:120px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.g4>*{min-width:0}
+.card h3{font-size:16px;font-weight:600}
+.card p{font-size:14px;color:var(--muted);margin-top:6px}
+.kpi span{font-size:12px;color:var(--muted);display:block}
+.kpi b{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.kpi em{font-style:normal;font-size:12.5px;color:var(--teal-deep);display:block;margin-top:2px}
+.words{font-size:14.5px;line-height:1.6;color:var(--ink);white-space:pre-wrap;margin-top:8px}
+.rows{margin-top:12px}
+.sig{font-size:12px;color:var(--muted);padding-top:12px;border-top:1px solid var(--line)}
+@media (max-width:760px){.g4{grid-template-columns:1fr 1fr}.greet{grid-template-columns:1fr}.greet .il{display:none}}
+@media print{body{background:#fff}.wrap{padding:0}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}.greet{break-inside:avoid}}
+</style>
+{{SPRITE}}
+<div class="wrap">
+  <header class="top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="meta">Investor update · {{MONTH}}<br>Prepared {{PREPARED}} · confidential</div>
+  </header>
+
+  <div class="greet">
+    <div>
+      <div class="eyebrow">Churpay (Pty) Ltd · Johannesburg</div>
+      <h1>{{MONTH}} at Churpay</h1>
+      <p>Church giving, safely and simply. These figures come straight from Churpay’s own records, the same ones the owner watches every day.</p>
+    </div>
+    <svg class="il" aria-hidden="true"><use href="#il-growth"/></svg>
+  </div>
+
+  <div class="g4">
+    <div class="card kpi"><span>Monthly recurring revenue</span><b class="num">{{MRR}}</b><em>{{ARR}} a year at this pace</em></div>
+    <div class="card kpi"><span>Paying churches</span><b class="num">{{PAYING}}</b><em>{{NEW}} new · {{LOST}} lost</em></div>
+    <div class="card kpi"><span>Giving processed</span><b class="num">{{GPV}}</b><em>{{GIFTS}} gifts · {{GIVERS}} givers</em></div>
+    <div class="card kpi"><span>{{PROFIT_LABEL}}</span><b class="num">{{PROFIT}}</b><em>income {{INCOME}} · costs {{COSTS}}</em></div>
+  </div>
+
+  <div class="card">
+    <h3>Highlights</h3>
+    <div class="rows">{{HIGHLIGHTS}}</div>
+  </div>
+
+  {{NARRATIVE}}
+  {{ASKS}}
+
+  <div class="card">
+    <h3>Unit economics</h3>
+    <div class="rows">
+      <div><svg class="il" aria-hidden="true"><use href="#il-counter"/></svg><span><b>Take rate {{TAKE}}</b><small>Churpay’s fees {{FEES}} on the giving processed · gross margin {{MARGIN}}</small></span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-greeter"/></svg><span><b>Cost to win a church {{CAC}}</b><small>lifetime value {{LTV}} · paid back in {{PAYBACK}}</small></span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-keys"/></svg><span><b>Churn {{CHURN}}</b><small>{{NRR}}</small></span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-builder"/></svg><span><b>Cash {{CASH}}</b><small>{{RUNWAY}}</small></span></div>
+    </div>
+  </div>
+
+  <p class="sig">Churpay never holds church money; giving settles to each church’s own Paystack subaccount. Churpay (Pty) Ltd is not VAT-registered. Figures are from Churpay’s records at the time of preparing; demo churches are left out.</p>
+</div>

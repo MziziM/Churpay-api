@@ -173,34 +173,46 @@
   }
 
   /* ---- Investor update ---- */
+  var HIGHLIGHT_ILLO=['ob-coins','ob-church','ob-gift','ob-people','ob-cert','ob-bank'];
   function renderUpdate(host){
     clear(host); var u=data.update; if(!u) return; var m=u.metrics;
-    var c=card('Investor update · '+monthLabel(u.month),'One page a month, from the scorecard, with your words. Investors fund founders who report before they are asked.',{icon:'printer',label:'Open the page',onClick:function(){ window.open(API+'/board/update/html?month='+u.month+'&token='+encodeURIComponent(token()),'_blank'); }});
-    var pick=make('div','fin-actions'); var sel=make('select'); sel.setAttribute('aria-label','Month'); data.scorecard.series.slice(0,-1).slice().reverse().forEach(function(s){ var o=document.createElement('option'); o.value=s.month; o.textContent=monthLabel(s.month); sel.appendChild(o); }); sel.value=u.month;
+    // the month to report on, and the page itself
+    var sel=make('select'); sel.setAttribute('aria-label','Month'); data.scorecard.series.slice(0,-1).slice().reverse().forEach(function(s){ var o=document.createElement('option'); o.value=s.month; o.textContent=monthLabel(s.month); sel.appendChild(o); }); sel.value=u.month;
     sel.addEventListener('change',function(){ request('/board/update?month='+sel.value).then(function(d){ data.update=d; renderUpdate(host); }).catch(fail); });
-    pick.appendChild(sel);
-    var openBtn=btn('Open the one-pager','printer'); openBtn.addEventListener('click',function(){ openUpdatePage(u.month); }); pick.appendChild(openBtn);
-    c.appendChild(pick);
-    c.appendChild(LockUI.kpis([
-      {label:'MRR',value:rands(m.mrrCents),note:'ARR '+randsK(m.arrCents)},
-      {label:'Paying churches',value:String(m.payingChurches),note:m.newPaying+' new · '+m.lostPaying+' lost'},
-      {label:'Giving processed',value:rands(m.gpvCents),note:m.membersGiving+' givers'},
-      {label:m.profitCents>=0?'Profit':'Loss',value:rands(Math.abs(m.profitCents)),note:'income '+randsK(m.incomeCents)+' · costs '+randsK(m.costsCents),tone:m.profitCents<0?'bad':''}
-    ],'four'));
-    var hl=make('ul','bd-highlights'); u.highlights.forEach(function(h){ hl.appendChild(make('li','',h)); }); c.appendChild(hl);
+    var openBtn=btn('Open the one-pager','printer','primary'); openBtn.addEventListener('click',function(){ openUpdatePage(u.month); });
+    host.appendChild(LockUI.head('Investor update · '+monthLabel(u.month),'One page a month, from the scorecard, with your words. Investors fund founders who report before they are asked.',[sel,openBtn]));
+    var grid=LockUI.grid();
+    // 1 · the month in numbers, as the page will show it
+    var mc=card(monthLabel(u.month)+' in numbers','What the page leads with',{label:'Scorecard',onClick:function(){ goPill('Scorecard'); }});
+    mc.appendChild(LockUI.big(rands(m.mrrCents),'monthly recurring revenue · '+randsK(m.arrCents)+' a year at this pace'));
+    mc.appendChild(LockUI.kpis([{label:'Paying churches',value:String(m.payingChurches),note:m.newPaying+' new · '+m.lostPaying+' lost'},{label:'Giving processed',value:rands(m.gpvCents),note:m.membersGiving+' givers'}],'half'));
+    var mr=LockUI.rows(); mr.appendChild(LockUI.row({illo:'ob-coins',title:(m.profitCents>=0?'Profit ':'Loss ')+rands(Math.abs(m.profitCents)),meta:'income '+rands(m.incomeCents)+' · costs '+rands(m.costsCents),kind:m.profitCents>=0?'ok':'late',word:m.profitCents>=0?'Profit':'Loss'}));
+    mr.appendChild(LockUI.row({illo:'ob-bank',title:'Cash and runway',meta:u.now.cashCents==null?'Add a month-end bank balance in Finance':rands(u.now.cashCents)+(u.now.runwayMonths==null?' · not losing money':' · '+u.now.runwayMonths+' months'),kind:u.now.cashCents==null?'wait':(u.now.runwayMonths!=null&&u.now.runwayMonths<6?'late':'ok'),word:u.now.cashCents==null?'Not set':(u.now.runwayMonths!=null&&u.now.runwayMonths<6?'Short':'OK')}));
+    mc.appendChild(mr); grid.appendChild(mc);
+    // 2 · highlights the scorecard wrote
+    var hc=card('Highlights','Written from the scorecard; your words go under them');
+    var hr=LockUI.rows(); (u.highlights||[]).forEach(function(h,i){ hr.appendChild(LockUI.row({illo:HIGHLIGHT_ILLO[i%HIGHLIGHT_ILLO.length],title:h})); }); if(!(u.highlights||[]).length) hr.appendChild(LockUI.row({illo:'ob-cert',title:'A quiet month',meta:'Nothing stood out in the numbers',kind:'off',word:'Quiet'}));
+    hc.appendChild(hr); grid.appendChild(hc);
+    // 3 · where it stands
+    var sc=card('This update',u.publishedAt?'Published · the page is ready to send':'A draft until you publish it');
+    var sr=LockUI.rows();
+    sr.appendChild(LockUI.row({illo:'ob-statement',title:u.narrative?'Your words are in':'Your words are missing',meta:u.narrative?String(u.narrative).slice(0,90)+(u.narrative.length>90?'…':''):'What happened, what you learned, what is next',kind:u.narrative?'ok':'wait',word:u.narrative?'Written':'Write'}));
+    sr.appendChild(LockUI.row({illo:'ob-chat',title:u.asks?'Asks are in':'No asks yet',meta:u.asks?String(u.asks).slice(0,90)+(u.asks.length>90?'…':''):'Introductions, hires, advice',kind:u.asks?'ok':'off',word:u.asks?'Written':'Optional'}));
+    sr.appendChild(LockUI.row({illo:'ob-cert',title:u.publishedAt?'Published '+new Date(u.publishedAt).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short'}):'Not published',meta:u.publishedAt?'Open the one-pager and send it':'Publish when the words are in',kind:u.publishedAt?'ok':'wait',word:u.publishedAt?'Sent':'Draft'}));
+    sc.appendChild(sr); grid.appendChild(sc); host.appendChild(grid);
+    // your words
+    var wc=card('From the founder','What happened, what you learned, what is next; and where investors can help this month');
     var form=make('div','bd-words');
-    var l1=make('label','field'); l1.appendChild(make('span','','From the founder — what happened, what you learned, what is next')); var ta=make('textarea'); ta.rows=7; ta.value=u.narrative||''; l1.appendChild(ta); form.appendChild(l1);
+    var l1=make('label','field'); l1.appendChild(make('span','','What happened, what you learned, what is next')); var ta=make('textarea'); ta.rows=7; ta.value=u.narrative||''; l1.appendChild(ta); form.appendChild(l1);
     var l2=make('label','field'); l2.appendChild(make('span','','Where investors can help this month (introductions, hires, advice)')); var ta2=make('textarea'); ta2.rows=3; ta2.value=u.asks||''; l2.appendChild(ta2); form.appendChild(l2);
-    var acts=make('div','fin-actions'); var save=btn('Save draft','device-floppy'); var pub=btn(u.publishedAt?'Update the published page':'Publish','send','primary');
-    function put(publish){ return request('/board/update',{method:'PUT',body:{month:u.month,narrative:ta.value,asks:ta2.value,publish:publish}}).then(function(d){ data.update=d; C().toast(publish?'Published · open the page and send it':'Draft saved'); renderUpdate(host); }).catch(fail); }
+    var save=btn('Save draft','device-floppy'); var pub=btn(u.publishedAt?'Update the published page':'Publish','send','primary');
+    function put(publish){ return request('/board/update',{method:'PUT',body:{month:u.month,narrative:ta.value,asks:ta2.value,publish:publish}}).then(function(d){ data.update=d; C().toast(publish?'Published · open the one-pager and send it':'Draft saved'); renderUpdate(host); }).catch(fail); }
     save.addEventListener('click',function(){ put(false); }); pub.addEventListener('click',function(){ put(true); });
-    acts.appendChild(save); acts.appendChild(pub); if(u.publishedAt) acts.appendChild(make('span','fine','Published '+new Date(u.publishedAt).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short'}))); form.appendChild(acts);
-    c.appendChild(form); host.appendChild(c);
+    form.appendChild(LockUI.actions([pub,save])); wc.appendChild(form); host.appendChild(wc);
   }
   function openUpdatePage(month){
-    fetch(API+'/board/update/html?month='+month,{headers:{Authorization:'Bearer '+token()}}).then(function(r){ return r.text(); }).then(function(html){ var w=window.open('','_blank'); if(!w){ fail(new Error('Allow pop-ups to open the page')); return; } w.document.open(); w.document.write(html); w.document.close(); }).catch(fail);
+    fetch(API+'/board/update/html?month='+month,{headers:{Authorization:'Bearer '+token()}}).then(function(r){ if(!r.ok) throw new Error('Could not open the page'); return r.text(); }).then(function(html){ LockUI.viewer('Investor update · '+monthLabel(month), html); }).catch(fail);
   }
-
   /* ---- Risks and decisions ---- */
   function renderRisks(host){
     clear(host); var r=data.risks||[], dec=data.decisions||[];

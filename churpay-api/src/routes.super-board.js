@@ -19,6 +19,8 @@ import { createMoney, cashAndRunway, monthList, runwayMonths, ONLINE_GIFT_SQL, N
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
+// the investor update one-pager in the document template (brand/documents/investor-update.src.html, built by build.py)
+const UPDATE_TEMPLATE = readFileSync(new URL("./data/investor-update.html", import.meta.url), "utf8");
 const LIVE_CHURCH = `coalesce(c.active, true) and coalesce(c.is_demo, false) = false`;
 const LIST = { GROWTH_MONTHLY: 49900, GROWTH_ANNUAL: 499900, CHURCH_PLUS_MONTHLY: 149900, CHURCH_PLUS_ANNUAL: 1499900 };
 const METRICS = ["payingChurches", "mrrCents", "gpvCents", "newPaying", "churnPct", "nrrPct", "cacCents", "grossMarginPct", "membersGiving"];
@@ -297,21 +299,24 @@ export function createBoardRouter({ db, requireSuperRole }) {
   }));
   router.get("/board/update/html", requireRead, wrap(async (req, res) => {
     const u = await updateFor(text(req.query.month, 7) || monthList(2)[0]);
-    const R = (c) => `R${(Number(c || 0) / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 })}`;
+    const R = (c) => `R${(Number(c || 0) / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 }).replace(/,/g, " ")}`;
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
     const m = u.metrics, label = new Date(`${u.month}-15T00:00:00Z`).toLocaleDateString("en-ZA", { month: "long", year: "numeric", timeZone: TZ });
-    const tile = (l, v, n) => `<div class="t"><span>${esc(l)}</span><b>${esc(v)}</b>${n ? `<small>${esc(n)}</small>` : ""}</div>`;
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Churpay investor update · ${esc(label)}</title>
-<style>html,body{margin:0;background:#F1F2F3;color:#141B22;font-family:"Figtree",system-ui,sans-serif}.p{max-width:860px;margin:18px auto;background:#fff;border-radius:20px;padding:28px 30px;display:grid;gap:18px}
-h1{margin:0;font-size:26px}.sub{color:#5B6570;font-size:14px}.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.t{background:#F1F2F3;border-radius:14px;padding:12px 14px}.t span{display:block;font-size:12px;color:#5B6570}.t b{display:block;font-size:22px;margin-top:2px}.t small{display:block;font-size:11.5px;color:#5B6570;margin-top:2px}
-h2{margin:6px 0 0;font-size:16px}ul{margin:0;padding-left:18px;line-height:1.5}p{margin:0;line-height:1.55;white-space:pre-wrap}.foot{font-size:12px;color:#5B6570;border-top:1px solid #E4E7EA;padding-top:10px}@media print{html,body{background:#fff}.p{margin:0;box-shadow:none}}</style></head><body><div class="p">
-<div><h1>Churpay · investor update · ${esc(label)}</h1><div class="sub">From the owner portal’s Board · prepared ${new Date().toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: TZ })}</div></div>
-<div class="tiles">${tile("Monthly recurring revenue", R(m.mrrCents), `a year at this pace ${R(m.arrCents)}`)}${tile("Paying churches", String(m.payingChurches), `${m.newPaying} new · ${m.lostPaying} lost`)}${tile("Giving processed", R(m.gpvCents), `${m.gifts} gifts · ${m.membersGiving} givers`)}${tile("Take rate", m.takeRatePct == null ? "–" : `${m.takeRatePct}%`, `fees ${R(m.feesCents)}`)}
-${tile("Income", R(m.incomeCents), `costs ${R(m.costsCents)}`)}${tile(m.profitCents >= 0 ? "Profit" : "Loss", R(Math.abs(m.profitCents)), "")}${tile("Churn", m.churnPct == null ? "–" : `${m.churnPct}%`, m.nrrPct == null ? "net revenue retention: not a year in yet" : `net revenue retention ${m.nrrPct}%`)}${tile("Cash · runway", u.now.cashCents == null ? "Not set" : R(u.now.cashCents), u.now.runwayMonths == null ? "" : `${u.now.runwayMonths} months`)}</div>
-<h2>Highlights</h2><ul>${u.highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
-${u.narrative ? `<h2>From the founder</h2><p>${esc(u.narrative)}</p>` : ""}${u.asks ? `<h2>Where you can help</h2><p>${esc(u.asks)}</p>` : ""}
-<div class="foot">Unit economics: cost to win a church ${m.cacCents == null ? "not yet measurable" : R(m.cacCents)} · lifetime value ${m.ltvCents == null ? "–" : R(m.ltvCents)} · payback ${m.paybackMonths == null ? "–" : m.paybackMonths + " months"} · gross margin ${m.grossMarginPct == null ? "–" : m.grossMarginPct + "%"}. Churpay never holds church money; giving settles to each church’s own Paystack subaccount.</div>
-</div></body></html>`;
+    const row = (il, title, small) => `<div><svg class="il" aria-hidden="true"><use href="#${il}"/></svg><span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></div>`;
+    const words = (title, body) => body ? `<div class="card"><h3>${esc(title)}</h3><div class="words">${esc(body)}</div></div>` : "";
+    const fill = {
+      MONTH: esc(label), PREPARED: esc(new Date().toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: TZ })),
+      MRR: R(m.mrrCents), ARR: R(m.arrCents), PAYING: String(m.payingChurches), NEW: String(m.newPaying), LOST: String(m.lostPaying),
+      GPV: R(m.gpvCents), GIFTS: String(m.gifts), GIVERS: String(m.membersGiving),
+      PROFIT_LABEL: m.profitCents >= 0 ? "Profit" : "Loss", PROFIT: R(Math.abs(m.profitCents)), INCOME: R(m.incomeCents), COSTS: R(m.costsCents),
+      HIGHLIGHTS: u.highlights.map((h, i) => row(["il-growth", "il-give", "il-greeter", "il-counter", "il-support"][i % 5], h, "")).join("") || row("il-notes", "A quiet month", "Nothing stood out in the numbers"),
+      NARRATIVE: words("From the founder", u.narrative), ASKS: words("Where you can help", u.asks),
+      TAKE: m.takeRatePct == null ? "–" : `${m.takeRatePct}%`, FEES: R(m.feesCents), MARGIN: m.grossMarginPct == null ? "–" : `${m.grossMarginPct}%`,
+      CAC: m.cacCents == null ? "not yet measurable" : R(m.cacCents), LTV: m.ltvCents == null ? "–" : R(m.ltvCents), PAYBACK: m.paybackMonths == null ? "–" : `${m.paybackMonths} months`,
+      CHURN: m.churnPct == null ? "–" : `${m.churnPct}%`, NRR: m.nrrPct == null ? "net revenue retention: not a year in yet" : `net revenue retention ${m.nrrPct}%`,
+      CASH: u.now.cashCents == null ? "not set" : R(u.now.cashCents), RUNWAY: u.now.cashCents == null ? "add a month-end bank balance in Finance" : u.now.runwayMonths == null ? "not losing money at this pace" : `${u.now.runwayMonths} months of runway at this pace`,
+    };
+    const html = UPDATE_TEMPLATE.replace(/\{\{([A-Z_]+)\}\}/g, (all, key) => (key in fill ? fill[key] : all));
     res.setHeader("Cache-Control", "no-store"); res.type("html").send(html);
   }));
 

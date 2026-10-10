@@ -59,5 +59,20 @@
   function grid(cls){ return make('div','nv-grid hy lock-grid'+(cls?' '+cls:'')); }
   function fine(text){ return make('p','fine',text); }
   function actions(buttons){ var bar=make('div','fin-actions lock-actions'); (buttons||[]).forEach(function(b){ if(b) bar.appendChild(b); }); return bar; }
-  window.LockUI={make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
+  // a page shown inside the portal, with Print (the same viewer as payslips and the investor pack); never a public link
+  function viewer(title, html, sub){
+    var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex='1200';
+    var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label',title);
+    var head=make('div','beta-form-modal__head'); var tw=make('div'); tw.appendChild(make('h3','',title)); tw.appendChild(make('p','',sub||'Print, or choose Save as PDF in the print window')); head.appendChild(tw);
+    var hb=make('div','sales-crm-modal-actions'); var pr=make('button','btn primary'); pr.type='button'; pr.appendChild(icon('printer')); pr.appendChild(document.createTextNode(' Print'));
+    var x=make('button','beta-form-modal__close'); x.type='button'; x.setAttribute('aria-label','Close'); x.appendChild(icon('x')); hb.appendChild(pr); hb.appendChild(x); head.appendChild(hb);
+    var frame=make('iframe','team-pay-frame'); frame.setAttribute('title',title); frame.srcdoc=html;
+    panel.appendChild(head); panel.appendChild(frame); backdrop.appendChild(panel); document.body.appendChild(backdrop); document.body.classList.add('beta-form-modal-open');
+    function close(){ backdrop.remove(); document.removeEventListener('keydown',onKey,true); if(!document.querySelector('.sales-crm-modal-backdrop')) document.body.classList.remove('beta-form-modal-open'); }
+    function onKey(ev){ if(ev.key==='Escape'){ ev.preventDefault(); close(); } }
+    document.addEventListener('keydown',onKey,true); x.addEventListener('click',close);
+    pr.addEventListener('click',function(){ try{ frame.contentWindow.focus(); frame.contentWindow.print(); }catch(_e){} }); pr.focus();
+    return {close:close};
+  }
+  window.LockUI={viewer:viewer,make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
 })();
