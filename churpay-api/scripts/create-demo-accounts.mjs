@@ -7,6 +7,10 @@
 //   node scripts/create-demo-accounts.mjs --member
 //        only the reps' member-app login (demo.member@churpay.com): a fresh password, printed once. The admin and
 //        kiosk logins are left alone.
+//   node scripts/create-demo-accounts.mjs --pastor
+//        only the reps' pastor login (demo.pastor@churpay.com) on the seeded pastor Sipho Dlamini (DM-0001), so the
+//        pastor tabs show his diary, care and testimonies: a fresh password, printed once. Needs seed-demo-church.mjs
+//        first; a seed --reset recreates him without a login, so run --pastor again after one.
 //   node scripts/create-demo-accounts.mjs --smoke-member-token <file>
 //        only the smoke-test member (demo.smoke@churpay.com, role member): a fresh random password nobody sees, a
 //        sign-in, and its token written to <file> (mode 600). The admin and kiosk logins are left alone. Used by
@@ -22,6 +26,7 @@ const ADMIN_EMAIL = "demo.admin@churpay.com";
 const ADMIN_NAME = "Demo Admin";
 const MEMBER_EMAIL = "demo.member@churpay.com";
 const MEMBER_NAME = "Demo Member";
+const PASTOR_EMAIL = "demo.pastor@churpay.com";
 const SMOKE_MEMBER_EMAIL = "demo.smoke@churpay.com";
 const SMOKE_MEMBER_NAME = "Demo Smoke Member";
 // Same roles the portal gives each kiosk mode (KIOSK_DEVICE_MODE_ROLE_MAP in routes.payments.js).
@@ -177,8 +182,41 @@ async function memberOnly() {
   console.log("Shown once. Run --member again to issue a new one (the old one stops working).\n");
 }
 
+async function pastorOnly() {
+  const password = makePassword();
+  const { church, pastor } = await db.tx(async (t) => {
+    const found = await findDemoChurch(t);
+    if (!found.is_demo) throw new Error(`${found.name} is not marked is_demo; run this script once without flags first.`);
+    const seeded = await t.oneOrNone(
+      "select id, full_name from members where church_id=$1 and member_id='DM-0001' and lower(coalesce(role,''))='pastor' limit 1",
+      [found.id]
+    );
+    if (!seeded) throw new Error("The demo church has no seeded pastor (DM-0001); run scripts/seed-demo-church.mjs first.");
+    const other = await t.oneOrNone("select id from members where lower(email)=lower($1) and id<>$2 limit 1", [PASTOR_EMAIL, seeded.id]);
+    if (other) {
+      // left over from before a seed --reset: the address moves to today's seeded pastor
+      const keep = await t.oneOrNone("select church_id, member_id from members where id=$1", [other.id]);
+      if (String(keep.church_id) !== String(found.id)) throw new Error(`${PASTOR_EMAIL} belongs to another church; refusing to move it.`);
+      await t.none("update members set email=null, updated_at=now() where id=$1", [other.id]);
+    }
+    // the address is ours and never receives mail, so it is marked verified (sign-in requires it)
+    await t.none(
+      `update members set email=$2, password_hash=$3, email_verified=true, email_verified_at=coalesce(email_verified_at, now()),
+         staff_title=coalesce(nullif(staff_title,''), 'Senior Pastor'), updated_at=now() where id=$1`,
+      [seeded.id, PASTOR_EMAIL, await bcrypt.hash(password, 10)]
+    );
+    return { church: found, pastor: seeded };
+  });
+  console.log(`\nDemo pastor for ${church.name}: ${pastor.full_name}, Senior Pastor\n`);
+  console.log("Churpay app > Sign in (opens the pastor tabs)");
+  console.log(`  email     ${PASTOR_EMAIL}`);
+  console.log(`  password  ${password}\n`);
+  console.log("Shown once. Run --pastor again to issue a new one (the old one stops working), and after any seed --reset.\n");
+}
+
 async function main() {
   if (process.argv.includes("--member")) return memberOnly();
+  if (process.argv.includes("--pastor")) return pastorOnly();
   const tokenFile = argValue("smoke-member-token");
   if (tokenFile) return smokeMemberToken(tokenFile);
   const adminPassword = makePassword();
