@@ -39,6 +39,10 @@
       .then(function(res){ return res.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(_e){} if(!res.ok) throw new Error((j&&j.error)||('HTTP '+res.status)); return j; }); });
   }
   var STREAMS=[['fees','Giving fees'],['subscriptions','Subscriptions'],['packs','Message packs'],['kit','Church kit']];
+  var STREAM_ILLO={fees:'ob-gift',subscriptions:'ob-coins',packs:'ob-chat',kit:'ob-laptop'};
+  var COST_ILLO={TECH:'ob-laptop',MESSAGING:'ob-chat',APPS:'ob-qr',MARKETING:'ob-speaker',TRAVEL:'ob-car',OFFICE:'ob-call',PROFESSIONAL:'ob-cert',HARDWARE:'ob-projector',BANK:'ob-bank',SALARIES_OTHER:'ob-people',OTHER:'ob-coins'};
+  // open another pill of the Finance tab (the corner chip on a card)
+  function goPill(label){ var panel=hosts.overview&&hosts.overview.closest('.panel'); var b=panel&&Array.prototype.filter.call(panel.querySelectorAll('.section-tabs button'),function(x){ return (x.querySelector('.qa-label')||x).textContent.trim()===label; })[0]; if(b) b.click(); }
 
   var data=null, hosts={}, mounted=false;
   function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
@@ -53,7 +57,7 @@
   }
   function costOf(m, key){ return key.indexOf('cat:')===0 ? Number(m.costs.byCategory[key.slice(4)]||0) : Number(m.costs[key]||0); }
   function planRow(ym){ return (data.plan.rows||[]).filter(function(r){ return r.month===ym; })[0]||null; }
-  function card(title, sub){ var c=make('section','card sunset sales-crm-records fin-card'); c.setAttribute('data-sunset-record','1'); if(title) c.appendChild(make('h3','',title)); if(sub) c.appendChild(make('p','sub',sub)); return c; }
+  function card(title, sub){ return LockUI.card(title, sub); }
   function tableInto(host, cols, rows, empty, label){ var t=make('div','beta-table-host fin-table'); host.appendChild(t); if(window.BetaTables) BetaTables.renderInto(t, cols, rows, empty||'Nothing yet.', {ariaLabel:label||'Finance', noPaging:true}); return t; }
   function actionsBar(){ var bar=make('div','fin-actions');
     var add=btn('Add a cost','plus','primary'); add.setAttribute('data-fin','add'); add.addEventListener('click',function(){ editEntry(null,'COST'); });
@@ -102,46 +106,39 @@
   function renderOverview(host){
     clear(host); var m=cur(), p=prev(); if(!m) return;
     host.appendChild(actionsBar());
-    var tiles=make('div','fin-tiles');
-    function tile(label, value, note, tone){ var d=make('div','fin-tile'); d.appendChild(make('span','',label)); var b=make('b','num'+(tone?' '+tone:''),value); d.appendChild(b); if(note) d.appendChild(make('small','',note)); tiles.appendChild(d); }
     var change=p&&p.income.total?Math.round((m.income.total-p.income.total)/p.income.total*100):null;
-    tile('Income · '+monthLabel(m.month,true)+' so far', rands(m.income.total), change==null?'':(change>=0?'▲ ':'▼ ')+Math.abs(change)+'% on '+monthLabel(p.month,true), change!=null&&change<0?'bad':'');
-    tile('Costs · '+monthLabel(m.month,true), rands(m.costs.total), m.costs.team?'Team pay '+randsK(m.costs.team):'');
     var pr=planRow(m.month);
-    tile('Profit · '+monthLabel(m.month,true), rands(m.profit), pr?'Plan '+randsK((pr.revenue-pr.cost)*100):'', m.profit<0?'bad':'good');
-    if(data.cash==null) tile('Cash in the bank', 'Not set', 'Add a month-end bank balance', '');
-    else tile('Cash · runway', rands(data.cash), data.runway==null?'Not losing money':data.runway+' month'+(data.runway===1?'':'s')+' at this pace', data.cash<0?'bad':'');
-    host.appendChild(tiles);
-    var grid=make('div','fin-grid');
-    var chartCard=card('Income and costs by month','Teal is income, grey is costs, the line is the plan’s income'); var canvasWrap=make('div','fin-chart'); var canvas=make('canvas'); canvasWrap.appendChild(canvas); chartCard.appendChild(canvasWrap); grid.appendChild(chartCard);
-    var streams=card('Where income comes from',monthLabel(m.month)+' so far');
-    var rows=make('div','fin-rows'); STREAMS.forEach(function(s){ var r=make('div','fin-row'); r.appendChild(make('span','',s[1])); r.appendChild(make('b','num',rands(m.income[s[0]]))); rows.appendChild(r); });
-    var per=m.liveChurches?Math.round(m.income.total/m.liveChurches):0; var r2=make('div','fin-row muted'); r2.appendChild(make('span','','Income per church giving online ('+m.liveChurches+')')); r2.appendChild(make('b','num',rands(per))); rows.appendChild(r2);
-    streams.appendChild(rows); grid.appendChild(streams); host.appendChild(grid);
-    var grid2=make('div','fin-grid even'); grid2.appendChild(bankCard()); grid2.appendChild(owedCard()); host.appendChild(grid2);
+    host.appendChild(LockUI.kpis([
+      {label:'Income · '+monthLabel(m.month,true)+' so far',value:rands(m.income.total),note:change==null?'':(change>=0?'▲ ':'▼ ')+Math.abs(change)+'% on '+monthLabel(p.month,true),tone:change!=null&&change<0?'bad':''},
+      {label:'Costs · '+monthLabel(m.month,true),value:rands(m.costs.total),note:m.costs.team?'Team pay '+randsK(m.costs.team):''},
+      {label:'Profit · '+monthLabel(m.month,true),value:rands(m.profit),note:pr?'Plan '+randsK((pr.revenue-pr.cost)*100):'',tone:m.profit<0?'bad':'good'},
+      data.cash==null?{label:'Cash in the bank',value:'Not set',note:'Add a month-end bank balance'}:{label:'Cash · runway',value:rands(data.cash),note:data.runway==null?'Not losing money':data.runway+' month'+(data.runway===1?'':'s')+' at this pace',tone:data.cash<0?'bad':''}
+    ]));
+    var grid=LockUI.grid('wide');
+    var chartCard=LockUI.card('Income and costs by month','Teal is income, grey is costs, the line is the plan’s income',{label:'Profit and loss',onClick:function(){ goPill('Profit and loss'); }}); var canvasWrap=make('div','fin-chart'); var canvas=make('canvas'); canvasWrap.appendChild(canvas); chartCard.appendChild(canvasWrap); grid.appendChild(chartCard);
+    var streams=LockUI.card('Where income comes from',monthLabel(m.month)+' so far',{label:'Income',onClick:function(){ goPill('Income'); }});
+    var r=LockUI.rows(); STREAMS.forEach(function(s){ r.appendChild(LockUI.row({illo:STREAM_ILLO[s[0]],title:s[1],amount:rands(m.income[s[0]])})); });
+    var per=m.liveChurches?Math.round(m.income.total/m.liveChurches):0; r.appendChild(LockUI.row({illo:'ob-church',title:'Per church giving online',meta:m.liveChurches+' church'+(m.liveChurches===1?'':'es')+' this month',amount:rands(per)}));
+    streams.appendChild(r); grid.appendChild(streams); host.appendChild(grid);
+    var grid2=LockUI.grid('two'); grid2.appendChild(bankCard()); grid2.appendChild(owedCard()); host.appendChild(grid2);
     drawChart(canvas);
   }
-  // does the bank agree? each month-end balance against the one before it plus everything recorded in between
   function bankCard(){
-    var c=card('Matches the bank','Enter the bank balance at each month end. Churpay checks it against the one before plus everything recorded in between.');
-    var rows=make('div','fin-rows');
-    var checks=(data.checks||[]).slice().reverse();
-    if(!data.balances||!data.balances.length){ rows.appendChild(make('p','sub','No bank balance yet. Add last month-end’s balance from your statement.')); }
-    else if(!checks.length){ var b0=data.balances[data.balances.length-1]; var r0=make('div','fin-row'); r0.appendChild(make('span','','Starting balance · '+String(b0.onDate).slice(0,10))); r0.appendChild(make('b','num',rands(b0.balanceCents))); rows.appendChild(r0); rows.appendChild(make('p','sub','Add next month-end’s balance to see the first check.')); }
-    checks.slice(0,4).forEach(function(k){ var r=make('div','fin-row fin-check'); var left=make('div'); left.appendChild(make('span','',String(k.onDate).slice(0,10)+' · bank '+rands(k.balanceCents))); left.appendChild(make('small','','Expected '+rands(k.expectedCents)));
-      r.appendChild(left); var off=Math.abs(k.differenceCents)<=10000; r.appendChild(make('em','stw '+(off?'ok':'late'),off?'Matches':(k.differenceCents>0?'Bank has '+rands(k.differenceCents)+' more':'Bank has '+rands(-k.differenceCents)+' less'))); rows.appendChild(r); });
-    if(checks.some(function(k){ return Math.abs(k.differenceCents)>10000; })) rows.appendChild(make('p','fine','A gap means a cost, income or money in that is not recorded yet. Import that month’s bank statement to find it.'));
-    c.appendChild(rows); var bar=make('div','fin-actions'); var add=btn('Add month-end balance','building-bank'); add.addEventListener('click',editBalance); bar.appendChild(add); c.appendChild(bar);
+    var c=LockUI.card('Matches the bank','The balance at each month end, against the one before plus everything recorded in between');
+    var checks=(data.checks||[]).slice().reverse(); var r=LockUI.rows();
+    if(!data.balances||!data.balances.length) r.appendChild(LockUI.row({illo:'ob-bank',title:'No bank balance yet',meta:'Add last month-end’s balance from your statement',kind:'wait',word:'Add',onClick:readOnly()?null:editBalance}));
+    else if(!checks.length){ var b0=data.balances[data.balances.length-1]; r.appendChild(LockUI.row({illo:'ob-bank',title:'Starting balance · '+String(b0.onDate).slice(0,10),meta:'Add next month-end’s balance to see the first check',amount:rands(b0.balanceCents)})); }
+    checks.slice(0,4).forEach(function(k){ var off=Math.abs(k.differenceCents)<=10000; r.appendChild(LockUI.row({illo:'ob-statement',title:String(k.onDate).slice(0,10)+' · bank '+rands(k.balanceCents),meta:'Expected '+rands(k.expectedCents),kind:off?'ok':'late',word:off?'Matches':(k.differenceCents>0?'Bank has '+rands(k.differenceCents)+' more':'Bank has '+rands(-k.differenceCents)+' less')})); });
+    c.appendChild(r);
+    if(checks.some(function(k){ return Math.abs(k.differenceCents)>10000; })) c.appendChild(LockUI.fine('A gap means a cost, income or money in that is not recorded yet. Import that month’s bank statement to find it.'));
+    var add=btn('Add month-end balance','building-bank'); add.addEventListener('click',editBalance); c.appendChild(LockUI.actions([add]));
     return c;
   }
-  // money churches owe Churpay: invoices issued and not yet paid
   function owedCard(){
-    var list=data.debtors||[]; var c=card('Owed to Churpay',list.length?list.length+' unpaid invoice'+(list.length===1?'':'s')+' · '+rands(data.owedCents):'Every invoice is paid');
-    var rows=make('div','fin-rows');
-    list.slice(0,6).forEach(function(d){ var r=make('div','fin-row'); var left=make('div'); left.appendChild(make('span','',d.churchName)); left.appendChild(make('small','',(d.invoiceNumber||'Invoice')+(d.kind&&d.kind!=='PLAN'?' · message pack':'')+(d.dueAt?' · due '+String(d.dueAt).slice(0,10):'')));
-      r.appendChild(left); var right=make('div','fin-right'); right.appendChild(make('b','num',rands(d.amountCents))); right.appendChild(make('em','stw '+(d.daysOverdue>0?'late':'wait'),d.daysOverdue>0?d.daysOverdue+' day'+(d.daysOverdue===1?'':'s')+' late':'Not due yet')); r.appendChild(right); rows.appendChild(r); });
-    if(list.length>6) rows.appendChild(make('p','sub','and '+(list.length-6)+' more'));
-    c.appendChild(rows); return c;
+    var list=data.debtors||[]; var c=LockUI.card('Owed to Churpay',list.length?list.length+' unpaid invoice'+(list.length===1?'':'s')+' · '+rands(data.owedCents):'Every invoice is paid');
+    LockUI.list(c, list.slice(0,6), function(d){ return {illo:'ob-statement',title:d.churchName,meta:(d.invoiceNumber||'Invoice')+(d.kind&&d.kind!=='PLAN'?' · message pack':'')+(d.dueAt?' · due '+String(d.dueAt).slice(0,10):''),amount:rands(d.amountCents),kind:d.daysOverdue>0?'late':'wait',word:d.daysOverdue>0?d.daysOverdue+' day'+(d.daysOverdue===1?'':'s')+' late':'Not due yet'}; }, 'Every invoice is paid');
+    if(list.length>6) c.appendChild(LockUI.fine('and '+(list.length-6)+' more'));
+    return c;
   }
   function drawChart(canvas){
     if(!window.Chart) return;
@@ -164,25 +161,20 @@
       {label:'Churches giving online',align:'right',render:function(m){ return String(m.liveChurches); }}
     ]), ms, '', 'Income by month');
     host.appendChild(c);
+    var grid=LockUI.grid();
     // what is given away and what was lost (founder 2026-10-09: "not to lose money")
-    var ga=data.givenAway||[]; var g=card('Given away',ga.length?rands(data.givenAwayPerMonthCents)+' a month in free months and cut prices, on '+ga.length+' church'+(ga.length===1?'':'es'):'No free months or cut prices running');
-    if(ga.length) tableInto(g,[
-      {label:'Church',render:function(x){ return make('strong','',x.churchName); }},
-      {label:'Plan',render:function(x){ return String(x.planCode||'').replace(/_/g,' ').toLowerCase(); }},
-      {label:'What',render:function(x){ return x.why; }},
-      {label:'Given by',render:function(x){ return x.repEmail||'You'; }},
-      {label:'Until',render:function(x){ return x.until?new Date(x.until).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}):'No end set'; }},
-      {label:'A month',align:'right',render:function(x){ return make('strong','num',rands(x.perMonthCents)); }}
-    ], ga, '', 'Given away');
-    host.appendChild(g);
-    var lo=data.lost||{n:0,perMonthCents:0}; var l=card('Lost',lo.n?lo.n+' paying church'+(lo.n===1?'':'es')+' stopped in the last 12 months · '+rands(lo.perMonthCents)+' a month gone':'No paying church stopped in the last 12 months');
-    l.appendChild(make('p','sub','A church that stops paying gets a win-back call from its rep on day 1 and day 30; after 90 days unpaid the plan is cancelled by itself.'));
-    host.appendChild(l);
-    var pc=data.paystackCheck||{gifts:0,checked:0,mismatched:0,shortCents:0}; var pk=card('Paystack check',pc.checked?pc.checked+' of '+pc.gifts+' gifts in the last 30 days checked against Paystack’s own record · '+(pc.mismatched?pc.mismatched+' where Churpay’s share differs ('+rands(pc.shortCents)+' short)':'every share matches what we booked'):'Runs every night at 03:30: Paystack’s fee and Churpay’s share on each gift, against what we booked');
-    if(pc.lastCheckedAt) pk.appendChild(make('p','sub','Last checked '+new Date(pc.lastCheckedAt).toLocaleString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
-    host.appendChild(pk);
+    var ga=data.givenAway||[]; var g=LockUI.card('Given away',ga.length?rands(data.givenAwayPerMonthCents)+' a month in free months and cut prices, on '+ga.length+' church'+(ga.length===1?'':'es'):'Free months and cut prices running now');
+    LockUI.list(g, ga, function(x){ return {illo:'ob-gift',title:x.churchName,meta:[String(x.planCode||'').replace(/_/g,' ').toLowerCase(),x.why,'by '+(x.repEmail||'you'),x.until?'until '+new Date(x.until).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}):'no end set'].filter(Boolean).join(' · '),amount:rands(x.perMonthCents)+' a month'}; }, 'No free months or cut prices running');
+    grid.appendChild(g);
+    var lo=data.lost||{n:0,perMonthCents:0}; var l=LockUI.card('Lost','Paying churches that stopped in the last 12 months');
+    var lr=LockUI.rows(); lr.appendChild(LockUI.row({illo:'ob-church',title:lo.n?lo.n+' paying church'+(lo.n===1?'':'es')+' stopped':'No paying church stopped',meta:lo.n?rands(lo.perMonthCents)+' a month gone':'In the last 12 months',kind:lo.n?'late':'ok',word:lo.n?'Lost':'None'})); l.appendChild(lr);
+    l.appendChild(LockUI.fine('A church that stops paying gets a win-back call from its rep on day 1 and day 30; after 90 days unpaid the plan is cancelled by itself.'));
+    grid.appendChild(l);
+    var pc=data.paystackCheck||{gifts:0,checked:0,mismatched:0,shortCents:0}; var pk=LockUI.card('Paystack check','Every night at 03:30: Paystack’s fee and Churpay’s share on each gift, against what we booked');
+    var pr=LockUI.rows(); pr.appendChild(LockUI.row({illo:'ob-qr',title:pc.checked?pc.checked+' of '+pc.gifts+' gifts checked':'No gifts checked yet',meta:pc.checked?(pc.mismatched?pc.mismatched+' where Churpay’s share differs · '+rands(pc.shortCents)+' short':'every share matches what we booked'):'The last 30 days of gifts',kind:pc.mismatched?'late':'ok',word:pc.mismatched?'Differs':'Matches'}));
+    if(pc.lastCheckedAt) pr.appendChild(LockUI.row({illo:'ob-cal',title:'Last checked',meta:new Date(pc.lastCheckedAt).toLocaleString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}));
+    pk.appendChild(pr); grid.appendChild(pk); host.appendChild(grid);
   }
-
   /* ---- Costs ---- */
   function renderCosts(host){
     clear(host); host.appendChild(actionsBar());
@@ -190,18 +182,14 @@
     var lines=costLines(); var ms=months().slice().reverse();
     tableInto(c,[{label:'Month',render:function(m){ return monthLabel(m.month); }}].concat(lines.map(function(l){ return {label:l[1],align:'right',render:function(m){ var v=costOf(m,l[0]); return v?rands(v):'–'; }}; })).concat([
       {label:'Total',align:'right',render:function(m){ return make('strong','num',rands(m.costs.total)); }}]), ms, '', 'Costs by month');
-    var fs=data.settings||{}; var feeBar=make('div','fin-actions'); var feeBtn=btn('Paystack fee rate · '+(Number(fs.cardFeeBp||290)/100).toString().replace('.',',')+'% + '+rands(fs.cardFeeFixedCents==null?100:fs.cardFeeFixedCents)+(fs.cardFeeVat!==false?' + VAT':''),'percentage'); feeBtn.addEventListener('click',editFee); feeBar.appendChild(feeBtn); c.appendChild(feeBar);
+    var fs=data.settings||{}; var feeBtn=btn('Paystack fee rate · '+(Number(fs.cardFeeBp||290)/100).toString().replace('.',',')+'% + '+rands(fs.cardFeeFixedCents==null?100:fs.cardFeeFixedCents)+(fs.cardFeeVat!==false?' + VAT':''),'percentage'); feeBtn.addEventListener('click',editFee); c.appendChild(LockUI.actions([feeBtn]));
     host.appendChild(c);
     var list=card('What you added','Monthly costs repeat by themselves until you give them an end month');
-    tableInto(list,[
-      {label:'Date',render:function(e){ return String(e.spentOn).slice(0,10)+(e.recurring?(e.yearly?' · yearly':' · monthly'):''); }},
-      {label:'What',render:function(e){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',e.description)); w.appendChild(make('span','sales-crm-line muted',[e.kind==='FUNDING'?(data.fundingCategories[e.category]||e.category):(data.categories[e.category]||e.category),e.supplier,e.source==='BANK'?'from the bank':''].filter(Boolean).join(' · '))); return w; }},
-      {label:'Amount',align:'right',render:function(e){ return (e.kind==='FUNDING'?'+ ':'')+rands(e.amountCents)+(e.recurring?(e.yearly?' a year':' a month'):''); }},
-      {label:'Actions',render:function(e){ var w=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ editEntry(e,e.kind); }); var del=btn('Delete','trash'); del.addEventListener('click',function(){ C().formPanel({title:'Delete this entry?',detail:e.description+' · '+rands(e.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]}).then(function(v){ if(!v) return; return request('/finance/entries/'+e.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }); w.appendChild(ed); w.appendChild(del); return w; }}
-    ], data.entries, 'Nothing added yet. Add your monthly costs first: servers, WhatsApp, phones.', 'Costs you added');
+    LockUI.list(list, data.entries, function(e){ var funding=e.kind==='FUNDING';
+      var acts=readOnly()?[]:[{label:'Edit',icon:'pencil',onClick:function(){ editEntry(e,e.kind); }},{label:'Delete',cls:'danger',onClick:function(){ C().formPanel({title:'Delete this entry?',detail:e.description+' · '+rands(e.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]}).then(function(v){ if(!v) return; return request('/finance/entries/'+e.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }}];
+      return {illo:funding?'ob-bank':(COST_ILLO[e.category]||'ob-coins'),title:e.description,meta:[String(e.spentOn).slice(0,10),funding?(data.fundingCategories[e.category]||e.category):(data.categories[e.category]||e.category),e.supplier,e.source==='BANK'?'from the bank':'',e.endMonth?'until '+String(e.endMonth).slice(0,7):''].filter(Boolean).join(' · '),amount:(funding?'+ ':'')+rands(e.amountCents)+(e.recurring?(e.yearly?' a year':' a month'):''),amountCls:funding?'in':'',kind:funding?'new':(e.recurring?'ok':'off'),word:funding?'Money in':(e.recurring?(e.yearly?'Every year':'Every month'):'Once'),actions:acts}; }, 'Nothing added yet. Add your monthly costs first: servers, WhatsApp, phones.');
     host.appendChild(list);
   }
-
   /* ---- Profit and loss ---- */
   function pnlRows(){
     var out=[]; var ms=months();
@@ -270,17 +258,10 @@
     clear(host); var c=card('By office','The last 12 months for each office. Income: churches in the office’s province. Costs: its people, their claims and the costs given that office. Add offices in HR › Offices.');
     host.appendChild(c); var t=make('div'); c.appendChild(t); t.appendChild(make('p','sub','Loading…'));
     request('/finance/offices').then(function(r){ clear(t);
-      tableInto(t,[
-        {label:'Office',render:function(o){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',o.name)); w.appendChild(make('span','sales-crm-line muted',[o.city,o.province].filter(Boolean).join(' · ')||'–')); return w; }},
-        {label:'People',align:'right',render:function(o){ return String(o.people); }},
-        {label:'Income',align:'right',render:function(o){ return rands(o.incomeCents); }},
-        {label:'Costs',align:'right',render:function(o){ return rands(o.costsCents); }},
-        {label:'Profit',align:'right',status:false,render:function(o){ return make('strong','num'+(o.profitCents<0?' neg':''),rands(o.profitCents)); }}
-      ], r.offices, '', 'By office');
-      t.appendChild(make('p','fine','Company-wide, not split by office: Paystack card fees, church kit stock and commission paid in the CRM · '+rands(r.companyWideCostsCents)+' over the same 12 months.'));
+      LockUI.list(t, r.offices, function(o){ return {illo:'ob-house',title:o.name,meta:[[o.city,o.province].filter(Boolean).join(', '),o.people+' '+(o.people===1?'person':'people'),'income '+rands(o.incomeCents),'costs '+rands(o.costsCents)].filter(Boolean).join(' · '),amount:rands(o.profitCents),amountCls:o.profitCents<0?'neg':'in',kind:o.profitCents<0?'late':'ok',word:o.profitCents<0?'Loss':'Profit'}; }, 'No offices yet. Add them in HR › Offices.');
+      t.appendChild(LockUI.fine('Company-wide, not split by office: Paystack card fees, church kit stock and commission paid in the CRM · '+rands(r.companyWideCostsCents)+' over the same 12 months.'));
     }).catch(fail);
   }
-
   /* ---- Investor measures: what investors ask first ---- */
   function measureTiles(ms, host, cls){
     var tiles=make('div','fin-tiles'+(cls?' '+cls:''));
@@ -313,7 +294,7 @@
   /* ---- Investor pack ---- */
   function renderPack(host){
     clear(host); var c=card('Investor pack','One page from today’s numbers: what Churpay earns, what it costs, cash and runway, and the plan. Print it or save it as a PDF and send it to whoever you choose.');
-    var bar=make('div','fin-actions'); var open=btn('Open the investor pack','presentation','primary'); open.addEventListener('click',openPack); bar.appendChild(open); c.appendChild(bar);
+    var r=LockUI.rows(); r.appendChild(LockUI.row({illo:'ob-cert',title:'Investor pack',meta:'Live figures · '+new Date().toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'}),kind:'ok',word:'Open',onClick:openPack})); c.appendChild(r);
     host.appendChild(c);
   }
   function packHtml(){
@@ -362,12 +343,11 @@
     ['Later','Mutual bank','Only once the loan book and deposit base earn it. R10m capital, not R250m.']
   ];
   function renderBank(host){
-    clear(host); var c=card('CP Bank plan','A bank for everyone, built through the church: loans priced on real giving records, church building finance repaid from the payout, and a path to a licence in stages. Draft 2, 10 October 2026. Open it to read or print; it stays in this portal and is never a public link.');
-    var bar=make('div','fin-actions'); var open=btn('Open the CP Bank plan','building-bank','primary'); open.addEventListener('click',openBankPlan); bar.appendChild(open); c.appendChild(bar);
-    var tiles=make('div','fin-tiles small three');
-    BANK_STEPS.forEach(function(s,i){ var d=make('div','fin-tile'); d.appendChild(make('span','',(i+1)+' · '+s[0])); d.appendChild(make('b','',s[1])); d.appendChild(make('small','',s[2])); tiles.appendChild(d); });
-    c.appendChild(tiles);
-    c.appendChild(make('p','fine','"Bank" is a protected word: the public name stays Churpay until the Prudential Authority licenses CP Bank. The plan is read-only here; ask for a change and it is updated with the next release.'));
+    clear(host); var c=card('CP Bank plan','A bank for everyone, built through the church: loans priced on real giving records, church building finance repaid from the payout, and a path to a licence in stages. Draft 2, 10 October 2026. It stays in this portal and is never a public link.');
+    var ILLO=['ob-statement','ob-coins','ob-bank','ob-people','ob-cert','ob-church'];
+    var r=LockUI.rows(); r.appendChild(LockUI.row({illo:'ob-cert',title:'Open the CP Bank plan',meta:'Read it here, print it or save it as a PDF',kind:'ok',word:'Open',onClick:openBankPlan}));
+    BANK_STEPS.forEach(function(s,i){ r.appendChild(LockUI.row({illo:ILLO[i],title:(i+1)+' · '+s[1],meta:s[2],kind:i===0?'ok':'wait',word:s[0]})); }); c.appendChild(r);
+    c.appendChild(LockUI.fine('"Bank" is a protected word: the public name stays Churpay until the Prudential Authority licenses CP Bank. The plan is read-only here; ask for a change and it is updated with the next release.'));
     host.appendChild(c);
   }
   function openBankPlan(){ request('/finance/cp-bank-plan').then(function(d){ viewer('CP Bank plan', d.html||''); }).catch(fail); }
@@ -495,7 +475,7 @@
   }
   function mount(map){
     if(mounted) return; mounted=true; hosts=map||{};
-    Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance'); hosts[k].appendChild(make('p','sub','Loading…')); } });
+    Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','lock'); hosts[k].appendChild(make('p','sub','Loading…')); } });
     load();
   }
   window.ChurpayFinance={mount:mount,reload:load};

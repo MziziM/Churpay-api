@@ -20,8 +20,8 @@
   }
   function fileToData(file){ return new Promise(function(resolve, reject){ var r=new FileReader(); r.onload=function(){ resolve({name:file.name,data:String(r.result)}); }; r.onerror=function(){ reject(new Error('Could not read the file')); }; r.readAsDataURL(file); }); }
   function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
-  function card(title, sub){ var c=make('section','card sunset sales-crm-records fin-card'); c.setAttribute('data-sunset-record','1'); if(title) c.appendChild(make('h3','',title)); if(sub) c.appendChild(make('p','sub',sub)); return c; }
-  function head(title, subText, buttons){ var hd=make('div','page-head'); var t=make('div'); t.appendChild(make('h3','',title)); t.appendChild(make('p','',subText)); hd.appendChild(t); var a=make('div','page-head-actions'); (buttons||[]).forEach(function(b){ a.appendChild(b); }); hd.appendChild(a); return hd; }
+  function card(title, sub){ return LockUI.card(title, sub); }
+  function head(title, subText, buttons){ return LockUI.head(title, subText, buttons); }
   function table(host, cols, rows, empty, label){ var t=make('div','beta-table-host'); host.appendChild(t); if(window.BetaTables) BetaTables.renderInto(t, cols, rows, empty||'Nothing yet.', {ariaLabel:label||'Company', noPaging:true}); return t; }
   function chip(tone, label){ return make('em','stw '+tone,label); }
   function cell(strong, muted){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',strong)); if(muted) w.appendChild(make('span','sales-crm-line muted',muted)); return w; }
@@ -112,17 +112,9 @@
   /* ---- Company record (and the owners' documents, on Owners and board) ---- */
   var STATUS_TONE={TODO:'wait',DONE:'ok',NOT_YET:'off',NOT_NEEDED:'off'};
   var KIND_LABEL=[['CIPC','CIPC'],['SARS','SARS'],['INSURANCE','Insurance'],['LEASE','Lease'],['RENEWAL','Renewal'],['OTHER','Other']];
+  var ITEM_ILLO={CIPC:'ob-cert',SARS:'ob-statement',INSURANCE:'ob-house',LEASE:'ob-window',RENEWAL:'ob-cal',OTHER:'ob-cert'};
   function itemTable(host, items, empty){
-    table(host,[
-      {label:'What',render:function(i){ return cell(i.title,i.detail||''); }},
-      {label:'Number',render:function(i){ return i.reference||i.heldWith?cell(i.reference||'—',i.heldWith||''):make('span','muted','—'); }},
-      {label:'Renews',render:function(i){ return i.renewsOn?make('span','',day(i.renewsOn)):make('span','muted','—'); }},
-      {label:'Status',status:false,render:function(i){ return chip(STATUS_TONE[i.status]||'wait',data.statuses[i.status]||i.status); }},
-      {label:'Actions',render:function(i){ var w=make('div','sales-crm-row-btns');
-        var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ itemForm(i, i.section); }); w.appendChild(ed);
-        var fl=btn(i.files?'Files ('+i.files+')':'Files','paperclip'); fl.addEventListener('click',function(){ openFiles('ITEM',i.id,i.title); }); w.appendChild(fl);
-        return w; }}
-    ], items, empty, 'Company record');
+    LockUI.list(host, items, function(i){ return {illo:ITEM_ILLO[i.deadlineKind]||'ob-cert',title:i.title,meta:[i.detail,i.reference?'No. '+i.reference:'',i.heldWith,i.renewsOn?'renews '+day(i.renewsOn):''].filter(Boolean).join(' · '),kind:STATUS_TONE[i.status]||'wait',word:data.statuses[i.status]||i.status,actions:[{label:'Edit',icon:'pencil',onClick:function(){ itemForm(i, i.section); }},{label:i.files?'Files ('+i.files+')':'Files',icon:'paperclip',onClick:function(){ openFiles('ITEM',i.id,i.title); }}]}; }, empty);
   }
   function renderRecord(host){
     if(!host) return; clear(host); var items=data.record||[];
@@ -132,33 +124,21 @@
     // the financial year end: the provisional tax, statements and tax return dates follow from it
     var ye=(data.identity||{}).yearEnd, fy=card('Financial year',ye?'Ends on '+yearEndLabel(ye)+' every year':'Set the day the financial year ends; the tax and statements dates below then fill in by themselves');
     if(ye&&data.taxDates){ var tl=make('div','co-taxdates'); [['IRP6_1','Provisional tax, first payment'],['IRP6_2','Provisional tax, second payment'],['AFS','Annual financial statements'],['ITR14','Company tax return']].forEach(function(x){ var r=make('div'); r.appendChild(make('small','',x[1])); r.appendChild(make('b','',day(data.taxDates[x[0]]))); tl.appendChild(r); }); fy.appendChild(tl); }
-    var yb=btn(ye?'Change the year end':'Set the year end','calendar',ye?'ghost':'primary'); yb.addEventListener('click',yearEndForm); var yr=make('div','fin-actions'); yr.appendChild(yb); fy.appendChild(yr);
+    var yb=btn(ye?'Change the year end':'Set the year end','calendar',ye?'ghost':'primary'); yb.addEventListener('click',yearEndForm); var yr=make('div','fin-actions lock-actions'); yr.appendChild(yb); fy.appendChild(yr);
     host.appendChild(fy);
-    var c=card('',done+' of '+items.length+' in place');
+    var c=card('What the company must have',done+' of '+items.length+' in place');
     itemTable(c, items, 'Nothing here yet.'); host.appendChild(c);
     // suppliers and their contracts: the last day to give notice becomes a deadline
     var sc=card('Suppliers and contracts','What Churpay pays for, when each contract ends or renews, and the last day to give notice');
-    table(sc,[
-      {label:'Supplier',render:function(i){ return cell(i.title,[i.detail,i.heldWith].filter(Boolean).join(' · ')); }},
-      {label:'Cost',render:function(i){ return i.costCents!=null?make('span','num',rands(i.costCents)+({MONTH:' a month',YEAR:' a year',ONCE:' once'}[i.costPeriod]||'')):make('span','muted','—'); }},
-      {label:'Ends or renews',render:function(i){ return i.renewsOn?cell(day(i.renewsOn),i.noticeBy?'Notice by '+day(i.noticeBy):''):make('span','muted','Month to month'); }},
-      {label:'Actions',render:function(i){ var w=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ supplierForm(i); }); w.appendChild(ed);
-        var fl=btn(i.files?'Contract ('+i.files+')':'Contract','paperclip'); fl.addEventListener('click',function(){ openFiles('ITEM',i.id,i.title); }); w.appendChild(fl); return w; }}
-    ], data.suppliers||[], 'No suppliers yet.', 'Suppliers');
-    var sr=make('div','fin-actions'); var sa=btn('Add a supplier','plus'); sa.addEventListener('click',function(){ supplierForm(null); }); sr.appendChild(sa);
+    LockUI.list(sc, data.suppliers||[], function(i){ return {illo:'ob-laptop',title:i.title,meta:[i.detail,i.heldWith,i.renewsOn?'ends or renews '+day(i.renewsOn):'month to month',i.noticeBy?'notice by '+day(i.noticeBy):''].filter(Boolean).join(' · '),amount:i.costCents!=null?rands(i.costCents)+({MONTH:' a month',YEAR:' a year',ONCE:' once'}[i.costPeriod]||''):'',actions:[{label:'Edit',icon:'pencil',onClick:function(){ supplierForm(i); }},{label:i.files?'Contract ('+i.files+')':'Contract',icon:'paperclip',onClick:function(){ openFiles('ITEM',i.id,i.title); }}]}; }, 'No suppliers yet.');
+    var sr=make('div','fin-actions lock-actions'); var sa=btn('Add a supplier','plus'); sa.addEventListener('click',function(){ supplierForm(null); }); sr.appendChild(sa);
     (data.supplierSuggestions||[]).forEach(function(x){ var b=btn(x.description,'plus'); b.title='From Finance › Costs'; b.addEventListener('click',function(){ supplierForm({title:x.description,detail:x.supplier||'',costCents:x.amountCents,costPeriod:x.yearly?'YEAR':'MONTH'}); }); sr.appendChild(b); });
     sc.appendChild(sr); host.appendChild(sc);
     // data incidents (POPIA): anyone on the team reports one from their own page; the owner records the rest
     var open=(data.incidents||[]).filter(function(x){ return x.status==='OPEN'; }).length;
     var ic=card('Data incidents (POPIA)',open?open+' open · tell the Information Regulator and the people affected as soon as reasonably possible':'Lost phones, a list sent to the wrong person, a hacked account: every time personal data may have reached the wrong hands');
-    table(ic,[
-      {label:'What',render:function(x){ return cell(x.title,'Found '+day(x.foundOn)+(x.reportedBy?' · by '+x.reportedBy:'')); }},
-      {label:'Data',render:function(x){ return make('span','',[x.dataAffected,x.peopleAffected!=null?x.peopleAffected+' people':''].filter(Boolean).join(' · ')||'—'); }},
-      {label:'Told',render:function(x){ return cell(x.regulatorToldOn?'Regulator '+day(x.regulatorToldOn):'Regulator not yet',x.peopleToldOn?'People '+day(x.peopleToldOn):'People not yet'); }},
-      {label:'Status',status:false,render:function(x){ return chip(x.status==='OPEN'?'late':'ok',x.status==='OPEN'?'Open':'Closed'); }},
-      {label:'Actions',render:function(x){ var w=make('div','sales-crm-row-btns'); var ed=btn('Open','pencil'); ed.addEventListener('click',function(){ incidentForm(x); }); w.appendChild(ed); return w; }}
-    ], data.incidents||[], 'No incidents recorded.', 'Data incidents');
-    var ib=btn('Log an incident','alert-triangle'); ib.addEventListener('click',function(){ incidentForm(null); }); var ir=make('div','fin-actions'); ir.appendChild(ib); ic.appendChild(ir);
+    LockUI.list(ic, data.incidents||[], function(x){ return {illo:'ob-switch',title:x.title,meta:['Found '+day(x.foundOn)+(x.reportedBy?' by '+x.reportedBy:''),[x.dataAffected,x.peopleAffected!=null?x.peopleAffected+' people':''].filter(Boolean).join(', '),x.regulatorToldOn?'regulator told '+day(x.regulatorToldOn):'regulator not yet told',x.peopleToldOn?'people told '+day(x.peopleToldOn):'people not yet told'].filter(Boolean).join(' · '),kind:x.status==='OPEN'?'late':'ok',word:x.status==='OPEN'?'Open':'Closed',actions:[{label:'Open',icon:'pencil',onClick:function(){ incidentForm(x); }}]}; }, 'No incidents recorded.');
+    var ib=btn('Log an incident','alert-triangle'); ib.addEventListener('click',function(){ incidentForm(null); }); var ir=make('div','fin-actions lock-actions'); ir.appendChild(ib); ic.appendChild(ir);
     host.appendChild(ic);
   }
   function rands(c){ var n=Math.round(Number(c||0))/100; var whole=Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); var cc=Math.round((n%1)*100); return 'R '+whole+(cc?','+String(cc).padStart(2,'0'):''); }
@@ -230,19 +210,14 @@
     if(!host) return; clear(host);
     var add=btn('Write a policy','plus','primary'); add.addEventListener('click',function(){ policyForm(null); });
     host.appendChild(head('Policies','The rules everyone at Churpay works by. A published policy is shown on each person’s page to read and accept; you see who has.',[add]));
-    var c=card('',data.team?data.team+' people on the team accept published policies':'Add your team in HR and Admin › Staff access; they accept policies from their own page');
-    table(c,[
-      {label:'Policy',render:function(p){ return cell(p.title,p.summary||''); }},
-      {label:'Status',status:false,render:function(p){ return p.status==='PUBLISHED'?chip('ok','Published · v'+p.version):p.status==='RETIRED'?chip('off','Retired'):chip('wait','Draft'); }},
-      {label:'Accepted',render:function(p){ if(p.status!=='PUBLISHED') return make('span','muted','—'); return cell(p.accepted+' of '+(p.accepted+p.waiting.length),p.waiting.length?'Waiting: '+p.waiting.join(', '):'Everyone has'); }},
-      {label:'Actions',render:function(p){ var w=make('div','sales-crm-row-btns');
-        var ed=btn('Read and edit','pencil'); ed.addEventListener('click',function(){ policyForm(p); }); w.appendChild(ed);
-        if(p.status!=='RETIRED'){ var pb=btn(p.status==='PUBLISHED'?'Publish changes':'Publish','send'); pb.addEventListener('click',function(){ publish(p); }); w.appendChild(pb); }
-        if(p.status==='PUBLISHED'&&p.waiting.length){ var rm=btn('Remind','bell'); rm.addEventListener('click',function(){ request('/company/policies/'+p.id+'/remind',{method:'POST',body:{}}).then(function(r){ C().toast('Reminded by email: '+r.names.join(', ')); }).catch(fail); }); w.appendChild(rm); }
-        var rt=btn(p.status==='RETIRED'?'Bring back':'Retire',p.status==='RETIRED'?'restore':'archive'); rt.addEventListener('click',function(){ request('/company/policies/'+p.id+'/retire',{method:'POST',body:{}}).then(function(r){ C().toast(r.status==='RETIRED'?'Retired':'Back as a draft'); load(); }).catch(fail); }); w.appendChild(rt);
-        var fl=btn(p.files?'Files':'Files','paperclip'); fl.addEventListener('click',function(){ openFiles('POLICY',p.id,p.title); }); w.appendChild(fl);
-        return w; }}
-    ], data.policies, 'No policies yet.', 'Policies');
+    var c=card('Policies',data.team?data.team+' people on the team accept published policies':'Add your team in HR and Admin › Staff access; they accept policies from their own page');
+    LockUI.list(c, data.policies, function(p){ var acts=[{label:'Read and edit',icon:'pencil',onClick:function(){ policyForm(p); }}];
+      if(p.status!=='RETIRED') acts.push({label:p.status==='PUBLISHED'?'Publish changes':'Publish',icon:'send',onClick:function(){ publish(p); }});
+      if(p.status==='PUBLISHED'&&p.waiting.length) acts.push({label:'Remind',icon:'bell',onClick:function(){ request('/company/policies/'+p.id+'/remind',{method:'POST',body:{}}).then(function(r){ C().toast('Reminded by email: '+r.names.join(', ')); }).catch(fail); }});
+      acts.push({label:p.status==='RETIRED'?'Bring back':'Retire',icon:p.status==='RETIRED'?'restore':'archive',cls:p.status==='RETIRED'?'':'danger',onClick:function(){ request('/company/policies/'+p.id+'/retire',{method:'POST',body:{}}).then(function(r){ C().toast(r.status==='RETIRED'?'Retired':'Back as a draft'); load(); }).catch(fail); }});
+      acts.push({label:p.files?'Files ('+p.files+')':'Files',icon:'paperclip',onClick:function(){ openFiles('POLICY',p.id,p.title); }});
+      var acc=p.status!=='PUBLISHED'?'':(p.accepted+' of '+(p.accepted+p.waiting.length)+' accepted'+(p.waiting.length?' · waiting: '+p.waiting.join(', '):''));
+      return {illo:'ob-cert',title:p.title,meta:[p.summary,acc].filter(Boolean).join(' · '),kind:p.status==='PUBLISHED'?'ok':p.status==='RETIRED'?'off':'wait',word:p.status==='PUBLISHED'?'Published · v'+p.version:p.status==='RETIRED'?'Retired':'Draft',actions:acts}; }, 'No policies yet.');
     host.appendChild(c);
   }
   function policyForm(p){
@@ -267,20 +242,22 @@
     var pick=make('select'); var y0=new Date().getFullYear(); [y0-1,y0,y0+1,y0+2].forEach(function(y){ var o=make('option','',String(y)); o.value=y; if(y===data.year) o.selected=true; pick.appendChild(o); }); pick.setAttribute('aria-label','Year');
     pick.addEventListener('change',function(){ year=Number(pick.value); load(); });
     host.appendChild(head('Goals','What Churpay aims for this year. Paying churches, live churches and income count by themselves from the live numbers; anything else you update.',[pick,add]));
-    var c=card('',data.goals.length?'':'');
-    if(!data.goals.length) c.appendChild(make('p','sub','No goals for '+data.year+' yet.'));
+    var done=data.goals.filter(function(g){ return g.progress>=100; }).length;
+    var c=card('Goals for '+data.year,data.goals.length?done+' of '+data.goals.length+' reached':'No goals for '+data.year+' yet');
     var list=make('div','co-goals');
-    data.goals.forEach(function(g){ var r=make('div','co-goal'); var top=make('div','co-goal-top'); top.appendChild(make('b','',g.title)); top.appendChild(make('span','num',fmtGoal(g,g.current||0)+' of '+fmtGoal(g,g.target)));
-      r.appendChild(top); var bar=make('div','co-bar'); var fill=make('span'); fill.style.width=g.progress+'%'; if(g.progress>=100) fill.className='done'; bar.appendChild(fill); r.appendChild(bar);
-      r.appendChild(make('small','',[g.progress+'%',g.liveMeasure?'counts by itself':'you update it',g.ownerName?'owner: '+g.ownerName:'',g.dueOn?'by '+day(g.dueOn):''].filter(Boolean).join(' · ')));
-      var acts=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ goalForm(g); }); acts.appendChild(ed);
-      var del=btn('Delete','trash'); del.addEventListener('click',function(){ confirmDelete('this goal').then(function(v){ if(!v) return; return request('/company/goals/'+g.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }); acts.appendChild(del);
+    data.goals.forEach(function(g){ var r=make('div','co-goal'); r.appendChild(LockUI.illo(g.measure==='INCOME'?'ob-coins':/PAYING|LIVE|CHURCH/.test(String(g.measure))?'ob-church':'ob-globe'));
+      var body=make('div','co-goal-body'); var top=make('div','co-goal-top'); top.appendChild(make('b','',g.title)); top.appendChild(make('span','num',fmtGoal(g,g.current||0)+' of '+fmtGoal(g,g.target))); body.appendChild(top);
+      body.appendChild(LockUI.bricks(g.progress,20,'sm'));
+      body.appendChild(make('small','',[g.progress+'%',g.liveMeasure?'counts by itself':'you update it',g.ownerName?'owner: '+g.ownerName:'',g.dueOn?'by '+day(g.dueOn):''].filter(Boolean).join(' · ')));
+      r.appendChild(body);
+      var acts=make('span','row-acts'); acts.appendChild(LockUI.actBtn({label:'Edit',icon:'pencil',onClick:function(){ goalForm(g); }}));
+      acts.appendChild(LockUI.actBtn({label:'Delete',cls:'danger',onClick:function(){ confirmDelete('this goal').then(function(v){ if(!v) return; return request('/company/goals/'+g.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }}));
       r.appendChild(acts); list.appendChild(r); });
     c.appendChild(list); host.appendChild(c);
     var have={}; data.goals.forEach(function(g){ have[g.measure]=1; });
     var left=(data.suggestions||[]).filter(function(s){ return !have[s.measure]; });
-    if(left.length){ var sg=card('From your plan','Where the plan you chose in Finance › Plan vs actual says Churpay will be in December '+data.year); var row=make('div','fin-actions');
-      left.forEach(function(s){ var b=btn(s.title,'plus'); b.addEventListener('click',function(){ goalForm({title:s.title,measure:s.measure,target:s.target,year:data.year}); }); row.appendChild(b); }); sg.appendChild(row); host.appendChild(sg); }
+    if(left.length){ var sg=card('From your plan','Where the plan you chose in Finance › Plan vs actual says Churpay will be in December '+data.year);
+      sg.appendChild(LockUI.actions(left.map(function(s){ var b=btn(s.title,'plus'); b.addEventListener('click',function(){ goalForm({title:s.title,measure:s.measure,target:s.target,year:data.year}); }); return b; }))); host.appendChild(sg); }
   }
   function goalForm(g){
     g=g||{}; var isNew=!g.id;
@@ -299,20 +276,18 @@
   /* ---- Documents: the library the team works from ---- */
   var DOC_CATS=[['SALES','Sales'],['BRAND','Brand and logos'],['TRAINING','Training'],['TEMPLATE','Templates'],['LEGAL','Legal'],['OTHER','Other']];
   function catName(k){ var c=DOC_CATS.filter(function(x){ return x[0]===k; })[0]; return c?c[1]:k; }
+  var DOC_ILLO={SALES:'ob-speaker',BRAND:'ob-window',TRAINING:'ob-hymnal',TEMPLATE:'ob-statement',LEGAL:'ob-cert',OTHER:'ob-more'};
   function renderDocuments(host){
     if(!host) return; clear(host);
     var add=btn('Add a document','plus','primary'); add.addEventListener('click',function(){ documentForm(null); });
     host.appendChild(head('Documents','The sales manual, brand files, flyers and templates in one place. Shared ones are on each person’s page, so everyone uses the latest version.',[add]));
-    var c=card('','');
-    table(c,[
-      {label:'Document',render:function(d){ return cell(d.title,d.description||''); }},
-      {label:'Kind',render:function(d){ return make('span','',catName(d.category)); }},
-      {label:'Who sees it',status:false,render:function(d){ return chip(d.shared?'ok':'off',d.shared?'The team':'Only you'); }},
-      {label:'Actions',render:function(d){ var w=make('div','sales-crm-row-btns');
-        if(d.link){ var a=make('a','btn ghost'); a.href=d.link; a.target='_blank'; a.rel='noopener'; a.appendChild(icon('external-link')); a.appendChild(document.createTextNode(' Open link')); w.appendChild(a); }
-        var fl=btn(d.files?'Files ('+d.files+')':'Files','paperclip'); fl.addEventListener('click',function(){ openFiles('DOC',d.id,d.title); }); w.appendChild(fl);
-        var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ documentForm(d); }); w.appendChild(ed); return w; }}
-    ], data.documents||[], 'No documents yet. Start with the sales manual and the logo files.', 'Documents');
+    var docs=data.documents||[]; var shared=docs.filter(function(d){ return d.shared; }).length;
+    var c=card('Documents',docs.length?docs.length+' document'+(docs.length===1?'':'s')+' · '+shared+' shared with the team':'');
+    LockUI.list(c, docs, function(d){ var acts=[];
+      if(d.link) acts.push({label:'Open link',icon:'external-link',onClick:function(){ window.open(d.link,'_blank','noopener'); }});
+      acts.push({label:d.files?'Files ('+d.files+')':'Files',icon:'paperclip',onClick:function(){ openFiles('DOC',d.id,d.title); }});
+      acts.push({label:'Edit',icon:'pencil',onClick:function(){ documentForm(d); }});
+      return {illo:DOC_ILLO[d.category]||'ob-more',title:d.title,meta:[catName(d.category),d.description].filter(Boolean).join(' · '),kind:d.shared?'ok':'off',word:d.shared?'The team':'Only you',actions:acts}; }, 'No documents yet. Start with the sales manual and the logo files.');
     host.appendChild(c);
   }
   function documentForm(d){
@@ -336,26 +311,14 @@
     var addP=btn('Add a person','user-plus','primary'); addP.addEventListener('click',function(){ personForm(null); });
     host.appendChild(head('Owners and board','Directors and shareholders, the share register, the company’s founding documents, and the minutes and resolutions of every decision.',[addP]));
     var pc=card('Directors and shareholders','Shares and each owner’s part of the company');
-    table(pc,[
-      {label:'Name',render:function(p){ return cell(p.fullName,p.email||''); }},
-      {label:'Role',render:function(p){ return make('span','',data.roles[p.role]||p.role); }},
-      {label:'Shares',render:function(p){ return p.shares?cell(num(p.shares)+' '+p.shareClass,p.percent+'%'):make('span','muted','—'); }},
-      {label:'Since',render:function(p){ return p.leftOn?cell(day(p.appointedOn)||'—','left '+day(p.leftOn)):make('span','',day(p.appointedOn)||'—'); }},
-      {label:'Actions',render:function(p){ var w=make('div','sales-crm-row-btns'); var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ personForm(p); }); w.appendChild(ed); return w; }}
-    ], data.people, 'Nobody recorded yet. Add the directors and shareholders as they are at CIPC.', 'Directors and shareholders');
+    LockUI.list(pc, data.people, function(p){ return {illo:'ob-profile',title:p.fullName,meta:[data.roles[p.role]||p.role,p.email,p.appointedOn?'since '+day(p.appointedOn):'',p.leftOn?'left '+day(p.leftOn):''].filter(Boolean).join(' · '),amount:p.shares?num(p.shares)+' '+p.shareClass+' · '+p.percent+'%':'',kind:p.leftOn?'off':'ok',word:p.leftOn?'Left':'Current',actions:[{label:'Edit',icon:'pencil',onClick:function(){ personForm(p); }}]}; }, 'Nobody recorded yet. Add the directors and shareholders as they are at CIPC.');
     host.appendChild(pc);
     var dc=card('Founding documents','Each with its signed copy attached'); itemTable(dc, data.owners||[], 'Nothing here yet.');
-    var addD=btn('Add a document','plus'); addD.addEventListener('click',function(){ itemForm(null,'OWNERS'); }); var dr=make('div','fin-actions'); dr.appendChild(addD); dc.appendChild(dr);
+    var addD=btn('Add a document','plus'); addD.addEventListener('click',function(){ itemForm(null,'OWNERS'); }); dc.appendChild(LockUI.actions([addD]));
     host.appendChild(dc);
     var mc=card('Minutes and resolutions','Every board or shareholders’ decision, written down and signed');
-    table(mc,[
-      {label:'Date',render:function(m){ return make('span','',day(m.heldOn)); }},
-      {label:'What',render:function(m){ return cell(m.title,data.minuteKinds[m.kind]||m.kind); }},
-      {label:'Decided',render:function(m){ var t=String(m.decisions||'').replace(/\s+/g,' '); return make('span','',t?t.slice(0,140)+(t.length>140?'…':''):'—'); }},
-      {label:'Actions',render:function(m){ var w=make('div','sales-crm-row-btns'); var ed=btn('Open','pencil'); ed.addEventListener('click',function(){ minuteForm(m); }); w.appendChild(ed);
-        var fl=btn(m.files?'Signed copy ('+m.files+')':'Signed copy','paperclip'); fl.addEventListener('click',function(){ openFiles('MINUTE',m.id,m.title); }); w.appendChild(fl); return w; }}
-    ], data.minutes, 'No minutes yet.', 'Minutes');
-    var addM=btn('Add minutes or a resolution','plus'); addM.addEventListener('click',function(){ minuteForm(null); }); var mr=make('div','fin-actions'); mr.appendChild(addM); mc.appendChild(mr);
+    LockUI.list(mc, data.minutes, function(m){ var t=String(m.decisions||'').replace(/\s+/g,' '); return {illo:'ob-statement',title:day(m.heldOn)+' · '+m.title,meta:[data.minuteKinds[m.kind]||m.kind,t?t.slice(0,140)+(t.length>140?'…':''):''].filter(Boolean).join(' · '),actions:[{label:'Open',icon:'pencil',onClick:function(){ minuteForm(m); }},{label:m.files?'Signed copy ('+m.files+')':'Signed copy',icon:'paperclip',onClick:function(){ openFiles('MINUTE',m.id,m.title); }}]}; }, 'No minutes yet.');
+    var addM=btn('Add minutes or a resolution','plus'); addM.addEventListener('click',function(){ minuteForm(null); }); mc.appendChild(LockUI.actions([addM]));
     host.appendChild(mc);
   }
   function personForm(p){
@@ -408,6 +371,6 @@
     '@media (max-width:760px){.co-grid{grid-template-columns:1fr}.co-value-top{grid-template-columns:1fr}}';
     document.head.appendChild(st); })();
 
-  function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr','co-host'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
+  function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr','co-host','lock'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
   window.ChurpayCompany={mount:mount,reload:function(){ if(mounted) return load(); },renderText:renderText};
 })();

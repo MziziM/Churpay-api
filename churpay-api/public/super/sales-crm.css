@@ -343,3 +343,102 @@
 .sales-crm-comment-box{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin:10px 0 6px}
 .sales-crm-comment-box textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);resize:vertical;min-height:44px}
 @media (max-width:640px){.sales-crm-comment-box{grid-template-columns:1fr}.sales-crm-comment-box .btn{justify-self:start}}
+
+/* ===== The lock's language on the owner's business tabs (Finance, HR, Company; founder 2026-10-10: "business tabs we
+   add on owner please don't move away from ui/ux that is us"). Pages are built with super/lock-ui.js: 22px cards,
+   rows with a sunset illustration (13px title, 11.5px line, status word with its icon, 28px pill buttons), the
+   small number tiles, bricks for progress, and 32px pill buttons for the page's actions. Tables keep the lock's
+   12px heads and 13px cells. ===== */
+.lock .page-head.lock-head,.panel.has-sunset .section-page-generated.lock .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 12px;padding:0 4px;flex-wrap:wrap}
+.panel.has-sunset .section-page-generated.lock .page-head h3{font-size:17px;font-weight:500;letter-spacing:-.01em;margin:0}
+.panel.has-sunset .section-page-generated.lock .page-head p{font-size:12.5px;color:var(--muted);margin:2px 0 0;max-width:72ch}
+.lock .page-head-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lock .page-head-actions .btn,.lock .fin-actions .btn,.lock .team-pay-actions .btn,.lock .lock-actions .btn{height:32px;min-height:32px;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:500;gap:6px}
+.lock .page-head-actions .btn.primary,.lock .fin-actions .btn.primary,.lock .team-pay-actions .btn.primary{background:var(--action,#1B2430);border-color:var(--action,#1B2430);color:var(--on-action,#fff)}
+.lock .page-head-actions .btn i,.lock .fin-actions .btn i{font-size:14px}
+.lock .page-head-actions select{height:32px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 12px;font:inherit;font-size:12.5px}
+.lock .fin-actions,.lock .lock-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.lock .lock-card .fin-actions,.lock .lock-card .lock-actions{margin:12px 0 0}
+/* cards */
+.panel.has-sunset .lock .lock-card,.lock .lock-card{position:relative;background:var(--card)!important;border:0!important;border-radius:22px!important;box-shadow:0 2px 10px rgba(16,24,40,.04)!important;padding:16px!important;margin:0 0 14px;display:block}
+.lock .lock-card>h3{font-size:15px;font-weight:500;margin:0;letter-spacing:0;padding-right:96px}
+.lock .lock-card>.sub,.lock .lock-card>p.sub{font-size:12.5px;color:var(--muted);margin:2px 0 0;padding-right:96px}
+.lock .lock-card .ic{position:absolute;top:14px;right:14px;display:flex;gap:6px}
+.lock .lock-card .ic-go{height:28px;display:inline-flex;align-items:center;gap:5px;padding:0 11px 0 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.lock .lock-card .ic-go i{font-size:13px;color:var(--muted)}
+.lock .lock-card .ic-go:hover,.lock .lock-card .ic-go:focus-visible{border-color:var(--teal-deep);color:var(--teal-deep)}
+.lock .lock-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 14px}
+.lock .lock-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lock .lock-grid.wide{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.lock .lock-grid>.lock-card{margin:0;min-width:0}
+/* rows */
+.lock .rows{display:grid;gap:8px;margin-top:12px}
+.lock .rows>div{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--page);border-radius:14px;padding:9px 12px}
+.lock .rows .il{width:40px;height:38px;display:block}
+.lock .rows .row-txt{min-width:0}
+.lock .rows .row-txt b{display:block;font-weight:500;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lock .rows .row-txt small{display:block;font-size:11.5px;color:var(--muted);line-height:1.4}
+.lock .rows .row-end{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.lock .rows .row-amt{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.lock .rows .row-amt.in{color:var(--teal-deep)}.lock .rows .row-amt.neg{color:var(--art-dark,#A84B34)}
+.lock .rows .stw{font-size:12px}
+.lock .rows .row-acts{display:flex;gap:6px;margin-left:0;flex-wrap:wrap;justify-content:flex-end}
+.lock .rows>div:has(.row-acts){grid-template-columns:40px minmax(0,1fr) auto}.lock .rows>div:has(.row-acts) .stw{display:inline-flex}
+.lock .rows>div.act{cursor:pointer}.lock .rows>div.act:hover{background:var(--card);box-shadow:0 1px 3px rgba(16,24,40,.08)}
+.lock .rows>div.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.lock .rows>div.quiet b{font-weight:400;color:var(--muted);white-space:normal}
+.lock .rows .bricks{margin-top:8px}
+/* number tiles and bricks */
+.lock .kpis.two{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.lock .kpis.two div{background:var(--page);border-radius:14px;padding:10px 12px;min-width:0}
+.lock .kpis.two span{font-size:11.5px;color:var(--muted);display:block}
+.lock .kpis.two b{font-size:20px;font-weight:500;margin:0;display:block;letter-spacing:-.01em;overflow-wrap:anywhere}
+.lock .kpis.two b.bad{color:var(--art-dark,#A84B34)}.lock .kpis.two b.good{color:var(--teal-deep)}
+.lock .kpis.two small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.lock .lock-card .kpis.two{margin:12px 0 0}
+.lock .fin-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.lock .fin-tile{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:0 2px 10px rgba(16,24,40,.04);display:grid;gap:2px}
+.lock .fin-tiles.small .fin-tile,.lock .fin-tiles.four .fin-tile,.lock .fin-tiles.three .fin-tile{background:var(--page);box-shadow:none;border-radius:14px;padding:10px 12px}
+.lock .fin-tile span{font-size:11.5px;color:var(--muted)}
+.lock .fin-tile b{font-size:20px;font-weight:500;letter-spacing:-.01em}
+.lock .fin-tiles.small .fin-tile b{font-size:15px}
+.lock .fin-tile small{font-size:11.5px;color:var(--muted)}
+.lock .team-pay-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 12px}
+.lock .team-pay-figs div{background:var(--page);border-radius:14px;padding:10px 12px}
+.lock .team-pay-figs span{font-size:11.5px;color:var(--muted)}.lock .team-pay-figs b{font-size:20px;font-weight:500}
+.lock .bricks{display:flex;gap:3px;height:10px;margin-top:10px}.lock .bricks i{flex:1;border-radius:3px;background:var(--art-pale,#F6DCC8);transform:skewX(-8deg)}.lock .bricks i.on{background:var(--art,#E07A5F)}.lock .bricks i.on:last-of-type{background:var(--art-dark,#A84B34)}
+.lock .bricks.sm{height:7px;margin-top:6px}
+.lock .fine,.lock .lock-card .fine{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.lock .lock-card .sub+.rows,.lock .lock-card>h3+.rows{margin-top:12px}
+/* goals: a row with bricks */
+.lock .co-goals{display:grid;gap:8px;margin-top:12px}
+.lock .co-goal{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--page);border-radius:14px;padding:9px 12px}
+.lock .co-goal .il{width:40px;height:38px}
+.lock .co-goal .co-goal-body{min-width:0}
+.lock .co-goal .co-goal-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.lock .co-goal .co-goal-top b{font-size:13px;font-weight:500}.lock .co-goal .co-goal-top span{font-size:12px;color:var(--muted);white-space:nowrap}
+.lock .co-goal small{display:block;font-size:11.5px;color:var(--muted);margin-top:4px}
+.lock .co-goal .bricks{margin-top:6px;height:8px}
+/* tables keep the lock's measures: 12px heads, 13px cells, 28px pill buttons */
+.panel.has-sunset .lock .beta-app-list table,.lock .beta-app-list table{border-spacing:0 6px;min-width:0}
+.panel.has-sunset .lock .beta-app-list thead th{font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--muted)!important;padding:4px 12px 6px!important}
+.panel.has-sunset .lock .beta-app-list tbody tr{filter:none;animation:none}
+.panel.has-sunset .lock .beta-app-list tbody td{padding:9px 12px!important;height:auto;line-height:1.4;background:var(--page)!important;border:0!important;color:var(--ink)}
+.panel.has-sunset .lock .beta-app-list tbody td:first-child{font-weight:500!important;border-radius:14px 0 0 14px}
+.panel.has-sunset .lock .beta-app-list tbody td:last-child{border-radius:0 14px 14px 0}
+.panel.has-sunset .lock .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--card)!important;box-shadow:none}
+.panel.has-sunset .lock .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none}
+.lock .sales-crm-line{font-size:13px}.lock .sales-crm-line.muted{font-size:11.5px}
+.lock .sales-crm-row-btns .btn,.panel.has-sunset .lock .beta-app-list .btn{height:28px;min-height:28px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;gap:5px}
+.lock .sales-crm-row-btns .btn i{font-size:13px}
+.lock .beta-app-list td strong{font-weight:500}
+.lock .fin-pnl{font-size:12.5px}.lock .fin-pnl th{font-size:11.5px}.lock .fin-pnl tr.grand td{font-size:13px}
+.lock .team-pay-top .stw{font-size:12px}
+.lock .team-pay-note{font-size:12.5px;padding:10px 14px;border-radius:14px}
+.lock .co-statement{font-size:17px;line-height:1.35}
+.lock .table-count-note{font-size:12.5px;color:var(--muted)}
+@media (max-width:1100px){.lock .lock-grid,.lock .lock-grid.wide{grid-template-columns:1fr 1fr}.lock .kpis.two,.lock .fin-tiles,.lock .team-pay-figs{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){.lock .lock-grid,.lock .lock-grid.two,.lock .lock-grid.wide{grid-template-columns:1fr}.lock .rows>div{grid-template-columns:36px minmax(0,1fr)}.lock .rows .row-end{grid-column:2;justify-content:flex-start}.lock .rows .row-txt b{white-space:normal}}
+/* number tiles straight on the page (Finance overview) are white cards, as the lock's stat cards; inside a card they sit on the page colour */
+.lock>.kpis.two div,.section-page-generated.lock>.kpis.two div{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.lock>.kpis.two b{font-size:24px}

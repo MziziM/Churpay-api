@@ -43,8 +43,8 @@
     }).catch(fail);
   }
   function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
-  function card(title, sub){ var c=make('section','card sunset sales-crm-records fin-card'); c.setAttribute('data-sunset-record','1'); if(title) c.appendChild(make('h3','',title)); if(sub) c.appendChild(make('p','sub',sub)); return c; }
-  function head(title, subText, buttons){ var hd=make('div','page-head'); var t=make('div'); t.appendChild(make('h3','',title)); t.appendChild(make('p','',subText)); hd.appendChild(t); var a=make('div','page-head-actions'); (buttons||[]).forEach(function(b){ a.appendChild(b); }); hd.appendChild(a); return hd; }
+  function card(title, sub){ return LockUI.card(title, sub); }
+  function head(title, subText, buttons){ return LockUI.head(title, subText, buttons); }
   function table(host, cols, rows, empty, label){ var t=make('div','beta-table-host'); host.appendChild(t); if(window.BetaTables) BetaTables.renderInto(t, cols, rows, empty||'Nothing yet.', {ariaLabel:label||'HR', noPaging:true}); return t; }
   function chip(tone, label){ return make('em','stw '+tone,label); }
 
@@ -59,22 +59,18 @@
 
   /* ---- Claims ---- */
   var CLAIM={SUBMITTED:['wait','To approve'],APPROVED:['new','Approved · next pay run'],REJECTED:['off','Declined'],PAID:['ok','Paid back']};
+  var CLAIM_ILLO={TRAVEL:'ob-car',OFFICE:'ob-call',MARKETING:'ob-speaker',TECH:'ob-laptop',MESSAGING:'ob-chat',HARDWARE:'ob-projector',PROFESSIONAL:'ob-cert',OTHER:'ob-plate'};
   function renderClaims(host){
     clear(host); var add=btn('Add a claim','receipt','primary'); add.addEventListener('click',function(){ claimForm(); });
     var rateBtn=btn('Rate per km · '+rands(data.kmRateCents||476),'car'); rateBtn.addEventListener('click',kmRateForm);
     host.appendChild(head('Claims','Money the team spent for Churpay: fuel, data, printing. Driving their own car, they claim the kilometres at your rate. Approved claims are paid back with the next pay run and counted in Finance.',[rateBtn,add]));
-    var c=card('','');
-    table(c,[
-      {label:'Who',render:function(x){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',x.employeeName||'Someone')); w.appendChild(make('span','sales-crm-line muted',day(x.spentOn)+' · '+catLabel(x.category))); return w; }},
-      {label:'What',render:function(x){ return x.description; }},
-      {label:'Amount',align:'right',render:function(x){ if(!x.km) return make('strong','num',rands(x.amountCents)); var w=make('div'); w.appendChild(make('strong','num',rands(x.amountCents))); w.appendChild(make('small','muted',String(x.km).replace('.',',')+' km × '+rands(x.kmRateCents))); return w; }},
-      {label:'Status',status:false,render:function(x){ var s=CLAIM[x.status]||['off',x.status]; var w=make('div'); w.appendChild(chip(s[0],s[1])); if(x.rejectReason) w.appendChild(make('small','hr-why',x.rejectReason)); return w; }},
-      {label:'Actions',render:function(x){ var w=make('div','sales-crm-row-btns');
-        if(x.hasReceipt){ var r=btn('Receipt','file-text'); r.addEventListener('click',function(){ openFile('/hr/claims/'+x.id+'/receipt','Receipt · '+x.description); }); w.appendChild(r); }
-        if(x.status==='SUBMITTED'||x.status==='REJECTED'){ var a=btn('Approve','check'); a.addEventListener('click',function(){ request('/hr/claims/'+x.id+'/approve',{method:'POST',body:{}}).then(function(){ C().toast('Approved'); return load(); }).catch(fail); }); w.appendChild(a); }
-        if(x.status==='SUBMITTED'||x.status==='APPROVED'){ var d=btn('Decline','x'); d.addEventListener('click',function(){ C().formPanel({title:'Decline this claim?',detail:x.employeeName+' · '+x.description+' · '+rands(x.amountCents),mode:'HR',submitText:'Decline',danger:true,fields:[{key:'reason',label:'Why',required:true,type:'textarea'}]}).then(function(v){ if(!v) return; return request('/hr/claims/'+x.id+'/reject',{method:'POST',body:{reason:v.reason}}).then(function(){ C().toast('Declined'); return load(); }); }).catch(fail); }); w.appendChild(d); }
-        return w; }}
-    ], data.claims, 'No claims yet. The team sends them from the sales app, or you add one here.', 'Claims');
+    var open=(data.claims||[]).filter(function(x){ return x.status==='SUBMITTED'; }).length;
+    var c=card('Claims',open?open+' to approve':'Nothing waiting for you');
+    LockUI.list(c, data.claims, function(x){ var s=CLAIM[x.status]||['off',x.status]; var acts=[];
+      if(x.status==='SUBMITTED'||x.status==='REJECTED') acts.push({label:'Approve',icon:'check',onClick:function(){ request('/hr/claims/'+x.id+'/approve',{method:'POST',body:{}}).then(function(){ C().toast('Approved'); return load(); }).catch(fail); }});
+      if(x.hasReceipt) acts.push({label:'Receipt',icon:'file-text',onClick:function(){ openFile('/hr/claims/'+x.id+'/receipt','Receipt · '+x.description); }});
+      if(x.status==='SUBMITTED'||x.status==='APPROVED') acts.push({label:'Decline',cls:'danger',onClick:function(){ C().formPanel({title:'Decline this claim?',detail:x.employeeName+' · '+x.description+' · '+rands(x.amountCents),mode:'HR',submitText:'Decline',danger:true,fields:[{key:'reason',label:'Why',required:true,type:'textarea'}]}).then(function(v){ if(!v) return; return request('/hr/claims/'+x.id+'/reject',{method:'POST',body:{reason:v.reason}}).then(function(){ C().toast('Declined'); return load(); }); }).catch(fail); }});
+      return {illo:CLAIM_ILLO[x.category]||'ob-plate',title:(x.employeeName||'Someone')+' · '+x.description,meta:[day(x.spentOn),catLabel(x.category),x.km?String(x.km).replace('.',',')+' km × '+rands(x.kmRateCents):'',x.rejectReason].filter(Boolean).join(' · '),amount:rands(x.amountCents),kind:s[0],word:s[1],actions:acts}; }, 'No claims yet. The team sends them from the sales app, or you add one here.');
     host.appendChild(c);
   }
   function kmRateForm(){
@@ -105,24 +101,17 @@
   function renderLeave(host){
     clear(host); var add=btn('Record leave','beach','primary'); add.addEventListener('click',function(){ leaveForm(); });
     host.appendChild(head('Leave','Who is off and when, and what each person has left. Weekends are not counted; public holidays you take off by hand.',[add]));
+    var grid=LockUI.grid('two');
     var bal=card('What each person has left','Annual leave this year · sick leave in the last 3 years (30 days in the cycle) · family responsibility this year (3 days)');
-    table(bal,[
-      {label:'Person',render:function(e){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',e.fullName)); w.appendChild(make('span','sales-crm-line muted',officeName(e.officeId))); return w; }},
-      {label:'Annual leave',align:'right',render:function(e){ var left=Math.max(0,Number(e.annualLeaveDays)-Number(e.used.annual)); return left+' of '+e.annualLeaveDays+' days left'; }},
-      {label:'Sick leave',align:'right',render:function(e){ return Math.max(0,30-Number(e.used.sick))+' of 30 left'; }},
-      {label:'Family responsibility',align:'right',render:function(e){ return Math.max(0,3-Number(e.used.family))+' of 3 left'; }}
-    ], people(), 'Add your team in HR › Team first.', 'Leave balances');
-    host.appendChild(bal);
-    var list=card('Leave','Requests from the sales app wait here for your answer');
-    table(list,[
-      {label:'Who',render:function(l){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',l.employeeName)); w.appendChild(make('span','sales-crm-line muted',(data.kinds.leave[l.kind]||l.kind)+(l.note?' · '+l.note:''))); return w; }},
-      {label:'When',render:function(l){ return day(l.fromDate)+(l.toDate!==l.fromDate?' to '+day(l.toDate):''); }},
-      {label:'Days',align:'right',render:function(l){ return String(Number(l.days)).replace('.',','); }},
-      {label:'Status',status:false,render:function(l){ var s=LEAVE[l.status]||['off',l.status]; return chip(s[0],s[1]); }},
-      {label:'Actions',render:function(l){ var w=make('div','sales-crm-row-btns'); if(l.status!=='APPROVED'){ var a=btn('Approve','check'); a.addEventListener('click',function(){ request('/hr/leave/'+l.id+'/approve',{method:'POST',body:{}}).then(function(){ C().toast('Approved'); return load(); }).catch(fail); }); w.appendChild(a); }
-        if(l.status!=='DECLINED'){ var d=btn('Decline','x'); d.addEventListener('click',function(){ request('/hr/leave/'+l.id+'/decline',{method:'POST',body:{}}).then(function(){ C().toast('Declined'); return load(); }).catch(fail); }); w.appendChild(d); } return w; }}
-    ], data.leave, 'No leave yet.', 'Leave');
-    host.appendChild(list);
+    LockUI.list(bal, people(), function(e){ var left=Math.max(0,Number(e.annualLeaveDays)-Number(e.used.annual)); return {illo:'ob-tent',title:e.fullName,meta:[officeName(e.officeId),'sick '+Math.max(0,30-Number(e.used.sick))+' of 30','family '+Math.max(0,3-Number(e.used.family))+' of 3'].join(' · '),amount:left+' of '+e.annualLeaveDays+' days',kind:left>0?'ok':'late',word:left>0?'Annual leave':'None left'}; }, 'Add your team in HR › Team first.');
+    grid.appendChild(bal);
+    var waiting=(data.leave||[]).filter(function(l){ return l.status==='REQUESTED'; }).length;
+    var list=card('Leave',waiting?waiting+' request'+(waiting===1?'':'s')+' waiting for your answer':'Requests from the sales app wait here for your answer');
+    LockUI.list(list, data.leave, function(l){ var st=LEAVE[l.status]||['off',l.status]; var acts=[];
+      if(l.status!=='APPROVED') acts.push({label:'Approve',icon:'check',onClick:function(){ request('/hr/leave/'+l.id+'/approve',{method:'POST',body:{}}).then(function(){ C().toast('Approved'); return load(); }).catch(fail); }});
+      if(l.status!=='DECLINED') acts.push({label:'Decline',cls:'danger',onClick:function(){ request('/hr/leave/'+l.id+'/decline',{method:'POST',body:{}}).then(function(){ C().toast('Declined'); return load(); }).catch(fail); }});
+      return {illo:'ob-cal',title:l.employeeName+' · '+(data.kinds.leave[l.kind]||l.kind),meta:[day(l.fromDate)+(l.toDate!==l.fromDate?' to '+day(l.toDate):''),String(Number(l.days)).replace('.',',')+' day'+(Number(l.days)===1?'':'s'),l.note].filter(Boolean).join(' · '),kind:st[0],word:st[1],actions:acts}; }, 'No leave yet.');
+    grid.appendChild(list); host.appendChild(grid);
   }
   function leaveForm(){
     C().formPanel({title:'Record leave',detail:'Leave you record is approved as you record it.',mode:'HR',submitText:'Save',fields:[
@@ -137,19 +126,13 @@
 
   /* ---- Equipment ---- */
   var ASSET={IN_USE:['ok','In use'],IN_STOCK:['new','In stock'],REPAIR:['wait','Being repaired'],LOST:['late','Lost'],SOLD:['off','Sold'],RETIRED:['off','Retired']};
+  var ASSET_ILLO={LAPTOP:'ob-laptop',PHONE:'ob-call',TABLET:'ob-qr',KIOSK:'ob-projector',PRINTER:'ob-tools',VEHICLE:'ob-car',FURNITURE:'ob-chair',OTHER:'ob-tools'};
   function renderEquipment(host){
     clear(host); var add=btn('Add equipment','device-laptop','primary'); add.addEventListener('click',function(){ assetForm(null); });
     var all=data.assets||[]; var value=all.filter(function(a){ return ['IN_USE','IN_STOCK','REPAIR'].indexOf(a.status)>=0; }).reduce(function(t,a){ return t+Number(a.costCents||0); },0);
-    host.appendChild(head('Equipment','Laptops, phones, kiosks and stock: who has what, where, and what it cost · '+rands(value)+' in use or in stock',[add]));
-    var c=card('','');
-    table(c,[
-      {label:'Item',render:function(a){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',a.name)); w.appendChild(make('span','sales-crm-line muted',[data.kinds.assets[a.kind]||a.kind,a.serial?'Serial '+a.serial:''].filter(Boolean).join(' · '))); return w; }},
-      {label:'Who has it',render:function(a){ return a.employeeName||'Nobody'; }},
-      {label:'Where',render:function(a){ return officeName(a.officeId); }},
-      {label:'Cost',align:'right',render:function(a){ return a.costCents?rands(a.costCents):'–'; }},
-      {label:'Status',status:false,render:function(a){ var s=ASSET[a.status]||['off',a.status]; return chip(s[0],s[1]); }},
-      {label:'Actions',render:function(a){ var b=btn('Edit','pencil'); b.addEventListener('click',function(){ assetForm(a); }); return b; }}
-    ], all, 'Nothing yet. Add the laptops, phones and demo kiosks Churpay owns.', 'Equipment');
+    host.appendChild(head('Equipment','Laptops, phones, kiosks and stock: who has what, where, and what it cost',[add]));
+    var c=card('Equipment',rands(value)+' in use or in stock');
+    LockUI.list(c, all, function(a){ var st=ASSET[a.status]||['off',a.status]; return {illo:ASSET_ILLO[a.kind]||'ob-tools',title:a.name,meta:[data.kinds.assets[a.kind]||a.kind,a.serial?'Serial '+a.serial:'',a.employeeName||'Nobody',officeName(a.officeId)].filter(Boolean).join(' · '),amount:a.costCents?rands(a.costCents):'',kind:st[0],word:st[1],actions:[{label:'Edit',icon:'pencil',onClick:function(){ assetForm(a); }}]}; }, 'Nothing yet. Add the laptops, phones and demo kiosks Churpay owns.');
     host.appendChild(c);
   }
   function assetForm(a){
@@ -176,16 +159,10 @@
   function renderOffices(host){
     clear(host); var add=btn('Add an office','building-plus','primary'); add.addEventListener('click',function(){ officeForm(null); });
     host.appendChild(head('Offices','Where the team works. People, costs and equipment belong to an office; churches count towards the office in their province.',[add]));
-    var c=card('','');
+    var c=card('Offices',(data.offices||[]).length+' office'+((data.offices||[]).length===1?'':'s'));
     var countBy={}; people().forEach(function(e){ var k=e.officeId||((data.offices[0]||{}).id); countBy[k]=(countBy[k]||0)+1; });
-    table(c,[
-      {label:'Office',render:function(o){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',o.name)); w.appendChild(make('span','sales-crm-line muted',[KIND[o.kind]||o.kind,o.city].filter(Boolean).join(' · '))); return w; }},
-      {label:'Province',render:function(o){ return o.province||'–'; }},
-      {label:'People',align:'right',render:function(o){ return String(countBy[o.id]||0); }},
-      {label:'Status',status:false,render:function(o){ return o.closedOn?chip('off','Closed '+day(o.closedOn)):chip('ok',o.openedOn?'Open since '+day(o.openedOn):'Open'); }},
-      {label:'Actions',render:function(o){ var b=btn('Edit','pencil'); b.addEventListener('click',function(){ officeForm(o); }); return b; }}
-    ], data.offices, '', 'Offices');
-    c.appendChild(make('p','fine','Finance › By office shows each office’s income, costs and profit over the last 12 months.'));
+    LockUI.list(c, data.offices, function(o){ var n=countBy[o.id]||0; return {illo:'ob-house',title:o.name,meta:[KIND[o.kind]||o.kind,o.city,o.province,n+' '+(n===1?'person':'people')].filter(Boolean).join(' · '),kind:o.closedOn?'off':'ok',word:o.closedOn?'Closed '+day(o.closedOn):(o.openedOn?'Open since '+day(o.openedOn):'Open'),actions:[{label:'Edit',icon:'pencil',onClick:function(){ officeForm(o); }}]}; }, 'No offices yet.');
+    c.appendChild(LockUI.fine('Finance › By office shows each office’s income, costs and profit over the last 12 months.'));
     host.appendChild(c);
   }
   function officeForm(o){
@@ -207,21 +184,19 @@
     clear(host); var add=btn('Add a deadline','calendar-plus','primary'); add.addEventListener('click',function(){ deadlineForm(null); });
     host.appendChild(head('Deadlines','What Churpay must do by a date: SARS, CIPC, leases, insurance, renewals. Each shows on Today before it is due.',[add]));
     var v=data.vat; var vc=card('VAT line','VAT registration is compulsory once Churpay’s income passes R1 million in 12 months');
-    var bar=make('div','hr-vat'); var fill=make('span'); fill.style.width=Math.min(100,v.pct)+'%'; if(v.pct>=80) fill.className='warn'; bar.appendChild(fill); vc.appendChild(bar);
-    vc.appendChild(make('p','sub',rands(v.turnoverCents)+' in the last 12 months · '+String(v.pct).replace('.',',')+'% of R1 000 000'+(v.pct>=80?' · talk to your accountant about registering':'')));
+    vc.appendChild(LockUI.bricks(v.pct,20));
+    vc.appendChild(LockUI.fine(rands(v.turnoverCents)+' in the last 12 months · '+String(v.pct).replace('.',',')+'% of R1 000 000'+(v.pct>=80?' · talk to your accountant about registering':'')));
     host.appendChild(vc);
-    var c=card('','');
-    table(c,[
-      {label:'What',render:function(d){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',d.title)); w.appendChild(make('span','sales-crm-line muted',[d.repeat==='MONTHLY'?'Every month':d.repeat==='YEARLY'?'Every year':'Once',d.note].filter(Boolean).join(' · '))); return w; }},
-      {label:'Due',render:function(d){ return day(d.dueOn); }},
-      {label:'Status',status:false,render:function(d){ var s=DSTATE[d.state]||['off',d.state]; return chip(s[0],s[1]); }},
-      {label:'Actions',render:function(d){ var w=make('div','sales-crm-row-btns'); if(d.state!=='done'){ var ok=btn(d.repeat==='NONE'?'Done':'Done · next one','check'); ok.addEventListener('click',function(){ request('/hr/deadlines/'+d.id+'/done',{method:'POST',body:{}}).then(function(){ C().toast(d.repeat==='NONE'?'Done':'Done. Next one is set'); return load(); }).catch(fail); }); w.appendChild(ok); }
-        var ed=btn('Edit','pencil'); ed.addEventListener('click',function(){ deadlineForm(d); }); w.appendChild(ed); return w; }}
-    ], data.deadlines, 'No deadlines yet. Add the ones below that apply to Churpay.', 'Deadlines');
+    var late=(data.deadlines||[]).filter(function(d){ return d.state==='late'; }).length;
+    var c=card('Deadlines',late?late+' late':'Everything is on time');
+    LockUI.list(c, data.deadlines, function(d){ var st=DSTATE[d.state]||['off',d.state]; var acts=[];
+      if(d.state!=='done') acts.push({label:d.repeat==='NONE'?'Done':'Done · next one',icon:'check',onClick:function(){ request('/hr/deadlines/'+d.id+'/done',{method:'POST',body:{}}).then(function(){ C().toast(d.repeat==='NONE'?'Done':'Done. Next one is set'); return load(); }).catch(fail); }});
+      acts.push({label:'Edit',icon:'pencil',onClick:function(){ deadlineForm(d); }});
+      return {illo:d.kind==='SARS'?'ob-statement':d.kind==='CIPC'?'ob-cert':d.kind==='LEASE'?'ob-window':d.kind==='INSURANCE'?'ob-house':'ob-cal',title:d.title,meta:[day(d.dueOn),d.repeat==='MONTHLY'?'Every month':d.repeat==='YEARLY'?'Every year':'Once',d.note].filter(Boolean).join(' · '),kind:st[0],word:st[1],actions:acts}; }, 'No deadlines yet. Add the ones below that apply to Churpay.');
     host.appendChild(c);
     var have={}; (data.deadlines||[]).forEach(function(d){ have[d.title.toLowerCase()]=1; });
     var left=SUGGEST.filter(function(s){ return !have[s[0].toLowerCase()]; });
-    if(left.length){ var sg=card('Common ones','Add a date to each that applies'); var row=make('div','fin-actions'); left.forEach(function(s){ var b=btn(s[0],'plus'); b.addEventListener('click',function(){ deadlineForm({title:s[0],kind:s[1],repeat:s[2],note:s[4],dueOn:s[3]?nextDay(s[3]):''}); }); row.appendChild(b); }); sg.appendChild(row); host.appendChild(sg); }
+    if(left.length){ var sg=card('Common ones','Add a date to each that applies'); var bs=left.map(function(s){ var b=btn(s[0],'plus'); b.addEventListener('click',function(){ deadlineForm({title:s[0],kind:s[1],repeat:s[2],note:s[4],dueOn:s[3]?nextDay(s[3]):''}); }); return b; }); sg.appendChild(LockUI.actions(bs)); host.appendChild(sg); }
   }
   function nextDay(dom){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); if(d.getDate()>dom) d.setMonth(d.getMonth()+1); d.setDate(dom); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   function deadlineForm(d){
@@ -307,6 +282,6 @@
     ]}).then(function(v){ if(!v) return; v.shared=v.shared==='true'; return request(isNew?'/hr/employees/'+person.id+'/reviews':'/hr/reviews/'+x.id,{method:isNew?'POST':'PATCH',body:v}).then(function(){ C().toast('Review saved'); openReviews(person); }); }).catch(fail);
   }
 
-  function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
+  function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr','lock'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
   window.ChurpayHr={mount:mount,reload:function(){ if(mounted) return load(); },openDocuments:openDocuments,openReviews:openReviews,offboard:offboard,offices:function(){ return data?data.offices:[]; }};
 })();

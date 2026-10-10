@@ -40,13 +40,13 @@
   function mount(target){
     var state={data:null,run:null};
     var split=!(target instanceof Element), teamHost=split?target.team:target, payHost=split?target.pay:target;
-    [teamHost,payHost].forEach(function(h){ clear(h); h.classList.add('sales-crm','section-page-generated','team-pay'); });
-    function pageHead(title, subText, buttons){ var hd=make('div','page-head'); var t=make('div'); t.appendChild(make('h3','',title)); t.appendChild(make('p','',subText)); hd.appendChild(t); var a=make('div','page-head-actions'); buttons.forEach(function(b){ a.appendChild(b); }); hd.appendChild(a); return hd; }
+    [teamHost,payHost].forEach(function(h){ clear(h); h.classList.add('sales-crm','section-page-generated','team-pay','lock'); });
+    function pageHead(title, subText, buttons){ if(window.LockUI) return LockUI.head(title, subText, buttons); var hd=make('div','page-head'); var t=make('div'); t.appendChild(make('h3','',title)); t.appendChild(make('p','',subText)); hd.appendChild(t); var a=make('div','page-head-actions'); buttons.forEach(function(b){ a.appendChild(b); }); hd.appendChild(a); return hd; }
     var empBtn=btn('Employer and SARS','building'); var addBtn=btn('Add team member','user-plus'+(split?'':''),split?'primary':'ghost'); addBtn.setAttribute('data-tp','add'); var runBtn=btn('Start a pay run','calendar-plus','primary');
     var sarsNote=make('p','team-pay-note'); sarsNote.hidden=true;
-    var runCard=make('section','card sunset sales-crm-records team-pay-run'); runCard.setAttribute('data-sunset-record','1');
-    var teamCard=make('section','card sunset sales-crm-records'); teamCard.setAttribute('data-sunset-record','1');
-    var pastCard=make('section','card sunset sales-crm-records'); pastCard.setAttribute('data-sunset-record','1');
+    var runCard=make('section','card sunset lock-card team-pay-run'); runCard.setAttribute('data-sunset-record','1');
+    var teamCard=make('section','card sunset lock-card'); teamCard.setAttribute('data-sunset-record','1');
+    var pastCard=make('section','card sunset lock-card'); pastCard.setAttribute('data-sunset-record','1');
     if(split){
       teamHost.appendChild(pageHead('Team','Everyone Churpay pays: role, salary, SARS details and bank account',[addBtn]));
       teamHost.appendChild(teamCard);
@@ -114,36 +114,21 @@
     }
 
     function renderTeam(){
-      clear(teamCard); var list=state.data.employees;
-      teamCard.appendChild(make('h3','','Your team')); teamCard.appendChild(make('p','sub',list.filter(function(e){ return e.status==='ACTIVE'; }).length+' on the payroll · sales reps join by themselves from the CRM, with their commission on their payslip; open Edit to set salary, SARS and bank details'));
-      var tbl=make('div','beta-table-host'); teamCard.appendChild(tbl);
-      var cols=[
-        {label:'Name',render:function(e){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',e.fullName)); w.appendChild(make('span','sales-crm-line muted',[e.roleTitle,e.repEmail?'Sales rep':''].filter(Boolean).join(' · ')||'—')); return w; }},
-        {label:'Salary',align:'right',render:function(e){ return Number(e.baseSalaryCents)>0?rands(e.baseSalaryCents)+' a month':make('em','stw wait',e.repEmail?'Commission only · set salary':'Set salary'); }},
-        {label:'Office',render:function(e){ var list=state.data.offices||[]; var o=list.filter(function(x){ return x.id===e.officeId; })[0]||list[0]; return o?o.name:'–'; }},
-        {label:'Bank',render:function(e){ return e.bankName?(e.bankName+' ····'+String(e.bankAccountNumber||'').slice(-4)):'Not added'; }},
-        {label:'Status',status:false,render:function(e){ return make('em','stw '+(e.status==='ACTIVE'?'ok':'off'),e.status==='ACTIVE'?'On payroll':'Left'); }},
-        {label:'Actions',render:function(e){ var w=make('div','sales-crm-row-btns'); var b=btn('Edit','pencil'); b.addEventListener('click',function(){ editEmployee(e); }); w.appendChild(b);
-          if(window.ChurpayHr){ var d=btn('Documents','folder'); d.addEventListener('click',function(){ window.ChurpayHr.openDocuments(e); }); w.appendChild(d);
-            // a regular check-in, and the one step when someone leaves (2026-10-08)
-            if(window.ChurpayHr.openReviews&&e.roleTitle!=='CEO'){ var rv=btn('Reviews','messages'); rv.addEventListener('click',function(){ window.ChurpayHr.openReviews(e); }); w.appendChild(rv); }
-            if(window.ChurpayHr.offboard&&e.status==='ACTIVE'&&e.roleTitle!=='CEO'){ var lv=btn('Leaving','door-exit'); lv.addEventListener('click',function(){ window.ChurpayHr.offboard(e, function(){ load(); }); }); w.appendChild(lv); } }
-          return w; }}
-      ];
-      if(window.BetaTables) BetaTables.renderInto(tbl, cols, list, 'Nobody yet. Add your first team member.', {ariaLabel:'Team', noPaging:true});
+      clear(teamCard); var list=state.data.employees; var offices=state.data.offices||[];
+      teamCard.appendChild(make('h3','','Your team')); teamCard.appendChild(make('div','sub',list.filter(function(e){ return e.status==='ACTIVE'; }).length+' on the payroll · sales reps join by themselves from the CRM, with their commission on their payslip; open Edit to set salary, SARS and bank details'));
+      LockUI.list(teamCard, list, function(e){ var o=offices.filter(function(x){ return x.id===e.officeId; })[0]||offices[0];
+        var acts=[{label:'Edit',icon:'pencil',onClick:function(){ editEmployee(e); }}];
+        if(window.ChurpayHr){ acts.push({label:'Documents',icon:'folder',onClick:function(){ window.ChurpayHr.openDocuments(e); }});
+          // a regular check-in, and the one step when someone leaves (2026-10-08)
+          if(window.ChurpayHr.openReviews&&e.roleTitle!=='CEO') acts.push({label:'Reviews',icon:'messages',onClick:function(){ window.ChurpayHr.openReviews(e); }});
+          if(window.ChurpayHr.offboard&&e.status==='ACTIVE'&&e.roleTitle!=='CEO') acts.push({label:'Leaving',icon:'door-exit',cls:'danger',onClick:function(){ window.ChurpayHr.offboard(e, function(){ load(); }); }}); }
+        return {illo:e.repEmail?'ob-call':'ob-profile',title:e.fullName,meta:[[e.roleTitle,e.repEmail?'Sales rep':''].filter(Boolean).join(' · ')||'—',o?o.name:'',e.bankName?e.bankName+' ····'+String(e.bankAccountNumber||'').slice(-4):'bank not added'].filter(Boolean).join(' · '),amount:Number(e.baseSalaryCents)>0?rands(e.baseSalaryCents)+' a month':(e.repEmail?'Commission only':'Set salary'),kind:e.status==='ACTIVE'?'ok':'off',word:e.status==='ACTIVE'?'On payroll':'Left',actions:acts}; }, 'Nobody yet. Add your first team member.');
     }
-
     function renderPast(){
       clear(pastCard); var runs=state.data?state.data.runs:[];
-      pastCard.appendChild(make('h3','','Pay runs')); pastCard.appendChild(make('p','sub','Open a month to see its payslips'));
-      var rows=make('div','team-pay-runs');
-      runs.forEach(function(r){ var b=make('button','team-pay-runrow'+(state.run&&state.run.id===r.id?' on':'')); b.type='button';
-        b.appendChild(make('strong','',monthLabel(r.month))); b.appendChild(make('span','',r.people+' people · net '+rands(r.netCents))); b.appendChild(chip(r.status));
-        b.addEventListener('click',function(){ openRun(r.id); }); rows.appendChild(b); });
-      if(!runs.length) rows.appendChild(make('p','sub','None yet.'));
-      pastCard.appendChild(rows);
+      pastCard.appendChild(make('h3','','Pay runs')); pastCard.appendChild(make('div','sub','Open a month to see its payslips'));
+      LockUI.list(pastCard, runs, function(r){ var st=STATUS[r.status]||['off',r.status]; return {illo:'ob-coins',title:monthLabel(r.month),meta:r.people+' people · net '+rands(r.netCents),kind:st[0],word:st[1],cls:state.run&&state.run.id===r.id?'on':'',onClick:function(){ openRun(r.id); }}; }, 'None yet.');
     }
-
     function confirmStep(title, detail, label, danger){ return C().formPanel({title:title,detail:detail,mode:'Team pay',submitText:label,danger:!!danger,fields:[]}).then(function(v){ return !!v; }); }
 
     function employeeFields(e){
