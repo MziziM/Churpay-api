@@ -86,5 +86,12 @@
   ],
   "author": "Churpay (Pty) Ltd",
   "license": "UNLICENSED",
-  "description": "Churpay mobile app — church giving and operations platform"
+  "description": "Churpay mobile app — church giving and operations platform",
+  "expo": {
+    "doctor": {
+      "appConfigFieldsNotSyncedCheck": {
+        "enabled": false
+      }
+    }
+  }
 }
