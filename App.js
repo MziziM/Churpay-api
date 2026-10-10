@@ -7225,7 +7225,7 @@ function IosGivingLinkScreen({ navigation }) {
 function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater }) {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const palette = Brand.colors[scheme] || Brand.colors.light;
-  const t = tr; // rendered outside the i18n provider: the plain translate function reads the current language
+  // rendered outside the i18n provider: tr, the plain translate function, reads the current language
   if (!state) return null;
   const line = (done, title, body, button, key) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
@@ -7234,7 +7234,7 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
         <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{body}</Text>
       </View>
       {done ? (
-        <SunsetStatus kind="ok">{t("Done")}</SunsetStatus>
+        <SunsetStatus kind="ok">{tr("Done")}</SunsetStatus>
       ) : (
         <Pressable
           accessibilityRole="button"
@@ -7242,7 +7242,7 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
           onPress={key === "whatsapp" ? onWhatsApp : onNotifications}
           style={({ pressed }) => ({ backgroundColor: palette.text, borderRadius: 999, paddingVertical: ui(8), paddingHorizontal: ui(12), opacity: pressed || (busy && busy !== key) ? 0.7 : 1 })}
         >
-          <Text style={{ color: palette.background, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{busy === key ? t("One moment…") : button}</Text>
+          <Text style={{ color: palette.background, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{busy === key ? tr("One moment…") : button}</Text>
         </Pressable>
       )}
     </View>
@@ -7250,19 +7250,19 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
   return (
     <Modal transparent animationType="fade" visible={!!state} onRequestClose={onLater}>
       <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onLater} accessibilityLabel={t("Not now")} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onLater} accessibilityLabel={tr("Not now")} />
         <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), padding: ui(18), paddingBottom: ui(28), gap: ui(12) }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
             <SunsetIllo id="ob-bell" width={ui(56)} />
             <View style={{ flex: 1, minWidth: 0, gap: ui(2) }}>
-              <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(20) }}>{t("Stay in the loop")}</Text>
-              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{t("Two quick things so you never miss a service, a reminder or a receipt.")}</Text>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(20) }}>{tr("Stay in the loop")}</Text>
+              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{tr("Two quick things so you never miss a service, a reminder or a receipt.")}</Text>
             </View>
           </View>
-          {line(state.whatsapp, t("WhatsApp from your church"), t("Reminders, receipts and news on WhatsApp. You can stop any time in Profile."), t("Yes, WhatsApp me"), "whatsapp")}
-          {line(state.push, t("Phone notifications"), t("A gentle buzz for your receipt, Sunday reminders and family check-in."), state.pushBlocked ? t("Open phone settings") : t("Turn on notifications"), "push")}
+          {line(state.whatsapp, tr("WhatsApp from your church"), tr("Reminders, receipts and news on WhatsApp. You can stop any time in Profile."), tr("Yes, WhatsApp me"), "whatsapp")}
+          {line(state.push, tr("Phone notifications"), tr("A gentle buzz for your receipt, Sunday reminders and family check-in."), state.pushBlocked ? tr("Open phone settings") : tr("Turn on notifications"), "push")}
           <Pressable accessibilityRole="button" onPress={onLater} disabled={!!busy} hitSlop={ui(8)} style={{ alignSelf: "center", paddingVertical: ui(6) }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{t("Not now")}</Text>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{tr("Not now")}</Text>
           </Pressable>
         </View>
       </View>
