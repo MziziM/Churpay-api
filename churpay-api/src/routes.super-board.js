@@ -280,12 +280,17 @@ export function createBoardRouter({ db, requireSuperRole }) {
     const s = sc.series[i], prev = sc.series[i - 1] || null;
     const words = await db.oneOrNone(`select narrative, asks, published_at as "publishedAt", updated_at as "updatedAt" from board_updates where month = $1::date`, [`${ym}-01`]).catch(() => null);
     const d = (k) => (prev ? Number(s[k] || 0) - Number(prev[k] || 0) : null);
+    // the highlights read as sentences a person would write: whole rands with a space, plurals right, months by name
+    const R = (c) => `R${Math.round(Number(c || 0) / 100).toLocaleString("en-ZA").replace(/,/g, " ")}`;
+    const plural = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
+    const monthName = (m) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString("en-ZA", { month: "long", timeZone: TZ });
+    const change = prev ? (d("mrrCents") === 0 ? `the same as ${monthName(prev.month)}` : `${d("mrrCents") > 0 ? "up" : "down"} ${R(Math.abs(d("mrrCents")))} on ${monthName(prev.month)}`) : "";
     const highlights = [
-      `Monthly recurring revenue R${(s.mrrCents / 100).toLocaleString("en-ZA")}${prev ? ` (${d("mrrCents") >= 0 ? "+" : "−"}R${(Math.abs(d("mrrCents")) / 100).toLocaleString("en-ZA")} on ${prev.month})` : ""}`,
-      `${s.payingChurches} paying churches · ${s.newPaying} new · ${s.lostPaying} lost`,
-      `Giving processed R${(s.gpvCents / 100).toLocaleString("en-ZA")} across ${s.liveChurches} churches and ${s.membersGiving} givers`,
-      `Income R${(s.incomeCents / 100).toLocaleString("en-ZA")} · costs R${(s.costsCents / 100).toLocaleString("en-ZA")} · ${s.profitCents >= 0 ? "profit" : "loss"} R${(Math.abs(s.profitCents) / 100).toLocaleString("en-ZA")}`,
-      sc.now.runwayMonths != null ? `Runway ${sc.now.runwayMonths} months at this pace` : "Runway: add a month-end bank balance in Finance",
+      `Monthly recurring revenue ${R(s.mrrCents)}${change ? `, ${change}` : ""}`,
+      `${plural(s.payingChurches, "paying church", "paying churches")}${s.newPaying || s.lostPaying ? ` · ${s.newPaying} new, ${s.lostPaying} lost` : " · no change"}`,
+      `${R(s.gpvCents)} given through Churpay by ${plural(s.membersGiving, "giver", "givers")} at ${plural(s.liveChurches, "church", "churches")}`,
+      `Income ${R(s.incomeCents)} against costs ${R(s.costsCents)}: ${s.profitCents >= 0 ? "a profit" : "a loss"} of ${R(Math.abs(s.profitCents))}`,
+      sc.now.runwayMonths != null ? `${plural(sc.now.runwayMonths, "month", "months")} of runway at this pace` : (sc.now.cashCents == null ? "Runway not shown yet: a month-end bank balance is still to be added" : "Not losing money at this pace"),
     ];
     return { month: ym, metrics: s, previous: prev, now: sc.now, highlights, narrative: words?.narrative || "", asks: words?.asks || "", publishedAt: words?.publishedAt || null, updatedAt: words?.updatedAt || null };
   }
