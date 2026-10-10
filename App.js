@@ -5096,7 +5096,80 @@ function AuthProvider({ children }) {
     ]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  // Stay in the loop (founder 2026-10-10; lives here because the sign-in, profile and notification setting do): a signed-in member or pastor who has not said yes to WhatsApp, or whose
+  // phone notifications are off, is asked once after sign-in; Not now waits two weeks; it closes itself when both are on.
+  const [stayUpdated, setStayUpdated] = useState(null);
+  const [stayUpdatedBusy, setStayUpdatedBusy] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    const eligible = !!token && !!profile && !isKioskMode(profile) && (!isStaffRole(profile?.role, profile) || normalizeStaffRole(profile?.role) === "pastor");
+    if (!eligible) { setStayUpdated(null); return undefined; }
+    const timer = setTimeout(async () => {
+      try {
+        const snoozedUntil = Number((await AsyncStorage.getItem(STAY_UPDATED_SNOOZE_KEY)) || 0);
+        if (snoozedUntil > Date.now()) return;
+        const consentRes = await safe(getWhatsAppConsent());
+        const whatsapp = consentRes?.unavailable ? true : consentRes?.consent?.whatsappOptIn === true;
+        let push = true, pushBlocked = false;
+        const mods = await safe(loadNotificationModules());
+        if (mods?.Notifications) {
+          const perm = await safe(mods.Notifications.getPermissionsAsync());
+          const granted = !!perm && isNotificationPermissionGranted(perm);
+          push = granted && notificationsEnabled;
+          pushBlocked = !granted && perm?.canAskAgain === false;
+        }
+        if (cancelled || (whatsapp && push)) return;
+        setStayUpdated({ whatsapp, push, pushBlocked });
+      } catch (_err) { /* the sheet is a nudge, never an error */ }
+    }, 2500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [token, profile?.id, notificationsEnabled]);
+  useEffect(() => {
+    if (!stayUpdated || !stayUpdated.whatsapp || !stayUpdated.push) return undefined;
+    const timer = setTimeout(() => setStayUpdated(null), 900);
+    return () => clearTimeout(timer);
+  }, [stayUpdated]);
+  const onStayUpdatedWhatsApp = async () => {
+    setStayUpdatedBusy("whatsapp");
+    try {
+      const res = await updateWhatsAppConsent({ whatsappOptIn: true, consentContact: true, consentData: true, consentSource: "member_app_prompt" });
+      if (res?.ok !== false || res?.unavailable) setStayUpdated((s) => (s ? { ...s, whatsapp: true } : s));
+    } catch (err) {
+      Alert.alert("WhatsApp", err?.message || "Could not save that right now. You can do it later in Profile.");
+    } finally {
+      setStayUpdatedBusy("");
+    }
+  };
+  const onStayUpdatedNotifications = async () => {
+    setStayUpdatedBusy("push");
+    try {
+      const mods = await safe(loadNotificationModules());
+      let perm = mods?.Notifications ? await safe(mods.Notifications.getPermissionsAsync()) : null;
+      if (perm && !isNotificationPermissionGranted(perm) && perm?.canAskAgain === false) {
+        await safe(Linking.openSettings());
+      } else {
+        await updateNotificationsEnabled(true); // asks the phone's permission and registers the device
+        perm = mods?.Notifications ? await safe(mods.Notifications.getPermissionsAsync()) : null;
+      }
+      const granted = !perm || isNotificationPermissionGranted(perm);
+      setStayUpdated((s) => (s ? { ...s, push: granted, pushBlocked: !granted && perm?.canAskAgain === false } : s));
+    } catch (err) {
+      Alert.alert("Notifications", err?.message || "Could not turn notifications on right now. You can do it later in Profile.");
+    } finally {
+      setStayUpdatedBusy("");
+    }
+  };
+  const onStayUpdatedLater = async () => {
+    await AsyncStorage.setItem(STAY_UPDATED_SNOOZE_KEY, String(Date.now() + 14 * 86400000)).catch(() => {});
+    setStayUpdated(null);
+  };
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <StayUpdatedSheet state={stayUpdated} busy={stayUpdatedBusy} onWhatsApp={onStayUpdatedWhatsApp} onNotifications={onStayUpdatedNotifications} onLater={onStayUpdatedLater} />
+    </AuthContext.Provider>
+  );
 }
 
 function WelcomeScreen({ navigation }) {
@@ -7149,8 +7222,10 @@ function IosGivingLinkScreen({ navigation }) {
 
 // Stay in the loop: one small sheet that asks for WhatsApp consent and phone notifications, with a Done word on the
 // one already on. Rendered inside I18nProvider so it can translate; the root decides when it shows.
-function StayUpdatedSheet({ state, busy, palette, onWhatsApp, onNotifications, onLater }) {
-  const { t } = useI18n();
+function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater }) {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const palette = Brand.colors[scheme] || Brand.colors.light;
+  const t = tr; // rendered outside the i18n provider: the plain translate function reads the current language
   if (!state) return null;
   const line = (done, title, body, button, key) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
@@ -23150,73 +23225,6 @@ function RootNavigator() {
     token,
   ]);
 
-  // Stay in the loop (founder 2026-10-10): a signed-in member or pastor who has not said yes to WhatsApp, or whose
-  // phone notifications are off, is asked once after sign-in; Not now waits two weeks; it closes itself when both are on.
-  const [stayUpdated, setStayUpdated] = useState(null);
-  const [stayUpdatedBusy, setStayUpdatedBusy] = useState("");
-  useEffect(() => {
-    let cancelled = false;
-    const eligible = !!token && !!profile && !kioskSession && !isKioskMode(profile) && (!isStaffRole(profile?.role, profile) || normalizeStaffRole(profile?.role) === "pastor");
-    if (!eligible) { setStayUpdated(null); return undefined; }
-    const timer = setTimeout(async () => {
-      try {
-        const snoozedUntil = Number((await AsyncStorage.getItem(STAY_UPDATED_SNOOZE_KEY)) || 0);
-        if (snoozedUntil > Date.now()) return;
-        const consentRes = await safe(getWhatsAppConsent());
-        const whatsapp = consentRes?.unavailable ? true : consentRes?.consent?.whatsappOptIn === true;
-        let push = true, pushBlocked = false;
-        const mods = await safe(loadNotificationModules());
-        if (mods?.Notifications) {
-          const perm = await safe(mods.Notifications.getPermissionsAsync());
-          const granted = !!perm && isNotificationPermissionGranted(perm);
-          push = granted && notificationsEnabled;
-          pushBlocked = !granted && perm?.canAskAgain === false;
-        }
-        if (cancelled || (whatsapp && push)) return;
-        setStayUpdated({ whatsapp, push, pushBlocked });
-      } catch (_err) { /* the sheet is a nudge, never an error */ }
-    }, 2500);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [token, profile?.id, kioskSession, notificationsEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!stayUpdated || !stayUpdated.whatsapp || !stayUpdated.push) return undefined;
-    const timer = setTimeout(() => setStayUpdated(null), 900);
-    return () => clearTimeout(timer);
-  }, [stayUpdated]);
-  const onStayUpdatedWhatsApp = async () => {
-    setStayUpdatedBusy("whatsapp");
-    try {
-      const res = await updateWhatsAppConsent({ whatsappOptIn: true, consentContact: true, consentData: true, consentSource: "member_app_prompt" });
-      if (res?.ok !== false || res?.unavailable) setStayUpdated((s) => (s ? { ...s, whatsapp: true } : s));
-    } catch (err) {
-      Alert.alert("WhatsApp", err?.message || "Could not save that right now. You can do it later in Profile.");
-    } finally {
-      setStayUpdatedBusy("");
-    }
-  };
-  const onStayUpdatedNotifications = async () => {
-    setStayUpdatedBusy("push");
-    try {
-      const mods = await safe(loadNotificationModules());
-      let perm = mods?.Notifications ? await safe(mods.Notifications.getPermissionsAsync()) : null;
-      if (perm && !isNotificationPermissionGranted(perm) && perm?.canAskAgain === false) {
-        await safe(Linking.openSettings());
-      } else {
-        await updateNotificationsEnabled(true); // asks the phone's permission and registers the device
-        perm = mods?.Notifications ? await safe(mods.Notifications.getPermissionsAsync()) : null;
-      }
-      const granted = !perm || isNotificationPermissionGranted(perm);
-      setStayUpdated((s) => (s ? { ...s, push: granted, pushBlocked: !granted && perm?.canAskAgain === false } : s));
-    } catch (err) {
-      Alert.alert("Notifications", err?.message || "Could not turn notifications on right now. You can do it later in Profile.");
-    } finally {
-      setStayUpdatedBusy("");
-    }
-  };
-  const onStayUpdatedLater = async () => {
-    await AsyncStorage.setItem(STAY_UPDATED_SNOOZE_KEY, String(Date.now() + 14 * 86400000)).catch(() => {});
-    setStayUpdated(null);
-  };
 
   if (booting) {
     return <BootScreen />;
@@ -23323,7 +23331,6 @@ function RootNavigator() {
           <Stack.Screen name="AdminTransactions" component={AdminTransactionsScreen} />
         </Stack.Navigator>
       </NavigationContainer>
-      <StayUpdatedSheet state={stayUpdated} busy={stayUpdatedBusy} palette={palette} onWhatsApp={onStayUpdatedWhatsApp} onNotifications={onStayUpdatedNotifications} onLater={onStayUpdatedLater} />
       </IllustrationProvider>
       </I18nProvider>
 
