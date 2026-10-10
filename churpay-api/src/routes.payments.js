@@ -31835,10 +31835,10 @@ router.get("/admin/me/portal-preferences", requireStaff, async (req, res) => {
     const memberPk = parseUuidOrNull(req.user?.id);
     if (!memberPk) return res.json({ ok: true, preferences: {} });
     const row = await db.oneOrNone(
-      `select home_layout as "homeLayout", updated_at as "updatedAt" from admin_portal_preferences where church_id=$1 and member_pk=$2`,
+      `select home_layout as "homeLayout", guides_seen as "guidesSeen", updated_at as "updatedAt" from admin_portal_preferences where church_id=$1 and member_pk=$2`,
       [churchId, memberPk]
-    );
-    return res.json({ ok: true, preferences: row ? { homeLayout: row.homeLayout || null, updatedAt: row.updatedAt } : {} });
+    ).catch((err) => { if (err?.code !== "42703") throw err; return db.oneOrNone(`select home_layout as "homeLayout", null as "guidesSeen", updated_at as "updatedAt" from admin_portal_preferences where church_id=$1 and member_pk=$2`, [churchId, memberPk]); });
+    return res.json({ ok: true, preferences: row ? { homeLayout: row.homeLayout || null, guidesSeen: Array.isArray(row.guidesSeen) ? row.guidesSeen : null, updatedAt: row.updatedAt } : {} });
   } catch (err) {
     if (err?.code === "42P01") return res.json({ ok: true, preferences: {} });
     console.error("[admin/me/portal-preferences] read error", err?.message || err);
@@ -31852,17 +31852,25 @@ router.patch("/admin/me/portal-preferences", requireStaff, async (req, res) => {
     if (!churchId) return;
     const memberPk = parseUuidOrNull(req.user?.id);
     if (!memberPk) return res.status(400).json({ error: "This session has no member record to save preferences for." });
-    const homeLayout = normalizePortalHomeLayout(req.body?.homeLayout);
+    // each field is saved only when it is sent, so the guide blocks' list and the Home layout never wipe each other
+    const body = req.body || {};
+    const hasHome = Object.prototype.hasOwnProperty.call(body, "homeLayout");
+    const hasGuides = Object.prototype.hasOwnProperty.call(body, "guidesSeen");
+    const homeLayout = hasHome ? normalizePortalHomeLayout(body.homeLayout) : null;
+    const guidesSeen = hasGuides && Array.isArray(body.guidesSeen) ? Array.from(new Set(body.guidesSeen.map((k) => String(k || "").trim().slice(0, 60)).filter(Boolean))).slice(0, 300) : null;
     const row = await db.one(
       `
-      insert into admin_portal_preferences (church_id, member_pk, home_layout, updated_at)
-      values ($1, $2, $3::jsonb, now())
-      on conflict (church_id, member_pk) do update set home_layout = excluded.home_layout, updated_at = now()
-      returning home_layout as "homeLayout", updated_at as "updatedAt"
+      insert into admin_portal_preferences (church_id, member_pk, home_layout, guides_seen, updated_at)
+      values ($1, $2, $3::jsonb, $5::jsonb, now())
+      on conflict (church_id, member_pk) do update set
+        home_layout = case when $4 then excluded.home_layout else admin_portal_preferences.home_layout end,
+        guides_seen = case when $6 then excluded.guides_seen else admin_portal_preferences.guides_seen end,
+        updated_at = now()
+      returning home_layout as "homeLayout", guides_seen as "guidesSeen", updated_at as "updatedAt"
       `,
-      [churchId, memberPk, homeLayout ? JSON.stringify(homeLayout) : null]
+      [churchId, memberPk, homeLayout ? JSON.stringify(homeLayout) : null, hasHome, hasGuides ? JSON.stringify(guidesSeen || []) : null, hasGuides]
     );
-    return res.json({ ok: true, preferences: { homeLayout: row.homeLayout || null, updatedAt: row.updatedAt } });
+    return res.json({ ok: true, preferences: { homeLayout: row.homeLayout || null, guidesSeen: Array.isArray(row.guidesSeen) ? row.guidesSeen : null, updatedAt: row.updatedAt } });
   } catch (err) {
     if (err?.code === "42P01") return res.status(503).json({ error: "Portal preferences are not enabled yet. Run latest migrations and retry." });
     console.error("[admin/me/portal-preferences] write error", err?.message || err);

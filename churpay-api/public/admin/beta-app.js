@@ -8488,6 +8488,7 @@
       placeSectionPage(panel, ensureSectionPage(panel), visibleBlocks);
       renderInlineActionPage(panel, key, visibleBlocks);
       enhanceResponsiveTables(panel);
+      if(window.BetaGuide) BetaGuide.show(panel, key); // what this section is for, until the admin says Got it
       if(!options || !options.silent){ closeDrawer(); betaRememberRoute(panelName, key); }
     }
     // The address bar follows the workspace and section (#giving/transactions) so refresh, a bookmark and the
@@ -8650,6 +8651,7 @@
 	      safeUiCall((button ? button.textContent.trim() : tab) + ' render', function(){
 	        build(tab);
 	        refreshActiveSectionPage();
+	        if(tab==='home' && window.BetaGuide) BetaGuide.show(document.querySelector('.panel[data-panel="home"]'), null);
 	      });
           loadLiveData({ fresh:false });
 	      showToast((button ? button.textContent.trim() : tab) + ' workspace');

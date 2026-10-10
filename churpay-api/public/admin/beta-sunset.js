@@ -195,6 +195,7 @@
       top.classList.add('has-admin-acct');
       top.appendChild(el('<div class="admin-acct"><button type="button" class="admin-acct-btn" aria-label="Account" aria-haspopup="true" aria-expanded="false"><i class="ti ti-user-circle"></i></button>' +
         '<div class="admin-acct-pop" role="menu" hidden><b data-acct-name>Admin</b><span data-acct-church>Church</span>' +
+        '<button type="button" role="menuitem" data-admin-guides><i class="ti ti-bulb"></i> Show the guides</button>' +
         '<button type="button" role="menuitem" data-admin-signout><i class="ti ti-logout"></i> Sign out</button></div></div>'));
       var who2 = $('.who', top); who2.setAttribute('role', 'button'); who2.setAttribute('tabindex', '0'); who2.setAttribute('aria-label', 'Account menu'); who2.setAttribute('aria-haspopup', 'true');
       var toggleAcct = function (e) { e.stopPropagation(); var pop = $('.admin-acct-pop', top); var open = pop.hidden; pop.hidden = !open; $('.admin-acct-btn', top).setAttribute('aria-expanded', open ? 'true' : 'false'); };
@@ -202,6 +203,7 @@
       who2.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleAcct(e); } });
       $('.admin-acct-btn', top).addEventListener('click', toggleAcct);
       $('[data-admin-signout]', top).addEventListener('click', adminSignOut);
+      $('[data-admin-guides]', top).addEventListener('click', function () { var pop = $('.admin-acct-pop', top); if (pop) pop.hidden = true; if (window.BetaGuide) { window.BetaGuide.reset(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
       document.addEventListener('click', function (e) { var pop = $('.admin-acct-pop', top); if (pop && !pop.hidden && !e.target.closest('.admin-acct')) { pop.hidden = true; $('.admin-acct-btn', top).setAttribute('aria-expanded', 'false'); } });
       document.addEventListener('keydown', function (e) { var pop = $('.admin-acct-pop', top); if (e.key === 'Escape' && pop && !pop.hidden) pop.hidden = true; });
     }
