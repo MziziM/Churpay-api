@@ -24,7 +24,7 @@
     "ios": {
       "supportsTablet": true,
       "usesAppleSignIn": true,
-      "buildNumber": "68",
+      "buildNumber": "69",
       "icon": "./assets/generated/icon-ios-1024.png",
       "bundleIdentifier": "com.churgroup.churpaydemo",
       "infoPlist": {
@@ -38,7 +38,7 @@
     },
     "android": {
       "package": "com.churgroup.churpaydemo",
-      "versionCode": 10072,
+      "versionCode": 10073,
       "intentFilters": [
         {
           "action": "VIEW",
