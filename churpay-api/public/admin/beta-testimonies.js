@@ -27,7 +27,14 @@
     var headers = {}; try { var token = localStorage.getItem(TOKEN_KEY); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {}
     fetch('/api/admin/church-life/testimonies/' + encodeURIComponent(id) + '/audio', { headers: headers, credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error('Could not load the recording'); return r.blob(); })
-      .then(function (blob) { el.src = URL.createObjectURL(blob); if (note) note.remove(); })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var dl = function (why) { if (!note) return; note.innerHTML = ''; note.appendChild(document.createTextNode(why + ' ')); var a = document.createElement('a'); a.href = url; a.download = 'testimony-' + id + (/3gpp|amr/.test(blob.type) ? '.3gp' : '.m4a'); a.textContent = 'Download it to listen on your phone or in VLC'; note.appendChild(a); };
+        // a phone's AMR/3GP recording: no browser plays it (older Android builds recorded this way; from 1.0.10 it is AAC)
+        if (/3gpp|amr/.test(blob.type)) { el.remove(); dl('This recording is in a phone-only format (AMR).'); return; }
+        el.src = url; el.addEventListener('error', function () { el.remove(); dl('Chrome could not play this recording.'); }, { once: true });
+        if (note) note.remove();
+      })
       .catch(function (err) { if (note) note.textContent = err.message || 'Could not load the recording'; });
   }
 

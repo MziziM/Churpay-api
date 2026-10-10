@@ -15,7 +15,18 @@ const text = (v, max) => {
 };
 const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 // a recording from the app: base64 (a data URL or bare), an audio type, up to 6 MB and 5 minutes
-const AUDIO_MIME = /^audio\/(mp4|m4a|aac|x-m4a|mpeg|mp3|webm|ogg|wav|x-wav|3gpp)$/i;
+const AUDIO_MIME = /^audio\/(mp4|m4a|aac|x-m4a|mpeg|mp3|webm|ogg|wav|x-wav|3gpp|amr|x-caf)$/i;
+function sniffAudio(b) {
+  const head4 = b.subarray(0, 4).toString("latin1"), brand = b.subarray(8, 12).toString("latin1");
+  if (b.subarray(4, 8).toString("latin1") === "ftyp") return /^3g/.test(brand) ? "audio/3gpp" : "audio/mp4";
+  if (head4 === "OggS") return "audio/ogg";
+  if (b.subarray(0, 4).toString("hex") === "1a45dfa3") return "audio/webm";
+  if (head4 === "RIFF") return "audio/wav";
+  if (b.subarray(0, 3).toString("latin1") === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return "audio/mpeg";
+  if (head4 === "caff") return "audio/x-caf";
+  if (b.subarray(0, 5).toString("latin1") === "#!AMR") return "audio/amr";
+  return null;
+}
 function readAudio(a) {
   if (!a || typeof a !== "object") return null;
   const raw = String(a.base64 || a.dataUrl || a.data || "").trim();
@@ -26,9 +37,13 @@ function readAudio(a) {
   let bytes;
   try { bytes = Buffer.from(m ? m[2] : raw, "base64"); } catch { throw fail(400, "The recording could not be read."); }
   if (!bytes.length) throw fail(400, "The recording is empty.");
+  // the bytes say what the file is, whatever the phone called it (an Android 3GP/AMR file arrived as "audio/mp4")
+  const sniffed = sniffAudio(bytes);
+  if (sniffed) a.mime = sniffed;
   if (bytes.length > 6 * 1024 * 1024) throw fail(413, "The recording is too long. Keep it under five minutes.");
   const seconds = Number(a.seconds);
-  return { mime, bytes, seconds: Number.isFinite(seconds) && seconds > 0 ? Math.min(600, Math.round(seconds)) : null };
+  const finalMime = String(a.mime || mime).toLowerCase();
+  return { mime: finalMime, bytes, seconds: Number.isFinite(seconds) && seconds > 0 ? Math.min(600, Math.round(seconds)) : null };
 }
 
 function serialize(r) {

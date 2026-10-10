@@ -79,8 +79,10 @@ export function TestimoniesScreen({ navigation }) {
       const perm = await ExpoAudio.requestRecordingPermissionsAsync();
       if (!perm?.granted) { setError(t("Allow the microphone in your phone's settings to record.")); return; }
       await ExpoAudio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      // the preset must go to prepareToRecordAsync (that is where expo-audio applies it); given only to the constructor,
+      // Android recorded 3GP/AMR at 8 kHz, which no browser plays (founder 2026-10-10: "can't play testimony on admin portal")
       const rec = new ExpoAudio.AudioModule.AudioRecorder(ExpoAudio.RecordingPresets.HIGH_QUALITY);
-      await rec.prepareToRecordAsync();
+      await rec.prepareToRecordAsync(ExpoAudio.RecordingPresets.HIGH_QUALITY);
       rec.record();
       recorderRef.current = rec;
       setRecUri(""); setRecSeconds(0); setRecState("recording");
@@ -169,7 +171,7 @@ export function TestimoniesScreen({ navigation }) {
       let audioBody = null;
       if (recState === "recorded" && recUri && audio) {
         const base64 = await audio.FileSystem.readAsStringAsync(recUri, { encoding: "base64" });
-        const mime = /\.(m4a|mp4|aac)$/i.test(recUri) ? "audio/mp4" : /\.(3gp)$/i.test(recUri) ? "audio/3gpp" : /\.(webm)$/i.test(recUri) ? "audio/webm" : "audio/mp4";
+        const mime = /\.(m4a|mp4|aac)$/i.test(recUri) ? "audio/mp4" : /\.3gp$/i.test(recUri) ? "audio/3gpp" : /\.webm$/i.test(recUri) ? "audio/webm" : /\.caf$/i.test(recUri) ? "audio/x-caf" : /\.wav$/i.test(recUri) ? "audio/wav" : "audio/mp4";
         audioBody = { base64, mime, seconds: recSeconds };
       }
       await submitTestimony({ title: title.trim(), story: story.trim(), serviceId: share ? serviceId : null, audio: audioBody });
