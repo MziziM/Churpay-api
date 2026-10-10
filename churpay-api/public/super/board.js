@@ -46,25 +46,46 @@
     {key:'grossMarginPct',label:'Gross margin',fmt:pctText,note:function(){ return 'income left after card fees and kit stock'; },target:true},
     {key:'incomeCents',label:'Income',fmt:rands,note:function(s){ return 'costs '+rands(s.costsCents)+' · '+(s.profitCents>=0?'profit ':'loss ')+rands(Math.abs(s.profitCents)); }}
   ];
+  var MEASURE_ILLO={mrrCents:'ob-coins',payingChurches:'ob-church',gpvCents:'ob-gift',takeRatePct:'ob-statement',membersGiving:'ob-people',churnPct:'ob-switch',cacCents:'ob-call',ltvCents:'ob-globe',grossMarginPct:'ob-cert',incomeCents:'ob-bank'};
+  // a measure against its target (owner-set, else the funding model's plan): kind and word for the status
+  function measureGoal(m, last){ var tgt=last.targets&&last.targets[m.key]; var plan=m.key==='payingChurches'&&last.plan?last.plan.paying:(m.key==='incomeCents'&&last.plan?last.plan.revenueCents:null); var goal=tgt!=null?tgt:plan; var v=last[m.key];
+    if(goal==null||v==null) return null; var good=m.lowerBetter?Number(v)<=Number(goal):Number(v)>=Number(goal); return {goal:goal,good:good,kind:good?'ok':'late',word:good?'On target':'Behind',fromPlan:tgt==null}; }
   function renderScorecard(host){
     clear(host); var sc=data.scorecard; if(!sc) return;
-    var whole=sc.series.slice(0,-1), last=whole[whole.length-1]||sc.series[sc.series.length-1];
-    var top=card('Scorecard','The numbers a CEO watches and an investor asks for, month by month. '+monthLabel(last.month)+' is the last whole month; the month in progress is the lighter bar.',{icon:'printer',label:'Investor update',onClick:function(){ goPill('Investor update'); }});
-    var tiles=make('div','fin-tiles bd-tiles');
-    MEASURES.forEach(function(m){
-      var d=make('div','fin-tile bd-tile'); d.appendChild(make('span','',m.label));
-      var v=last[m.key]; var b=make('b','num',m.fmt(v)); d.appendChild(b);
-      var tgt=last.targets&&last.targets[m.key]; var plan=m.key==='payingChurches'&&last.plan?last.plan.paying:(m.key==='incomeCents'&&last.plan?last.plan.revenueCents:null);
-      var goal=tgt!=null?tgt:plan;
-      if(goal!=null&&v!=null){ var good=m.lowerBetter?Number(v)<=Number(goal):Number(v)>=Number(goal); var st=LockUI.stw(good?'ok':'late',(good?'On target':'Behind')+' · '+m.fmt(goal)); d.appendChild(st); }
-      d.appendChild(spark(sc.series.map(function(s){ return s[m.key]; })));
-      d.appendChild(make('small','',m.note(last)));
-      if(m.target){ var set=make('button','bd-set','Set target'); set.type='button'; set.addEventListener('click',function(){ setTarget(m, last.month); }); d.appendChild(set); }
-      tiles.appendChild(d);
-    });
-    top.appendChild(tiles);
-    var runway=make('div','rows'); runway.appendChild(LockUI.row({illo:'ob-bank',title:'Cash and runway',meta:sc.now.cashCents==null?'Add a month-end bank balance in Finance to see the runway':rands(sc.now.cashCents)+' in the bank · '+(sc.now.runwayMonths==null?'not losing money at this pace':sc.now.runwayMonths+' months at this pace'),kind:sc.now.runwayMonths!=null&&sc.now.runwayMonths<6?'late':'ok',word:sc.now.runwayMonths!=null&&sc.now.runwayMonths<6?'Short':'OK'}));
-    top.appendChild(runway); host.appendChild(top);
+    var whole=sc.series.slice(0,-1), last=whole[whole.length-1]||sc.series[sc.series.length-1], prev=whole[whole.length-2];
+    var byKey={}; MEASURES.forEach(function(m){ byKey[m.key]=m; });
+    var grid=LockUI.grid();
+    // 1 · the month in money
+    var mc=card(monthLabel(last.month)+' in numbers','The last whole month against the target',{label:'Investor update',onClick:function(){ goPill('Investor update'); }});
+    mc.appendChild(LockUI.big(rands(last.mrrCents),'monthly recurring revenue · '+randsK(last.arrCents)+' a year at this pace'));
+    var g=measureGoal(byKey.mrrCents,last); if(g) mc.appendChild(LockUI.bricks(Math.round(Number(last.mrrCents)/Math.max(Number(g.goal),1)*100),10));
+    mc.appendChild(LockUI.kpis([{label:'Paying churches',value:String(last.payingChurches),note:last.newPaying+' new · '+last.lostPaying+' lost'},{label:'Giving processed',value:rands(last.gpvCents),note:last.gifts+' gifts'}],'half'));
+    var mr=LockUI.rows();
+    mr.appendChild(LockUI.row({illo:'ob-coins',title:'Income '+rands(last.incomeCents),meta:'costs '+rands(last.costsCents),amount:(last.profitCents>=0?'+':'−')+rands(Math.abs(last.profitCents)),amountCls:last.profitCents>=0?'in':'neg',kind:last.profitCents>=0?'ok':'late',word:last.profitCents>=0?'Profit':'Loss'}));
+    mr.appendChild(LockUI.row({illo:'ob-bank',title:'Cash and runway',meta:sc.now.cashCents==null?'Add a month-end bank balance in Finance to see the runway':rands(sc.now.cashCents)+' in the bank · '+(sc.now.runwayMonths==null?'not losing money at this pace':sc.now.runwayMonths+' months at this pace'),kind:sc.now.cashCents==null?'wait':(sc.now.runwayMonths!=null&&sc.now.runwayMonths<6?'late':'ok'),word:sc.now.cashCents==null?'Not set':(sc.now.runwayMonths!=null&&sc.now.runwayMonths<6?'Short':'OK'),onClick:function(){ LockUI.go('finance','Overview'); }}));
+    mc.appendChild(mr); grid.appendChild(mc);
+    // 2 · health of the business
+    var hc=card('Health','How well the business keeps and serves its churches',{label:'Unit economics',onClick:function(){ goPill('Unit economics'); }});
+    hc.appendChild(LockUI.big(pctText(last.grossMarginPct),'gross margin'));
+    var hr=LockUI.rows();
+    [['churnPct','Churn'],['takeRatePct','Take rate'],['membersGiving','Members giving online'],['ltvCents','Lifetime value of a church']].forEach(function(x){ var m=byKey[x[0]]; var gg=measureGoal(m,last); hr.appendChild(LockUI.row({illo:MEASURE_ILLO[m.key],title:x[1],meta:m.note(last),amount:m.fmt(last[m.key]),kind:gg?gg.kind:'off',word:gg?gg.word:'No target'})); });
+    hc.appendChild(hr); grid.appendChild(hc);
+    // 3 · needs you: measures behind their target, a short runway, no bank balance
+    var needs=[];
+    MEASURES.forEach(function(m){ var gg=measureGoal(m,last); if(gg&&!gg.good) needs.push({illo:MEASURE_ILLO[m.key],title:m.label+' behind',meta:m.fmt(last[m.key])+' against '+m.fmt(gg.goal)+(gg.fromPlan?' in the plan':' target'),kind:'late',word:'Behind'}); });
+    if(sc.now.runwayMonths!=null&&sc.now.runwayMonths<6) needs.push({illo:'ob-bank',title:'Runway under six months',meta:sc.now.runwayMonths+' months at this pace',kind:'late',word:'Short',onClick:function(){ LockUI.go('finance','Overview'); }});
+    if(sc.now.cashCents==null) needs.push({illo:'ob-bank',title:'No bank balance in Finance',meta:'Cash and runway cannot be shown without it',kind:'wait',word:'Add',onClick:function(){ LockUI.go('finance','Overview'); }});
+    var noTarget=MEASURES.filter(function(m){ return m.target&&!measureGoal(m,last); }); if(noTarget.length) needs.push({illo:'ob-cert',title:noTarget.length+' measure'+(noTarget.length===1?'':'s')+' without a target',meta:noTarget.map(function(m){ return m.label; }).slice(0,3).join(', '),kind:'wait',word:'Set targets'});
+    var nc=card('Needs you','What is behind, and what has no target yet');
+    nc.appendChild(LockUI.big(String(needs.length),needs.length===1?'thing waiting':'things waiting'));
+    var nr=LockUI.rows(); if(needs.length) needs.slice(0,4).forEach(function(n){ nr.appendChild(LockUI.row(n)); }); else nr.appendChild(LockUI.row({illo:'ob-cert',title:'Nothing waiting',meta:'Every measure with a target is on it',kind:'ok',word:'Clear'}));
+    nc.appendChild(nr); grid.appendChild(nc); host.appendChild(grid);
+    // every measure, as rows: its value, its note, its standing, and the target you set
+    var all=card('Every measure','The numbers a CEO watches and an investor asks for · '+monthLabel(last.month)+' is the last whole month');
+    LockUI.list(all, MEASURES, function(m){ var gg=measureGoal(m,last); var acts=m.target?[{label:'Set target',icon:'target-arrow',onClick:function(){ setTarget(m, last.month); }}]:[];
+      var p=prev&&prev[m.key]!=null&&last[m.key]!=null&&Number(prev[m.key])?Math.round((Number(last[m.key])-Number(prev[m.key]))/Math.abs(Number(prev[m.key]))*100):null;
+      return {illo:MEASURE_ILLO[m.key]||'ob-more',title:m.label,meta:m.note(last)+(p!=null?' · '+(p>=0?'▲ ':'▼ ')+Math.abs(p)+'% on '+monthLabel(prev.month,true):''),amount:m.fmt(last[m.key]),kind:gg?gg.kind:'off',word:gg?gg.word+' · '+m.fmt(gg.goal):'No target',actions:acts}; }, '');
+    host.appendChild(all);
     var tbl=card('Month by month','Whole months. Targets you set show in brackets.');
     tableInto(tbl,[
       {label:'Month',render:function(r){ return monthLabel(r.month,true); }},
@@ -97,19 +118,12 @@
   /* ---- Cohorts ---- */
   function renderCohorts(host){
     clear(host); var d=data.cohorts; if(!d) return;
+    var all=d.cohorts.reduce(function(t,r){ return t+r.churches; },0), paying=d.cohorts.reduce(function(t,r){ return t+r.payingNow; },0);
     var c=card('Cohorts','Churches by the month they signed up: how many ever paid, still pay, and still give online. A business keeps its cohorts; a pipeline loses them.');
-    tableInto(c,[
-      {label:'Signed up',render:function(r){ return monthLabel(r.month); }},
-      {label:'Churches',align:'right',render:function(r){ return String(r.churches); }},
-      {label:'Ever paid',align:'right',render:function(r){ return r.everPaid+' ('+Math.round(r.everPaid/Math.max(r.churches,1)*100)+'%)'; }},
-      {label:'Paying now',align:'right',render:function(r){ return r.payingNow+' ('+Math.round(r.payingNow/Math.max(r.churches,1)*100)+'%)'; }},
-      {label:'Giving online, last 30 days',align:'right',render:function(r){ return r.givingNow+' ('+Math.round(r.givingNow/Math.max(r.churches,1)*100)+'%)'; }},
-      {label:'Giving processed, 90 days',align:'right',render:function(r){ return rands(r.gpv90Cents); }}
-    ], d.cohorts.slice().reverse(), 'No churches yet.', 'Cohorts');
-    var grid=make('div','bd-heat'); d.cohorts.forEach(function(r){ var cell=make('div','bd-cell'); var p=r.churches?r.payingNow/r.churches:0; cell.style.setProperty('--p',String(p)); cell.appendChild(make('b','',monthLabel(r.month,true))); cell.appendChild(make('span','',Math.round(p*100)+'% paying')); grid.appendChild(cell); });
-    c.appendChild(grid); host.appendChild(c);
+    c.appendChild(LockUI.kpis([{label:'Churches signed up',value:String(all)},{label:'Paying now',value:String(paying),note:all?Math.round(paying/all*100)+'% of every church that signed up':''}],'half'));
+    LockUI.list(c, d.cohorts.slice().reverse(), function(r){ var p=r.churches?Math.round(r.payingNow/r.churches*100):0; return {illo:'ob-church',title:monthLabel(r.month)+' · '+r.churches+' church'+(r.churches===1?'':'es'),meta:r.everPaid+' ever paid · '+r.givingNow+' giving online in the last 30 days · '+rands(r.gpv90Cents)+' processed in 90 days',amount:r.payingNow+' paying',kind:p>=50?'ok':p>0?'wait':'late',word:p+'% paying'}; }, 'No churches yet.');
+    host.appendChild(c);
   }
-
   /* ---- Unit economics ---- */
   function renderUnit(host){
     clear(host); var d=data.unit; if(!d) return;
@@ -120,18 +134,10 @@
       {label:'Cost to serve per church',value:rands(t.perChurchCostCents),note:'messages, AI, card fees, support'},
       {label:'Contribution margin',value:pctText(t.marginPct),note:rands(t.marginCents)+' across '+d.churches.length+' churches',tone:t.marginPct!=null&&t.marginPct<50?'bad':''}
     ],'three'));
-    tableInto(c,[
-      {label:'Church',render:function(r){ var w=make('div'); w.appendChild(make('strong','',r.name)); w.appendChild(make('small','',(r.plan||'No plan').replace(/_/g,' ').toLowerCase()+' · '+r.members+' members')); return w; }},
-      {label:'Plan paid',align:'right',render:function(r){ return rands(r.subsCents); }},
-      {label:'Giving fees',align:'right',render:function(r){ return rands(r.feesCents); }},
-      {label:'Giving processed',align:'right',render:function(r){ return rands(r.gpvCents); }},
-      {label:'Cost to serve',align:'right',render:function(r){ var w=make('div'); w.appendChild(make('span','',rands(r.costCents))); w.appendChild(make('small','','msg '+randsK(r.messageCents)+' · AI '+randsK(r.aiCents)+' · '+r.tickets+' tickets')); return w; }},
-      {label:'Margin',align:'right',render:function(r){ return make('em','stw '+(r.marginCents>=0?'ok':'late'),rands(r.marginCents)+(r.marginPct==null?'':' · '+r.marginPct+'%')); }}
-    ], d.churches, 'No churches yet.', 'Unit economics');
+    LockUI.list(c, d.churches, function(r){ return {illo:'ob-church',title:r.name,meta:(r.plan||'No plan').replace(/_/g,' ').toLowerCase()+' · '+r.members+' members · plan '+rands(r.subsCents)+' · fees '+rands(r.feesCents)+' on '+rands(r.gpvCents)+' given · costs '+rands(r.costCents)+' (msg '+randsK(r.messageCents)+', AI '+randsK(r.aiCents)+', '+r.tickets+' tickets)',amount:rands(r.marginCents)+(r.marginPct==null?'':' · '+r.marginPct+'%'),amountCls:r.marginCents>=0?'in':'neg',kind:r.marginCents>=0?'ok':'late',word:r.marginCents>=0?'Earns':'Costs more'}; }, 'No churches yet.');
     c.appendChild(LockUI.fine('CHUR AI is costed at '+(d.aiCentsPer1k/100).toFixed(2).replace('.',',')+' cents per thousand tokens; a support ticket at R25 of someone’s time. Paystack’s fee on gifts is paid by the church, not Churpay, so it is not a cost here.'));
     host.appendChild(c);
   }
-
   /* ---- Forecast ---- */
   function renderForecast(host){
     clear(host); var d=data.forecast; if(!d) return; var a=d.assumptions;
@@ -205,14 +211,7 @@
       {label:'Watching',value:String(r.filter(function(x){ return x.status==='WATCH'; }).length),note:'low now, could grow'},
       {label:'Closed',value:String(r.filter(function(x){ return x.status==='CLOSED'; }).length),note:'dealt with'}
     ],'three'));
-    tableInto(c,[
-      {label:'Risk',render:function(x){ var w=make('div'); w.appendChild(make('strong','',x.title)); if(x.detail) w.appendChild(make('small','',x.detail)); return w; }},
-      {label:'Owner',render:function(x){ return x.owner||'–'; }},
-      {label:'Score',align:'right',render:function(x){ var s=x.likelihood*x.impact; return make('em','stw '+(s>=15?'late':s>=8?'wait':'ok'),s+' · L'+x.likelihood+' × I'+x.impact); }},
-      {label:'Mitigation',render:function(x){ return x.mitigation||'–'; }},
-      {label:'Status',render:function(x){ return make('em','stw '+(x.status==='CLOSED'?'off':x.status==='WATCH'?'wait':'late'),x.status==='CLOSED'?'Closed':x.status==='WATCH'?'Watching':'Open'); }},
-      {label:'Actions',render:function(x){ var w=make('div','sales-crm-row-btns'); var e=btn('Edit','pencil'); e.addEventListener('click',function(){ editRisk(x); }); w.appendChild(e); return w; }}
-    ], r, 'No risks recorded.', 'Risk register');
+    LockUI.list(c, r, function(x){ var sc=x.likelihood*x.impact; return {illo:x.status==='CLOSED'?'ob-cert':'ob-switch',title:x.title,meta:[x.detail,x.owner?'owner '+x.owner:'',x.mitigation?'doing: '+x.mitigation:'',x.reviewOn?'review '+x.reviewOn:''].filter(Boolean).join(' · '),amount:'L'+x.likelihood+' × I'+x.impact+' = '+sc,amountCls:sc>=15?'neg':'',kind:x.status==='CLOSED'?'off':x.status==='WATCH'?'wait':(sc>=15?'late':'wait'),word:x.status==='CLOSED'?'Closed':x.status==='WATCH'?'Watching':(sc>=15?'High':'Open'),actions:[{label:'Edit',icon:'pencil',onClick:function(){ editRisk(x); }}]}; }, 'No risks recorded.');
     host.appendChild(c);
     var d=card('Decision log','The calls you made and why, so the reasoning survives the month. Investors and a future board read this.',{icon:'plus',label:'Record a decision',onClick:function(){ addDecision(); }});
     LockUI.list(d, dec, function(x){ return {illo:'ob-cert',title:x.decision,meta:x.decidedOn+(x.owner?' · '+x.owner:'')+(x.why?' · '+x.why:'')+(x.revisitOn?' · revisit '+x.revisitOn:''),kind:'ok',word:'Logged'}; }, 'No decisions logged yet. Start with the ones from this week.');
