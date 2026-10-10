@@ -1024,6 +1024,8 @@ const GOOGLE_SIGNUP_COMPLETION_PENDING_KEY = "churpay.google_signup.completion_p
 const BIOMETRIC_SETUP_ALERT_TITLE = "Enable biometric login";
 const CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS = 2500;
 const NOTIFICATION_PERMISSION_PROMPTED_KEY = "churpay.notifications.prompted.v1";
+// "Stay in the loop" (founder 2026-10-10): asked after sign-in until WhatsApp consent and phone notifications are both on; Not now waits two weeks
+const STAY_UPDATED_SNOOZE_KEY = "churpay.stayUpdated.snoozedUntil.v1";
 const CHURCH_LIFE_OFFLINE_QUEUE_KEY = "churpay.churchlife.offline.queue.v1";
 const ANDROID_NOTIFICATION_CHANNEL_PRIMARY_ID = "churpay-alerts-v3";
 const ANDROID_NOTIFICATION_CHANNEL_FALLBACK_ID = "default";
@@ -7142,6 +7144,54 @@ function IosGivingLinkScreen({ navigation }) {
         <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} text={t("Your first gift shows here as soon as it lands.")} />
       ) : null}
     </Screen>
+  );
+}
+
+// Stay in the loop: one small sheet that asks for WhatsApp consent and phone notifications, with a Done word on the
+// one already on. Rendered inside I18nProvider so it can translate; the root decides when it shows.
+function StayUpdatedSheet({ state, busy, palette, onWhatsApp, onNotifications, onLater }) {
+  const { t } = useI18n();
+  if (!state) return null;
+  const line = (done, title, body, button, key) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+      <View style={{ flex: 1, minWidth: 0, gap: ui(2) }}>
+        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{title}</Text>
+        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{body}</Text>
+      </View>
+      {done ? (
+        <SunsetStatus kind="ok">{t("Done")}</SunsetStatus>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          disabled={!!busy}
+          onPress={key === "whatsapp" ? onWhatsApp : onNotifications}
+          style={({ pressed }) => ({ backgroundColor: palette.text, borderRadius: 999, paddingVertical: ui(8), paddingHorizontal: ui(12), opacity: pressed || (busy && busy !== key) ? 0.7 : 1 })}
+        >
+          <Text style={{ color: palette.background, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{busy === key ? t("One moment…") : button}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+  return (
+    <Modal transparent animationType="fade" visible={!!state} onRequestClose={onLater}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onLater} accessibilityLabel={t("Not now")} />
+        <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), padding: ui(18), paddingBottom: ui(28), gap: ui(12) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
+            <SunsetIllo id="ob-bell" width={ui(56)} />
+            <View style={{ flex: 1, minWidth: 0, gap: ui(2) }}>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(20) }}>{t("Stay in the loop")}</Text>
+              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{t("Two quick things so you never miss a service, a reminder or a receipt.")}</Text>
+            </View>
+          </View>
+          {line(state.whatsapp, t("WhatsApp from your church"), t("Reminders, receipts and news on WhatsApp. You can stop any time in Profile."), t("Yes, WhatsApp me"), "whatsapp")}
+          {line(state.push, t("Phone notifications"), t("A gentle buzz for your receipt, Sunday reminders and family check-in."), state.pushBlocked ? t("Open phone settings") : t("Turn on notifications"), "push")}
+          <Pressable accessibilityRole="button" onPress={onLater} disabled={!!busy} hitSlop={ui(8)} style={{ alignSelf: "center", paddingVertical: ui(6) }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{t("Not now")}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -23100,6 +23150,74 @@ function RootNavigator() {
     token,
   ]);
 
+  // Stay in the loop (founder 2026-10-10): a signed-in member or pastor who has not said yes to WhatsApp, or whose
+  // phone notifications are off, is asked once after sign-in; Not now waits two weeks; it closes itself when both are on.
+  const [stayUpdated, setStayUpdated] = useState(null);
+  const [stayUpdatedBusy, setStayUpdatedBusy] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    const eligible = !!token && !!profile && !kioskSession && !isKioskMode(profile) && (!isStaffRole(profile?.role, profile) || normalizeStaffRole(profile?.role) === "pastor");
+    if (!eligible) { setStayUpdated(null); return undefined; }
+    const timer = setTimeout(async () => {
+      try {
+        const snoozedUntil = Number((await AsyncStorage.getItem(STAY_UPDATED_SNOOZE_KEY)) || 0);
+        if (snoozedUntil > Date.now()) return;
+        const consentRes = await safe(getWhatsAppConsent());
+        const whatsapp = consentRes?.unavailable ? true : consentRes?.consent?.whatsappOptIn === true;
+        let push = true, pushBlocked = false;
+        const mods = await safe(loadNotificationModules());
+        if (mods?.Notifications) {
+          const perm = await safe(mods.Notifications.getPermissionsAsync());
+          const granted = !!perm && isNotificationPermissionGranted(perm);
+          push = granted && notificationsEnabled;
+          pushBlocked = !granted && perm?.canAskAgain === false;
+        }
+        if (cancelled || (whatsapp && push)) return;
+        setStayUpdated({ whatsapp, push, pushBlocked });
+      } catch (_err) { /* the sheet is a nudge, never an error */ }
+    }, 2500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [token, profile?.id, kioskSession, notificationsEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!stayUpdated || !stayUpdated.whatsapp || !stayUpdated.push) return undefined;
+    const timer = setTimeout(() => setStayUpdated(null), 900);
+    return () => clearTimeout(timer);
+  }, [stayUpdated]);
+  const onStayUpdatedWhatsApp = async () => {
+    setStayUpdatedBusy("whatsapp");
+    try {
+      const res = await updateWhatsAppConsent({ whatsappOptIn: true, consentContact: true, consentData: true, consentSource: "member_app_prompt" });
+      if (res?.ok !== false || res?.unavailable) setStayUpdated((s) => (s ? { ...s, whatsapp: true } : s));
+    } catch (err) {
+      Alert.alert("WhatsApp", err?.message || "Could not save that right now. You can do it later in Profile.");
+    } finally {
+      setStayUpdatedBusy("");
+    }
+  };
+  const onStayUpdatedNotifications = async () => {
+    setStayUpdatedBusy("push");
+    try {
+      const mods = await safe(loadNotificationModules());
+      let perm = mods?.Notifications ? await safe(mods.Notifications.getPermissionsAsync()) : null;
+      if (perm && !isNotificationPermissionGranted(perm) && perm?.canAskAgain === false) {
+        await safe(Linking.openSettings());
+      } else {
+        await updateNotificationsEnabled(true); // asks the phone's permission and registers the device
+        perm = mods?.Notifications ? await safe(mods.Notifications.getPermissionsAsync()) : null;
+      }
+      const granted = !perm || isNotificationPermissionGranted(perm);
+      setStayUpdated((s) => (s ? { ...s, push: granted, pushBlocked: !granted && perm?.canAskAgain === false } : s));
+    } catch (err) {
+      Alert.alert("Notifications", err?.message || "Could not turn notifications on right now. You can do it later in Profile.");
+    } finally {
+      setStayUpdatedBusy("");
+    }
+  };
+  const onStayUpdatedLater = async () => {
+    await AsyncStorage.setItem(STAY_UPDATED_SNOOZE_KEY, String(Date.now() + 14 * 86400000)).catch(() => {});
+    setStayUpdated(null);
+  };
+
   if (booting) {
     return <BootScreen />;
   }
@@ -23205,6 +23323,7 @@ function RootNavigator() {
           <Stack.Screen name="AdminTransactions" component={AdminTransactionsScreen} />
         </Stack.Navigator>
       </NavigationContainer>
+      <StayUpdatedSheet state={stayUpdated} busy={stayUpdatedBusy} palette={palette} onWhatsApp={onStayUpdatedWhatsApp} onNotifications={onStayUpdatedNotifications} onLater={onStayUpdatedLater} />
       </IllustrationProvider>
       </I18nProvider>
 
