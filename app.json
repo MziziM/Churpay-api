@@ -3,7 +3,7 @@
     "name": "Churpay",
     "slug": "churpay-demo",
     "owner": "mzizim",
-    "version": "1.0.9",
+    "version": "1.0.10",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/generated/icon-ios-1024.png",
@@ -161,6 +161,6 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 3000
     },
-    "runtimeVersion": "1.0.7"
+    "runtimeVersion": "1.0.8"
   }
 }

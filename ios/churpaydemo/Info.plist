@@ -50,6 +50,8 @@
     <string>Allow ChurPay to use Bluetooth to connect to nearby supported devices and accessories.</string>
     <key>NSFaceIDUsageDescription</key>
     <string>Allow $(PRODUCT_NAME) to use Face ID</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Allow Churpay to record your voice testimony for your church.</string>
     <key>NSCameraUsageDescription</key>
     <string>Allow ChurPay check-in desk to use your camera for scanning ticket QR codes.</string>
     <key>RCTNewArchEnabled</key>

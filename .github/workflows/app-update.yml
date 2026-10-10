@@ -46,10 +46,19 @@ jobs:
         run: |
           printf 'EXPO_PUBLIC_API_BASE_URL=https://api.churpay.com/api\nEXPO_PUBLIC_PAYMENT_PROVIDER=paystack\n' > .env
 
-      - name: Publish to runtime 1.0.7
+      - name: Publish to runtime 1.0.8
         env:
           MESSAGE: ${{ inputs.message }}
         run: bash scripts/publish-app-update.sh "$MESSAGE"
+
+      # phones still on the 1.0.7 and 1.0.6 store builds get the same code, apart from what needs the new native module
+      - name: Publish to runtime 1.0.7
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          sed -i 's/"runtimeVersion": "1.0.8"/"runtimeVersion": "1.0.7"/' app.json
+          grep -q '"runtimeVersion": "1.0.7"' app.json
+          bash scripts/publish-app-update.sh "$MESSAGE"
 
       - name: Publish to runtime 1.0.6
         env:
