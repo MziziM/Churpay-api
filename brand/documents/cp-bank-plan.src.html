@@ -1,0 +1,220 @@
+<title>CP Bank Business Plan</title>
+<style>
+@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}
+{{CSS}}
+/* Layout: the business plan's reading column of cards (business-plan-2026.src.html) */
+.wrap{max-width:1040px;margin:0 auto;padding-inline:24px;padding-block:24px 64px;display:grid;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{height:30px}
+.top .meta{font-size:12.5px;color:var(--muted);text-align:right}
+nav.page-pills{position:sticky;top:0;z-index:5;background:var(--page);padding-block:10px}
+section{display:grid;gap:14px;scroll-margin-top:64px}
+section>h2{font-size:24px;margin-top:18px;text-wrap:balance}
+section>.lead{color:var(--muted);max-width:68ch}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.g2>*,.g3>*,.g4>*{min-width:0}
+.card p{font-size:14px;color:var(--muted);margin-top:6px}
+.card h3{font-size:16px;font-weight:600}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);display:grid;gap:4px}
+.card .rows{margin-top:12px}
+.kpi span{font-size:12px;color:var(--muted);display:block}
+.kpi b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.kpi em{font-style:normal;font-size:12.5px;color:var(--teal-deep);display:block;margin-top:2px}
+.rows>div{grid-template-columns:44px 1fr auto}
+.rows small{margin-top:2px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:10px}
+.flow span{background:var(--teal-pale);color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:500}
+.flow i{color:var(--faint);font-style:normal}
+@media (max-width:860px){.g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr}}
+@media (max-width:560px){.g2,.g4{grid-template-columns:1fr}.wrap{padding-inline:16px}.top .meta{text-align:left}}
+@media print{nav.page-pills{position:static}.card{box-shadow:none;border:1px solid var(--line)}}
+</style>
+{{SPRITE}}
+<div class="wrap">
+  <header class="top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="meta">CP Bank · business plan · draft 2<br>10 October 2026 · confidential · for the founder, early partners and investors</div>
+  </header>
+
+  <div class="greet">
+    <div>
+      <div class="eyebrow">CP Bank by Churpay</div>
+      <h1>A bank for everyone, built through the church</h1>
+      <p>Everyday banking and fairly priced loans for any South African, churches as the trusted branch network, and church buildings financed on the strength of their own giving records. Churpay already moves giving from members to churches and keeps a clean record of every rand. CP Bank is the next step.</p>
+    </div>
+    <svg class="il" aria-hidden="true"><use href="#il-builder"/></svg>
+  </div>
+
+  <nav class="page-pills" aria-label="Sections">
+    <a class="page-pill" href="#summary">Summary</a>
+    <a class="page-pill" href="#problem">Problem</a>
+    <a class="page-pill" href="#offer">What we offer</a>
+    <a class="page-pill" href="#rates">Lower rates</a>
+    <a class="page-pill" href="#build">Building churches</a>
+    <a class="page-pill" href="#ways">Ways to keep building</a>
+    <a class="page-pill" href="#licence">Licence path</a>
+    <a class="page-pill" href="#money">How it earns</a>
+    <a class="page-pill" href="#numbers">Numbers</a>
+    <a class="page-pill" href="#risks">Risks</a>
+    <a class="page-pill" href="#next">Next 90 days</a>
+  </nav>
+
+  <section id="summary">
+    <h2>Summary</h2>
+    <div class="g4">
+      <div class="card kpi"><span>Stage now</span><b>Partner</b><em>no licence needed yet</em></div>
+      <div class="card kpi"><span>Churches on Churpay, year 5</span><b class="num">4 000</b><em>900 with a building fund</em></div>
+      <div class="card kpi"><span>Loan book, year 5</span><b class="num">R400m</b><em>120 church building loans</em></div>
+      <div class="card kpi"><span>Capital to raise</span><b class="num">R150m</b><em>over five years, in stages</em></div>
+    </div>
+    <div class="card"><h3>Three things other banks do not have</h3><ul>
+      <li><b>A trusted network.</b> Churches bring people in at almost no marketing cost, and pastors and small groups already teach money habits.</li>
+      <li><b>Real payment history.</b> Years of giving, payouts and bookkeeping on Churpay show how a church or member actually handles money.</li>
+      <li><b>Cheap, steady funding.</b> Church building funds, reserves and member savings become deposits that fund local loans.</li>
+    </ul><p>The plan grows in stages. We lend first as a registered credit provider using investor funds, then apply for a mutual bank licence so we can take deposits, and only then consider a full banking licence. Each stage pays for the next.</p></div>
+    <div class="notes"><div><b>Licence rule</b><span>"Bank" is a protected word in South Africa. Until the Prudential Authority grants a licence we cannot use "CP Bank" in public marketing, on signage or in the app. Before then the public name stays Churpay, and "CP Bank" appears only in documents for investors and regulators.</span></div></div>
+  </section>
+
+  <section id="problem">
+    <h2>The problem</h2>
+    <div class="g3">
+      <div class="card"><h3>People pay too much to borrow</h3><p>Many South Africans can only get unsecured loans priced close to the legal maximum under the National Credit Act. Others turn to mashonisas at far higher cost. Lenders charge this much partly because they know little about the borrower, and partly because finding and serving each customer is expensive.</p></div>
+      <div class="card"><h3>Churches cannot get building finance</h3><p>Banks see churches as non-profits with irregular income and buildings that are hard to sell. Congregations save for ten or twenty years, rent school halls, or build in stages. A church that gives R80 000 a month steadily is a good borrower, but no bank can see that record.</p></div>
+      <div class="card"><h3>Community money leaves the community</h3><p>Church reserves, stokvels and member savings sit in large banks and are lent elsewhere. Very little comes back as loans to the same township, village or congregation.</p></div>
+    </div>
+  </section>
+
+  <section id="offer">
+    <h2>What CP Bank offers</h2>
+    <p class="lead">Three customer groups, one app. Anyone can open an account. Belonging to a church is never a condition.</p>
+    <div class="g3">
+      <div class="card"><div class="eyebrow">People</div><h3>Everyday banking</h3><ul><li>Transaction account and card</li><li>Savings with a fair rate</li><li>Personal loans at lower rates</li><li>Group savings for stokvels and families</li><li>Funeral and household cover through partners</li></ul></div>
+      <div class="card"><div class="eyebrow">Businesses</div><h3>Small business</h3><ul><li>Business account and card payments</li><li>Working capital loans</li><li>Supplier and payroll payments</li><li>Priority for members' own businesses</li></ul></div>
+      <div class="card"><div class="eyebrow">Churches</div><h3>Church and ministry</h3><ul><li>Giving, payouts and books (Churpay today)</li><li>Building fund accounts</li><li>Building and land loans</li><li>Vehicle and equipment finance</li><li>School and clinic ministry loans</li></ul></div>
+    </div>
+  </section>
+
+  <section id="rates">
+    <h2>How rates stay lower</h2>
+    <p class="lead">A lower rate is only honest if costs are lower too. CP Bank's costs are lower in five places.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Cost for a normal lender</th><th>How CP Bank lowers it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Finding customers</b></td><td>Churches refer members and neighbours. No branch network and very little paid advertising.</td></tr>
+        <tr><td><b>Not knowing the borrower</b></td><td>With the person's permission, Churpay giving history, salary deposits and small-group references sit alongside normal credit checks.</td></tr>
+        <tr><td><b>Cost of funds</b></td><td>Deposits from church building funds and member savings are cheaper than borrowing on wholesale markets.</td></tr>
+        <tr><td><b>Bad debt</b></td><td>Group lending with shared responsibility, as stokvels already work, plus money lessons taught through churches.</td></tr>
+        <tr><td><b>Shareholder profit</b></td><td>As a mutual bank, members own CP Bank. Surplus goes back as better rates, not only as dividends to outside investors.</td></tr>
+      </tbody>
+    </table></div><p>Target: personal loans priced well below the market average for the same risk, and never at the legal maximum. Every loan still passes a full affordability assessment as the National Credit Act requires. Lower rates never mean lending to people who cannot repay.</p></div>
+  </section>
+
+  <section id="build">
+    <h2>Building churches</h2>
+    <p class="lead">This is where CP Bank is different from any other bank. We lend on the church's own record of giving, which Churpay already holds.</p>
+    <div class="card">
+      <div class="flow" aria-label="Building loan steps"><span>Save in a building fund</span><i>→</i><span>Reach 20–30% of the cost</span><i>→</i><span>CP lends the rest</span><i>→</i><span>Builders paid per stage</span><i>→</i><span>Repaid from giving</span></div>
+      <div class="rows">
+        <div><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><span><b>Save first</b><small>The church opens a building fund account. Members give into it through Churpay and it earns a better rate than a normal savings account.</small></span><span class="stw ok">Stage 1</span></div>
+        <div><svg class="il" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Lend on real giving</b><small>Once the church has saved 20–30% of the cost, CP Bank lends the rest. The loan size is set by at least 12 months of recorded giving, not by guesswork.</small></span><span class="stw wait">Stage 2</span></div>
+        <div><svg class="il" aria-hidden="true"><use href="#il-builder"/></svg><span><b>Pay builders, not cash</b><small>Money goes straight to the contractor in stages, after a quantity surveyor signs off each stage. This protects the church and the lender.</small></span><span class="stw wait">Stage 2</span></div>
+        <div><svg class="il" aria-hidden="true"><use href="#il-counter"/></svg><span><b>Repay automatically</b><small>A fixed amount comes off the church's Churpay payout each month before the rest reaches the church account. Repayments are capped at about 30% of average monthly giving.</small></span><span class="stw wait">Stage 2</span></div>
+      </div>
+    </div>
+    <div class="card"><h3>Example</h3><p>A church with R80 000 in monthly giving borrows R1,5 million over 10 years. At 12% a year the repayment is about <b>R21 500 a month</b>, which is 27% of its giving. The church moves into its own building years earlier and still has most of its income for ministry. The 12% rate is for illustration only. Real pricing comes from the credit model.</p></div>
+  </section>
+
+  <section id="ways">
+    <h2>Ways to keep building, with the red tape off</h2>
+    <p class="lead">Added 10 October 2026. Banks fight each other over church current accounts and card machines. Nobody serves the money a congregation handles among itself. Each rung is chosen so that either a partner holds the licence, or the licence we hold is the lightest one that fits.</p>
+    <div class="g3">
+      <div class="card"><h3>Agent, never principal, for money at rest</h3><p>Deposits need a Banks Act licence, so a sponsor bank holds them under our brand. We keep what matters: the target, the statement, the member and the data.</p></div>
+      <div class="card"><h3>Lend to churches, not to people</h3><p>Consumer credit is where the National Credit Act is heaviest. Credit to a juristic person, which every registered church is, falls under a much lighter regime. We register with the National Credit Regulator anyway: it costs little and signals trust to a pastor.</p></div>
+      <div class="card"><h3>Refer, never advise</h3><p>Insurance and retirement products need an FSP licence. A referral with no advice does not. That is already the rule for partner referrals in the growth strategy.</p></div>
+    </div>
+    <div class="card"><h3>The ladder</h3><div class="rows">
+      <div><svg class="il" aria-hidden="true"><use href="#il-notes"/></svg><span><b>1 · The giving data moat</b><small>Platform and agent only, no licence. 12+ months of giving per church is underwriting no bank has. Everything below is priced from this.</small></span><span class="stw ok">Now · partner</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><span><b>2 · Church advances, repaid from the payout</b><small>3 to 12 months, capped at 30% of giving, to churches only, as a registered credit provider. The proof a mutual bank application later needs.</small></span><span class="stw wait">2027 · we hold</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-growth"/></svg><span><b>3 · Build Fund savings in our brand</b><small>On top of the fund targets churches already set. A partner bank holds the deposit (sponsor bank, banking as a service). We hold the target, the statement and the relationship.</small></span><span class="stw wait">2027 · partner</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-greeter"/></svg><span><b>4 · Congregation co-operative financial institutions</b><small>Common bond = the church. Registered with the Co-operative Banks Development Agency, light prudential rules, from 200 members. Churpay runs the books, collections and returns for hundreds of them for a monthly fee. Nobody else is here.</small></span><span class="stw wait">2028 · we hold</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-support"/></svg><span><b>5 · Burial societies and pastor benefits</b><small>Churches already run these on paper. We keep the ledger and collect; a partner insurer or retirement fund carries the risk.</small></span><span class="stw wait">2028 · partner</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-keys"/></svg><span><b>6 · Mutual bank, only if the book earns it</b><small>Once stages 2 and 4 show a real loan book and deposit base. R10 million capital, not R250 million. A full bank licence stays off the table.</small></span><span class="stw wait">Later</span></div>
+    </div></div>
+    <p class="fine">Before any rung goes live: a credit lawyer on the juristic-person reading of the Credit Act for small churches and how an advance is papered; an application to the Intergovernmental Fintech Working Group sandbox; and a sponsor bank willing to carry branded savings for a company of our size.</p>
+  </section>
+
+  <section id="licence">
+    <h2>Path to a licence</h2>
+    <p class="lead">We do not need a full banking licence to start helping people. Each stage builds the track record and capital the next one needs.</p>
+    <div class="card"><div class="rows">
+      <div><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><span><b>Stage 1 · Partner accounts and building funds</b><small>A licensed partner bank holds the money. Churpay offers building fund and savings accounts in its app under the partner's licence. Public name: Churpay.</small></span><span class="stw ok">2026–27</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Stage 2 · Registered credit provider</b><small>Register with the National Credit Regulator. Lend to churches for buildings and to members for personal and business needs, funded by impact investors and development finance. This builds a real loan record.</small></span><span class="stw wait">2027–28</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-keys"/></svg><span><b>Stage 3 · Mutual bank licence</b><small>Apply to the Prudential Authority under the Mutual Banks Act. Members own the bank and it may take deposits. The minimum capital is far lower than for a commercial bank; the current figure must be confirmed with the Prudential Authority. "CP Bank" can be used publicly from here.</small></span><span class="stw wait">2028–30</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-growth"/></svg><span><b>Stage 4 · Full bank, if needed</b><small>A commercial banking licence needs at least R250 million in capital. We only take this step if the mutual structure limits growth.</small></span><span class="stw wait">2030+</span></div>
+    </div></div>
+  </section>
+
+  <section id="money">
+    <h2>How CP Bank earns</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Income</th><th>From</th><th class="r">Stage</th></tr></thead>
+      <tbody>
+        <tr><td><b>Payment fees</b></td><td>Giving, event tickets, shop and message packs (live today)</td><td class="r">Now</td></tr>
+        <tr><td><b>Interest margin</b></td><td>Difference between the loan rate and the cost of funds</td><td class="r">2</td></tr>
+        <tr><td><b>Loan fees</b></td><td>Initiation and service fees within National Credit Act limits</td><td class="r">2</td></tr>
+        <tr><td><b>Service bureau fees</b></td><td>Books, collections and returns for congregation co-operatives</td><td class="r">2–3</td></tr>
+        <tr><td><b>Card income</b></td><td>Interchange on debit card spending</td><td class="r">1 (partner) / 3</td></tr>
+        <tr><td><b>Partner commission</b></td><td>Funeral cover, insurance and investments referred to partners</td><td class="r">1</td></tr>
+        <tr><td><b>Software</b></td><td>Churpay subscriptions (Growth and Church+)</td><td class="r">Now</td></tr>
+      </tbody>
+    </table></div></div>
+  </section>
+
+  <section id="numbers">
+    <h2>Illustrative numbers</h2>
+    <p class="lead">Planning targets to test the idea, not a forecast. They must be replaced by a proper financial model before any investor sees them as figures.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Measure</th><th class="r">Year 1</th><th class="r">Year 3</th><th class="r">Year 5</th></tr></thead>
+      <tbody>
+        <tr><td><b>Churches on Churpay</b></td><td class="r num">300</td><td class="r num">1 500</td><td class="r num">4 000</td></tr>
+        <tr><td><b>Churches with a building fund</b></td><td class="r num">40</td><td class="r num">300</td><td class="r num">900</td></tr>
+        <tr><td><b>Church building loans</b></td><td class="r num">0</td><td class="r num">25</td><td class="r num">120</td></tr>
+        <tr><td><b>People with accounts</b></td><td class="r num">2 000</td><td class="r num">40 000</td><td class="r num">200 000</td></tr>
+        <tr><td><b>Loan book</b></td><td class="r num">R0</td><td class="r num">R60m</td><td class="r num">R400m</td></tr>
+        <tr><td><b>Capital to raise (cumulative)</b></td><td class="r num">R5m</td><td class="r num">R60m</td><td class="r num">R150m</td></tr>
+      </tbody>
+    </table></div><p>The biggest open question is funding for Stage 2. Before the bank can take deposits, every loan must be funded by investors, so the first loan fund size sets how fast lending can grow.</p></div>
+  </section>
+
+  <section id="risks">
+    <h2>Risks</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Risk</th><th>What we do about it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Licence refused or slow</b></td><td>Stages 1 and 2 work without a banking licence. Hire a compliance lead with Prudential Authority experience before applying.</td></tr>
+        <tr><td><b>Not enough capital</b></td><td>Raise from impact investors, development finance and church networks. Grow the loan book only as fast as capital allows.</td></tr>
+        <tr><td><b>Loans go bad</b></td><td>Start small with churches that have 12+ months of Churpay history. Group lending. Strict affordability checks.</td></tr>
+        <tr><td><b>Church buildings are hard to sell</b></td><td>20–30% saved first, repayments from giving, stage payments to builders, and a repayment cap tied to income.</td></tr>
+        <tr><td><b>Pressure inside a congregation</b></td><td>Pastors never approve or see members' loans. Credit decisions sit with CP Bank only. Borrowing is never tied to church standing.</td></tr>
+        <tr><td><b>Privacy</b></td><td>Giving history is used only with the person's clear permission, under POPIA, and never shared with the church.</td></tr>
+        <tr><td><b>Using the word "bank" too early</b></td><td>No public use of "CP Bank" until licensed. Legal review of every public page.</td></tr>
+      </tbody>
+    </table></div></div>
+  </section>
+
+  <section id="next">
+    <h2>Next 90 days</h2>
+    <div class="card"><ul>
+      <li>Meet two or three banks that offer partner (sponsor) accounts and compare terms for building fund accounts.</li>
+      <li>Get legal advice on National Credit Regulator registration, lending to churches as juristic persons, and the mutual bank route, including current capital minimums.</li>
+      <li>Choose ten churches with at least a year of Churpay giving and ask whether they would use a building loan or a short advance, and for how much.</li>
+      <li>Build a first credit model from Churpay giving data (anonymised, with consent).</li>
+      <li>List possible first investors for a church building loan fund.</li>
+      <li>Apply to the Intergovernmental Fintech Working Group sandbox.</li>
+      <li>Keep all public wording as Churpay until the licence position is clear.</li>
+    </ul></div>
+    <p class="fine">CP Bank by Churpay · Draft business plan · Not an offer of credit or a financial product. Figures are illustrative. Churpay (Pty) Ltd is not VAT-registered.</p>
+  </section>
+</div>

@@ -1,150 +1,820 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CP Bank · business plan</title>
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>CP Bank Business Plan</title>
 <style>
 @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}
-html,body{margin:0;background:#F1F2F3;color:#141B22;font-family:"Figtree",system-ui,sans-serif;font-size:13.5px;line-height:1.5}
-.p{max-width:860px;margin:18px auto;background:#fff;border-radius:20px;padding:26px 28px;display:grid;gap:22px}
-.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:14px;border-bottom:1px solid #E7ECEA}
-.hd h1{margin:0;font-size:24px;letter-spacing:-.01em}.hd p{margin:4px 0 0;color:#6B7580}.hd img{height:24px}
-.lede{font-size:15px;color:#3C4650;margin:0}
-h2{margin:0 0 8px;font-size:17px;letter-spacing:-.01em}h3{margin:12px 0 4px;font-size:14px}
-p{margin:0 0 8px}ul{margin:0 0 8px;padding-left:18px}li{margin-bottom:4px}
-.k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.k div{background:#FBF0E6;border-radius:14px;padding:12px 14px}.k span{display:block;font-size:11px;color:#6B7580}.k b{display:block;font-size:15px;font-weight:600;margin-bottom:4px}.k ul{font-size:12px;color:#3C4650;margin:0;padding-left:16px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-size:11px;color:#9AA3AD;font-weight:500;text-align:left;padding:6px 0;border-bottom:1px solid #E7ECEA}th.n,td.n{text-align:right}td{padding:7px 0;border-top:1px solid #E7ECEA;vertical-align:top}
-.note{background:#FBF1DF;border-radius:14px;padding:12px 14px;font-size:12.5px}.note b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#8A5A12;margin-bottom:3px}
-.steps{display:grid;gap:0}.step{display:grid;grid-template-columns:120px 1fr;gap:14px;padding:10px 0;border-top:1px solid #E7ECEA}.step .w{font-size:12px;color:#0E7C6B;font-weight:600}.step h4{margin:0 0 2px;font-size:13.5px}.step p{margin:0;color:#6B7580;font-size:12.5px}
-.ladder .step .w{color:#6B7580}.ladder .step.we .w{color:#6D3FBF}
-.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;margin:6px 0 10px}.flow span{background:#E3F4F1;border-radius:999px;padding:5px 10px}.flow i{color:#9AA3AD;font-style:normal}
-.fine{font-size:11px;color:#9AA3AD}
-@media print{html,body{background:#fff}.p{margin:0;max-width:none;border-radius:0;padding:6px}}
-</style></head><body><main class="p">
-<div class="hd"><div><h1>CP Bank · a bank for everyone, built through the church</h1><p>Business plan · draft 2 · 10 October 2026 · for the founder, early partners and investors</p></div><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay"></div>
+/* Churpay document + deck template: the portal's sunset language (admin/nexa/nexa.css + sunset.css) for papers.
+   Colour roles: teal = brand + money, ink = text, sunset (coral/sand/cream/sky) = warmth and illustration only. */
+:root{
+  --page:#F4F7F6;--card:#FFFFFF;--line:#E7ECEA;--line-2:#F0F3F2;
+  --ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;
+  --action:#1B2430;--on-action:#FFFFFF;
+  --teal:#09A895;--teal-deep:#087F73;--teal-pale:#E3F5F2;
+  --art:#E07A5F;--art-light:#F2CC8F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2;
+  --shadow:0 2px 10px rgba(16,24,40,.04);
+  --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0E0F11;--card:#141518;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.06);
+  --ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.58);--faint:rgba(255,255,255,.38);
+  --action:#F4F7F6;--on-action:#141B22;--teal-deep:#5FD3C0;--teal-pale:#12302C;
+  --art:#E38A70;--art-light:#F0C98A;--art-dark:#F0A98C;--art-pale:#3A2E2A;--art-pale2:#2A2320;--art-sky:#22303A;--shadow:none}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0E0F11;--card:#141518;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.06);
+  --ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.58);--faint:rgba(255,255,255,.38);
+  --action:#F4F7F6;--on-action:#141B22;--teal-deep:#5FD3C0;--teal-pale:#12302C;
+  --art:#E38A70;--art-light:#F0C98A;--art-dark:#F0A98C;--art-pale:#3A2E2A;--art-pale2:#2A2320;--art-sky:#22303A;--shadow:none}
 
-<p class="lede">CP Bank offers everyday banking and fairly priced loans to any South African, uses churches as its trusted branch network, and finances the building of churches on the strength of their own giving records. Churpay already moves giving from members to churches and keeps a clean record of every rand. CP Bank is the next step.</p>
+body{background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3{text-wrap:balance;margin:0;font-weight:600;letter-spacing:-.02em}
+p{margin:0}
+.num,table{font-variant-numeric:tabular-nums}
+.il{display:block}
+.logo{display:block;color:var(--ink)}
+.logo svg{display:block;height:100%;width:auto;fill:currentColor}
 
-<section><h2>1 · Summary</h2>
-<p>CP Bank serves <b>everyone</b>, not only churchgoers, and uses three things other banks do not have to price loans lower.</p>
-<ul>
-<li><b>A trusted network.</b> Churches bring people in at almost no marketing cost, and pastors and small groups already teach money habits.</li>
-<li><b>Real payment history.</b> Years of giving, payouts and bookkeeping on Churpay show how a church or member actually handles money.</li>
-<li><b>Cheap, steady funding.</b> Church building funds, reserves and member savings become deposits that fund local loans.</li>
-</ul>
-<p>The plan grows in stages. We lend first as a registered credit provider using investor funds, then apply for a mutual bank licence so we can take deposits, and only then consider a full banking licence. Each stage pays for the next.</p>
-<div class="note"><b>Licence rule</b>"Bank" is a protected word in South Africa. Until the Prudential Authority grants a licence, we cannot use "CP Bank" in public marketing, on signage, or in the app. Before then the public name stays Churpay, and "CP Bank" appears only in documents for investors and regulators.</div>
-</section>
+/* building blocks, named after the portal's */
+.card{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:22px 24px}
+.card h3{font-size:15px;font-weight:500;letter-spacing:0}
+.card .sub{font-size:12.5px;color:var(--muted)}
+.greet{display:grid;grid-template-columns:1fr 220px;gap:20px;align-items:center;background:var(--art-pale2);border-radius:24px;padding:26px 30px}
+.greet h1{font-size:34px;line-height:1.12}
+.greet p{color:var(--muted);font-size:15px;margin-top:8px;max-width:58ch}
+.greet .il{width:100%;height:150px}
+.eyebrow{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.page-pills{display:flex;gap:6px;flex-wrap:wrap}
+.page-pill{display:inline-flex;align-items:center;height:32px;padding:0 13px;border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:500;text-decoration:none;box-shadow:inset 0 0 0 1px var(--line);border:0;font-family:inherit;cursor:pointer}
+.page-pill.on,.page-pill:hover{background:var(--art-pale2);box-shadow:none}
+.page-pill:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
+.big{display:flex;align-items:baseline;gap:6px}
+.big b{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1}
+.big span{font-size:13.5px;color:var(--muted)}
+.bricks{display:flex;gap:3px;height:10px}
+.bricks i{flex:1;border-radius:3px;background:var(--art-pale);transform:skewX(-8deg)}
+.bricks i.on{background:var(--art)}
+.stw{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;white-space:nowrap}
+.stw::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.stw.ok{color:var(--teal-deep)}.stw.wait{color:var(--art-dark)}
+.notes{display:grid;gap:8px}
+.notes>div{background:var(--art-pale2);border-radius:14px;padding:11px 14px}
+.notes b{display:block;font-weight:500;font-size:13.5px}
+.notes span{font-size:13px;color:var(--muted)}
+.rows{display:grid;gap:8px}
+.rows>div{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;background:var(--page);border-radius:14px;padding:10px 14px}
+.rows .il,.card .rows .il{width:44px;height:41px;margin:0}
+.rows b{display:block;font-weight:500;font-size:14px}
+.rows small{display:block;font-size:12.5px;color:var(--muted)}
+.fine{font-size:12.5px;color:var(--muted);line-height:1.5}
 
-<section><h2>2 · The problem</h2>
-<h3>People pay too much to borrow</h3>
-<p>Many South Africans can only get unsecured loans priced close to the legal maximum under the National Credit Act. Others turn to mashonisas at far higher cost. Lenders charge this much partly because they know little about the borrower, and partly because finding and serving each customer is expensive.</p>
-<h3>Churches struggle to get building finance</h3>
-<p>Banks see churches as non-profits with irregular income and buildings that are hard to sell. Congregations end up saving for ten or twenty years, renting school halls, or building in stages as money comes in. A church that gives R80 000 a month steadily is a good borrower, but no bank can see that record.</p>
-<h3>Community money leaves the community</h3>
-<p>Church reserves, stokvels and member savings sit in large banks and are lent elsewhere. Very little comes back as loans to the same township, village or congregation.</p>
-</section>
+/* tables: the portal's record table */
+.tbl-wrap{overflow-x:auto;border-radius:16px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-weight:500;font-size:12px;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:12px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td b{font-weight:500}
+.tbl .r{text-align:right;white-space:nowrap}
+.tbl tfoot td{font-weight:600;border-top:1px solid var(--line)}
 
-<section><h2>3 · What CP Bank offers</h2>
-<p>Three customer groups, one app. Anyone can open an account. Belonging to a church is never a condition.</p>
-<div class="k">
-<div><span>People</span><b>Everyday banking</b><ul><li>Transaction account and card</li><li>Savings with a fair rate</li><li>Personal loans at lower rates</li><li>Group savings for stokvels and families</li><li>Funeral and household cover through partners</li></ul></div>
-<div><span>Businesses</span><b>Small business</b><ul><li>Business account and card payments</li><li>Working capital loans</li><li>Supplier and payroll payments</li><li>Priority for members' own businesses</li></ul></div>
-<div><span>Churches</span><b>Church and ministry</b><ul><li>Giving, payouts and books (Churpay today)</li><li>Building fund accounts</li><li>Building and land loans</li><li>Vehicle and equipment finance</li><li>School and clinic ministry loans</li></ul></div>
+/* bars drawn to one scale */
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:130px 1fr 84px;gap:12px;align-items:center;font-size:13px}
+.bar .track{height:14px;border-radius:5px;background:var(--line-2)}
+.bar .fill{height:100%;border-radius:5px;background:var(--teal-deep)}
+.bar .v{text-align:right;font-weight:600}
+.bar .k{color:var(--muted)}
+
+@media (max-width:760px){
+  .greet{grid-template-columns:1fr;padding:20px}.greet h1{font-size:26px}.greet .il{display:none}
+  .bar{grid-template-columns:92px 1fr 64px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Layout: the business plan's reading column of cards (business-plan-2026.src.html) */
+.wrap{max-width:1040px;margin:0 auto;padding-inline:24px;padding-block:24px 64px;display:grid;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top .logo{height:30px}
+.top .meta{font-size:12.5px;color:var(--muted);text-align:right}
+nav.page-pills{position:sticky;top:0;z-index:5;background:var(--page);padding-block:10px}
+section{display:grid;gap:14px;scroll-margin-top:64px}
+section>h2{font-size:24px;margin-top:18px;text-wrap:balance}
+section>.lead{color:var(--muted);max-width:68ch}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.g2>*,.g3>*,.g4>*{min-width:0}
+.card p{font-size:14px;color:var(--muted);margin-top:6px}
+.card h3{font-size:16px;font-weight:600}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);display:grid;gap:4px}
+.card .rows{margin-top:12px}
+.kpi span{font-size:12px;color:var(--muted);display:block}
+.kpi b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.kpi em{font-style:normal;font-size:12.5px;color:var(--teal-deep);display:block;margin-top:2px}
+.rows>div{grid-template-columns:44px 1fr auto}
+.rows small{margin-top:2px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:10px}
+.flow span{background:var(--teal-pale);color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:500}
+.flow i{color:var(--faint);font-style:normal}
+@media (max-width:860px){.g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr}}
+@media (max-width:560px){.g2,.g4{grid-template-columns:1fr}.wrap{padding-inline:16px}.top .meta{text-align:left}}
+@media print{nav.page-pills{position:static}.card{box-shadow:none;border:1px solid var(--line)}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="cp-logo" viewBox="144.00 579.75 1238.75 234.00">
+<defs>
+<clipPath id="cplogo_1">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z" clip-rule="evenodd"/>
+</clipPath>
+<clipPath id="cplogo_2">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z" clip-rule="evenodd"/>
+</clipPath>
+<clipPath id="cplogo_3">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z" clip-rule="evenodd"/>
+</clipPath>
+<path id="cpfont_4_35" d="M.29296876-.014160156C.25683595-.014160156 .22338867-.0073242189 .19262696 .0063476564 .16186524 .020019532 .13492839 .03889974 .111816409 .06298828 .08870443 .08707682 .0707194 .114990238 .057861329 .14672852 .045003255 .1784668 .03857422 .21256511 .03857422 .24902344 .03857422 .28548179 .045003255 .31958009 .057861329 .35131837 .0707194 .38305665 .08870443 .41097007 .111816409 .4350586 .13492839 .45914714 .16186524 .47802735 .19262696 .49169923 .22338867 .5053711 .25683595 .51220706 .29296876 .51220706 .33268229 .51220706 .36865235 .5045573 .4008789 .4892578 .43310548 .47395835 .4605306 .4530436 .4831543 .42651368 .505778 .39998374 .52197268 .36946617 .5317383 .33496095H.4453125C.43229167 .3671875 .41219078 .39160157 .38500978 .40820313 .35782878 .4248047 .3273112 .43310548 .29345704 .43310548 .27164714 .43310548 .25056968 .4288737 .23022461 .42041017 .20987956 .41194663 .19156902 .3997396 .17529297 .38378907 .15901692 .36783854 .14615886 .34847007 .13671875 .3256836 .12727864 .30289714 .122558597 .27734376 .122558597 .24902344 .122558597 .22037761 .12736003 .19466146 .13696289 .171875 .14656575 .14908855 .1595052 .12972005 .17578125 .11376953 .1920573 .09781901 .21036785 .08561198 .23071289 .07714844 .25105796 .0686849 .27197267 .064453128 .29345704 .064453128 .3269857 .064453128 .35742188 .07299805 .38476563 .09008789 .41210938 .107177738 .43229167 .1328125 .4453125 .16699219H.53125C.5218099 .13118489 .5058594 .09969076 .48339845 .072509769 .4609375 .045328779 .433431 .024088541 .4008789 .0087890629 .3683268-.0065104167 .33235679-.014160156 .29296876-.014160156Z"/>
+<path id="cpfont_4_40" d="M.16455078 0H.080566409V.6875H.16455078V.45654298L.16308594 .4033203C.17317708 .4248047 .18701172 .44376628 .20458985 .46020509 .22216797 .4766439 .24291992 .48942057 .2668457 .49853517 .29077149 .5076497 .31673179 .51220706 .34472657 .51220706 .41080729 .51220706 .4609375 .4917806 .4951172 .45092774 .5292969 .41007487 .5463867 .34977214 .5463867 .27001954V0H.46240235V.2685547C.46240235 .32584635 .45003257 .36767579 .42529298 .39404298 .40055339 .42041017 .36653648 .43359376 .3232422 .43359376 .30240885 .43359376 .2824707 .42944337 .26342774 .42114259 .24438477 .4128418 .22745769 .40104167 .21264649 .3857422 .19783528 .37044273 .18611653 .35229493 .17749024 .33129884 .16886394 .31030274 .16455078 .28710938 .16455078 .26171876V0Z"/>
+<path id="cpfont_4_55" d="M.2944336-.014160156C.26123048-.014160156 .23079427-.0094401049 .203125 0 .17545574 .0094401049 .15144857 .024088541 .13110352 .043945314 .11075846 .063802089 .0949707 .089274089 .083740238 .12036133 .072509769 .15144857 .06689453 .18863933 .06689453 .2319336V.49804688H.15039063V.234375C.15039063 .17838542 .1628418 .1361491 .18774414 .107666019 .21264649 .079182948 .24788411 .064941409 .29345704 .064941409 .33935548 .064941409 .37467448 .079182948 .39941407 .107666019 .42415367 .1361491 .43652345 .17838542 .43652345 .234375V.49804688H.5205078V.2319336C.5205078 .18863933 .5148926 .15144857 .5036621 .12036133 .49243165 .089274089 .4766439 .063802089 .45629884 .043945314 .43595378 .024088541 .41202799 .0094401049 .38452149 0 .35701499-.0094401049 .3269857-.014160156 .2944336-.014160156Z"/>
+<path id="cpfont_4_52" d="M.16503906 0H.080566409V.49804688H.1616211V.38671876C.17399089 .42122398 .193278 .44840495 .21948242 .46826173 .24568685 .4881185 .27685548 .49804688 .31298829 .49804688H.36132813V.4243164H.3173828C.28841148 .4243164 .26236979 .41682945 .23925781 .40185548 .21614583 .3868815 .19799805 .36523438 .18481446 .33691407 .17163086 .30859376 .16503906 .27441407 .16503906 .234375V0Z"/>
+<path id="cpfont_4_50" d="M.16455078-.16992188H.080566409V.49804688H.16113281V.39160157C.17285156 .41471354 .18815105 .43530274 .20703125 .45336915 .22591146 .47143556 .24780274 .4856771 .27270509 .49609376 .29760743 .50651046 .3243815 .51171877 .35302735 .51171877 .3881836 .51171877 .4206543 .5049642 .45043946 .49145509 .4802246 .47794596 .5062663 .45914714 .52856448 .4350586 .5508626 .41097007 .56811526 .38305665 .58032229 .35131837 .5925293 .31958009 .5986328 .28548179 .5986328 .24902344 .5986328 .21256511 .59244796 .17838542 .5800781 .14648438 .5677083 .114583339 .55045577 .08658854 .5283203 .0625 .5061849 .038411458 .480306 .01961263 .4506836 .0061035158 .4210612-.007405599 .38883464-.014160156 .3540039-.014160156 .32666017-.014160156 .3006185-.009358724 .2758789 .00024414063 .2511393 .009847005 .22908528 .02351888 .2097168 .041259767 .19034831 .059000654 .17480469 .07991537 .16308594 .104003909L.16455078 .047851564V-.16992188M.33935548 .063964847C.363444 .063964847 .38606773 .06844076 .40722657 .07739258 .4283854 .0863444 .44702149 .09903971 .46313478 .115478519 .47924806 .13191732 .49194337 .15144857 .5012207 .17407227 .51049807 .19669597 .5151367 .22167969 .5151367 .24902344 .5151367 .27604167 .5105794 .30078126 .50146487 .3232422 .49235026 .34570313 .47973634 .36515299 .46362306 .3815918 .44750978 .3980306 .4288737 .41080729 .40771485 .41992188 .386556 .42903648 .36376954 .43359376 .33935548 .43359376 .3149414 .43359376 .29215495 .4288737 .2709961 .4194336 .24983724 .4099935 .23128255 .3968099 .21533203 .3798828 .19938152 .36295573 .18684896 .3433431 .17773438 .32104493 .1686198 .29874674 .1640625 .2747396 .1640625 .24902344 .1640625 .22265625 .1686198 .19816081 .17773438 .17553711 .18684896 .1529134 .19954427 .13330078 .21582031 .11669922 .23209636 .100097659 .2508138 .0871582 .27197267 .07788086 .2931315 .068603519 .31559245 .063964847 .33935548 .063964847Z"/>
+<path id="cpfont_4_33" d="M.27929688-.014160156C.24511719-.014160156 .21346028-.007405599 .18432617 .0061035158 .15519206 .01961263 .12972005 .038411458 .107910159 .0625 .08610026 .08658854 .0690918 .114583339 .056884767 .14648438 .044677736 .17838542 .03857422 .21256511 .03857422 .24902344 .03857422 .28548179 .044677736 .31958009 .056884767 .35131837 .0690918 .38305665 .08610026 .41097007 .107910159 .4350586 .12972005 .45914714 .15519206 .47794596 .18432617 .49145509 .21346028 .5049642 .24495442 .51171877 .2788086 .51171877 .3087565 .51171877 .33658854 .50683596 .3623047 .4970703 .38802085 .4873047 .41072593 .47338868 .43041993 .45532228 .45011393 .43725587 .46549479 .41585288 .4765625 .39111329V.49804688H.5571289V0H.4765625V.10595703C.46549479 .08154297 .45011393 .060302736 .43041993 .042236329 .41072593 .024169922 .38802085 .010253906 .3623047 .00048828127 .33658854-.009277344 .30891929-.014160156 .27929688-.014160156M.29785157 .064453128C.32226563 .064453128 .34513346 .0690918 .36645509 .07836914 .3877767 .087646488 .40641276 .10066732 .42236329 .11743164 .4383138 .13419597 .45084635 .1538086 .45996095 .17626953 .46907554 .19873047 .4736328 .22298177 .4736328 .24902344 .4736328 .2747396 .46907554 .29874674 .45996095 .32104493 .45084635 .3433431 .43823243 .36287437 .42211915 .37963868 .40600587 .39640299 .38736979 .40950523 .36621095 .4189453 .3450521 .4283854 .32242839 .43310548 .29833985 .43310548 .27392579 .43310548 .2511393 .42862956 .22998047 .41967774 .20882161 .41072593 .19010417 .39794923 .17382813 .38134767 .15755208 .3647461 .14485677 .34529624 .13574219 .32299806 .12662761 .30069987 .12207031 .27604167 .12207031 .24902344 .12207031 .22135417 .12670899 .19620769 .13598633 .17358399 .14526367 .15096028 .15795899 .13151042 .17407227 .115234378 .19018555 .098958339 .208903 .08642578 .23022461 .07763672 .25154624 .068847659 .27408854 .064453128 .29785157 .064453128Z"/>
+<path id="cpfont_4_59" d="M.106933597-.16992188H.024902344V-.099121097H.107421878C.12760417-.099121097 .1438802-.09554037 .15625-.088378909 .1686198-.081217449 .17911785-.07023112 .18774414-.055419923 .19637044-.040608724 .20491536-.021972657 .2133789 .00048828127L.21875 .0146484379 .020996094 .49804688H.11035156L.25146485 .1459961 .2631836 .10205078 .2758789 .14550781 .41601563 .4975586 .5053711 .49804688 .30908204 .013671875C.29508464-.021484375 .2816569-.05086263 .26879884-.07446289 .25594078-.09806315 .2421875-.11686198 .22753906-.13085938 .21289063-.14485677 .19588216-.15486653 .17651367-.16088867 .15714519-.16691081 .13395183-.16992188 .106933597-.16992188Z"/>
+<clipPath id="cplogo_5">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z"/>
+</clipPath>
+<clipPath id="cplogo_6">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z"/>
+</clipPath>
+<clipPath id="cplogo_7">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M601.1814 2451.4473H1499.4176V2750.8594H601.1814Z"/>
+</clipPath>
+<clipPath id="cplogo_8">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M1499.4176 2510.8223V2691.4844C1499.4176 2724.2764 1472.8345 2750.8594 1440.0426 2750.8594H660.7485C627.9566 2750.8594 601.3735 2724.2764 601.3735 2691.4844V2510.8223C601.3735 2478.0303 627.9566 2451.4473 660.7485 2451.4473H1440.0426C1472.8345 2451.4473 1499.4176 2478.0303 1499.4176 2510.8223Z"/>
+</clipPath>
+<clipPath id="cplogo_9">
+<path transform="matrix(.24,0,0,.24,144.23999,588.24)" d="M0 0H899V300H0Z"/>
+</clipPath>
+<clipPath id="cplogo_10">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z"/>
+</clipPath>
+<clipPath id="cplogo_11">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z"/>
+</clipPath>
+<clipPath id="cplogo_12">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M600.98049 2755.3973H954.1931V3054.8094H600.98049Z"/>
+</clipPath>
+<clipPath id="cplogo_13">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M954.1931 2814.7723V2995.4344C954.1931 3028.226 927.61007 3054.8094 894.8181 3054.8094H660.75827C627.9663 3054.8094 601.3832 3028.226 601.3832 2995.4344V2814.7723C601.3832 2781.9803 627.9663 2755.3973 660.75827 2755.3973H894.8181C927.61007 2755.3973 954.1931 2781.9803 954.1931 2814.7723Z"/>
+</clipPath>
+<clipPath id="cplogo_14">
+<path transform="matrix(.24,0,0,.24,144.23999,661.2)" d="M0 0H354V300H0Z"/>
+</clipPath>
+<clipPath id="cplogo_15">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z"/>
+</clipPath>
+<clipPath id="cplogo_16">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M0 0H6250V6250H0Z"/>
+</clipPath>
+<clipPath id="cplogo_17">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M601.1814 3057.9246H1499.4176V3357.3367H601.1814Z"/>
+</clipPath>
+<clipPath id="cplogo_18">
+<path transform="matrix(.24,0,0,.24,0,0)" d="M1499.4176 3117.2996V3297.9617C1499.4176 3330.7535 1472.8345 3357.3367 1440.0426 3357.3367H660.7485C627.9566 3357.3367 601.3735 3330.7535 601.3735 3297.9617V3117.2996C601.3735 3084.5076 627.9566 3057.9246 660.7485 3057.9246H1440.0426C1472.8345 3057.9246 1499.4176 3084.5076 1499.4176 3117.2996Z"/>
+</clipPath>
+<clipPath id="cplogo_19">
+<path transform="matrix(.24,0,0,.24,144.23999,733.68)" d="M0 0H899V301H0Z"/>
+</clipPath>
+</defs>
+<g>
+<g clip-path="url(#cplogo_3)">
+<use data-text="c" xlink:href="#cpfont_4_35" transform="matrix(272.6025,0,0,-272.6025,405.9134,767.3473)"/>
+<use data-text="h" xlink:href="#cpfont_4_40" transform="matrix(272.6025,0,0,-272.6025,543.5743,767.3473)"/>
+<use data-text="u" xlink:href="#cpfont_4_55" transform="matrix(272.6025,0,0,-272.6025,697.0749,767.3473)"/>
+<use data-text="r" xlink:href="#cpfont_4_52" transform="matrix(272.6025,0,0,-272.6025,841.3911,767.3473)"/>
+<use data-text="p" xlink:href="#cpfont_4_50" transform="matrix(272.6025,0,0,-272.6025,928.8708,767.3473)"/>
+<use data-text="a" xlink:href="#cpfont_4_33" transform="matrix(272.6025,0,0,-272.6025,1086.897,767.3473)"/>
+<use data-text="y" xlink:href="#cpfont_4_59" transform="matrix(272.6025,0,0,-272.6025,1244.9234,767.3473)"/>
+</g>
+<g clip-path="url(#cplogo_5)">
+<g clip-path="url(#cplogo_6)">
+<g clip-path="url(#cplogo_7)">
+<g clip-path="url(#cplogo_8)">
+<g>
+<g clip-path="url(#cplogo_9)">
+<path transform="matrix(0,.2806988,-.2806988,0,359.86024,588.34738)" d="M0 0H256V768H0Z" fill="#09a895"/>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+<g clip-path="url(#cplogo_10)">
+<g clip-path="url(#cplogo_11)">
+<g clip-path="url(#cplogo_12)">
+<g clip-path="url(#cplogo_13)">
+<g>
+<g clip-path="url(#cplogo_14)">
+<path transform="matrix(0,.2806988,-.2806988,0,229.00634,661.29537)" d="M0 0H256V302H0Z" fill="#09a895"/>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+<g clip-path="url(#cplogo_15)">
+<g clip-path="url(#cplogo_16)">
+<g clip-path="url(#cplogo_17)">
+<g clip-path="url(#cplogo_18)">
+<g>
+<g clip-path="url(#cplogo_19)">
+<path transform="matrix(0,.2806988,-.2806988,0,359.86024,733.9019)" d="M0 0H256V768H0Z" fill="#09a895"/>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+<path transform="matrix(1,0,0,-1,0,1507.9199)" d="M144.34079 847.7138H359.8714V919.5727H144.34079Z" fill-opacity="0"/>
+<path transform="matrix(1,0,0,-1,0,1507.9199)" d="M144.34079 774.7682H229.01517V846.6271H144.34079Z" fill-opacity="0"/>
+<path transform="matrix(1,0,0,-1,0,1507.9199)" d="M144.34079 702.15927H359.8714V774.0181H144.34079Z" fill-opacity="0"/>
+</g>
+</symbol><symbol id="il-growth" viewBox="0 0 150 104">
+    <ellipse cx="80" cy="100" rx="62" ry="4" fill="#C9EDE7"/>
+    <g transform="translate(78 14)">
+    <rect x="0" y="0" width="64" height="56" rx="4" fill="#fff"/><rect x="0" y="0" width="64" height="56" rx="4" fill="none" stroke="#DDE3E6" stroke-width="2"/>
+    <rect x="8" y="38" width="9" height="12" rx="2" fill="#0DC5AE"/><rect x="21" y="30" width="9" height="20" rx="2" fill="#0DC5AE"/>
+    <rect x="34" y="20" width="9" height="30" rx="2" fill="#09A895"/><rect x="47" y="10" width="9" height="40" rx="2" fill="#09A895"/>
+    <rect x="28" y="56" width="8" height="30" fill="#3A4452"/><rect x="18" y="84" width="28" height="4" rx="2" fill="#1B2430"/>
+    </g>
+    <g transform="translate(14 8)">
+    <circle cx="30" cy="16" r="13" fill="#8A5A3B"/>
+    <path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#1B2430"/>
+    <circle cx="26" cy="18" r="1.4" fill="#1B2430"/><circle cx="34" cy="18" r="1.4" fill="#1B2430"/>
+    <path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#1B2430" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 32h32v36H14z" fill="#EEF1F2"/><rect x="18" y="34" width="24" height="6" fill="#09A895"/>
+    <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#8A5A3B"/>
+    <rect x="46" y="30" width="9" height="30" rx="4.5" fill="#8A5A3B" transform="rotate(-70 50 34)"/>
+    <rect x="16" y="68" width="12" height="24" fill="#1B2430"/><rect x="32" y="68" width="12" height="24" fill="#1B2430"/>
+    <rect x="14" y="90" width="16" height="4" rx="2" fill="#3A4452"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#3A4452"/>
+    </g>
+    </symbol><symbol id="ob-globe" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#0DC5AE"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#087F73"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#087F73"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#1B2430"/><rect x="30" y="48" width="4" height="5" fill="#1B2430"/>
+    </symbol><symbol id="ob-church" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#EEF1F2"/><path d="M4 32l28-20 28 20" fill="none" stroke="#09A895" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#09A895"/><path d="M24 10l8-8 8 8z" fill="#087F73"/><rect x="31" y="-2" width="2" height="7" fill="#087F73"/><rect x="28.5" y="0" width="7" height="2" fill="#087F73"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#1B2430"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#09A895"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#09A895"/><rect x="2" y="58" width="60" height="2" fill="#DDE3E6"/>
+    </symbol><symbol id="ob-coins" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#0B5C56"/><rect x="12" y="42" width="44" height="8" fill="#087F73"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#09A895"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#0B5C56"/><rect x="8" y="30" width="44" height="8" fill="#087F73"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#09A895"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#0B5C56"/><rect x="12" y="18" width="44" height="8" fill="#087F73"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#0DC5AE"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol><symbol id="ob-people" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#1B2430"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#09A895"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#1B2430"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#1B2430"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#1B2430"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#0DC5AE"/>
+    </symbol><symbol id="il-support" viewBox="0 0 150 104">
+    <ellipse cx="76" cy="100" rx="56" ry="4" fill="#C9EDE7"/>
+    <g transform="translate(46 8)">
+    <circle cx="30" cy="16" r="13" fill="#A9754F"/>
+    <path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#1B2430"/>
+    <path d="M16 15c0-10 6-17 14-17s14 7 14 17" fill="none" stroke="#3A4452" stroke-width="3" stroke-linecap="round"/>
+    <rect x="12" y="12" width="6" height="10" rx="3" fill="#3A4452"/><rect x="42" y="12" width="6" height="10" rx="3" fill="#3A4452"/>
+    <path d="M18 22c-2 5 1 9 7 9" fill="none" stroke="#3A4452" stroke-width="2" stroke-linecap="round"/><circle cx="26" cy="31" r="2" fill="#09A895"/>
+    <circle cx="26" cy="18" r="1.4" fill="#1B2430"/><circle cx="34" cy="18" r="1.4" fill="#1B2430"/>
+    <path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#1B2430" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 32h32v36H14z" fill="#09A895"/>
+    <rect x="4" y="36" width="9" height="22" rx="4.5" fill="#A9754F" transform="rotate(-25 8 36)"/>
+    <rect x="47" y="36" width="9" height="22" rx="4.5" fill="#A9754F" transform="rotate(25 52 36)"/>
+    <rect x="6" y="50" width="48" height="20" rx="3" fill="#1B2430"/><rect x="10" y="53" width="40" height="14" rx="1.5" fill="#E8F6F3"/>
+    <rect x="2" y="70" width="56" height="4" rx="2" fill="#3A4452"/>
+    <rect x="16" y="74" width="12" height="18" fill="#1B2430"/><rect x="32" y="74" width="12" height="18" fill="#1B2430"/>
+    <rect x="14" y="90" width="16" height="4" rx="2" fill="#3A4452"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#3A4452"/>
+    </g>
+    </symbol><symbol id="il-builder" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#C9EDE7"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#087F73" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#09A895" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#1B2430"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#DDE3E6"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#1B2430"/><circle cx="26" cy="24" r="1.3" fill="#1B2430"/>
+        <path d="M10 36h24v30H10z" fill="#1B2430"/><path d="M14 36h16v30H14z" fill="#09A895"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#C9EDE7" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#3A4452"/><rect x="24" y="66" width="9" height="18" fill="#3A4452"/></g>
+    </symbol><symbol id="il-notes" viewBox="0 0 150 104">
+    <ellipse cx="76" cy="100" rx="56" ry="4" fill="#C9EDE7"/>
+    <g transform="translate(46 8)">
+    <circle cx="30" cy="16" r="13" fill="#6B4630"/>
+    <path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#1B2430"/>
+    <circle cx="26" cy="18" r="1.4" fill="#1B2430"/><circle cx="34" cy="18" r="1.4" fill="#1B2430"/>
+    <path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#1B2430" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 32h32v36H14z" fill="#E8F6F3"/>
+    <rect x="4" y="36" width="9" height="22" rx="4.5" fill="#6B4630" transform="rotate(-30 8 36)"/>
+    <rect x="47" y="36" width="9" height="22" rx="4.5" fill="#6B4630" transform="rotate(30 52 36)"/>
+    <rect x="6" y="46" width="48" height="26" rx="3" fill="#1B2430"/>
+    <rect x="10" y="49" width="20" height="20" rx="1.5" fill="#fff"/><rect x="31" y="49" width="19" height="20" rx="1.5" fill="#fff"/>
+    <rect x="13" y="53" width="13" height="2" rx="1" fill="#DDE3E6"/><rect x="13" y="57" width="10" height="2" rx="1" fill="#DDE3E6"/><rect x="13" y="61" width="12" height="2" rx="1" fill="#DDE3E6"/>
+    <rect x="34" y="53" width="12" height="2" rx="1" fill="#DDE3E6"/><rect x="34" y="57" width="8" height="2" rx="1" fill="#09A895"/>
+    <rect x="44" y="40" width="4" height="18" rx="2" fill="#09A895" transform="rotate(30 46 49)"/>
+    <rect x="16" y="72" width="12" height="20" fill="#1B2430"/><rect x="32" y="72" width="12" height="20" fill="#1B2430"/>
+    <rect x="14" y="90" width="16" height="4" rx="2" fill="#3A4452"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#3A4452"/>
+    </g>
+    </symbol><symbol id="il-counter" viewBox="0 0 150 104">
+    <ellipse cx="76" cy="100" rx="62" ry="4" fill="#C9EDE7"/>
+    <g transform="translate(46 8)">
+    <circle cx="30" cy="16" r="13" fill="#A9754F"/>
+    <path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#1B2430"/>
+    <circle cx="26" cy="18" r="1.4" fill="#1B2430"/><circle cx="34" cy="18" r="1.4" fill="#1B2430"/>
+    <path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#1B2430" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 32h32v30H14z" fill="#1B2430"/><path d="M26 32h8v30h-8z" fill="#3A4452"/>
+    <rect x="4" y="36" width="9" height="24" rx="4.5" fill="#A9754F" transform="rotate(-22 8 36)"/>
+    <rect x="47" y="36" width="9" height="24" rx="4.5" fill="#A9754F" transform="rotate(22 52 36)"/>
+    </g>
+    <rect x="26" y="66" width="98" height="7" rx="3" fill="#DDE3E6"/>
+    <rect x="32" y="73" width="7" height="24" fill="#C9D3D7"/><rect x="111" y="73" width="7" height="24" fill="#C9D3D7"/>
+    <g>
+    <ellipse cx="46" cy="64" rx="9" ry="3" fill="#087F73"/><ellipse cx="46" cy="60" rx="9" ry="3" fill="#09A895"/><ellipse cx="46" cy="56" rx="9" ry="3" fill="#087F73"/><ellipse cx="46" cy="52" rx="9" ry="3" fill="#0DC5AE"/>
+    <ellipse cx="66" cy="64" rx="9" ry="3" fill="#087F73"/><ellipse cx="66" cy="60" rx="9" ry="3" fill="#09A895"/><ellipse cx="66" cy="56" rx="9" ry="3" fill="#0DC5AE"/>
+    </g>
+    <rect x="88" y="44" width="28" height="24" rx="4" fill="#fff"/><rect x="88" y="44" width="28" height="8" rx="4" fill="#1B2430"/><rect x="88" y="49" width="28" height="3" fill="#1B2430"/>
+    <g fill="#DDE3E6"><rect x="92" y="55" width="5" height="4" rx="1"/><rect x="99" y="55" width="5" height="4" rx="1"/><rect x="106" y="55" width="5" height="4" rx="1"/><rect x="92" y="61" width="5" height="4" rx="1"/></g>
+    <rect x="99" y="61" width="5" height="4" rx="1" fill="#09A895"/>
+    </symbol><symbol id="il-greeter" viewBox="0 0 150 104">
+    <ellipse cx="76" cy="100" rx="56" ry="4" fill="#C9EDE7"/>
+    <rect x="46" y="94" width="60" height="5" rx="2.5" fill="#09A895"/>
+    <g transform="translate(46 8)">
+    <circle cx="30" cy="16" r="13" fill="#A9754F"/>
+    <path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#1B2430"/>
+    <circle cx="26" cy="18" r="1.4" fill="#1B2430"/><circle cx="34" cy="18" r="1.4" fill="#1B2430"/>
+    <path d="M25 23c3 3.5 7 3.5 10 0" fill="none" stroke="#1B2430" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 32h32v36H14z" fill="#0DC5AE"/>
+    <rect x="18" y="38" width="14" height="9" rx="2" fill="#fff"/><rect x="20" y="41" width="10" height="2" rx="1" fill="#09A895"/>
+    <rect x="46" y="4" width="9" height="30" rx="4.5" fill="#A9754F" transform="rotate(20 50 34)"/>
+    <circle cx="61" cy="0" r="5.5" fill="#A9754F"/>
+    <rect x="4" y="36" width="9" height="28" rx="4.5" fill="#A9754F"/>
+    <rect x="16" y="68" width="12" height="24" fill="#1B2430"/><rect x="32" y="68" width="12" height="24" fill="#1B2430"/>
+    <rect x="14" y="90" width="16" height="4" rx="2" fill="#3A4452"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#3A4452"/>
+    </g>
+    </symbol><symbol id="il-keys" viewBox="0 0 150 104">
+    <ellipse cx="76" cy="100" rx="56" ry="4" fill="#C9EDE7"/>
+    <g transform="translate(46 8)">
+    <circle cx="30" cy="16" r="13" fill="#6B4630"/>
+    <path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#1B2430"/>
+    <circle cx="26" cy="18" r="1.4" fill="#1B2430"/><circle cx="34" cy="18" r="1.4" fill="#1B2430"/>
+    <path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#1B2430" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 32h32v36H14z" fill="#1B2430"/><rect x="26" y="32" width="8" height="36" fill="#3A4452"/>
+    <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#6B4630"/>
+    <rect x="47" y="30" width="9" height="26" rx="4.5" fill="#6B4630" transform="rotate(-40 51 30)"/>
+    <rect x="16" y="68" width="12" height="24" fill="#1B2430"/><rect x="32" y="68" width="12" height="24" fill="#1B2430"/>
+    <rect x="14" y="90" width="16" height="4" rx="2" fill="#3A4452"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#3A4452"/>
+    </g>
+    <g transform="translate(104 12) rotate(35)">
+    <circle cx="0" cy="0" r="11" fill="#0DC5AE"/><circle cx="0" cy="0" r="4.5" fill="#E3F5F2"/>
+    <rect x="9" y="-3.5" width="34" height="7" rx="3" fill="#0DC5AE"/>
+    <rect x="32" y="2" width="5" height="8" rx="1.5" fill="#0DC5AE"/><rect x="40" y="2" width="5" height="10" rx="1.5" fill="#0DC5AE"/>
+    </g>
+    </symbol><symbol id="ob-cert" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#DDE3E6" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#1B2430"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#DDE3E6"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#DDE3E6"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#DDE3E6"/>
+      <circle cx="42" cy="46" r="9" fill="#09A895"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#087F73"/>
+    </symbol><symbol id="ob-qr" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#1B2430"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#3A4452"/>
+      <g fill="#1B2430"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#09A895"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol><symbol id="il-give" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#C9EDE7"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#09A895"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#09A895"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#09A895"/>
+    </symbol><symbol id="ob-plate" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="42" rx="29" ry="12" fill="#EAE4D9"/>
+    <ellipse cx="32" cy="40" rx="29" ry="12" fill="#fff"/>
+    <ellipse cx="32" cy="40" rx="22" ry="8.5" fill="#F4F1DE"/>
+    <ellipse cx="24" cy="38" rx="9" ry="6" fill="#F6DCC8"/>
+    <ellipse cx="40" cy="41" rx="8" ry="5" fill="#E07A5F"/>
+    <ellipse cx="37" cy="34" rx="6" ry="4" fill="#C25E45"/>
+    <circle cx="30" cy="45" r="2.5" fill="#F2CC8F"/>
+    <rect x="55" y="22" width="4" height="24" rx="2" fill="#5B5F7A" transform="rotate(18 57 34)"/>
+    </symbol>
+<symbol id="ob-hymnal" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="26" ry="2.5" fill="#EAE4D9"/>
+    <path d="M4 24l28 6 28-6v27l-28 6-28-6z" fill="#C25E45"/>
+    <path d="M7 21l25 6v27L7 48z" fill="#fff"/><path d="M57 21l-25 6v27l25-6z" fill="#FBF0E6"/>
+    <path d="M10 28l19 4.5M10 32l19 4.5M10 36l19 4.5M10 40l19 4.5" stroke="#EAE4D9" stroke-width="1"/>
+    <g fill="#3D405B"><ellipse cx="14" cy="33" rx="2" ry="1.5"/><ellipse cx="20" cy="36.5" rx="2" ry="1.5"/><ellipse cx="25" cy="36" rx="2" ry="1.5"/><rect x="15.4" y="25.5" width="1" height="7.5"/><rect x="21.4" y="29" width="1" height="7.5"/><rect x="26.4" y="28.5" width="1" height="7.5"/></g>
+    <path d="M35 31l19-4.5M35 35l19-4.5M35 39l19-4.5M35 43l13-3" stroke="#DCD5C8" stroke-width="1.6" stroke-linecap="round"/>
+    <g fill="#E07A5F"><ellipse cx="41" cy="12" rx="2.6" ry="2"/><ellipse cx="50" cy="10" rx="2.6" ry="2"/><rect x="42.6" y="3" width="1.2" height="9"/><rect x="51.6" y="1" width="1.2" height="9"/><path d="M42.6 3l10.2-2v2.6l-10.2 2z"/></g>
+    </symbol>
+<symbol id="ob-speaker" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="20" ry="2.5" fill="#EAE4D9"/>
+    <rect x="16" y="4" width="32" height="50" rx="5" fill="#3D405B"/>
+    <circle cx="32" cy="36" r="11" fill="#5B5F7A"/><circle cx="32" cy="36" r="8" fill="#F2CC8F"/><circle cx="32" cy="36" r="3.5" fill="#C25E45"/>
+    <circle cx="32" cy="15" r="5" fill="#5B5F7A"/><circle cx="32" cy="15" r="2.5" fill="#E07A5F"/>
+    <path d="M52 22c3 4 3 10 0 14M56 17c5 6 5 18 0 24" fill="none" stroke="#E07A5F" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+<symbol id="ob-clothes" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="26" ry="2.5" fill="#EAE4D9"/>
+    <rect x="10" y="41" width="44" height="14" rx="4" fill="#3D405B"/>
+    <rect x="14" y="47" width="36" height="2" rx="1" fill="#5B5F7A"/>
+    <rect x="12" y="29" width="40" height="14" rx="4" fill="#E07A5F"/>
+    <rect x="16" y="35" width="32" height="2" rx="1" fill="#C25E45"/>
+    <rect x="14" y="17" width="36" height="14" rx="4" fill="#F2CC8F"/>
+    <rect x="18" y="23" width="28" height="2" rx="1" fill="#F6DCC8"/>
+    <rect x="44" y="11" width="9" height="11" rx="2.5" fill="#fff"/>
+    <circle cx="48.5" cy="14" r="1.2" fill="#EAE4D9"/>
+    </symbol>
+<symbol id="ob-child" viewBox="0 0 64 60">
+    <ellipse cx="30" cy="57" rx="24" ry="2.5" fill="#EAE4D9"/>
+    <path d="M14 56c0-13 6-19 14-19s14 6 14 19z" fill="#F2CC8F"/>
+    <circle cx="28" cy="19" r="11" fill="#A9754F"/>
+    <circle cx="17" cy="14" r="4.5" fill="#3D405B"/>
+    <circle cx="39" cy="14" r="4.5" fill="#3D405B"/>
+    <path d="M17 17c0-12 22-14 22-2-4-4-14-5-22 2z" fill="#3D405B"/>
+    <circle cx="50" cy="49" r="7.5" fill="#E07A5F"/>
+    <rect x="42.5" y="47.5" width="15" height="3" fill="#F6DCC8"/>
+    </symbol>
+<symbol id="ob-pray" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="20" ry="2.5" fill="#EAE4D9"/>
+    <rect x="12" y="46" width="18" height="11" rx="4" fill="#E07A5F"/>
+    <rect x="34" y="46" width="18" height="11" rx="4" fill="#E07A5F"/>
+    <path d="M16 48V26c0-4 3-6 6-6h9v28z" fill="#8A5A3B"/>
+    <path d="M48 48V26c0-4-3-6-6-6h-9v28z" fill="#A9754F"/>
+    <rect x="19" y="8" width="5" height="16" rx="2.5" fill="#8A5A3B"/>
+    <rect x="25" y="5" width="5" height="19" rx="2.5" fill="#8A5A3B"/>
+    <rect x="34" y="5" width="5" height="19" rx="2.5" fill="#A9754F"/>
+    <rect x="40" y="8" width="5" height="16" rx="2.5" fill="#A9754F"/>
+    <rect x="30" y="6" width="4" height="42" rx="2" fill="#6B4630"/>
+    <rect x="22" y="30" width="9" height="5" rx="2.5" fill="#6B4630"/>
+    <rect x="33" y="30" width="9" height="5" rx="2.5" fill="#6B4630"/>
+    <circle cx="32" cy="2.5" r="1.8" fill="#F2CC8F"/>
+    <circle cx="14" cy="9" r="1.5" fill="#F2CC8F"/>
+    <circle cx="50" cy="9" r="1.5" fill="#F2CC8F"/>
+    </symbol>
+<symbol id="ob-laptop" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="26" ry="2.5" fill="#EAE4D9"/>
+    <rect x="12" y="8" width="40" height="30" rx="4" fill="#3D405B"/><rect x="16" y="12" width="32" height="22" rx="2" fill="#CFE5F2"/>
+    <rect x="20" y="17" width="14" height="3" rx="1.5" fill="#fff"/><rect x="20" y="23" width="22" height="3" rx="1.5" fill="#fff"/><rect x="20" y="29" width="9" height="3" rx="1.5" fill="#E07A5F"/>
+    <path d="M6 40h52l4 8H2z" fill="#5B5F7A"/><rect x="26" y="42" width="12" height="3" rx="1.5" fill="#F2CC8F"/>
+    </symbol>
+<symbol id="ob-profile" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="24" ry="2.5" fill="#EAE4D9"/>
+    <rect x="8" y="10" width="48" height="42" rx="7" fill="#fff"/>
+    <rect x="8" y="10" width="48" height="42" rx="7" fill="none" stroke="#EAE4D9" stroke-width="2"/>
+    <circle cx="22" cy="27" r="7" fill="#8A5A3B"/>
+    <path d="M15 26c0-9 14-10 14-1-2-2-7-3-14 1z" fill="#3D405B"/>
+    <path d="M11 44c0-7 5-11 11-11s11 4 11 11z" fill="#E07A5F"/>
+    <rect x="35" y="21" width="14" height="3.5" rx="1.75" fill="#3D405B"/>
+    <rect x="35" y="28" width="11" height="3" rx="1.5" fill="#EAE4D9"/>
+    <rect x="35" y="34" width="13" height="3" rx="1.5" fill="#EAE4D9"/>
+    <circle cx="48" cy="44" r="4.5" fill="#F2CC8F"/>
+    </symbol>
+<symbol id="ob-gift" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#E07A5F"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#F2CC8F"/>
+      <rect x="28" y="20" width="8" height="38" fill="#3D405B"/><rect x="6" y="24" width="52" height="4" fill="#3D405B"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#3D405B"/><circle cx="32" cy="20" r="3" fill="#F2CC8F"/>
+    </symbol>
+<symbol id="ob-cal" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#3D405B"/><rect x="6" y="20" width="52" height="6" fill="#3D405B"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#E07A5F"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#E07A5F"/>
+      <g fill="#EAE4D9"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#E07A5F"/><rect x="6" y="56" width="52" height="2" fill="#EAE4D9"/>
+    </symbol>
+<symbol id="ob-bell" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="20" ry="2.5" fill="#EAE4D9"/>
+    <circle cx="32" cy="8" r="3.2" fill="#3D405B"/>
+    <path d="M32 9c-11 0-16 8-16 18v11l-6 7h44l-6-7V27c0-10-5-18-16-18z" fill="#F2CC8F"/>
+    <rect x="22" y="18" width="4" height="14" rx="2" fill="#fff"/>
+    <rect x="9" y="44" width="46" height="4.5" rx="2.25" fill="#E07A5F"/>
+    <circle cx="32" cy="53" r="4.2" fill="#3D405B"/>
+    <circle cx="49" cy="12" r="6" fill="#E07A5F"/>
+    </symbol>
+<symbol id="ob-bank" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="26" ry="2.5" fill="#EAE4D9"/>
+    <path d="M32 6L6 20h52z" fill="#E07A5F"/><rect x="10" y="20" width="44" height="4" fill="#C25E45"/>
+    <g fill="#F4F1DE"><rect x="13" y="26" width="6" height="18"/><rect x="24" y="26" width="6" height="18"/><rect x="35" y="26" width="6" height="18"/><rect x="46" y="26" width="6" height="18"/></g>
+    <rect x="8" y="44" width="48" height="6" rx="2" fill="#3D405B"/><circle cx="32" cy="14" r="2.5" fill="#F2CC8F"/>
+    </symbol>
+<symbol id="ob-statement" viewBox="0 0 64 60">
+    <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/>
+    <rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#EAE4D9" stroke-width="2"/>
+    <rect x="16" y="11" width="18" height="4" rx="2" fill="#3D405B"/>
+    <path d="M39 15l6.5-4 6.5 4z" fill="#3D405B"/>
+    <rect x="40" y="15" width="11" height="2" fill="#3D405B"/>
+    <g fill="#EAE4D9">
+    <rect x="16" y="24" width="16" height="3" rx="1.5"/><rect x="36" y="24" width="8" height="3" rx="1.5"/>
+    <rect x="16" y="31" width="14" height="3" rx="1.5"/><rect x="36" y="31" width="8" height="3" rx="1.5"/>
+    <rect x="16" y="38" width="17" height="3" rx="1.5"/><rect x="36" y="38" width="8" height="3" rx="1.5"/>
+    <rect x="16" y="45" width="13" height="3" rx="1.5"/><rect x="36" y="45" width="8" height="3" rx="1.5"/>
+    </g>
+    <circle cx="49" cy="25.5" r="2.2" fill="#E07A5F"/>
+    <circle cx="49" cy="32.5" r="2.2" fill="#E07A5F"/>
+    <circle cx="49" cy="39.5" r="2.2" fill="#EAE4D9"/>
+    <circle cx="49" cy="46.5" r="2.2" fill="#E07A5F"/>
+    <rect x="16" y="52" width="32" height="3" rx="1.5" fill="#3D405B"/>
+    </symbol>
+<symbol id="ob-call" viewBox="0 0 64 60">
+    <ellipse cx="30" cy="57" rx="22" ry="2.5" fill="#EAE4D9"/>
+    <rect x="16" y="6" width="28" height="48" rx="6" fill="#3D405B"/>
+    <rect x="19" y="11" width="22" height="36" rx="2.5" fill="#fff"/>
+    <rect x="26" y="8" width="8" height="1.6" rx=".8" fill="#6B7080"/>
+    <circle cx="30" cy="25" r="7" fill="#09A895"/>
+    <g transform="translate(24.6 19.6) scale(.45)"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.4 0 .7-.2 1L6.6 10.8z" fill="#fff"/></g>
+    <rect x="23" y="37" width="14" height="2.6" rx="1.3" fill="#EAE4D9"/>
+    <path d="M47 14a10 10 0 0 1 0 14" fill="none" stroke="#E07A5F" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M51.5 10a16 16 0 0 1 0 22" fill="none" stroke="#F2CC8F" stroke-width="2.6" stroke-linecap="round"/>
+    </symbol>
+<symbol id="ob-chat" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="24" ry="2.5" fill="#EAE4D9"/>
+    <path d="M30 8h22a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-3l1 6-7-6H30a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#F2CC8F"/>
+    <path d="M12 18h24a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H20l-8 6 1.5-6H12a6 6 0 0 1-6-6V24a6 6 0 0 1 6-6z" fill="#25D366"/>
+    <g transform="translate(15 22.5) scale(.62)"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.4 0 .7-.2 1L6.6 10.8z" fill="#fff"/></g>
+    <rect x="30" y="26" width="8" height="2.6" rx="1.3" fill="#fff"/>
+    <rect x="30" y="32" width="6" height="2.6" rx="1.3" fill="#fff" opacity=".8"/>
+    <rect x="35" y="14" width="16" height="2.6" rx="1.3" fill="#fff" opacity=".9"/>
+    </symbol>
+<symbol id="ob-house" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="26" ry="2.5" fill="#EAE4D9"/>
+    <rect x="12" y="26" width="40" height="30" rx="3" fill="#fff"/>
+    <rect x="42" y="12" width="6" height="12" rx="1.5" fill="#3D405B"/>
+    <path d="M5 31L32 8l27 23z" fill="#E07A5F"/>
+    <path d="M8 31h48l-3 4H11z" fill="#C25E45"/>
+    <rect x="27" y="38" width="10" height="18" rx="3" fill="#3D405B"/>
+    <circle cx="34.5" cy="47.5" r="1.3" fill="#F2CC8F"/>
+    <rect x="15" y="35" width="9" height="9" rx="2" fill="#CFE5F2"/>
+    <rect x="40" y="35" width="9" height="9" rx="2" fill="#CFE5F2"/>
+    </symbol>
+<symbol id="ob-tools" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="22" ry="2.5" fill="#EAE4D9"/>
+    <path d="M14 48L40 22" stroke="#A9754F" stroke-width="6" stroke-linecap="round"/>
+    <path d="M36 12l10-4 6 6-4 10-8 2-6-6z" fill="#5B5F7A"/><rect x="40" y="13" width="8" height="7" fill="#3D405B" transform="rotate(45 44 16.5)"/>
+    <path d="M50 48L24 22" stroke="#3D405B" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="20" cy="18" r="8" fill="#E07A5F"/><circle cx="20" cy="18" r="3.5" fill="#F6DCC8"/>
+    </symbol>
+<symbol id="ob-projector" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="24" ry="2.5" fill="#EAE4D9"/>
+    <rect x="6" y="4" width="52" height="4" rx="2" fill="#3D405B"/><rect x="10" y="8" width="44" height="26" fill="#CFE5F2"/>
+    <path d="M22 26l6-8 5 5 6-9 8 12z" fill="#fff" opacity=".9"/>
+    <path d="M24 34l16 14H8z" fill="#F6DCC8" opacity=".9"/>
+    <rect x="34" y="40" width="24" height="12" rx="4" fill="#5B5F7A"/><circle cx="41" cy="46" r="4" fill="#F2CC8F"/><circle cx="41" cy="46" r="1.8" fill="#3D405B"/><rect x="48" y="44" width="7" height="4" rx="1" fill="#E07A5F"/>
+    </symbol>
+<symbol id="ob-mic" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="16" ry="2.5" fill="#EAE4D9"/>
+    <rect x="24" y="4" width="16" height="26" rx="8" fill="#3D405B"/>
+    <path d="M27 11h10M27 16h10M27 21h10" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+    <path d="M20 20v4c0 7 5 12 12 12s12-5 12-12v-4" fill="none" stroke="#5B5F7A" stroke-width="3" stroke-linecap="round"/>
+    <rect x="30" y="36" width="4" height="12" fill="#5B5F7A"/><rect x="20" y="48" width="24" height="5" rx="2.5" fill="#E07A5F"/>
+    <circle cx="49" cy="10" r="5" fill="#F2CC8F"/>
+    </symbol>
+<symbol id="ob-car" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="28" ry="2.5" fill="#EAE4D9"/>
+    <g transform="translate(0 2)">
+      <path d="M13 29l7-12c1-2 3-3 5-3h14c2 0 4 1 5 3l8 12z" fill="#E07A5F"/>
+      <path d="M18 29l5-10c.6-1.2 1.6-1.8 2.8-1.8H31V29z" fill="#CFE5F2"/>
+      <path d="M34 17.2h4.6c1.2 0 2.3.7 2.9 1.8L47 29H34z" fill="#CFE5F2"/>
+      <rect x="4" y="27" width="56" height="17" rx="6" fill="#E07A5F"/>
+      <rect x="4" y="36" width="56" height="4" fill="#C25E45"/>
+      <rect x="32" y="29" width="1.6" height="12" fill="#C25E45"/>
+      <rect x="25" y="31" width="4" height="1.6" rx=".8" fill="#F6DCC8"/><rect x="37" y="31" width="4" height="1.6" rx=".8" fill="#F6DCC8"/>
+      <circle cx="17" cy="45" r="6" fill="#3D405B"/><circle cx="17" cy="45" r="2.5" fill="#EAE4D9"/><circle cx="47" cy="45" r="6" fill="#3D405B"/><circle cx="47" cy="45" r="2.5" fill="#EAE4D9"/>
+      <rect x="55" y="30" width="5" height="3" rx="1.5" fill="#F2CC8F"/><rect x="4" y="30" width="4" height="3" rx="1.5" fill="#C25E45"/>
+    </g>
+    </symbol>
+<symbol id="ob-roof" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#C25E45" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#E07A5F" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#3D405B"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#F2CC8F"/>
+    </symbol>
+<symbol id="ob-switch" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="56.5" rx="20" ry="2.5" fill="#EAE4D9"/>
+    <path d="M12 11h26V3l20 14-20 14v-8H12a6 6 0 0 1 0-12z" fill="#E07A5F"/>
+    <rect x="12" y="13.5" width="22" height="2.6" rx="1.3" fill="#F2CC8F"/>
+    <path d="M52 33H26v-8L6 39l20 14v-8h26a6 6 0 0 0 0-12z" fill="#3D405B"/>
+    <rect x="30" y="35.5" width="20" height="2.6" rx="1.3" fill="#5B5F7A"/>
+    </symbol>
+<symbol id="ob-medical" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="24" ry="2.5" fill="#EAE4D9"/>
+    <rect x="24" y="5" width="16" height="9" rx="4.5" fill="#3D405B"/>
+    <rect x="9" y="12" width="46" height="42" rx="9" fill="#fff"/>
+    <rect x="9" y="12" width="46" height="42" rx="9" fill="none" stroke="#EAE4D9" stroke-width="2"/>
+    <rect x="28" y="21" width="8" height="24" rx="2.5" fill="#E07A5F"/>
+    <rect x="20" y="29" width="24" height="8" rx="2.5" fill="#E07A5F"/>
+    </symbol>
+<symbol id="ob-candle" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="55" rx="18" ry="4" fill="#3D405B"/>
+    <rect x="24" y="22" width="16" height="31" rx="3" fill="#F4F1DE"/>
+    <rect x="24" y="25" width="4" height="9" rx="2" fill="#fff"/>
+    <ellipse cx="32" cy="22" rx="8" ry="2.6" fill="#fff"/>
+    <rect x="31" y="14" width="2" height="8" fill="#3D405B"/>
+    <path d="M32 3c5 6 6.5 10.5 3.5 13.5-2 2-5 2-7 0-3-3-1.5-7.5 3.5-13.5z" fill="#F2CC8F"/>
+    <path d="M32 8.5c2 3 3 5.2 1.6 6.8-1 1-2.2 1-3.2 0-1.4-1.6-.4-3.8 1.6-6.8z" fill="#E07A5F"/>
+    </symbol>
+<symbol id="ob-stand" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="16" ry="2.5" fill="#EAE4D9"/>
+    <path d="M32 36v15M32 50l-10 6M32 50l10 6" stroke="#3D405B" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M11 6h42l-3 30H14z" fill="#5B5F7A"/>
+    <rect x="16" y="8" width="32" height="24" rx="1" fill="#fff"/>
+    <path d="M19 13h26M19 16h26M19 22h26M19 25h26" stroke="#EAE4D9" stroke-width="1"/>
+    <g fill="#3D405B"><ellipse cx="23" cy="15" rx="1.7" ry="1.3"/><ellipse cx="30" cy="13.5" rx="1.7" ry="1.3"/><ellipse cx="37" cy="24" rx="1.7" ry="1.3"/><rect x="24.2" y="9" width=".9" height="6"/><rect x="31.2" y="7.5" width=".9" height="6"/><rect x="38.2" y="18" width=".9" height="6"/></g>
+    <rect x="21" y="27.5" width="10" height="1.6" rx=".8" fill="#E07A5F"/>
+    <rect x="11" y="34" width="42" height="3.4" rx="1.7" fill="#3D405B"/>
+    </symbol>
+<symbol id="ob-tent" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#F6DCC8"/><path d="M6 68L40 14l34 54z" fill="#E07A5F"/><path d="M40 14L6 68h18l16-30z" fill="#C25E45" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#FBF0E6"/><rect x="39" y="6" width="2" height="10" fill="#3D405B"/><path d="M41 6l9 3-9 3z" fill="#F2CC8F"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#3D405B" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+<symbol id="ob-lights" viewBox="0 0 64 60">
+    <ellipse cx="32" cy="57" rx="22" ry="2.5" fill="#EAE4D9"/>
+    <path d="M20 26L4 56h56L44 26z" fill="#F2CC8F" opacity=".7"/>
+    <rect x="6" y="4" width="52" height="4" rx="2" fill="#3D405B"/>
+    <rect x="30" y="8" width="4" height="6" fill="#5B5F7A"/>
+    <path d="M20 14h24l-2 12H22z" fill="#3D405B"/><rect x="22" y="26" width="20" height="4" rx="2" fill="#E07A5F"/>
+    <circle cx="12" cy="18" r="3" fill="#E07A5F"/><circle cx="52" cy="18" r="3" fill="#E07A5F"/>
+    </symbol>
+<symbol id="ob-more" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#E07A5F"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#3D405B"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#F6DCC8"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#F2CC8F"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#C25E45"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+</svg>
+<div class="wrap">
+  <header class="top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="meta">CP Bank · business plan · draft 2<br>10 October 2026 · confidential · for the founder, early partners and investors</div>
+  </header>
+
+  <div class="greet">
+    <div>
+      <div class="eyebrow">CP Bank by Churpay</div>
+      <h1>A bank for everyone, built through the church</h1>
+      <p>Everyday banking and fairly priced loans for any South African, churches as the trusted branch network, and church buildings financed on the strength of their own giving records. Churpay already moves giving from members to churches and keeps a clean record of every rand. CP Bank is the next step.</p>
+    </div>
+    <svg class="il" aria-hidden="true"><use href="#il-builder"/></svg>
+  </div>
+
+  <nav class="page-pills" aria-label="Sections">
+    <a class="page-pill" href="#summary">Summary</a>
+    <a class="page-pill" href="#problem">Problem</a>
+    <a class="page-pill" href="#offer">What we offer</a>
+    <a class="page-pill" href="#rates">Lower rates</a>
+    <a class="page-pill" href="#build">Building churches</a>
+    <a class="page-pill" href="#ways">Ways to keep building</a>
+    <a class="page-pill" href="#licence">Licence path</a>
+    <a class="page-pill" href="#money">How it earns</a>
+    <a class="page-pill" href="#numbers">Numbers</a>
+    <a class="page-pill" href="#risks">Risks</a>
+    <a class="page-pill" href="#next">Next 90 days</a>
+  </nav>
+
+  <section id="summary">
+    <h2>Summary</h2>
+    <div class="g4">
+      <div class="card kpi"><span>Stage now</span><b>Partner</b><em>no licence needed yet</em></div>
+      <div class="card kpi"><span>Churches on Churpay, year 5</span><b class="num">4 000</b><em>900 with a building fund</em></div>
+      <div class="card kpi"><span>Loan book, year 5</span><b class="num">R400m</b><em>120 church building loans</em></div>
+      <div class="card kpi"><span>Capital to raise</span><b class="num">R150m</b><em>over five years, in stages</em></div>
+    </div>
+    <div class="card"><h3>Three things other banks do not have</h3><ul>
+      <li><b>A trusted network.</b> Churches bring people in at almost no marketing cost, and pastors and small groups already teach money habits.</li>
+      <li><b>Real payment history.</b> Years of giving, payouts and bookkeeping on Churpay show how a church or member actually handles money.</li>
+      <li><b>Cheap, steady funding.</b> Church building funds, reserves and member savings become deposits that fund local loans.</li>
+    </ul><p>The plan grows in stages. We lend first as a registered credit provider using investor funds, then apply for a mutual bank licence so we can take deposits, and only then consider a full banking licence. Each stage pays for the next.</p></div>
+    <div class="notes"><div><b>Licence rule</b><span>"Bank" is a protected word in South Africa. Until the Prudential Authority grants a licence we cannot use "CP Bank" in public marketing, on signage or in the app. Before then the public name stays Churpay, and "CP Bank" appears only in documents for investors and regulators.</span></div></div>
+  </section>
+
+  <section id="problem">
+    <h2>The problem</h2>
+    <div class="g3">
+      <div class="card"><h3>People pay too much to borrow</h3><p>Many South Africans can only get unsecured loans priced close to the legal maximum under the National Credit Act. Others turn to mashonisas at far higher cost. Lenders charge this much partly because they know little about the borrower, and partly because finding and serving each customer is expensive.</p></div>
+      <div class="card"><h3>Churches cannot get building finance</h3><p>Banks see churches as non-profits with irregular income and buildings that are hard to sell. Congregations save for ten or twenty years, rent school halls, or build in stages. A church that gives R80 000 a month steadily is a good borrower, but no bank can see that record.</p></div>
+      <div class="card"><h3>Community money leaves the community</h3><p>Church reserves, stokvels and member savings sit in large banks and are lent elsewhere. Very little comes back as loans to the same township, village or congregation.</p></div>
+    </div>
+  </section>
+
+  <section id="offer">
+    <h2>What CP Bank offers</h2>
+    <p class="lead">Three customer groups, one app. Anyone can open an account. Belonging to a church is never a condition.</p>
+    <div class="g3">
+      <div class="card"><div class="eyebrow">People</div><h3>Everyday banking</h3><ul><li>Transaction account and card</li><li>Savings with a fair rate</li><li>Personal loans at lower rates</li><li>Group savings for stokvels and families</li><li>Funeral and household cover through partners</li></ul></div>
+      <div class="card"><div class="eyebrow">Businesses</div><h3>Small business</h3><ul><li>Business account and card payments</li><li>Working capital loans</li><li>Supplier and payroll payments</li><li>Priority for members' own businesses</li></ul></div>
+      <div class="card"><div class="eyebrow">Churches</div><h3>Church and ministry</h3><ul><li>Giving, payouts and books (Churpay today)</li><li>Building fund accounts</li><li>Building and land loans</li><li>Vehicle and equipment finance</li><li>School and clinic ministry loans</li></ul></div>
+    </div>
+  </section>
+
+  <section id="rates">
+    <h2>How rates stay lower</h2>
+    <p class="lead">A lower rate is only honest if costs are lower too. CP Bank's costs are lower in five places.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Cost for a normal lender</th><th>How CP Bank lowers it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Finding customers</b></td><td>Churches refer members and neighbours. No branch network and very little paid advertising.</td></tr>
+        <tr><td><b>Not knowing the borrower</b></td><td>With the person's permission, Churpay giving history, salary deposits and small-group references sit alongside normal credit checks.</td></tr>
+        <tr><td><b>Cost of funds</b></td><td>Deposits from church building funds and member savings are cheaper than borrowing on wholesale markets.</td></tr>
+        <tr><td><b>Bad debt</b></td><td>Group lending with shared responsibility, as stokvels already work, plus money lessons taught through churches.</td></tr>
+        <tr><td><b>Shareholder profit</b></td><td>As a mutual bank, members own CP Bank. Surplus goes back as better rates, not only as dividends to outside investors.</td></tr>
+      </tbody>
+    </table></div><p>Target: personal loans priced well below the market average for the same risk, and never at the legal maximum. Every loan still passes a full affordability assessment as the National Credit Act requires. Lower rates never mean lending to people who cannot repay.</p></div>
+  </section>
+
+  <section id="build">
+    <h2>Building churches</h2>
+    <p class="lead">This is where CP Bank is different from any other bank. We lend on the church's own record of giving, which Churpay already holds.</p>
+    <div class="card">
+      <div class="flow" aria-label="Building loan steps"><span>Save in a building fund</span><i>→</i><span>Reach 20–30% of the cost</span><i>→</i><span>CP lends the rest</span><i>→</i><span>Builders paid per stage</span><i>→</i><span>Repaid from giving</span></div>
+      <div class="rows">
+        <div><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><span><b>Save first</b><small>The church opens a building fund account. Members give into it through Churpay and it earns a better rate than a normal savings account.</small></span><span class="stw ok">Stage 1</span></div>
+        <div><svg class="il" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Lend on real giving</b><small>Once the church has saved 20–30% of the cost, CP Bank lends the rest. The loan size is set by at least 12 months of recorded giving, not by guesswork.</small></span><span class="stw wait">Stage 2</span></div>
+        <div><svg class="il" aria-hidden="true"><use href="#il-builder"/></svg><span><b>Pay builders, not cash</b><small>Money goes straight to the contractor in stages, after a quantity surveyor signs off each stage. This protects the church and the lender.</small></span><span class="stw wait">Stage 2</span></div>
+        <div><svg class="il" aria-hidden="true"><use href="#il-counter"/></svg><span><b>Repay automatically</b><small>A fixed amount comes off the church's Churpay payout each month before the rest reaches the church account. Repayments are capped at about 30% of average monthly giving.</small></span><span class="stw wait">Stage 2</span></div>
+      </div>
+    </div>
+    <div class="card"><h3>Example</h3><p>A church with R80 000 in monthly giving borrows R1,5 million over 10 years. At 12% a year the repayment is about <b>R21 500 a month</b>, which is 27% of its giving. The church moves into its own building years earlier and still has most of its income for ministry. The 12% rate is for illustration only. Real pricing comes from the credit model.</p></div>
+  </section>
+
+  <section id="ways">
+    <h2>Ways to keep building, with the red tape off</h2>
+    <p class="lead">Added 10 October 2026. Banks fight each other over church current accounts and card machines. Nobody serves the money a congregation handles among itself. Each rung is chosen so that either a partner holds the licence, or the licence we hold is the lightest one that fits.</p>
+    <div class="g3">
+      <div class="card"><h3>Agent, never principal, for money at rest</h3><p>Deposits need a Banks Act licence, so a sponsor bank holds them under our brand. We keep what matters: the target, the statement, the member and the data.</p></div>
+      <div class="card"><h3>Lend to churches, not to people</h3><p>Consumer credit is where the National Credit Act is heaviest. Credit to a juristic person, which every registered church is, falls under a much lighter regime. We register with the National Credit Regulator anyway: it costs little and signals trust to a pastor.</p></div>
+      <div class="card"><h3>Refer, never advise</h3><p>Insurance and retirement products need an FSP licence. A referral with no advice does not. That is already the rule for partner referrals in the growth strategy.</p></div>
+    </div>
+    <div class="card"><h3>The ladder</h3><div class="rows">
+      <div><svg class="il" aria-hidden="true"><use href="#il-notes"/></svg><span><b>1 · The giving data moat</b><small>Platform and agent only, no licence. 12+ months of giving per church is underwriting no bank has. Everything below is priced from this.</small></span><span class="stw ok">Now · partner</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><span><b>2 · Church advances, repaid from the payout</b><small>3 to 12 months, capped at 30% of giving, to churches only, as a registered credit provider. The proof a mutual bank application later needs.</small></span><span class="stw wait">2027 · we hold</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-growth"/></svg><span><b>3 · Build Fund savings in our brand</b><small>On top of the fund targets churches already set. A partner bank holds the deposit (sponsor bank, banking as a service). We hold the target, the statement and the relationship.</small></span><span class="stw wait">2027 · partner</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-greeter"/></svg><span><b>4 · Congregation co-operative financial institutions</b><small>Common bond = the church. Registered with the Co-operative Banks Development Agency, light prudential rules, from 200 members. Churpay runs the books, collections and returns for hundreds of them for a monthly fee. Nobody else is here.</small></span><span class="stw wait">2028 · we hold</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-support"/></svg><span><b>5 · Burial societies and pastor benefits</b><small>Churches already run these on paper. We keep the ledger and collect; a partner insurer or retirement fund carries the risk.</small></span><span class="stw wait">2028 · partner</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-keys"/></svg><span><b>6 · Mutual bank, only if the book earns it</b><small>Once stages 2 and 4 show a real loan book and deposit base. R10 million capital, not R250 million. A full bank licence stays off the table.</small></span><span class="stw wait">Later</span></div>
+    </div></div>
+    <p class="fine">Before any rung goes live: a credit lawyer on the juristic-person reading of the Credit Act for small churches and how an advance is papered; an application to the Intergovernmental Fintech Working Group sandbox; and a sponsor bank willing to carry branded savings for a company of our size.</p>
+  </section>
+
+  <section id="licence">
+    <h2>Path to a licence</h2>
+    <p class="lead">We do not need a full banking licence to start helping people. Each stage builds the track record and capital the next one needs.</p>
+    <div class="card"><div class="rows">
+      <div><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><span><b>Stage 1 · Partner accounts and building funds</b><small>A licensed partner bank holds the money. Churpay offers building fund and savings accounts in its app under the partner's licence. Public name: Churpay.</small></span><span class="stw ok">2026–27</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Stage 2 · Registered credit provider</b><small>Register with the National Credit Regulator. Lend to churches for buildings and to members for personal and business needs, funded by impact investors and development finance. This builds a real loan record.</small></span><span class="stw wait">2027–28</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-keys"/></svg><span><b>Stage 3 · Mutual bank licence</b><small>Apply to the Prudential Authority under the Mutual Banks Act. Members own the bank and it may take deposits. The minimum capital is far lower than for a commercial bank; the current figure must be confirmed with the Prudential Authority. "CP Bank" can be used publicly from here.</small></span><span class="stw wait">2028–30</span></div>
+      <div><svg class="il" aria-hidden="true"><use href="#il-growth"/></svg><span><b>Stage 4 · Full bank, if needed</b><small>A commercial banking licence needs at least R250 million in capital. We only take this step if the mutual structure limits growth.</small></span><span class="stw wait">2030+</span></div>
+    </div></div>
+  </section>
+
+  <section id="money">
+    <h2>How CP Bank earns</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Income</th><th>From</th><th class="r">Stage</th></tr></thead>
+      <tbody>
+        <tr><td><b>Payment fees</b></td><td>Giving, event tickets, shop and message packs (live today)</td><td class="r">Now</td></tr>
+        <tr><td><b>Interest margin</b></td><td>Difference between the loan rate and the cost of funds</td><td class="r">2</td></tr>
+        <tr><td><b>Loan fees</b></td><td>Initiation and service fees within National Credit Act limits</td><td class="r">2</td></tr>
+        <tr><td><b>Service bureau fees</b></td><td>Books, collections and returns for congregation co-operatives</td><td class="r">2–3</td></tr>
+        <tr><td><b>Card income</b></td><td>Interchange on debit card spending</td><td class="r">1 (partner) / 3</td></tr>
+        <tr><td><b>Partner commission</b></td><td>Funeral cover, insurance and investments referred to partners</td><td class="r">1</td></tr>
+        <tr><td><b>Software</b></td><td>Churpay subscriptions (Growth and Church+)</td><td class="r">Now</td></tr>
+      </tbody>
+    </table></div></div>
+  </section>
+
+  <section id="numbers">
+    <h2>Illustrative numbers</h2>
+    <p class="lead">Planning targets to test the idea, not a forecast. They must be replaced by a proper financial model before any investor sees them as figures.</p>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Measure</th><th class="r">Year 1</th><th class="r">Year 3</th><th class="r">Year 5</th></tr></thead>
+      <tbody>
+        <tr><td><b>Churches on Churpay</b></td><td class="r num">300</td><td class="r num">1 500</td><td class="r num">4 000</td></tr>
+        <tr><td><b>Churches with a building fund</b></td><td class="r num">40</td><td class="r num">300</td><td class="r num">900</td></tr>
+        <tr><td><b>Church building loans</b></td><td class="r num">0</td><td class="r num">25</td><td class="r num">120</td></tr>
+        <tr><td><b>People with accounts</b></td><td class="r num">2 000</td><td class="r num">40 000</td><td class="r num">200 000</td></tr>
+        <tr><td><b>Loan book</b></td><td class="r num">R0</td><td class="r num">R60m</td><td class="r num">R400m</td></tr>
+        <tr><td><b>Capital to raise (cumulative)</b></td><td class="r num">R5m</td><td class="r num">R60m</td><td class="r num">R150m</td></tr>
+      </tbody>
+    </table></div><p>The biggest open question is funding for Stage 2. Before the bank can take deposits, every loan must be funded by investors, so the first loan fund size sets how fast lending can grow.</p></div>
+  </section>
+
+  <section id="risks">
+    <h2>Risks</h2>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Risk</th><th>What we do about it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Licence refused or slow</b></td><td>Stages 1 and 2 work without a banking licence. Hire a compliance lead with Prudential Authority experience before applying.</td></tr>
+        <tr><td><b>Not enough capital</b></td><td>Raise from impact investors, development finance and church networks. Grow the loan book only as fast as capital allows.</td></tr>
+        <tr><td><b>Loans go bad</b></td><td>Start small with churches that have 12+ months of Churpay history. Group lending. Strict affordability checks.</td></tr>
+        <tr><td><b>Church buildings are hard to sell</b></td><td>20–30% saved first, repayments from giving, stage payments to builders, and a repayment cap tied to income.</td></tr>
+        <tr><td><b>Pressure inside a congregation</b></td><td>Pastors never approve or see members' loans. Credit decisions sit with CP Bank only. Borrowing is never tied to church standing.</td></tr>
+        <tr><td><b>Privacy</b></td><td>Giving history is used only with the person's clear permission, under POPIA, and never shared with the church.</td></tr>
+        <tr><td><b>Using the word "bank" too early</b></td><td>No public use of "CP Bank" until licensed. Legal review of every public page.</td></tr>
+      </tbody>
+    </table></div></div>
+  </section>
+
+  <section id="next">
+    <h2>Next 90 days</h2>
+    <div class="card"><ul>
+      <li>Meet two or three banks that offer partner (sponsor) accounts and compare terms for building fund accounts.</li>
+      <li>Get legal advice on National Credit Regulator registration, lending to churches as juristic persons, and the mutual bank route, including current capital minimums.</li>
+      <li>Choose ten churches with at least a year of Churpay giving and ask whether they would use a building loan or a short advance, and for how much.</li>
+      <li>Build a first credit model from Churpay giving data (anonymised, with consent).</li>
+      <li>List possible first investors for a church building loan fund.</li>
+      <li>Apply to the Intergovernmental Fintech Working Group sandbox.</li>
+      <li>Keep all public wording as Churpay until the licence position is clear.</li>
+    </ul></div>
+    <p class="fine">CP Bank by Churpay · Draft business plan · Not an offer of credit or a financial product. Figures are illustrative. Churpay (Pty) Ltd is not VAT-registered.</p>
+  </section>
 </div>
-</section>
-
-<section><h2>4 · How rates stay lower</h2>
-<p>A lower rate is only honest if costs are lower too. CP Bank's costs are lower in five places.</p>
-<table><thead><tr><th>Cost for a normal lender</th><th>How CP Bank lowers it</th></tr></thead><tbody>
-<tr><td>Finding customers</td><td>Churches refer members and neighbours. No branch network and very little paid advertising.</td></tr>
-<tr><td>Not knowing the borrower</td><td>With the person's permission, we use Churpay giving history, salary deposits and small-group references alongside normal credit checks.</td></tr>
-<tr><td>Cost of funds</td><td>Deposits from church building funds and member savings are cheaper than borrowing on wholesale markets.</td></tr>
-<tr><td>Bad debt</td><td>Group lending with shared responsibility, as stokvels already work, plus money lessons taught through churches.</td></tr>
-<tr><td>Shareholder profit</td><td>As a mutual bank, members own CP Bank. Surplus goes back as better rates, not only as dividends to outside investors.</td></tr>
-</tbody></table>
-<p><b>Target:</b> personal loans priced well below the market average for the same risk, and never at the legal maximum. Every loan still passes a full affordability assessment as the National Credit Act requires. Lower rates never mean lending to people who cannot repay.</p>
-</section>
-
-<section><h2>5 · Building churches</h2>
-<p>This is where CP Bank is different from any other bank. We lend on the church's own record of giving, which Churpay already holds.</p>
-<div class="flow"><span>Save in a building fund</span><i>→</i><span>Reach 20–30% of the cost</span><i>→</i><span>CP lends the rest</span><i>→</i><span>Builders paid per stage</span><i>→</i><span>Repaid from giving</span></div>
-<ul>
-<li><b>Save first.</b> The church opens a building fund account. Members give into it through Churpay and it earns a better rate than a normal savings account.</li>
-<li><b>Lend on real giving.</b> Once the church has saved 20–30% of the cost, CP Bank lends the rest. The loan size is set by at least 12 months of recorded giving, not by guesswork.</li>
-<li><b>Pay builders, not cash.</b> Money goes straight to the contractor in stages, after a quantity surveyor signs off each stage. This protects the church and the lender.</li>
-<li><b>Repay automatically.</b> A fixed amount is taken from the church's Churpay payout each month before the rest reaches the church account. Repayments are capped at about 30% of average monthly giving.</li>
-</ul>
-<h3>Example</h3>
-<p>A church with R80 000 in monthly giving borrows R1,5 million over 10 years. At 12% a year the repayment is about <b>R21 500 a month</b>, which is 27% of its giving. The church moves into its own building years earlier and still has most of its income for ministry. The 12% rate is for illustration only. Real pricing comes from the credit model.</p>
-</section>
-
-<section><h2>6 · Ways to keep building, with the red tape off</h2>
-<p>Added 10 October 2026. Banks fight each other over church current accounts and card machines. Nobody serves the money a congregation handles among itself. Each rung below is chosen so that either a partner holds the licence, or the licence we hold is the lightest one that fits.</p>
-<p><b>Three rules.</b> Stay the agent, never the principal, for money at rest: deposits need a Banks Act licence, so a sponsor bank holds them under our brand. Lend to churches as juristic persons, never to people, where the National Credit Act bites lightly; register with the National Credit Regulator anyway because it is cheap and signals trust. Refer, never advise: insurance and retirement products need an FSP licence, a referral with no advice does not.</p>
-<div class="steps ladder">
-<div class="step"><div class="w">1 · Now · partner</div><div><h4>The giving data moat</h4><p>Platform and agent only. No licence. 12+ months of giving per church is underwriting no bank has. Everything below is priced from this.</p></div></div>
-<div class="step we"><div class="w">2 · 2027 · we hold</div><div><h4>Church advances, repaid from the payout</h4><p>3 to 12 months, capped at 30% of giving, to churches only. Registered credit provider. The proof a mutual bank application later needs.</p></div></div>
-<div class="step"><div class="w">3 · 2027 · partner</div><div><h4>Build Fund savings in our brand</h4><p>On top of the fund targets churches already set. A partner bank holds the deposit (sponsor bank, banking as a service). We hold the target, the statement and the relationship.</p></div></div>
-<div class="step we"><div class="w">4 · 2028 · we hold</div><div><h4>Congregation co-operative financial institutions</h4><p>Common bond = the church. Registered with the Co-operative Banks Development Agency, light prudential rules, from 200 members. Churpay runs the books, collections and returns for hundreds of them for a monthly fee. Nobody else is here.</p></div></div>
-<div class="step"><div class="w">5 · 2028 · partner</div><div><h4>Burial societies and pastor benefits</h4><p>Churches already run these on paper. We keep the ledger and collect; a partner insurer or retirement fund carries the risk.</p></div></div>
-<div class="step"><div class="w">6 · later</div><div><h4>Mutual bank, only if the book earns it</h4><p>Once stages 2 and 4 show a real loan book and deposit base. R10 million capital, not R250 million. A full bank licence stays off the table.</p></div></div>
-</div>
-<p class="fine">Before any rung goes live: a credit lawyer on the juristic-person reading of the Credit Act for small churches and how an advance is papered; an application to the Intergovernmental Fintech Working Group sandbox; and a sponsor bank willing to carry branded savings for a company of our size.</p>
-</section>
-
-<section><h2>7 · Path to a licence</h2>
-<div class="steps">
-<div class="step"><div class="w">Stage 1 · 2026–27</div><div><h4>Partner accounts and building funds</h4><p>A licensed partner bank holds the money. Churpay offers building fund and savings accounts in its app under the partner's licence. Public name: Churpay.</p></div></div>
-<div class="step"><div class="w">Stage 2 · 2027–28</div><div><h4>Registered credit provider</h4><p>Register with the National Credit Regulator. Lend to churches for buildings and to members for personal and business needs, funded by impact investors and development finance. This builds a real loan record.</p></div></div>
-<div class="step"><div class="w">Stage 3 · 2028–30</div><div><h4>Mutual bank licence</h4><p>Apply to the Prudential Authority under the Mutual Banks Act. Members own the bank and it may take deposits. The minimum capital is far lower than for a commercial bank; the current figure must be confirmed with the Prudential Authority. The name "CP Bank" can be used publicly from here.</p></div></div>
-<div class="step"><div class="w">Stage 4 · 2030+</div><div><h4>Full bank, if needed</h4><p>A commercial banking licence needs at least R250 million in capital. We only take this step if the mutual structure limits growth.</p></div></div>
-</div>
-</section>
-
-<section><h2>8 · How CP Bank earns</h2>
-<table><thead><tr><th>Income</th><th>From</th><th class="n">Stage</th></tr></thead><tbody>
-<tr><td>Payment fees</td><td>Giving, event tickets, shop and message packs (live today)</td><td class="n">Now</td></tr>
-<tr><td>Interest margin</td><td>Difference between the loan rate and the cost of funds</td><td class="n">2</td></tr>
-<tr><td>Loan fees</td><td>Initiation and service fees within National Credit Act limits</td><td class="n">2</td></tr>
-<tr><td>Service bureau fees</td><td>Books, collections and returns for congregation co-operatives</td><td class="n">2–3</td></tr>
-<tr><td>Card income</td><td>Interchange on debit card spending</td><td class="n">1 (partner) / 3</td></tr>
-<tr><td>Partner commission</td><td>Funeral cover, insurance and investments referred to partners</td><td class="n">1</td></tr>
-<tr><td>Software</td><td>Churpay subscriptions (Growth and Church+)</td><td class="n">Now</td></tr>
-</tbody></table>
-</section>
-
-<section><h2>9 · Illustrative numbers</h2>
-<p>Planning targets to test the idea, not a forecast. They must be replaced by a proper financial model before any investor sees them as figures.</p>
-<table><thead><tr><th>Measure</th><th class="n">Year 1</th><th class="n">Year 3</th><th class="n">Year 5</th></tr></thead><tbody>
-<tr><td>Churches on Churpay</td><td class="n">300</td><td class="n">1 500</td><td class="n">4 000</td></tr>
-<tr><td>Churches with a building fund</td><td class="n">40</td><td class="n">300</td><td class="n">900</td></tr>
-<tr><td>Church building loans</td><td class="n">0</td><td class="n">25</td><td class="n">120</td></tr>
-<tr><td>People with accounts</td><td class="n">2 000</td><td class="n">40 000</td><td class="n">200 000</td></tr>
-<tr><td>Loan book</td><td class="n">R0</td><td class="n">R60m</td><td class="n">R400m</td></tr>
-<tr><td>Capital to raise (cumulative)</td><td class="n">R5m</td><td class="n">R60m</td><td class="n">R150m</td></tr>
-</tbody></table>
-<p>The biggest open question is funding for Stage 2. Before the bank can take deposits, every loan must be funded by investors, so the first loan fund size sets how fast lending can grow.</p>
-</section>
-
-<section><h2>10 · Risks</h2>
-<table><thead><tr><th>Risk</th><th>What we do about it</th></tr></thead><tbody>
-<tr><td>Licence refused or slow</td><td>Stages 1 and 2 work without a banking licence. Hire a compliance lead with Prudential Authority experience before applying.</td></tr>
-<tr><td>Not enough capital</td><td>Raise from impact investors, development finance and church networks. Grow the loan book only as fast as capital allows.</td></tr>
-<tr><td>Loans go bad</td><td>Start small with churches that have 12+ months of Churpay history. Group lending. Strict affordability checks.</td></tr>
-<tr><td>Church buildings are hard to sell</td><td>20–30% saved first, repayments from giving, stage payments to builders, and a repayment cap tied to income.</td></tr>
-<tr><td>Pressure inside a congregation</td><td>Pastors never approve or see members' loans. Credit decisions sit with CP Bank only. Borrowing is never tied to church standing.</td></tr>
-<tr><td>Privacy</td><td>Giving history is used only with the person's clear permission, under POPIA, and never shared with the church.</td></tr>
-<tr><td>Using the word "bank" too early</td><td>No public use of "CP Bank" until licensed. Legal review of every public page.</td></tr>
-</tbody></table>
-</section>
-
-<section><h2>11 · Next 90 days</h2>
-<ul>
-<li>Meet two or three banks that offer partner (sponsor) accounts and compare terms for building fund accounts.</li>
-<li>Get legal advice on National Credit Regulator registration, lending to churches as juristic persons, and the mutual bank route, including current capital minimums.</li>
-<li>Choose ten churches with at least a year of Churpay giving and ask whether they would use a building loan or a short advance, and for how much.</li>
-<li>Build a first credit model from Churpay giving data (anonymised, with consent).</li>
-<li>List possible first investors for a church building loan fund.</li>
-<li>Apply to the Intergovernmental Fintech Working Group sandbox.</li>
-<li>Keep all public wording as Churpay until the licence position is clear.</li>
-</ul>
-<p class="fine">CP Bank by Churpay · Draft business plan · Not an offer of credit or a financial product. Figures are illustrative. Churpay (Pty) Ltd is not VAT-registered.</p>
-</section>
-</main></body></html>
+</body></html>
