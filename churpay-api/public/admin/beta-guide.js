@@ -97,6 +97,19 @@
     var tabs=panel.querySelector(':scope > .section-tabs');
     if(tabs) panel.insertBefore(card, tabs.nextSibling);
     else { var hero=panel.querySelector(':scope > .greet'); var after=hero?hero.nextSibling:panel.firstChild; panel.insertBefore(card, after); }
+    hold(panel);
+  }
+  // Other code moves a panel's children about (the section page is re-placed on every render, the sunset layer moves
+  // the pills): whatever happens, the guide goes straight back under the pills (on Home, under the hero).
+  function hold(panel){
+    if(!panel||panel.__guideHeld) return; panel.__guideHeld=true;
+    var pending=false;
+    new MutationObserver(function(){ if(pending) return; pending=true; window.requestAnimationFrame(function(){ pending=false;
+      var g=panel.querySelector(':scope > .beta-guide'); if(!g) return;
+      var tabs=panel.querySelector(':scope > .section-tabs'), hero=panel.querySelector(':scope > .greet');
+      var want=tabs?tabs.nextSibling:(hero?hero.nextSibling:panel.firstChild);
+      if(want!==g&&g.nextSibling!==want){ if(tabs&&g.previousElementSibling===tabs) return; if(hero&&!tabs&&g.previousElementSibling===hero) return; panel.insertBefore(g, want); }
+    }); }).observe(panel,{childList:true});
   }
   // Home is drawn by the sunset layer at sign-in and again when live data lands: show its guide then, not only on a click
   function showActive(){ var p=document.querySelector('.panel.active'); if(!p) return; if(p.getAttribute('data-panel')==='home') show(p,null); }

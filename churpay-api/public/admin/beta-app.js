@@ -7679,7 +7679,7 @@
     function getSectionBlocks(panel){
       // The sunset layer's sub-view cards (.sunset-subview) manage their own visibility; never hide them here.
       return Array.prototype.filter.call(panel ? panel.children : [], function(child){
-        return !child.classList.contains('section-tabs') && !child.classList.contains('section-page-generated') && !child.classList.contains('sunset-subview');
+        return !child.classList.contains('section-tabs') && !child.classList.contains('beta-guide') && !child.classList.contains('section-page-generated') && !child.classList.contains('sunset-subview');
       });
     }
     function ensureSectionPage(panel){
