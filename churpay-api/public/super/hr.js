@@ -54,7 +54,15 @@
   function people(){ return (data&&data.employees||[]).filter(function(e){ return e.status==='ACTIVE'; }); }
   function officeName(id){ var o=(data&&data.offices||[]).filter(function(x){ return x.id===id; })[0]; return o?o.name:((data&&data.offices||[])[0]||{}).name||'Head office'; }
   function officeOptions(includeNone){ var list=(data&&data.offices||[]).filter(function(o){ return !o.closedOn; }).map(function(o){ return {value:o.id,label:o.name}; }); return includeNone?[{value:'',label:'Not in an office'}].concat(list):list; }
-  function load(){ return request('/hr').then(function(d){ data=d; renderAll(); }).catch(fail); }
+  function load(){ return request('/hr').then(function(d){ data=d; renderAll(); if(window.TeamPayView) window.TeamPayView.rerender(); }).catch(fail); }
+  // what HR is waiting for, for the Team page's Needs you block (team-pay.js)
+  function summary(){ if(!data) return null; var d=data; return {
+    claims:(d.claims||[]).filter(function(x){ return x.status==='SUBMITTED'; }).length,
+    leave:(d.leave||[]).filter(function(x){ return x.status==='REQUESTED'; }).length,
+    late:(d.deadlines||[]).filter(function(x){ return x.state==='late'; }),
+    soon:(d.deadlines||[]).filter(function(x){ return x.state==='soon'; }),
+    repair:(d.assets||[]).filter(function(a){ return a.status==='REPAIR'||a.status==='LOST'; }).length,
+    vat:d.vat||null }; }
   function renderAll(){ if(hosts.claims) renderClaims(hosts.claims); if(hosts.leave) renderLeave(hosts.leave); if(hosts.equipment) renderEquipment(hosts.equipment); if(hosts.offices) renderOffices(hosts.offices); if(hosts.deadlines) renderDeadlines(hosts.deadlines); }
 
   /* ---- Claims ---- */
@@ -283,5 +291,5 @@
   }
 
   function mount(map){ if(mounted) return; mounted=true; hosts=map||{}; Object.keys(hosts).forEach(function(k){ if(hosts[k]){ hosts[k].classList.add('sales-crm','section-page-generated','finance','hr','lock'); hosts[k].appendChild(make('p','sub','Loading…')); } }); load(); }
-  window.ChurpayHr={mount:mount,reload:function(){ if(mounted) return load(); },openDocuments:openDocuments,openReviews:openReviews,offboard:offboard,offices:function(){ return data?data.offices:[]; }};
+  window.ChurpayHr={mount:mount,reload:function(){ if(mounted) return load(); },summary:summary,openDocuments:openDocuments,openReviews:openReviews,offboard:offboard,offices:function(){ return data?data.offices:[]; }};
 })();

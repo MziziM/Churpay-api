@@ -108,19 +108,38 @@
     host.appendChild(actionsBar());
     var change=p&&p.income.total?Math.round((m.income.total-p.income.total)/p.income.total*100):null;
     var pr=planRow(m.month);
-    host.appendChild(LockUI.kpis([
-      {label:'Income · '+monthLabel(m.month,true)+' so far',value:rands(m.income.total),note:change==null?'':(change>=0?'▲ ':'▼ ')+Math.abs(change)+'% on '+monthLabel(p.month,true),tone:change!=null&&change<0?'bad':''},
-      {label:'Costs · '+monthLabel(m.month,true),value:rands(m.costs.total),note:m.costs.team?'Team pay '+randsK(m.costs.team):''},
-      {label:'Profit · '+monthLabel(m.month,true),value:rands(m.profit),note:pr?'Plan '+randsK((pr.revenue-pr.cost)*100):'',tone:m.profit<0?'bad':'good'},
-      data.cash==null?{label:'Cash in the bank',value:'Not set',note:'Add a month-end bank balance'}:{label:'Cash · runway',value:rands(data.cash),note:data.runway==null?'Not losing money':data.runway+' month'+(data.runway===1?'':'s')+' at this pace',tone:data.cash<0?'bad':''}
-    ]));
-    var grid=LockUI.grid('wide');
-    var chartCard=LockUI.card('Income and costs by month','Teal is income, grey is costs, the line is the plan’s income',{label:'Profit and loss',onClick:function(){ goPill('Profit and loss'); }}); var canvasWrap=make('div','fin-chart'); var canvas=make('canvas'); canvasWrap.appendChild(canvas); chartCard.appendChild(canvasWrap); grid.appendChild(chartCard);
+    var grid=LockUI.grid();
+    // 1 · the month against the plan
+    var mc=LockUI.card(monthLabel(m.month)+' so far','Income against the plan',{label:'Profit and loss',onClick:function(){ goPill('Profit and loss'); }});
+    mc.appendChild(LockUI.big(rands(m.income.total),'income this month'+(change==null?'':' · '+(change>=0?'▲ ':'▼ ')+Math.abs(change)+'% on '+monthLabel(p.month,true))));
+    if(pr&&pr.revenue) mc.appendChild(LockUI.bricks(Math.round(m.income.total/(pr.revenue*100)*100),10));
+    mc.appendChild(LockUI.kpis([{label:'Costs',value:rands(m.costs.total),note:m.costs.team?'team pay '+randsK(m.costs.team):''},{label:'Profit',value:rands(m.profit),tone:m.profit<0?'bad':'good',note:pr?'plan '+randsK((pr.revenue-pr.cost)*100):''}],'half'));
+    var cr=LockUI.rows();
+    cr.appendChild(data.cash==null
+      ? LockUI.row({illo:'ob-bank',title:'Cash in the bank',meta:'Add a month-end bank balance from your statement',kind:'wait',word:'Add',onClick:readOnly()?null:editBalance})
+      : LockUI.row({illo:'ob-bank',title:'Cash '+rands(data.cash),meta:data.runway==null?'Not losing money at this pace':data.runway+' month'+(data.runway===1?'':'s')+' of runway at this pace',kind:data.cash<0?'late':(data.runway!=null&&data.runway<6?'wait':'ok'),word:data.cash<0?'Overdrawn':(data.runway==null?'Earning':data.runway+' months')}));
+    mc.appendChild(cr); grid.appendChild(mc);
+    // 2 · where the money comes from
     var streams=LockUI.card('Where income comes from',monthLabel(m.month)+' so far',{label:'Income',onClick:function(){ goPill('Income'); }});
     var r=LockUI.rows(); STREAMS.forEach(function(s){ r.appendChild(LockUI.row({illo:STREAM_ILLO[s[0]],title:s[1],amount:rands(m.income[s[0]])})); });
     var per=m.liveChurches?Math.round(m.income.total/m.liveChurches):0; r.appendChild(LockUI.row({illo:'ob-church',title:'Per church giving online',meta:m.liveChurches+' church'+(m.liveChurches===1?'':'es')+' this month',amount:rands(per)}));
-    streams.appendChild(r); grid.appendChild(streams); host.appendChild(grid);
-    var grid2=LockUI.grid('two'); grid2.appendChild(bankCard()); grid2.appendChild(owedCard()); host.appendChild(grid2);
+    streams.appendChild(r); grid.appendChild(streams);
+    // 3 · what the books are waiting for
+    var needs=[];
+    if(!data.balances||!data.balances.length) needs.push({illo:'ob-bank',title:'No month-end bank balance',meta:'Churpay cannot check the books against the bank yet',kind:'late',word:'Add',onClick:readOnly()?null:editBalance});
+    (data.checks||[]).slice(-1).forEach(function(k){ if(Math.abs(k.differenceCents)>10000) needs.push({illo:'ob-statement',title:'The bank does not match',meta:String(k.onDate).slice(0,10)+' · '+(k.differenceCents>0?'bank has '+rands(k.differenceCents)+' more':'bank has '+rands(-k.differenceCents)+' less'),kind:'late',word:'Import',onClick:readOnly()?null:importBank}); });
+    var late=(data.debtors||[]).filter(function(d){ return d.daysOverdue>0; });
+    if(late.length) needs.push({illo:'ob-statement',title:late.length+' invoice'+(late.length===1?'':'s')+' late',meta:late.slice(0,2).map(function(d){ return d.churchName; }).join(', ')+' · '+rands(late.reduce(function(a,d){ return a+d.amountCents; },0)),kind:'late',word:'Late'});
+    if(!(data.entries||[]).length) needs.push({illo:'ob-coins',title:'No costs recorded yet',meta:'Add your monthly costs first: servers, WhatsApp, phones',kind:'wait',word:'Add',onClick:readOnly()?null:function(){ editEntry(null,'COST'); }});
+    var nc=LockUI.card('Needs you','What the books are waiting for',{label:'Costs',onClick:function(){ goPill('Costs'); }});
+    nc.appendChild(LockUI.big(String(needs.length),needs.length===1?'thing waiting':'things waiting'));
+    var nr=LockUI.rows(); if(needs.length) needs.slice(0,4).forEach(function(n){ nr.appendChild(LockUI.row(n)); }); else nr.appendChild(LockUI.row({illo:'ob-cert',title:'Nothing waiting',meta:'The bank matches, every invoice is paid and the costs are in',kind:'ok',word:'Clear'}));
+    nc.appendChild(nr); grid.appendChild(nc);
+    host.appendChild(grid);
+    var grid2=LockUI.grid('wide');
+    var chartCard=LockUI.card('Income and costs by month','Teal is income, grey is costs, the line is the plan’s income',{label:'Plan vs actual',onClick:function(){ goPill('Plan vs actual'); }}); var canvasWrap=make('div','fin-chart'); var canvas=make('canvas'); canvasWrap.appendChild(canvas); chartCard.appendChild(canvasWrap); grid2.appendChild(chartCard);
+    grid2.appendChild(bankCard()); host.appendChild(grid2);
+    host.appendChild(owedCard());
     drawChart(canvas);
   }
   function bankCard(){

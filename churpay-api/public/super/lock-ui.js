@@ -12,6 +12,22 @@
   var ROW_ACTION_WORD=/^(Activate|Add|Approve|Ask|Assign|Buy|Call|Change|Choose|Confirm|Connect|Contact|Count|Download|Export|Fix|Get|Invite|Match|Open|Pay|Plan|Publish|Reconcile|Record|Reply|Review|Run|See|Send|Set a|Set up|Share|Show|Start|Support|Try|Upgrade|Upload|Use)\b/;
   var STW_ICON={ok:'circle-check-filled',new:'sparkles',wait:'clock',late:'alert-circle',off:'circle'};
   function stw(kind, text){ var em=make('em','stw '+(kind||'off')); em.appendChild(icon(STW_ICON[kind]||'circle')); em.appendChild(document.createTextNode(String(text==null?'':text))); return em; }
+  // a person's picture: one of our illustrated people, picked from the name so the same person always looks the same
+  // (the church portal's people lists do the same; an object's illustration is never used for a person)
+  var AVATAR_SKIN=['#6B4630','#8A5A3B','#A9754F','#C68B59'], AVATAR_SHIRT=['#E07A5F','#3D405B','#F2CC8F','#09A895'], AVATAR_BG=['#FBF0E6','#F6DCC8','#CFE5F2','#E3F5F2'];
+  function avatarSvg(name){
+    var h=0, key=String(name||'').toLowerCase(); for(var i=0;i<key.length;i++){ h=(h*31+key.charCodeAt(i))>>>0; }
+    var skin=AVATAR_SKIN[h%4], shirt=AVATAR_SHIRT[(h>>>2)%4], bg=AVATAR_BG[(h>>>4)%4], hair=(h>>>6)%4;
+    var hairSvg=hair===0?'<path d="M12 16c0-9 16-10 16-1-3-3-11-4-16 1z" fill="#3D405B"/>':hair===1?'':hair===2?'<path d="M11.5 15c0-8.5 17-9.5 17-.5-4-3-13-3-17 .5z" fill="#E07A5F"/><circle cx="27" cy="9" r="3" fill="#E07A5F"/>':'<path d="M12.5 15.5c-.5-6 4-9 7.5-9s8 3 7.5 9c-2-3.5-5-4.5-7.5-4.5s-5.5 1-7.5 4.5z" fill="#3D405B"/>';
+    var puff=hair===1?'<circle cx="20" cy="12" r="9.5" fill="#3D405B"/>':'';
+    return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="'+bg+'"/>'+puff+'<path d="M6 41c0-9 6-14 14-14s14 5 14 14z" fill="'+shirt+'"/><circle cx="20" cy="17" r="8" fill="'+skin+'"/>'+hairSvg+'</svg>';
+  }
+  function avatar(name){ var av=make('span','av ill'); av.innerHTML=avatarSvg(name); return av; }
+  // the lock's big number with its note under a card's title
+  function big(value, note){ var d=make('div','close-num'); d.appendChild(make('b','num',value)); d.appendChild(make('span','',note||'')); return d; }
+  // open a tab's pill by its label (the corner chip of an overview card)
+  function go(panel, label){ var nav=document.querySelector('#nav button[data-tab="'+panel+'"]'); if(nav&&!nav.classList.contains('active')) nav.click();
+    window.setTimeout(function(){ var bar=document.querySelector('.panel[data-panel="'+panel+'"] .section-tabs'); if(!bar) return; var b=Array.prototype.filter.call(bar.querySelectorAll('button'),function(x){ var t=(x.querySelector('.qa-label')||x).textContent.trim(); return t===label||t.indexOf(label)===0; })[0]; if(b) b.click(); window.scrollTo({top:0,behavior:'smooth'}); },nav&&!nav.classList.contains('active')?120:0); }
   function bricks(pct, count, cls){ count=count||12; var on=Math.round(Math.max(0,Math.min(100,Number(pct)||0))/100*count); var d=make('div','bricks'+(cls?' '+cls:'')); for(var i=0;i<count;i++){ var b=make('i'); if(i<on) b.className='on'; d.appendChild(b); } return d; }
   // the page's heading line: what this pill is for, and its 32px pill buttons on the right (the first one dark)
   function head(title, sub, buttons){ var hd=make('div','page-head lock-head'); var t=make('div'); t.appendChild(make('h3','',title)); if(sub) t.appendChild(make('p','',sub)); hd.appendChild(t); var a=make('div','page-head-actions lock-head-actions'); (buttons||[]).forEach(function(b){ if(b) a.appendChild(b); }); hd.appendChild(a); return hd; }
@@ -22,7 +38,7 @@
   function rows(cls){ return make('div','rows'+(cls?' '+cls:'')); }
   function actBtn(a){ var b=make('button',a.cls||''); b.type='button'; if(a.icon) b.appendChild(icon(a.icon)); b.appendChild(document.createTextNode((a.icon?' ':'')+a.label)); if(a.title) b.title=a.title; b.addEventListener('click',function(ev){ ev.stopPropagation(); a.onClick&&a.onClick(ev); }); if(a.hidden) b.hidden=true; return b; }
   // one row: illustration · title and line · (amount) (status word) (28px buttons). onClick makes the whole row press
-  function row(o){ o=o||{}; var d=make('div',o.cls||''); d.appendChild(illo(o.illo));
+  function row(o){ o=o||{}; var d=make('div',o.cls||''); d.appendChild(o.avatar?avatar(o.avatar):illo(o.illo));
     var s=make('span','row-txt'); s.appendChild(make('b','',o.title||'')); if(o.meta) s.appendChild(make('small','',o.meta)); d.appendChild(s);
     var end=make('span','row-end'); var any=false;
     if(o.amount!=null&&o.amount!==''){ end.appendChild(make('b','row-amt num'+(o.amountCls?' '+o.amountCls:''),o.amount)); any=true; }
@@ -43,5 +59,5 @@
   function grid(cls){ return make('div','nv-grid hy lock-grid'+(cls?' '+cls:'')); }
   function fine(text){ return make('p','fine',text); }
   function actions(buttons){ var bar=make('div','fin-actions lock-actions'); (buttons||[]).forEach(function(b){ if(b) bar.appendChild(b); }); return bar; }
-  window.LockUI={make:make,icon:icon,illo:illo,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
+  window.LockUI={make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
 })();
