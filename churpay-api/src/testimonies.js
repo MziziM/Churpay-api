@@ -14,6 +14,22 @@ const text = (v, max) => {
   return s ? s.slice(0, max) : null;
 };
 const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+// a recording from the app: base64 (a data URL or bare), an audio type, up to 6 MB and 5 minutes
+const AUDIO_MIME = /^audio\/(mp4|m4a|aac|x-m4a|mpeg|mp3|webm|ogg|wav|x-wav|3gpp)$/i;
+function readAudio(a) {
+  if (!a || typeof a !== "object") return null;
+  const raw = String(a.base64 || a.dataUrl || a.data || "").trim();
+  if (!raw) return null;
+  const m = raw.match(/^data:([^;]+);base64,(.*)$/s);
+  const mime = String(a.mime || (m ? m[1] : "") || "audio/mp4").toLowerCase();
+  if (!AUDIO_MIME.test(mime)) throw fail(400, "That recording type is not supported.");
+  let bytes;
+  try { bytes = Buffer.from(m ? m[2] : raw, "base64"); } catch { throw fail(400, "The recording could not be read."); }
+  if (!bytes.length) throw fail(400, "The recording is empty.");
+  if (bytes.length > 6 * 1024 * 1024) throw fail(413, "The recording is too long. Keep it under five minutes.");
+  const seconds = Number(a.seconds);
+  return { mime, bytes, seconds: Number.isFinite(seconds) && seconds > 0 ? Math.min(600, Math.round(seconds)) : null };
+}
 
 function serialize(r) {
   return {
@@ -26,6 +42,9 @@ function serialize(r) {
     serviceName: r.service_name || null,
     serviceDate: r.service_date ? String(r.service_date).slice(0, 10) : null,
     startsAt: r.starts_at || null,
+    hasAudio: !!r.audio_mime,
+    audioMime: r.audio_mime || null,
+    audioSeconds: r.audio_seconds == null ? null : Number(r.audio_seconds),
     memberPk: r.member_pk,
     memberName: r.member_name || null,
     reviewedByName: r.reviewed_by_name || null,
@@ -34,7 +53,9 @@ function serialize(r) {
   };
 }
 
-const SELECT = `select t.*, s.service_name, s.service_date, s.starts_at, m.full_name as member_name, rv.full_name as reviewed_by_name
+// the recording itself is never in a list (it can be megabytes); hasAudio says it is there, /audio streams it
+const SELECT = `select t.id, t.church_id, t.member_pk, t.title, t.story, t.service_id, t.status, t.decline_reason, t.reviewed_by, t.reviewed_at, t.created_at, t.updated_at,
+  t.audio_mime, t.audio_seconds, t.audio_size, s.service_name, s.service_date, s.starts_at, m.full_name as member_name, rv.full_name as reviewed_by_name
   from church_testimonies t
   left join church_services s on s.id = t.service_id
   join members m on m.id = t.member_pk
@@ -144,14 +165,16 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
     if (!c) throw fail(400, "Join a church first.");
     const title = text(req.body?.title, 140);
     const story = text(req.body?.story, 5000);
+    const audio = readAudio(req.body?.audio); // a voice testimony (founder 2026-10-10); the story may then be empty
     if (!title) throw fail(400, "Give your testimony a short title.");
-    if (!story) throw fail(400, "Tell the church what happened.");
+    if (!story && !audio) throw fail(400, "Tell the church what happened, or record it.");
     if (!req.body?.serviceId) throw fail(400, "Choose the service where you would like to share it.");
     const saved = await db.tx(async (t) => {
       const serviceId = await serviceIn(t, c, req.body?.serviceId);
       return t.one(
-        `insert into church_testimonies (church_id, member_pk, title, story, service_id) values ($1, $2, $3, $4, $5) returning id`,
-        [c, req.user.id, title, story, serviceId]
+        `insert into church_testimonies (church_id, member_pk, title, story, service_id, audio_mime, audio_bytes, audio_seconds, audio_size)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+        [c, req.user.id, title, story || "", serviceId, audio?.mime || null, audio?.bytes || null, audio?.seconds ?? null, audio ? audio.bytes.length : null]
       );
     });
     const row = await db.one(`${SELECT} where t.id = $1`, [saved.id]);
@@ -175,6 +198,27 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
       }).catch(() => {});
     }
     res.status(201).json({ testimony: serialize(row) });
+  }));
+
+  const streamAudio = async (res, row) => {
+    if (!row?.audio_bytes) throw fail(404, "No recording on this testimony.");
+    res.setHeader("Content-Type", row.audio_mime || "audio/mp4");
+    res.setHeader("Content-Length", String(row.audio_bytes.length));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("Accept-Ranges", "none");
+    res.end(row.audio_bytes);
+  };
+  r.get("/church-life/testimonies/:id/audio", requireAuth, growth, wrap(async (req, res) => {
+    const c = church(req);
+    const row = await db.oneOrNone("select audio_mime, audio_bytes from church_testimonies where id = $1 and church_id = $2 and member_pk = $3",
+      [UUID_RE.test(req.params.id) ? req.params.id : null, c, req.user.id]);
+    await streamAudio(res, row);
+  }));
+  r.get("/admin/church-life/testimonies/:id/audio", staff, growth, permission("services.read"), wrap(async (req, res) => {
+    const c = church(req);
+    const row = await db.oneOrNone("select audio_mime, audio_bytes from church_testimonies where id = $1 and church_id = $2", [UUID_RE.test(req.params.id) ? req.params.id : null, c]);
+    await streamAudio(res, row);
   }));
 
   r.post("/church-life/testimonies/:id/withdraw", requireAuth, growth, wrap(async (req, res) => {

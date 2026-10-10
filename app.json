@@ -138,6 +138,12 @@
         {
           "cameraPermission": "Allow ChurPay check-in desk to use your camera for scanning ticket and pickup QR codes."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Churpay to record your voice testimony for your church."
+        }
       ]
     ],
     "extra": {

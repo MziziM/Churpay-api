@@ -19,6 +19,17 @@
   function dayWord(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, ''); }
   function toast(text) { var t = document.createElement('div'); t.className = 'band cal-toast'; t.textContent = text; document.body.appendChild(t); window.setTimeout(function () { t.remove(); }, 3200); }
   function list() { return (state.data && state.data.testimonies) || []; }
+  function mmss(secs) { secs = Number(secs || 0); return Math.floor(secs / 60) + ':' + String(Math.floor(secs % 60)).padStart(2, '0'); }
+  // voice testimonies (founder 2026-10-10): the recording streams from the API with the sign-in token, into a blob the <audio> tag can play
+  function loadAudio(wrap, id) {
+    var el = wrap.querySelector('[data-tm-audio="' + id + '"]'), note = wrap.querySelector('[data-tm-audio-note]');
+    if (!el) return;
+    var headers = {}; try { var token = localStorage.getItem(TOKEN_KEY); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {}
+    fetch('/api/admin/church-life/testimonies/' + encodeURIComponent(id) + '/audio', { headers: headers, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('Could not load the recording'); return r.blob(); })
+      .then(function (blob) { el.src = URL.createObjectURL(blob); if (note) note.remove(); })
+      .catch(function (err) { if (note) note.textContent = err.message || 'Could not load the recording'; });
+  }
 
   function render() {
     var host = state.host; if (!host) return;
@@ -31,6 +42,7 @@
     var rows = list().filter(function (x) { return x.status === state.tab; }).map(function (x) {
       var when = x.serviceDate ? dayWord(x.serviceDate) + (x.serviceName ? ' · ' + x.serviceName : '') : 'Not in a service';
       var word = x.status === 'APPROVED' ? stw('ok', 'Approved') : x.status === 'DECLINED' ? stw('late', 'Declined') : stw('wait', 'Waiting');
+      if (x.hasAudio) when += ' · voice ' + mmss(x.audioSeconds);
       return '<div class="act" role="button" tabindex="0" data-tm-open="' + esc(x.id) + '">' + svg('ob-mic') + '<span><b>' + esc(x.memberName || 'Member') + ' · ' + esc(x.title) + '</b><small>' + esc(when + ' · sent ' + dayWord(x.createdAt)) + '</small></span>' + word + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-mic') + '<span><b>' + (state.tab === 'PENDING' ? 'Nothing waiting' : 'None yet') + '</b><small>Members send testimonies from Church Life in the app</small></span>' + stw('off', 'Quiet') + '</div>';
     var free = ((state.data && state.data.services) || []).filter(function (s) { return !s.taken; }).length;
@@ -53,7 +65,8 @@
     }).join('');
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaTmModal';
     wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>' + esc(x.title) + '</b><span>' + esc((x.memberName || 'Member') + ' · sent ' + dayWord(x.createdAt)) + '</span></div><i class="ti ti-x" data-tm-close></i></div>' +
-      '<div class="fld"><span>Their testimony</span><p style="white-space:pre-wrap;margin:6px 0 0;line-height:1.55">' + esc(x.story) + '</p></div>' +
+      (x.hasAudio ? '<div class="fld"><span>Their recording · ' + esc(mmss(x.audioSeconds)) + '</span><audio controls preload="none" data-tm-audio="' + esc(x.id) + '" style="width:100%;margin-top:6px"></audio><p class="tiny" data-tm-audio-note>Loading the recording…</p></div>' : '') +
+      (x.story ? '<div class="fld"><span>' + (x.hasAudio ? 'Written with it' : 'Their testimony') + '</span><p style="white-space:pre-wrap;margin:6px 0 0;line-height:1.55">' + esc(x.story) + '</p></div>' : '') +
       '<label class="fld"><span>Service they share it in · asked for ' + esc(x.serviceDate ? dayWord(x.serviceDate) : 'none') + '</span><select name="serviceId">' + opts + '</select></label>' +
       '<label class="fld"><span>Time on the running order (minutes)</span><input name="minutes" type="number" min="1" max="30" step="1" value="' + esc(x.minutes || 5) + '"></label>' +
       '<label class="fld"><span>Reason, if you decline (the member sees it)</span><textarea name="reason" rows="2" maxlength="500" placeholder="Please share it at the midweek service instead">' + esc(x.declineReason || '') + '</textarea></label>' +
@@ -62,6 +75,7 @@
       (x.status !== 'DECLINED' ? '<button type="button" class="btn ghost sm" data-tm-decline>Decline</button>' : '') +
       '<button type="submit" class="chip dark">' + (x.status === 'APPROVED' ? 'Save' : 'Approve') + '</button></div></form>';
     document.body.appendChild(wrap);
+    if (x.hasAudio) loadAudio(wrap, x.id);
     var form = $('form', wrap);
     function showError(err) { var box = $('.cal-error', wrap); box.hidden = false; box.textContent = err.message || 'Could not save.'; }
     wrap.addEventListener('click', function (e) {

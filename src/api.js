@@ -2274,6 +2274,13 @@ export function getMyTestimonies() {
 export function submitTestimony(body) {
   return request("/church-life/testimonies", { method: "POST", body });
 }
+// the member's own voice recording: the address and the sign-in header, for the screen to download and play
+export function testimonyAudioUrl(id) {
+  return resolveUrl(`/church-life/testimonies/${encodeURIComponent(id)}/audio`);
+}
+export function sessionAuthHeaders() {
+  return cachedToken ? { Authorization: `Bearer ${cachedToken}` } : {};
+}
 // The church's side (pastors app): every testimony, the services with free/taken, approve (optionally to another
 // service) or decline with a reason.
 export function listAdminTestimonies() {
