@@ -42,10 +42,10 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
 const uuid = (v) => { if (!/^[0-9a-f-]{36}$/i.test(String(v || ""))) throw failure(400, "Invalid record reference."); return v; };
 
 // the month a cost or income counts in, in church time
-const MONTH_OF = (col) => `to_char(date_trunc('month', (${col} at time zone '${TZ}')), 'YYYY-MM')`;
+export const MONTH_OF = (col) => `to_char(date_trunc('month', (${col} at time zone '${TZ}')), 'YYYY-MM')`;
 // the same rule as the CRM's plan vs actual: online gifts, paid, not subscriptions or tickets, demo churches left out
-const NOT_DEMO = (col) => `${col} not in (select id from churches where coalesce(is_demo, false) = true)`;
-const ONLINE_GIFT_SQL = `
+export const NOT_DEMO = (col) => `${col} not in (select id from churches where coalesce(is_demo, false) = true)`;
+export const ONLINE_GIFT_SQL = `
   t.provider in ('paystack', 'payfast')
   and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED')
   and upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), 'DIRECT_APP'))

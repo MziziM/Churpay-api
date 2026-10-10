@@ -112,6 +112,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/lock-ui.js"></script>
 <script src="/super/team-pay.js?v=20261007pay5"></script>
 <script src="/super/finance.js?v=20261007fin5"></script>
+<script src="/super/board.js"></script>
 <script src="/super/today.js?v=20261007today3"></script>
 <script src="/super/hr.js?v=20261007hr1"></script>
 <script src="/super/staff.js"></script>
@@ -133,6 +134,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button data-tab="churches"><i class="ti ti-building-church" aria-hidden="true"></i> Churches</button>
       <button data-tab="crm"><i class="ti ti-address-book" aria-hidden="true"></i> CRM</button>
       <button data-tab="finance"><i class="ti ti-report-money" aria-hidden="true"></i> Finance</button>
+      <button data-tab="board"><i class="ti ti-chart-dots" aria-hidden="true"></i> Board</button>
       <button data-tab="hr"><i class="ti ti-users-group" aria-hidden="true"></i> HR</button>
       <button data-tab="company"><i class="ti ti-building" aria-hidden="true"></i> Company</button>
       <button data-tab="growth"><i class="ti ti-chart-line" aria-hidden="true"></i> Growth</button>
@@ -319,6 +321,24 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
     <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
     <div class="section-page" data-page="fincpbankplan"><div id="suFinBank"></div></div>
+  </section>
+
+  <!-- Board (founder 2026-10-10): the measurement layer — scorecard, cohorts, unit economics, forecast, investor update, risks. board.js -->
+  <section class="panel" data-panel="board">
+    <div class="section-tabs" aria-label="Board sections" data-sub="board">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-chart-dots" aria-hidden="true"></i></span><span class="qa-label">Scorecard</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-layout-grid" aria-hidden="true"></i></span><span class="qa-label">Cohorts</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-scale" aria-hidden="true"></i></span><span class="qa-label">Unit economics</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Forecast</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-mail-forward" aria-hidden="true"></i></span><span class="qa-label">Investor update</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-shield-check" aria-hidden="true"></i></span><span class="qa-label">Risks and decisions</span></button>
+    </div>
+    <div class="section-page active" data-page="boardscorecard"><div id="suBoardScorecard"></div></div>
+    <div class="section-page" data-page="boardcohorts"><div id="suBoardCohorts"></div></div>
+    <div class="section-page" data-page="boardunit"><div id="suBoardUnit"></div></div>
+    <div class="section-page" data-page="boardforecast"><div id="suBoardForecast"></div></div>
+    <div class="section-page" data-page="boardupdate"><div id="suBoardUpdate"></div></div>
+    <div class="section-page" data-page="boardrisks"><div id="suBoardRisks"></div></div>
   </section>
 
   <!-- HR (founder 2026-10-07): Churpay's own team and their pay, moved out of Admin. team-pay.js mounts into both pills -->
@@ -3253,6 +3273,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack'),bank:$('suFinBank')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountFinanceWhenVisible,60); });
+    // the Board mounts the first time its tab is open
+    function mountBoardWhenVisible(){
+      var panel=document.querySelector('.panel[data-panel="board"]');
+      if(!panel || !panel.classList.contains('active') || !window.ChurpayBoard || !window.SalesCrm) return;
+      ChurpayBoard.mount({scorecard:$('suBoardScorecard'),cohorts:$('suBoardCohorts'),unit:$('suBoardUnit'),forecast:$('suBoardForecast'),update:$('suBoardUpdate'),risks:$('suBoardRisks')});
+    }
+    document.addEventListener('click',function(){ window.setTimeout(mountBoardWhenVisible,60); });
     // Churches › At risk loads each time its pill is opened
     document.addEventListener('click',function(ev){
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="churches"] .section-tabs button'); if(!b||!window.ChurpayStaff) return;
