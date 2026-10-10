@@ -104,22 +104,26 @@
   }
 
   /* ---- Who we are ---- */
+  var VALUE_ILLO=[/church|first/i,'ob-church',/account|money|rand/i,'ob-statement',/respect|people|member/i,'ob-people',/ethic|honest|data/i,'ob-cert'];
+  function valueIllo(v, i){ for(var k=0;k<VALUE_ILLO.length;k+=2){ if(VALUE_ILLO[k].test(String(v.title||''))) return VALUE_ILLO[k+1]; } return ['ob-church','ob-statement','ob-people','ob-cert'][i%4]; }
   function renderIdentity(host){
     if(!host) return; clear(host); var id=data.identity||{mission:'',vision:'',values:[]};
     var edit=btn('Edit','pencil','primary'); edit.addEventListener('click',editIdentity);
     host.appendChild(head('Who we are','Churpay’s mission, vision and values. Your team reads them on their own page: the sales app and the staff page, under Account.',[edit]));
     host.appendChild(overviewBlocks());
     var draft=!id.approvedAt;
-    var grid=make('div','co-grid');
+    // mission and vision: a card each, the statement in the lock's note block
+    var grid=LockUI.grid('two');
     [['Mission','What we do, every day',id.mission],['Vision','Where we are going',id.vision]].forEach(function(x){
-      var c=card('',''); var h=make('h3','',x[0]); if(draft) h.appendChild(make('em','co-draft','Draft · yours to change')); c.appendChild(h); c.appendChild(make('p','sub',x[1]));
-      c.appendChild(make('p','co-statement',x[2]||'Not written yet')); grid.appendChild(c); });
+      var c=card(x[0],x[1]); var note=make('div','notes'); var n=make('div'); n.appendChild(make('b','',x[2]||'Not written yet'));
+      if(draft) n.appendChild(make('span','','Draft from the sales manual and Vision Series · press Edit and Save to make it Churpay’s own')); note.appendChild(n); c.appendChild(note); grid.appendChild(c); });
     host.appendChild(grid);
-    var vc=card('',''); var vh=make('h3','','Values'); if(!id.valuesApprovedAt&&draft) vh.appendChild(make('em','co-draft','Draft · yours to change')); vc.appendChild(vh); vc.appendChild(make('p','sub','How we work'));
-    if(id.valuesLine) vc.appendChild(make('p','co-values-line',id.valuesLine));
-    var vg=make('div','co-values'); (id.values||[]).forEach(function(v){ var b=make('div','co-value'); b.appendChild(icon(v.icon||'star')); b.appendChild(initialTitle(v.title)); b.appendChild(make('p','',v.text)); vg.appendChild(b); });
-    vc.appendChild(vg); host.appendChild(vc);
-    host.appendChild(make('p','table-count-note',draft?'The mission and vision are drafts from your sales manual and Vision Series. Press Edit and Save to make them Churpay’s own; the Draft label goes.':'Last changed '+day(id.updatedAt)+'.'));
+    // values: rows, one illustration each, the first letters spelling the word
+    var vc=card('Values',id.valuesLine||'How we work');
+    var vr=LockUI.rows(); (id.values||[]).forEach(function(v,i){ var r=LockUI.row({illo:valueIllo(v,i),title:v.title,meta:v.text}); var b=r.querySelector('.row-txt b'); if(b){ b.textContent=''; b.appendChild(initialTitle(v.title)); } vr.appendChild(r); });
+    if(!(id.values||[]).length) vr.appendChild(LockUI.row({illo:'ob-cert',title:'No values written yet',meta:'Press Edit to add them',kind:'off',word:'Add',onClick:editIdentity}));
+    vc.appendChild(vr); host.appendChild(vc);
+    host.appendChild(LockUI.fine(draft?'The mission and vision are drafts from your sales manual and Vision Series. Press Edit and Save to make them Churpay’s own; the Draft label goes.':'Last changed '+day(id.updatedAt)+'.'));
   }
   function editIdentity(){
     var id=data.identity||{}; var rows=[];
