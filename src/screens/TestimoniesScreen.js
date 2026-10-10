@@ -13,10 +13,18 @@ import { tr as t, useI18n } from "../lib/i18n";
 let audioModules = null;
 function loadAudio() {
   if (audioModules !== null) return audioModules;
+  audioModules = false;
   try {
+    // Ask the native side first (requireOptionalNativeModule returns null when the module is not in this build) and
+    // only then evaluate expo-audio's JavaScript: on a build without it, touching the module throws at use, not at
+    // require (crash reported 2026-10-10 on the 1.0.7 build: "Cannot find native module 'ExpoAudio'").
+    const core = require("expo-modules-core");
+    const probe = typeof core?.requireOptionalNativeModule === "function" ? core.requireOptionalNativeModule("ExpoAudio") : null;
+    if (!probe) return audioModules;
     const ExpoAudio = require("expo-audio");
     const FileSystem = require("expo-file-system/legacy");
-    audioModules = ExpoAudio && ExpoAudio.AudioModule && FileSystem ? { ExpoAudio, FileSystem } : false;
+    const ready = !!(ExpoAudio && ExpoAudio.AudioModule && ExpoAudio.AudioModule.AudioRecorder && ExpoAudio.RecordingPresets && typeof ExpoAudio.createAudioPlayer === "function" && FileSystem && typeof FileSystem.readAsStringAsync === "function");
+    audioModules = ready ? { ExpoAudio, FileSystem } : false;
   } catch (_err) {
     audioModules = false;
   }
