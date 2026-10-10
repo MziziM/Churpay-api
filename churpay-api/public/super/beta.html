@@ -307,6 +307,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">By office</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Investor measures</span></button>
       <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Investor pack</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-building-bank" aria-hidden="true"></i></span><span class="qa-label">CP Bank plan</span></button>
     </div>
     <div class="section-page active" data-page="finoverview"><div id="suFinOverview"></div></div>
     <div class="section-page" data-page="finincome"><div id="suFinIncome"></div></div>
@@ -316,6 +317,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="finoffices"><div id="suFinOffices"></div></div>
     <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
     <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
+    <div class="section-page" data-page="fincpbankplan"><div id="suFinBank"></div></div>
   </section>
 
   <!-- HR (founder 2026-10-07): Churpay's own team and their pay, moved out of Admin. team-pay.js mounts into both pills -->
@@ -3247,7 +3249,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     function mountFinanceWhenVisible(){
       var panel=document.querySelector('.panel[data-panel="finance"]');
       if(!panel || !panel.classList.contains('active') || !window.ChurpayFinance || !window.SalesCrm) return;
-      ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack')});
+      ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack'),bank:$('suFinBank')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountFinanceWhenVisible,60); });
     // Churches › At risk loads each time its pill is opened

@@ -276,6 +276,8 @@
 .finance .fin-tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .finance .fin-tiles.four .fin-tile{background:var(--tint,#EEF1F4);box-shadow:none;border-radius:14px}
 @media (max-width:860px){.finance .fin-tiles.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.finance .fin-tiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}.finance .fin-tiles.three .fin-tile small{color:var(--muted,#6B7580);font-size:12px;line-height:1.4}
+@media (max-width:860px){.finance .fin-tiles.three{grid-template-columns:1fr}}
 .fin-subs{display:grid;gap:2px;max-height:56vh;overflow:auto}
 .fin-subs .fin-sub{display:grid!important;grid-template-columns:minmax(0,1.4fr) 140px 140px 150px!important;gap:10px!important;align-items:center;padding:8px 0;border-top:1px solid var(--line,#E4E7EA);width:100%}
 .fin-subs .fin-sub>div{min-width:0}

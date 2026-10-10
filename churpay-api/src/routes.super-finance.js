@@ -9,6 +9,8 @@ import { paystackCheckSummary } from "./paystack-fee-check.js";
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
+// the CP Bank business plan (founder 2026-10-10: "add CP bank plan in finance tab"); owner only, opened in the portal's viewer
+const CP_BANK_PLAN = readFileSync(new URL("./data/cp-bank-plan.html", import.meta.url), "utf8");
 export const FINANCE_COST_CATEGORIES = Object.freeze({
   TECH: "Servers and software",
   MESSAGING: "WhatsApp, SMS and email",
@@ -252,6 +254,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
      from church_subscription_invoices i join churches c on c.id = i.church_id
      where i.status = 'ISSUED' and i.voided_at is null and coalesce(c.is_demo, false) = false
      order by i.due_at nulls last, i.issued_at`);
+
+  router.get("/finance/cp-bank-plan", requireOwner, wrap(async (req, res) => res.json({ html: CP_BANK_PLAN })));
 
   router.get(
     "/finance",

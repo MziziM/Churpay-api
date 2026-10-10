@@ -10,7 +10,7 @@
   function make(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined'&&text!==null) n.textContent=String(text); return n; }
   function icon(name){ var i=make('i','ti ti-'+name); i.setAttribute('aria-hidden','true'); return i; }
   function clear(node){ while(node&&node.firstChild) node.removeChild(node.firstChild); }
-  function btn(label, iconName, cls){ var b=make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); if(readOnly()&&!/^(Download|Open the investor pack|Print)/.test(label)) b.hidden=true; return b; }
+  function btn(label, iconName, cls){ var b=make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); if(readOnly()&&!/^(Download|Open the|Print)/.test(label)) b.hidden=true; return b; }
   // the accountant's staff page reads Finance; only the owner adds, edits or deletes (founder 2026-10-08)
   function readOnly(){ return !!window.CHURPAY_FINANCE_READONLY; }
   function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -351,6 +351,26 @@
       '</div>';
   }
   function openPack(){ viewer('Investor pack', packHtml()); }
+
+  /* ---- CP Bank plan (founder 2026-10-10): the business plan behind the bank, kept with the rest of the finances ---- */
+  var BANK_STEPS=[
+    ['Now','The giving data moat','Platform and agent only, no licence. 12+ months of giving per church is underwriting no bank has.'],
+    ['2027','Church advances','3 to 12 months, repaid from the payout, capped at 30% of giving. Churches only, as a registered credit provider.'],
+    ['2027','Build Fund savings','A partner bank holds the deposit under our brand. We hold the target and the relationship.'],
+    ['2028','Congregation co-operatives','Common bond = the church. Light rules under the Co-operative Banks Development Agency; Churpay runs the books for hundreds.'],
+    ['2028','Burial societies and pastor benefits','We keep the ledger and collect; a partner insurer or retirement fund carries the risk. Refer, never advise.'],
+    ['Later','Mutual bank','Only once the loan book and deposit base earn it. R10m capital, not R250m.']
+  ];
+  function renderBank(host){
+    clear(host); var c=card('CP Bank plan','A bank for everyone, built through the church: loans priced on real giving records, church building finance repaid from the payout, and a path to a licence in stages. Draft 2, 10 October 2026. Open it to read or print; it stays in this portal and is never a public link.');
+    var bar=make('div','fin-actions'); var open=btn('Open the CP Bank plan','building-bank','primary'); open.addEventListener('click',openBankPlan); bar.appendChild(open); c.appendChild(bar);
+    var tiles=make('div','fin-tiles small three');
+    BANK_STEPS.forEach(function(s,i){ var d=make('div','fin-tile'); d.appendChild(make('span','',(i+1)+' · '+s[0])); d.appendChild(make('b','',s[1])); d.appendChild(make('small','',s[2])); tiles.appendChild(d); });
+    c.appendChild(tiles);
+    c.appendChild(make('p','fine','"Bank" is a protected word: the public name stays Churpay until the Prudential Authority licenses CP Bank. The plan is read-only here; ask for a change and it is updated with the next release.'));
+    host.appendChild(c);
+  }
+  function openBankPlan(){ request('/finance/cp-bank-plan').then(function(d){ viewer('CP Bank plan', d.html||''); }).catch(fail); }
   function viewer(title, html){
     var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex='1200';
     var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label',title);
@@ -471,6 +491,7 @@
     if(hosts.measures) renderMeasures(hosts.measures);
     if(hosts.offices) renderOffices(hosts.offices);
     if(hosts.pack) renderPack(hosts.pack);
+    if(hosts.bank) renderBank(hosts.bank);
   }
   function mount(map){
     if(mounted) return; mounted=true; hosts=map||{};
