@@ -10293,6 +10293,8 @@ function normalizeMinistryScheduleRow(row) {
     confirmedCount: Number(row?.confirmedCount || 0),
     servedCount: Number(row?.servedCount || 0),
     noShowCount: Number(row?.noShowCount || 0),
+    leaderMemberPk: row?.leaderMemberPk || null,
+    leaderName: row?.leaderName || null,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
   };
@@ -58224,11 +58226,23 @@ router.get(
           coalesce(assignment_agg.total, 0)::int as "assignmentCount",
           coalesce(assignment_agg.confirmed, 0)::int as "confirmedCount",
           coalesce(assignment_agg.served, 0)::int as "servedCount",
-          coalesce(assignment_agg.no_show, 0)::int as "noShowCount"
+          coalesce(assignment_agg.no_show, 0)::int as "noShowCount",
+          lead_term.member_pk as "leaderMemberPk",
+          lead_term.full_name as "leaderName"
         from ministry_schedules s
         join church_ministries m on m.id = s.ministry_id and m.church_id = s.church_id
         left join church_services srv on srv.id = s.service_id and srv.church_id = s.church_id
         left join church_campuses cc on cc.id = s.campus_id
+        left join lateral (
+          -- The team's current leader (volunteer term LEADER), so the portal's Serving card can name who leads each team.
+          select t.member_pk, lm.full_name
+          from volunteer_role_terms t
+          join members lm on lm.id = t.member_pk
+          where t.ministry_id = s.ministry_id and t.church_id = s.church_id
+            and t.role_type = 'LEADER' and t.status in ('ACTIVE', 'REVIEW_DUE')
+          order by t.start_date desc nulls last
+          limit 1
+        ) lead_term on true
         left join lateral (
           select
             count(*)::int as total,
