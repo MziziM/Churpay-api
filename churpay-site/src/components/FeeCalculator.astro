@@ -16,7 +16,7 @@ const ps = data.paystack;
       <div><span>Paystack card fee · 2,9% + R1, plus VAT</span><b data-out="ps">R18,16</b></div>
       <div class="big"><span>Church receives in the bank</span><b data-out="net">R481,84</b></div>
     </div>
-    <small>{plans.map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction. Paystack's fee is for card payments; instant EFT costs less.</small>
+    <small>{plans.map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>
   </div>
 </section>
 <script>
