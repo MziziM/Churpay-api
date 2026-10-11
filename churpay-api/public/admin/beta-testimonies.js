@@ -44,8 +44,11 @@
         var dl = function (why) { if (!note) return; note.innerHTML = ''; note.appendChild(document.createTextNode(why + ' ')); var a = document.createElement('a'); a.href = url; a.download = 'testimony-' + id + (/3gpp|amr/.test(blob.type) ? '.3gp' : '.m4a'); a.textContent = 'Download it to listen on your phone or in VLC'; note.appendChild(a); };
         // a phone's AMR/3GP recording: no browser plays it (older Android builds recorded this way; from 1.0.10 it is AAC)
         if (/3gpp|amr/.test(blob.type)) { el.remove(); dl('This recording is in a phone-only format (AMR).'); return; }
-        el.src = url; el.addEventListener('error', function () { el.remove(); dl('Chrome could not play this recording.'); }, { once: true });
-        if (note) note.remove();
+        // keep the note until the browser says it can play; if it cannot, the player goes and the note offers the file
+        el.addEventListener('error', function () { el.remove(); dl('Chrome could not play this recording' + (el.error && el.error.code ? ' (code ' + el.error.code + ')' : '') + '.'); }, { once: true });
+        el.addEventListener('loadedmetadata', function () { if (note) note.remove(); }, { once: true });
+        if (note) note.textContent = 'Ready to play.';
+        el.preload = 'metadata'; el.src = url;
       })
       .catch(function (err) { if (note) note.textContent = err.message || 'Could not load the recording'; });
   }

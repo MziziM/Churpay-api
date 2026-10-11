@@ -292,7 +292,7 @@ app.use((req, res, next) => {
     "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; " +
       "script-src 'self' 'unsafe-inline' https://js.paystack.co https://checkout.paystack.com; " +
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; " +
+      "font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; " +
       "connect-src 'self' https://api.churpay.com https://checkout.paystack.com https://api.paystack.co; " +
       "frame-src 'self' blob: https://checkout.paystack.com; form-action 'self' https://checkout.paystack.com"
   );
