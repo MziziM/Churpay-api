@@ -8,7 +8,13 @@
 {{DECK_CSS}}
 /* screenshots on a slide: the real product, framed like a portal card */
 .slide .shot{width:100%;height:auto;display:block;border-radius:18px;box-shadow:0 8px 30px rgba(16,24,40,.12);border:1px solid var(--line)}
-.slide .shot-col{display:grid;gap:18px;align-content:start}
+.slide .shot-col{display:grid;gap:14px;align-content:start;justify-items:center}
+/* screenshots never run past the footer: one shot up to 400px tall, two stacked shots share the same height */
+.slide .shot{max-height:400px;width:auto;max-width:100%}
+.slide .shot-col:has(.shot + .shot) .shot{max-height:193px}
+/* pricing: seven rows and the note fit above the footer */
+.slide .tbl.tight td{padding-top:8px;padding-bottom:8px}
+.slide .tbl.tight th{padding-top:6px;padding-bottom:6px}
 .slide .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center;margin-top:26px}
 .slide .flow .step{background:var(--card);border-radius:22px;padding:22px 22px 20px;min-height:150px}
 .slide .flow .step b{display:block;font-size:20px;margin:10px 0 6px}
@@ -289,7 +295,7 @@
     <article class="slide">
       <div class="eyebrow">Pricing</div>
       <h2>Start free. Pay when the church grows.</h2>
-      <div class="tbl-wrap"><table class="tbl">
+      <div class="tbl-wrap"><table class="tbl tight">
         <thead><tr><th></th><th>Starter</th><th>Growth</th><th>Church+</th></tr></thead>
         <tbody>
           <tr><td><b>Price</b></td><td>R0, for good</td><td>R499 a month · R4,999 a year</td><td>R1,499 a month · R14,999 a year</td></tr>
