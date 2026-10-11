@@ -11,6 +11,10 @@ let starting = null;
 let retryTimer = null;
 let retryMs = 5000;
 let failures = 0;
+let dropped = false;
+// a dropped connection (read ECONNRESET when the database or network closes it) is routine and reconnects in 5 s,
+// so it is a warning; the owner is alerted only when listening keeps failing (2026-10-11)
+const ALERT_AFTER_FAILURES = 3;
 
 // who may hear about which table: a rep only about their own churches and their own notifications
 const STAFF_TABLES = {
@@ -49,17 +53,23 @@ async function start() {
       for (const fn of subscribers) { try { fn(ev); } catch { /* one page never stops the others */ } }
     });
     const drop = () => { if (client === c) client = null; c.removeAllListeners("notification"); c.end().catch(() => {}); scheduleRetry(); };
-    c.on("error", (err) => { console.error("[realtime] listener error", err?.message || err); drop(); });
+    c.on("error", (err) => { console.warn("[realtime] connection dropped, reconnecting", err?.message || err); dropped = true; drop(); });
     c.on("end", () => { if (client === c) { client = null; scheduleRetry(); } });
     try {
       await c.connect();
       await c.query(`listen ${LIVE_CHANNEL}`);
     } catch (err) { c.end().catch(() => {}); throw err; }
     client = c; retryMs = 5000;
-    if (failures) console.log("[realtime] listening again");
-    failures = 0;
+    if (failures || dropped) console.log("[realtime] listening again");
+    failures = 0; dropped = false;
     return c;
-  })().catch((err) => { if (failures++ === 0) console.error("[realtime] could not listen (pages fall back to their own refresh)", err?.message || err); scheduleRetry(); return null; }).finally(() => { starting = null; });
+  })().catch((err) => {
+    failures += 1;
+    const msg = err?.message || err;
+    if (failures === ALERT_AFTER_FAILURES) console.error("[realtime] could not listen (pages fall back to their own refresh)", msg);
+    else if (failures < ALERT_AFTER_FAILURES) console.warn("[realtime] could not listen yet, retrying", msg);
+    scheduleRetry(); return null;
+  }).finally(() => { starting = null; });
   return starting;
 }
 
