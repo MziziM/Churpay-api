@@ -10,7 +10,7 @@
     },
     {
       "q": "Is the money safe?",
-      "a": "Paystack processes every payment and settles straight into the church's own bank account, two days after the gift. Churpay never holds the money; it records the gift, the fee and the receipt so the treasurer has a full audit trail."
+      "a": "Paystack processes every payment and settles straight into the church's own bank account, the day after the gift. Churpay never holds the money; it records the gift, the fee and the receipt so the treasurer has a full audit trail."
     },
     {
       "q": "Do members need to download an app?",
@@ -76,11 +76,11 @@
   "help_giving": [
     {
       "q": "Does Churpay hold our money?",
-      "a": "Never. Every gift settles into your church’s own bank account through your own Paystack subaccount. Churpay cannot touch a cent. Payouts arrive on the next working day after the gift."
+      "a": "Never. Every gift settles into your church’s own bank account through your own Paystack subaccount. Churpay cannot touch a cent. Paystack pays out the day after the gift."
     },
     {
       "q": "What does a gift cost?",
-      "a": "Two fees, both shown to the giver before they pay. The Churpay platform fee is added on top of the gift and paid by the giver: R2,50 + 1,5% on Starter, R2,50 + 1,25% on Growth, R2,50 + 1% on Church+. The card fee, about 2,9% + R1, is what any card machine or payment link charges and is settled by Paystack. Cash recorded in Churpay costs nothing."
+      "a": "Two fees. The Churpay platform fee is added on top of the gift, paid by the giver and shown before they pay: R2,50 + 1,5% on Starter, R2,50 + 1,25% on Growth, R2,50 + 1% on Church+. Paystack's card fee, 2,9% + R1 plus VAT on the amount paid, is what any card machine or payment link charges; it comes off the payout, and each payout lists it. Cash recorded in Churpay costs nothing."
     },
     {
       "q": "A member says they gave but we cannot see it",
@@ -88,7 +88,7 @@
     },
     {
       "q": "Where is our payout?",
-      "a": "Finance › Payouts lists every settlement with its bank reference. Paystack pays the next working day; a Saturday gift lands on Monday. A payout can fail when the bank account was changed or closed: fix the details under Admin › Bank, press Verify, and the next settlement goes through."
+      "a": "Finance › Payouts lists every settlement with its bank reference. Paystack pays out the day after the gift; a weekend payout can reach the bank on Monday. A payout can fail when the bank account was changed or closed: fix the details under Admin › Bank, press Verify, and the next settlement goes through."
     },
     {
       "q": "How do we refund a gift made by mistake?",
