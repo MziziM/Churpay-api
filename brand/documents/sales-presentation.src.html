@@ -18,6 +18,13 @@
 .slide .say b{color:var(--teal-deep)}
 .slide .rep{margin-top:26px;font-size:18px;color:var(--muted)}
 .slide .rep b{color:var(--ink)}
+/* six-card slides (members' data, developers): tighter so the footer stays on the slide */
+.slide.dense h2{font-size:38px}
+.slide.dense .cols{gap:14px;margin-top:18px}
+.slide.dense .card{padding:16px 18px 14px}
+.slide.dense .card .il.sm{width:48px;height:44px;margin-bottom:4px}
+.slide.dense .card h3{font-size:17px}
+.slide.dense .card p{font-size:14px;line-height:1.38;margin-top:5px}
 </style>
 </head><body>
 {{SPRITE}}
@@ -47,6 +54,19 @@
     </article>
 
     <!-- 2 · the Sunday today -->
+    <!-- what Churpay is, in one sentence (founder 2026-10-11: the pitch must say what Churpay is) -->
+    <article class="slide warm">
+      <div class="eyebrow">What Churpay is</div>
+      <h2>The giving platform for South African churches. PayFast for churches, with the church built around it.</h2>
+      <div class="cols c3">
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-gift"/></svg><h3>Giving first</h3><p>Tithes, offerings and fund gifts by card, QR, app or cash count. Every rand lands in the right fund with a receipt, and settles into the church’s own bank account.</p></div>
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><h3>The church around it</h3><p>Members, households, services, children’s check-in, groups, serving teams, care and forms share the same records as the giving.</p></div>
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-switch"/></svg><h3>What it is not</h3><p>Not a bank, not a wallet, not a payment processor. Paystack processes and settles every payment. Churpay is the software the church runs on.</p></div>
+      </div>
+      <div class="say">Say it in one breath: <b>“Churpay is PayFast for churches. The giving comes in online, and the whole church is run from the same place.”</b></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>1</span></div>
+    </article>
+
     <article class="slide">
       <div class="eyebrow">Sunday today</div>
       <h2>Most churches still run on cash, WhatsApp and a spreadsheet.</h2>
@@ -73,6 +93,36 @@
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>3</span></div>
     </article>
 
+    <!-- members' data (founder 2026-10-11: the pitch concern was members' data) -->
+    <article class="slide dense">
+      <div class="eyebrow">Your members’ data</div>
+      <h2>Your members’ data stays yours, in South Africa.</h2>
+      <div class="cols c3">
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-globe"/></svg><h3>Where it lives</h3><p>Google Cloud in Johannesburg. Encrypted at rest and in transit. The database is on a private network, never on the public internet.</p></div>
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-people"/></svg><h3>Who can see it</h3><p>Only the staff your church gives permission to, per area: giving, people, children, care. Members see only their own giving. Every staff action is logged.</p></div>
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-bank"/></svg><h3>Cards and bank details</h3><p>Card numbers never reach Churpay. Paystack, which is PCI DSS certified, holds them. Churpay keeps only the last four digits for the receipt.</p></div>
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-cert"/></svg><h3>POPIA</h3><p>Processed under POPIA. WhatsApp and marketing consent is recorded per member, with the date and the source. We never sell or share member data.</p></div>
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-statement"/></svg><h3>It leaves with you</h3><p>Export your members, giving and 18A records as CSV any time. A member can delete their own account from the app. No lock-in.</p></div>
+        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-switch"/></svg><h3>Backed up and tested</h3><p>Automatic daily backups, kept 14 days, plus point-in-time recovery. A full restore was rehearsed in October 2026 and took nine minutes.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4</span></div>
+    </article>
+
+    <!-- developers in the room (founder 2026-10-11: some people are developers and ask questions) -->
+    <article class="slide warm dense">
+      <div class="eyebrow">For the developers in the room</div>
+      <h2>The technical answers, before they ask.</h2>
+      <div class="cols c3">
+        <div class="card"><h3>“What is it built on?”</h3><p>Node.js API and PostgreSQL 18 on Google Cloud, Johannesburg. Native iPhone and Android apps (React Native). The website is static. The founder is the developer.</p></div>
+        <div class="card"><h3>“How do payments work?”</h3><p>Paystack subaccounts: the church is the merchant. Every payment is confirmed by webhook and verified again against Paystack before a receipt goes out. Churpay stores tokens, never card numbers.</p></div>
+        <div class="card"><h3>“Is it secure?”</h3><p>TLS everywhere, two-step sign-in with a code, passkeys and fingerprint on the portals, per-staff permissions, rate limits, an audit log, and sessions that expire.</p></div>
+        <div class="card"><h3>“What if it goes down?”</h3><p>Two API processes behind nginx, a warm standby server, uptime checks that SMS the founder, and a nightly check that every page still loads.</p></div>
+        <div class="card"><h3>“Can we get our data out?”</h3><p>CSV exports for members, giving, cash counts and 18A. There is no public API yet; integrations are built on request. Your data is yours.</p></div>
+        <div class="card"><h3>“How often does it change?”</h3><p>Fixes ship within days, features weekly. Apps update over the air without a store download. “What’s new” inside the portal lists every release.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5</span></div>
+    </article>
+
     <!-- 4 · give in two taps -->
     <article class="slide">
       <div class="eyebrow">The member app</div>
@@ -86,7 +136,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>No app? No problem</b><small>Your church’s own giving page and QR code work in any phone’s browser</small></span><span class="stw ok">Any phone</span></div>
         </div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div>
     </article>
 
     <!-- 5 · the pastor's week -->
@@ -102,7 +152,7 @@
         </div>
         <div class="shot-col"><img class="shot" src="{{IMG:portal-home}}" alt="The portal Home"></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>7</span></div>
     </article>
 
     <!-- 6 · finance -->
@@ -118,7 +168,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Reports the board asks for</b><small>Giving by month and fund, member statements, the year for the auditor</small></span><span class="stw ok">PDF</span></div>
         </div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div>
     </article>
 
     <!-- 7 · people -->
@@ -134,7 +184,7 @@
         </div>
         <div class="shot-col"><img class="shot" src="{{IMG:portal-people}}" alt="People in the portal"></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>7</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div>
     </article>
 
     <!-- 8 · sunday at the door -->
@@ -150,7 +200,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Cash counts and giving</b><small>Count the plate on the kiosk; a visitor can give right there</small></span></div>
         </div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>10</span></div>
     </article>
 
     <!-- 9 · church life -->
@@ -164,7 +214,7 @@
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-clothes"/></svg><h3>Forms</h3><p>Camp sign-ups, surveys, registrations, with or without payment, linked to the member.</p></div>
       </div>
       <div class="notes"><div><b>Branches and networks.</b><span>Head office sees every branch’s giving and people; each branch runs its own Sunday. Levies to the mother body are worked out for you.</span></div></div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>11</span></div>
     </article>
 
     <!-- 10 · why churches say yes -->
@@ -177,7 +227,7 @@
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-pray"/></svg><h3>Built by a pastor</h3><p>The founder is a pastor and a developer — the Church building for itself.</p></div>
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-globe"/></svg><h3>Local to the bone</h3><p>Paystack, cash counts, isiZulu and Sesotho, 18A certificates, networks and levies. Hosted in Johannesburg.</p></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>10</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>12</span></div>
     </article>
 
     <!-- 11 · churches already on Churpay -->
@@ -194,7 +244,7 @@
         <div><b class="num">3</b><span>languages: English, isiZulu, Sesotho</span></div>
         <div><b class="num">0</b><span>rand ever held by Churpay</span></div>
       </div>
-      <div class="foot"><span>From churpay.com/churches · October 2026</span><span>11</span></div>
+      <div class="foot"><span>From churpay.com/churches · October 2026</span><span>13</span></div>
     </article>
 
     <!-- 12 · pricing -->
@@ -213,7 +263,7 @@
         </tbody>
       </table></div>
       <p class="fine" style="font-size:15px">30-day free trial on Growth and Church+. Cash recorded in Churpay has no fee. Receipts are always free. Annual saves two months.</p>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>12</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>14</span></div>
     </article>
 
     <!-- 13 · live in an afternoon -->
@@ -226,7 +276,7 @@
         <div class="card"><div class="bricks"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><h3 style="margin-top:14px">Bring the members in</h3><p>From Excel or Church Center. One account per person, the pastor first.</p></div>
         <div class="card"><div class="bricks"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><h3 style="margin-top:14px">First Sunday</h3><p>QR stands on the tables, the pastor announces it, members join in the app.</p></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>13</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>15</span></div>
     </article>
 
     <!-- 14 · close -->
