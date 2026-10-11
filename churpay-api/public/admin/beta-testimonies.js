@@ -20,13 +20,25 @@
   function toast(text) { var t = document.createElement('div'); t.className = 'band cal-toast'; t.textContent = text; document.body.appendChild(t); window.setTimeout(function () { t.remove(); }, 3200); }
   function list() { return (state.data && state.data.testimonies) || []; }
   function mmss(secs) { secs = Number(secs || 0); return Math.floor(secs / 60) + ':' + String(Math.floor(secs % 60)).padStart(2, '0'); }
+  function audioFetch(id) {
+    var headers = {}; try { var token = localStorage.getItem(TOKEN_KEY); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {}
+    return fetch('/api/admin/church-life/testimonies/' + encodeURIComponent(id) + '/audio', { headers: headers, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('Could not load the recording'); return r.blob(); });
+  }
+  // an AMR/3GP recording: no player, a download that fetches with the sign-in token when pressed
+  function wireDownload(wrap, id) {
+    var a = wrap.querySelector('[data-tm-audio-dl="' + id + '"]'); if (!a) return;
+    a.addEventListener('click', function (ev) {
+      ev.preventDefault(); a.textContent = 'Downloading…';
+      audioFetch(id).then(function (blob) { var url = URL.createObjectURL(blob); var l = document.createElement('a'); l.href = url; l.download = 'testimony-' + id + '.3gp'; document.body.appendChild(l); l.click(); l.remove(); a.textContent = 'Download it'; })
+        .catch(function (err) { a.textContent = err.message || 'Could not load the recording'; });
+    });
+  }
   // voice testimonies (founder 2026-10-10): the recording streams from the API with the sign-in token, into a blob the <audio> tag can play
   function loadAudio(wrap, id) {
     var el = wrap.querySelector('[data-tm-audio="' + id + '"]'), note = wrap.querySelector('[data-tm-audio-note]');
     if (!el) return;
-    var headers = {}; try { var token = localStorage.getItem(TOKEN_KEY); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {}
-    fetch('/api/admin/church-life/testimonies/' + encodeURIComponent(id) + '/audio', { headers: headers, credentials: 'same-origin' })
-      .then(function (r) { if (!r.ok) throw new Error('Could not load the recording'); return r.blob(); })
+    audioFetch(id)
       .then(function (blob) {
         var url = URL.createObjectURL(blob);
         var dl = function (why) { if (!note) return; note.innerHTML = ''; note.appendChild(document.createTextNode(why + ' ')); var a = document.createElement('a'); a.href = url; a.download = 'testimony-' + id + (/3gpp|amr/.test(blob.type) ? '.3gp' : '.m4a'); a.textContent = 'Download it to listen on your phone or in VLC'; note.appendChild(a); };
@@ -72,7 +84,9 @@
     }).join('');
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaTmModal';
     wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>' + esc(x.title) + '</b><span>' + esc((x.memberName || 'Member') + ' · sent ' + dayWord(x.createdAt)) + '</span></div><i class="ti ti-x" data-tm-close></i></div>' +
-      (x.hasAudio ? '<div class="fld"><span>Their recording · ' + esc(mmss(x.audioSeconds)) + '</span><audio controls preload="none" data-tm-audio="' + esc(x.id) + '" style="width:100%;margin-top:6px"></audio><p class="tiny" data-tm-audio-note>Loading the recording…</p></div>' : '') +
+      (x.hasAudio ? '<div class="fld"><span>Their recording · ' + esc(mmss(x.audioSeconds)) + (x.audioMime ? ' · ' + esc(String(x.audioMime).replace('audio/', '').toUpperCase()) : '') + '</span>' +
+        (/3gpp|amr/i.test(x.audioMime || '') ? '<p class="tiny" data-tm-audio-note style="margin:6px 0 0;font-size:13px;color:var(--ink)">This recording is in a phone-only format (AMR), which no browser plays. <a data-tm-audio-dl="' + esc(x.id) + '" href="#">Download it</a> to listen on a phone or in VLC. From app 1.0.10 recordings are AAC and play here.</p>'
+          : '<audio controls preload="none" data-tm-audio="' + esc(x.id) + '" style="display:block;width:100%;height:40px;margin-top:6px"></audio><p class="tiny" data-tm-audio-note style="margin:4px 0 0">Loading the recording…</p>') + '</div>' : '') +
       (x.story ? '<div class="fld"><span>' + (x.hasAudio ? 'Written with it' : 'Their testimony') + '</span><p style="white-space:pre-wrap;margin:6px 0 0;line-height:1.55">' + esc(x.story) + '</p></div>' : '') +
       '<label class="fld"><span>Service they share it in · asked for ' + esc(x.serviceDate ? dayWord(x.serviceDate) : 'none') + '</span><select name="serviceId">' + opts + '</select></label>' +
       '<label class="fld"><span>Time on the running order (minutes)</span><input name="minutes" type="number" min="1" max="30" step="1" value="' + esc(x.minutes || 5) + '"></label>' +
@@ -82,7 +96,7 @@
       (x.status !== 'DECLINED' ? '<button type="button" class="btn ghost sm" data-tm-decline>Decline</button>' : '') +
       '<button type="submit" class="chip dark">' + (x.status === 'APPROVED' ? 'Save' : 'Approve') + '</button></div></form>';
     document.body.appendChild(wrap);
-    if (x.hasAudio) loadAudio(wrap, x.id);
+    if (x.hasAudio) { if (/3gpp|amr/i.test(x.audioMime || '')) wireDownload(wrap, x.id); else loadAudio(wrap, x.id); }
     var form = $('form', wrap);
     function showError(err) { var box = $('.cal-error', wrap); box.hidden = false; box.textContent = err.message || 'Could not save.'; }
     wrap.addEventListener('click', function (e) {
