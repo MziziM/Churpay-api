@@ -3,7 +3,8 @@
 --   HASH=$(node -e "import('bcryptjs').then(m=>console.log(m.default.hashSync('LoadTest#2026',10)))")
 --   psql postgresql://localhost:5432/churpay_load_test -v ON_ERROR_STOP=1 -v hash="$HASH" -f scripts/big-church-seed.sql
 -- Adds 3,000 members, 26 Sundays of check-ins (~60% turnout), a year of gifts (~62,000) and a service dated today.
-select case when current_database() not like '%\_test' then 1/0 end as refuse_non_test_database;
+-- a DO block, not `case … then 1/0`: newer PostgreSQL folds the constant 1/0 at plan time and refused every database
+do $$ begin if current_database() not like '%\_test' then raise exception 'refusing: % is not a _test database', current_database(); end if; end $$;
 \set church '\'bb9aff20-f3d6-49d3-becc-7ada24fcc347\''
 begin;
 insert into members (full_name, phone, email, password_hash, role, church_id, organization_id, email_verified, created_at, member_id)
