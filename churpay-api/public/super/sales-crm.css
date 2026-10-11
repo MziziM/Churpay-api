@@ -470,3 +470,6 @@
 .lock .co-value-title{font-weight:500;font-size:13px}.lock .co-initial{color:var(--teal-deep,#087F73);font-weight:600}
 .lock .rows .row-txt small{white-space:normal}
 .lock .co-initial{font-size:inherit!important;line-height:inherit}
+
+/* links styled as buttons (Presentation panel) carry no underline */
+.sales-crm-quick a.btn{text-decoration:none}

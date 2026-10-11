@@ -614,10 +614,21 @@
     var ratingsBtn=make('button','btn ghost'); ratingsBtn.type='button'; ratingsBtn.setAttribute('data-crm','ratings'); ratingsBtn.appendChild(icon('star')); ratingsBtn.appendChild(document.createTextNode(' Ask churches for ratings')); ratingsBtn.hidden=true;
     var notifBtn=make('button','btn ghost sales-crm-notif-btn'); notifBtn.type='button'; notifBtn.setAttribute('data-crm','notifications'); notifBtn.appendChild(icon('bell')); notifBtn.appendChild(document.createTextNode(' Notifications')); var notifCount=make('span','sales-crm-notif-count'); notifCount.hidden=true; notifBtn.appendChild(notifCount);
     var activityBtn=make('button','btn ghost'); activityBtn.type='button'; activityBtn.setAttribute('data-crm','activity'); activityBtn.appendChild(icon('list-check')); activityBtn.appendChild(document.createTextNode(' Team activity')); activityBtn.hidden=true;
+    // the standard sales presentation (founder 2026-10-11 'can you add it in my portal'): present it full screen or take the PDF
+    var deckBtn=make('button','btn ghost'); deckBtn.type='button'; deckBtn.setAttribute('data-crm','presentation'); deckBtn.appendChild(icon('presentation')); deckBtn.appendChild(document.createTextNode(' Presentation'));
+    deckBtn.addEventListener('click',function(){
+      var p=openPanel('Sales presentation','The slides a rep shows a church. 18 slides, the same as the PDF.','Presentation');
+      var acts=make('div','sales-crm-quick');
+      var show=make('a','btn primary'); show.href='/super/docs/sales-presentation.html'; show.target='_blank'; show.rel='noopener'; show.appendChild(icon('presentation')); show.appendChild(document.createTextNode(' Present the slides'));
+      var pdf=make('a','btn ghost'); pdf.href='/super/docs/Churpay-sales-presentation.pdf'; pdf.setAttribute('download','Churpay-sales-presentation.pdf'); pdf.appendChild(icon('file-type-pdf')); pdf.appendChild(document.createTextNode(' Download the PDF'));
+      acts.appendChild(show); acts.appendChild(pdf); p.shell.appendChild(acts);
+      p.shell.appendChild(make('p','sales-crm-fine','The slides open in a new tab. Use the arrow keys or Next to move, and the browser’s full-screen mode in the meeting.'));
+      p.focus();
+    });
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(planBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(planBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
