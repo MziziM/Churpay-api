@@ -1,0 +1,47 @@
+---
+// Founder 2026-10-12: "on our website we need it to scream security and safety of data".
+// Every point here is true in production today; the detail lives on /security.
+import Button from './Button.astro';
+const points = [
+  ['We never hold the money', 'Every gift settles into the church’s own bank account, the day after it is given.'],
+  ['Card details never touch Churpay', 'Paystack, which is PCI DSS certified, takes the card. We keep the last four digits for the receipt.'],
+  ['Your data stays in South Africa', 'Google Cloud in Johannesburg, encrypted at rest and in transit, on a private network.'],
+  ['Only the people you allow', 'Staff see only their part: giving, people, children or care. Every action is logged with who and when.'],
+  ['POPIA, with consent recorded', 'Each member’s WhatsApp and marketing consent is kept with the date. We never sell or share member data.'],
+  ['Backed up and tested', 'Daily backups and point-in-time recovery. A full restore was rehearsed in October 2026: nine minutes.'],
+];
+---
+<section class="safe" id="safety" aria-labelledby="safe-h">
+  <div class="safe-head">
+    <svg class="safe-lock" viewBox="0 0 64 72" aria-hidden="true">
+      <path d="M18 30V20a14 14 0 0 1 28 0v10" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <rect x="6" y="30" width="52" height="38" rx="10" fill="currentColor"/>
+      <circle cx="32" cy="46" r="6" fill="var(--teal-deep)"/><rect x="29" y="48" width="6" height="11" rx="3" fill="var(--teal-deep)"/>
+    </svg>
+    <div>
+      <span class="safe-eye">Security</span>
+      <h2 id="safe-h">Your offering and your people, <b>kept safe.</b></h2>
+      <p>A church trusts us with its money and its members. This is what protects both, every Sunday.</p>
+    </div>
+  </div>
+  <ul class="safe-grid">{points.map(([t, d]) => <li><b>{t}</b><span>{d}</span></li>)}</ul>
+  <div class="safe-foot"><Button href="/security" kind="teal">How we protect your church</Button><span>Questions from your IT person are welcome: <a href="/contact">ask us</a>.</span></div>
+</section>
+<style>
+.safe{background:var(--teal-deep);color:#fff;border-radius:34px;padding:56px 56px 48px;margin:30px 0 60px}
+.safe-head{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start;max-width:900px}
+.safe-lock{width:64px;height:72px;color:#fff;margin-top:6px}
+.safe-eye{font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.85;font-weight:500}
+.safe h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;line-height:1.04;margin:10px 0 0;color:#fff;text-wrap:balance}
+.safe h2 b{font-weight:500}
+.safe-head p{font-size:18px;line-height:1.5;margin:14px 0 0;max-width:56ch;color:rgba(255,255,255,.88)}
+.safe-grid{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.safe-grid li{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:20px 22px}
+.safe-grid b{display:block;font-size:19px;font-weight:500;line-height:1.2}
+.safe-grid span{display:block;font-size:14.5px;line-height:1.5;margin-top:8px;color:rgba(255,255,255,.86)}
+.safe-foot{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:32px;font-size:15px;color:rgba(255,255,255,.88)}
+.safe-foot a:not(.btn){color:#fff;text-decoration:underline;text-underline-offset:3px}
+.safe-foot :global(.btn){background:#fff;color:var(--teal-text);border-color:#fff}
+@media (max-width:980px){.safe{padding:36px 24px 32px;border-radius:26px}.safe-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.safe-head{grid-template-columns:1fr;gap:14px}.safe-lock{width:44px;height:50px}.safe-grid{grid-template-columns:1fr}}
+</style>
