@@ -5,7 +5,7 @@ import test from "node:test";
 // auth.js loads db.js, which insists on a connection string at import. Nothing here runs a query.
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
 const { normalizeSuperRole, requireSuperAdmin, requireSuperRole, signSuperToken } = await import("../src/auth.js");
-const { leadStatus, commissionKind, statementMonth, forecastChurches, calendarFile, stepFinishedBy, contactFinishesStep } = await import("../src/routes.super-sales.js");
+const { leadStatus, commissionKind, statementMonth, forecastChurches, calendarFile, stepFinishedBy, contactFinishesStep, townFromArea } = await import("../src/routes.super-sales.js");
 
 function run(middleware, token) {
   return new Promise((resolve) => {
@@ -226,7 +226,7 @@ test("a planned step is finished in one tap and stops being the next step; Demo 
   const api = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
   assert.match(js, /\['VISIT','','Church visited','map-pin'/);
   assert.match(js, /\['CALL','BOOKED','Demo booked','calendar-plus'/);
-  assert.match(js, /var nextValue=noAnswer\?'Call again':booked\?'Demo':\(planDone\|\|stale\)\?'':/);
+  assert.match(js, /var nextValue=(?:voicemail\?'WhatsApp: follow up on the voicemail':)?noAnswer\?'Call again':booked\?'Demo':\(planDone\|\|stale\)\?'':/);
   assert.match(js, /if\(booked\) body\.stage='DEMO';/);
   assert.match(api, /when \$9 and stage in \('NEW','CONTACTED'\) then 'DEMO'/);
 });
@@ -355,4 +355,23 @@ test("a comment on a church with no timeline is a note that is not contact, and 
   assert.match(route, /kind: "COMMENT"/);
   const crm = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
   assert.match(crm, /request\('\/leads\/'\+lead\.id\+'\/comments'/);
+});
+
+test("a lead's town is read from a street address: the suburb, not the street, postcode, province or church (founder 2026-10-12)", () => {
+  assert.equal(townFromArea("Phase 3, 14754 Amanda Street, Protea Glen, Johannesburg 1818"), "Protea Glen");
+  assert.equal(townFromArea("Mamelodi, Pretoria"), "Mamelodi");
+  assert.equal(townFromArea("Shammah Urban Church, 1671 Block G, Pretoria"), "Pretoria");
+  assert.equal(townFromArea("304 Section E, Ekangala, 1021"), "Ekangala");
+  assert.equal(townFromArea("5 Rente St, Ormonde. Joburg South (Xavier Licence Department)"), "Ormonde");
+  assert.equal(townFromArea("Westonaria"), "Westonaria");
+  assert.equal(townFromArea("Tembisa, Gauteng"), "Tembisa");
+  assert.equal(townFromArea(""), "");
+});
+
+test("the CRM has a voicemail button beside No answer, a call list, and a demo outcome form (founder 2026-10-12)", async () => {
+  const js = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(js, /\['CALL','VOICEMAIL','Left voicemail'/);
+  assert.match(js, /function doneList\(\)\{ return \[0,1,8,/);
+  assert.match(js, /function callList\(\)/);
+  assert.match(js, /key:'objections',label:'Their questions and objections'/);
 });

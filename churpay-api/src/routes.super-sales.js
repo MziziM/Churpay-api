@@ -38,11 +38,15 @@ const wrap = (fn) => async (req, res) => {
 
 export const LEAD_STAGES = ["NEW", "CONTACTED", "DEMO", "ONBOARDING", "TRIAL", "WON", "LOST"];
 const OPEN_STAGES = ["NEW", "CONTACTED", "DEMO", "ONBOARDING", "TRIAL"];
-const LEAD_SOURCES = ["BOOK_DEMO", "WEBSITE", "REP_LINK", "REFERRAL", "APP_STORE", "CONFERENCE", "NETWORK", "WALK_IN", "OTHER"];
+const LEAD_SOURCES = ["BOOK_DEMO", "WEBSITE", "REP_LINK", "REFERRAL", "APP_STORE", "CONFERENCE", "NETWORK", "WALK_IN", "RESEARCH", "OTHER"];
+// sign-ups and bookings that arrive by themselves: given to a rep who takes them as they come (founder 2026-10-12)
+const INBOUND_SOURCES = ["WEBSITE", "BOOK_DEMO", "APP_STORE"];
 const LEAD_INTERESTS = ["STARTER", "GROWTH", "CHURCH_PLUS", "UNSURE"];
 const SIZE_BANDS = ["SMALL", "MEDIUM", "LARGE"];
 const ACTIVITY_KINDS = ["CALL", "WHATSAPP", "VISIT", "DEMO", "EMAIL", "NOTE"];
-const ACTIVITY_OUTCOMES = ["REACHED", "NO_ANSWER"];
+// VOICEMAIL: a message left on the answering machine (founder 2026-10-12); like no answer, they were not reached
+const ACTIVITY_OUTCOMES = ["REACHED", "NO_ANSWER", "VOICEMAIL"];
+const NOT_REACHED = ["NO_ANSWER", "VOICEMAIL"];
 const LEAD_VIEWS = ["week", "booked", "followup", "won", "lost", "all"];
 const SALES_TIMEZONE = "Africa/Johannesburg";
 
@@ -50,6 +54,22 @@ const oneOf = (value, allowed, fallback) => {
   const key = text(value, 40).toUpperCase().replace(/[\s+-]+/g, "_");
   return allowed.includes(key) ? key : fallback;
 };
+
+// The town or suburb in an address, for grouping visits and reports (founder 2026-10-12: the area field held whole
+// street addresses, so every church was its own "area"). Street parts (a number, "Street", "Unit", "Block"…), postcodes,
+// provinces and the church's own name are dropped; the first place left is the suburb ("Phase 3, 14754 Amanda Street,
+// Protea Glen, Johannesburg 1818" → Protea Glen). The rep can always correct it on the lead.
+const PROVINCES = /^(gauteng|kwazulu[- ]?natal|kzn|limpopo|mpumalanga|north[- ]?west|free state|eastern cape|western cape|northern cape|south africa|rsa|za)$/i;
+const STREET_WORDS = /\b(street|str|st|road|rd|avenue|ave|drive|dr|boulevard|blvd|lane|crescent|cres|close|way|corner|cnr|block|unit|stand|erf|section|phase|extension|ext|plot|farm|no|number|building|complex|centre|center|mall|stadium|hall|department|licen[cs]e)\b\.?/i;
+const CHURCH_WORDS = /\b(church|ministr(y|ies)|tabernacle|chapel|assembly|fellowship|cathedral|temple|mission)\b/i;
+export function townFromArea(area) {
+  const raw = String(area || "").replace(/\([^)]*\)/g, " ").trim();
+  if (!raw) return "";
+  const parts = raw.split(/[,;\n]|\.\s+/).map((x) => x.replace(/\s+\d{4}\s*$/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const clean = parts.filter((x) => !/\d/.test(x) && !PROVINCES.test(x) && !STREET_WORDS.test(x) && !CHURCH_WORDS.test(x) && x.length >= 3);
+  const pick = clean[0] || parts.filter((x) => !PROVINCES.test(x)).pop() || "";
+  return pick.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 80);
+}
 
 function parseWhen(value) {
   if (value === null || value === "" || typeof value === "undefined") return null;
@@ -120,6 +140,7 @@ const LEAD_COLUMNS = `
   l.email,
   l.area,
   l.size_band as "sizeBand",
+  l.town,
   l.source,
   l.source_detail as "sourceDetail",
   l.interest,
@@ -226,7 +247,7 @@ export async function planFirstStepsFor(t, ownerEmail, leadIds = null) {
     `select id, phone, email from sales_leads
       where lower(owner_email) = lower($1) and next_step_at is null and stage in ('NEW','CONTACTED')
         and ($2::uuid[] is null or id = any($2::uuid[]))
-      order by created_at, church_name`,
+      order by case size_band when 'LARGE' then 0 when 'MEDIUM' then 1 when 'SMALL' then 3 else 2 end, created_at, church_name`, // big churches first (founder 2026-10-12)
     [ownerEmail, leadIds && leadIds.length ? leadIds : null]
   );
   if (!leads.length) return 0;
@@ -747,7 +768,58 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       });
     }
 
+    // A town for every lead that has an address but none yet (founder 2026-10-12)
+    const noTown = await db.any(`select id, area from sales_leads where town is null and coalesce(trim(area), '') <> '' limit 500`);
+    for (const row of noTown) { const town = townFromArea(row.area); if (town) await db.none(`update sales_leads set town = $2 where id = $1 and town is null`, [row.id, town]); }
+
+    // Onboarding that cannot finish (founder 2026-10-12: two churches sat in Onboarding for three weeks). A sign-up that
+    // no longer exists on churpay.com sends the lead back to Contacted with a call to help them sign up; a sign-up still
+    // waiting after three quiet days gets a step to help them finish, so it shows in the rep's list.
+    const orphaned = await db.any(
+      `update sales_leads l set onboarding_request_id = null, stage = 'CONTACTED',
+              next_step = 'Their sign-up did not go through: call and help them sign up', next_step_at = now(), updated_at = now()
+        where l.stage = 'ONBOARDING' and l.church_id is null and l.onboarding_request_id is not null
+          and not exists (select 1 from church_onboarding_requests o where o.id = l.onboarding_request_id)
+        returning l.id`);
+    for (const row of orphaned) await logActivity(db, row.id, { kind: "STAGE", note: "Their sign-up is no longer on churpay.com: back to Contacted to help them sign up", actorEmail: "system" });
+    await db.none(
+      `update sales_leads l set next_step = 'Help them finish signing up', next_step_at = now(), updated_at = now()
+        where l.stage = 'ONBOARDING' and l.church_id is null and l.next_step_at is null
+          and coalesce(l.last_activity_at, l.created_at) < now() - interval '3 days'`);
+
+    await assignInbound();
     await accrueCommissions();
+  }
+
+  // Website sign-ups, demo bookings and app-store enquiries go to the reps marked "Gets website sign-ups", the one
+  // with the fewest open churches first (founder 2026-10-12: a church was won with no rep on it, so nobody followed it
+  // or earned on it). With no such rep they wait for the owner under Assign leads, as before.
+  async function assignInbound() {
+    const reps = await db.any(
+      `select lower(r.email) as email, r.full_name as name,
+              (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as open
+         from sales_reps r where r.active and r.takes_inbound order by 3, r.created_at`);
+    if (!reps.length) return;
+    const leads = await db.any(
+      `select id, church_name as "churchName", source from sales_leads
+        where owner_email is null and stage not in ('WON','LOST') and source = any($1) and created_at >= now() - interval '30 days'
+        order by created_at`, [INBOUND_SOURCES]);
+    const given = new Map();
+    for (const lead of leads) {
+      reps.sort((a, b) => a.open - b.open);
+      const rep = reps[0];
+      const row = await db.oneOrNone(`update sales_leads set owner_email = $2, updated_at = now() where id = $1 and owner_email is null returning id`, [lead.id, rep.email]);
+      if (!row) continue;
+      rep.open += 1;
+      await logActivity(db, lead.id, { kind: "STAGE", note: `Given to ${rep.name}: a new ${lead.source === "BOOK_DEMO" ? "demo booking" : lead.source === "APP_STORE" ? "app enquiry" : "sign-up on churpay.com"}`, actorEmail: "system" });
+      if (!given.has(rep.email)) given.set(rep.email, []);
+      given.get(rep.email).push(lead.churchName);
+    }
+    for (const [repEmail, names] of given) {
+      // a first step at once, so the new church is in the rep's call list today or tomorrow
+      await db.tx((t) => planFirstStepsFor(t, repEmail)).catch((err) => console.error("[sales] inbound first steps", err?.message || err));
+      await notifyAssigned(repEmail, names, "system").catch(() => {});
+    }
   }
 
   // One commission per church, earned when its first paid plan payment clears (card or EFT invoice) and the free
@@ -1165,6 +1237,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           await logActivity(t, row.id, { kind: "NOTE", note: body.note, actorEmail: actor(req) });
         }
         if (body.accountId) await t.none(`update sales_leads set account_id = (select id from sales_accounts where id = $2) where id = $1`, [row.id, uuid(body.accountId)]);
+        const town = text(body.town, 80) || townFromArea(body.area);
+        if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
         return row;
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
@@ -1217,8 +1291,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           const lead = await t.one(
             `insert into sales_leads (church_name, contact_name, contact_role, phone, email, area, size_band, source, source_detail, interest, stage, next_step, owner_email, created_by)
              values ($1, nullif($2,''), nullif($3,''), nullif($4,''), nullif($5,''), nullif($6,''), $7, $8, nullif($9,''), $10, 'NEW', nullif($11,''), $12, $13) returning id`,
-            [churchName, text(r.contactName || r.contact, 120), text(r.contactRole || r.role, 80), text(r.phone, 40), email(r.email), text(r.area || r.town || r.city, 120), oneOf(r.sizeBand || r.size, SIZE_BANDS, null), oneOf(r.source, LEAD_SOURCES, "OTHER"), text(r.sourceDetail, 160), oneOf(r.interest || r.plan, LEAD_INTERESTS, "UNSURE"), text(r.nextStep, 160), ownerEmail, actor(req)]
+            [churchName, text(r.contactName || r.contact, 120), text(r.contactRole || r.role, 80), text(r.phone, 40), email(r.email), text(r.area || r.town || r.city, 120), oneOf(r.sizeBand || r.size, SIZE_BANDS, null), oneOf(r.source, LEAD_SOURCES, req.body?.source === "RESEARCH" ? "RESEARCH" : "OTHER"), text(r.sourceDetail, 160), oneOf(r.interest || r.plan, LEAD_INTERESTS, "UNSURE"), text(r.nextStep, 160), ownerEmail, actor(req)]
           );
+          const town = text(r.town || r.suburb, 80) || townFromArea(r.area || r.town || r.city);
+          if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [lead.id, town]);
           if (text(r.note || r.notes, 2000)) await logActivity(t, lead.id, { kind: "NOTE", note: r.note || r.notes, actorEmail: actor(req) });
           await logActivity(t, lead.id, { kind: "STAGE", note: "Imported from a spreadsheet", actorEmail: actor(req) });
           newIds.push(lead.id);
@@ -1255,14 +1331,15 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const params = []; let where = "l.stage not in ('WON','LOST')";
       if (ownerEmail) { params.push(ownerEmail); where += ` and lower(l.owner_email) = $${params.length}`; }
       const rows = await db.any(
-        `select l.id, l.church_name as "churchName", coalesce(nullif(trim(l.area), ''), 'Area not set') as area, l.stage, l.next_step as "nextStep",
+        `select l.id, l.church_name as "churchName", coalesce(nullif(trim(l.area), ''), 'Area not set') as area, nullif(trim(l.town), '') as town, l.stage, l.next_step as "nextStep",
                 l.next_step_at as "nextStepAt", l.phone, l.contact_name as "contactName", l.owner_email as "ownerEmail"
          from sales_leads l where ${where} order by 3, l.church_name`, params);
       // an area is the part before the first comma ("Protea Glen, Soweto" → Protea Glen) grouped with its town
       const groups = new Map();
       for (const r of rows) {
+        // the lead's town first (founder 2026-10-12); an address with no town falls back to its last part, as before
         const parts = String(r.area).split(",").map((x) => x.trim()).filter(Boolean);
-        const key = parts.length > 1 ? parts[parts.length - 1] : parts[0] || "Area not set";
+        const key = r.town || townFromArea(r.area === "Area not set" ? "" : r.area) || (parts.length > 1 ? parts[parts.length - 1] : parts[0]) || "Area not set";
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(r);
       }
@@ -1613,6 +1690,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         }
       });
       if (next.ownerEmail && next.ownerEmail !== (lead.ownerEmail || null)) notifyAssigned(next.ownerEmail, [next.churchName], actor(req));
+      // the town: as typed, or read from a changed address (founder 2026-10-12)
+      if (has("town") || (has("area") && (next.area || "") !== (lead.area || ""))) {
+        await db.none(`update sales_leads set town = nullif($2, '') where id = $1`, [lead.id, text(body.town, 80) || townFromArea(next.area)]);
+      }
       // A rep who hands a lead away can no longer load it; the owner role always can.
       const params = [lead.id];
       const fresh = await db.oneOrNone(`select ${LEAD_COLUMNS} ${LEAD_FROM} where l.id = $1`, params);
@@ -1630,10 +1711,27 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const kind = oneOf(body.kind, ACTIVITY_KINDS, null);
       if (!kind) throw failure(400, "Choose what happened: call, WhatsApp, visit, demo, email or note.");
       const outcome = ["CALL", "WHATSAPP"].includes(kind) ? oneOf(body.outcome, ACTIVITY_OUTCOMES, null) : null;
-      const note = text(body.note, 2000);
+      let note = text(body.note, 2000);
       if (kind === "NOTE" && !note) throw failure(400, "Write the note first.");
       const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
       const clientRef = text(body.clientRef, 80) || null;
+      // "Demo done" with what happened in it (founder 2026-10-12): who was there, their questions, the plan they lean
+      // to and when they decide; the plan they lean to becomes the lead's plan interest
+      let demoInterest = null;
+      if (kind === "DEMO" && body.demo && typeof body.demo === "object") {
+        const d = body.demo; const parts = [];
+        const attendees = text(d.attendees, 300); const objections = text(d.objections, 1000);
+        const decisionAt = d.decisionAt ? parseWhen(d.decisionAt) : null;
+        demoInterest = oneOf(d.interest, LEAD_INTERESTS, null);
+        const PLAN_WORDS = { STARTER: "Starter", GROWTH: "Growth", CHURCH_PLUS: "Church+", UNSURE: "not sure yet" };
+        if (attendees) parts.push(`With ${attendees}`);
+        if (objections) parts.push(`Questions: ${objections}`);
+        if (demoInterest) parts.push(`Leaning to ${PLAN_WORDS[demoInterest]}`);
+        if (decisionAt) parts.push(`Decision by ${new Date(decisionAt).toLocaleDateString("en-ZA", { timeZone: SALES_TIMEZONE, weekday: "long", day: "numeric", month: "long" })}`);
+        note = ["Demo done", ...parts, note].filter(Boolean).join(" · ").slice(0, 2000);
+      }
+      // the church's size, asked the first time they are reached (founder 2026-10-12: most leads had none)
+      const sizeBand = oneOf(body.sizeBand, SIZE_BANDS, null);
       if (clientRef && (await db.oneOrNone(`select 1 from sales_activities where client_ref = $1 and lead_id = $2`, [clientRef, lead.id]))) {
         return res.status(200).json({ lead: present(await loadLead(req, lead.id)), repeated: true });
       }
@@ -1677,6 +1775,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           `update sales_leads set
              last_activity_at = now(),
              no_answer_count = case when $2 then no_answer_count + 1 when $3 then 0 else no_answer_count end,
+             interest = coalesce($12, interest),
+             size_band = coalesce($13, size_band),
              stage = case when $9 and stage in ('NEW','CONTACTED') then 'DEMO' when stage = 'NEW' and $4 then 'CONTACTED' else stage end,
              next_step = case when $5 then nullif($6,'') else next_step end,
              next_step_at = case when $7 then $8 else next_step_at end,
@@ -1685,7 +1785,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
            where id = $1`,
           [
             lead.id,
-            outcome === "NO_ANSWER",
+            NOT_REACHED.includes(outcome),
             reached,
             reached || kind === "EMAIL",
             has("nextStep"),
@@ -1695,6 +1795,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             body.stage === "DEMO", // "Demo booked": the lead moves to Demo (never backwards)
             sequence,
             sequenceStep,
+            demoInterest,
+            sizeBand,
           ]
         );
         if (body.stage === "DEMO" && ["NEW", "CONTACTED"].includes(String(lead.stage || "").toUpperCase())) {
@@ -1825,7 +1927,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     recipients = [...new Set(recipients)].filter((e) => e && e !== author);
     if (!recipients.length) return;
     const KIND = { CALL: "Call", WHATSAPP: "WhatsApp", VISIT: "Visit", DEMO: "Demo", EMAIL: "Email", NOTE: "Note", STAGE: "Update" };
-    const OUT = { REACHED: "answered", NO_ANSWER: "no answer" };
+    const OUT = { REACHED: "answered", NO_ANSWER: "no answer", VOICEMAIL: "voicemail left" };
     const when = new Date(row.createdAt).toLocaleString("en-ZA", { timeZone: SALES_TIMEZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
     const base = String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
     for (const to of recipients) {
@@ -2135,7 +2237,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     r.earns_commission as "earnsCommission", r.created_at as "createdAt", r.referral_code as "referralCode",
     r.commission_growth_cents as "commissionGrowthCents", r.commission_church_plus_cents as "commissionChurchPlusCents",
     r.commission_annual_cents as "commissionAnnualCents", r.bonus_target as "bonusTarget", r.bonus_cents as "bonusCents", r.commission_clawback_days as "clawbackDays",
-    r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled",
+    r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled", r.takes_inbound as "takesInbound",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as "openLeads",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON' and l.won_at >= now() - interval '30 days') as "won30d",
     (select max(a.created_at) from sales_activities a where lower(a.actor_email) = lower(r.email)) as "lastActivityAt",
@@ -2272,6 +2374,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await db.none(`update sales_reps set monthly_target = $2, updated_at = now() where id = $1`, [rep.id, monthly]);
       }
       if (has("digestSmsEnabled")) await db.none(`update sales_reps set digest_sms_enabled = $2, updated_at = now() where id = $1`, [rep.id, body.digestSmsEnabled === true || body.digestSmsEnabled === "true"]);
+      if (has("takesInbound")) await db.none(`update sales_reps set takes_inbound = $2, updated_at = now() where id = $1`, [rep.id, body.takesInbound === true || body.takesInbound === "true"]);
       if (has("earnsCommission")) await db.none(`update sales_reps set earns_commission = $2, updated_at = now() where id = $1`, [rep.id, body.earnsCommission === true]);
 
       let password = null;
