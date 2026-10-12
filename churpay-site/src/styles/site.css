@@ -404,10 +404,9 @@ footer.foot .foot-apps{width:auto;margin:0}
 .cookiebar .btn:not(.outl){background:var(--ink);color:#fff;border:0}
 
 /* ---------- hero on phones (2026-10-12): eyebrow, short line, full-width buttons, trust rows, the real app ---------- */
-.hero-eye,.hero-trust{display:none}
+.hero-trust{display:none}
 @media (max-width:640px){
   .hero{padding-top:22px}
-  .hero-eye{display:block;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--art-dark);font-weight:500;margin-bottom:12px}
   .hero h1{font-size:58px;line-height:.98;letter-spacing:-.03em}
   .hero .sub{margin:16px 0 22px;gap:18px}
   .hero .sub p{font-size:18px;line-height:1.45;color:var(--ink)}
