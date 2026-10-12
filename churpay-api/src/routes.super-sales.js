@@ -390,7 +390,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const me = actor(req);
     let rep = await db.oneOrNone(
       `select id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission",
-              referral_code as "referralCode", calendar_token as "calendarToken", monthly_target as "monthlyTarget"
+              referral_code as "referralCode", calendar_token as "calendarToken", monthly_target as "monthlyTarget", contact_email as "contactEmail"
        from sales_reps where lower(email) = $1 limit 1`,
       [me]
     );
@@ -404,7 +404,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       // "Owner" row appeared for the Gmail address)
       rep = await db.oneOrNone(
         `select r.id, lower(r.email) as email, r.full_name as "fullName", r.phone, r.active, r.earns_commission as "earnsCommission",
-                r.referral_code as "referralCode", r.calendar_token as "calendarToken", r.monthly_target as "monthlyTarget"
+                r.referral_code as "referralCode", r.calendar_token as "calendarToken", r.monthly_target as "monthlyTarget", r.contact_email as "contactEmail"
            from sales_reps r join super_admin_credentials c on lower(c.email) = lower(r.email)
           where coalesce(c.super_role, 'OWNER') = 'OWNER' and r.active order by r.created_at limit 1`
       );
@@ -415,7 +415,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
          values ($1, $2, false, $3)
          on conflict (lower(email)) do update set updated_at = now()
          returning id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission",
-                   referral_code as "referralCode", calendar_token as "calendarToken", monthly_target as "monthlyTarget"`,
+                   referral_code as "referralCode", calendar_token as "calendarToken", monthly_target as "monthlyTarget", contact_email as "contactEmail"`,
         [me, text(process.env.SUPER_ADMIN_NAME, 80) || "Owner", newReferralCode(text(process.env.SUPER_ADMIN_NAME, 80) || "owner")]
       );
     }
@@ -2237,7 +2237,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     r.earns_commission as "earnsCommission", r.created_at as "createdAt", r.referral_code as "referralCode",
     r.commission_growth_cents as "commissionGrowthCents", r.commission_church_plus_cents as "commissionChurchPlusCents",
     r.commission_annual_cents as "commissionAnnualCents", r.bonus_target as "bonusTarget", r.bonus_cents as "bonusCents", r.commission_clawback_days as "clawbackDays",
-    r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled", r.takes_inbound as "takesInbound",
+    r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled", r.takes_inbound as "takesInbound", r.contact_email as "contactEmail",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as "openLeads",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON' and l.won_at >= now() - interval '30 days') as "won30d",
     (select max(a.created_at) from sales_activities a where lower(a.actor_email) = lower(r.email)) as "lastActivityAt",
@@ -2320,6 +2320,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const active = has("active") ? body.active === true : rep.active;
       if (!active && rep.email === actor(req)) throw failure(400, "You cannot deactivate yourself.");
 
+      // Your own record (founder 2026-10-12: renaming "Owner" failed because the form also carried a new email): the
+      // sign-in stays, and the other address becomes the email on your signature, so the name and phone save too.
+      if (rep.email === actor(req) && (has("email") || has("contactEmail"))) {
+        const wanted = email(has("contactEmail") ? body.contactEmail : body.email);
+        if (wanted && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(wanted)) throw failure(400, "Enter a valid email address.");
+        await db.none(`update sales_reps set contact_email = $2, updated_at = now() where id = $1`, [rep.id, wanted && wanted !== rep.email ? wanted : null]);
+        delete body.email;
+      }
       // A new work email (a rep moved from a shared address such as sales@ to their own): the sign-in and everything
       // in their name moves with it, so leads, timeline, commission and ratings stay theirs. They sign in again with it.
       if (has("email") && email(body.email) && email(body.email) !== rep.email) {
