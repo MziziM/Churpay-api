@@ -411,8 +411,8 @@ footer.foot .foot-apps{width:auto;margin:0}
   .hero .sub{margin:16px 0 22px;gap:18px}
   .hero .sub p{font-size:18px;line-height:1.45;color:var(--ink)}
   .hero .hero-a{display:none}
-  .hero .sub .ctas{display:grid;grid-template-columns:1fr;gap:10px}
-  .hero .sub .ctas .btn{width:100%;justify-content:center;height:52px;font-size:16.5px}
+  /* founder 2026-10-12: 'set up your church and see sunday are unnecessary on phone' (Start free sits in the top bar) */
+  .hero .sub .ctas{display:none}
   .hero .sub small{display:none}
   .hero-trust{display:grid;gap:8px;list-style:none;margin:18px 0 0;padding:0}
   .hero-trust li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;background:var(--art-pale2);border-radius:18px;padding:10px 14px}
