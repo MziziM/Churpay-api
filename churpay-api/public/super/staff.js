@@ -10,6 +10,11 @@
   function btn(label, iconName, cls){ var b=make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); return b; }
   function clear(node){ while(node&&node.firstChild) node.removeChild(node.firstChild); }
   function fail(err){ if(C()) C().toast(err&&err.message?err.message:'Something went wrong'); }
+  // What's new (2026-10-09) was written against helpers this file never had, so the pill opened empty (founder
+  // 2026-10-12, screenshot): the same card, status chip and date as At risk and Message churches use
+  function card(title, sub){ var c=make('section','card sunset sales-crm-records'); c.setAttribute('data-sunset-record','1'); c.appendChild(make('h3','',title)); if(sub) c.appendChild(make('div','sub',sub)); return c; }
+  function chip(kind, text){ return make('em','stw '+kind,text); }
+  function day(at){ return at?new Date(at).toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}):''; }
   function request(path, opts){
     opts=opts||{}; var token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(_e){}
     var headers={Authorization:'Bearer '+token}; if(typeof opts.body!=='undefined') headers['Content-Type']='application/json';
