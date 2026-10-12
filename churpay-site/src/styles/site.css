@@ -409,8 +409,7 @@ footer.foot .foot-apps{width:auto;margin:0}
   .hero{padding-top:22px}
   .hero h1{font-size:58px;line-height:.98;letter-spacing:-.03em}
   .hero .sub{margin:16px 0 22px;gap:18px}
-  .hero .sub p{font-size:18px;line-height:1.45;color:var(--ink)}
-  .hero .hero-a{display:none}
+  .hero .sub p{font-size:18px;line-height:1.45}
   /* founder 2026-10-12: 'set up your church and see sunday are unnecessary on phone' (Start free sits in the top bar) */
   .hero .sub .ctas{display:none}
   .hero .sub small{display:none}
