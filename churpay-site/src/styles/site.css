@@ -402,3 +402,29 @@ footer.foot .foot-apps{width:auto;margin:0}
 .cookiebar-btns{display:flex;gap:8px}
 .cookiebar .btn{height:40px;padding:0 18px;font-size:14px;cursor:pointer;font-family:inherit}
 .cookiebar .btn:not(.outl){background:var(--ink);color:#fff;border:0}
+
+/* ---------- hero on phones (2026-10-12): eyebrow, short line, full-width buttons, trust rows, the real app ---------- */
+.hero-eye,.hero-trust{display:none}
+@media (max-width:640px){
+  .hero{padding-top:22px}
+  .hero-eye{display:block;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--art-dark);font-weight:500;margin-bottom:12px}
+  .hero h1{font-size:58px;line-height:.98;letter-spacing:-.03em}
+  .hero .sub{margin:16px 0 22px;gap:18px}
+  .hero .sub p{font-size:18px;line-height:1.45;color:var(--ink)}
+  .hero .hero-a{display:none}
+  .hero .sub .ctas{display:grid;grid-template-columns:1fr;gap:10px}
+  .hero .sub .ctas .btn{width:100%;justify-content:center;height:52px;font-size:16.5px}
+  .hero .sub small{display:none}
+  .hero-trust{display:grid;gap:8px;list-style:none;margin:18px 0 0;padding:0}
+  .hero-trust li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;background:var(--art-pale2);border-radius:18px;padding:10px 14px}
+  .hero-trust li:nth-child(2){background:var(--art-sky)}
+  .hero-trust li:nth-child(3){background:var(--page)}
+  .hero-trust svg{width:44px;height:41px}
+  .hero-trust b{display:block;font-size:15px;font-weight:500;color:var(--ink);line-height:1.25}
+  .hero-trust span{font-size:13.5px;color:var(--muted);line-height:1.35}
+  .hero-apps{margin-top:16px}
+  .street{height:400px;border-radius:30px 30px 0 0}
+  .street .note{display:none}
+  .street .web-phone{display:block;width:392px;background:#2A1F1C;border-radius:56px;padding:12px;right:auto;left:50%;bottom:-285px;transform:translateX(-50%) scale(.62);transform-origin:bottom center}
+  .street .web-phone .scr{border-radius:44px;overflow:hidden}
+}
