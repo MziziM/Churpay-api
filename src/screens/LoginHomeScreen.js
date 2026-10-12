@@ -14,7 +14,7 @@ import Svg, { Path, Rect } from "react-native-svg";
 import { IllustrationProvider } from "../illustrations";
 import { usePalette } from "../illustrations/palette";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
-import { getPublicChurchVisit } from "../api";
+import { getBiometricEnabled, getPublicChurchVisit } from "../api";
 
 // How long the "we closed your session" notice still describes something the person remembers.
 const SESSION_ENDED_NOTICE_MS = 10 * 60 * 1000;
@@ -68,6 +68,9 @@ export default function LoginHomeScreen({ navigation }) {
     return () => { cancelled = true; };
   }, [church?.id]);
   const [ended, setEnded] = useState(null);
+  // Face ID / fingerprint is still set up: the session was locked, not deleted, so it opens again (founder 2026-10-12).
+  const [biometricOn, setBiometricOn] = useState(false);
+  useEffect(() => { getBiometricEnabled().then((on) => setBiometricOn(!!on)).catch(() => {}); }, [ended]);
 
   // "We closed your session" explains a sign-out that just happened. It is a notice, not a state to come
   // back to, so it is consumed the moment it is read: force-quitting from this screen used to leave the
@@ -147,9 +150,25 @@ export default function LoginHomeScreen({ navigation }) {
           </View>
           <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: ui(30), letterSpacing: -0.5 }}>{t("Signed out to keep you safe.")}</Text>
           <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{awayLine}</Text>
+          {church?.name ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+              <View style={{ width: ui(36), height: ui(36), borderRadius: ui(18), backgroundColor: palette.background, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: ui(36), height: ui(36) }} resizeMode="cover" /> : <Illo id="ob-church" width={ui(26)} />}
+              </View>
+              <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.body, fontSize: ui(14) }} numberOfLines={2}>{church.name}</Text>
+            </View>
+          ) : null}
           <View style={{ flex: 1 }} />
+          {biometricOn ? (
+            <WideButton
+              tone="action"
+              icon={Platform.OS === "ios" ? "scan-outline" : "finger-print-outline"}
+              label={Platform.OS === "ios" ? t("Unlock with Face ID") : t("Unlock with fingerprint")}
+              onPress={() => { clearEnded(); goForm({}); }}
+            />
+          ) : null}
           <WideButton
-            tone="action"
+            tone={biometricOn ? "ghost" : "action"}
             icon={lastIsApple ? "logo-apple" : lastIsGoogle ? "logo-google" : undefined}
             label={primaryLabel}
             onPress={() => { clearEnded(); goForm({ lastMethod: last?.method, autoStart: lastIsApple || lastIsGoogle ? last.method : undefined }); }}

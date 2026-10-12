@@ -456,6 +456,21 @@ export async function setBiometricEnabled(enabled) {
   return false;
 }
 
+// Sign out on this phone but keep the Face ID / fingerprint-protected copy of the session, so the next unlock opens
+// it again (founder 2026-10-12: "biometric always fail" — the away-timeout and Log out deleted the saved session while
+// biometric unlock stayed on, so every later fingerprint found nothing). Only when biometric unlock is on; otherwise
+// the session is wiped as before. Returns true when a locked copy was kept.
+export async function lockSessionForBiometricUnlock() {
+  const biometricOn = await getBiometricEnabled().catch(() => false);
+  if (!biometricOn) {
+    await setSessionToken(null);
+    return false;
+  }
+  cachedToken = null;
+  await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]).catch(() => {});
+  return true;
+}
+
 export async function disableBiometricUnlockForSharedDevice() {
   const existingToken = String(cachedToken || "").trim();
   await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0");

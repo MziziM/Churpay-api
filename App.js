@@ -200,6 +200,7 @@ import {
   deleteMyAccount,
   respondChurchLifeVolunteerSchedule,
   unlockSessionWithBiometrics,
+  lockSessionForBiometricUnlock,
   getMyHousehold,
 } from "./src/api";
 import {
@@ -4530,6 +4531,21 @@ function AuthProvider({ children }) {
       }
       const normalized = normalizeProfileOrganizationAliases(nextProfile);
       await AsyncStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(normalized));
+      // Keep the signed-out screens on the member's own church: "Give without signing in" needs its join code
+      // (founder 2026-10-12: after the session closed, members had to search for their church).
+      const rememberedCode = getProfileJoinCode(normalized);
+      const rememberedName = normalized?.churchName || normalized?.church?.name || normalized?.organization?.name || "";
+      if (rememberedCode && rememberedName) {
+        rememberChurch({
+          joinCode: rememberedCode,
+          id: normalized?.churchId || normalized?.church?.id || null,
+          name: rememberedName,
+          logoUrl: normalized?.churchLogoUrl || normalized?.church?.logoUrl || normalized?.organization?.logoUrl || "",
+          town: normalized?.church?.city || normalized?.organization?.city || "",
+          serviceSchedule: normalized?.church?.serviceSchedule || normalized?.organization?.serviceSchedule || [],
+          illustrationPalette: normalized?.church?.illustrationPalette || normalized?.organization?.illustrationPalette || "soweto-sunset",
+        }).catch(() => {});
+      }
     } catch (_err) {
       // Non-fatal. Profile cache is best-effort.
     }
@@ -4917,8 +4933,10 @@ function AuthProvider({ children }) {
     [refreshProfile, refreshUnreadNotificationCount, saveCachedProfile]
   );
 
-  const logout = useCallback(async () => {
-    if (__DEV__) console.log("[auth] logout called");
+  // keepBiometricSession: the away-timeout and the Log out button lock the session behind Face ID / fingerprint instead
+  // of deleting it (founder 2026-10-12); invalid sessions, sign-out-everywhere and account deletion still wipe it.
+  const logout = useCallback(async ({ keepBiometricSession = false } = {}) => {
+    if (__DEV__) console.log("[auth] logout called", { keepBiometricSession });
     const pushToken = pushTokenRef.current;
     const pushDeviceId = pushDeviceIdRef.current;
     pushTokenRef.current = null;
@@ -4926,8 +4944,11 @@ function AuthProvider({ children }) {
     if (pushToken || pushDeviceId) {
       await safe(unregisterPushToken({ token: pushToken || undefined, deviceId: pushDeviceId || undefined }));
     }
-    await apiLogout();
-    await setSessionToken(null);
+    const locked = keepBiometricSession ? await safe(lockSessionForBiometricUnlock()) : false;
+    if (!locked) {
+      await apiLogout();
+      await setSessionToken(null);
+    }
     await saveCachedProfile(null);
     setTokenState(null);
     setProfile(null);
@@ -15501,7 +15522,7 @@ function ProfileScreen({ navigation, route }) {
   };
 
   const onLogout = async () => {
-    await logout();
+    await logout({ keepBiometricSession: true });
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 
@@ -23121,7 +23142,7 @@ function RootNavigator() {
     clearInactivityTimer();
     clearInactivityWarningTimer();
     try {
-      await logout();
+      await logout({ keepBiometricSession: true });
       try {
         await AsyncStorage.setItem("churpay.session.ended", JSON.stringify({ minutes: IDLE_TIMEOUT_MINUTES, at: Date.now() }));
       } catch (_flagErr) {}
@@ -23364,7 +23385,7 @@ function RootNavigator() {
                   onPress={async () => {
                     setInactivityMessage(null);
                     try {
-                      await logout();
+                      await logout({ keepBiometricSession: true });
                     } catch (_err) {
                       // no-op
                     }

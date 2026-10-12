@@ -2610,5 +2610,7 @@
   "Tap the microphone and speak.": "Thinta imakrofoni bese ukhuluma.",
   "Record again": "Qopha futhi",
   "Voice testimony": "Ubufakazi ngezwi",
-  "Could not load the recording.": "Ayikwazanga ukulayisha okuqoshiwe."
+  "Could not load the recording.": "Ayikwazanga ukulayisha okuqoshiwe.",
+  "Unlock with Face ID": "Vula nge-Face ID",
+  "Unlock with fingerprint": "Vula ngesigxivizo somunwe"
 }

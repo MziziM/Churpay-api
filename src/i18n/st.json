@@ -2610,5 +2610,7 @@
   "Tap the microphone and speak.": "Tobetsa maekrofono ebe o bua.",
   "Record again": "Rekota hape",
   "Voice testimony": "Bopaki ba lentswe",
-  "Could not load the recording.": "Ha e a kgona ho jarolla rekoto."
+  "Could not load the recording.": "Ha e a kgona ho jarolla rekoto.",
+  "Unlock with Face ID": "Bula ka Face ID",
+  "Unlock with fingerprint": "Bula ka monwana"
 }

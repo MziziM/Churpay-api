@@ -2610,5 +2610,7 @@
   "Tap the microphone and speak.": "Tap the microphone and speak.",
   "Record again": "Record again",
   "Voice testimony": "Voice testimony",
-  "Could not load the recording.": "Could not load the recording."
+  "Could not load the recording.": "Could not load the recording.",
+  "Unlock with Face ID": "Unlock with Face ID",
+  "Unlock with fingerprint": "Unlock with fingerprint"
 }
