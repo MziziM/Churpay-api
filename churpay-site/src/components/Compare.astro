@@ -2,6 +2,8 @@
 // Founder 2026-10-12: "compare churpay with speedpoint, cash giving and efts".
 // Churpay's column states its real costs (Paystack's fee comes off the payout); the others are described generally, no brands.
 const cols = ['Churpay', 'A card machine', 'Cash in the plate', 'EFT to the church account'];
+// founder 2026-10-12: 'add life to it by adding our illustrations'
+const art = ['ob-qr', 'ob-card', 'ob-plate', 'ob-bank'];
 const rows = [
   ['Where members can give', ['In the app, by QR code or a link, from anywhere', 'Only at the machine, in the building', 'Only in the building, on the day', 'From their banking app']],
   ['What it costs the church', ['Paystack’s 2,9% + R1 plus VAT, off the payout. Churpay’s fee is added on top and paid by the giver, who sees it first', 'About 3% a tap, plus buying or renting the machine', 'Bank fees to deposit it, and someone’s Sunday afternoon', 'Bank charges vary. The giver pays their own bank’s fee']],
@@ -11,14 +13,20 @@ const rows = [
   ['Safety', ['No cash to carry. Card details stay at Paystack. Every action is logged', 'Safe for cards, but a machine can go missing', 'Counted late, carried home in a car', 'Safe at the bank, slow to match']],
   ['Monthly giving, away from church', ['Yes, once or every month, from anywhere', 'No', 'No', 'Only if the member sets it up and keeps it going']],
 ];
+import Illo from './Illo.astro';
 ---
 <section class="cmp" id="compare" aria-labelledby="cmp-h">
-  <h2 id="cmp-h">Churpay, a card machine, cash or EFT. <b>Side by side.</b></h2>
-  <p class="cmp-lead">Most churches use all four. Churpay does not replace the plate: cash is counted in Churpay too, by a recorder and a witness, with no fee.</p>
+  <div class="cmp-head">
+    <div>
+      <h2 id="cmp-h">Churpay, a card machine, cash or EFT. <b>Side by side.</b></h2>
+      <p class="cmp-lead">Most churches use all four. Churpay does not replace the plate: cash is counted in Churpay too, by a recorder and a witness, with no fee.</p>
+    </div>
+    <Illo name="il-usher" vb="0 0 150 104" class="cmp-char" />
+  </div>
   <div class="cmp-wrap">
     <table class="cmp-t">
-      <thead><tr><th></th>{cols.map((c, i) => <th class:list={{ us: i === 0 }}>{c}</th>)}</tr></thead>
-      <tbody>{rows.map(([label, cells]) => <tr><th scope="row">{label}</th>{cells.map((c, i) => <td class:list={{ us: i === 0 }} data-col={cols[i]}>{c}</td>)}</tr>)}</tbody>
+      <thead><tr><th></th>{cols.map((c, i) => <th class:list={{ us: i === 0 }}><span class="cmp-obj"><Illo name={art[i]} /></span>{c}</th>)}</tr></thead>
+      <tbody>{rows.map(([label, cells]) => <tr><th scope="row">{label}</th>{cells.map((c, i) => <td class:list={{ us: i === 0 }} data-col={cols[i]}><Illo name={art[i]} class="cmp-mini" />{c}</td>)}</tr>)}</tbody>
     </table>
   </div>
   <p class="cmp-note">Card machine and bank costs differ by provider; these are typical South African figures. Churpay’s fees are on <a href="/pricing">Plans</a>.</p>
@@ -28,6 +36,9 @@ const rows = [
 .cmp h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;line-height:1.04;max-width:18ch;text-wrap:balance;margin:0}
 .cmp h2 b{font-weight:500}
 .cmp-lead{color:var(--muted);font-size:18px;max-width:62ch;margin:16px 0 0}
+.cmp-head{display:grid;grid-template-columns:1fr 280px;gap:40px;align-items:end}
+.cmp :global(.cmp-char){width:280px;height:194px;display:block}
+.cmp-obj{display:block;height:78px;margin-bottom:10px}.cmp-obj :global(svg){width:84px;height:78px}
 .cmp-wrap{overflow-x:auto;margin-top:34px}
 .cmp-t{width:100%;min-width:860px;border-collapse:separate;border-spacing:0;font-size:15.5px}
 .cmp-t thead th{text-align:left;font-size:20px;font-weight:500;letter-spacing:-.01em;padding:22px 18px 16px;vertical-align:bottom}
@@ -39,8 +50,9 @@ const rows = [
 .cmp-t tbody tr:last-child .us{border-radius:0 0 26px 26px}
 .cmp-t td.us{font-weight:500;border-top-color:rgba(143,63,44,.15)}
 .cmp-note{color:var(--faint);font-size:13.5px;margin:16px 0 0}
+.cmp-t td :global(.cmp-mini){display:none}
 .cmp-note a{color:var(--teal-text)}
-@media (max-width:860px){.cmp{padding:44px 0 20px}}
+@media (max-width:860px){.cmp{padding:44px 0 20px}.cmp-head{grid-template-columns:1fr}.cmp :global(.cmp-char){width:200px;height:139px}}
 /* phones: each question becomes a card with the four answers stacked, Churpay first */
 @media (max-width:700px){
   .cmp-t,.cmp-t tbody,.cmp-t tr,.cmp-t th,.cmp-t td{display:block;width:auto;min-width:0}
@@ -49,7 +61,9 @@ const rows = [
   .cmp-t tbody th{border:0;padding:0 0 10px;width:auto;font-size:16px;color:var(--ink);font-weight:500}
   .cmp-t td{border-top:1px solid var(--line);padding:10px 0;font-size:14.5px}
   .cmp-t td::before{content:attr(data-col);display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-bottom:3px;font-weight:400}
-  .cmp-t td.us{background:var(--art-pale2);border-radius:14px;padding:10px 12px;border-top:0;margin-bottom:4px}
+  .cmp-t td{position:relative;padding-left:46px}.cmp-t td.us{padding-left:56px}
+  .cmp-t td :global(.cmp-mini){display:block;position:absolute;left:0;top:10px;width:38px;height:36px}.cmp-t td.us :global(.cmp-mini){left:10px}
+  .cmp-t td.us{background:var(--art-pale2);border-radius:14px;padding:10px 12px 10px 58px;border-top:0;margin-bottom:4px}
   .cmp-t td.us::before{color:var(--teal-text);font-weight:500}
   .cmp-t tbody tr:last-child .us{border-radius:14px}
 }
