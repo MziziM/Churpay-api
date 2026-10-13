@@ -19,17 +19,18 @@ def buckets(X):
         for k,v in r['other'].items(): t[k]=t.get(k,0)+v
     return t
 FB=buckets(F); SB=buckets(S)
-order=[('Sales team (reps)','Reps: R10,000 base + R3,000 fuel + commission. 4 in Gauteng from November (North, South, East, West), 2 KZN Jan 2027, 2 Eastern Cape Mar 2027, 1 Western Cape and 1 Limpopo/Mpumalanga May 2027; 4 more in Gauteng and 2 in KZN in Jan 2028'),
+order=[('Sales team (reps)','Reps: R10,000 base + R3,000 fuel + commission. Every city with its own rep in four waves during 2027 (funded: 4 in Gauteng from November and each wave a quarter sooner); 4 more in Gauteng and 2 in KZN in Jan 2028, 3 and 1 in Jul 2028'),
 ('Product team','2 senior developers from December 2026 and 1 app and testing developer from January 2027. Today Churpay depends on the founder alone'),
 ('Onboarding and support','2 people moving churches in and answering calls, plus 1 for every 300 live churches'),
 ('Denominations and marketing','Conferences, denomination deals, pastor and treasurer events, online ads'),
 ('Regional leads','2 leads from February 2027 (Gauteng, and KZN with the Eastern Cape) so the founder is not on the road every week'),
+('National sales manager','Self-funded: R35,000 base, R6,000 travel and R100 per church the team brings live, from April 2027'),
 ('Founder salary','R40,000 a month, the highest salary in the company'),
 ('Accountant, office and admin','Accountant, a small office, tools'),
 ('Servers and tools','Johannesburg servers, standby server, email, WhatsApp, app stores'),
 ('Trust and compliance','POPIA review, security testing and payment and legal advice (once, Dec 2026 to Feb 2027)'),
 ('Founder travel','Less travel than the self-funded plan; the leads visit churches')]
-spend_rows="".join(f'<tr><td><b>{html.escape(k)}</b></td><td>{html.escape(d)}</td><td class="r num">{M(FB.get(k,0))}</td><td class="r num">{M(SB.get(k,0)) if SB.get(k,0) else "–"}</td></tr>' for k,d in order)
+spend_rows="".join(f'<tr><td><b>{html.escape(k)}</b></td><td>{html.escape(d)}</td><td class="r num">{M(FB.get(k,0)) if FB.get(k,0) else "–"}</td><td class="r num">{M(SB.get(k,0)) if SB.get(k,0) else "–"}</td></tr>' for k,d in order)
 ftot=sum(FB.values()); stot=sum(SB.values())
 spend_rows+=f'<tr class="tot"><td><b>Total spend, 24 months</b></td><td>Most of it is paid by the churches the reps sign</td><td class="r num"><b>{M(ftot)}</b></td><td class="r num"><b>{M(stot)}</b></td></tr>'
 spend_rows+=f'<tr><td><b>Revenue, 24 months</b></td><td>Subscriptions and the giver-paid fee per gift</td><td class="r num">{M(F["rev"])}</td><td class="r num">{M(S["rev"])}</td></tr>'

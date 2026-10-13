@@ -4,7 +4,7 @@ import json, os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 MONTHS=[(2026,11),(2026,12)]+[(2027,m) for m in range(1,13)]+[(2028,m) for m in range(1,11)]
 LBL=["Nov 26","Dec 26"]+[f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]} 27" for m in range(1,13)]+[f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'][m-1]} 28" for m in range(1,11)]
-PAY=1280; STARTER=400; F={'GP':1.0,'KZN':0.86,'EC':0.80,'WC':0.85,'LM':0.80}
+PAY=1280; STARTER=400; F={'GP':1.0,'KZN':0.86,'EC':0.80,'WC':0.85,'LM':0.80,'OT':0.80}  # OT: Free State, North West, Northern Cape
 CHURN=0.01; REP_FIXED=13000; REP_COMM=6000  # base+fuel; commission+bonus at 10 paying
 def idx(y,m): return MONTHS.index((y,m))
 def run(hires, extra_cost, denom_from=None, denom_per=0, name="", rate=10):
@@ -27,6 +27,7 @@ def run(hires, extra_cost, denom_from=None, denom_per=0, name="", rate=10):
         rev=sum(paying[k]*PAY*F[k]+starter[k]*STARTER*F[k] for k in F)
         churches=sum(paying.values())+sum(starter.values())
         rep_cost=sum(REP_FIXED+(REP_COMM*rate/10 if t-s>=1 else 0) for s,r in active)
+        global NEW_LIVE; NEW_LIVE=len(selling)*(rate+5)
         other=extra_cost(t, churches)
         cost=rep_cost+sum(other.values())
         cash+=rev-cost; cum_rev+=rev; cum_cost+=cost
@@ -36,13 +37,23 @@ def run(hires, extra_cost, denom_from=None, denom_per=0, name="", rate=10):
     first_profit=LBL[last_loss+1] if last_loss+1<len(LBL) else 'after Oct 28'
     return dict(name=name,rows=rows,low=round(low),lowm=lowm,rev=round(cum_rev),cost=round(cum_cost),first_profit=first_profit)
 
+NEW_LIVE=0
+# Self-funded path, every city (founder 2026-10-13): four waves of city reps in 2027 and a national sales manager from
+# April 2027 (R35,000 base, R6,000 travel, R100 per church the team brings live), who replaces the 2028 promotion of a
+# rep to national team leader, so that rep keeps selling. Marketing adds R1,500 a month for each extra city opened.
+CITY_OPEN={(2027,4):3,(2027,7):3,(2027,10):3}  # extra cities beyond the earlier plan, per wave
 def self_cost(t,ch):
     y,m=MONTHS[t]
-    c={'Founder salary':40000,'Founder travel':23000 if (y,m)>=(2027,1) else 8000,'Servers and tools':20000,'Marketing':10000,'Accountant and admin':8000}
+    c={'Founder salary':40000,'Founder travel':23000 if (y,m)>=(2027,1) else 8000,'Servers and tools':20000,'Accountant and admin':8000}
+    c['Marketing']=10000+1500*sum(n for d,n in CITY_OPEN.items() if (y,m)>=d)
     c['Support']=(10000*max(1,int(ch//300))) if (y,m)>=(2027,7) else 0
-    c['National team leader']=29000 if y==2028 else 0
+    c['National sales manager']=(35000+6000+100*NEW_LIVE) if (y,m)>=(2027,4) else 0
     return c
-self_h=[(0,'GP',1),(idx(2027,1),'GP',1),(idx(2027,1),'KZN',2),(idx(2027,7),'EC',2),(idx(2028,1),'GP',-1),(idx(2028,1),'GP',4),(idx(2028,1),'KZN',2),(idx(2028,7),'GP',3),(idx(2028,7),'KZN',1)]
+self_h=[(0,'GP',1),(idx(2027,1),'GP',1),(idx(2027,1),'KZN',2),
+        (idx(2027,4),'GP',1),(idx(2027,4),'WC',1),(idx(2027,4),'OT',1),            # Ekurhuleni, Cape Town, Bloemfontein
+        (idx(2027,7),'EC',2),(idx(2027,7),'WC',1),(idx(2027,7),'LM',2),            # Gqeberha, East London, Cape Town 2, Polokwane, Mbombela
+        (idx(2027,10),'OT',2),(idx(2027,10),'KZN',1),                              # Rustenburg/Mahikeng, Kimberley, Richards Bay
+        (idx(2028,1),'GP',4),(idx(2028,1),'KZN',2),(idx(2028,7),'GP',3),(idx(2028,7),'KZN',1)]
 S=run(self_h,self_cost,name="Self-funded")
 
 def fund_cost(t,ch):
@@ -54,7 +65,12 @@ def fund_cost(t,ch):
        'Trust and compliance':150000 if (y,m) in [(2026,12),(2027,1),(2027,2)] else 0,
        'Accountant, office and admin':25000}
     return c
-fund_h=[(0,'GP',4),(idx(2027,1),'KZN',2),(idx(2027,3),'EC',2),(idx(2027,5),'WC',1),(idx(2027,5),'LM',1),(idx(2028,1),'GP',4),(idx(2028,1),'KZN',2)]
+# Funded path, every city: the same city waves as the self-funded path, but Gauteng starts with 4 reps in November
+# (North, South, East, West) and each later wave starts one quarter sooner; regional leads instead of a sales manager.
+fund_h=[(0,'GP',4),(idx(2027,1),'KZN',2),(idx(2027,1),'WC',1),(idx(2027,1),'OT',1),
+        (idx(2027,4),'EC',2),(idx(2027,4),'WC',1),(idx(2027,4),'LM',2),
+        (idx(2027,7),'OT',2),(idx(2027,7),'KZN',1),
+        (idx(2028,1),'GP',4),(idx(2028,1),'KZN',2),(idx(2028,7),'GP',3),(idx(2028,7),'KZN',1)]
 Fd=run(fund_h,fund_cost,denom_from=idx(2027,4),denom_per=10,name="Funded")
 
 
