@@ -46,6 +46,16 @@
 .slide.dense .card .il.sm{width:48px;height:44px;margin-bottom:4px}
 .slide.dense .card h3{font-size:17px}
 .slide.dense .card p{font-size:14px;line-height:1.38;margin-top:5px}
+/* Churpay beside a card machine, cash and EFT: the website's comparison (churpay-site Compare.astro), same words */
+.slide .cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;line-height:1.36;margin-top:4px}
+.slide .cmp-h2{max-width:none}
+.slide .cmp thead th{text-align:left;font-size:16px;font-weight:600;padding:8px 12px 6px;vertical-align:middle;white-space:nowrap}
+.slide .cmp thead th .il{width:36px;height:34px;display:inline-block;vertical-align:middle;margin-right:8px}
+.slide .cmp tbody th{text-align:left;font-weight:500;color:var(--muted);padding:6px 12px 6px 0;width:150px;vertical-align:top;border-top:1px solid var(--line);font-size:13px}
+.slide .cmp td{padding:6px 12px;border-top:1px solid var(--line);vertical-align:top}
+.slide .cmp .us{background:var(--card);font-weight:500}
+.slide .cmp thead .us{border-radius:18px 18px 0 0;color:var(--teal-deep)}
+.slide .cmp tbody tr:last-child .us{border-radius:0 0 18px 18px}
 </style>
 </head><body>
 {{SPRITE}}
@@ -137,6 +147,24 @@
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5</span></div>
     </article>
 
+    <!-- Churpay beside a card machine, cash and EFT (founder 2026-10-13: 'on presentation we forgot to add comparison of churpay and other means of giving we added on web').
+         Same rows and words as churpay-site/src/components/Compare.astro; ob-card copied from the site's sprite -->
+    <article class="slide warm dense">
+      <div class="eyebrow">Side by side</div>
+      <h2 class="cmp-h2">Churpay, a card machine, cash or EFT.</h2>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ob-card" viewBox="0 0 64 60">
+    <ellipse cx="30" cy="57" rx="20" ry="2.5" fill="#EAE4D9"/>
+    <rect x="14" y="10" width="30" height="46" rx="6" fill="#3D405B"/>
+    <rect x="18" y="15" width="22" height="12" rx="2" fill="#CFE5F2"/><rect x="21" y="19" width="11" height="2.4" rx="1.2" fill="#3D405B"/>
+    <g fill="#F4F1DE"><circle cx="22" cy="33" r="2.2"/><circle cx="29" cy="33" r="2.2"/><circle cx="36" cy="33" r="2.2"/><circle cx="22" cy="40" r="2.2"/><circle cx="29" cy="40" r="2.2"/><circle cx="36" cy="40" r="2.2"/><circle cx="22" cy="47" r="2.2"/><circle cx="36" cy="47" r="2.2"/></g>
+    <circle cx="29" cy="47" r="2.2" fill="#F2CC8F"/>
+    <g transform="rotate(-16 47 12)"><rect x="34" y="4" width="26" height="16" rx="3" fill="#E07A5F"/><rect x="34" y="8" width="26" height="3.5" fill="#C25E45"/><rect x="38" y="14" width="7" height="3" rx="1" fill="#F2CC8F"/></g>
+    </symbol></svg>
+      <table class="cmp"><thead><tr><th></th><th class="us"><svg class="il" aria-hidden="true"><use href="#ob-qr"/></svg>Churpay</th><th><svg class="il" aria-hidden="true"><use href="#ob-card"/></svg>A card machine</th><th><svg class="il" aria-hidden="true"><use href="#ob-plate"/></svg>Cash in the plate</th><th><svg class="il" aria-hidden="true"><use href="#ob-bank"/></svg>EFT to the church account</th></tr></thead><tbody><tr><th scope="row">Where members can give</th><td class="us">In the app, by QR code or a link, from anywhere</td><td>Only at the machine, in the building</td><td>Only in the building, on the day</td><td>From their banking app</td></tr><tr><th scope="row">What it costs the church</th><td class="us">Paystack’s 2,9% + R1 plus VAT, off the payout. Churpay’s fee is added on top and paid by the giver, who sees it first</td><td>About 3% a tap, plus buying or renting the machine</td><td>Bank fees to deposit it, and someone’s Sunday afternoon</td><td>Bank charges vary. The giver pays their own bank’s fee</td></tr><tr><th scope="row">When the church has the money</th><td class="us">The day after the gift, in the church’s own account</td><td>A working day or two later</td><td>When someone takes it to the bank</td><td>Same day to a few days</td></tr><tr><th scope="row">Who gave, and to which fund</th><td class="us">Every gift has a name and a fund, with a receipt sent</td><td>A slip with an amount: no name, no fund</td><td>Only if they used an envelope</td><td>Only if the reference was typed correctly</td></tr><tr><th scope="row">Section 18A certificates</th><td class="us">Made for every giver, ready in February</td><td>By hand, from records you do not have</td><td>By hand, from envelopes</td><td>By hand, from bank statements</td></tr><tr><th scope="row">Safety</th><td class="us">No cash to carry. Card details stay at Paystack. Every action is logged</td><td>Safe for cards, but a machine can go missing</td><td>Counted late, carried home in a car</td><td>Safe at the bank, slow to match</td></tr><tr><th scope="row">Monthly giving, away from church</th><td class="us">Yes, once or every month, from anywhere</td><td>No</td><td>No</td><td>Only if the member sets it up and keeps it going</td></tr></tbody></table>
+      <p class="fine" style="font-size:13px;margin:0">Most churches use all four. Churpay does not replace the plate: cash is counted in Churpay too, by a recorder and a witness, with no fee. Card machine and bank costs differ by provider; these are typical South African figures.</p>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div>
+    </article>
+
     <!-- members' data (founder 2026-10-11: the pitch concern was members' data) -->
     <article class="slide dense">
       <div class="eyebrow">Your members’ data</div>
@@ -149,7 +177,7 @@
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-statement"/></svg><h3>It leaves with you</h3><p>Export your members, giving and 18A records as CSV any time. A member can delete their own account from the app. No lock-in.</p></div>
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-switch"/></svg><h3>Backed up and tested</h3><p>Automatic daily backups, kept 14 days, plus point-in-time recovery. A full restore was rehearsed in October 2026 and took nine minutes.</p></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>7</span></div>
     </article>
 
     <!-- developers in the room (founder 2026-10-11: some people are developers and ask questions) -->
@@ -164,7 +192,7 @@
         <div class="card"><h3>“Can we get our data out?”</h3><p>CSV exports for members, giving, cash counts and 18A. There is no public API yet; integrations are built on request. Your data is yours.</p></div>
         <div class="card"><h3>“How often does it change?”</h3><p>Fixes ship within days, features weekly. Apps update over the air without a store download. “What’s new” inside the portal lists every release.</p></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>7</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div>
     </article>
 
     <!-- 4 · give in two taps -->
@@ -180,7 +208,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>No app? No problem</b><small>Your church’s own giving page and QR code work in any phone’s browser</small></span><span class="stw ok">Any phone</span></div>
         </div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div>
     </article>
 
     <!-- 5 · the pastor's week -->
@@ -196,7 +224,7 @@
         </div>
         <div class="shot-col"><img class="shot" src="{{IMG:portal-home}}" alt="The portal Home"></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>10</span></div>
     </article>
 
     <!-- 6 · finance -->
@@ -212,7 +240,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Reports the board asks for</b><small>Giving by month and fund, member statements, the year for the auditor</small></span><span class="stw ok">PDF</span></div>
         </div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>10</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>11</span></div>
     </article>
 
     <!-- 7 · people -->
@@ -228,7 +256,7 @@
         </div>
         <div class="shot-col"><img class="shot" src="{{IMG:portal-people}}" alt="People in the portal"></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>11</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>12</span></div>
     </article>
 
     <!-- 8 · sunday at the door -->
@@ -244,7 +272,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Cash counts and giving</b><small>Count the plate on the kiosk; a visitor can give right there</small></span></div>
         </div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>12</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>13</span></div>
     </article>
 
     <!-- 9 · church life -->
@@ -258,7 +286,7 @@
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-clothes"/></svg><h3>Forms</h3><p>Camp sign-ups, surveys, registrations, with or without payment, linked to the member.</p></div>
       </div>
       <div class="notes"><div><b>Branches and networks.</b><span>Head office sees every branch’s giving and people; each branch runs its own Sunday. Levies to the mother body are worked out for you.</span></div></div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>13</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>14</span></div>
     </article>
 
     <!-- 10 · why churches say yes -->
@@ -271,7 +299,7 @@
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-pray"/></svg><h3>Built by a pastor</h3><p>The founder is a pastor and a developer — the Church building for itself.</p></div>
         <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-globe"/></svg><h3>Local to the bone</h3><p>Paystack, cash counts, isiZulu and Sesotho, 18A certificates, networks and levies. Hosted in Johannesburg.</p></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>14</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>15</span></div>
     </article>
 
     <!-- 11 · churches already on Churpay -->
@@ -288,7 +316,7 @@
         <div><b class="num">3</b><span>languages: English, isiZulu, Sesotho</span></div>
         <div><b class="num">0</b><span>rand ever held by Churpay</span></div>
       </div>
-      <div class="foot"><span>From churpay.com/churches · October 2026</span><span>15</span></div>
+      <div class="foot"><span>From churpay.com/churches · October 2026</span><span>16</span></div>
     </article>
 
     <!-- 12 · pricing -->
@@ -308,7 +336,7 @@
         </tbody>
       </table></div>
       <p class="fine" style="font-size:15px">30-day free trial on Growth and Church+. Cash recorded in Churpay has no fee. Receipts are always free. Annual saves two months.</p>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>16</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>17</span></div>
     </article>
 
     <!-- 13 · live in an afternoon -->
@@ -321,7 +349,7 @@
         <div class="card"><div class="bricks"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><h3 style="margin-top:14px">Bring the members in</h3><p>From Excel or Church Center. One account per person, the pastor first.</p></div>
         <div class="card"><div class="bricks"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><h3 style="margin-top:14px">First Sunday</h3><p>QR stands on the tables, the pastor announces it, members join in the app.</p></div>
       </div>
-      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>17</span></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>18</span></div>
     </article>
 
     <!-- 14 · close -->
