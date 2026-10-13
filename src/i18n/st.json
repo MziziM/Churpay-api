@@ -2612,5 +2612,13 @@
   "Voice testimony": "Bopaki ba lentswe",
   "Could not load the recording.": "Ha e a kgona ho jarolla rekoto.",
   "Unlock with Face ID": "Bula ka Face ID",
-  "Unlock with fingerprint": "Bula ka monwana"
+  "Unlock with fingerprint": "Bula ka monwana",
+  "This online service is for another church. It opens in your browser.": "Tshebeletso ena ya inthanete ke ya kereke e nngwe. E tla bulwa sebading sa hao.",
+  "Checking you in online…": "Re o ngodisa inthaneteng…",
+  "You are checked in online for {service}.": "O ngodisitswe inthaneteng bakeng sa {service}.",
+  "You're checked in online": "O ngodisitswe inthaneteng",
+  "You are on the list for {service}. Enjoy the service.": "O lenaneng la {service}. Natefelwa ke tshebeletso.",
+  "Join on {platform}": "Kenela ho {platform}",
+  "Join the service": "Kenela tshebeletso",
+  "Could not check you in. Try again.": "Re hlolehile ho o ngodisa. Leka hape."
 }

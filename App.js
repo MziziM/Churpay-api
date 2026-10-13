@@ -9337,7 +9337,7 @@ function ChurchLifeScreen({ navigation, route }) {
     const deepLinkCampusId = String(route?.params?.campusId || "").trim();
     const targetAction = normalizeServiceNotificationAction(requestedAction || "checkin");
     const requestedCheckInMethod = normalizeUpperToken(route?.params?.checkInMethod || route?.params?.method || "");
-    const nextCheckInMethod = targetAction === "checkin" && requestedCheckInMethod === "QR" ? "QR" : "TAP";
+    const nextCheckInMethod = targetAction === "checkin" && (requestedCheckInMethod === "QR" || requestedCheckInMethod === "ONLINE") ? requestedCheckInMethod : "TAP";
     const wantsServiceAction =
       requestedAction === "checkin" ||
       requestedAction === "apology" ||
@@ -9367,6 +9367,23 @@ function ChurchLifeScreen({ navigation, route }) {
           checkInMethod: undefined,
           method: undefined,
         });
+      }
+      return;
+    }
+
+    // Watching online (founder 2026-10-13: 'i want members with app to checkin in these services using app so the link
+    // will open the app'): the link itself is the check-in, so it happens straight away, with the meeting's Join
+    // button after. A service of another church is not in this member's list: it opens the church's online page.
+    if (nextCheckInMethod === "ONLINE" && deepLinkServiceId) {
+      if (typeof navigation?.setParams === "function") {
+        navigation.setParams({ openAction: undefined, serviceId: undefined, churchId: undefined, organizationId: undefined, campusId: undefined, source: undefined, checkInMethod: undefined, method: undefined });
+      }
+      if (services.some((service) => String(service?.id || "").trim() === deepLinkServiceId)) {
+        submitOnlineCheckIn(deepLinkServiceId);
+      } else {
+        const apiOrigin = new URL(String(API_BASE_URL || "https://api.churpay.com/api").replace(/\/api\/?$/i, "")).origin;
+        setFeedback(t("This online service is for another church. It opens in your browser."));
+        Linking.openURL(`${apiOrigin}/stream-checkin.html?serviceId=${encodeURIComponent(deepLinkServiceId)}`).catch(() => {});
       }
       return;
     }
@@ -9830,6 +9847,37 @@ function ChurchLifeScreen({ navigation, route }) {
           recentCheckInSubmissionsRef.current.delete(key);
         }
       }
+    }
+  };
+
+  const ONLINE_PLATFORM_NAMES = { GOOGLE_MEET: "Google Meet", ZOOM: "Zoom", YOUTUBE: "YouTube", FACEBOOK: "Facebook", WHATSAPP: "WhatsApp", TEAMS: "Microsoft Teams" };
+  const submitOnlineCheckIn = async (serviceId) => {
+    setFeedback(t("Checking you in online…"));
+    try {
+      const response = await createChurchLifeCheckIn({ serviceId, method: "ONLINE" });
+      const service = response?.service || {};
+      const serviceLabel = service.serviceName || t("the service");
+      const joinUrl = /^https?:\/\//i.test(String(service.onlineUrl || "")) ? String(service.onlineUrl) : "";
+      const platform = ONLINE_PLATFORM_NAMES[String(service.onlinePlatform || "")] || "";
+      setFeedback(t("You are checked in online for {service}.", { service: serviceLabel }));
+      Alert.alert(
+        t("You're checked in online"),
+        t("You are on the list for {service}. Enjoy the service.", { service: serviceLabel }),
+        joinUrl
+          ? [
+              { text: t("Close"), style: "cancel" },
+              { text: platform ? t("Join on {platform}", { platform }) : t("Join the service"), onPress: () => Linking.openURL(joinUrl).catch(() => {}) },
+            ]
+          : [{ text: t("Close") }]
+      );
+      await loadChurchLife({ silent: true });
+    } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        await enqueueChurchLifeOfflineAction({ type: "checkin", payload: { clientActionId: err?.clientActionId, serviceId, method: "ONLINE" } });
+        setFeedback(t("No connection. Check-in saved on this device. Open Church Life when connected to retry."));
+        return;
+      }
+      setFeedback(err?.message || t("Could not check you in. Try again."));
     }
   };
 
@@ -22630,7 +22678,8 @@ function RootNavigator() {
     const campusId = String(payload.campusId || "").trim();
     const normalizedAction = normalizeServiceNotificationAction(payload.openAction || payload.action || "checkin");
     const normalizedMethod = normalizeUpperToken(payload.checkInMethod || payload.method || "");
-    const checkInMethod = normalizedAction === "checkin" && normalizedMethod === "QR" ? "QR" : undefined;
+    // ONLINE: the church's online-service link (check-in.html?…&method=ONLINE), founder 2026-10-13
+    const checkInMethod = normalizedAction === "checkin" && (normalizedMethod === "QR" || normalizedMethod === "ONLINE") ? normalizedMethod : undefined;
     const hasServiceId = UUID_REGEX.test(serviceId);
     const hasChurchContext = UUID_REGEX.test(churchId) || UUID_REGEX.test(campusId);
     if (!hasServiceId && (!hasChurchContext || normalizedAction !== "checkin")) return false;
@@ -22665,7 +22714,7 @@ function RootNavigator() {
       serviceId: hasServiceId ? serviceId : undefined,
       churchId: UUID_REGEX.test(churchId) ? churchId : undefined,
       campusId: UUID_REGEX.test(campusId) ? campusId : undefined,
-      source: normalizedAction === "apologies" ? "service_apology_link" : checkInMethod === "QR" ? "service_qr_checkin_link" : "service_checkin_link",
+      source: normalizedAction === "apologies" ? "service_apology_link" : checkInMethod === "QR" ? "service_qr_checkin_link" : checkInMethod === "ONLINE" ? "service_online_checkin_link" : "service_checkin_link",
       checkInMethod,
     });
     return true;

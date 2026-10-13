@@ -2612,5 +2612,13 @@
   "Voice testimony": "Ubufakazi ngezwi",
   "Could not load the recording.": "Ayikwazanga ukulayisha okuqoshiwe.",
   "Unlock with Face ID": "Vula nge-Face ID",
-  "Unlock with fingerprint": "Vula ngesigxivizo somunwe"
+  "Unlock with fingerprint": "Vula ngesigxivizo somunwe",
+  "This online service is for another church. It opens in your browser.": "Le nkonzo ye-inthanethi ingeyelinye ibandla. Izovuleka kusiphequluli sakho.",
+  "Checking you in online…": "Siyakubhalisa ku-inthanethi…",
+  "You are checked in online for {service}.": "Ubhalisiwe ku-inthanethi ku-{service}.",
+  "You're checked in online": "Ubhalisiwe ku-inthanethi",
+  "You are on the list for {service}. Enjoy the service.": "Usohlwini lwe-{service}. Jabulela inkonzo.",
+  "Join on {platform}": "Joyina ku-{platform}",
+  "Join the service": "Joyina inkonzo",
+  "Could not check you in. Try again.": "Asikwazanga ukukubhalisa. Zama futhi."
 }

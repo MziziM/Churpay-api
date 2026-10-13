@@ -2612,5 +2612,13 @@
   "Voice testimony": "Voice testimony",
   "Could not load the recording.": "Could not load the recording.",
   "Unlock with Face ID": "Unlock with Face ID",
-  "Unlock with fingerprint": "Unlock with fingerprint"
+  "Unlock with fingerprint": "Unlock with fingerprint",
+  "This online service is for another church. It opens in your browser.": "This online service is for another church. It opens in your browser.",
+  "Checking you in online…": "Checking you in online…",
+  "You are checked in online for {service}.": "You are checked in online for {service}.",
+  "You're checked in online": "You're checked in online",
+  "You are on the list for {service}. Enjoy the service.": "You are on the list for {service}. Enjoy the service.",
+  "Join on {platform}": "Join on {platform}",
+  "Join the service": "Join the service",
+  "Could not check you in. Try again.": "Could not check you in. Try again."
 }

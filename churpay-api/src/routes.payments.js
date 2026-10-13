@@ -25741,9 +25741,9 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
     }
 
     const method = normalizeUpperToken(req.body?.method || "TAP");
-    if (!["TAP", "QR"].includes(method)) {
+    if (!["TAP", "QR", "ONLINE"].includes(method)) {
       return res.status(400).json({
-        error: "Member check-in supports TAP and QR only. Use the service stream link for online visitor attendance.",
+        error: "Member check-in supports TAP, QR and ONLINE. Use the service stream link for online visitor attendance.",
         code: "CHECKIN_METHOD_NOT_ALLOWED",
       });
     }
@@ -25775,6 +25775,36 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
     const finalCampusId = campusId || service.campusId || null;
 
     const member = await loadMember(req.user.id);
+    // A member watching online checks in from the app (founder 2026-10-13: 'i want members with app to checkin in these
+    // services using app so the link will open the app'). It is the same record the stream link makes, so the portal's
+    // Online count and roster show it with the platform; the platform comes from the service's meeting link.
+    if (method === "ONLINE") {
+      if (!(await hasDbColumn("church_service_stream_checkins", "id"))) {
+        return res.status(503).json({ error: "Online check-in is not available yet." });
+      }
+      const streamPlatform = normalizeStreamPlatform(req.body?.streamPlatform || streamPlatformFromUrl(service.onlineUrl) || "OTHER");
+      const notes = String(req.body?.notes || "").trim().slice(0, 500) || null;
+      const online = await db.one(
+        `with inserted as (
+           insert into church_service_stream_checkins (church_id, service_id, member_pk, attendee_type, full_name, phone, email, stream_platform, viewer_location, source_label, notes, dedupe_key, submitted_at, created_at, updated_at)
+           values ($1,$2,$3,'MEMBER',$4,$5,$6,$7,null,'MEMBER_APP',$8,$9,now(),now(),now())
+           on conflict (church_id, service_id, dedupe_key) do nothing
+           returning id, false as idempotent
+         )
+         select * from inserted
+         union all
+         select id, true as idempotent from church_service_stream_checkins where church_id = $1 and service_id = $2 and dedupe_key = $9
+         limit 1`,
+        [churchId, serviceId, req.user.id, member?.full_name || "Member", member?.phone || null, member?.email || null, streamPlatform, notes, `MEMBER:${req.user.id}`]
+      );
+      return res.status(online.idempotent ? 200 : 201).json({
+        ok: true,
+        idempotent: online.idempotent === true,
+        method: "ONLINE",
+        checkIn: { id: online.id, method: "ONLINE", streamPlatform },
+        service: { id: service.id, serviceName: service.serviceName, serviceDate: service.serviceDate, onlineUrl: service.onlineUrl || null, onlinePlatform: streamPlatformFromUrl(service.onlineUrl) },
+      });
+    }
     const rawNotes = String(req.body?.notes || "").trim();
     const checkInLocation = String(req.body?.location || "").trim().slice(0, 120) || null;
     let notes = rawNotes || null;
@@ -29734,7 +29764,9 @@ router.get(
       }
 
       const baseUrl = normalizePublicApiPageBaseUrl();
-      const path = `/stream-checkin.html?serviceId=${encodeURIComponent(serviceId)}`;
+      // a /check-in.html link, because phones already hand those to the Churpay app (iOS apple-app-site-association,
+      // Android intent filter): a member with the app checks in there; anyone else is passed on to stream-checkin.html
+      const path = `/check-in.html?serviceId=${encodeURIComponent(serviceId)}&method=ONLINE`;
       const link = `${baseUrl}${path}`;
 
       return res.json({
