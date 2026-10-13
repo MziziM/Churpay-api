@@ -518,6 +518,9 @@
     function pluralWord(count, singular, plural){
       return Number(count) === 1 ? singular : plural;
     }
+    // where an online check-in watched (founder 2026-10-13: 'make sure details appear that the meeting was in google meet')
+    var STREAM_PLATFORM_LABELS = { GOOGLE_MEET:'Google Meet', YOUTUBE:'YouTube', FACEBOOK:'Facebook', ZOOM:'Zoom', WHATSAPP:'WhatsApp', TEAMS:'Microsoft Teams', INSTAGRAM:'Instagram', TIKTOK:'TikTok', OTHER:'' };
+    function streamPlatformLabel(value){ var key = String(value || '').toUpperCase(); return Object.prototype.hasOwnProperty.call(STREAM_PLATFORM_LABELS, key) ? STREAM_PLATFORM_LABELS[key] : labelize(value); }
     function labelize(value, fallback){
       var text = String(value || fallback || '').trim();
       if(!text) return '';
@@ -3224,6 +3227,7 @@
         {label:'Start time', name:'startsAtTime', inputType:'time'},
         {label:'End time', name:'endsAtTime', inputType:'time'},
         {label:'Location', name:'location', placeholder:'Main auditorium'},
+        {label:'Meeting or stream link', name:'onlineUrl', inputType:'url', placeholder:'https://meet.google.com/abc-defg-hij', help:'Google Meet, Zoom, YouTube or Facebook. Members who check in online get a Join button.'},
         {label:'Published', name:'published', inputType:'checkbox', value:true},
         {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'}
       ] },
@@ -3526,6 +3530,7 @@
         {label:'Start time', name:'startsAtTime', inputType:'time'},
         {label:'End time', name:'endsAtTime', inputType:'time'},
         {label:'Location', name:'location', placeholder:'Main auditorium'},
+        {label:'Meeting or stream link', name:'onlineUrl', inputType:'url', placeholder:'https://meet.google.com/abc-defg-hij', help:'Google Meet, Zoom, YouTube or Facebook. Members who check in online get a Join button.'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional service note'},
         {label:'Published', name:'published', inputType:'checkbox', value:true},
         {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'}
@@ -6566,7 +6571,7 @@
       appendGeneratedTable(card, [
         {label:'Person', render:function(row){ return row.personName || row.memberName || row.fullName || '-'; }},
         {label:'Type', render:function(row){ return labelize(row.personType || (row.isVisitorProfile ? 'Visitor' : 'Member')); }},
-        {label:'Method', render:function(row){ return labelize(row.checkInSource || row.method || '-'); }},
+        {label:'Method', render:function(row){ return row.checkInSource === 'STREAM' ? ['Online', streamPlatformLabel(row.streamPlatform), row.viewerLocation].filter(Boolean).join(' · ') : labelize(row.checkInSource || row.method || '-'); }},
         {label:'Contact', render:function(row){ return [row.personPhone || row.memberPhone, row.personEmail || row.memberEmail].filter(Boolean).join(' · ') || '-'; }},
         {label:'Checked in', render:function(row){ return formatDateTime(row.checkedInAt || row.createdAt); }}
       ], liveRows, 'No live check-ins for the latest service yet.');
@@ -11778,6 +11783,7 @@
             startsAt:startsAt,
             endsAt:endsAt,
             location:String(payload.location || '').trim() || null,
+            onlineUrl:String(payload.onlineUrl || '').trim() || null,
             published:payload.published === true,
             illo:String(payload.illo || '').trim() || null
           }
@@ -12002,6 +12008,7 @@
             endsAt:endsAt,
             location:String(payload.location || '').trim() || null,
             notes:String(payload.notes || '').trim() || null,
+            onlineUrl:String(payload.onlineUrl || '').trim() || null,
             published:payload.published === true,
             illo:String(payload.illo || '').trim() || null
           }
@@ -13108,6 +13115,7 @@
             startsAtTime:timeInputValue(service && service.startsAt),
             endsAtTime:timeInputValue(service && service.endsAt),
             location:service && service.location || '',
+            onlineUrl:service && service.onlineUrl || '',
             notes:service && service.notes || '',
             published:!service || service.published !== false,
             illo:service && service.illo || ''

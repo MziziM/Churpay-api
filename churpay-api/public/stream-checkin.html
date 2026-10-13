@@ -1,379 +1,234 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
+<head>
+  <meta charset="utf-8" />
 <script>
 /* Reports this page's crashes to Churpay (src/error-tracking.js). Tokens in the address are left out. */
 (function(){var n=0;function send(kind,msg,stack){if(n++>=5)return;try{fetch('/api/public/client-errors',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({source:'public-page',kind:kind,message:String(msg||'').slice(0,500),stack:String(stack||'').slice(0,3000),page:location.pathname.replace(/[A-Za-z0-9_-]{16,}/g,':token')})}).catch(function(){});}catch(e){}}
 window.addEventListener('error',function(e){if(e&&e.message)send('error',e.message,e.error&&e.error.stack);});
 window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send('promise',r&&r.message||String(r),r&&r.stack);});})();
 </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Service Stream Check-in | ChurPay</title>
-    <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
-    <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
-    <style>
-      :root {
-        --bg: #f3f6fb;
-        --card: #ffffff;
-        --text: #0f1a2c;
-        --muted: #5a6781;
-        --border: #d7e1f1;
-        --brand: #06accb;
-        --brand-dark: #0b8da7;
-        --danger: #c62828;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font-family: var(--font-brand, "Codec Pro", system-ui, -apple-system, sans-serif);
-      }
-      .wrap {
-        max-width: 760px;
-        margin: 0 auto;
-        padding: 24px 16px 48px;
-      }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 18px;
-        box-shadow: 0 12px 30px rgba(5, 25, 50, 0.06);
-      }
-      h1 {
-        margin: 0 0 6px;
-        font-size: 1.45rem;
-      }
-      .meta {
-        margin: 0;
-        color: var(--muted);
-      }
-      .chip {
-        display: inline-block;
-        margin-top: 8px;
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 6px 10px;
-        color: var(--muted);
-        font-size: 0.85rem;
-      }
-      form {
-        margin-top: 16px;
-        display: grid;
-        gap: 12px;
-      }
-      .row {
-        display: grid;
-        gap: 12px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      label {
-        display: block;
-        color: var(--muted);
-        font-size: 0.92rem;
-        font-weight: 600;
-      }
-      input,
-      select,
-      textarea {
-        width: 100%;
-        margin-top: 6px;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 10px 12px;
-        font-size: 1rem;
-        color: var(--text);
-        background: #fff;
-      }
-      textarea {
-        min-height: 90px;
-        resize: vertical;
-      }
-      .actions {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      button {
-        border: 0;
-        border-radius: 999px;
-        padding: 11px 18px;
-        font-weight: 700;
-        font-size: 0.95rem;
-        cursor: pointer;
-      }
-      .primary {
-        color: #fff;
-        background: var(--brand);
-      }
-      .primary:hover {
-        background: var(--brand-dark);
-      }
-      .secondary {
-        color: #0f486f;
-        background: #e7f8fc;
-      }
-      button:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-      .msg {
-        margin-top: 14px;
-        border-radius: 10px;
-        border: 1px solid #b9e2ef;
-        background: #f0fbff;
-        color: #0b4f6a;
-        padding: 10px 12px;
-        white-space: pre-wrap;
-      }
-      .msg.error {
-        border-color: #f2c7c7;
-        background: #fff5f5;
-        color: var(--danger);
-      }
-      .hidden {
-        display: none !important;
-      }
-      @media (max-width: 700px) {
-        .row {
-          grid-template-columns: 1fr;
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Online check-in | Churpay</title>
+  <meta name="description" content="Check in to your church's service while you watch online." />
+  <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
+  <style>
+    /* Online service check-in in the member app's language (founder 2026-10-13: 'yes bring the style'), the same tokens
+       as feedback.html: Figtree, a cream intro panel, white cards, teal for the choice that is picked. */
+    @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+    :root{
+      --bg:#F4F7F6;--card:#FFFFFF;--line:#E7ECEA;--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;
+      --teal:#09A895;--teal-deep:#087F73;--teal-soft:#E3F5F2;--action:#1B2430;--on-action:#FFFFFF;
+      --pale2:#FBF0E6;--bad:#A84B34;--bad-bg:#FBE9E5;--shadow:0 2px 10px rgba(16,24,40,.04);
+      --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    }
+    @media (prefers-color-scheme:dark){:root{color-scheme:dark;
+      --bg:#0E0F11;--card:#17191C;--line:rgba(255,255,255,.1);--ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.6);--faint:rgba(255,255,255,.4);
+      --teal-deep:#5FD3C0;--teal-soft:rgba(9,168,149,.2);--action:#E8ECEF;--on-action:#111827;--pale2:#2A2320;--bad:#F0A98C;--bad-bg:#3A2622;--shadow:none}}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+    .wrap{max-width:460px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));display:grid;gap:12px}
+    .hd{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:18px;padding:12px 16px;box-shadow:var(--shadow)}
+    .hd img{height:22px;width:auto;display:block}
+    @media (prefers-color-scheme:dark){.hd img{filter:invert(1) hue-rotate(180deg) brightness(1.3)}}
+    .hd span{font-size:12px;color:var(--muted)}
+    .intro{background:var(--pale2);border-radius:22px;padding:20px 20px 18px}
+    .eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+    h1{margin:6px 0 0;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+    .intro p{margin:8px 0 0;font-size:14.5px;line-height:1.5;color:var(--muted)}
+    .open{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:12.5px;font-weight:500;color:var(--teal-deep)}
+    .open::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+    form{display:grid;gap:12px}
+    .q{background:var(--card);border-radius:20px;padding:16px 16px 18px;box-shadow:var(--shadow);border:0;margin:0;min-width:0}
+    .q legend,.q .lbl{padding:0;font-size:15.5px;font-weight:500;line-height:1.35;display:block}
+    .q legend{float:left;width:100%}
+    .q legend+*{clear:both}
+    .q small{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .chips label{position:relative}
+    .chips input{position:absolute;opacity:0;width:1px;height:1px}
+    .chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--bg);font-size:14px;font-weight:500;cursor:pointer;border:1.5px solid transparent}
+    .chips input:checked+span{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-deep)}
+    .chips input:focus-visible+span{outline:3px solid var(--teal-deep);outline-offset:2px}
+    .field{display:block;margin-top:12px}
+    .field:first-of-type{margin-top:10px}
+    .field b{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-bottom:6px}
+    input[type=text],input[type=tel],input[type=email],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+    textarea{min-height:96px;resize:vertical;line-height:1.45;margin-top:10px}
+    input:focus,textarea:focus{outline:none;border-color:var(--teal)}
+    .send{height:54px;border:0;border-radius:999px;background:var(--action);color:var(--on-action);font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+    .send:disabled{opacity:.6;cursor:default}
+    .send:focus-visible,a:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
+    .err{background:var(--bad-bg);color:var(--bad);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45}
+    .fine{font-size:12px;color:var(--faint);text-align:center;line-height:1.5}
+    .done{background:var(--card);border-radius:22px;padding:28px 20px;text-align:center;box-shadow:var(--shadow)}
+    .done .tick{width:56px;height:56px;border-radius:50%;background:var(--teal-soft);display:grid;place-items:center;margin:0 auto 12px}
+    .done .tick svg{width:28px;height:28px;stroke:var(--teal-deep)}
+    .done h2{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+    .done p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:8px 0 0}
+    .app{background:var(--pale2);border-radius:20px;padding:16px 18px;display:grid;gap:6px}
+    .app b{font-size:15px;font-weight:600}
+    .app p{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+    .app a{justify-self:start;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;margin-top:6px;border-radius:999px;background:var(--action);color:var(--on-action);font-size:14.5px;font-weight:600;text-decoration:none}
+    .join{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;margin-top:12px;border-radius:999px;background:var(--card);color:var(--ink);font-size:14.5px;font-weight:600;text-decoration:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+    .join.big{height:54px;margin:0;background:var(--teal-deep);color:#fff;box-shadow:none;font-size:16px}
+    @media (prefers-color-scheme:dark){.join.big{color:#0E0F11}}
+    .again{background:none;border:0;color:var(--teal-deep);font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:8px;justify-self:center}
+    [hidden]{display:none!important}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hd"><img src="/assets/brand/churpay-wordmark.png?v=20260926a" alt="Churpay" /><span>Online check-in</span></header>
+
+  <section class="intro">
+    <div class="eyebrow">Watching online</div>
+    <h1 id="title">Loading the service…</h1>
+    <p id="meta"></p>
+    <div class="open" id="open" hidden>Check-in is open</div>
+    <a class="join" id="join" href="#" target="_blank" rel="noopener" hidden>Join the service</a>
+  </section>
+
+  <div class="err" id="error" role="alert" hidden></div>
+
+  <form id="form" novalidate hidden>
+    <fieldset class="q">
+      <legend id="whoQ">Are you a member here?</legend>
+      <div class="chips">
+        <label><input type="radio" name="who" value="MEMBER" checked /><span id="memberChip">Yes, I'm a member</span></label>
+        <label><input type="radio" name="who" value="VISITOR" /><span>I'm visiting</span></label>
+      </div>
+      <small id="whoHelp">Members: use the phone number or email the church has for you, and your attendance is added to your record.</small>
+    </fieldset>
+
+    <div class="q">
+      <label class="field"><b>Your name</b><input type="text" id="fullName" autocomplete="name" maxlength="160" required /></label>
+      <label class="field"><b>Phone number</b><input type="tel" id="phone" autocomplete="tel" inputmode="tel" placeholder="082 123 4567" /></label>
+      <label class="field"><b>Email (optional)</b><input type="email" id="email" autocomplete="email" inputmode="email" /></label>
+    </div>
+
+    <fieldset class="q">
+      <legend>Where are you watching?</legend>
+      <div class="chips" id="platforms">
+        <label><input type="radio" name="platform" value="YOUTUBE" checked /><span>YouTube</span></label>
+        <label><input type="radio" name="platform" value="GOOGLE_MEET" /><span>Google Meet</span></label>
+        <label><input type="radio" name="platform" value="ZOOM" /><span>Zoom</span></label>
+        <label><input type="radio" name="platform" value="FACEBOOK" /><span>Facebook</span></label>
+        <label><input type="radio" name="platform" value="WHATSAPP" /><span>WhatsApp</span></label>
+        <label><input type="radio" name="platform" value="OTHER" /><span>Somewhere else</span></label>
+      </div>
+      <label class="field"><b>Town or city (optional)</b><input type="text" id="viewerLocation" autocomplete="address-level2" maxlength="160" placeholder="Durban" /></label>
+    </fieldset>
+
+    <div class="q">
+      <span class="lbl">A note or prayer request (optional)</span>
+      <small>Only your church sees it.</small>
+      <textarea id="notes" maxlength="500"></textarea>
+    </div>
+
+    <button class="send" id="send" type="submit">Check in</button>
+    <p class="fine">Your details go to this church only, kept under POPIA. Churpay never sells or shares them.</p>
+  </form>
+
+  <section class="done" id="done" hidden aria-live="polite">
+    <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="doneTitle">You're checked in</h2>
+    <p id="doneText"></p>
+  </section>
+  <a class="join big" id="joinDone" href="#" target="_blank" rel="noopener" hidden>Join the service</a>
+  <section class="app" id="app" hidden>
+    <b id="appTitle">Give and stay close in the Churpay app</b>
+    <p id="appText">Already have the app? You're set: this page is all you need on a Sunday. No app yet? Get it to give, see what's on and check in at church.</p>
+    <a id="appLink" href="https://churpay.com/app" target="_blank" rel="noopener">Get the app</a>
+  </section>
+  <button class="again" id="again" type="button" hidden>Check in someone else watching with you</button>
+</main>
+<script>
+(function(){
+  var serviceId=String(new URLSearchParams(location.search).get('serviceId')||'').trim();
+  var $=function(id){ return document.getElementById(id); };
+  var form=$('form'), err=$('error'), send=$('send'), church={name:'your church'}, helping=false; // helping: checking in someone else on this phone
+  // the details are remembered on this phone, so next Sunday's check-in is one tap
+  var KEY='churpay.streamCheckin.me';
+  function remembered(){ try{ return JSON.parse(localStorage.getItem(KEY)||'null')||{}; }catch(e){ return {}; } }
+  function remember(v){ try{ localStorage.setItem(KEY,JSON.stringify(v)); }catch(e){} }
+  function showError(text){ err.textContent=text; err.hidden=!text; }
+  function pick(name){ var el=form.querySelector('input[name="'+name+'"]:checked'); return el?el.value:''; }
+  function setPick(name,value){ var el=form.querySelector('input[name="'+name+'"][value="'+value+'"]'); if(el) el.checked=true; }
+  function when(service){
+    var bits=[]; var d=service.startsAt?new Date(service.startsAt):(service.serviceDate?new Date(service.serviceDate+'T12:00:00'):null);
+    if(d&&!isNaN(d)) bits.push(d.toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'})+(service.startsAt?' · '+d.toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'}):''));
+    if(service.campusName) bits.push(service.campusName);
+    return bits.join(' · ');
+  }
+  function whoHelp(){ $('whoHelp').textContent=pick('who')==='MEMBER'
+    ?'Use the phone number or email '+church.name+' has for you, and your attendance is added to your record.'
+    :'Welcome. Whether you belong to another church or are watching for the first time, '+church.name+' will be glad to know you were here.'; }
+  form.addEventListener('change',function(e){ if(e.target.name==='who') whoHelp(); });
+
+  function load(){
+    if(!serviceId){ showError('This check-in link is not complete. Ask your church for the link again.'); $('title').textContent='Online check-in'; return; }
+    fetch('/api/public/church-life/services/'+encodeURIComponent(serviceId)+'/stream-checkin-context').then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d&&d.error||'This service could not be found.'); return d; }); })
+      .then(function(d){
+        var service=d.service||{}; church={name:String(d.church&&d.church.name||'your church'), joinCode:d.church&&d.church.joinCode||''};
+        $('title').textContent=church.name; $('meta').textContent=[service.serviceName,when(service)].filter(Boolean).join(' · ');
+        document.title=church.name+' · Online check-in | Churpay';
+        $('memberChip').textContent='Yes, I belong to '+church.name; $('whoQ').textContent='Are you a member of '+church.name+'?';
+        if(church.joinCode) $('appLink').href='https://churpay.com/app?church='+encodeURIComponent(church.joinCode);
+        // the church's own meeting or stream link (Services › Edit › Meeting or stream link): a Join button, and the
+        // platform it points to is chosen for them
+        var PLATFORM_NAMES={GOOGLE_MEET:'Google Meet',ZOOM:'Zoom',YOUTUBE:'YouTube',FACEBOOK:'Facebook',WHATSAPP:'WhatsApp',TEAMS:'Microsoft Teams',INSTAGRAM:'Instagram',TIKTOK:'TikTok'};
+        if(service.onlineUrl&&/^https?:\/\//i.test(service.onlineUrl)){
+          var label=PLATFORM_NAMES[service.onlinePlatform]?'Join on '+PLATFORM_NAMES[service.onlinePlatform]:'Join the service';
+          ['join','joinDone'].forEach(function(id){ $(id).href=service.onlineUrl; $(id).textContent=label; });
+          $('join').hidden=false;
         }
-      }
-    </style>
-  </head>
-  <body>
-    <main class="wrap">
-      <section class="card">
-        <h1 id="title">Service stream check-in</h1>
-        <p id="serviceMeta" class="meta">Loading service details…</p>
-        <span id="statusChip" class="chip hidden"></span>
-
-        <form id="form" class="hidden">
-          <div class="row">
-            <label>
-              Attendee type
-              <select id="attendeeType">
-                <option value="MEMBER">Member</option>
-                <option value="VISITOR">Visitor</option>
-              </select>
-            </label>
-            <label>
-              Streaming platform
-              <select id="streamPlatform">
-                <option value="YOUTUBE">YouTube</option>
-                <option value="FACEBOOK">Facebook</option>
-                <option value="INSTAGRAM">Instagram</option>
-                <option value="TIKTOK">TikTok</option>
-                <option value="ZOOM">Zoom</option>
-                <option value="WHATSAPP">WhatsApp</option>
-                <option value="WEBSITE">Website</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </label>
-          </div>
-
-          <label id="customPlatformWrap" class="hidden">
-            Custom platform
-            <input id="customPlatform" maxlength="40" placeholder="e.g. Twitch" />
-          </label>
-
-          <label>
-            Full name
-            <input id="fullName" maxlength="160" placeholder="Your full name" required />
-          </label>
-
-          <div class="row">
-            <label>
-              Phone (optional)
-              <input id="phone" maxlength="40" placeholder="082..." />
-            </label>
-            <label>
-              Email (optional)
-              <input id="email" type="email" maxlength="160" placeholder="name@example.com" />
-            </label>
-          </div>
-
-          <div class="row">
-            <label>
-              Member reference (for matching)
-              <input id="memberRef" maxlength="80" placeholder="Member ID / phone / email" />
-            </label>
-            <label>
-              Watching from
-              <input id="viewerLocation" maxlength="160" placeholder="City, Country" />
-            </label>
-          </div>
-
-          <label>
-            Notes (optional)
-            <textarea id="notes" maxlength="500" placeholder="Anything you'd like your church to know"></textarea>
-          </label>
-
-          <div class="actions">
-            <button id="submitBtn" class="primary" type="submit">Submit stream check-in</button>
-            <button id="resetBtn" class="secondary" type="button">Reset</button>
-          </div>
-        </form>
-
-        <div id="message" class="msg hidden"></div>
-      </section>
-    </main>
-
-    <script>
-      const params = new URLSearchParams(window.location.search);
-      const serviceId = String(params.get("serviceId") || "").trim();
-      const titleEl = document.getElementById("title");
-      const serviceMetaEl = document.getElementById("serviceMeta");
-      const statusChipEl = document.getElementById("statusChip");
-      const form = document.getElementById("form");
-      const submitBtn = document.getElementById("submitBtn");
-      const resetBtn = document.getElementById("resetBtn");
-      const messageEl = document.getElementById("message");
-      const attendeeTypeEl = document.getElementById("attendeeType");
-      const streamPlatformEl = document.getElementById("streamPlatform");
-      const customPlatformWrapEl = document.getElementById("customPlatformWrap");
-      const customPlatformEl = document.getElementById("customPlatform");
-
-      function setMessage(text, isError = false) {
-        messageEl.classList.remove("hidden");
-        messageEl.classList.toggle("error", !!isError);
-        messageEl.textContent = text || "";
-      }
-
-      function clearMessage() {
-        messageEl.textContent = "";
-        messageEl.classList.add("hidden");
-        messageEl.classList.remove("error");
-      }
-
-      function setBusy(isBusy) {
-        submitBtn.disabled = isBusy;
-        resetBtn.disabled = isBusy;
-      }
-
-      function formatDate(value) {
-        if (!value) return "TBA";
-        const dt = new Date(String(value));
-        if (Number.isNaN(dt.getTime())) return String(value);
-        return dt.toLocaleDateString();
-      }
-
-      function updateCustomPlatformVisibility() {
-        const selected = String(streamPlatformEl.value || "").toUpperCase();
-        const isOther = selected === "OTHER";
-        customPlatformWrapEl.classList.toggle("hidden", !isOther);
-        if (!isOther) customPlatformEl.value = "";
-      }
-
-      async function fetchJson(url, options = {}) {
-        const res = await fetch(url, {
-          headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-          ...options,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const err = new Error(data?.error || `Request failed (${res.status})`);
-          err.status = res.status;
-          throw err;
+        if(service.onlinePlatform&&!form.querySelector('input[name="platform"][value="'+service.onlinePlatform+'"]')){
+          var chip=document.createElement('label'); chip.innerHTML='<input type="radio" name="platform" /><span></span>';
+          chip.firstChild.value=service.onlinePlatform; chip.lastChild.textContent=PLATFORM_NAMES[service.onlinePlatform]||service.onlinePlatform;
+          $('platforms').insertBefore(chip,$('platforms').firstChild);
         }
-        return data;
-      }
+        if(service.onlinePlatform) setPick('platform',service.onlinePlatform);
+        if(service.streamCheckInOpen===false){ showError('Check-in for this service has closed. Thank you for watching.'); return; }
+        var me=remembered(); ['fullName','phone','email','viewerLocation'].forEach(function(k){ if(me[k]) $(k).value=me[k]; });
+        if(me.who) setPick('who',me.who); if(me.platform&&!service.onlinePlatform) setPick('platform',me.platform);
+        whoHelp(); $('open').hidden=false; form.hidden=false;
+      })
+      .catch(function(e){ $('title').textContent='Online check-in'; showError(e.message||'This service could not be loaded. Check your connection and try again.'); });
+  }
 
-      async function loadContext() {
-        if (!serviceId) {
-          setMessage("This link is missing serviceId.", true);
-          return;
-        }
-        try {
-          const data = await fetchJson(`/api/public/church-life/services/${encodeURIComponent(serviceId)}/stream-checkin-context`);
-          const service = data?.service || null;
-          const churchName = String(data?.church?.name || "Church").trim() || "Church";
-          const serviceName = String(service?.serviceName || "Service").trim() || "Service";
-          titleEl.textContent = `${churchName} · ${serviceName}`;
-          serviceMetaEl.textContent = `Service date: ${formatDate(service?.serviceDate)}${service?.campusName ? ` · ${service.campusName}` : ""}`;
-          statusChipEl.classList.remove("hidden");
-          if (service?.streamCheckInOpen === false) {
-            statusChipEl.textContent = "Service closed";
-            form.classList.add("hidden");
-            setMessage("This service is closed for streaming check-ins.", true);
-            return;
-          }
-          statusChipEl.textContent = "Stream check-in open";
-          form.classList.remove("hidden");
-        } catch (err) {
-          setMessage(err?.message || "Could not load service details.", true);
-        }
-      }
+  form.addEventListener('submit',function(e){
+    e.preventDefault(); showError('');
+    var v={who:pick('who')||'VISITOR',fullName:$('fullName').value.trim(),phone:$('phone').value.trim(),email:$('email').value.trim().toLowerCase(),platform:pick('platform')||'OTHER',viewerLocation:$('viewerLocation').value.trim()};
+    if(!v.fullName){ showError('Please type your name.'); $('fullName').focus(); return; }
+    if(v.who==='MEMBER'&&!v.phone&&!v.email){ showError('Members: add the phone number or email the church has for you, so your attendance goes on your record.'); $('phone').focus(); return; }
+    send.disabled=true; send.textContent='Checking in…';
+    fetch('/api/public/church-life/services/'+encodeURIComponent(serviceId)+'/stream-checkins',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({attendeeType:v.who,fullName:v.fullName,phone:v.phone,email:v.email,streamPlatform:v.platform,viewerLocation:v.viewerLocation,notes:$('notes').value.trim(),sourceLabel:'SERVICE_STREAM_LINK'})})
+      .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d&&d.error||'Check-in did not go through. Try again.'); return d; }); })
+      .then(function(d){
+        if(!helping) remember(v);
+        var first=(d.matchedMember&&d.matchedMember.firstName)||v.fullName.split(/\s+/)[0];
+        var found=!!d.matchedMember;
+        $('doneTitle').textContent=d.idempotent?'You were already checked in, '+first:'You’re checked in, '+first;
+        $('doneText').textContent=found?church.name+' has your attendance on your record. Enjoy the service.'
+          :v.who==='MEMBER'?church.name+' has your check-in. We could not find your record from that phone number or email, so the church will match it. Enjoy the service.'
+          :'Thank you for joining '+church.name+' online. Enjoy the service.';
+        form.hidden=true; $('open').hidden=true; $('join').hidden=true; $('done').hidden=false; $('app').hidden=false; $('again').hidden=false; $('joinDone').hidden=!$('joinDone').href||$('joinDone').getAttribute('href')==='#';
+      })
+      .catch(function(e){ showError(e.message); })
+      .then(function(){ send.disabled=false; send.textContent='Check in'; });
+  });
 
-      form?.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        clearMessage();
-        const fullName = String(document.getElementById("fullName")?.value || "").trim();
-        const attendeeType = String(attendeeTypeEl.value || "VISITOR").trim().toUpperCase();
-        const basePlatform = String(streamPlatformEl.value || "OTHER").trim().toUpperCase();
-        const customPlatform = String(customPlatformEl.value || "").trim();
-        const streamPlatform = basePlatform === "OTHER" && customPlatform ? customPlatform : basePlatform;
-
-        const payload = {
-          attendeeType,
-          fullName,
-          phone: String(document.getElementById("phone")?.value || "").trim(),
-          email: String(document.getElementById("email")?.value || "").trim().toLowerCase(),
-          memberRef: String(document.getElementById("memberRef")?.value || "").trim(),
-          streamPlatform,
-          viewerLocation: String(document.getElementById("viewerLocation")?.value || "").trim(),
-          notes: String(document.getElementById("notes")?.value || "").trim(),
-          sourceLabel: "SERVICE_STREAM_LINK",
-        };
-
-        if (!payload.fullName) {
-          setMessage("Full name is required.", true);
-          return;
-        }
-
-        try {
-          setBusy(true);
-          const data = await fetchJson(`/api/public/church-life/services/${encodeURIComponent(serviceId)}/stream-checkins`, {
-            method: "POST",
-            body: JSON.stringify(payload),
-          });
-          const resolvedType = String(data?.resolvedAttendeeType || payload.attendeeType || "VISITOR").toUpperCase();
-          const platform = String(data?.streamCheckin?.streamPlatform || payload.streamPlatform || "OTHER").toUpperCase();
-          const location = String(data?.streamCheckin?.viewerLocation || payload.viewerLocation || "").trim();
-          const msg = [
-            data?.idempotent ? "Already captured. Existing stream check-in reused." : "Stream check-in submitted.",
-            `Type: ${resolvedType}`,
-            `Platform: ${platform}`,
-            location ? `From: ${location}` : null,
-          ]
-            .filter(Boolean)
-            .join("\n");
-          setMessage(msg, false);
-        } catch (err) {
-          setMessage(err?.message || "Could not submit stream check-in.", true);
-        } finally {
-          setBusy(false);
-        }
-      });
-
-      resetBtn?.addEventListener("click", () => {
-        form.reset();
-        attendeeTypeEl.value = "MEMBER";
-        streamPlatformEl.value = "YOUTUBE";
-        updateCustomPlatformVisibility();
-        clearMessage();
-      });
-
-      streamPlatformEl?.addEventListener("change", updateCustomPlatformVisibility);
-      attendeeTypeEl.value = "MEMBER";
-      updateCustomPlatformVisibility();
-      loadContext();
-    </script>
-  </body>
+  $('again').addEventListener('click',function(){ helping=true;
+    ['fullName','phone','email','notes'].forEach(function(k){ $(k).value=''; }); setPick('who','MEMBER'); whoHelp();
+    $('done').hidden=true; $('app').hidden=true; $('again').hidden=true; $('joinDone').hidden=true; form.hidden=false; $('open').hidden=false; $('join').hidden=$('join').getAttribute('href')==='#'; $('fullName').focus();
+  });
+  load();
+})();
+</script>
+</body>
 </html>

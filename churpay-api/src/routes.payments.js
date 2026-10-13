@@ -5017,6 +5017,31 @@ function normalizeStreamAttendeeType(value) {
   return token === "MEMBER" ? "MEMBER" : "VISITOR";
 }
 
+// The meeting or stream a church runs a service on (founder 2026-10-13: 'allow churches to add link for meeting as part
+// of the stream link'): a full http(s) link, or null; undefined when it is not a link. The online check-in page offers
+// it and picks the platform from it.
+function cleanServiceOnlineUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  let url;
+  try { url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return undefined; }
+  if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) return undefined;
+  return url.toString().slice(0, 500);
+}
+function streamPlatformFromUrl(value) {
+  let host = "";
+  try { host = new URL(String(value || "")).hostname.toLowerCase(); } catch { return null; }
+  if (host === "meet.google.com") return "GOOGLE_MEET";
+  if (/(^|\.)zoom\.(us|com)$/.test(host)) return "ZOOM";
+  if (/(^|\.)(youtube\.com|youtu\.be)$/.test(host)) return "YOUTUBE";
+  if (/(^|\.)(facebook\.com|fb\.watch|fb\.me)$/.test(host)) return "FACEBOOK";
+  if (/(^|\.)(whatsapp\.com|wa\.me)$/.test(host)) return "WHATSAPP";
+  if (/(^|\.)teams\.(microsoft|live)\.com$/.test(host)) return "TEAMS";
+  if (/(^|\.)instagram\.com$/.test(host)) return "INSTAGRAM";
+  if (/(^|\.)tiktok\.com$/.test(host)) return "TIKTOK";
+  return null;
+}
+
 function normalizeStreamPlatform(value) {
   const raw = String(value || "")
     .trim()
@@ -5868,7 +5893,7 @@ async function findChurchServiceById(churchId, serviceId, campusId = null, { tx 
       s.campus_id as "campusId",
       cc.name as "campusName",
       cc.code as "campusCode",
-      s.service_name as "serviceName", s.illo as "illo",
+      s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
       s.service_date as "serviceDate",
       s.starts_at as "startsAt",
       s.ends_at as "endsAt",
@@ -5910,7 +5935,7 @@ async function findLatestChurchService(churchId, campusId = null, options = {}) 
       s.campus_id as "campusId",
       cc.name as "campusName",
       cc.code as "campusCode",
-      s.service_name as "serviceName", s.illo as "illo",
+      s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
       s.service_date as "serviceDate",
       s.starts_at as "startsAt",
       s.ends_at as "endsAt",
@@ -7296,6 +7321,8 @@ function normalizeChurchServiceRow(row) {
     startsAt: row?.startsAt || null,
     endsAt: row?.endsAt || null,
     location: row?.location || null,
+    onlineUrl: row?.onlineUrl || row?.online_url || null,
+    isOnline: row?.isOnline === true || row?.is_online === true || !!(row?.onlineUrl || row?.online_url),
     notes: row?.notes || null,
     published,
     serviceCategory,
@@ -23614,7 +23641,7 @@ router.get(
         select
           a.id,
           a.service_id as "serviceId",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           a.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
@@ -24426,7 +24453,7 @@ router.get(
           with service_rows as (
             select
               s.id as "serviceId",
-              s.service_name as "serviceName", s.illo as "illo",
+              s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
               s.service_date as "serviceDate",
               s.campus_id as "campusId",
               coalesce(cc.name, 'Unspecified') as campus,
@@ -25614,7 +25641,7 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         s.campus_id as "campusId",
         cc.name as "campusName",
         cc.code as "campusCode",
-        s.service_name as "serviceName", s.illo as "illo",
+        s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
         s.service_date as "serviceDate",
         s.starts_at as "startsAt",
         s.ends_at as "endsAt",
@@ -27099,7 +27126,7 @@ router.get("/public/church-life/services/:serviceId/stream-checkin-context", asy
         s.campus_id as "campusId",
         cc.name as "campusName",
         cc.code as "campusCode",
-        s.service_name as "serviceName", s.illo as "illo",
+        s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
         s.service_date as "serviceDate",
         s.starts_at as "startsAt",
         s.ends_at as "endsAt",
@@ -27109,7 +27136,8 @@ router.get("/public/church-life/services/:serviceId/stream-checkin-context", asy
         coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
         s.created_at as "createdAt",
         s.updated_at as "updatedAt",
-        ch.name as "churchName"
+        ch.name as "churchName",
+        ch.join_code as "churchJoinCode"
       from church_services s
       join churches ch on ch.id = s.church_id
       left join church_campuses cc on cc.id = s.campus_id
@@ -27132,9 +27160,12 @@ router.get("/public/church-life/services/:serviceId/stream-checkin-context", asy
       church: {
         id: service.churchId,
         name: service.churchName || null,
+        // the page offers the church's app link (churpay.com/app?church=CODE) after checking in
+        joinCode: service.churchJoinCode || null,
       },
       service: {
         ...normalizedService,
+        onlinePlatform: streamPlatformFromUrl(normalizedService.onlineUrl),
         streamCheckInOpen: !isClosed,
         isClosed,
       },
@@ -27162,7 +27193,7 @@ router.post("/public/church-life/services/:serviceId/stream-checkins", async (re
         s.campus_id as "campusId",
         cc.name as "campusName",
         cc.code as "campusCode",
-        s.service_name as "serviceName", s.illo as "illo",
+        s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
         s.service_date as "serviceDate",
         s.starts_at as "startsAt",
         s.ends_at as "endsAt",
@@ -27323,27 +27354,18 @@ router.post("/public/church-life/services/:serviceId/stream-checkins", async (re
     );
     if (!row) return res.status(500).json({ error: "Could not save stream check-in." });
 
+    // Anyone can open this page and type a phone number, so the answer never carries a member's details: only the
+    // first name to greet them (2026-10-13; it used to return the matched member's full name, email and phone).
+    const firstName = String(matchedMember?.fullName || "").trim().split(/\s+/)[0] || null;
     return res.status(row.idempotent === true ? 200 : 201).json({
       ok: true,
       idempotent: row.idempotent === true,
       resolvedAttendeeType: resolvedType,
-      matchedMember: matchedMember
-        ? {
-            id: matchedMember.id,
-            memberId: matchedMember.memberId || null,
-            fullName: matchedMember.fullName || null,
-            email: matchedMember.email || null,
-            phone: matchedMember.phone || null,
-          }
-        : null,
+      matchedMember: matchedMember ? { firstName } : null,
       streamCheckin: {
         id: row.id,
         attendeeType: normalizeStreamAttendeeType(row.attendeeType),
-        fullName: row.fullName || null,
-        phone: row.phone || null,
-        email: row.email || null,
         streamPlatform: normalizeStreamPlatform(row.streamPlatform),
-        viewerLocation: row.viewerLocation || null,
         sourceLabel: row.sourceLabel || null,
         submittedAt: row.submittedAt || null,
       },
@@ -28284,7 +28306,7 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         gm.notes,
         gm.status,
         coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
-        s.service_name as "serviceName", s.illo as "illo",
+        s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
         s.published as "servicePublished",
         gm.created_at as "createdAt",
         gm.updated_at as "updatedAt",
@@ -29569,7 +29591,7 @@ router.get(
           s.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate",
           s.starts_at as "startsAt",
           s.ends_at as "endsAt",
@@ -29928,19 +29950,22 @@ router.post(
       const location = String(req.body?.location || "").trim().slice(0, 180) || null;
       const notes = String(req.body?.notes || "").trim().slice(0, 1000) || null;
       const published = toBoolean(req.body?.published) !== false;
+      const onlineUrl = cleanServiceOnlineUrl(req.body?.onlineUrl);
+      if (onlineUrl === undefined) return res.status(400).json({ error: "Paste the full meeting or stream link, for example https://meet.google.com/abc-defg-hij" });
 
       const row = await db.one(
         `
         with inserted as (
           insert into church_services (
-            church_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, service_category, created_by, updated_by, illo
+            church_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, service_category, created_by, updated_by, illo, online_url, is_online
           )
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13::text,$13::text is not null)
           returning
             id,
             church_id,
             campus_id,
             illo,
+            online_url,
             service_name,
             service_date,
             starts_at,
@@ -29958,7 +29983,7 @@ router.post(
           i.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
-          i.service_name as "serviceName", i.illo as "illo",
+          i.service_name as "serviceName", i.illo as "illo", i.online_url as "onlineUrl",
           i.service_date as "serviceDate",
           i.starts_at as "startsAt",
           i.ends_at as "endsAt",
@@ -29984,6 +30009,7 @@ router.post(
           CHURCH_SERVICE_MAIN_CATEGORY,
           req.user.id,
           cleanIllo(req.body?.illo),
+          onlineUrl,
         ]
       );
 
@@ -30052,6 +30078,8 @@ router.patch(
           .trim()
           .slice(0, 1000) || null;
       const published = typeof req.body?.published === "undefined" ? current.published !== false : toBoolean(req.body?.published) === true;
+      const onlineUrl = Object.prototype.hasOwnProperty.call(req.body || {}, "onlineUrl") ? cleanServiceOnlineUrl(req.body.onlineUrl) : current.online_url || null;
+      if (onlineUrl === undefined) return res.status(400).json({ error: "Paste the full meeting or stream link, for example https://meet.google.com/abc-defg-hij" });
 
       if (!serviceName) return res.status(400).json({ error: "serviceName is required." });
       if (!serviceDate) return res.status(400).json({ error: "serviceDate must be YYYY-MM-DD." });
@@ -30072,6 +30100,8 @@ router.patch(
             service_category = $11,
             updated_by = $12,
             illo = $13,
+            online_url = $14::text,
+            is_online = $14::text is not null,
             updated_at = now()
           where id = $1 and church_id = $2
           returning
@@ -30079,6 +30109,7 @@ router.patch(
             church_id,
             campus_id,
             illo,
+            online_url,
             service_name,
             service_date,
             starts_at,
@@ -30096,7 +30127,7 @@ router.patch(
           u.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
-          u.service_name as "serviceName", u.illo as "illo",
+          u.service_name as "serviceName", u.illo as "illo", u.online_url as "onlineUrl",
           u.service_date as "serviceDate",
           u.starts_at as "startsAt",
           u.ends_at as "endsAt",
@@ -30123,6 +30154,7 @@ router.patch(
           currentServiceCategory,
           req.user.id,
           Object.prototype.hasOwnProperty.call(req.body || {}, "illo") ? cleanIllo(req.body.illo) : cleanIllo(current.illo),
+          onlineUrl,
         ]
       );
 
@@ -31335,7 +31367,7 @@ router.get(
         select
           cc.id,
           cc.service_id as "serviceId",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate",
           cc.status,
           cc.device_label as "deviceLabel",
@@ -32674,7 +32706,7 @@ router.get(
           a.created_at as "createdAt",
           a.updated_at as "updatedAt",
           a.resolved_at as "resolvedAt",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate"
         from church_apologies a
         join members m on m.id = a.member_pk
@@ -32738,7 +32770,7 @@ router.patch(
           a.created_at as "createdAt",
           a.updated_at as "updatedAt",
           a.resolved_at as "resolvedAt",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate"
         from church_apologies a
         join members m on m.id = a.member_pk
@@ -36638,7 +36670,7 @@ async function listChurchChildCheckIns({
       cc.id,
       cc.church_id as "churchId",
       cc.service_id as "serviceId",
-      s.service_name as "serviceName", s.illo as "illo",
+      s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
       s.service_date as "serviceDate",
       s.starts_at as "serviceStartsAt",
       coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -36743,7 +36775,7 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       cc.id,
       cc.church_id as "churchId",
       cc.service_id as "serviceId",
-      s.service_name as "serviceName", s.illo as "illo",
+      s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
       s.service_date as "serviceDate",
       s.starts_at as "serviceStartsAt",
       coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -36841,7 +36873,7 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       cc.id,
       cc.church_id as "churchId",
       cc.service_id as "serviceId",
-      s.service_name as "serviceName", s.illo as "illo",
+      s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
       s.service_date as "serviceDate",
       s.starts_at as "serviceStartsAt",
       coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -40214,7 +40246,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         cc.id,
         cc.church_id as "churchId",
         cc.service_id as "serviceId",
-        s.service_name as "serviceName", s.illo as "illo",
+        s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
         s.service_date as "serviceDate",
         s.starts_at as "serviceStartsAt",
         coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -41586,7 +41618,7 @@ router.get(
           gm.notes,
           gm.status,
           coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.published as "servicePublished",
           gm.created_at as "createdAt",
           gm.updated_at as "updatedAt",
@@ -41936,7 +41968,7 @@ router.get(
           gm.notes,
           gm.status,
           coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.published as "servicePublished",
           gm.created_at as "createdAt",
           gm.updated_at as "updatedAt"
@@ -42279,7 +42311,7 @@ router.get(
           f.visitor_name as "visitorName",
           f.visitor_contact as "visitorContact",
           f.service_id as "serviceId",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate",
           f.followup_type as "followupType",
           f.status,
@@ -42506,7 +42538,7 @@ router.post(
           f.visitor_name as "visitorName",
           f.visitor_contact as "visitorContact",
           f.service_id as "serviceId",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate",
           f.followup_type as "followupType",
           f.status,
@@ -42802,7 +42834,7 @@ router.patch(
           f.visitor_name as "visitorName",
           f.visitor_contact as "visitorContact",
           f.service_id as "serviceId",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate",
           f.followup_type as "followupType",
           f.status,
@@ -45911,7 +45943,7 @@ router.get(
           cc.status,
           cc.submitted_at as "submittedAt",
           cc.device_label as "deviceLabel",
-          s.service_name as "serviceName", s.illo as "illo",
+          s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
           s.service_date as "serviceDate",
           recorder.full_name as "recorderName",
           witness.full_name as "witnessName",
@@ -55654,7 +55686,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             f.visitor_name as "visitorName",
             f.visitor_contact as "visitorContact",
             f.service_id as "serviceId",
-            s.service_name as "serviceName", s.illo as "illo",
+            s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
             s.service_date as "serviceDate",
             f.followup_type as "followupType",
             f.status,
@@ -55702,7 +55734,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
           `
           select
             s.id as "serviceId",
-            s.service_name as "serviceName", s.illo as "illo",
+            s.service_name as "serviceName", s.illo as "illo", s.online_url as "onlineUrl",
             s.service_date as "serviceDate",
             s.starts_at as "serviceStartsAt",
             s.campus_id as "campusId",
