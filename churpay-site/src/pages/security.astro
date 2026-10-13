@@ -21,6 +21,8 @@ const memberData = [
   ['Backed up and tested', 'Automatic daily backups kept for 14 days, plus point-in-time recovery. A full restore was rehearsed in October 2026 and took nine minutes.', 'ob-profile'],
 ];
 const flow = ['Member gives via Churpay', 'Paystack processes securely', 'Funds settle to the church bank', 'The portal updates the same minute'];
+// founder 2026-10-13 (screenshot): 'no illustrations here'. One sprite drawing per step, same set as the comparison table
+const flowArt = ['ob-qr', 'ob-card', 'ob-bank', 'ob-statement'];
 ---
 <Base title="Churpay security · How church giving and records are protected" description="Paystack processing, non-custodial settlement, members’ data kept in South Africa under POPIA, encryption, role-based access, audit logs and tested backups.">
   <PageHead eyebrow="Security" lead="A church trusts us with its offering and its people. Here is exactly what protects both.">Built like a bank, <b>run like a church.</b>
@@ -35,7 +37,7 @@ const flow = ['Member gives via Churpay', 'Paystack processes securely', 'Funds 
   </section>
   <section class="browse">
     <h2 class="sec-h2">Where the money <b>goes.</b></h2>
-    <ol class="tl sec-tl">{flow.map((t, i) => <li class="stop"><span class="t">{i + 1}</span><h3>{t}</h3></li>)}</ol>
+    <ol class="tl sec-tl">{flow.map((t, i) => <li class="stop"><span class="t">{i + 1}</span><Illo name={flowArt[i]} class="sec-tl-art" /><h3>{t}</h3></li>)}</ol>
     <p class="sec-note">Churpay (Pty) Ltd is not a bank, wallet or money remitter. Payment processing, card authorisation, bank verification and settlement are provided by Paystack. <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/status">Live status</a>.</p>
   </section>
 </Base>
@@ -46,6 +48,7 @@ const flow = ['Member gives via Churpay', 'Paystack processes securely', 'Funds 
 .sec-grid .claim b{margin-top:0}
 .sec-h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;max-width:14ch;margin:20px 0 0}.sec-h2 b{font-weight:500}
 .sec-tl{grid-template-columns:repeat(4,1fr)}.sec-tl .stop{padding-top:40px}
+.sec-tl :global(.sec-tl-art){display:block;width:84px;height:78px;margin:6px 0 12px}
 .sec-note{color:var(--muted,#6B7580);font-size:14.5px;max-width:70ch;margin:30px 0 60px}.sec-note a{color:var(--teal-text,#066B61)}
 @media (max-width:860px){.sec-grid{grid-template-columns:1fr}.sec-tl{grid-template-columns:1fr 1fr}}
 </style>
