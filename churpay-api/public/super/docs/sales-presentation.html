@@ -175,6 +175,13 @@ p{margin:0}
 .slide .flow .step b{display:block;font-size:20px;margin:10px 0 6px}
 .slide .flow .step p{margin:0;font-size:16px;color:var(--muted);line-height:1.4}
 .slide .flow .arrow{font-size:34px;color:var(--teal-deep);text-align:center}
+/* the money flow in four steps with the website's drawings (founder 2026-10-13: 'please add them on presentation too') */
+.slide .flow.four{grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}.slide .flow.four .arrow{align-self:center}
+.slide .flow.four .step{padding:20px 18px 18px}
+.slide .flow.four .step .il.art{width:72px;height:67px;display:block}
+.slide .flow.four .step b{font-size:19px}
+.slide .flow.four .step p{font-size:15px}
+.slide .flow.four .arrow{font-size:28px}
 .slide .say{margin-top:22px;padding:18px 22px;border-radius:18px;background:var(--art-pale);font-size:18px}
 .slide .say b{color:var(--teal-deep)}
 .slide .rep{margin-top:26px;font-size:18px;color:var(--muted)}
@@ -780,12 +787,14 @@ p{margin:0}
     <article class="slide warm">
       <div class="eyebrow">The most important slide</div>
       <h2>We never hold the money.</h2>
-      <div class="flow">
-        <div class="step"><svg class="il sm" aria-hidden="true"><use href="#ob-qr"/></svg><b>A member gives</b><p>In the app, on your giving page, or by scanning the QR code on the table.</p></div>
+      <div class="flow four">
+        <div class="step"><svg class="il art" aria-hidden="true"><use href="#ob-qr"/></svg><b>A member gives</b><p>In the app, on your giving page, or by scanning the QR code on the table.</p></div>
         <div class="arrow">→</div>
-        <div class="step"><svg class="il sm" aria-hidden="true"><use href="#ob-bank"/></svg><b>Paystack settles it</b><p>Into a subaccount that belongs to <em>your</em> church, registered with your bank letter.</p></div>
+        <div class="step"><svg class="il art" viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-card"/></svg><b>Paystack settles it</b><p>Into a subaccount that belongs to <em>your</em> church, registered with your bank letter.</p></div>
         <div class="arrow">→</div>
-        <div class="step"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><b>Your bank account</b><p>Paid out to the church’s own account. Churpay cannot touch a cent.</p></div>
+        <div class="step"><svg class="il art" aria-hidden="true"><use href="#ob-bank"/></svg><b>Your bank account</b><p>Paid out to the church’s own account. Churpay cannot touch a cent.</p></div>
+        <div class="arrow">→</div>
+        <div class="step"><svg class="il art" aria-hidden="true"><use href="#ob-statement"/></svg><b>The portal updates the same minute</b><p>The gift shows in your portal with the member, the fund and the receipt sent.</p></div>
       </div>
       <div class="say">Two fees, both on the next slide. <b>Churpay’s fee is paid by the giver</b> and shown before they confirm. <b>Paystack’s card fee comes off the payout</b>, the same as any card machine. Cash counted in Churpay has no fee at all.</div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4</span></div>
