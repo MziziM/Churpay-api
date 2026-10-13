@@ -375,3 +375,19 @@ test("the CRM has a voicemail button beside No answer, a call list, and a demo o
   assert.match(js, /function callList\(\)/);
   assert.match(js, /key:'objections',label:'Their questions and objections'/);
 });
+
+test("a WhatsApp chat is pasted as text, not a screenshot, and each message lands on the right side (founder 2026-10-13)", async () => {
+  const js = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  const parse = new Function(js.slice(js.indexOf("  var WA_HEAD="), js.indexOf("  function chatText(")) + "; return parseWaChat;")();
+  const lead = { contactName: "Pastor Thabo Mokoena" };
+  // iPhone copy of several messages; the rep's CRM name is longer than her WhatsApp name
+  const ios = parse("[13/10/2026, 09:12:05] Sine Mayinjana: Good morning Pastor\nCan we meet?\n[13/10/2026, 09:40:11] Thabo Mokoena: Thursday 10am", "CHURCH", lead, "Sinemincili Mayinjana");
+  assert.deepEqual(ios.map((m) => [m.from, m.text]), [["REP", "Good morning Pastor\nCan we meet?"], ["CHURCH", "Thursday 10am"]]);
+  // an exported chat line, and a short WhatsApp name
+  const android = parse("13/10/2026, 09:12 - Sine: Hi pastor\n13/10/2026, 09:40 - Pastor T: Call me after 2", "CHURCH", lead, "Sinemincili Mayinjana");
+  assert.deepEqual(android.map((m) => m.from), ["REP", "CHURCH"]);
+  // one message copied on its own has no header: it is their reply on the reply form
+  assert.deepEqual(parse("We will discuss with the board.", "CHURCH", lead, "Sine").map((m) => m.from), ["CHURCH"]);
+  assert.match(js, /\['WHATSAPP','REACHED','WhatsApp reply received','message-reply'/);
+  assert.match(js, /function chatView\(chat\)/);
+});

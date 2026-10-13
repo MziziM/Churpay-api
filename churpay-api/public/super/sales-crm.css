@@ -473,3 +473,15 @@
 
 /* links styled as buttons (Presentation panel) carry no underline */
 .sales-crm-quick a.btn{text-decoration:none}
+
+/* a WhatsApp chat pasted as text (2026-10-13): their messages on the left, the rep's on the right, WhatsApp's own colours */
+.sales-crm-chat{display:grid;gap:6px;margin-top:8px;padding:10px;border-radius:14px;background:#EFEAE2}
+.sales-crm-bubble{max-width:82%;padding:7px 10px 8px;border-radius:12px;background:#FFFFFF;color:#111B21;box-shadow:0 1px 0 rgba(11,20,26,.08);justify-self:start}
+.sales-crm-bubble.rep{background:#D9FDD3;justify-self:end}
+.sales-crm-bubble small{display:block;font-size:11px;color:#667781;margin-bottom:2px}
+.sales-crm-bubble p{margin:0;font-size:13.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.sales-crm-field-custom .sales-crm-chat-field,.sales-crm-chat-field{display:grid!important;gap:8px;grid-template-columns:minmax(0,1fr);width:100%}
+.sales-crm-chat-field textarea{width:100%;min-height:96px}
+.sales-crm-chat-how{display:block;font-size:12px;color:var(--muted,#6B7580)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sales-crm-chat{background:#0B141A}:root:not([data-theme="light"]) .sales-crm-bubble{background:#202C33;color:#E9EDEF}:root:not([data-theme="light"]) .sales-crm-bubble.rep{background:#005C4B}:root:not([data-theme="light"]) .sales-crm-bubble small{color:#8696A0}}
+:root[data-theme="dark"] .sales-crm-chat{background:#0B141A}:root[data-theme="dark"] .sales-crm-bubble{background:#202C33;color:#E9EDEF}:root[data-theme="dark"] .sales-crm-bubble.rep{background:#005C4B}:root[data-theme="dark"] .sales-crm-bubble small{color:#8696A0}

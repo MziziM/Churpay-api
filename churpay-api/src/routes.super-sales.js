@@ -47,6 +47,21 @@ const ACTIVITY_KINDS = ["CALL", "WHATSAPP", "VISIT", "DEMO", "EMAIL", "NOTE"];
 // VOICEMAIL: a message left on the answering machine (founder 2026-10-12); like no answer, they were not reached
 const ACTIVITY_OUTCOMES = ["REACHED", "NO_ANSWER", "VOICEMAIL"];
 const NOT_REACHED = ["NO_ANSWER", "VOICEMAIL"];
+// A WhatsApp chat pasted as text (founder 2026-10-13): each message is from the rep or from the church, with the
+// sender's name and the time as WhatsApp printed it. Up to 100 messages; the client parses the paste.
+function cleanChat(raw) {
+  if (!Array.isArray(raw)) return null;
+  let total = 0; const out = [];
+  for (const m of raw.slice(0, 100)) {
+    if (!m || typeof m !== "object") continue;
+    const body = String(m.text == null ? "" : m.text).replace(/\r\n?/g, "\n").trim().slice(0, 4000);
+    if (!body) continue;
+    total += body.length; if (total > 40000) throw failure(400, "That chat is too long. Paste the messages about this church only.");
+    out.push({ from: m.from === "REP" ? "REP" : "CHURCH", name: String(m.name || "").trim().slice(0, 80), at: String(m.at || "").trim().slice(0, 40), text: body });
+  }
+  return out.length ? out : null;
+}
+const chatSummary = (chat) => { const theirs = (chat || []).filter((m) => m.from === "CHURCH"); const last = theirs[theirs.length - 1] || (chat || [])[chat.length - 1]; return last ? (theirs.length ? "Reply: " : "") + last.text.slice(0, 300) : ""; };
 const LEAD_VIEWS = ["week", "booked", "followup", "won", "lost", "all"];
 const SALES_TIMEZONE = "Africa/Johannesburg";
 
@@ -1595,7 +1610,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       const lead = await loadLead(req, req.params.leadId);
       const activities = await db.any(
-        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.edited_at as "editedAt", a.lat, a.lng, a.place,
+        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.edited_at as "editedAt", a.lat, a.lng, a.place, a.chat,
                 lower(a.actor_email) as "actorEmail", coalesce(r.full_name, a.actor_email) as "actorName",
                 coalesce((select json_agg(json_build_object('id', f.id, 'kind', f.kind, 'mime', f.mime, 'filename', f.filename, 'size', f.size_bytes) order by f.created_at)
                           from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files,
@@ -1737,6 +1752,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       }
 
       const files = (Array.isArray(body.files) ? body.files.slice(0, 3) : []).map(decodeActivityFile).filter(Boolean);
+      const chat = kind === "WHATSAPP" ? cleanChat(body.chat) : null;
       const loc = body.location && typeof body.location === "object" ? body.location : null;
       const lat = loc && Number.isFinite(Number(loc.lat)) ? Number(loc.lat) : null;
       const lng = loc && Number.isFinite(Number(loc.lng)) ? Number(loc.lng) : null;
@@ -1762,10 +1778,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
       await db.tx(async (t) => {
         const activity = await t.one(
-          `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place, client_ref) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,''),$9) returning id`,
-          [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : "", clientRef]
+          `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place, client_ref, chat) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,''),$9,$10::jsonb) returning id`,
+          [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : "", clientRef, chat ? JSON.stringify(chat) : null]
         );
-        await notifyOwnersOfRepActivity(t, lead.id, { id: activity.id, kind, outcome, note, actorEmail: actor(req) }).catch((err) => console.error("[sales] owner notification", err?.message || err));
+        await notifyOwnersOfRepActivity(t, lead.id, { id: activity.id, kind, outcome, note: note || chatSummary(chat), actorEmail: actor(req) }).catch((err) => console.error("[sales] owner notification", err?.message || err));
         for (const file of files) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
         }
@@ -2029,13 +2045,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (row.kind === "NOTE" && has("note") && !note) throw failure(400, "Write the note first.");
       const remove = (Array.isArray(body.removeFileIds) ? body.removeFileIds : []).map(uuid).filter(Boolean);
       const files = (Array.isArray(body.files) ? body.files.slice(0, 3) : []).map(decodeActivityFile).filter(Boolean);
+      const chat = has("chat") && row.kind === "WHATSAPP" ? cleanChat(body.chat) : undefined;
       await db.tx(async (t) => {
         const removed = remove.length ? (await t.result(`delete from sales_activity_files where activity_id = $1 and id = any($2::uuid[])`, [row.id, remove])).rowCount : 0;
         if (row.files - removed + files.length > 3) throw failure(400, "An entry holds up to three photos or voice notes.");
         for (const file of files) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [row.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
         }
-        await t.none(`update sales_activities set note = case when $2 then nullif($3,'') else note end, edited_at = now() where id = $1`, [row.id, has("note"), note || ""]);
+        await t.none(`update sales_activities set note = case when $2 then nullif($3,'') else note end, chat = case when $4 then $5::jsonb else chat end, edited_at = now() where id = $1`, [row.id, has("note"), note || "", chat !== undefined, chat ? JSON.stringify(chat) : null]);
       });
       res.json({ lead: present(await loadLead(req, row.leadId)) });
     })

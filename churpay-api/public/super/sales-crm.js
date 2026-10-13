@@ -10,9 +10,9 @@
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
   var SIZES=[['','Not known'],['SMALL','Under 100 members'],['MEDIUM','100 – 499 members'],['LARGE','500+ members']];
   /* What a rep can say happened, in the words they use: [kind, outcome, label, icon, a planned step it finishes]. */
-  var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null],['EMAIL','','Email sent','mail',/e-?mail|\bmail\b/i],['CALL','VOICEMAIL','Left voicemail','phone-pause',null]];
+  var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null],['EMAIL','','Email sent','mail',/e-?mail|\bmail\b/i],['CALL','VOICEMAIL','Left voicemail','phone-pause',null],['WHATSAPP','REACHED','WhatsApp reply received','message-reply',null]];
   // the order a rep reads them in: voicemail sits beside No answer (founder 2026-10-12)
-  function doneList(){ return [0,1,8,2,3,4,5,7,6].map(function(i){ return DONE_ACTIONS[i]; }); }
+  function doneList(){ return [0,1,8,2,9,3,4,5,7,6].map(function(i){ return DONE_ACTIONS[i]; }); }
   // the action that finishes a planned step; booking is checked before the demo itself ("Call to book a demo" = booked)
   function doneActionFor(step){ var t=String(step||''); if(!t.trim()) return null; var order=[4,3,5,7,2,0]; /* email before WhatsApp: "Send the pricing by email" is an email */ for(var i=0;i<order.length;i++){ var a=DONE_ACTIONS[order[i]]; if(a[4]&&a[4].test(t)) return a; } return null; }
   var KINDS={CALL:['phone','Call'],WHATSAPP:['brand-whatsapp','WhatsApp'],VISIT:['map-pin','Visit'],DEMO:['presentation','Demo'],EMAIL:['mail','Email'],NOTE:['note','Note'],STAGE:['arrows-right','Update']};
@@ -351,6 +351,57 @@
 
   /* ---- field notes: a photo, a voice note, where you were ---- */
   function illoEl(illo){ var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true'); var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); return svg; }
+  /* A WhatsApp chat pasted as text instead of a screenshot (founder 2026-10-13: 'lets add whatsapp received instead adding
+     screen shots coz whatsapp can be copied from whatsapp'). In WhatsApp: press and hold a message, select the others, Copy.
+     iPhone copies "[13/10/2026, 09:12:05] Sine: Good morning"; an exported chat "13/10/2026, 09:12 - Sine: Good morning";
+     a single message copies as the bare text. Lines without a header belong to the message above. */
+  var WA_HEAD=[/^\[([^\]]{4,40})\]\s*([^:]{1,80}):\s?([\s\S]*)$/,/^(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?\s?m\.?)?)\s+[-–]\s+([^:]{1,80}):\s?([\s\S]*)$/i];
+  function parseWaChat(raw, defaultFrom, lead, meName){
+    var lines=String(raw||'').replace(/[\u200e\u200f\u202a-\u202e]/g,'').replace(/\r\n?/g,'\n').split('\n'); var msgs=[];
+    lines.forEach(function(line){ var m=null; for(var i=0;i<WA_HEAD.length&&!m;i++) m=WA_HEAD[i].exec(line);
+      if(m) msgs.push({at:m[1].trim(),name:m[2].trim(),text:m[3]});
+      else if(msgs.length) msgs[msgs.length-1].text+='\n'+line;
+      else if(line.trim()) msgs.push({at:'',name:'',text:line}); else if(msgs.length) msgs[msgs.length-1].text+='\n'; });
+    msgs=msgs.map(function(m){ m.text=m.text.replace(/\n{3,}/g,'\n\n').trim(); return m; }).filter(function(m){ return m.text; });
+    if(!msgs.length) return [];
+    // who is who: the rep's own name (or "You") is the rep; else the church contact's name is the church; else the first
+    // person in the chat is whoever the form is for. The preview has a Swap button for the rare wrong guess.
+    var me=String(meName||'').toLowerCase().split(/\s+/).filter(Boolean);
+    var contact=String((lead&&lead.contactName)||'').toLowerCase().split(/\s+/).filter(function(w){ return w.length>2&&!/^(pastor|bishop|apostle|prophet|rev|reverend|elder|deacon|mr|mrs|ms|dr)\.?$/.test(w); });
+    var low=function(n){ return String(n||'').toLowerCase(); };
+    // a short form counts: WhatsApp says "Sine" for Sinemincili
+    var isMe=function(n){ var l=low(n); return l==='you'||me.some(function(w){ return w.length>2&&l.split(/\s+/).some(function(x){ return x.length>2&&(w.indexOf(x)===0||x.indexOf(w)===0); }); }); };
+    var isThem=function(n){ var l=low(n); return contact.some(function(w){ return l.indexOf(w)>=0; }); };
+    var named=msgs.filter(function(m){ return m.name; }); var anyMe=named.some(function(m){ return isMe(m.name); }), anyThem=named.some(function(m){ return isThem(m.name); });
+    var first=named.length?low(named[0].name):'';
+    return msgs.map(function(m){ var from;
+      if(!m.name) from=defaultFrom;
+      else if(anyMe) from=isMe(m.name)?'REP':'CHURCH';
+      else if(anyThem) from=isThem(m.name)?'CHURCH':'REP';
+      else from=low(m.name)===first?'REP':'CHURCH'; // the rep usually wrote first
+      return {from:from,name:m.name,at:m.at,text:m.text}; });
+  }
+  function chatText(chat){ return (chat||[]).map(function(m){ return (m.at||m.name?'['+(m.at||'')+'] '+(m.name||(m.from==='REP'?'Me':'Them'))+': ':'')+m.text; }).join('\n'); }
+  function chatView(chat){
+    var box=make('div','sales-crm-chat');
+    (chat||[]).forEach(function(m){ var b=make('div','sales-crm-bubble '+(m.from==='REP'?'rep':'church'));
+      var who=[m.name||(m.from==='REP'?'Sent':'Their reply'),m.at].filter(Boolean).join(' · '); b.appendChild(make('small','',who));
+      b.appendChild(make('p','',m.text)); box.appendChild(b); });
+    return box;
+  }
+  function chatField(lead, defaultFrom, initial, meName){
+    var wrap=make('div','sales-crm-chat-field'); var ta=document.createElement('textarea'); ta.rows=5; ta.maxLength=40000;
+    ta.placeholder=defaultFrom==='CHURCH'?'Paste their reply here':'Paste the messages here'; ta.setAttribute('aria-label','WhatsApp chat');
+    var how=make('small','sales-crm-chat-how','In WhatsApp, press and hold a message, tap the others you want, then Copy. Paste here: what you sent and what they replied.');
+    var prev=make('div','sales-crm-chat-preview'); var tools=make('div','sales-crm-quick'); var swap=make('button','btn ghost'); swap.type='button'; swap.appendChild(icon('arrows-exchange')); swap.appendChild(document.createTextNode(' Swap sides')); tools.appendChild(swap); tools.hidden=true;
+    var chat=initial&&initial.length?initial.map(function(m){ return {from:m.from,name:m.name,at:m.at,text:m.text}; }):[]; if(chat.length) ta.value=chatText(chat);
+    var pasted=ta.value;
+    function paint(){ clear(prev); tools.hidden=!chat.length; if(chat.length){ prev.appendChild(make('small','sales-crm-chat-how',chat.length+' message'+(chat.length===1?'':'s')+'. Your messages on the right, theirs on the left.')); prev.appendChild(chatView(chat)); } }
+    ta.addEventListener('input',function(){ if(ta.value===pasted) return; pasted=ta.value; chat=parseWaChat(ta.value,defaultFrom,lead,meName); paint(); });
+    swap.addEventListener('click',function(){ chat.forEach(function(m){ m.from=m.from==='REP'?'CHURCH':'REP'; }); paint(); });
+    wrap.appendChild(ta); wrap.appendChild(how); wrap.appendChild(prev); wrap.appendChild(tools); paint();
+    wrap.read=function(){ return chat.length?chat:null; }; return wrap;
+  }
   function photoField(){
     var wrap=make('div','sales-crm-attach-pick'); wrap.appendChild(illoEl('ob-camera')); var input=make('input'); input.type='file'; input.accept='image/*,.heic,.heif'; input.id='salesCrmPhoto'+(++formSeq);
     var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('camera')); btn.appendChild(document.createTextNode(' Take or choose a photo')); btn.addEventListener('click',function(){ input.click(); });
@@ -1205,6 +1256,7 @@
         var reach=make('div','sales-crm-reach');
         var wa=waLink(lead.phone);
         if(wa){ var a=make('button','btn primary'); a.type='button'; a.appendChild(icon('brand-whatsapp')); a.appendChild(document.createTextNode(' WhatsApp')); a.addEventListener('click',function(){ openMessagePicker(state,lead,'WHATSAPP',function(note){ logActivity(lead,'WHATSAPP','REACHED','WhatsApp',note); }); }); reach.appendChild(a); }
+        if(lead.phone){ var rr=make('button','btn ghost'); rr.type='button'; rr.appendChild(icon('message-reply')); rr.appendChild(document.createTextNode(' Their reply')); rr.addEventListener('click',function(){ logActivity(lead,'WHATSAPP','REACHED','WhatsApp reply received'); }); reach.appendChild(rr); }
         if(lead.phone){ var c=make('a','btn ghost'); c.href='tel:'+String(lead.phone).replace(/[^\d+]/g,''); c.appendChild(icon('phone')); c.appendChild(document.createTextNode(' '+lead.phone)); reach.appendChild(c); }
         if(lead.email){ var m=make('button','btn ghost'); m.type='button'; m.appendChild(icon('mail')); m.appendChild(document.createTextNode(' Email')); m.addEventListener('click',function(){ openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email',note); },function(){ refresh(); }); }); reach.appendChild(m); }
         var edit=make('button','btn ghost'); edit.type='button'; edit.appendChild(icon('pencil')); edit.appendChild(document.createTextNode(' Edit')); reach.appendChild(edit);
@@ -1316,7 +1368,9 @@
           request('/leads/'+lead.id+'/comments',{method:'POST',body:{body:v}}).then(function(){ toast('Comment added'); return refresh(); }).catch(function(err){ csend.disabled=false; toast(err.message||'Could not add the comment'); }); });
         cbox.appendChild(cta); cbox.appendChild(csend); timeline.appendChild(cbox);
         acts.forEach(function(a){ var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER'||a.outcome==='VOICEMAIL';
-          var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?(a.outcome==='VOICEMAIL'?' · voicemail left':' · no answer'):''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
+          var replied=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; });
+          var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?(a.outcome==='VOICEMAIL'?' · voicemail left':' · no answer'):'')+(replied?' · reply received':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
+          if((a.chat||[]).length) row.querySelector('span').appendChild(chatView(a.chat));
           var strip=attachmentStrip(a); if(strip) row.querySelector('span').appendChild(strip);
           if(a.editedAt) row.querySelector('span').appendChild(make('small','sales-crm-edited','Edited '+whenLabel(a.editedAt)));
           // comments under the entry: the owner coaches, the rep answers (founder 2026-10-07)
@@ -1514,8 +1568,12 @@
         // the church's size, asked the first time they are reached: the biggest churches are called first
         var reachedNow=(kind==='CALL'&&outcome==='REACHED')||booked||['WHATSAPP','VISIT','DEMO'].indexOf(kind)>=0;
         var sizeFields=!lead.sizeBand&&reachedNow?[{key:'sizeBand',label:'How big is the church?',type:'select',options:options(SIZES),value:'',help:'Ask while you have them: the biggest churches are called first.'}]:[];
-        return formPanel({title:label,detail:lead.churchName,mode:'Log',submitText:'Log it',fields:[
-          {key:'note',label:kind==='NOTE'?'Note':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE',value:presetNote||'',placeholder:noAnswer?'Optional':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
+        // a WhatsApp is logged as the chat itself: the message sent (from the template) and, for a reply, what they wrote
+        var replyLog=label==='WhatsApp reply received';
+        var chatFields=kind==='WHATSAPP'?[{key:'chat',label:replyLog?'Their reply, copied from WhatsApp':'The chat, copied from WhatsApp',type:'custom',wide:true,build:function(){ return chatField(lead,replyLog?'CHURCH':'REP',presetNote&&!replyLog?[{from:'REP',name:(state.me&&state.me.fullName)||'',at:'',text:presetNote}]:null,(state.me&&state.me.fullName)||''); }}]:[];
+        if(kind==='WHATSAPP'&&!replyLog) presetNote='';
+        return formPanel({title:label,detail:lead.churchName,mode:'Log',submitText:'Log it',fields:chatFields.concat([
+          {key:'note',label:kind==='NOTE'?'Note':kind==='WHATSAPP'?'Your note (optional)':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE',value:presetNote||'',placeholder:noAnswer?'Optional':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
         ].concat(demoFields,sizeFields,[
           {type:'section',label:booked?'The demo':'Next step'},
           {key:'nextStep',label:booked?'What it is':'What happens next',value:nextValue,placeholder:'Send onboarding link'},
@@ -1523,11 +1581,12 @@
           {type:'section',label:'Field notes',help:'A photo of the church or the meeting, a voice note when typing is slow'+(kind==='VISIT'||kind==='DEMO'?', and where you were':'')+'.'},
           {key:'photo',label:'Photo',type:'custom',build:photoField},
           {key:'voice',label:'Voice note',type:'custom',build:voiceField}
-        ]).concat(kind==='VISIT'||kind==='DEMO'?[{key:'location',label:'Location',type:'custom',build:function(){ return locationField(kind==='VISIT'); },wide:true}]:[])}).then(function(values){ if(!values) return;
+        ])).concat(kind==='VISIT'||kind==='DEMO'?[{key:'location',label:'Location',type:'custom',build:function(){ return locationField(kind==='VISIT'); },wide:true}]:[])}).then(function(values){ if(!values) return;
           var body={kind:kind,note:booked?['Demo booked',values.note].filter(Boolean).join(' · '):values.note}; if(outcome) body.outcome=booked?'REACHED':outcome; if(booked) body.stage='DEMO'; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; if(values.nextStepAt||!noAnswer) body.nextStepAt=fromLocalInput(values.nextStepAt); }
           if(values.location) body.location=values.location;
           if(kind==='DEMO') body.demo={attendees:values.attendees||'',objections:values.objections||'',interest:values.interest||'',decisionAt:values.decisionAt?new Date(values.decisionAt+'T12:00:00').toISOString():null};
           if(values.sizeBand) body.sizeBand=values.sizeBand;
+          if(values.chat) body.chat=values.chat;
           var jobs=[];
           if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));
           if(values.voice) jobs.push(readFileDataUrl(values.voice).then(function(u){ if(fileTooBig(u)) throw new Error('That voice note is too long'); var mime=String(values.voice.type||'audio/webm').split(';')[0]; return {kind:'VOICE',name:'voice-note.'+(mime.split('/')[1]||'webm').replace('x-m4a','m4a'),mime:mime,data:u}; }));
@@ -1539,10 +1598,11 @@
       function editActivity(lead, a){
         var k=KINDS[a.kind]||KINDS.NOTE; var files=a.files||[];
         var fields=[{key:'note',label:a.kind==='NOTE'?'Note':'What was said',type:'textarea',wide:true,required:a.kind==='NOTE',value:a.note||''}];
+        if(a.kind==='WHATSAPP') fields.unshift({key:'chat',label:'The chat, copied from WhatsApp',type:'custom',wide:true,build:function(){ return chatField(lead,'CHURCH',a.chat,(state.me&&state.me.fullName)||''); }});
         if(files.length) fields.push({type:'section',label:'Attached',help:'Untick a photo or voice note to take it off.'},{key:'keep',label:'Keep',type:'custom',wide:true,build:function(){ return keepFilesField(a); }});
         if(files.length<3) fields.push({type:'section',label:'Add',help:'The right photo, or a voice note.'},{key:'photo',label:'Photo',type:'custom',build:photoField},{key:'voice',label:'Voice note',type:'custom',build:voiceField});
         formPanel({title:'Edit '+k[1].toLowerCase(),detail:lead.churchName+' · '+whenLabel(a.createdAt)+'. What happened, when and where stay as logged.',mode:'Log',submitText:'Save changes',fields:fields}).then(function(values){ if(!values) return;
-          var body={note:values.note}; if(values.keep&&values.keep.length) body.removeFileIds=values.keep;
+          var body={note:values.note}; if(values.keep&&values.keep.length) body.removeFileIds=values.keep; if(a.kind==='WHATSAPP') body.chat=values.chat||[];
           var jobs=[];
           if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));
           if(values.voice) jobs.push(readFileDataUrl(values.voice).then(function(u){ if(fileTooBig(u)) throw new Error('That voice note is too long'); var mime=String(values.voice.type||'audio/webm').split(';')[0]; return {kind:'VOICE',name:'voice-note.'+(mime.split('/')[1]||'webm').replace('x-m4a','m4a'),mime:mime,data:u}; }));
