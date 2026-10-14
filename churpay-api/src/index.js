@@ -1112,6 +1112,14 @@ app.get("/admin/beta.html", async (req, res, next) => {
   }
 });
 
+// Classic is closed (founder 2026-10-14: 'i think now we need to close classics'). The owner, support and sales
+// Classic pages send people to the sign-in page, which forwards each signed-in person to their workspace. The
+// admin Classic page stays only as the church sign-in page and hands every signed-in admin to the portal (app.js).
+const SUPER_CLASSIC_PAGE = /^\/super(?:\/(?:index\.html|dashboard|overview|analytics|revenue(?:\/analytics|\/funds)?|churches(?:\/[^/]+)?|church-portfolio(?:\/[^/]+)?|organizations(?:\/[^/]+)?|projects|onboarding|activation|bookings|growth-ops(?:\/jobs)?|jobs|transactions|funds|members|settings|audit-logs|platform-control(?:\/members)?|compliance)?)?\/?$/;
+app.get(SUPER_CLASSIC_PAGE, (req, res) => {
+  res.redirect(302, "/super/login/");
+});
+
 // Portal pages (/admin/*.html, /super/**/*.html and their directory index pages) are sent with every local
 // script and stylesheet stamped by content hash, because those assets are cached immutable for a year below.
 app.use(async (req, res, next) => {

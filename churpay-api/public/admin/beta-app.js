@@ -675,7 +675,7 @@
         });
       }
       liveStatus('Admin portal · ' + loadFailureText() + '. Retry.');
-      if(window.console && console.warn) console.warn('Admin beta load failures', live.errors);
+      if(window.console && console.warn) console.warn('Admin portal load failures', live.errors);
     }
     function renderMini(id, rows){
       var node=$(id); if(!node) return;
@@ -1114,7 +1114,7 @@
         if(betaRecordPlanGate(path, err)) return fallback;
         // A feed this role may not read (a pastor and the children's rooms or cash) is not a failure to retry; it put
         // "feeds could not load. Retry." on every People and Church Life page for pastors.
-        if(Number(err && err.status) === 403){ if(window.console && console.info) console.info('Admin beta feed not for this role', path); return fallback; }
+        if(Number(err && err.status) === 403){ if(window.console && console.info) console.info('Admin portal feed not for this role', path); return fallback; }
         live.errors.push({ path:path, feed:feedNameFromPath(path), error:err });
         return fallback;
       });
@@ -1125,7 +1125,7 @@
         if(status >= 500 || status === 0 || status === 408){
           live.errors.push({ path:path, feed:feedNameFromPath(path), error:err });
         } else if(window.console && console.info){
-          console.info('Admin beta optional feed unavailable', path, status || (err && err.message));
+          console.info('Admin portal optional feed unavailable', path, status || (err && err.message));
         }
         return fallback;
       });
@@ -1271,7 +1271,7 @@
       setText('betaChurchName', churchName);
       var churchNode = $('betaChurchName');
       if(churchNode) churchNode.title = churchName;
-      if(church.name) document.title = 'Churpay beta - ' + church.name;
+      if(church.name) document.title = 'Churpay - ' + church.name;
     }
     function monthlyTrendData(){
       var rows = live.growth && Array.isArray(live.growth.monthlyTrend) ? live.growth.monthlyTrend.slice() : [];
@@ -2473,7 +2473,7 @@
       live.signedOut = false;
       live.errors = [];
       live.planGates = {};
-      liveStatus('Admin beta · connecting to live Churpay data...');
+      liveStatus('Admin · connecting to live Churpay data...');
       var year = new Date().getFullYear();
       Promise.all([
         workspaceRequest('/api/auth/me', {}),
@@ -2777,10 +2777,10 @@
         }else{
           applyLoadFailureUi();
           var churchName = live.church && live.church.name ? live.church.name : 'your church';
-          liveStatus('Admin beta · live data from ' + churchName + '.');
+          liveStatus('Admin · live data from ' + churchName + '.');
         }
       }).catch(function(err){
-        liveStatus('Admin beta · could not load live data: ' + (err && err.message ? err.message : 'unknown error'));
+        liveStatus('Admin · could not load live data: ' + (err && err.message ? err.message : 'unknown error'));
         showToast('Could not load portal data');
       });
       workspaceForceFresh = false;
@@ -4153,7 +4153,7 @@
         ['Form modes', 'Church + organizer'],
         ['Templates', formatCount(betaFormTemplates().length)],
         ['Payment types', 'Free, fee, deposit, POP'],
-        ['Beta status', 'Live forms API']
+        ['Status', 'Live forms API']
       ]);
       appendGeneratedTable(card, [
         {label:'Mode', render:function(row){ return row.mode; }},
@@ -6991,7 +6991,7 @@
         {label:'Share', align:'right', render:function(r){ return formatPercent(firstNumber([r.sharePct],0)); }},
         {label:'Per attendee', align:'right', render:function(r){ return formatMoney(firstNumber([r.givingPerAttendee],0)); }}
       ], byFundInsight, 'No giving in this period.');
-      appendPageSubhead(card, 'Operations attention', 'Classic operations signals that need an admin review.');
+      appendPageSubhead(card, 'Operations attention', 'Operations signals that need an admin review.');
       appendGeneratedTable(card, [
         {label:'Signal', render:function(row){ return row.label; }},
         {label:'Current', align:'right', render:function(row){ return typeof row.value === 'number' ? formatCount(row.value) : String(row.value || '-'); }}
@@ -7785,7 +7785,7 @@
       if(action === 'importStatement') return appendStatementImportLauncher(container);
       var cfg = betaActionConfig(action);
       var block = make('div','inline-action-card');
-      block.appendChild(make('h4','', cfg.title || 'Beta action'));
+      block.appendChild(make('h4','', cfg.title || 'Action'));
       block.appendChild(make('p','', cfg.detail || 'Complete this action without leaving the portal.'));
       var form = make('form','drawer-form inline-action-form');
       form.setAttribute('data-inline-action', action);
@@ -7960,7 +7960,7 @@
       var card = make('div','card beta-action-page-card');
       var head = make('div','page-head');
       var titleWrap = make('div');
-      titleWrap.appendChild(make('h3','', cfg.title || 'Beta action'));
+      titleWrap.appendChild(make('h3','', cfg.title || 'Action'));
       titleWrap.appendChild(make('p','', cfg.detail || 'Complete this action inside this portal.'));
       head.appendChild(titleWrap);
       var headActions = make('div','page-head-actions');
@@ -8518,7 +8518,7 @@
       var card = make('div','card');
       var head = make('div','page-head');
       var titleWrap = make('div');
-      titleWrap.appendChild(make('h3','', details.title || 'Beta page'));
+      titleWrap.appendChild(make('h3','', details.title || 'Page'));
       titleWrap.appendChild(make('p','', details.detail || 'This section opens as a full page.'));
       head.appendChild(titleWrap);
       card.appendChild(head);
@@ -8655,7 +8655,7 @@
         ] };
       }
       return { title:'Portal action', detail:'This control is read-only until the matching live action is available here.', cta:'Close', mode:'Live read', modeClass:'live', fields:[
-        {label:'Status', name:'status', type:'select', options:['Read-only in beta']}
+        {label:'Status', name:'status', type:'select', options:['Read-only here']}
       ] };
     }
     function showToast(message){
@@ -12872,7 +12872,7 @@
         try {
           var row = betaPersonByKey(key);
           if(!row) throw new Error('Could not find that person. Refresh and try again.');
-          openInlineActionCard('editMemberProfile', 'Edit profile', 'Update this person without leaving beta.', actionFields('editMemberProfile', {
+          openInlineActionCard('editMemberProfile', 'Edit profile', 'Update this person without leaving the portal.', actionFields('editMemberProfile', {
             memberPk:key,
             fullName:personName(row),
             phone:row.phone || row.mobile || '',
@@ -13076,7 +13076,7 @@
       return apiRequest('/api/admin/church-life/groups/' + encodeURIComponent(groupId) + '/members').then(function(data){
         showInlineRows(
           (group && group.name || 'Group') + ' members',
-          'Live group membership from Classic group management.',
+          'Live group membership.',
           [
             {label:'Name', render:function(row){ return row.fullName || personName(row); }},
             {label:'Role', render:function(row){ return labelize(row.memberRole || row.role || 'Member'); }},
@@ -14102,7 +14102,7 @@
           return;
         }else if(action === 'followup-detail'){
           var followup = rowById(live.followups, id);
-          openInlineActionCard('createFollowup', followup && followup.title || 'Follow-up detail', followup && (followup.details || followup.notes) || 'Review this follow-up in beta.', []);
+          openInlineActionCard('createFollowup', followup && followup.title || 'Follow-up detail', followup && (followup.details || followup.notes) || 'Review this follow-up here.', []);
           return;
         }else if(action === 'followup-close'){
           var follow = rowById(live.followups, id) || {};

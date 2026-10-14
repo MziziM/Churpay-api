@@ -2787,19 +2787,22 @@
     if (nextView === "shop") await Promise.all([loadShopItems(), loadShopOrders()]);
   }
 
-  // The portal is /admin/beta.html. Classic signs people in and then hands over, unless they chose Classic
-  // (?classic=1 from beta's Classic button, remembered until they open beta again) or followed a link to a Classic page.
+  // The portal is /admin/beta.html. Classic is closed (founder 2026-10-14: 'i think now we need to close classics'):
+  // this page only signs people in, then every Classic address opens the matching part of the portal. An old
+  // "Classic" choice remembered in the browser is dropped.
   const ADMIN_PORTAL_PREF_KEY = "churpay.admin.portal";
-  function defaultBetaUrl(params) {
-    if (params.get("classic") === "1") {
-      try { window.localStorage.setItem(ADMIN_PORTAL_PREF_KEY, "classic"); } catch (_err) {}
-      return "";
-    }
-    let pref = "";
-    try { pref = window.localStorage.getItem(ADMIN_PORTAL_PREF_KEY) || ""; } catch (_err) {}
-    if (pref === "classic") return "";
+  const CLASSIC_TO_PORTAL = [
+    [/^\/admin\/finance/, "#giving"],
+    [/^\/admin\/people/, "#people"],
+    [/^\/admin\/(church-life|comms)/, "#life"],
+    [/^\/admin\/forms/, "#forms"],
+    [/^\/admin\/(projects|setup)/, "#admin"],
+  ];
+  function defaultBetaUrl(_params) {
+    try { window.localStorage.removeItem(ADMIN_PORTAL_PREF_KEY); } catch (_err) {}
     const path = window.location.pathname.replace(/\/+$/, "");
-    return path === "/admin" || path === "/admin/home" || path === "/admin/index.html" ? "/admin/beta.html" : "";
+    const match = CLASSIC_TO_PORTAL.find(([re]) => re.test(path));
+    return "/admin/beta.html" + (match ? match[1] : "");
   }
 
   function requestedBetaReturnUrl() {

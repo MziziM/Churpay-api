@@ -9,7 +9,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 </script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Churpay super beta</title>
+<title>Churpay super</title>
 <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
 <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
@@ -140,9 +140,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button data-tab="growth"><i class="ti ti-chart-line" aria-hidden="true"></i> Growth</button>
       <button data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
     </nav>
-    <a class="theme-switch" href="/super/?classic=1" aria-label="Return to classic super">Classic</a>
     <button class="ic-btn" type="button" id="betaRefreshBtn" aria-label="Refresh live data" title="Refresh live data"><i class="ti ti-refresh" aria-hidden="true"></i></button>
-    <button class="ic-btn" type="button" aria-label="Notifications unavailable" aria-disabled="true" title="Notifications are not live in beta yet"><i class="ti ti-bell" aria-hidden="true"></i></button>
+    <button class="ic-btn" type="button" aria-label="Notifications unavailable" aria-disabled="true" title="Notifications are not live here yet"><i class="ti ti-bell" aria-hidden="true"></i></button>
     <div class="me-menu">
       <button class="me" id="betaUserMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="betaUserMenu"><span id="betaAvatar" class="av">SA</span><span id="betaUserName">Loading</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
       <div class="me-popover" id="betaUserMenu" role="menu" aria-labelledby="betaUserMenuBtn" hidden>
@@ -793,7 +792,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     ['suIncome','suPayoutsDue','suChurches','suAlerts','suGross','suFee','suCut','suFailed','suSupportOpen'].forEach(function(id){ var node=$(id); if(node){ node.textContent="Couldn't load"; node.classList.add('load-muted'); var card=node.closest('.card'); if(card) card.classList.add('is-error'); } });
     ['suIncomeTrend','suAlertsMeta'].forEach(function(id){ var node=$(id); if(node){ node.textContent=''; node.classList.add('load-muted'); } });
     document.querySelectorAll('.up').forEach(function(node){ if(/\b(live|clear|connected)\b/i.test(node.textContent||'')){ node.textContent=''; node.classList.add('load-muted'); } });
-    if(window.console && console.warn) console.warn('Super beta load failures', live.errors);
+    if(window.console && console.warn) console.warn('Super portal load failures', live.errors);
   }
 
   function parseJsonSafe(t){ try{ return t?JSON.parse(t):null; }catch(_e){ return null; } }
@@ -1122,8 +1121,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       communicationsEnabled: !!payload.moduleComms,
       volunteersEnabled: !!payload.moduleVolunteers,
       projectsEnabled: !!payload.moduleProjects,
-      payrollEnabled: platformTierAllowsPayroll(tier) && !!payload.modulePayroll,
-      classicCutoverNudgeEnabled: !!payload.classicCutoverNudge
+      payrollEnabled: platformTierAllowsPayroll(tier) && !!payload.modulePayroll
     };
   }
   function churchFormFields(church){
@@ -1170,8 +1168,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       {key:'moduleComms',label:'Comms',type:'checkbox',value:settings.communicationsEnabled!==false},
       {key:'moduleVolunteers',label:'Volunteers',type:'checkbox',value:settings.volunteersEnabled===true},
       {key:'moduleProjects',label:'Projects',type:'checkbox',value:settings.projectsEnabled!==false},
-      {key:'modulePayroll',label:'Payroll',type:'checkbox',value:settings.payrollEnabled===true},
-      {key:'classicCutoverNudge',label:'Classic cut-over nudge',type:'checkbox',value:settings.classicCutoverNudgeEnabled!==false}
+      {key:'modulePayroll',label:'Payroll',type:'checkbox',value:settings.payrollEnabled===true}
     ]);
   }
   async function showChurchProfileForm(church){

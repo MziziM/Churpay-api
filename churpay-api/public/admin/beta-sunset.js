@@ -159,7 +159,6 @@
       '<button type="button" class="on" data-rail="ai" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button>' +
       '<button type="button" data-rail="theme" aria-label="Toggle theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button>' +
       '<span class="gap"></span>' +
-      '<button type="button" data-rail="back" aria-label="Classic admin"><span class="ri"><i class="ti ti-arrow-back-up"></i></span><span class="rl">Classic</span></button>' +
       '<button type="button" data-rail="signout" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button>' +
       '</aside>');
     var main = document.createElement('main'); main.className = 'nv-main';

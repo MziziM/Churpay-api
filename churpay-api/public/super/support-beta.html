@@ -9,7 +9,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 </script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Churpay support beta</title>
+<title>Churpay support</title>
 <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
 <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
@@ -97,9 +97,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button data-tab="onboarding"><i class="ti ti-file-certificate" aria-hidden="true"></i> Onboarding review</button>
       <button data-tab="notes"><i class="ti ti-notes" aria-hidden="true"></i> Notes</button>
     </nav>
-    <a class="theme-switch" href="/super/?classic=1" aria-label="Return to classic support">Classic</a>
     <button class="ic-btn" type="button" id="betaRefreshBtn" aria-label="Refresh live data" title="Refresh live data"><i class="ti ti-refresh" aria-hidden="true"></i></button>
-    <button class="ic-btn" type="button" aria-label="Notifications unavailable" aria-disabled="true" title="Notifications are not live in beta yet"><i class="ti ti-bell" aria-hidden="true"></i></button>
+    <button class="ic-btn" type="button" aria-label="Notifications unavailable" aria-disabled="true" title="Notifications are not live here yet"><i class="ti ti-bell" aria-hidden="true"></i></button>
     <div class="me-menu">
       <button class="me" id="betaUserMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="betaUserMenu"><span id="betaAvatar" class="av">SP</span><span id="betaUserName">Loading</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
       <div class="me-popover" id="betaUserMenu" role="menu" aria-labelledby="betaUserMenuBtn" hidden>
@@ -493,7 +492,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     retry.type='button';
     retry.setAttribute('data-retry-live','1');
     node.appendChild(retry);
-    if(window.console && console.warn) console.warn('Support beta load failures', live.errors);
+    if(window.console && console.warn) console.warn('Support portal load failures', live.errors);
     node.hidden=false;
   }
 
