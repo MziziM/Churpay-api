@@ -9,6 +9,7 @@ import { replyAddressFor } from "./crm-mail-inbox.js";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
+import { buildTeamPayslipsPdf, payslipFileName, taxYearOf } from "./team-payslip-pdf.js";
 import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
 import { churchHealth } from "./sales-church-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
@@ -2995,7 +2996,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     rep_email as "repEmail", salary_cents as "salaryCents", commission_cents as "commissionCents", commission_churches as "commissionChurches",
     bonus_cents as "bonusCents", kit_cents as "kitCents", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents",
     gross_cents as "grossCents", paye_cents as "payeCents", uif_employee_cents as "uifEmployeeCents", uif_employer_cents as "uifEmployerCents",
-    sdl_cents as "sdlCents", net_cents as "netCents", reimbursement_cents as "reimbursementCents", commission_note as "commissionNote", note`;
+    sdl_cents as "sdlCents", net_cents as "netCents", reimbursement_cents as "reimbursementCents", commission_note as "commissionNote", note,
+    payslip_emailed_at as "payslipEmailedAt", payslip_emailed_to as "payslipEmailedTo"`;
   const teamSettings = () => db.one(
     `select employer_name as "employerName", employer_address as "employerAddress", paye_reference as "payeReference", uif_reference as "uifReference",
             sdl_reference as "sdlReference", sars_registered as "sarsRegistered", sdl_enabled as "sdlEnabled", pay_day as "payDay"
@@ -3204,6 +3206,89 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
            sdl_cents=$8, net_cents=$9, note=nullif($10,''), updated_at=now() where id=$1`,
         [item.id, next.otherEarningsCents, next.otherDeductionsCents, p.grossCents, p.payeCents, p.uifEmployeeCents, p.uifEmployerCents, p.sdlCents, p.netCents, text(b.note, 300)]);
       res.json({ run: await teamRunWithItems(run.id) });
+    })
+  );
+  // payslips as a PDF (founder 2026-10-14: 'payslip format is not professional and we want to send them via email
+  // also'): one page a person, with the year to date of the tax year (approved and paid runs up to this month)
+  async function teamPayslips(runId, itemIds = null) {
+    const run = await teamRunWithItems(uuid(runId));
+    const items = Array.isArray(itemIds) && itemIds.length ? run.items.filter((i) => itemIds.includes(i.id)) : run.items;
+    const settings = await teamSettings();
+    const ids = [...new Set(items.map((i) => i.employeeId).filter(Boolean))];
+    const employees = {};
+    if (ids.length) (await db.any(`select ${TEAM_EMPLOYEE_COLUMNS} from team_pay_employees where id = any($1::uuid[])`, [ids])).forEach((e) => { employees[e.id] = e; });
+    const tax = taxYearOf(run.month);
+    const ytd = {};
+    if (ids.length) {
+      const rows = await db.any(
+        `select i.employee_id as "employeeId", sum(i.gross_cents)::bigint as g, sum(i.paye_cents)::bigint as p, sum(i.uif_employee_cents)::bigint as u, sum(i.net_cents)::bigint as n
+           from team_pay_items i join team_pay_runs r on r.id = i.run_id
+          where i.employee_id = any($1::uuid[]) and r.month >= $2::date and r.month <= $3::date and (r.status in ('APPROVED', 'PAID') or r.id = $4)
+          group by 1`,
+        [ids, `${tax.start}-01`, `${run.month}-01`, run.id]
+      );
+      rows.forEach((r) => { ytd[r.employeeId] = { grossCents: Number(r.g), payeCents: Number(r.p), uifEmployeeCents: Number(r.u), netCents: Number(r.n) }; });
+    }
+    return { run, items, settings, employees, ytd };
+  }
+  router.get(
+    "/sales/team-pay/runs/:id/payslips.pdf",
+    requireHr,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const only = String(req.query?.items || "").split(",").map((v) => v.trim()).filter((v) => /^[0-9a-f-]{36}$/i.test(v));
+      const data = await teamPayslips(req.params.id, only);
+      const pdf = await buildTeamPayslipsPdf(data);
+      const name = data.items.length === 1 ? payslipFileName(data.run, data.items[0]) : `Payslips-${data.run.month}.pdf`;
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `inline; filename="${name}"`);
+      res.setHeader("Cache-Control", "no-store");
+      res.send(pdf);
+    })
+  );
+  // each person gets their own payslip by email, as a PDF; only once the run is approved, so the figures are final
+  router.post(
+    "/sales/team-pay/runs/:id/email-payslips",
+    requireHr,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const only = Array.isArray(req.body?.itemIds) ? req.body.itemIds.filter((v) => /^[0-9a-f-]{36}$/i.test(String(v))) : null;
+      const data = await teamPayslips(req.params.id, only);
+      if (!["APPROVED", "PAID"].includes(data.run.status)) throw failure(409, "Approve the run first, so the payslips are final before they are sent.");
+      const month = new Date(`${data.run.month}-01T12:00:00Z`).toLocaleDateString("en-ZA", { month: "long", year: "numeric", timeZone: "UTC" });
+      const employer = data.settings.employerName || "Churpay (Pty) Ltd";
+      const sent = [];
+      const skipped = [];
+      for (const item of data.items) {
+        const emp = data.employees[item.employeeId] || {};
+        const to = String(emp.email || "").trim().toLowerCase();
+        if (!to) { skipped.push({ name: item.employeeName, reason: "No email address on their team record" }); continue; }
+        const pdf = await buildTeamPayslipsPdf({ ...data, items: [item] });
+        const mail = buildBrandedInfoEmail({
+          subject: `Your payslip for ${month}`,
+          recipientName: String(item.employeeName || "").split(" ")[0] || "there",
+          headline: "Your payslip",
+          intro: `Your ${employer} payslip for ${month} is attached as a PDF.`,
+          statusPill: "Payslip",
+          details: [["Month", month], ["Pay date", new Date(`${String(data.run.payDate).slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })]],
+          notes: ["Keep it for your tax records.", "Reply to this email if anything on it looks wrong."],
+        });
+        try {
+          const delivery = await sendEmail({
+            to, ...mail, fromName: employer.replace(/\s*\(Pty\)\s*Ltd\.?/i, "") + " payroll", replyTo: actor(req) || null,
+            idempotencyKey: `payslip-${item.id}-${Date.now()}`,
+            attachments: [{ filename: payslipFileName(data.run, item), content: pdf }],
+          });
+          // a failed send falls back to the log; that is not a payslip in their inbox
+          if (delivery?.provider === "log" && delivery?.detail !== "test address, not sent") throw new Error("email not delivered");
+          await db.none("update team_pay_items set payslip_emailed_at = now(), payslip_emailed_to = $2 where id = $1", [item.id, to]);
+          sent.push({ name: item.employeeName, to });
+        } catch (err) {
+          skipped.push({ name: item.employeeName, reason: "The email could not be sent. Try again." });
+          console.error("[team-pay] payslip email failed", err?.message || err);
+        }
+      }
+      res.json({ sent, skipped, run: await teamRunWithItems(data.run.id) });
     })
   );
   router.post(

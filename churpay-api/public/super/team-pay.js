@@ -97,6 +97,7 @@
         {label:'UIF',align:'right',render:function(i){ return rands(i.uifEmployeeCents); }},
         {label:'Net pay',align:'right',status:false,render:function(i){ return make('strong','num',rands(i.netCents)); }},
         {label:'Actions',render:function(i){ var w=make('div','sales-crm-row-btns'); var ps=btn('Payslip','file-text'); ps.addEventListener('click',function(){ printSlips([i]); }); w.appendChild(ps);
+          if(canEmail(run)){ var me=btn(i.payslipEmailedAt?'Emailed '+day(i.payslipEmailedAt):'Email','mail'); me.title=i.payslipEmailedTo?'Sent to '+i.payslipEmailedTo+'. Send again':'Email this payslip'; me.addEventListener('click',function(){ emailSlips(run,[i]); }); w.appendChild(me); }
           if(draft){ var ad=btn('Adjust','adjustments'); ad.addEventListener('click',function(){ adjust(i); }); w.appendChild(ad); } return w; }}
       ];
       var tbl=make('div','beta-table-host'); runCard.appendChild(tbl);
@@ -110,6 +111,7 @@
         var ro=btn('Reopen','arrow-back-up'); ro.addEventListener('click',function(){ act('/team-pay/runs/'+run.id+'/reopen',null,'Reopened'); }); bar.appendChild(ro); }
       if(run.status==='PAID'){ var bk2=btn('Bank upload file','file-spreadsheet'); bk2.addEventListener('click',function(){ bankFile(run); }); bar.appendChild(bk2); }
       if(run.items.length){ var all=btn('All payslips','printer'); all.addEventListener('click',function(){ printSlips(run.items); }); bar.appendChild(all); }
+      if(run.items.length&&canEmail(run)){ var ea=btn('Email all payslips','mail'); ea.addEventListener('click',function(){ emailSlips(run, run.items); }); bar.appendChild(ea); }
       var emp=btn('EMP201 for SARS','receipt-tax'); emp.addEventListener('click',function(){ emp201(run); }); bar.appendChild(emp);
       runCard.appendChild(bar);
     }
@@ -240,52 +242,45 @@
       ]}).then(function(v){ if(!v) return; return C().request('/team-pay/runs',{method:'POST',body:{month:v.month}}).then(function(r){ state.run=r.run; C().toast('Pay run started'); return load(r.run.id); }); }).catch(fail);
     }
 
-    // payslips in the CRM statement's look, printed from a new tab (one page each)
-    function slipHtml(run, items){
-      var s=state.data.settings;
-      var css='@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}'+
-        'html,body{margin:0;background:#F1F2F3;color:#141B22;font-family:"Figtree",system-ui,sans-serif;font-size:13px;line-height:1.45}.num{font-variant-numeric:tabular-nums}'+
-        '.slip{max-width:820px;margin:20px auto;background:#fff;border-radius:20px;padding:24px 26px;display:grid;gap:16px;break-after:page}'+
-        '.hd{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.hd h1{margin:0;font-size:19px}.hd p{margin:3px 0 0;color:#6B7580;font-size:12px}.hd img{height:22px}'+
-        '.who{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#FBF0E6;border-radius:14px;padding:12px 14px}.who span{display:block;font-size:11px;color:#6B7580}.who b{font-weight:600}'+
-        '.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}h3{margin:0 0 6px;font-size:13px;font-weight:600}table{width:100%;border-collapse:collapse}td{padding:7px 0;border-top:1px solid #E7ECEA}td.n{text-align:right}'+
-        'tfoot td{font-weight:600}.net{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid #141B22;padding-top:12px}.net b{font-size:26px;font-weight:600}'+
-        '.fine{font-size:11px;color:#9AA3AD}@media print{html,body{background:#fff}.slip{margin:0;max-width:none;border-radius:0;padding:10px 4px}}';
-      var pages=items.map(function(i){
-        var earn=[['Salary',i.salaryCents]];
-        if(i.repEmail){ earn.push(['Commission · '+monthLabel(run.commissionMonth)+' · '+i.commissionChurches+' church'+(i.commissionChurches===1?'':'es'),i.commissionCents]); if(Number(i.bonusCents)) earn.push(['Target bonus',i.bonusCents]); if(Number(i.kitCents)) earn.push(['Church kit commission',i.kitCents]); }
-        if(Number(i.otherEarningsCents)) earn.push(['Extra pay',i.otherEarningsCents]);
-        var ded=[['PAYE',i.payeCents],['UIF',i.uifEmployeeCents]]; if(Number(i.otherDeductionsCents)) ded.push(['Other deductions',i.otherDeductionsCents]);
-        var refund=Number(i.reimbursementCents||0);
-        var dedTotal=Number(i.payeCents)+Number(i.uifEmployeeCents)+Number(i.otherDeductionsCents);
-        var rowsOf=function(list){ return list.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td class="n num">'+esc(rands(r[1]))+'</td></tr>'; }).join(''); };
-        var emp=(state.data.employees||[]).filter(function(e){ return e.id===i.employeeId; })[0]||{};
-        return '<section class="slip"><div class="hd"><div><h1>Payslip · '+esc(monthLabel(run.month))+'</h1><p>'+esc(s.employerName)+(s.employerAddress?' · '+esc(s.employerAddress):'')+(s.payeReference?' · PAYE '+esc(s.payeReference):'')+'</p></div><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay"></div>'+
-          '<div class="who"><div><span>Employee</span><b>'+esc(i.employeeName)+'</b></div><div><span>Role</span><b>'+esc(i.roleTitle||'—')+'</b></div><div><span>Pay date</span><b>'+esc(day(run.payDate))+'</b></div>'+
-          '<div><span>ID number</span><b>'+esc(emp.idNumber||'—')+'</b></div><div><span>Tax number</span><b>'+esc(emp.taxNumber||'—')+'</b></div><div><span>Paid into</span><b>'+esc(emp.bankName?emp.bankName+' ····'+String(emp.bankAccountNumber||'').slice(-4):'—')+'</b></div></div>'+
-          '<div class="cols"><div><h3>Earnings</h3><table>'+rowsOf(earn)+'<tfoot><tr><td>Gross pay</td><td class="n num">'+esc(rands(i.grossCents))+'</td></tr></tfoot></table></div>'+
-          '<div><h3>Deductions</h3><table>'+rowsOf(ded)+'<tfoot><tr><td>Total deductions</td><td class="n num">'+esc(rands(dedTotal))+'</td></tr></tfoot></table></div></div>'+
-          (refund?'<table><tr><td>Expense claims paid back (not taxed)</td><td class="n num">'+esc(rands(refund))+'</td></tr></table>':'')+
-          '<div class="net"><span>Net pay'+(refund?' and claims':'')+'</span><b class="num">'+esc(rands(i.netCents))+'</b></div>'+
-          (i.note?'<p>'+esc(i.note)+'</p>':'')+
-          '<p class="fine">'+(run.sarsApplied?'Churpay also pays UIF of '+esc(rands(i.uifEmployerCents))+(Number(i.sdlCents)?' and SDL of '+esc(rands(i.sdlCents)):'')+' for you.':'No PAYE or UIF was deducted: Churpay was not yet registered with SARS as an employer for this month.')+' Questions about this payslip: '+esc(s.employerName)+'.</p></section>';
-      }).join('');
-      return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payslips · '+esc(monthLabel(run.month))+'</title><style>'+css+'</style></head><body>'+pages+'</body></html>';
+    // payslips are a PDF made on the server (founder 2026-10-14: 'payslip format is not professional and we want to send
+    // them via email also'): the same file is shown here, downloaded, printed and attached to each person's email
+    function payslipPath(run, items){ return '/team-pay/runs/'+run.id+'/payslips.pdf'+(items&&items.length&&items.length<run.items.length?'?items='+items.map(function(i){ return i.id; }).join(','):''); }
+    function canEmail(run){ return run.status==='APPROVED'||run.status==='PAID'; }
+    function emailSlips(run, items){
+      var names=items.map(function(i){ return i.employeeName; });
+      var resent=items.some(function(i){ return i.payslipEmailedAt; });
+      return confirmStep(items.length===1?'Email '+names[0]+' their payslip?':'Email '+items.length+' payslips?',
+        (items.length===1?'It goes to the email on their team record':'Each person gets only their own payslip')+', as a PDF.'+(resent?' Some were emailed before; they get it again.':''), 'Send').then(function(ok){
+        if(!ok) return;
+        return C().request('/team-pay/runs/'+run.id+'/email-payslips',{method:'POST',body:{itemIds:items.map(function(i){ return i.id; })}}).then(function(r){
+          state.run=r.run; load(r.run.id);
+          var msg=(r.sent.length?r.sent.length+' payslip'+(r.sent.length===1?'':'s')+' emailed':'Nothing was sent');
+          if(r.skipped&&r.skipped.length) msg+=' · not sent: '+r.skipped.map(function(x){ return x.name+' ('+x.reason+')'; }).join(', ');
+          C().toast(msg);
+        });
+      }).catch(fail);
     }
-    // in a viewer inside the portal, like the admin portal's payslips (a pop-up blocker cannot stop it), with Print
+    // the PDF in a viewer inside the portal (a pop-up blocker cannot stop it), with Download, Print and Email
     function printSlips(items){
-      var html=slipHtml(state.run, items);
+      var run=state.run;
       var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex='1200';
       var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label','Payslips');
-      var headEl=make('div','beta-form-modal__head'); var tw=make('div'); tw.appendChild(make('h3','',items.length===1?'Payslip · '+items[0].employeeName:'Payslips · '+items.length+' people')); tw.appendChild(make('p','',monthLabel(state.run.month))); headEl.appendChild(tw);
-      var hb=make('div','sales-crm-modal-actions'); var pr=btn('Print','printer','primary'); var x=make('button','beta-form-modal__close'); x.type='button'; x.setAttribute('aria-label','Close'); x.appendChild(icon('x')); hb.appendChild(pr); hb.appendChild(x); headEl.appendChild(hb);
-      var frame=make('iframe','team-pay-frame'); frame.setAttribute('title','Payslip'); frame.srcdoc=html;
+      var headEl=make('div','beta-form-modal__head'); var tw=make('div'); tw.appendChild(make('h3','',items.length===1?'Payslip · '+items[0].employeeName:'Payslips · '+items.length+' people')); tw.appendChild(make('p','',monthLabel(run.month)+(items.length===1&&items[0].payslipEmailedAt?' · emailed '+day(items[0].payslipEmailedAt):''))); headEl.appendChild(tw);
+      var hb=make('div','sales-crm-modal-actions');
+      var dl=btn('Download','download'); var pr=btn('Print','printer'); var em=canEmail(run)?btn(items.length===1?'Email it':'Email them','mail','primary'):null;
+      var x=make('button','beta-form-modal__close'); x.type='button'; x.setAttribute('aria-label','Close'); x.appendChild(icon('x'));
+      hb.appendChild(dl); hb.appendChild(pr); if(em) hb.appendChild(em); hb.appendChild(x); headEl.appendChild(hb);
+      var frame=make('iframe','team-pay-frame'); frame.setAttribute('title','Payslip');
+      var url=null;
       panel.appendChild(headEl); panel.appendChild(frame); backdrop.appendChild(panel); document.body.appendChild(backdrop); document.body.classList.add('beta-form-modal-open');
-      function close(){ backdrop.remove(); document.removeEventListener('keydown',onKey,true); if(!document.querySelector('.sales-crm-modal-backdrop')) document.body.classList.remove('beta-form-modal-open'); }
+      C().fileBlob(payslipPath(run, items)).then(function(blob){ url=URL.createObjectURL(blob); frame.src=url; }).catch(function(err){ fail(err); close(); });
+      function close(){ backdrop.remove(); document.removeEventListener('keydown',onKey,true); if(url) window.setTimeout(function(){ URL.revokeObjectURL(url); },2000); if(!document.querySelector('.sales-crm-modal-backdrop')) document.body.classList.remove('beta-form-modal-open'); }
       function onKey(ev){ if(ev.key==='Escape'){ ev.preventDefault(); close(); } }
       document.addEventListener('keydown',onKey,true); x.addEventListener('click',close);
-      pr.addEventListener('click',function(){ try{ frame.contentWindow.focus(); frame.contentWindow.print(); }catch(_e){ C().toast('Could not print here'); } });
-      pr.focus();
+      dl.addEventListener('click',function(){ if(!url) return; var a=make('a'); a.href=url; a.download=items.length===1?('Payslip-'+run.month+'-'+String(items[0].employeeName||'').replace(/[^A-Za-z0-9]+/g,'-')+'.pdf'):('Payslips-'+run.month+'.pdf'); document.body.appendChild(a); a.click(); a.remove(); });
+      pr.addEventListener('click',function(){ try{ frame.contentWindow.focus(); frame.contentWindow.print(); }catch(_e){ C().toast('Use Download, then print the PDF'); } });
+      if(em) em.addEventListener('click',function(){ close(); emailSlips(run, items); });
+      dl.focus();
     }
     // a CSV most South African banks' bulk-payment import reads; check the columns against your bank once
     function bankFile(run){

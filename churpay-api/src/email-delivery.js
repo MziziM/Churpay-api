@@ -28,7 +28,7 @@ function fromWithName(fromName) {
   return `${String(fromName).replace(/[<>"]/g, "").slice(0, 60)} at Churpay <${address}>`;
 }
 
-async function sendByResend({ to, subject, html, text, idempotencyKey, replyTo, fromName }) {
+async function sendByResend({ to, subject, html, text, idempotencyKey, replyTo, fromName, attachments }) {
   const apiKey = normalize(process.env.RESEND_API_KEY);
   if (!apiKey) throw new Error("RESEND_API_KEY is missing");
 
@@ -46,6 +46,10 @@ async function sendByResend({ to, subject, html, text, idempotencyKey, replyTo, 
       html,
       text,
       ...(replyTo ? { reply_to: [replyTo] } : {}),
+      // files such as a payslip PDF: [{ filename, content: Buffer }] (2026-10-14)
+      ...(Array.isArray(attachments) && attachments.length
+        ? { attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.isBuffer(a.content) ? a.content.toString("base64") : String(a.content || "") })) }
+        : {}),
     }),
   });
 
@@ -96,7 +100,7 @@ export function isReservedTestAddress(email) {
   return /(^|\.)example\.(com|net|org)$/.test(domain) || /\.(test|example|invalid|localhost)$/.test(domain) || domain === "localhost";
 }
 
-export async function sendEmail({ to, subject, html, text, idempotencyKey, replyTo = null, fromName = null }) {
+export async function sendEmail({ to, subject, html, text, idempotencyKey, replyTo = null, fromName = null, attachments = null }) {
   const recipient = normalize(to).toLowerCase();
   if (!recipient) throw new Error("Email recipient is required");
   const emailSubject = normalize(subject);
@@ -111,7 +115,7 @@ export async function sendEmail({ to, subject, html, text, idempotencyKey, reply
   const mustDeliver = parseBool(process.env.EMAIL_DELIVERY_REQUIRED, false);
 
   try {
-    if (mode === "resend") return await sendByResend({ to: recipient, subject: emailSubject, html, text, idempotencyKey, replyTo, fromName });
+    if (mode === "resend") return await sendByResend({ to: recipient, subject: emailSubject, html, text, idempotencyKey, replyTo, fromName, attachments });
     if (mode === "webhook") return await sendByWebhook({ to: recipient, subject: emailSubject, html, text });
     return await sendByLog({ to: recipient, subject: emailSubject, html, text });
   } catch (err) {
