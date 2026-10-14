@@ -37,6 +37,10 @@ const shown = stats.filter(s => /giving|processed/i.test(`${s.key} ${s.label}`))
       const words = String(name || '').replace(/^(the|a)\s+/i, '').split(/\s+/).filter((w) => /[a-z0-9]/i.test(w));
       return (words.slice(0, 2).map((w) => w[0]).join('') || 'C').toUpperCase();
     };
+    // founder 2026-10-14: the page kept showing two churches and an old total until Chrome was restarted. Chrome
+    // restores a tab, or a page opened with Back, from its saved copy without running this script again, so the
+    // figures from the last publish stayed up. The refresh now runs on every showing, not only the first load.
+    const refresh = () => {
     fetch(`${API}/api/public/platform-stats`, { cache: 'no-store' }).then((r) => r.json()).then((j) => {
       (Array.isArray(j?.stats) ? j.stats : []).forEach((s) => { const el = root.querySelector(`[data-stat="${s.key}"]`); if (el && s.value) el.textContent = s.value; });
     }).catch(() => {});
@@ -62,5 +66,13 @@ const shown = stats.filter(s => /giving|processed/i.test(`${s.key} ${s.label}`))
         list.insertBefore(li, you);
       });
     }).catch(() => {});
+    };
+    refresh();
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });
+    let hiddenAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60000) refresh();
+    });
   }
 </script>

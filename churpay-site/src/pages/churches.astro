@@ -137,7 +137,9 @@ const steps = [
     let t = 0;
     q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { term = q.value.trim(); offset = 0; load(); }, 280); });
 
-    load();
-    fetch(`${API}/api/public/platform-stats`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { (j?.stats || []).forEach((s) => { const el = document.querySelector(`[data-stat="${s.key}"]`); if (el && s.value) el.textContent = s.value; }); }).catch(() => {});
+    const stats = () => fetch(`${API}/api/public/platform-stats`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { (j?.stats || []).forEach((s) => { const el = document.querySelector(`[data-stat="${s.key}"]`); if (el && s.value) el.textContent = s.value; }); }).catch(() => {});
+    load(); stats();
+    // a tab Chrome restores (or Back) shows its saved copy without running this again: refresh then too (2026-10-14)
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { load(); stats(); } });
   }
 </script>
