@@ -154,7 +154,7 @@
     const newPassword = String(
       (await promptAction({
         title: "Set a new password",
-        body: loginContext === "support" ? "Enter your new password to finish resetting your support account." : "Enter your new password to finish resetting your owner account.",
+        body: loginContext === "support" ? "Enter your new password to finish resetting your support account." : loginContext === "sales" ? "Enter your new password for the Churpay CRM." : "Enter your new password to finish resetting your owner account.",
         label: "New password",
         placeholder: "Minimum 8 characters",
         okLabel: "Reset password",
@@ -251,8 +251,8 @@
       if (portalVisualBody) portalVisualBody.textContent = "Your leads, your follow-ups and what happens next, in one place.";
       identifierInput.placeholder = "you@churpay.com";
       loginBtn.textContent = signInLabel();
-      // Reps do not reset by email: the owner issues a new temporary password from Growth › CRM › Sales team.
-      if (forgotPasswordLink) forgotPasswordLink.hidden = true;
+      // Reps reset their own password by email (founder 2026-10-14, 'add it'); the owner can still issue one from
+      // CRM › Sales team.
     } else {
       if (authContextChip) authContextChip.textContent = "Owner workspace";
       if (authTitle) authTitle.textContent = "Welcome back.";
@@ -381,10 +381,10 @@
       event.preventDefault();
       const email = String(
         (await promptAction({
-          title: loginContext === "support" ? "Reset support password" : "Reset owner password",
+          title: loginContext === "support" ? "Reset support password" : loginContext === "sales" ? "Reset your CRM password" : "Reset owner password",
           body: "Enter the email you use to sign in. We’ll send password reset instructions if the account exists.",
           label: "Email",
-          placeholder: "super@churpay.com",
+          placeholder: loginContext === "sales" ? "you@churpay.com" : "super@churpay.com",
           value: identifierInput.value || "",
           okLabel: "Send reset",
           cancelLabel: "Cancel",

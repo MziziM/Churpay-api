@@ -33,6 +33,7 @@ import { sendEmail } from "./email-delivery.js";
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 import {
   createVerificationChallenge,
+  hashVerificationValue,
   verificationExpired,
   verificationTokenMatches,
 } from "./email-verification.js";
@@ -374,6 +375,24 @@ function normalizePublicWebBaseUrl() {
   return String(process.env.PUBLIC_WEB_BASE_URL || fallback)
     .trim()
     .replace(/\/+$/, "");
+}
+
+// The credential a reset link belongs to: the owner's (as before), or a sales rep's found by the link's token.
+async function loadResetRowForToken(token) {
+  const config = await getResolvedSuperAdminConfig();
+  const ownerEmail = normalizeEmail(config?.email);
+  const owner = ownerEmail ? await loadSuperAdminCredentialResetRow(ownerEmail) : null;
+  if (owner?.resetTokenHash && verificationTokenMatches(String(token || ""), owner.resetTokenHash)) return owner;
+  const hash = hashVerificationValue(String(token || "").trim());
+  const sales = await db.oneOrNone(
+    `select lower(c.email) as email, c.password_hash as "passwordHash", c.super_role as "superRole",
+            c.reset_token_hash as "resetTokenHash", c.reset_code_hash as "resetCodeHash",
+            c.reset_expires_at as "resetExpiresAt", c.reset_used_at as "resetUsedAt"
+     from super_admin_credentials c join sales_reps r on lower(r.email) = lower(c.email)
+     where c.reset_token_hash = $1 and c.super_role = 'SALES' and r.active = true limit 1`,
+    [hash]
+  ).catch(() => null);
+  return sales || owner;
 }
 
 async function loadSuperAdminCredentialResetRow(email) {
@@ -1958,7 +1977,40 @@ router.post("/forgot-password", superRecoveryRateLimiter, async (req, res) => {
 
     const config = await getResolvedSuperAdminConfig();
     if (!config.email || email !== config.email) {
-      // Don't reveal whether email exists for security
+      // A sales rep resets their own CRM password by email (founder 2026-10-14: 'Sine forgot her crm password',
+      // 'add it'); only an active rep with a sales sign-in. The answer never says whether the email exists.
+      const rep = await db.oneOrNone(
+        `select r.full_name as "fullName" from super_admin_credentials c join sales_reps r on lower(r.email) = lower(c.email)
+         where lower(c.email) = $1 and c.super_role = 'SALES' and r.active = true limit 1`,
+        [email]
+      ).catch(() => null);
+      if (rep) {
+        const challenge = createVerificationChallenge();
+        const resetLink = `${normalizePublicWebBaseUrl()}/super/login/?for=sales&token=${encodeURIComponent(challenge.token)}`;
+        await db.none(
+          `update super_admin_credentials
+           set reset_token_hash = $2, reset_code_hash = $3, reset_expires_at = $4, reset_sent_at = now(), reset_used_at = null, updated_at = now()
+           where lower(email) = $1 and super_role = 'SALES'`,
+          [email, challenge.tokenHash, challenge.codeHash, challenge.expiresAt]
+        );
+        const mail = buildBrandedInfoEmail({
+          subject: "Reset your Churpay CRM password",
+          recipientName: String(rep.fullName || "").split(/\s+/)[0] || "there",
+          headline: "Reset your CRM password",
+          intro: "Use the secure link below to choose a new password for the Churpay CRM.",
+          statusPill: "CRM PASSWORD RESET",
+          details: [
+            ["Email", email],
+            ["Expires", new Date(challenge.expiresAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })],
+          ],
+          notes: ["If you did not ask for this, ignore this email. Your password stays the same."],
+          actionLabel: "Choose a new password",
+          actionUrl: resetLink,
+          webBaseUrl: normalizePublicWebBaseUrl(),
+        });
+        const delivery = await sendEmail({ to: email, ...mail });
+        if (process.env.NODE_ENV !== "production") console.log("[super/forgot-password] sales reset", delivery, resetLink);
+      }
       return res.json({ ok: true, message: "If that email exists, a reset link has been sent." });
     }
 
@@ -2017,13 +2069,7 @@ router.get("/reset-password/status", superRecoveryRateLimiter, async (req, res) 
       return res.status(400).json({ error: "Reset token is required" });
     }
 
-    const config = await getResolvedSuperAdminConfig();
-    const email = normalizeEmail(config?.email);
-    if (!email) {
-      return res.status(503).json({ error: "Super admin password reset is not configured yet." });
-    }
-
-    const credential = await loadSuperAdminCredentialResetRow(email);
+    const credential = await loadResetRowForToken(token);
     const valid =
       !!credential?.resetTokenHash &&
       !credential?.resetUsedAt &&
@@ -2054,14 +2100,9 @@ router.post("/reset-password", superRecoveryRateLimiter, async (req, res) => {
       return res.status(400).json({ error: "Password must be at least 8 characters" });
     }
 
-    const config = await getResolvedSuperAdminConfig();
-    const email = normalizeEmail(config?.email);
-    if (!email) {
-      return res.status(503).json({ error: "Super admin password reset is not configured yet." });
-    }
-
-    const credential = await loadSuperAdminCredentialResetRow(email);
-    if (!credential?.resetTokenHash) {
+    const credential = await loadResetRowForToken(token);
+    const email = normalizeEmail(credential?.email);
+    if (!email || !credential?.resetTokenHash) {
       return res.status(401).json({ error: "Invalid or expired reset token" });
     }
 
