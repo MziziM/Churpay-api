@@ -27390,6 +27390,11 @@ router.post("/public/church-life/services/:serviceId/stream-checkins", async (re
       if (memberRef) memberHints.push(memberRef);
       if (email) memberHints.push(email);
       if (phone) memberHints.push(phone);
+      // the page sends +27…, members are saved as 0… (founder 2026-10-14: 'why sihle while checked in so many times':
+      // her number did not match, so she was saved again without her record)
+      const phoneDigits = String(phone || "").replace(/\D/g, "");
+      const nine = /^27\d{9}$/.test(phoneDigits) ? phoneDigits.slice(2) : /^0\d{9}$/.test(phoneDigits) ? phoneDigits.slice(1) : "";
+      if (nine) memberHints.push(`0${nine}`, `+27${nine}`, `27${nine}`);
       for (const ref of memberHints) {
         matchedMember = await findChurchMemberByReference(churchId, ref);
         if (matchedMember?.id) break;
@@ -32485,8 +32490,22 @@ router.get(
       const inPersonFirstTimeVisitors = Number(summary?.firstTimeVisitorCount || 0);
       const inPersonReturningVisitors = Number(summary?.returningVisitorCount || 0);
       const inPersonMembers = Number(summary?.memberCount || Math.max(0, inPersonTotal - inPersonVisitors));
-      const streamTotal = Number(streamSummary?.total || 0);
-      const streamMembers = Number(streamSummary?.members || 0);
+      // a member checked in at the door and online is one person: one row, counted once (founder 2026-10-14: 'why sihle
+      // while checked in so many times')
+      const inPersonMemberPks = new Set(rows.map((row) => String(row?.memberPk || "")).filter(Boolean));
+      const bothRow = hasStreamCheckins
+        ? await db.one(
+            `select count(*)::int as n from church_service_stream_checkins sc
+              where sc.church_id = $1 and sc.service_id = $2 and sc.member_pk is not null
+                and exists (select 1 from church_checkins cx where cx.service_id = sc.service_id and cx.member_pk = sc.member_pk)`,
+            [churchId, service.id]
+          )
+        : { n: 0 };
+      const alsoOnline = new Map(
+        streamRows.filter((row) => row?.memberPk && inPersonMemberPks.has(String(row.memberPk))).map((row) => [String(row.memberPk), row])
+      );
+      const streamTotal = Math.max(0, Number(streamSummary?.total || 0) - Number(bothRow?.n || 0));
+      const streamMembers = Math.max(0, Number(streamSummary?.members || 0) - Number(bothRow?.n || 0));
       const streamVisitors = Number(streamSummary?.visitors || 0);
       const firstTimeGuestTotal = inPersonFirstTimeVisitors + streamVisitors;
       const returningVisitorTotal = inPersonReturningVisitors;
@@ -32507,6 +32526,8 @@ router.get(
       const normalizedInPersonRows = rows.map((row) => ({
         ...normalizeChurchCheckinRow(row),
         checkInSource: "IN_PERSON",
+        alsoOnline: alsoOnline.has(String(row?.memberPk || "")),
+        alsoOnlinePlatform: alsoOnline.get(String(row?.memberPk || ""))?.streamPlatform || null,
         personType: row?.isVisitorProfile
           ? row?.isFirstTimeVisitor === true
             ? "FIRST_TIME_VISITOR"
@@ -32522,7 +32543,7 @@ router.get(
         memberPhone: canReadContact ? row?.memberPhone || null : null,
         memberEmail: canReadContact ? row?.memberEmail || null : null,
       }));
-      const normalizedStreamRows = streamRows.map((row) => {
+      const normalizedStreamRows = streamRows.filter((row) => !(row?.memberPk && inPersonMemberPks.has(String(row.memberPk)))).map((row) => {
         const attendeeType = normalizeStreamAttendeeType(row?.attendeeType || "VISITOR");
         return {
           id: row?.id || null,

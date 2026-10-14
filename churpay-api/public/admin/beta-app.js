@@ -6642,7 +6642,7 @@
       appendGeneratedTable(card, [
         {label:'Person', render:function(row){ return row.personName || row.memberName || row.fullName || '-'; }},
         {label:'Type', render:function(row){ return labelize(row.personType || (row.isVisitorProfile ? 'Visitor' : 'Member')); }},
-        {label:'Method', render:function(row){ return row.checkInSource === 'STREAM' ? ['Online', streamPlatformLabel(row.streamPlatform), row.viewerLocation].filter(Boolean).join(' · ') : labelize(row.checkInSource || row.method || '-'); }},
+        {label:'Method', render:function(row){ return row.checkInSource === 'STREAM' ? ['Online', streamPlatformLabel(row.streamPlatform), row.viewerLocation].filter(Boolean).join(' · ') : labelize(row.checkInSource || row.method || '-') + (row.alsoOnline ? ' · also online' + (row.alsoOnlinePlatform ? ' (' + streamPlatformLabel(row.alsoOnlinePlatform) + ')' : '') : ''); }},
         {label:'Contact', render:function(row){ return [row.personPhone || row.memberPhone, row.personEmail || row.memberEmail].filter(Boolean).join(' · ') || '-'; }},
         {label:'Checked in', render:function(row){ return formatDateTime(row.checkedInAt || row.createdAt); }}
       ], liveRows, 'No live check-ins for the latest service yet.');

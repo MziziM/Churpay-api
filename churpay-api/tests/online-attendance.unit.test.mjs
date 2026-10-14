@@ -18,3 +18,9 @@ test("online check-ins, visitors included, count in a service's attendance (foun
   assert.match(src, /\+ coalesce\(oc\.count, 0\)\)::int as "totalCheckInsCount"/);
   assert.match(src, /\(\$\{serviceCheckInsExpr\} \+ \$\{serviceOnline\}\)::int as "checkInsCount"/);
 });
+
+test("the stream link finds a member whatever way the phone is typed, and the live desk shows a person once (founder 2026-10-14)", () => {
+  assert.match(src, /if \(nine\) memberHints\.push\(`0\$\{nine\}`, `\+27\$\{nine\}`, `27\$\{nine\}`\)/);
+  assert.match(src, /alsoOnline: alsoOnline\.has\(String\(row\?\.memberPk \|\| ""\)\)/);
+  assert.match(src, /streamRows\.filter\(\(row\) => !\(row\?\.memberPk && inPersonMemberPks\.has/);
+});
