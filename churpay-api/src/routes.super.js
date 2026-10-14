@@ -1735,6 +1735,65 @@ async function createOrPromoteAdminMember(
    onboarding and add pastors, the pastor gets registered"): a record with the Pastor role and the title Senior pastor,
    so they have a diary, show in the pastors' lists and can sign in to the app with their phone to claim it. Nothing
    is created when the admin is the pastor (same phone or email), and a person already in another church is left there. */
+export async function createOnboardingChurchLogin(t, { churchId, churchName, fullName, phone, email, passwordHash = null, termsAcceptedAt = null, termsVersion = null }) {
+  const loginEmail = normalizeEmail(email);
+  const holderPhone = normalizePhone(phone);
+  const holderName = normalize(fullName) || "Church admin";
+  const taken = loginEmail ? await t.oneOrNone("select id, church_id, account_type from members where lower(email) = $1 limit 1", [loginEmail]) : null;
+  if (!loginEmail || (taken && taken.account_type !== "OFFICE")) {
+    return createOrPromoteAdminMember(t, { churchId, fullName, phone, email, passwordHash, termsAcceptedAt, termsVersion });
+  }
+  if (taken && String(taken.church_id) === String(churchId)) {
+    const row = await t.one(`select id, full_name as "fullName", phone, email, role, church_id as "churchId" from members where id = $1`, [taken.id]);
+    return { member: row, created: false, temporaryPassword: null, churchLogin: true };
+  }
+  if (taken) throw Object.assign(new Error("That admin email is already another church's login."), { statusCode: 409 });
+
+  // the person who signed up: their own record in this church, unclaimed until they sign in to the app with this phone
+  let holder = holderPhone
+    ? await t.oneOrNone(
+        `select id, church_id from members where deleted_at is null and coalesce(phone, '') = $1
+            and coalesce(account_type, 'PERSONAL') = 'PERSONAL' order by (church_id = $2) desc, created_at asc limit 1`,
+        [holderPhone, churchId]
+      )
+    : null;
+  if (!holder) {
+    await assertChurchCanAddMember(t, churchId);
+    holder = await t.one(
+      `insert into members (full_name, phone, password_hash, role, church_id, created_at, updated_at)
+       values ($1, nullif($2, ''), $3, 'member', $4, now(), now()) returning id, church_id`,
+      [holderName, holderPhone || null, await bcrypt.hash(crypto.randomUUID(), 10), churchId]
+    );
+    await t.none("savepoint holder_claim");
+    try {
+      await t.none("update members set profile_claimed_at = null, profile_claim_source = 'IMPORTED' where id = $1", [holder.id]);
+      await t.none("release savepoint holder_claim");
+    } catch (err) {
+      await t.none("rollback to savepoint holder_claim");
+      if (err?.code !== "42703") throw err;
+    }
+  }
+
+  const temporaryPassword = passwordHash ? null : makeTemporaryPassword();
+  const finalHash = passwordHash || (await bcrypt.hash(temporaryPassword, 10));
+  const login = await t.one(
+    `insert into members (full_name, email, password_hash, role, church_id, account_type, used_by_member_pk, email_verified, email_verified_at, created_at, updated_at)
+     values ($1, $2, $3, 'admin', $4, 'OFFICE', $5, true, now(), now(), now())
+     returning id, full_name as "fullName", phone, email, role, church_id as "churchId"`,
+    [`${normalize(churchName) || "Church"} admin`, loginEmail, finalHash, churchId, holder.id]
+  );
+  // the sign-up already verified this email and accepted the terms
+  const hasTermsAcceptedAt = await hasColumn("members", "terms_accepted_at").catch(() => false);
+  const hasTermsVersion = await hasColumn("members", "terms_version").catch(() => false);
+  if (hasTermsAcceptedAt && termsAcceptedAt) await t.none("update members set terms_accepted_at = $2 where id = $1", [login.id, new Date(termsAcceptedAt)]);
+  if (hasTermsVersion && Number.isFinite(Number(termsVersion)) && termsVersion !== null) await t.none("update members set terms_version = $2 where id = $1", [login.id, Number(termsVersion)]);
+  await t.none(
+    "insert into church_login_holders (church_id, login_member_pk, member_pk, member_name) values ($1, $2, $3, $4)",
+    [churchId, login.id, holder.id, holderName]
+  );
+  return { member: login, created: true, temporaryPassword, churchLogin: true, holderMemberId: holder.id };
+}
+
 export async function ensureOnboardingPastorMember(t, { churchId, fullName, phone, email, adminMemberId = null }) {
   const name = normalize(fullName);
   const normalizedPhone = normalizePhone(phone);
@@ -6374,8 +6433,12 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         );
       }
 
-      const adminResult = await createOrPromoteAdminMember(t, {
+      // The admin login is the church's (founder 2026-10-14: 'yes make sign up ask for church email'): the sign-up email
+      // and password become a church login used by the person who signed up, who gets their own member record.
+      // A request from before then, whose email is already someone's own account, keeps the old way.
+      const adminResult = await createOnboardingChurchLogin(t, {
         churchId,
+        churchName,
         fullName: adminFullName,
         phone: adminPhone,
         email: adminEmail,

@@ -32,3 +32,14 @@ test("handing a login over resets its password, removes passkeys and records who
   assert.match(patch, /You cannot change the access of the login you are signed in with/);
   assert.match(src, /This is the church's last admin/);
 });
+
+test("church sign-up asks for the church's email and approval makes it a church login (founder 2026-10-14)", async () => {
+  const pub = await read("../src/routes.public.js");
+  assert.match(pub, /code: "CHURCH_EMAIL_REQUIRED"/);
+  assert.match(pub, /code: "CHURCH_EMAIL_TAKEN"/);
+  const sup = await read("../src/routes.super.js");
+  assert.match(sup, /const adminResult = await createOnboardingChurchLogin\(t, \{/);
+  const fn = sup.slice(sup.indexOf("export async function createOnboardingChurchLogin"), sup.indexOf("export async function ensureOnboardingPastorMember"));
+  assert.match(fn, /'admin', \$4, 'OFFICE', \$5, true/);
+  assert.match(fn, /return createOrPromoteAdminMember\(t,/); // a request from before keeps the old way
+});

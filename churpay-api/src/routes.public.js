@@ -2986,6 +2986,21 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     if (adminEmail !== adminEmailConfirm) {
       return res.status(400).json({ error: "Admin email confirmation does not match" });
     }
+    // The portal login belongs to the church (founder 2026-10-14: 'yes make sign up ask for church email'): its email is
+    // the church's own address, never someone's personal account and never the pastor's own email.
+    if (pastorEmail && adminEmail === pastorEmail) {
+      return res.status(400).json({
+        error: "Use the church's own email for the admin login, like admin@ or office@ your church, not the pastor's own email.",
+        code: "CHURCH_EMAIL_REQUIRED",
+      });
+    }
+    const emailTaken = await db.oneOrNone("select 1 from members where lower(email) = $1 limit 1", [adminEmail]).catch(() => null);
+    if (emailTaken) {
+      return res.status(409).json({
+        error: "That email already belongs to a Churpay account, maybe someone's own. Use an address only the church uses, like admin@ or office@ your church.",
+        code: "CHURCH_EMAIL_TAKEN",
+      });
+    }
     if (!adminPassword || adminPassword.length < 8) {
       return res.status(400).json({ error: "adminPassword must be at least 8 characters" });
     }

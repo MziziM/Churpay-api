@@ -66,13 +66,13 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       <label>Pastor's phone<input name="pastorPhone" type="tel" required /></label>
       <label class="full">Pastor's email<input name="pastorEmail" type="email" required /></label>
       <h4 class="full">Admin access</h4>
-      <p class="hint full">The church admin who will own the portal after approval.</p>
-      <label>Admin full name<input name="adminFullName" type="text" required /></label>
-      <label>Admin phone<input name="adminPhone" type="tel" required /></label>
-      <label>Admin email<input name="adminEmail" type="email" required /></label>
-      <label>Confirm admin email<input name="adminEmailConfirm" type="email" required /></label>
+      <p class="hint full">The admin login belongs to the church. Use an email only the church uses, like admin@ or office@ your church, not someone's own. The person below uses it and keeps their own Churpay account for giving.</p>
+      <label>Church email for the admin login<input name="adminEmail" type="email" placeholder="admin@yourchurch.org" required /></label>
+      <label>Confirm church email<input name="adminEmailConfirm" type="email" required /></label>
       <label>Password<input name="adminPassword" type="password" autocomplete="new-password" minlength="8" required /></label>
       <label>Confirm password<input name="adminPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required /></label>
+      <label>Who uses it: full name<input name="adminFullName" type="text" required /></label>
+      <label>Their phone<input name="adminPhone" type="tel" required /></label>
       <p class="status" data-status role="status" aria-live="polite"></p>
       <div class="actions"><button class="btn outl" type="button" data-back>Back</button><button class="btn teal lg" type="button" data-next>Continue</button><button class="btn outl" type="button" data-save>Save and finish later</button></div>
     </fieldset>
@@ -333,6 +333,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       if (n === 2) {
         if (!need(2, ['churchContactName', 'churchContactPhone', 'churchContactEmail', 'pastorFullName', 'pastorPhone', 'pastorEmail', 'adminFullName', 'adminPhone', 'adminEmail', 'adminEmailConfirm', 'adminPassword', 'adminPasswordConfirm'], 'Every field on this step is needed.')) return false;
         if (val('adminEmail').toLowerCase() !== val('adminEmailConfirm').toLowerCase()) { say(2, 'The admin emails do not match.', 'err'); return false; }
+        if (val('adminEmail').toLowerCase() === val('pastorEmail').toLowerCase()) { say(2, "Use the church's own email for the admin login, like admin@ your church, not the pastor's own email.", 'err'); return false; }
         if (val('adminPassword').length < 8) { say(2, 'The password needs at least 8 characters.', 'err'); return false; }
         if (val('adminPassword') !== val('adminPasswordConfirm')) { say(2, 'The passwords do not match.', 'err'); return false; }
         return true;
