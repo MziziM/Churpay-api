@@ -107,7 +107,9 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
       ["Paid into", emp.bankName ? `${clean(emp.bankName)} ${maskAccount(emp.bankAccountNumber)}`.trim() : "—"],
     ];
     const colW = (W - 24) / 4;
-    const blockH = 2 * 34 + 14;
+    // the employee's home address, when the team record has one, on a third line across the block
+    const homeAddress = clean(emp.address).replace(/\s*\n\s*/g, ", ");
+    const blockH = (homeAddress ? 3 : 2) * 34 + 14;
     doc.roundedRect(L, y, W, blockH, 8).fill(TONE.pale);
     facts.forEach(([k, v], i) => {
       const x = L + 12 + (i % 4) * colW;
@@ -115,6 +117,11 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
       doc.font(R).fontSize(7.5).fillColor(TONE.muted).text(k.toUpperCase(), x, yy, { width: colW - 8, characterSpacing: 0.4 });
       doc.font(B).fontSize(9.5).fillColor(TONE.ink).text(v, x, yy + 11, { width: colW - 8, ellipsis: true, lineBreak: false });
     });
+    if (homeAddress) {
+      const yy = y + 9 + 2 * 34;
+      doc.font(R).fontSize(7.5).fillColor(TONE.muted).text("HOME ADDRESS", L + 12, yy, { width: W - 24, characterSpacing: 0.4 });
+      doc.font(B).fontSize(9.5).fillColor(TONE.ink).text(homeAddress, L + 12, yy + 11, { width: W - 24, ellipsis: true, lineBreak: false });
+    }
     y += blockH + 18;
 
     // earnings and deductions side by side

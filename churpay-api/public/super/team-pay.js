@@ -181,6 +181,7 @@
         {key:'baseSalary',label:'Salary a month (R)',inputmode:'decimal',value:moneyText(e.baseSalaryCents),placeholder:'8 000,00',help:'Before tax. Leave empty for commission only.'},
         {key:'email',label:'Email',type:'email',value:e.email||''},
         {key:'phone',label:'Phone',type:'tel',value:e.phone||''},
+        {key:'address',label:'Home address',type:'textarea',rows:2,value:e.address||'',placeholder:'Street, suburb, city, postal code',help:'Printed on their payslip'},
         {key:'officeId',label:'Office',type:'select',value:e.officeId||'',options:((state.data&&state.data.offices)||[]).map(function(o){ return {value:o.id,label:o.name}; })},
         {key:'annualLeaveDays',label:'Annual leave days a year',type:'number',value:e.annualLeaveDays==null?15:e.annualLeaveDays,help:'At least 15 working days (Basic Conditions of Employment Act)'},
         {type:'section',label:'For SARS',help:'Used for PAYE once Churpay is registered.'},
