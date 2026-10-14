@@ -17100,6 +17100,46 @@ router.patch("/admin/projects/:id", requireStaff, requireAdmin, async (req, res)
   }
 });
 
+// Deleting a project (founder 2026-10-14: 'projects why cant they be deleted', 'in admin'). Only a project nothing was
+// given to: once gifts or shop orders point at it, it stays on record for the books and 18A certificates and can be
+// archived instead. Its unsold shop items go with it and its open giving links are cancelled. A payment still in
+// flight for it is safe: the payment-event path looks the project up and records the gift under its fund.
+router.delete("/admin/projects/:id", requireStaff, requireAdmin, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const projectId = normalizeProjectText(req.params?.id, 80);
+    if (!projectId || !UUID_REGEX.test(projectId)) return res.status(400).json({ error: "Project ID is required" });
+    const current = await db.oneOrNone("select id, title from church_projects where id=$1 and church_id=$2", [projectId, churchId]);
+    if (!current) return res.status(404).json({ error: "Project not found" });
+    const usage = await db.one(
+      `select
+         (select count(*)::int from transactions where project_id = $1) as gifts,
+         (select count(*)::int from project_orders where project_id = $1) as orders`,
+      [projectId]
+    );
+    if (usage.gifts > 0 || usage.orders > 0) {
+      return res.status(409).json({
+        error: `This project has ${usage.gifts > 0 ? `${usage.gifts} gift${usage.gifts === 1 ? "" : "s"}` : ""}${usage.gifts > 0 && usage.orders > 0 ? " and " : ""}${usage.orders > 0 ? `${usage.orders} shop order${usage.orders === 1 ? "" : "s"}` : ""} on record, so it stays for the books and 18A certificates. Archive it instead.`,
+        code: "PROJECT_HAS_GIFTS",
+        gifts: usage.gifts,
+        orders: usage.orders,
+      });
+    }
+    await db.tx(async (t) => {
+      await t.none("update giving_links set status = 'CANCELLED' where project_id = $1 and church_id = $2 and status = 'ACTIVE'", [projectId, churchId]);
+      await t.none("update giving_links set project_id = null where project_id = $1", [projectId]);
+      await t.none("delete from project_items where project_id = $1", [projectId]);
+      await t.none("delete from church_projects where id = $1 and church_id = $2", [projectId, churchId]);
+    });
+    return res.json({ ok: true, deleted: { id: projectId, title: current.title || null } });
+  } catch (err) {
+    if (err?.code === "42P01") return res.status(503).json({ error: "Projects are not enabled yet." });
+    console.error("[admin/projects] delete error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/funds", requireAuth, async (req, res) => {
   try {
     const requestedChurchId =

@@ -7142,7 +7142,8 @@
           {label:'Edit', action:'project-edit', id:row.id},
           {label:'Share link', action:'project-share', id:row.id},
           {label:'Preview', action:'project-preview', id:row.id},
-          {label:'Archive', action:'project-archive', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() !== 'APPROVED'}
+          {label:'Archive', action:'project-archive', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() !== 'APPROVED'},
+          {label:'Delete', action:'project-delete', id:row.id, cls:'danger'}
         ]); }}
       ], rows.slice(0,40), 'No projects submitted yet.');
       var shopMount = make('div');
@@ -13249,6 +13250,10 @@
           if(!projectLink) throw new Error('No project link available.');
           window.open(projectLink, '_blank', 'noopener,noreferrer');
           resultPromise = Promise.resolve({ message:'Project preview opened.', refresh:false });
+        }else if(action === 'project-delete'){
+          // only a project nothing was given to; one with gifts or orders answers with why and points to Archive
+          if(!await betaConfirm('Delete this project for good? This only works if nobody has given to it or ordered from its shop.', { title:'Delete project', confirmText:'Delete', danger:true })) return;
+          resultPromise = apiRequest('/api/admin/projects/' + encodeURIComponent(id), { method:'DELETE' }).then(function(){ return 'Project deleted.'; });
         }else if(action === 'project-archive'){
           if(!await betaConfirm('Archive this project? It will stop appearing as an active public campaign.', { title:'Archive project', confirmText:'Archive', danger:true })) return;
           resultPromise = apiRequest('/api/admin/projects/' + encodeURIComponent(id), { method:'PATCH', body:{ action:'ARCHIVE' } }).then(function(){ return 'Project archived.'; });
