@@ -130,7 +130,15 @@ async function salesRepTwoFactorPhone(email) {
 
 async function memberTwoFactorPhone(memberId) {
   if (!memberId) return null;
-  const row = await db.oneOrNone("select phone from members where id = $1 limit 1", [memberId]);
+  // A church login (admin@ the church) has no phone of its own: its code goes by WhatsApp to the person using it
+  // (founder 2026-10-14: 'when admin tries to login with 2fa it says invalid' — NewLife's code went to the church
+  // inbox only, and the WhatsApp codes on the phone were old ones)
+  const row = await db.oneOrNone(
+    `select coalesce(case when m.account_type = 'OFFICE' then u.phone end, m.phone) as phone
+       from members m left join members u on u.id = m.used_by_member_pk and u.deleted_at is null
+      where m.id = $1 limit 1`,
+    [memberId]
+  );
   return normalizeWhatsAppPhone(row?.phone);
 }
 
@@ -348,7 +356,7 @@ export async function verifyLoginTwoFactorChallenge({ challengeId, role, code, t
       `,
       [row.id]
     );
-    return { ok: false, status: 400, code: "TWO_FACTOR_INVALID_CODE", error: "Invalid two-factor code." };
+    return { ok: false, status: 400, code: "TWO_FACTOR_INVALID_CODE", error: "That code is not right. Use the newest code we sent: every sign-in and Resend sends a new one." };
   }
 
   const consumed = await db.oneOrNone(

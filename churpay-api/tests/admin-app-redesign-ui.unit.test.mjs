@@ -90,7 +90,8 @@ test("the desk's staff panels are in the lock too, and the kiosk's own frames ar
 test("the admin sign-in code is the member app's Verify email page, six boxes and all", () => {
   const i = appSource.indexOf("visible={!!adminTwoFactor?.challengeId}");
   const sheet = appSource.slice(i, appSource.indexOf("</Modal>", i));
-  assert.match(sheet, /presentationStyle="pageSheet"/);
+  // every pop-up sits in the middle (founder 2026-10-14: 'it should be in the middle not from below')
+  assert.match(sheet, /transparent animationType="fade"/);
   assert.match(sheet, /<BigObj id="ob-cert" \/>/);
   assert.match(sheet, /<CodeBoxes value=\{adminOtp\} onChange=\{setAdminOtp\} \/>/);
   assert.doesNotMatch(sheet, /<Card|PrimaryButton|TextField|fontWeight/);
