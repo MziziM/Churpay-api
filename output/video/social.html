@@ -54,6 +54,17 @@ const posts = {
   'online':  { eyebrow:'New · watching online', title:'Church online? Check in too', body:'Members tap the church’s link, check in, then join on Google Meet, Zoom or YouTube. With the app, it opens straight there.', phones:['web-online-checkin.png','web-online-done.png'], sky:true },
   'compare': { eyebrow:'Giving, side by side', title:'Card machine, cash or EFT?', body:'With Churpay every gift has a name and a fund, and the money is in the church’s account the next day.', window:'site-compare.png', focus:{x:110,y:375,w:1330} },
   'members': { eyebrow:'Your members’ data', title:'Stays yours, in South Africa', body:'Hosted in Johannesburg, under POPIA. Card numbers stay with Paystack. Never sold or shared.', window:'site-members.png', focus:{x:120,y:236,w:1220}, sky:true },
+  // the month to mid-November (founder 2026-10-14: 'we should a month drafts')
+  'recurring': { eyebrow:'Giving', title:'Tithe every month, set once', body:'Members set a monthly tithe in the app, then pause or stop it any time.', phone:'member-recurring.png' },
+  'apologies': { eyebrow:'Sunday', title:'Can’t make it on Sunday?', body:'Members send an apology for the whole family. Only the pastor and the care team see it.', phone:'member-apologies.png', sky:true },
+  'care':      { eyebrow:'Pastor app', title:'See who needs a visit', body:'Hospital visits, new converts and members who missed three Sundays, on the pastor’s phone.', phone:'pastor-care.png' },
+  'projects':  { eyebrow:'Projects', title:'The roof, the camp, the feeding scheme', body:'Members see what is raised and what is left, give in a tap and share the project.', phone:'member-projects.png', sky:true },
+  'guest':     { eyebrow:'Visitors', title:'Visitors can give too', body:'Scan the church’s QR code, pick a fund and pay by card. No account needed, and the receipt comes by email.', phone:'member-guest_give.png' },
+  'payouts':   { eyebrow:'Admin portal', title:'Every rand, by fund', body:'Total giving, each fund against its target and every monthly plan. Paid into your church’s own bank account.', window:'portal-giving.png', focus:{x:80,y:120,w:1320}, sky:true },
+  'family':    { eyebrow:'Sunday · check-in', title:'The whole family in one tap', body:'Members check in their household from the app. Children get a pickup code.', phone:'member-checkin_family.png' },
+  'services':  { eyebrow:'Pastor app', title:'Sunday, planned', body:'Services, teams and who has confirmed, on the pastor’s phone.', phone:'pastor-services.png', sky:true },
+  'people':    { eyebrow:'Admin portal', title:'Every member, one place', body:'Members, households, visitors and follow-ups. Bring your list in from Excel.', window:'portal-people.png', focus:{x:40,y:40,w:1000} },
+  'start':     { eyebrow:'Getting started', title:'Live in an afternoon', body:'Tell us about your church, connect your bank and print your QR codes. Starter is free up to 99 people.', window:'site-onboarding-1.png', focus:{x:60,y:20,w:1200}, sky:true },
 };
 const key = new URLSearchParams(location.search).get('post');
 const p = posts[key];
