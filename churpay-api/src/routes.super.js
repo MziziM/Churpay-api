@@ -1095,7 +1095,7 @@ async function loadInternalWebsiteAnalytics(days = DEFAULT_ANALYTICS_DAYS) {
         from members
         where created_at >= current_date - ($1::int - 1) * interval '1 day'
           and lower(coalesce(role, '')) = 'member'
-          ${hasMemberAccountType ? "and upper(coalesce(account_type, '')) <> 'DEVICE'" : ""}
+          ${hasMemberAccountType ? "and upper(coalesce(account_type, '')) not in ('DEVICE', 'OFFICE')" : ""}
         group by 1
       )
     `
@@ -2753,7 +2753,7 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         c.pastor_phone as "pastorPhone",
         c.pastor_email as "pastorEmail",
         -- people on the church's books (not kiosk devices); the directory's Members column read 0 because this was missing
-        (select count(*)::int from members m where m.church_id = c.id and m.deleted_at is null and upper(coalesce(m.account_type, '')) <> 'DEVICE') as "memberCount",
+        (select count(*)::int from members m where m.church_id = c.id and m.deleted_at is null and upper(coalesce(m.account_type, '')) not in ('DEVICE', 'OFFICE')) as "memberCount",
         c.created_at as "createdAt"
       from churches c
       ${where.length ? `where ${where.join(" and ")}` : ""}
@@ -7545,7 +7545,7 @@ router.get("/people/staff-duplicates", requireSuperAdmin, async (_req, res) => {
          select m.id, m.church_id, m.full_name, lower(coalesce(m.role, 'member')) as role,
                 lower(regexp_replace(btrim(m.full_name), '[[:space:]]+', ' ', 'g')) as name_key
          from members m join churches c on c.id = m.church_id
-         where m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE' and coalesce(c.is_demo, false) = false
+         where m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE') and coalesce(c.is_demo, false) = false
            and length(btrim(coalesce(m.full_name, ''))) >= 3
        ), groups as (
          select church_id, name_key, count(*)::int as records, array_agg(id::text order by id::text) as ids,

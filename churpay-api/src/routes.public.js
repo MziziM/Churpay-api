@@ -115,7 +115,7 @@ router.get("/platform-stats", async (_req, res) => {
          coalesce((
            select count(*)::int
            from members m
-           where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+           where coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
              and (m.church_id is null or m.church_id not in (select id from demo))
          ), 0) as members_managed,
          coalesce(

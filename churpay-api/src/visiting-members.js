@@ -270,7 +270,7 @@ export function createVisitingMembersRouter({ db, requireAuth, usher, helpers })
       `select m.id from members m
        left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
        where m.phone is not null and m.deleted_at is null and m.linked_member_pk is null
-         and upper(coalesce(m.account_type, '')) <> 'DEVICE'
+         and upper(coalesce(m.account_type, '')) not in ('DEVICE', 'OFFICE')
          and not exists (
            select 1 from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value)
            where lower(tag.value) = any('{visitor,visitors}'::text[])

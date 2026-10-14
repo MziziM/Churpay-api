@@ -2405,7 +2405,7 @@
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
       var area=activePanelName();
-      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches|admin\/networks|people\/duplicates/.test(path)) return true;
+      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches|admin\/networks|people\/duplicates|church-logins/.test(path)) return true;
       // Home combines finance, people, care and Sunday summaries. Fetch its
       // dependencies on every load; a cold session must not rely on another tab's cache.
       if(area==='home') return [
@@ -2564,7 +2564,8 @@
         workspaceRequest('/api/admin/finance/branches', { branches:[], rows:[] }),
         workspaceRequest('/api/admin/staff-branches', { staff:[] }),
         workspaceRequest('/api/admin/networks', { headOf:null, memberOf:[], invites:[] }),
-        workspaceRequest('/api/admin/people/duplicates', { groups:[] })
+        workspaceRequest('/api/admin/people/duplicates', { groups:[] }),
+        workspaceRequest('/api/admin/church-logins', { logins:[], personalAdmins:[] })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -2759,6 +2760,7 @@
         live.staffBranches = results[86] || { staff:[] };
         live.networks = results[87] || { headOf:null, memberOf:[], invites:[] };
         live.peopleDuplicates = results[88] || { groups:[] };
+        live.churchLogins = results[89] || { logins:[], personalAdmins:[] };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -3473,6 +3475,22 @@
         {label:'Levy (% a month)', name:'levyPct', inputmode:'decimal', value:function(){ return String(live.networks && live.networks.headOf ? live.networks.headOf.levyPct : 0); }},
         {label:'Levy is worked out from', name:'levyBasis', type:'select', options:[{label:'Tithes and offerings', value:'TITHES_OFFERINGS'}, {label:'All giving', value:'ALL_GIVING'}], value:function(){ return live.networks && live.networks.headOf ? live.networks.headOf.levyBasis : 'TITHES_OFFERINGS'; }}
       ] },
+      // Church logins (founder 2026-10-14): Admin and Finance access belong to the church, with the church's email
+      addChurchLogin:{ title:'Add a church login', detail:'Use an email only the church uses, like admin@ or office@ your church. Churpay emails it a link to set the password. The person keeps their own account for giving and the app.', cta:'Add the login and send the link', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Church email', name:'email', inputType:'email', placeholder:'admin@yourchurch.org', required:true},
+        {label:'Access', name:'role', type:'select', options:function(){ return CHURCH_LOGIN_ACCESS.map(function(c){ return { label:c[1], value:c[0] }; }); }, value:'admin', required:true},
+        {label:'Who uses it', name:'usedBy', placeholder:'Their name, phone, email or member ID', required:true},
+        {label:'usedByMemberPk', name:'usedByMemberPk', inputType:'hidden'},
+        {label:'Take Admin and Finance off their own account', name:'removePersonalAccess', inputType:'checkbox', value:true}
+      ] },
+      handOverChurchLogin:{ title:'Hand over this login', detail:'The new person gets an email to set a new password. The old password stops working, everyone signed in with it is signed out and its passkeys are removed.', cta:'Hand it over', mode:'Live posting', modeClass:'live', fields:[
+        {label:'loginId', name:'loginId', inputType:'hidden'},
+        {label:'Who uses it now', name:'usedBy', placeholder:'Their name, phone, email or member ID', required:true}
+      ] },
+      changeChurchLoginAccess:{ title:'Change access', detail:'Saving ends the sessions signed in with this login.', cta:'Save', mode:'Live posting', modeClass:'live', fields:[
+        {label:'loginId', name:'loginId', inputType:'hidden'},
+        {label:'Access', name:'role', type:'select', options:function(){ return CHURCH_LOGIN_ACCESS.map(function(c){ return { label:c[1], value:c[0] }; }); }, required:true}
+      ] },
       inviteAssembly:{ when:function(){ return !!(live.networks && live.networks.headOf); }, title:'Invite an assembly', detail:'Ask the assembly for the join code on its Church profile. Its admins get an email and accept or decline in their portal.', cta:'Send the invitation', mode:'Live posting', modeClass:'live', fields:[
         {label:'Join code', name:'joinCode', placeholder:'e.g. GFC-00002', required:true}
       ] },
@@ -3743,7 +3761,7 @@
       },
       admin:{
         'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['editServiceTimes','saveChurchProfile','saveCampus'] },
-        users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
+        users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['addChurchLogin','saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
         branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
         messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates, usage and extra messages.', render:renderMessagingPage, actions:['buyMessages','saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
@@ -6228,6 +6246,57 @@
     // Admin › Access › Staff access: one table, the role picked and saved on the person's own row.
     var STAFF_ROLE_CHOICES = [['member','Member · no portal'],['admin','Admin · full access'],['finance','Finance · accountant'],['pastor','Pastor'],['associate_pastor','Associate pastor'],['kids_team','Kids team'],['connect_group_leader','Connect group leader'],['comms','Communications'],['volunteer','Volunteer'],['usher','Usher'],['teacher','Teacher'],['prayer_team_lead','Prayer team lead'],['secretary','Secretary · pastors\u2019 diaries']];
     function staffRoleValue(row){ var r = String(row.role || 'member').toLowerCase(); if(r === 'accountant') return 'finance'; if(r === 'pastor' && /associate pastor/i.test(String(row.staffTitle || ''))) return 'associate_pastor'; return r; }
+    /* Church logins (founder 2026-10-14: 'angel … wants to use churches email as admin@newlife'; 'small or no small we go
+       that way'): Admin and Finance access belong to the church, not to someone's own account. */
+    var CHURCH_LOGIN_ACCESS = [['admin','Admin · full access'],['finance','Finance · accountant'],['pastor','Pastor'],['secretary','Secretary · pastors\u2019 diaries'],['comms','Communications'],['kids_team','Kids team'],['connect_group_leader','Connect group leader'],['prayer_team_lead','Prayer team lead']];
+    var churchLoginsCache = null;
+    function findChurchMemberForLogin(ref){
+      return apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ search:ref, limit:3, offset:0 })).then(function(data){
+        var rows = arrayOf(data && data.profiles).filter(function(r){ return r && r.memberPk; });
+        if(!rows.length) throw new Error('Nobody in this church matches “' + ref + '”. They must be a member first.');
+        var exact = rows.filter(function(r){ var q = String(ref).trim().toLowerCase(); return [r.email, r.phone, r.memberId, personName(r)].some(function(v){ return String(v || '').trim().toLowerCase() === q; }); });
+        if(exact.length === 1) return exact[0];
+        if(rows.length > 1) throw new Error('More than one person matches “' + ref + '”. Type their phone, email or member ID.');
+        return rows[0];
+      });
+    }
+    function renderChurchLogins(card){
+      appendPageSubhead(card, 'Church logins', 'Admin and Finance access belong to the church: a login with the church\u2019s email, used by the person you choose. They keep their own account for giving and the app. When someone hands over, choose the new person and the password is reset.');
+      var host = make('div',''); card.appendChild(host);
+      var acts = make('div','page-actions');
+      var add = make('button','btn primary','Add a church login'); add.type = 'button';
+      add.addEventListener('click', function(){ openInlineActionCard('addChurchLogin', 'Add a church login', betaActionConfig('addChurchLogin').detail, actionFields('addChurchLogin', { role:'admin', removePersonalAccess:true })); });
+      acts.appendChild(add); card.appendChild(acts);
+      host.appendChild(make('p','sub','Loading church logins…'));
+      apiRequest('/api/admin/church-logins').then(function(data){
+        churchLoginsCache = data || {};
+        host.replaceChildren();
+        var personal = arrayOf(data && data.personalAdmins);
+        if(personal.length){
+          appendGeneratedTable(host, [
+            {label:'On their own account', render:function(row){ return row.fullName || row.email || '-'; }},
+            {label:'Access', render:function(row){ return row.role === 'admin' ? 'Admin' : 'Finance'; }},
+            {label:'Actions', render:function(row){ return actionButtons([{label:'Move to a church login', action:'church-login-move', id:row.id}]); }}
+          ], personal, '');
+        }
+        appendGeneratedTable(host, [
+          {label:'Login', render:function(row){ return row.email + (row.label ? ' · ' + row.label : ''); }},
+          {label:'Access', render:function(row){ return String(row.roleLabel || row.role || '').split(' · ')[0]; }},
+          {label:'Used by', render:function(row){ return row.usedByName ? row.usedByName + (row.usedSince ? ' · since ' + formatDateShort(row.usedSince) : '') : '-'; }},
+          {label:'Status', render:function(row){ return row.disabledAt ? 'Switched off' : row.passwordSet ? 'In use' : row.linkSentAt ? 'Link sent ' + formatDateShort(row.linkSentAt) : 'No password yet'; }},
+          {label:'Actions', render:function(row){
+            if(row.disabledAt) return actionButtons([{label:'Switch on', action:'church-login-on', id:row.id}]);
+            return actionButtons([
+              {label:'Hand over', action:'church-login-handover', id:row.id},
+              {label:'Change access', action:'church-login-access', id:row.id},
+              {label:'Send password link', action:'church-login-link', id:row.id, more:true},
+              {label:'Switch off', action:'church-login-off', id:row.id, cls:'danger', more:true}
+            ]);
+          }}
+        ], arrayOf(data && data.logins), 'No church logins yet. Add one with the church\u2019s email, like admin@ your church.');
+      }).catch(function(err){ host.replaceChildren(make('p','sub','Church logins could not be loaded: ' + (err && err.message || 'try again') + '.')); });
+    }
+    function churchLoginRow(id){ return arrayOf(churchLoginsCache && churchLoginsCache.logins).filter(function(r){ return String(r.id) === String(id); })[0] || null; }
     function renderStaffRoleTable(host, rows){
       var me = String(live.profile && live.profile.id || '');
       appendGeneratedTable(host, [
@@ -6236,8 +6305,10 @@
         {label:'Role', render:function(row){
           var wrap = make('div','role-cell');
           var select = make('select',''); select.setAttribute('aria-label','Role for ' + personName(row));
-          STAFF_ROLE_CHOICES.forEach(function(c){ var o = make('option','', c[1]); o.value = c[0]; select.appendChild(o); });
-          var saved = staffRoleValue(row); select.value = saved;
+          var saved = staffRoleValue(row);
+          // Admin and Finance are church logins now; someone who already has it on their own account still sees it
+          STAFF_ROLE_CHOICES.forEach(function(c){ if((c[0] === 'admin' || c[0] === 'finance') && saved !== c[0]) return; var o = make('option','', c[1] + (c[0] === 'admin' || c[0] === 'finance' ? ' (move to a church login)' : '')); o.value = c[0]; select.appendChild(o); });
+          select.value = saved;
           var save = make('button','btn','Save'); save.type = 'button'; save.hidden = true;
           var self = String(row.memberPk) === me;
           if(self){ select.disabled = true; select.title = 'You cannot change your own role'; }
@@ -7392,7 +7463,8 @@
         {label:'Role', value:staffRoleWord(me.role)}
       ], 'Your profile has not loaded yet.');
       if(window.ChurpayPasskeys){ var pkHost = document.createElement('div'); pkHost.className = 'pk-host'; card.appendChild(pkHost); ChurpayPasskeys.mount(pkHost, { token: live.token }); }
-      appendPageSubhead(card, 'Staff access', 'Find a person and give them the role they need. Saving a changed role ends their existing sessions.');
+      renderChurchLogins(card);
+      appendPageSubhead(card, 'Staff access', 'Find a person and give them the role they need, like pastor, kids team or usher. Admin and Finance are church logins above. Saving a changed role ends their existing sessions.');
       renderDirectoryPage(card, '', true);
       if(hasBranches()){
         var staffBranches = arrayOf(live.staffBranches && live.staffBranches.staff);
@@ -12446,6 +12518,31 @@
         return apiRequest('/api/admin/networks/' + encodeURIComponent(net.id), { method:'PATCH', body:{ name:requirePayload(payload, 'name', 'Network name'), levyPct:parseFloat(payload.levyPct || '0') || 0, levyBasis:String(payload.levyBasis || 'TITHES_OFFERINGS') } })
           .then(function(){ return refreshLiveResult('Network settings saved.'); });
       },
+      addChurchLogin:function(payload){
+        var pk = String(payload.usedByMemberPk || '').trim();
+        return (pk ? Promise.resolve({ memberPk:pk }) : findChurchMemberForLogin(requirePayload(payload, 'usedBy', 'Who uses it'))).then(function(person){
+          return apiRequest('/api/admin/church-logins', { method:'POST', body:{
+            email:requirePayload(payload, 'email', 'Church email'),
+            role:String(payload.role || 'admin'),
+            usedByMemberPk:person.memberPk,
+            removePersonalAccess:payload.removePersonalAccess === true || String(payload.removePersonalAccess) === 'true'
+          } });
+        }).then(function(data){
+          var email = data && data.created && data.created.email || 'the church email';
+          return refreshLiveResult(data && data.emailed === false ? 'Login added, but the email did not go out. Use Send password link.' : 'Login added. ' + email + ' got a link to set its password.');
+        });
+      },
+      handOverChurchLogin:function(payload){
+        var id = requirePayload(payload, 'loginId', 'Login');
+        return findChurchMemberForLogin(requirePayload(payload, 'usedBy', 'Who uses it now')).then(function(person){
+          return apiRequest('/api/admin/church-logins/' + encodeURIComponent(id), { method:'PATCH', body:{ usedByMemberPk:person.memberPk } });
+        }).then(function(){ return refreshLiveResult('Handed over. The new person got a link to set a new password.'); });
+      },
+      changeChurchLoginAccess:function(payload){
+        var id = requirePayload(payload, 'loginId', 'Login');
+        return apiRequest('/api/admin/church-logins/' + encodeURIComponent(id), { method:'PATCH', body:{ role:String(payload.role || '') } })
+          .then(function(){ return refreshLiveResult('Access saved.'); });
+      },
       inviteAssembly:function(payload){
         var net = live.networks && live.networks.headOf; if(!net) throw new Error('Start a network first.');
         return apiRequest('/api/admin/networks/' + encodeURIComponent(net.id) + '/invites', { method:'POST', body:{ joinCode:requirePayload(payload, 'joinCode', 'Join code') } })
@@ -13386,6 +13483,24 @@
           return;
         }else if(action === 'event-share'){
           resultPromise = copyText(eventPublicLink(rowById(live.events, id))).then(function(){ return { message:'Event link copied.', refresh:false }; });
+        }else if(action === 'church-login-move'){
+          var personal = arrayOf(churchLoginsCache && churchLoginsCache.personalAdmins).filter(function(r){ return String(r.id) === id; })[0] || {};
+          openInlineActionCard('addChurchLogin', 'Move ' + (personal.fullName || 'their') + ' access to a church login', 'Their own account becomes a normal member account. They sign in to the portal with the church\u2019s email instead.', actionFields('addChurchLogin', { role:personal.role === 'admin' ? 'admin' : 'finance', usedBy:personal.fullName || '', usedByMemberPk:id, removePersonalAccess:true }));
+          return;
+        }else if(action === 'church-login-handover'){
+          var hl = churchLoginRow(id);
+          openInlineActionCard('handOverChurchLogin', 'Hand over ' + (hl && hl.email || 'this login'), betaActionConfig('handOverChurchLogin').detail, actionFields('handOverChurchLogin', { loginId:id }));
+          return;
+        }else if(action === 'church-login-access'){
+          var al = churchLoginRow(id);
+          openInlineActionCard('changeChurchLoginAccess', 'Access for ' + (al && al.email || 'this login'), betaActionConfig('changeChurchLoginAccess').detail, actionFields('changeChurchLoginAccess', { loginId:id, role:al && al.role || 'admin' }));
+          return;
+        }else if(action === 'church-login-link'){
+          resultPromise = apiRequest('/api/admin/church-logins/' + encodeURIComponent(id) + '/send-link', { method:'POST' }).then(function(){ return refreshLiveResult('Password link sent to ' + ((churchLoginRow(id) || {}).email || 'the church email') + '.'); });
+        }else if(action === 'church-login-off' || action === 'church-login-on'){
+          var on = action === 'church-login-on'; var tl = churchLoginRow(id) || {};
+          if(!on && !await betaConfirm('Switch off ' + (tl.email || 'this login') + '? Nobody can sign in with it and everyone signed in is signed out. You can switch it on again.', { title:'Switch off church login', confirmText:'Switch off', danger:true })) return;
+          resultPromise = apiRequest('/api/admin/church-logins/' + encodeURIComponent(id) + '/' + (on ? 'on' : 'off'), { method:'POST' }).then(function(){ return refreshLiveResult(on ? 'Switched on. A link to set a new password went to ' + (tl.email || 'the church email') + '.' : 'Switched off.'); });
         }else if(action === 'event-tickets'){
           openEventTicketsSheet(id);
           return;

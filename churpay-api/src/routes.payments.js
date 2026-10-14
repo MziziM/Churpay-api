@@ -11,6 +11,7 @@ import {
 } from "./bank-inbox.js";
 import { isSubscriptionRecovery, subscriptionRecoveryMetadata, findOpenSubscriptionRecovery } from "./subscription-recovery.js";
 import { createEventHouseholdsRouter } from "./routes.event-households.js";
+import { createChurchLoginsRouter } from "./church-logins.js";
 import { enqueueEventRefund, createEventRefundProcessor } from "./event-refund-continuity.js";
 import { listTicketTypes, listTicketTypesForEvents, listPromoCodes, resolveTicketChoice, recordTicketPurchase, saveTicketTypes, savePromoCode, ticketError } from "./event-ticket-pricing.js";
 import { createHouseholdChildHandler } from "./household-creation.js";
@@ -2388,7 +2389,7 @@ async function loadChurchNotificationPushHealthSummary(churchId) {
       select count(*)::int as total
       from members
       where church_id = $1
-        and coalesce(upper(account_type), 'MEMBER') <> 'DEVICE'
+        and coalesce(upper(account_type), 'MEMBER') not in ('DEVICE', 'OFFICE')
       `,
       [churchId]
     );
@@ -4924,7 +4925,7 @@ async function findChurchMemberByReference(churchId, memberRef) {
       date_of_birth as "dateOfBirth"
     from members
     where church_id=$1
-      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+      and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       and (
         id::text = $2
         or member_id = $2
@@ -4953,7 +4954,7 @@ async function findChurchMemberByReference(churchId, memberRef) {
       date_of_birth as "dateOfBirth"
     from members
     where church_id=$1
-      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+      and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       and lower(regexp_replace(trim(coalesce(full_name, '')), '[[:space:]]+', ' ', 'g')) = lower($2)
     limit 2
     `,
@@ -4984,7 +4985,7 @@ async function findChurchMemberByReference(churchId, memberRef) {
         date_of_birth as "dateOfBirth"
       from members
       where church_id=$1
-        and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         and lower(regexp_replace(trim(coalesce(full_name, '')), '[[:space:]]+', ' ', 'g')) like lower($2) escape '\\'
       order by full_name asc nulls last, member_id asc nulls last
       limit 2
@@ -8342,7 +8343,7 @@ async function listChurchChildPickupNotificationRecipients(churchId, checkIn) {
         m.created_at
       from candidate_ids c
       join members m on m.id = c.member_pk and m.church_id = $1
-      where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+      where coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       order by m.full_name asc nulls last, m.created_at asc
       limit 8
       `,
@@ -8908,7 +8909,7 @@ async function findMemberInChurchByUuid(churchId, memberPk) {
     from members
     where church_id=$1
       and id=$2
-      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+      and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
     limit 1
     `,
     [churchId, memberPk]
@@ -12212,7 +12213,7 @@ async function upsertSection18aDonorTaxProfile({
     select id, member_id as "memberId"
     from members
     where church_id = $1
-      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+      and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       and (
         ($2::text <> '' and lower(coalesce(email, '')) = $2::text)
         or ($3::text <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3::text)
@@ -21817,7 +21818,7 @@ router.post(
         `
         select id, full_name as "fullName", role
         from members
-        where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         limit 1
         `,
         [memberId, churchId]
@@ -21858,7 +21859,7 @@ router.get(
           (counter_pin_hash is not null) as "hasCounterPin"
         from members
         where church_id=$1
-          and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         order by full_name asc
         `,
         [churchId]
@@ -21886,7 +21887,7 @@ router.delete(
       const memberId = String(req.params?.memberId || "").trim();
       if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Invalid member id." });
       const result = await db.result(
-        `update members set counter_pin_hash=null, updated_at=now() where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') <> 'DEVICE'`,
+        `update members set counter_pin_hash=null, updated_at=now() where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')`,
         [memberId, churchId]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Person not found." });
@@ -22547,7 +22548,7 @@ router.get(
               select count(*)::int as count
               from members m
               where m.church_id = $1
-                and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+                and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
                 and not exists (
                   select 1
                   from church_household_children c
@@ -22567,7 +22568,7 @@ router.get(
               select count(*)::int as count
               from members m
               where m.church_id = $1
-                and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+                and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
                 and not exists (
                   select 1
                   from church_member_profiles cp
@@ -22926,7 +22927,7 @@ router.get(
             on p.church_id = m.church_id
            and p.member_pk = m.id
           where m.church_id = $1
-            and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+            and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
             and exists (
               select 1
               from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) as new_convert_tag(value)
@@ -31144,7 +31145,7 @@ router.get(
           ), '[]'::json) as "householdAdults"
         from members m
         where m.church_id=$1
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and (${whereParts.join("\n            or ")})
         order by
           case
@@ -31326,7 +31327,7 @@ router.get(
           (m.counter_pin_hash is not null) as "hasCounterPin"
         from members m
         where m.church_id=$1
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and m.counter_pin_hash is not null
           ${searchSql}
         order by m.full_name asc
@@ -31381,7 +31382,7 @@ router.post(
         from members
         where church_id=$1
           and id = any($2::uuid[])
-          and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         `,
         [churchId, [people.recorderMemberId, people.witnessMemberId]]
       );
@@ -31792,7 +31793,7 @@ router.post(
           date_of_birth as "dateOfBirth"
         from members
         where church_id = $1
-          and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and (
             ($2 <> '' and phone = $2)
             or ($3 <> '' and lower(coalesce(email, '')) = lower($3))
@@ -31809,7 +31810,7 @@ router.post(
         const namesakes = await db.manyOrNone(
           `select id as "memberPk", full_name as "fullName", lower(coalesce(role, 'member')) as role, right(regexp_replace(coalesce(phone, ''), '[^0-9]+', '', 'g'), 3) as "phoneEnd"
            from members
-           where church_id = $1 and deleted_at is null and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+           where church_id = $1 and deleted_at is null and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
              and lower(regexp_replace(btrim(full_name), '[[:space:]]+', ' ', 'g')) = lower(regexp_replace(btrim($2::text), '[[:space:]]+', ' ', 'g'))
            order by created_at asc limit 3`,
           [churchId, fullName]
@@ -35193,7 +35194,7 @@ router.get(
         left join member_message_consent mmc
           on mmc.member_id = m.id and mmc.church_id = m.church_id
         where m.church_id = $1
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE' and m.deleted_at is null
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE') and m.deleted_at is null
           ${excludeLinkedChildrenSql}
           and lower(coalesce(p.household_role, '')) <> 'child'
           and (
@@ -35240,7 +35241,7 @@ router.get(
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
         where m.church_id = $1
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE' and m.deleted_at is null
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE') and m.deleted_at is null
           ${excludeLinkedChildrenSql}
           and lower(coalesce(p.household_role, '')) <> 'child'
           and (
@@ -35853,7 +35854,7 @@ router.put(
           on mmc.member_id = m.id and mmc.church_id = m.church_id
         where m.church_id = $1
           and m.id = $2
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         limit 1
         `,
         [churchId, memberPk]
@@ -36521,7 +36522,7 @@ async function listChurchHouseholdMemberCandidates({
       on p.church_id = m.church_id
      and p.member_pk = m.id
     where m.church_id = $1
-      and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+      and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       and m.id <> $2
       and (
         $3::text is null
@@ -36736,7 +36737,7 @@ async function listChurchFamilyRelationships({
     join members rel
       on rel.id = r.related_member_pk
      and rel.church_id = r.church_id
-     and coalesce(rel.account_type, 'PERSONAL') <> 'DEVICE'
+     and coalesce(rel.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
     left join church_member_profiles p
       on p.church_id = r.church_id
      and p.member_pk = r.related_member_pk
@@ -36799,7 +36800,7 @@ async function listChurchFamilyCandidates({
       on p.church_id = m.church_id
      and p.member_pk = m.id
     where m.church_id = $1
-      and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+      and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       and m.id <> $2
       and (
         $3::text is null
@@ -36865,7 +36866,7 @@ async function findChurchFamilyRelationshipById({
     join members rel
       on rel.id = r.related_member_pk
      and rel.church_id = r.church_id
-     and coalesce(rel.account_type, 'PERSONAL') <> 'DEVICE'
+     and coalesce(rel.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
     left join church_member_profiles p
       on p.church_id = r.church_id
      and p.member_pk = r.related_member_pk
@@ -37434,7 +37435,7 @@ async function findChurchChildrenDeskMatches(churchId, ref) {
       from members m
       join carers on carers.member_pk = m.id
      where m.church_id = $1
-       and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+       and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
        and (
          ($2::boolean and right(regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g'), 9) = right($3, 9))
          or (not $2::boolean and lower(coalesce(m.full_name, '')) like all ($4::text[]))
@@ -38257,7 +38258,7 @@ router.get("/church-life/household/search", requireAuth, async (req, res) => {
          left join church_member_profiles p on p.church_id = m.church_id and p.member_pk = m.id
         where m.church_id = $1
           and m.deleted_at is null
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and m.id <> $2
           and coalesce(m.full_name, '') ilike $3 escape '\\'
         order by case when lower(coalesce(m.full_name, '')) = lower($4) then 0 else 1 end asc, m.full_name asc nulls last
@@ -38408,7 +38409,7 @@ router.get("/admin/households/people", requireStaff, requireAdminPortalTabsAny("
          left join church_households hh on hh.id = hm.household_id
         where m.church_id = $1
           and m.deleted_at is null
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and (coalesce(m.full_name, '') ilike $2 escape '\\'
             or coalesce(m.member_id, '') ilike $2 escape '\\'
             or ($4::text is not null and regexp_replace(coalesce(m.phone, ''), '\\D', '', 'g') like '%' || $4::text || '%'))
@@ -41854,7 +41855,7 @@ router.get(
           m.role
         from members m
         where m.church_id=$1
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and (to_jsonb(m)->>'deleted_at') is null
           and ($3 = '' or concat_ws(' ', m.full_name, m.phone, m.email, m.member_id) ilike $4)
         order by m.full_name asc nulls last, m.created_at desc
@@ -48474,7 +48475,7 @@ router.get(
           ''::text as "volunteerRoles",
         `;
 
-      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];
+      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')"];
       const params = [churchId];
       let idx = 2;
       if (search) {
@@ -55578,7 +55579,7 @@ async function networkChurchFigures(churchIds, periodMonth) {
     ),
     db.manyOrNone(
       `select church_id as "churchId", count(*)::int as n from members
-        where church_id = any($1::uuid[]) and deleted_at is null and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        where church_id = any($1::uuid[]) and deleted_at is null and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         group by church_id`,
       [churchIds]
     ),
@@ -55894,12 +55895,20 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
     }
 
     const existing = await db.oneOrNone(
-      `select id, role from members where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') <> 'DEVICE'`,
+      `select id, role from members where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')`,
       [memberId, churchId]
     );
     if (!existing) return res.status(404).json({ error: "Member not found" });
 
     const currentRole = String(existing.role || "").toLowerCase();
+    // Admin and Finance belong to a church login now, never to someone's own account (founder 2026-10-14: 'small or
+    // no small we go that way'). People who already have it keep it until it is moved.
+    if (["admin", "finance", "accountant"].includes(role) && role !== currentRole && !(role === "finance" && currentRole === "accountant")) {
+      return res.status(409).json({
+        error: "Admin and Finance access now use a church login with the church's email. Add one under Church logins and choose who uses it.",
+        code: "USE_CHURCH_LOGIN",
+      });
+    }
     if (currentRole === "admin" && role !== "admin") {
       const row = await db.one(
         `
@@ -55974,7 +55983,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
       from members m
       where m.church_id = $1
         and m.id = $2
-        and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+        and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       limit 1
       `,
       [churchId, memberPk]
@@ -56079,7 +56088,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
            and p.member_pk = m.id
           where m.church_id = $1
             and m.id = $2
-            and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+            and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           limit 1
           `,
           [churchId, memberPk]
@@ -56551,7 +56560,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         false as "hasPhoto",
       `;
 
-    const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];
+    const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')"];
     const params = [churchId];
     let idx = 2;
 
@@ -57752,7 +57761,7 @@ router.get(
       if (!churchId) return;
       const limit = parseChurchLifeLimit(req.query?.limit, 300, 1000);
       const search = String(req.query?.search || "").trim();
-      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];
+      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')"];
       const params = [churchId];
       let idx = 2;
       if (search) {
@@ -59877,6 +59886,7 @@ export {
   serializeSection18aIt3dRecord,
 };
 
+router.use(createChurchLoginsRouter({ db, express, requireAdmin, resolveChurchId }));
 router.use(createEventHouseholdsRouter({db,requireAuth,requireAdmin,growth:requireChurchGrowthActive,findEvent:findChurchEventById,countActive:countChurchEventAllActiveRegistrations,assignSeat:assignChurchEventSeatTx,buildTicket:buildChurchEventMemberTicket}));
 
 router.use(createGroupWorkspaceRouter({ db, requireAuth, growth: requireChurchGrowthActive }));

@@ -363,7 +363,7 @@ async function listAudienceParentsAndHouseholds(churchId, limit) {
     from household_people hp
     join members m on m.id = hp.member_pk and m.church_id = $1
     left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
-    where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+    where coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       and ${roleClause("m")}
     order by m.full_name asc nulls last, m.created_at desc
     limit $2

@@ -48,7 +48,7 @@ test("device accounts are explicitly blocked from cash confirmation", () => {
 
 test("counter-only PIN access can be assigned to any personal church member", () => {
   const setupRoute = source.slice(source.indexOf('"/admin/members/:memberId/counter-pin"'), source.indexOf('"/admin/church-life/whatsapp/settings"'));
-  assert.match(setupRoute, /coalesce\(account_type, 'PERSONAL'\) <> 'DEVICE'/);
+  assert.match(setupRoute, /coalesce\(account_type, 'PERSONAL'\) not in \('DEVICE', 'OFFICE'\)/);
   assert.doesNotMatch(setupRoute, /Only admin, finance, pastor/);
   assert.match(setupRoute, /counters: rows/);
 

@@ -79,7 +79,7 @@ test("every kiosk route carries the usher check-in guards", () => {
 
 test("only someone who can answer is asked", () => {
   const finder = moduleSource.slice(moduleSource.indexOf("async function findPersonByPhone"), moduleSource.indexOf("async function askedTooOften"));
-  assert.match(finder, /<> 'DEVICE'/);
+  assert.match(finder, /not in \('DEVICE', 'OFFICE'\)/);
   assert.match(finder, /\{visitor,visitors\}/);
   assert.match(finder, /rows\.length === 1/);
 });

@@ -171,7 +171,7 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
   if (keepPk === mergePk) throw fail(400, "Choose two different people.");
   const rows = await t.manyOrNone(
     `select * from members where id = any($1::uuid[]) and church_id = $2 and deleted_at is null
-       and coalesce(account_type, 'PERSONAL') <> 'DEVICE' for update`,
+       and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE') for update`,
     [[keepPk, mergePk], churchId]
   );
   const keep = rows.find((r) => r.id === keepPk);
@@ -439,7 +439,7 @@ export function createMemberMergeRouter({ db, guards }) {
       `select m.id, m.full_name, m.phone, m.email, m.member_id, m.role, m.created_at, m.last_active_at,
               (m.terms_accepted_at is not null or coalesce(m.apple_user_id, '') <> '' or m.last_active_at is not null) as can_sign_in
          from members m
-        where m.church_id = $1 and m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'`,
+        where m.church_id = $1 and m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')`,
       [churchId]
     );
     const dismissed = new Set((await db.manyOrNone("select group_key from member_duplicate_dismissals where church_id = $1", [churchId])).map((r) => r.group_key));

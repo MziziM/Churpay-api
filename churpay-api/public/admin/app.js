@@ -27132,6 +27132,59 @@
         }
       });
     }
+    // A church login's "Set the password" email opens this page with ?churchLogin=<email>&setToken=<token>
+    // (2026-10-14): choose the password here, then sign in with the church's email.
+    (async () => {
+      const qs = new URLSearchParams(window.location.search);
+      const loginEmail = String(qs.get("churchLogin") || "").trim();
+      const setToken = String(qs.get("setToken") || "").trim();
+      if (!loginEmail || !setToken) return;
+      try { window.history.replaceState(null, "", window.location.pathname); } catch (_err) {}
+      if (el.identifierInput) el.identifierInput.value = loginEmail;
+      for (;;) {
+        const pw = await promptAction({
+          title: "Set the password",
+          body: `Choose a password for ${loginEmail}. It belongs to the church login, not to your own Churpay account.`,
+          label: "New password (at least 8 characters)",
+          placeholder: "",
+          value: "",
+          okLabel: "Next",
+          cancelLabel: "Cancel",
+          okVariant: "primary",
+          inputType: "password",
+        });
+        if (pw === null) return;
+        if (String(pw).length < 8) { showAuthError("Use at least 8 characters."); continue; }
+        const again = await promptAction({
+          title: "Type it again",
+          body: `The same password for ${loginEmail}.`,
+          label: "Password again",
+          placeholder: "",
+          value: "",
+          okLabel: "Set the password",
+          cancelLabel: "Cancel",
+          okVariant: "primary",
+          inputType: "password",
+        });
+        if (again === null) return;
+        if (again !== pw) { showAuthError("The two passwords are not the same. Try again."); continue; }
+        try {
+          showAuthError("");
+          const res = await fetch("/api/auth/password-reset/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifier: loginEmail, token: setToken, newPassword: pw, newPasswordConfirm: again }),
+          });
+          const json = parseJsonSafe(await res.text());
+          if (!res.ok) throw new Error((json && json.error) || "Could not set the password.");
+          showAuthStatus(`Password set. Sign in with ${loginEmail}.`);
+          toast("Password set.", "success");
+        } catch (err) {
+          showAuthError(`${err.message || "Could not set the password."} If the link is old, ask your church admin to send a new one.`);
+        }
+        return;
+      }
+    })();
     if (el.twoFactorBackBtn) {
       el.twoFactorBackBtn.addEventListener("click", () => {
         setAuthStep(null);

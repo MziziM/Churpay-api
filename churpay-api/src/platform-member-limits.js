@@ -20,7 +20,7 @@ export async function countChurchMembersForCapacity(conn, churchId) {
       select count(*)::int as count
       from members
       where church_id = $1
-        and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
       `,
       [id]
     );

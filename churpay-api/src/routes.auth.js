@@ -1089,7 +1089,7 @@ async function findAuthMember({ normalizedPhone, normalizedEmail, normalizedUser
         `select m.id, m.full_name, m.phone, m.email, m.username, m.role, m.church_id, m.password_hash, m.account_type, m.device_mode
          from church_member_profiles p
          join members m on m.id = p.member_pk and m.church_id = p.church_id
-         where m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+         where m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
            and (
              (length($1::text) = 9 and right(regexp_replace(coalesce(p.alternate_phone, ''), '[^0-9]+', '', 'g'), 9) = $1::text)
              or (coalesce($2::text, '') <> '' and lower(coalesce(p.alternate_email, '')) = lower($2::text))
@@ -2378,6 +2378,22 @@ async function handleLogin(req, res, expectedRole = null) {
     }
   }
 
+  // a church login (admin@thechurch…) belongs to the church: the admin portal and admin app only, never the member app,
+  // and not once the church has switched it off (2026-10-14)
+  if (row.auth_source === "members" && row.id) {
+    const office = await db
+      .oneOrNone("select account_type, login_disabled_at from members where id = $1 and account_type = 'OFFICE'", [row.id])
+      .catch(() => null);
+    if (office) {
+      if (office.login_disabled_at) {
+        return res.status(403).json({ error: "This church login has been switched off. Ask your church admin.", code: "CHURCH_LOGIN_OFF" });
+      }
+      if (expectedRole !== "admin") {
+        return res.status(403).json({ error: "This is a church login. Sign in to the Churpay admin portal or the admin app with it.", code: "CHURCH_LOGIN_ADMIN_ONLY" });
+      }
+    }
+  }
+
   if (expectedRole === "admin" && !isAdminRole(row.role)) {
     return res.status(403).json({ error: "Admin login required" });
   }
@@ -2555,7 +2571,7 @@ router.post("/register", async (req, res) => {
       const namesake = await db
         .oneOrNone(
           `select full_name, lower(coalesce(role, 'member')) as role, staff_title from members
-           where church_id = $1 and deleted_at is null and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+           where church_id = $1 and deleted_at is null and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
              and lower(regexp_replace(btrim(full_name), '[[:space:]]+', ' ', 'g')) = lower(regexp_replace(btrim($2::text), '[[:space:]]+', ' ', 'g'))
              and lower(coalesce(role, 'member')) not in ('member', 'visitor', 'child')
            limit 1`,
@@ -3818,6 +3834,11 @@ async function handleGetMe(req, res) {
     await touchMemberLastActive(req.user.id);
     const row = await fetchMember(req.user.id);
     const profile = toProfile(row);
+    // a church login says whose hands it is in, so the portal greets that person (2026-10-14)
+    const office = await db
+      .oneOrNone("select u.full_name as name from members m left join members u on u.id = m.used_by_member_pk where m.id = $1 and m.account_type = 'OFFICE'", [req.user.id])
+      .catch(() => null);
+    if (office && profile) Object.assign(profile, { churchLogin: true, usedByName: office.name || null });
     return res.json({ profile, member: profile });
   } catch (err) {
     console.error("[profile/me]", err?.message || err, err?.stack);
