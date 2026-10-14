@@ -3129,7 +3129,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         [text(b.employerName, 160), text(b.employerAddress, 300), text(b.payeReference, 40), text(b.uifReference, 40), text(b.sdlReference, 40),
          b.sarsRegistered === true, b.sdlEnabled === true, Math.min(31, Math.max(1, Math.trunc(Number(b.payDay) || 25))), actor(req),
          email(b.employerEmail) || "", text(b.employerPhone, 40), text(b.registrationNumber, 40)]);
-      res.json({ settings: await teamSettings() });
+      const draftsUpdated = await refreshDraftRuns();
+      res.json({ settings: await teamSettings(), draftsUpdated });
     })
   );
   async function saveTeamEmployee(req, id) {
@@ -3161,8 +3162,18 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       throw err;
     }
   }
-  router.post("/sales/team-pay/employees", requireHr, wrap(async (req, res) => { await loadActor(req); res.status(201).json({ employee: await saveTeamEmployee(req, null) }); }));
-  router.patch("/sales/team-pay/employees/:id", requireHr, wrap(async (req, res) => { await loadActor(req); res.json({ employee: await saveTeamEmployee(req, uuid(req.params.id)) }); }));
+  // a draft run follows the team list: a changed salary, bank or SARS setting shows in it straight away (founder
+  // 2026-10-14: 'is not changing after i changed my salary'); approved and paid runs never change
+  async function refreshDraftRuns() {
+    const drafts = await db.any(`select id from team_pay_runs where status = 'DRAFT'`);
+    for (const d of drafts) {
+      const run = await teamRun(d.id);
+      if (run) await buildTeamItems(run);
+    }
+    return drafts.length;
+  }
+  router.post("/sales/team-pay/employees", requireHr, wrap(async (req, res) => { await loadActor(req); const employee = await saveTeamEmployee(req, null); const draftsUpdated = await refreshDraftRuns(); res.status(201).json({ employee, draftsUpdated }); }));
+  router.patch("/sales/team-pay/employees/:id", requireHr, wrap(async (req, res) => { await loadActor(req); const employee = await saveTeamEmployee(req, uuid(req.params.id)); const draftsUpdated = await refreshDraftRuns(); res.json({ employee, draftsUpdated }); }));
 
   // a month's run: made once, priced from the team list and the CRM; refreshed while it is a draft
   router.post(

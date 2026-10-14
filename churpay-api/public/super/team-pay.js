@@ -205,7 +205,7 @@
     function editEmployee(e){
       C().formPanel({title:e?'Edit '+e.fullName:'Add team member',detail:'Churpay’s own team, paid from Team pay',mode:'Team pay',submitText:e?'Save changes':'Add',fields:employeeFields(e)}).then(function(v){ if(!v) return;
         var body; try{ body=employeeBody(v); }catch(err){ fail(err); return; }
-        return C().request(e?'/team-pay/employees/'+e.id:'/team-pay/employees',{method:e?'PATCH':'POST',body:body}).then(function(){ C().toast(e?'Saved':'Added'); return load(); });
+        return C().request(e?'/team-pay/employees/'+e.id:'/team-pay/employees',{method:e?'PATCH':'POST',body:body}).then(function(r){ C().toast((e?'Saved':'Added')+(r&&r.draftsUpdated?'. The draft pay run is updated.':'')); return load(state.run&&state.run.id); });
       }).catch(fail);
     }
     function adjust(i){
@@ -235,7 +235,7 @@
       ]}).then(function(v){ if(!v) return;
         if(v.sarsRegistered==='yes'&&!v.payeReference){ fail(new Error('Add the PAYE reference before switching SARS on')); return; }
         return C().request('/team-pay/settings',{method:'PATCH',body:{employerName:v.employerName,employerAddress:v.employerAddress,employerEmail:v.employerEmail,employerPhone:v.employerPhone,registrationNumber:v.registrationNumber,payDay:Number(v.payDay)||25,sarsRegistered:v.sarsRegistered==='yes',payeReference:v.payeReference,uifReference:v.uifReference,sdlReference:v.sdlReference,sdlEnabled:v.sdlEnabled==='yes'}})
-          .then(function(){ C().toast('Saved'+(state.run&&state.run.status==='DRAFT'?'. Refresh the draft run to apply it.':'')); return load(); });
+          .then(function(r){ C().toast('Saved'+(r&&r.draftsUpdated?'. The draft pay run is updated.':'')); return load(state.run&&state.run.id); });
       }).catch(fail);
     }
     function startRun(){
