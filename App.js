@@ -65,7 +65,7 @@ import { LiquidGlassSurface } from "./src/components/ui/LiquidGlassSurface";
 import { useTheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
 import { Brand } from "./brand";
-import { NoticeHost, showNotice, appAlert } from "./src/components/ui/notice";
+import { NoticeHost, NoticeCard, showNotice, appAlert } from "./src/components/ui/notice";
 import { API_BASE_URL } from "./config/api";
 import {
   getToken,
@@ -10973,78 +10973,68 @@ function ChurchLifeScreen({ navigation, route }) {
   // checking in to another church's online service with this Churpay account (2026-10-14)
   const onlineVisitModal = (
       <Modal visible={!!onlineVisit} transparent animationType="fade" onRequestClose={() => (onlineVisit?.busy ? null : setOnlineVisit(null))}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: spacing.lg }}>
-          <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(22), padding: ui(16), gap: ui(12), width: "100%", maxWidth: 520, alignSelf: "center" }}>
-            <View style={{ gap: ui(3) }}>
-              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(17) }}>{t("Check in as a visitor")}</Text>
-              <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13) }}>
-                {[onlineVisit?.churchName, onlineVisit?.serviceName, formatDateTimeLabel(onlineVisit?.startsAt)].filter(Boolean).join(" · ")}
-              </Text>
-            </View>
-            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(19) }}>
-              {t("You check in with your Churpay account. {church} sees your name and that you are visiting. Your phone, giving and details stay with your own church.", { church: onlineVisit?.churchName || "" })}
-            </Text>
-            <OptToggle
-              title={t("Let {church} contact me", { church: onlineVisit?.churchName || "" })}
-              text={t("Shares your phone number with them for a follow-up call.")}
-              value={onlineVisit?.share === true}
-              onValueChange={(value) => setOnlineVisit((current) => (current ? { ...current, share: value } : current))}
-              disabled={onlineVisit?.busy}
-            />
-            {onlineVisit?.error ? <ErrorBanner message={onlineVisit.error} /> : null}
-            <View style={{ flexDirection: "row", gap: ui(8), justifyContent: "flex-end" }}>
-              <SmallButton label={t("Not now")} tone="ghost" onPress={() => setOnlineVisit(null)} disabled={onlineVisit?.busy} />
-              <SmallButton label={onlineVisit?.busy ? t("Checking you in online…") : t("Check in")} onPress={submitOnlineVisit} disabled={onlineVisit?.busy} />
-            </View>
-          </View>
-        </View>
+        <NoticeCard
+          illo="ob-laptop"
+          title={t("Check in as a visitor")}
+          subtitle={[onlineVisit?.churchName, onlineVisit?.serviceName, formatDateTimeLabel(onlineVisit?.startsAt)].filter(Boolean).join(" \u00b7 ")}
+          text={t("You check in with your Churpay account. {church} sees your name and that you are visiting. Your phone, giving and details stay with your own church.", { church: onlineVisit?.churchName || "" })}
+          actions={[
+            { label: t("Not now"), onPress: () => setOnlineVisit(null), disabled: onlineVisit?.busy },
+            { label: onlineVisit?.busy ? t("Checking you in online…") : t("Check in"), primary: true, onPress: submitOnlineVisit, disabled: onlineVisit?.busy },
+          ]}
+        >
+          <OptToggle
+            title={t("Let {church} contact me", { church: onlineVisit?.churchName || "" })}
+            text={t("Shares your phone number with them for a follow-up call.")}
+            value={onlineVisit?.share === true}
+            onValueChange={(value) => setOnlineVisit((current) => (current ? { ...current, share: value } : current))}
+            disabled={onlineVisit?.busy}
+          />
+          {onlineVisit?.error ? <ErrorBanner message={onlineVisit.error} /> : null}
+        </NoticeCard>
       </Modal>
   );
   // the ticket choice sheet shows over the Events list and the main Church Life page alike
   const ticketPickModal = (
       <Modal visible={!!ticketPick} transparent animationType="fade" onRequestClose={() => (ticketPick?.busy ? null : setTicketPick(null))}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: spacing.lg }}>
-          <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(22), padding: ui(16), gap: ui(12), width: "100%", maxWidth: 520, maxHeight: "90%", alignSelf: "center" }}>
-            <View style={{ gap: ui(3) }}>
-              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(17) }}>{t("Choose your ticket")}</Text>
-              <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13) }}>
-                {[ticketPick?.event?.title, formatDateTimeLabel(ticketPick?.event?.startsAt)].filter(Boolean).join(" \u00b7 ")}
-              </Text>
-            </View>
-            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: ui(8) }} keyboardShouldPersistTaps="handled">
-              {(Array.isArray(ticketPick?.event?.ticketTypes) ? ticketPick.event.ticketTypes : []).map((type) => {
-                const soldOut = type?.soldOut === true;
-                const meta = soldOut
-                  ? t("Sold out")
-                  : [
-                      type?.earlyBird && type?.earlyUntil ? t("Early-bird until {date}", { date: formatDateLabel(type.earlyUntil) }) : "",
-                      type?.remaining != null ? t("Only {count} left", { count: type.remaining }) : "",
-                    ].filter(Boolean).join(" \u00b7 ");
-                return (
-                  <SunsetRow
-                    key={String(type?.id)}
-                    icon={ticketPick?.event?.illo || "ob-tent"}
-                    title={String(type?.name || t("Ticket"))}
-                    meta={meta || null}
-                    selected={String(type?.id) === ticketPick?.typeId}
-                    trailing={<SunsetStatus kind={soldOut ? "off" : "wait"}>{money(type?.currentPrice)}</SunsetStatus>}
-                    onPress={soldOut ? undefined : () => setTicketPick((current) => (current ? { ...current, typeId: String(type?.id), error: "" } : current))}
-                  />
-                );
-              })}
-              <SunsetField
-                label={t("Discount code (if you have one)")}
-                value={ticketPick?.code || ""}
-                onChangeText={(value) => setTicketPick((current) => (current ? { ...current, code: value, error: "" } : current))}
-                autoCapitalize="characters"
-              />
-            </ScrollView>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+          <NoticeCard
+            illo={ticketPick?.event?.illo || "ob-tent"}
+            title={t("Choose your ticket")}
+            subtitle={[ticketPick?.event?.title, formatDateTimeLabel(ticketPick?.event?.startsAt)].filter(Boolean).join(" \u00b7 ")}
+            actions={[
+              { label: t("Not now"), onPress: () => setTicketPick(null), disabled: ticketPick?.busy },
+              { label: ticketPick?.busy ? t("Opening…") : t("Continue to pay"), primary: true, onPress: continueTicketPick, disabled: ticketPick?.busy || !ticketPick?.typeId },
+            ]}
+          >
+            {(Array.isArray(ticketPick?.event?.ticketTypes) ? ticketPick.event.ticketTypes : []).map((type) => {
+              const soldOut = type?.soldOut === true;
+              const meta = soldOut
+                ? t("Sold out")
+                : [
+                    type?.earlyBird && type?.earlyUntil ? t("Early-bird until {date}", { date: formatDateLabel(type.earlyUntil) }) : "",
+                    type?.remaining != null ? t("Only {count} left", { count: type.remaining }) : "",
+                  ].filter(Boolean).join(" \u00b7 ");
+              return (
+                <SunsetRow
+                  key={String(type?.id)}
+                  icon={ticketPick?.event?.illo || "ob-tent"}
+                  title={String(type?.name || t("Ticket"))}
+                  meta={meta || null}
+                  selected={String(type?.id) === ticketPick?.typeId}
+                  trailing={<SunsetStatus kind={soldOut ? "off" : "wait"}>{money(type?.currentPrice)}</SunsetStatus>}
+                  onPress={soldOut ? undefined : () => setTicketPick((current) => (current ? { ...current, typeId: String(type?.id), error: "" } : current))}
+                />
+              );
+            })}
+            <SunsetField
+              label={t("Discount code (if you have one)")}
+              value={ticketPick?.code || ""}
+              onChangeText={(value) => setTicketPick((current) => (current ? { ...current, code: value, error: "" } : current))}
+              autoCapitalize="characters"
+            />
             {ticketPick?.error ? <ErrorBanner message={ticketPick.error} /> : null}
-            <View style={{ flexDirection: "row", gap: ui(8), justifyContent: "flex-end" }}>
-              <SmallButton label={t("Not now")} tone="ghost" onPress={() => setTicketPick(null)} disabled={ticketPick?.busy} />
-              <SmallButton label={ticketPick?.busy ? t("Opening…") : t("Continue to pay")} onPress={continueTicketPick} disabled={ticketPick?.busy || !ticketPick?.typeId} />
-            </View>
-          </View>
+          </NoticeCard>
         </KeyboardAvoidingView>
       </Modal>
   );
@@ -12108,16 +12098,22 @@ function ChurchLifeScreen({ navigation, route }) {
         />
       ) : null}
 
-      <Modal visible={!!servingDeclineFor} transparent animationType="fade" onRequestClose={() => setServingDeclineFor(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: spacing.lg }}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => (lifeConfirmingAssignment ? null : setServingDeclineFor(null))} />
-          <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(22), padding: ui(16), gap: ui(12), width: "100%", maxWidth: 520, alignSelf: "center" }}>
-            <View style={{ gap: ui(3) }}>
-              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(17) }}>{t("I can't make it")}</Text>
-              <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13) }}>
-                {[String(servingDeclineFor?.ministryName || "").trim(), lifeShortWhen(servingDeclineFor?.scheduleDate), servingDeclineFor?.serviceName].filter(Boolean).join(" \u00b7 ")}
-              </Text>
-            </View>
+      <Modal visible={!!servingDeclineFor} transparent animationType="fade" onRequestClose={() => (lifeConfirmingAssignment ? null : setServingDeclineFor(null))}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+          <NoticeCard
+            illo={servingIllo({ roleName: servingDeclineFor?.ministryRoleName, teamName: servingDeclineFor?.ministryName })}
+            title={t("I can't make it")}
+            subtitle={[String(servingDeclineFor?.ministryName || "").trim(), lifeShortWhen(servingDeclineFor?.scheduleDate), servingDeclineFor?.serviceName].filter(Boolean).join(" \u00b7 ")}
+            actions={[
+              { label: t("Cancel"), onPress: () => setServingDeclineFor(null), disabled: lifeConfirmingAssignment },
+              {
+                label: lifeConfirmingAssignment ? t("Saving…") : t("Send"),
+                primary: true,
+                disabled: lifeConfirmingAssignment || !servingDeclineReason.trim(),
+                onPress: async () => { const ok = await confirmLifeAssignment(servingDeclineFor, "DECLINED", servingDeclineReason.trim()); if (ok) setServingDeclineFor(null); },
+              },
+            ]}
+          >
             <SunsetField
               label={t("Type your reason")}
               value={servingDeclineReason}
@@ -12125,15 +12121,7 @@ function ChurchLifeScreen({ navigation, route }) {
               multiline
               minHeight={ui(70)}
             />
-            <View style={{ flexDirection: "row", gap: ui(8), justifyContent: "flex-end" }}>
-              <SmallButton label={t("Cancel")} tone="ghost" onPress={() => setServingDeclineFor(null)} disabled={lifeConfirmingAssignment} />
-              <SmallButton
-                label={lifeConfirmingAssignment ? t("Saving…") : t("Send")}
-                onPress={async () => { const ok = await confirmLifeAssignment(servingDeclineFor, "DECLINED", servingDeclineReason.trim()); if (ok) setServingDeclineFor(null); }}
-                disabled={lifeConfirmingAssignment || !servingDeclineReason.trim()}
-              />
-            </View>
-          </View>
+          </NoticeCard>
         </KeyboardAvoidingView>
       </Modal>
 

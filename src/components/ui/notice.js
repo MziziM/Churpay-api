@@ -60,10 +60,79 @@ export function appAlert(title, message, buttons, options) {
   if (!shown) Alert.alert(title, message, buttons, options);
 }
 
-export function NoticeHost() {
-  const [notice, setNotice] = useState(null);
+/** The pill buttons every pop-up uses: the main one dark and last; three or more (or long words) stack. */
+export function NoticeButtons({ actions = [], palette: given }) {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const palette = given || Brand.colors[scheme] || Brand.colors.light;
+  const list = actions.filter(Boolean);
+  const stacked = list.length > 2 || list.some((a) => String(a.label || "").length > 18);
+  const ordered = list.filter((a) => !a.primary).concat(list.filter((a) => a.primary));
+  return (
+    <View style={stacked ? { gap: ui(8) } : { flexDirection: "row", justifyContent: "flex-end", gap: ui(8) }}>
+      {ordered.map((action) => {
+        const filled = action.primary;
+        const off = action.disabled === true;
+        const bg = filled ? (action.danger ? palette.danger : palette.text) : "transparent";
+        const fg = filled ? palette.background : action.danger ? palette.danger : palette.text;
+        return (
+          <Pressable
+            key={`${action.label}`}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: off }}
+            disabled={off}
+            onPress={action.onPress}
+            style={({ pressed }) => ({
+              minHeight: ui(40),
+              paddingHorizontal: ui(16),
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: bg,
+              borderWidth: filled ? 0 : 1,
+              borderColor: palette.border,
+              opacity: off ? 0.5 : pressed ? 0.8 : 1,
+              alignSelf: stacked ? "stretch" : "auto",
+            })}
+          >
+            <Text style={{ color: fg, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{action.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * The centred pop-up card every pop-up uses (2026-10-14): an illustration beside the title, a muted line under it,
+ * then whatever the pop-up needs (fields, a switch, a list) and the pill buttons. Put it inside a transparent Modal.
+ */
+export function NoticeCard({ illo = "ob-bell", title, subtitle, text, children, actions = [], scroll = true }) {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const palette = Brand.colors[scheme] || Brand.colors.light;
+  const Body = scroll ? ScrollView : View;
+  const bodyProps = scroll ? { style: { flexGrow: 0 }, contentContainerStyle: { gap: ui(12) }, keyboardShouldPersistTaps: "handled" } : { style: { gap: ui(12) } };
+  return (
+    <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: ui(20) }}>
+      <View style={{ backgroundColor: palette.background, borderRadius: ui(22), padding: ui(18), gap: ui(14), width: "100%", maxWidth: 480, maxHeight: "88%", alignSelf: "center" }}>
+        <Body {...bodyProps}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
+            <Illo id={illo} width={ui(56)} />
+            <View style={{ flex: 1, minWidth: 0, gap: ui(2) }}>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(19), lineHeight: ui(24) }}>{title}</Text>
+              {subtitle ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{subtitle}</Text> : null}
+            </View>
+          </View>
+          {text ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(14), lineHeight: ui(20) }}>{text}</Text> : null}
+          {children}
+        </Body>
+        <NoticeButtons actions={actions} palette={palette} />
+      </View>
+    </View>
+  );
+}
+
+export function NoticeHost() {
+  const [notice, setNotice] = useState(null);
   useEffect(() => {
     openNotice = setNotice;
     return () => {
@@ -88,49 +157,14 @@ export function NoticeHost() {
       // nothing more to do
     }
   };
-  const stacked = actions.length > 2 || actions.some((a) => String(a.label || "").length > 18);
-  const button = (action) => {
-    const filled = action.primary;
-    const bg = filled ? (action.danger ? palette.danger : palette.text) : "transparent";
-    const fg = filled ? palette.background : action.danger ? palette.danger : palette.text;
-    return (
-      <Pressable
-        key={`${action.label}`}
-        accessibilityRole="button"
-        onPress={() => choose(action)}
-        style={({ pressed }) => ({
-          minHeight: ui(40),
-          paddingHorizontal: ui(16),
-          borderRadius: 999,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: bg,
-          borderWidth: filled ? 0 : 1,
-          borderColor: palette.border,
-          opacity: pressed ? 0.8 : 1,
-          alignSelf: stacked ? "stretch" : "auto",
-        })}
-      >
-        <Text style={{ color: fg, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{action.label}</Text>
-      </Pressable>
-    );
-  };
-  // the main button sits last (right, or at the bottom when stacked)
-  const ordered = actions.filter((a) => !a.primary).concat(actions.filter((a) => a.primary));
   return (
     <Modal transparent animationType="fade" visible onRequestClose={close}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: ui(20) }}>
-        <View style={{ backgroundColor: palette.background, borderRadius: ui(22), padding: ui(18), gap: ui(14), width: "100%", maxWidth: 440, maxHeight: "86%", alignSelf: "center" }}>
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: ui(10) }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
-              <Illo id={notice.illo || "ob-bell"} width={ui(56)} />
-              <Text style={{ flex: 1, minWidth: 0, color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(19), lineHeight: ui(24) }}>{notice.title}</Text>
-            </View>
-            {notice.text ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(14), lineHeight: ui(20) }}>{notice.text}</Text> : null}
-          </ScrollView>
-          <View style={stacked ? { gap: ui(8) } : { flexDirection: "row", justifyContent: "flex-end", gap: ui(8) }}>{ordered.map(button)}</View>
-        </View>
-      </View>
+      <NoticeCard
+        illo={notice.illo || "ob-bell"}
+        title={notice.title}
+        text={notice.text}
+        actions={actions.map((action) => ({ ...action, onPress: () => choose(action) }))}
+      />
     </Modal>
   );
 }
