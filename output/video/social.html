@@ -50,6 +50,10 @@ const posts = {
   'cash':   { eyebrow:'New in Churpay', title:'Cash, counted properly', body:'Two counters with their own PINs. Members’ envelopes are ticked off by name, so nothing is counted twice.', tablet:'kiosk-cashcount.png' },
   'kids':   { eyebrow:'Sunday · children', title:'Children checked in safely', body:'A pickup code and a label for every child. Only the adults the family approved can collect them.', tablet:'kiosk-kidsdone.png', sky:true },
   '18a':    { eyebrow:'Giving', title:'Your 18A certificate, every February', body:'Members see every gift in the app and get their Section 18A tax certificate from their church.', phone:'member-transactions.png' },
+  // week of 12 Oct 2026 (founder: 'yes make the drafts')
+  'online':  { eyebrow:'New · watching online', title:'Church online? Check in too', body:'Members tap the church’s link, check in, then join on Google Meet, Zoom or YouTube. With the app, it opens straight there.', phones:['web-online-checkin.png','web-online-done.png'], sky:true },
+  'compare': { eyebrow:'Giving, side by side', title:'Card machine, cash or EFT?', body:'With Churpay every gift has a name and a fund, and the money is in the church’s account the next day.', window:'site-compare.png', focus:{x:110,y:375,w:1330} },
+  'members': { eyebrow:'Your members’ data', title:'Stays yours, in South Africa', body:'Hosted in Johannesburg, under POPIA. Card numbers stay with Paystack. Never sold or shared.', window:'site-members.png', focus:{x:120,y:236,w:1220}, sky:true },
 };
 const key = new URLSearchParams(location.search).get('post');
 const p = posts[key];
