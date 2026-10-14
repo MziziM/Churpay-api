@@ -105,6 +105,7 @@ import {
   createChurchLifeApology,
   listChurchLifeEvents,
   createChurchLifeEventTicketCheckout,
+  checkInOnlineVisit,
   listChurchLifeGroups,
   listChurchLifeGroupMeetings,
   listChurchLifeVolunteerTerms,
@@ -9381,9 +9382,10 @@ function ChurchLifeScreen({ navigation, route }) {
       if (services.some((service) => String(service?.id || "").trim() === deepLinkServiceId)) {
         submitOnlineCheckIn(deepLinkServiceId);
       } else {
-        const apiOrigin = new URL(String(API_BASE_URL || "https://api.churpay.com/api").replace(/\/api\/?$/i, "")).origin;
-        setFeedback(t("This online service is for another church. It opens in your browser."));
-        Linking.openURL(`${apiOrigin}/stream-checkin.html?serviceId=${encodeURIComponent(deepLinkServiceId)}`).catch(() => {});
+        // another church's online service: check in as a visitor with this Churpay account, one tap (founder 2026-10-14:
+        // 'why when members have churpay account no use my pass when as guest to online churches'); the browser page
+        // stays the way in when the service cannot be read
+        openOnlineVisit(deepLinkServiceId);
       }
       return;
     }
@@ -10792,6 +10794,60 @@ function ChurchLifeScreen({ navigation, route }) {
   // Can't → a small sheet asks why; the team leader sees the reason on the plan and on Serving
   const [servingDeclineFor, setServingDeclineFor] = useState(null);
   const [ticketPick, setTicketPick] = useState(null);
+  const [onlineVisit, setOnlineVisit] = useState(null);
+  const onlineApiOrigin = () => new URL(String(API_BASE_URL || "https://api.churpay.com/api").replace(/\/api\/?$/i, "")).origin;
+  const openOnlineVisitInBrowser = (serviceId) => {
+    setFeedback(t("This online service is for another church. It opens in your browser."));
+    Linking.openURL(`${onlineApiOrigin()}/stream-checkin.html?serviceId=${encodeURIComponent(serviceId)}`).catch(() => {});
+  };
+  const openOnlineVisit = async (serviceId) => {
+    try {
+      const response = await fetch(`${onlineApiOrigin()}/api/public/church-life/services/${encodeURIComponent(serviceId)}/stream-checkin-context`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.service || data?.service?.isClosed) throw new Error("closed");
+      setOnlineVisit({
+        serviceId,
+        churchName: String(data?.church?.name || "").trim() || t("this church"),
+        serviceName: String(data.service.serviceName || "").trim() || t("the service"),
+        startsAt: data.service.startsAt || data.service.serviceDate || null,
+        share: false,
+        busy: false,
+        error: "",
+      });
+    } catch (_err) {
+      openOnlineVisitInBrowser(serviceId);
+    }
+  };
+  const submitOnlineVisit = async () => {
+    if (!onlineVisit || onlineVisit.busy) return;
+    const visit = onlineVisit;
+    setOnlineVisit({ ...visit, busy: true, error: "" });
+    try {
+      const response = await checkInOnlineVisit({ serviceId: visit.serviceId, allowContact: visit.share === true });
+      setOnlineVisit(null);
+      const serviceLabel = response?.serviceName || visit.serviceName;
+      const joinUrl = /^https?:\/\//i.test(String(response?.onlineUrl || "")) ? String(response.onlineUrl) : "";
+      const platform = ONLINE_PLATFORM_NAMES[String(response?.platform || "")] || "";
+      setFeedback(t("You are checked in online for {service}.", { service: serviceLabel }));
+      Alert.alert(
+        t("You're checked in online"),
+        t("You are on the list for {service}. Enjoy the service.", { service: serviceLabel }),
+        joinUrl
+          ? [
+              { text: t("Close"), style: "cancel" },
+              { text: platform ? t("Join on {platform}", { platform }) : t("Join the service"), onPress: () => Linking.openURL(joinUrl).catch(() => {}) },
+            ]
+          : [{ text: t("Close") }]
+      );
+    } catch (err) {
+      if (String(err?.code || err?.data?.code || err?.payload?.code || "") === "SAME_CHURCH") {
+        setOnlineVisit(null);
+        submitOnlineCheckIn(visit.serviceId);
+        return;
+      }
+      setOnlineVisit({ ...visit, busy: false, error: String(err?.message || t("Could not check you in. Try again.")) });
+    }
+  };
   const continueTicketPick = async () => {
     if (!ticketPick?.event || ticketPick.busy) return;
     if (!ticketPick.typeId) {
@@ -10894,6 +10950,36 @@ function ChurchLifeScreen({ navigation, route }) {
     );
   };
 
+  // checking in to another church's online service with this Churpay account (2026-10-14)
+  const onlineVisitModal = (
+      <Modal visible={!!onlineVisit} transparent animationType="fade" onRequestClose={() => (onlineVisit?.busy ? null : setOnlineVisit(null))}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: spacing.lg }}>
+          <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(22), padding: ui(16), gap: ui(12), width: "100%", maxWidth: 520, alignSelf: "center" }}>
+            <View style={{ gap: ui(3) }}>
+              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(17) }}>{t("Check in as a visitor")}</Text>
+              <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13) }}>
+                {[onlineVisit?.churchName, onlineVisit?.serviceName, formatDateTimeLabel(onlineVisit?.startsAt)].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(19) }}>
+              {t("You check in with your Churpay account. {church} sees your name and that you are visiting. Your phone, giving and details stay with your own church.", { church: onlineVisit?.churchName || "" })}
+            </Text>
+            <OptToggle
+              title={t("Let {church} contact me", { church: onlineVisit?.churchName || "" })}
+              text={t("Shares your phone number with them for a follow-up call.")}
+              value={onlineVisit?.share === true}
+              onValueChange={(value) => setOnlineVisit((current) => (current ? { ...current, share: value } : current))}
+              disabled={onlineVisit?.busy}
+            />
+            {onlineVisit?.error ? <ErrorBanner message={onlineVisit.error} /> : null}
+            <View style={{ flexDirection: "row", gap: ui(8), justifyContent: "flex-end" }}>
+              <SmallButton label={t("Not now")} tone="ghost" onPress={() => setOnlineVisit(null)} disabled={onlineVisit?.busy} />
+              <SmallButton label={onlineVisit?.busy ? t("Checking you in online…") : t("Check in")} onPress={submitOnlineVisit} disabled={onlineVisit?.busy} />
+            </View>
+          </View>
+        </View>
+      </Modal>
+  );
   // the ticket choice sheet shows over the Events list and the main Church Life page alike
   const ticketPickModal = (
       <Modal visible={!!ticketPick} transparent animationType="fade" onRequestClose={() => (ticketPick?.busy ? null : setTicketPick(null))}>
@@ -11846,6 +11932,7 @@ function ChurchLifeScreen({ navigation, route }) {
           </>}
         />
         {ticketPickModal}
+        {onlineVisitModal}
       </Screen>
     );
   }
@@ -12031,6 +12118,7 @@ function ChurchLifeScreen({ navigation, route }) {
       </Modal>
 
       {ticketPickModal}
+      {onlineVisitModal}
 
       <Modal
         visible={eventTicketModalOpen}

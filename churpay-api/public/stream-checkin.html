@@ -94,6 +94,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 
   <div class="err" id="error" role="alert" hidden></div>
 
+  <!-- Churpay members, from any church, check in with the app: one tap, no typing (2026-10-14) -->
+  <section class="app" id="useApp" hidden>
+    <b>Have the Churpay app?</b>
+    <p>Check in with it: one tap, no typing. Members of another church check in as a visitor and choose what to share.</p>
+    <a id="useAppLink" href="#">Check in with the app</a>
+  </section>
+
   <form id="form" novalidate hidden>
     <fieldset class="q">
       <legend id="whoQ">Are you a member here?</legend>
@@ -196,6 +203,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         var me=remembered(); ['fullName','phone','email','viewerLocation'].forEach(function(k){ if(me[k]) $(k).value=me[k]; });
         if(me.who) setPick('who',me.who); if(me.platform&&!service.onlinePlatform) setPick('platform',me.platform);
         whoHelp(); $('open').hidden=false; form.hidden=false;
+        if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')){ $('useAppLink').href='churpaydemo://check-in?serviceId='+encodeURIComponent(serviceId)+'&method=ONLINE'; $('useApp').hidden=false; }
       })
       .catch(function(e){ $('title').textContent='Online check-in'; showError(e.message||'This service could not be loaded. Check your connection and try again.'); });
   }
@@ -217,7 +225,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         $('doneText').textContent=found?church.name+' has your attendance on your record. Enjoy the service.'
           :v.who==='MEMBER'?church.name+' has your check-in. We could not find your record from that phone number or email, so the church will match it. Enjoy the service.'
           :'Thank you for joining '+church.name+' online. Enjoy the service.';
-        form.hidden=true; $('open').hidden=true; $('join').hidden=true; $('done').hidden=false; $('app').hidden=false; $('again').hidden=false; $('joinDone').hidden=!$('joinDone').href||$('joinDone').getAttribute('href')==='#';
+        form.hidden=true; $('useApp').hidden=true; $('open').hidden=true; $('join').hidden=true; $('done').hidden=false; $('app').hidden=false; $('again').hidden=false; $('joinDone').hidden=!$('joinDone').href||$('joinDone').getAttribute('href')==='#';
       })
       .catch(function(e){ showError(e.message); })
       .then(function(){ send.disabled=false; send.textContent='Check in'; });

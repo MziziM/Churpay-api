@@ -2629,5 +2629,9 @@
   "Early-bird until {date}": "Early-bird until {date}",
   "Only {count} left": "Only {count} left",
   "Discount code (if you have one)": "Discount code (if you have one)",
-  "Continue to pay": "Continue to pay"
+  "Continue to pay": "Continue to pay",
+  "Check in as a visitor": "Check in as a visitor",
+  "You check in with your Churpay account. {church} sees your name and that you are visiting. Your phone, giving and details stay with your own church.": "You check in with your Churpay account. {church} sees your name and that you are visiting. Your phone, giving and details stay with your own church.",
+  "Let {church} contact me": "Let {church} contact me",
+  "Shares your phone number with them for a follow-up call.": "Shares your phone number with them for a follow-up call."
 }

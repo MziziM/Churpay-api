@@ -60001,6 +60001,8 @@ const visitingMembersRouter = createVisitingMembersRouter({
     upsertVisitorIntakeFollowupFromDoorCheckIn,
     createNotification,
     isMemberCapacityLimitError,
+    normalizeStreamPlatform,
+    streamPlatformFromUrl,
   },
 });
 router.use(visitingMembersRouter);

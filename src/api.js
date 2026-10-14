@@ -1093,6 +1093,13 @@ export function listChurchLifeEvents({ limit = 50, includePastDays = 0 } = {}) {
   return request(`/church-life/events${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
+// A member of another church checks in to a church's online service with their Churpay account (2026-10-14).
+export function checkInOnlineVisit({ serviceId, allowContact = false } = {}) {
+  const id = String(serviceId || "").trim();
+  if (!id) return Promise.reject(new Error("serviceId is required"));
+  return request("/church-life/online-visit", { method: "POST", body: { serviceId: id, allowContact: allowContact === true } });
+}
+
 export function createChurchLifeEventTicketCheckout(eventId, { quantity = 1, ticketTypeId = "", promoCode = "" } = {}) {
   const id = String(eventId || "").trim();
   if (!id) return Promise.reject(new Error("eventId is required"));
