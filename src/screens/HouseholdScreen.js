@@ -9,6 +9,7 @@ import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, AltRow, Illo } from "../components/ui/sunset";
 import { getMyHousehold, createMyHousehold, updateMyHouseholdAddress, inviteToMyHousehold, confirmHousehold, removeFromMyHousehold, cancelHouseholdInvite, searchHouseholdPeople } from "../api";
+import { appAlert } from "../components/ui/notice";
 
 const ROLE_WORD = { HEAD: "Head of household", SPOUSE: "Spouse", PARENT: "Parent", CHILD: "Child", RELATIVE: "Relative", LODGER: "Lives here", MEMBER: "Lives here" };
 const REASON_WORD = { address: "same address", surname: "same address and surname", kids: "parent of a child on record", invited: "invited you", import: "church records", admin: "added by the church", member: "you created it" };
@@ -77,7 +78,7 @@ export function HouseholdScreen({ navigation }) {
       setMode("view");
       await load();
     } catch (e) {
-      Alert.alert(t("Household"), e?.message || t("Something went wrong."));
+      appAlert(t("Household"), e?.message || t("Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -208,7 +209,7 @@ export function HouseholdScreen({ navigation }) {
               onPress={p.kid ? () => navigation.navigate("ChildSafety", { childId: p.kid.id }) : undefined}
               trailing={
                 p.member && household.isHead && p.member.memberPk !== household.headMemberPk ? (
-                  <Circ icon="close" label={t("Remove")} size={30} onPress={() => Alert.alert(t("Remove from household?"), p.name, [{ text: t("Keep"), style: "cancel" }, { text: t("Remove"), style: "destructive", onPress: () => run(() => removeFromMyHousehold(p.member.memberPk)) }])} />
+                  <Circ icon="close" label={t("Remove")} size={30} onPress={() => appAlert(t("Remove from household?"), p.name, [{ text: t("Keep"), style: "cancel" }, { text: t("Remove"), style: "destructive", onPress: () => run(() => removeFromMyHousehold(p.member.memberPk)) }])} />
                 ) : p.member ? (
                   <StatusWord kind="ok">{p.member.memberPk === household.headMemberPk ? t("Head") : t("Confirmed")}</StatusWord>
                 ) : null

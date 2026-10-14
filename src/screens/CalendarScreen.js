@@ -8,6 +8,7 @@ import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo } from "../components/ui/sunset";
 import { getChurchCalendar, getPublicPastorDiary, rsvpToService } from "../api";
+import { appAlert } from "../components/ui/notice";
 
 const KIND_ICON = { SERVICE: "ob-church", EVENT: "ob-tent", MEETING: "ob-house", OUTREACH: "ob-more", CAMP: "ob-tent", CONFERENCE: "ob-people", HOLIDAY: "ob-cal", OTHER: "ob-cal" };
 const KIND_WORD = { SERVICE: "Service", EVENT: "Event", MEETING: "Meeting", OUTREACH: "Outreach", CAMP: "Camp", CONFERENCE: "Conference", HOLIDAY: "Holiday", OTHER: "On at church" };
@@ -82,14 +83,14 @@ export function CalendarScreen({ navigation, route }) {
       setItems((prev) => prev.map((i) => (i.serviceId === item.serviceId ? { ...i, myResponse: out.response, myGuests: out.guests } : i)));
       setNotice(out?.message || "");
     } catch (e) {
-      Alert.alert(t("Church calendar"), e?.message || t("Something went wrong."));
+      appAlert(t("Church calendar"), e?.message || t("Something went wrong."));
     } finally {
       setBusyId("");
     }
   };
 
   const openLink = (url) => {
-    Linking.openURL(String(url)).catch(() => Alert.alert(t("Church calendar"), t("That link could not be opened.")));
+    Linking.openURL(String(url)).catch(() => appAlert(t("Church calendar"), t("That link could not be opened.")));
   };
 
   const today = todayIso();

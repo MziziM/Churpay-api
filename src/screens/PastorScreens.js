@@ -75,6 +75,7 @@ import {
   searchAdminChurchLifeCheckInMembers,
   recordChurchLifeNewConvertDecision,
 } from "../api";
+import { appAlert } from "../components/ui/notice";
 
 // ---------------------------------------------------------------------------
 // Inlined dependency stubs
@@ -1762,7 +1763,7 @@ function PastorCareScreen({ navigation }) {
         await closePrayerRequest(item.rawId);
         setPrayerRequests((prev) => prev.filter((r) => r.id !== item.rawId));
       } catch (err) {
-        Alert.alert(t("Error"), err?.message || t("Could not close prayer request."));
+        appAlert(t("Error"), err?.message || t("Could not close prayer request."));
       } finally {
         setClosingId(null);
       }
@@ -1900,7 +1901,7 @@ function PastorCareScreen({ navigation }) {
       await updateAdminChurchLifeFollowup(item.rawId, { status: "CLOSED" });
       setFollowups((prev) => prev.filter((row) => row.id !== item.rawId));
     } catch (err) {
-      Alert.alert(t("Error"), err?.message || t("Could not close follow-up."));
+      appAlert(t("Error"), err?.message || t("Could not close follow-up."));
     } finally {
       setClosingFollowupId(null);
     }
@@ -2650,9 +2651,9 @@ function DecisionSheet({ visible, onClose, onSaved }) {
     }
   };
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
-      <View style={{ maxHeight: "92%", backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26) }}>
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: ui(16) }}>
+      <View style={{ maxHeight: "90%", width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: palette.background, borderRadius: ui(22), overflow: "hidden" }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(28), gap: ui(10) }}>
         <PTtl title={t("First-time decision")} />
         <Field label={t("Who made the decision")} value={query} onChangeText={(v) => { setQuery(v); setChosen(null); }} placeholder={t("Name or phone")} autoCapitalize="words" />
@@ -2723,7 +2724,7 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
     }
   };
   const remove = () => {
-    Alert.alert(t("Delete this engagement?"), engagement?.title || "", [
+    appAlert(t("Delete this engagement?"), engagement?.title || "", [
       { text: t("Keep"), style: "cancel" },
       { text: t("Delete"), style: "destructive", onPress: async () => { try { await deletePastorEngagement(engagement.id); onSaved(); } catch (err) { setError(err?.message || t("Could not delete")); } } },
     ]);
@@ -2732,9 +2733,9 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
   // A real pop-up: it was an absolute view inside the page's scroll, so on a phone the form could sit partly
   // above the screen with "What" unreachable. Its own scroll view keeps every field reachable over the keyboard.
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
-      <View style={{ maxHeight: "92%", backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26) }}>
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: ui(16) }}>
+      <View style={{ maxHeight: "90%", width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: palette.background, borderRadius: ui(22), overflow: "hidden" }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(28), gap: ui(10) }}>
         <PTtl title={engagement ? t("Edit engagement") : t("Add to my diary")} />
         <Field label={t("What")} value={title} onChangeText={setTitle} placeholder={t("Wedding, hospital visit, guest preaching")} />
@@ -3220,10 +3221,10 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
     <View
       style={{
         position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
-        backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end", zIndex: 100,
+        backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: ui(16), zIndex: 100,
       }}
     >
-      <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(22), gap: ui(10) }}>
+      <View style={{ backgroundColor: palette.background, borderRadius: ui(22), width: "100%", maxWidth: 560, alignSelf: "center", paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(22), gap: ui(10) }}>
         {/* Lock language: tinted fields, pill chips for the category, the teal wide button and a Cancel alt row. */}
         <PTtl title={t("Log an expense")} />
         <View style={{ flexDirection: "row", gap: ui(8) }}>
@@ -3394,7 +3395,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
                   <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{expensesRestricted ? t("Expenses are kept by the church's finance team.") : t("No expenses logged this month.")}</RNText>
                 )}
                 <PMon>{t("Bank statement")}</PMon>
-                <PRow icon="ob-statement" title={t("Bank statements")} meta={t("Imported in the portal on a computer")} onPress={() => Alert.alert(t("Bank statements"), t("Import statements in the Churpay portal: Finance \u203a Expenses \u203a Bank imports. Lines sorted there show in these totals."))} />
+                <PRow icon="ob-statement" title={t("Bank statements")} meta={t("Imported in the portal on a computer")} onPress={() => appAlert(t("Bank statements"), t("Import statements in the Churpay portal: Finance \u203a Expenses \u203a Bank imports. Lines sorted there show in these totals."))} />
               </>}
             />
           </View>
@@ -3472,7 +3473,7 @@ function PastorFinanceScreen({ navigation }) {
       await confirmAdminChurchLifeCashCount(pendingCount.id);
       await loadScreen({ silent: true });
     } catch (err) {
-      Alert.alert(t("Approve count"), err?.message || t("Could not approve this count."));
+      appAlert(t("Approve count"), err?.message || t("Could not approve this count."));
     } finally {
       setApprovingId(null);
     }

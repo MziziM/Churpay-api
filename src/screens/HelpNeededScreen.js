@@ -17,6 +17,7 @@ import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo, SumRows } from "../components/ui/sunset";
 import { raiseHelpRequest, listMyHelpRequests, listChurchHelpRequests, updateChurchHelpRequest } from "../api";
 import { AuthContext } from "../context/AuthContext";
+import { appAlert } from "../components/ui/notice";
 
 const STAFF_ROLES = /^(pastor|admin|super|secretary|staff|finance)$/i;
 
@@ -117,7 +118,7 @@ export function HelpNeededScreen({ navigation, route }) {
       setOpen(null);
       await load();
     } catch (e) {
-      Alert.alert(t("Someone needs help"), e?.message || t("Something went wrong."));
+      appAlert(t("Someone needs help"), e?.message || t("Something went wrong."));
     } finally {
       setActing("");
     }
@@ -127,7 +128,7 @@ export function HelpNeededScreen({ navigation, route }) {
 
   const submit = async () => {
     if (busy) return;
-    if (!form.title.trim()) { Alert.alert(t("Someone needs help"), t("Say in a few words what is needed.")); return; }
+    if (!form.title.trim()) { appAlert(t("Someone needs help"), t("Say in a few words what is needed.")); return; }
     setBusy(true);
     setNotice("");
     try {
@@ -137,7 +138,7 @@ export function HelpNeededScreen({ navigation, route }) {
       setNotice(out?.message || t("Thank you."));
       await load();
     } catch (e) {
-      Alert.alert(t("Someone needs help"), e?.message || t("Something went wrong."));
+      appAlert(t("Someone needs help"), e?.message || t("Something went wrong."));
     } finally {
       setBusy(false);
     }

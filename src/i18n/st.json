@@ -2633,5 +2633,7 @@
   "Check in as a visitor": "Ngodisa jwalo ka moeti",
   "You check in with your Churpay account. {church} sees your name and that you are visiting. Your phone, giving and details stay with your own church.": "O ngodisa ka akhaonte ya hao ya Churpay. {church} e bona lebitso la hao le hore o a etela. Founu ya hao, dineelo le dintlha tsa hao di dula le kereke ya hao.",
   "Let {church} contact me": "Dumella {church} hore e ikopanye le nna",
-  "Shares your phone number with them for a follow-up call.": "E arolelana nomoro ya hao ya founu le bona bakeng sa mohala wa ho latela."
+  "Shares your phone number with them for a follow-up call.": "E arolelana nomoro ya hao ya founu le bona bakeng sa mohala wa ho latela.",
+  "Enable biometric login": "Bulela ho kena ka monwana kapa sefahleho",
+  "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.": "Sebedisa monwana kapa Face ID ho sireletsa ChurPay sesebedisweng sena. Ha e hloleha hamorao, o ntse o ka kena ka imeile le phasewete ya hao."
 }

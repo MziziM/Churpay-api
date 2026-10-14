@@ -65,6 +65,7 @@ import { LiquidGlassSurface } from "./src/components/ui/LiquidGlassSurface";
 import { useTheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
 import { Brand } from "./brand";
+import { NoticeHost, showNotice, appAlert } from "./src/components/ui/notice";
 import { API_BASE_URL } from "./config/api";
 import {
   getToken,
@@ -1082,7 +1083,26 @@ async function promptEnableBiometricsIfAvailable(profileLike = null) {
   if (!capability?.ok) return false;
 
   return new Promise((resolve) => {
-    Alert.alert(
+    const enable = async () => {
+      try {
+        await setBiometricEnabled(true);
+        resolve(true);
+      } catch (_err) {
+        resolve(false);
+      }
+    };
+    const shown = showNotice({
+      illo: "il-keys",
+      title: tr(BIOMETRIC_SETUP_ALERT_TITLE),
+      text: tr("Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password."),
+      actions: [
+        { label: tr("Enable biometric login"), primary: true, onPress: enable },
+        { label: tr("Not now"), onPress: () => resolve(false) },
+      ],
+      onClose: () => resolve(false),
+    });
+    if (shown) return;
+    appAlert(
       BIOMETRIC_SETUP_ALERT_TITLE,
       "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.",
       [
@@ -4992,7 +5012,7 @@ function AuthProvider({ children }) {
         notificationsBlockedAtOs = true;
 
         const canAskAgain = permissionState?.canAskAgain !== false;
-        Alert.alert(
+        appAlert(
           "Allow notifications",
           canAskAgain
             ? "ChurPay still needs notification permission. Allow notifications when prompted, or open settings."
@@ -5157,7 +5177,7 @@ function AuthProvider({ children }) {
       const res = await updateWhatsAppConsent({ whatsappOptIn: true, consentContact: true, consentData: true, consentSource: "member_app_prompt" });
       if (res?.ok !== false || res?.unavailable) setStayUpdated((s) => (s ? { ...s, whatsapp: true } : s));
     } catch (err) {
-      Alert.alert("WhatsApp", err?.message || "Could not save that right now. You can do it later in Profile.");
+      appAlert("WhatsApp", err?.message || "Could not save that right now. You can do it later in Profile.");
     } finally {
       setStayUpdatedBusy("");
     }
@@ -5176,7 +5196,7 @@ function AuthProvider({ children }) {
       const granted = !perm || isNotificationPermissionGranted(perm);
       setStayUpdated((s) => (s ? { ...s, push: granted, pushBlocked: !granted && perm?.canAskAgain === false } : s));
     } catch (err) {
-      Alert.alert("Notifications", err?.message || "Could not turn notifications on right now. You can do it later in Profile.");
+      appAlert("Notifications", err?.message || "Could not turn notifications on right now. You can do it later in Profile.");
     } finally {
       setStayUpdatedBusy("");
     }
@@ -5190,6 +5210,7 @@ function AuthProvider({ children }) {
     <AuthContext.Provider value={value}>
       {children}
       <StayUpdatedSheet state={stayUpdated} busy={stayUpdatedBusy} onWhatsApp={onStayUpdatedWhatsApp} onNotifications={onStayUpdatedNotifications} onLater={onStayUpdatedLater} />
+      <NoticeHost />
     </AuthContext.Provider>
   );
 }
@@ -5743,9 +5764,9 @@ function LoginScreen({ navigation, route }) {
         </>}
       />
 
-      <Modal visible={!!adminTwoFactor?.challengeId} animationType="slide" presentationStyle="pageSheet" onRequestClose={adminOtpLoading ? undefined : closeAdminOtp}>
-        <View style={{ flex: 1, backgroundColor: palette.background }}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(10) }}>
+      <Modal visible={!!adminTwoFactor?.challengeId} transparent animationType="fade" onRequestClose={adminOtpLoading ? undefined : closeAdminOtp}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: ui(16) }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: "90%", width: "100%", maxWidth: 520, alignSelf: "center", backgroundColor: palette.background, borderRadius: ui(22) }} contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(22), gap: ui(10) }}>
             <Ttl title={t("Enter verification code")} left={<Circ icon="close" label={t("Cancel")} onPress={adminOtpLoading ? undefined : closeAdminOtp} />} />
             <BigObj id="ob-cert" />
             <View style={{ alignItems: "center", gap: ui(2) }}>
@@ -6298,7 +6319,7 @@ function RegisterScreen({ navigation, route }) {
     } catch (e) {
       // one person, one record: the church already has a pastor or staff member with this name
       if (e?.code === "LOOKS_LIKE_STAFF") {
-        Alert.alert(t("Already on Churpay?"), e?.message || "", [
+        appAlert(t("Already on Churpay?"), e?.message || "", [
           { text: t("Sign in instead"), onPress: () => navigation.replace("LoginForm") },
           { text: t("No, I'm someone else"), onPress: () => onSubmit(true) },
           { text: t("Cancel"), style: "cancel" },
@@ -7271,9 +7292,9 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
   );
   return (
     <Modal transparent animationType="fade" visible={!!state} onRequestClose={onLater}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: ui(20) }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onLater} accessibilityLabel={tr("Not now")} />
-        <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), padding: ui(18), paddingBottom: ui(28), gap: ui(12) }}>
+        <View style={{ backgroundColor: palette.background, borderRadius: ui(22), padding: ui(18), gap: ui(12), width: "100%", maxWidth: 520, alignSelf: "center" }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
             <SunsetIllo id="ob-bell" width={ui(56)} />
             <View style={{ flex: 1, minWidth: 0, gap: ui(2) }}>
@@ -7291,6 +7312,7 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
     </Modal>
   );
 }
+
 
 function GiveScreen({ navigation, route }) {
   const isTabletLayout = useIsTablet();
@@ -9853,6 +9875,22 @@ function ChurchLifeScreen({ navigation, route }) {
   };
 
   const ONLINE_PLATFORM_NAMES = { GOOGLE_MEET: "Google Meet", ZOOM: "Zoom", YOUTUBE: "YouTube", FACEBOOK: "Facebook", WHATSAPP: "WhatsApp", TEAMS: "Microsoft Teams" };
+  // checked in online: the app's own sheet with the meeting's Join button (2026-10-14), the phone's Alert if it cannot show
+  const showOnlineCheckedIn = ({ serviceLabel, joinUrl, platform }) => {
+    const title = t("You're checked in online");
+    const text = t("You are on the list for {service}. Enjoy the service.", { service: serviceLabel });
+    const joinLabel = platform ? t("Join on {platform}", { platform }) : t("Join the service");
+    const openJoin = () => Linking.openURL(joinUrl).catch(() => {});
+    const shown = showNotice({
+      illo: "ob-laptop",
+      title,
+      text,
+      actions: joinUrl ? [{ label: joinLabel, primary: true, onPress: openJoin }, { label: t("Close") }] : [{ label: t("Close") }],
+    });
+    if (!shown) {
+      appAlert(title, text, joinUrl ? [{ text: t("Close"), style: "cancel" }, { text: joinLabel, onPress: openJoin }] : [{ text: t("Close") }]);
+    }
+  };
   const submitOnlineCheckIn = async (serviceId) => {
     setFeedback(t("Checking you in online…"));
     try {
@@ -9862,16 +9900,7 @@ function ChurchLifeScreen({ navigation, route }) {
       const joinUrl = /^https?:\/\//i.test(String(service.onlineUrl || "")) ? String(service.onlineUrl) : "";
       const platform = ONLINE_PLATFORM_NAMES[String(service.onlinePlatform || "")] || "";
       setFeedback(t("You are checked in online for {service}.", { service: serviceLabel }));
-      Alert.alert(
-        t("You're checked in online"),
-        t("You are on the list for {service}. Enjoy the service.", { service: serviceLabel }),
-        joinUrl
-          ? [
-              { text: t("Close"), style: "cancel" },
-              { text: platform ? t("Join on {platform}", { platform }) : t("Join the service"), onPress: () => Linking.openURL(joinUrl).catch(() => {}) },
-            ]
-          : [{ text: t("Close") }]
-      );
+      showOnlineCheckedIn({ serviceLabel, joinUrl, platform });
       await loadChurchLife({ silent: true });
     } catch (err) {
       if (isLikelyNetworkError(err)) {
@@ -10250,7 +10279,7 @@ function ChurchLifeScreen({ navigation, route }) {
     const childLabel =
       String(child?.childName || child?.childMemberName || child?.childMemberId || t("this household member")).trim() ||
       t("this household member");
-    Alert.alert(
+    appAlert(
       t("Remove household member?"),
       t("This will remove {childLabel} from your household list.", { childLabel }),
       [
@@ -10829,16 +10858,7 @@ function ChurchLifeScreen({ navigation, route }) {
       const joinUrl = /^https?:\/\//i.test(String(response?.onlineUrl || "")) ? String(response.onlineUrl) : "";
       const platform = ONLINE_PLATFORM_NAMES[String(response?.platform || "")] || "";
       setFeedback(t("You are checked in online for {service}.", { service: serviceLabel }));
-      Alert.alert(
-        t("You're checked in online"),
-        t("You are on the list for {service}. Enjoy the service.", { service: serviceLabel }),
-        joinUrl
-          ? [
-              { text: t("Close"), style: "cancel" },
-              { text: platform ? t("Join on {platform}", { platform }) : t("Join the service"), onPress: () => Linking.openURL(joinUrl).catch(() => {}) },
-            ]
-          : [{ text: t("Close") }]
-      );
+      showOnlineCheckedIn({ serviceLabel, joinUrl, platform });
     } catch (err) {
       if (String(err?.code || err?.data?.code || err?.payload?.code || "") === "SAME_CHURCH") {
         setOnlineVisit(null);
@@ -10872,7 +10892,7 @@ function ChurchLifeScreen({ navigation, route }) {
       await onRefresh();
       return true;
     } catch (e) {
-      Alert.alert(answer === "DECLINED" ? t("Couldn't send that") : t("Couldn't confirm"), e?.message || t("Try again in a moment."));
+      appAlert(answer === "DECLINED" ? t("Couldn't send that") : t("Couldn't confirm"), e?.message || t("Try again in a moment."));
     } finally {
       setLifeConfirmingAssignment(false);
     }
@@ -12877,7 +12897,7 @@ function ConfirmScreen({ navigation, route }) {
   // so the member is told where to stop them.
   const removeCard = (method) => {
     if (!method?.id || removingCard) return;
-    Alert.alert(t("Remove this card?"), t("{card} will not be offered for giving again. You can save a card again when you give.", { card: method.label }), [
+    appAlert(t("Remove this card?"), t("{card} will not be offered for giving again. You can save a card again when you give.", { card: method.label }), [
       { text: t("Cancel"), style: "cancel" },
       {
         text: t("Remove"),
@@ -12890,7 +12910,7 @@ function ConfirmScreen({ navigation, route }) {
             setSelectedSavedMethodId("");
             await refreshProfile?.().catch(() => null);
             const n = Number(res?.recurringUsingCard || 0);
-            if (n) Alert.alert(t("Card removed"), t(n === 1 ? tk("1 recurring gift still uses this card. Stop it under Profile › Recurring plans if the card should not be charged again.") : tk("{n} recurring gifts still use this card. Stop them under Profile › Recurring plans if the card should not be charged again."), { n }));
+            if (n) appAlert(t("Card removed"), t(n === 1 ? tk("1 recurring gift still uses this card. Stop it under Profile › Recurring plans if the card should not be charged again.") : tk("{n} recurring gifts still use this card. Stop them under Profile › Recurring plans if the card should not be charged again."), { n }));
           } catch (removeError) {
             setError(removeError?.message || t("Could not remove the card."));
           } finally {
@@ -13169,7 +13189,7 @@ function GivingLinkScreen({ navigation, route }) {
   const copyLink = async () => {
     if (!shareUrl) return;
     await Clipboard.setStringAsync(shareUrl);
-    Alert.alert(t("Copied"), t("Giving link copied."));
+    appAlert(t("Copied"), t("Giving link copied."));
   };
 
   const shareLink = async () => {
@@ -14018,7 +14038,7 @@ function RecurringGivingsScreen({ navigation }) {
   const onCancel = (row) => {
     const recurringId = String(row?.id || "").trim();
     if (!recurringId) return;
-    Alert.alert(t("Cancel recurring plan?"), t("Future automatic charges will stop for this plan."), [
+    appAlert(t("Cancel recurring plan?"), t("Future automatic charges will stop for this plan."), [
       { text: t("Keep plan"), style: "cancel" },
       {
         text: t("Cancel plan"),
@@ -14171,7 +14191,7 @@ function ProjectsScreen({ navigation, route }) {
   const shareProject = useCallback(async (project) => {
     const url = buildProjectShareUrl(project);
     if (!url) {
-      Alert.alert(t("Project link unavailable"), t("This project does not have a public share link yet."));
+      appAlert(t("Project link unavailable"), t("This project does not have a public share link yet."));
       return;
     }
     const message = [
@@ -14184,7 +14204,7 @@ function ProjectsScreen({ navigation, route }) {
       await Share.share({ title: project?.title || t("ChurPay project"), message });
     } catch (_err) {
       await Clipboard.setStringAsync(url);
-      Alert.alert(t("Copied"), t("Project link copied."));
+      appAlert(t("Copied"), t("Project link copied."));
     }
   }, [buildProjectShareUrl]);
 
@@ -16071,7 +16091,7 @@ function ProfileScreen({ navigation, route }) {
       ) : null}
 
       {profileWorkspace === "language" ? <LanguageWorkspace /> : null}
-      {profileWorkspace === "shortcuts" ? <ShortcutsWorkspace onToast={(m) => Alert.alert(m)} /> : null}
+      {profileWorkspace === "shortcuts" ? <ShortcutsWorkspace onToast={(m) => appAlert(m)} /> : null}
 
       {profileWorkspace === "security" ? (
         <>
@@ -16248,7 +16268,7 @@ function AdminChurchScreen({ navigation }) {
       if (res?.member) setProfile((current) => preserveKnownProfilePhoto(res.member, current));
       await refreshProfile();
       await loadChurch();
-      Alert.alert(churchExists ? t("Church updated") : t("Church created"));
+      appAlert(churchExists ? t("Church updated") : t("Church created"));
     } catch (e) {
       setError(e?.message || t("Could not save church profile"));
     } finally {
@@ -16266,7 +16286,7 @@ function AdminChurchScreen({ navigation }) {
       });
       const account = res?.account || null;
       setPaystackAccountName(account?.accountName || "");
-      Alert.alert(t("Bank verified"), account?.accountName || t("Paystack verified this account."));
+      appAlert(t("Bank verified"), account?.accountName || t("Paystack verified this account."));
     } catch (e) {
       setError(e?.message || t("Could not verify Paystack bank account"));
     } finally {
@@ -16285,7 +16305,7 @@ function AdminChurchScreen({ navigation }) {
       });
       const nextStatus = await getChurchPaystackStatus();
       setPaystackStatus(nextStatus || null);
-      Alert.alert(t("Paystack connected"), t("Split settlement is ready for this church."));
+      appAlert(t("Paystack connected"), t("Split settlement is ready for this church."));
     } catch (e) {
       setError(e?.message || t("Could not connect Paystack"));
     } finally {
@@ -16300,7 +16320,7 @@ function AdminChurchScreen({ navigation }) {
       await disconnectChurchPaystack();
       const nextStatus = await getChurchPaystackStatus();
       setPaystackStatus(nextStatus || null);
-      Alert.alert(t("Paystack disconnected"));
+      appAlert(t("Paystack disconnected"));
     } catch (e) {
       setError(e?.message || t("Could not disconnect Paystack"));
     } finally {
@@ -16515,7 +16535,7 @@ function AdminFundsScreen({ navigation }) {
   const shareFundQr = async (fund) => {
     const link = buildFundGiveLink(fund);
     if (!link) {
-      Alert.alert(t("Join code missing"), t("Set your church join code in Church settings before sharing Fund QR links."));
+      appAlert(t("Join code missing"), t("Set your church join code in Church settings before sharing Fund QR links."));
       return;
     }
     await Share.share({
@@ -16527,11 +16547,11 @@ function AdminFundsScreen({ navigation }) {
   const copyFundPayload = async (fund) => {
     const link = buildFundGiveLink(fund);
     if (!link) {
-      Alert.alert(t("Join code missing"), t("Set your church join code in Church settings before copying Fund QR links."));
+      appAlert(t("Join code missing"), t("Set your church join code in Church settings before copying Fund QR links."));
       return;
     }
     await Clipboard.setStringAsync(link);
-    Alert.alert(t("Copied"), t("Give link copied."));
+    appAlert(t("Copied"), t("Give link copied."));
   };
 
   const fundTile = (label, value) => (
@@ -18650,7 +18670,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     const url = String(doorTerminalResult?.shareUrl || "").trim();
     if (!url) return;
     await Clipboard.setStringAsync(url);
-    Alert.alert(t("Copied"), t("Terminal link copied."));
+    appAlert(t("Copied"), t("Terminal link copied."));
   };
   const openDoorTerminal = async () => {
     const url = String(doorTerminalResult?.shareUrl || "").trim();
@@ -22047,7 +22067,7 @@ function AdminQrScreen({ navigation, route }) {
   const copyValue = async (label, value) => {
     if (!value) return;
     await Clipboard.setStringAsync(String(value));
-    Alert.alert(t("Copied"), t("{label} copied.", { label }));
+    appAlert(t("Copied"), t("{label} copied.", { label }));
   };
 
   const shareLink = async () => {
@@ -22315,7 +22335,7 @@ function AdminTransactionsScreen({ navigation }) {
   const copyReference = async (reference) => {
     if (!reference) return;
     await Clipboard.setStringAsync(reference);
-    Alert.alert(t("Copied"), t("Transaction reference copied."));
+    appAlert(t("Copied"), t("Transaction reference copied."));
   };
 
   const isCashPending = (txn) => {
@@ -22329,14 +22349,14 @@ function AdminTransactionsScreen({ navigation }) {
     if (!selectedTxn) return;
     const paymentIntentId = selectedTxn.paymentIntentId || selectedTxn.payment_intent_id || null;
     if (!paymentIntentId) {
-      Alert.alert(t("Record not found"), t("Could not find this record. Refresh and try again."));
+      appAlert(t("Record not found"), t("Could not find this record. Refresh and try again."));
       return;
     }
     try {
       setCashActionLoading(true);
       setError("");
       await confirmAdminCashGiving(paymentIntentId);
-      Alert.alert(t("Confirmed"), t("Cash record confirmed."));
+      appAlert(t("Confirmed"), t("Cash record confirmed."));
       setSelectedTxn(null);
       await loadData();
     } catch (e) {
@@ -22370,18 +22390,18 @@ function AdminTransactionsScreen({ navigation }) {
     const paymentIntentId = targetTxn.paymentIntentId || targetTxn.payment_intent_id || null;
     const note = String(rejectCashNote || "").trim();
     if (!paymentIntentId) {
-      Alert.alert(t("Record not found"), t("Could not find this record. Refresh and try again."));
+      appAlert(t("Record not found"), t("Could not find this record. Refresh and try again."));
       return;
     }
     if (!note) {
-      Alert.alert(t("Reason required"), t("Please enter a short reason for rejecting this cash record."));
+      appAlert(t("Reason required"), t("Please enter a short reason for rejecting this cash record."));
       return;
     }
     try {
       setCashActionLoading(true);
       setError("");
       await rejectAdminCashGiving(paymentIntentId, note);
-      Alert.alert(t("Rejected"), t("Cash record rejected."));
+      appAlert(t("Rejected"), t("Cash record rejected."));
       setRejectCashOpen(false);
       setRejectCashTxn(null);
       setSelectedTxn(null);
@@ -22466,10 +22486,10 @@ function AdminTransactionsScreen({ navigation }) {
       />
       <ErrorBanner message={error} />
 
-      <Modal visible={!!selectedTxn} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeSelectedTxn}>
+      <Modal visible={!!selectedTxn} transparent animationType="fade" onRequestClose={closeSelectedTxn}>
         {selectedTxn ? (
-          <View style={{ flex: 1, backgroundColor: palette.background }}>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(12) }}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: ui(16) }}>
+            <ScrollView style={{ flexGrow: 0, maxHeight: "90%", width: "100%", maxWidth: 520, alignSelf: "center", backgroundColor: palette.background, borderRadius: ui(22) }} contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(22), gap: ui(12) }}>
               <Ttl title={detail?.tag || t("Gift")} left={<Circ icon="close" label={t("Close")} onPress={closeSelectedTxn} />} />
               <Youre label={selectedTxn?.fundName || selectedTxn?.fundCode || t("Fund")} amount={money(selectedTxn?.amount)} sub={formatDateTimeLabel(selectedTxn?.createdAt)} />
               <SumRows rows={[
@@ -22507,9 +22527,9 @@ function AdminTransactionsScreen({ navigation }) {
         ) : null}
       </Modal>
 
-      <Modal visible={rejectCashOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={cashActionLoading ? undefined : closeRejectCash}>
-        <View style={{ flex: 1, backgroundColor: palette.background }}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(12) }}>
+      <Modal visible={rejectCashOpen} transparent animationType="fade" onRequestClose={cashActionLoading ? undefined : closeRejectCash}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: ui(16) }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: "90%", width: "100%", maxWidth: 520, alignSelf: "center", backgroundColor: palette.background, borderRadius: ui(22) }} contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(22), gap: ui(12) }}>
             <Ttl title={t("Reject cash")} left={<Circ icon="close" label={t("Close")} onPress={cashActionLoading ? undefined : closeRejectCash} />} />
             {rejectCashTxn ? <Youre label={rejectCashTxn?.fundName || rejectCashTxn?.fundCode || t("Fund")} amount={money(rejectCashTxn?.amount)} /> : null}
             <SunsetField label={t("Why is it rejected?")} value={rejectCashNote} onChangeText={setRejectCashNote} placeholder={t("e.g. Amount does not match the counting sheet")} multiline minHeight={ui(96)} />

@@ -27,6 +27,7 @@ import {
 } from "../api";
 // tr() reads the language in use; the kiosk shows the one the church chose in the portal (Admin › Access).
 import { tr as t, tk, useI18n } from "../lib/i18n";
+import { appAlert } from "../components/ui/notice";
 
 // The pass scanner uses the camera the app already ships (expo-camera, as the pickup scanner does); loaded the same
 // guarded way so a build without it still opens the kiosk.
@@ -1875,7 +1876,7 @@ export function ChurchLifeKioskRedesign(props) {
             onPress={() => {
               setMenuOpen(false);
               // anyone at the door can open this menu: ask first, since signing back in needs the tablet's password
-              Alert.alert(t("Sign this tablet out?"), t("You'll need the tablet's username and password to sign back in."), [
+              appAlert(t("Sign this tablet out?"), t("You'll need the tablet's username and password to sign back in."), [
                 { text: t("Cancel"), style: "cancel" },
                 { text: t("Sign out"), style: "destructive", onPress: () => props.signOutTablet && props.signOutTablet() },
               ]);
