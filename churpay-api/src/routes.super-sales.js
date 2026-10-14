@@ -3000,7 +3000,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     payslip_emailed_at as "payslipEmailedAt", payslip_emailed_to as "payslipEmailedTo"`;
   const teamSettings = () => db.one(
     `select employer_name as "employerName", employer_address as "employerAddress", paye_reference as "payeReference", uif_reference as "uifReference",
-            sdl_reference as "sdlReference", sars_registered as "sarsRegistered", sdl_enabled as "sdlEnabled", pay_day as "payDay"
+            sdl_reference as "sdlReference", sars_registered as "sarsRegistered", sdl_enabled as "sdlEnabled", pay_day as "payDay",
+            employer_email as "employerEmail", employer_phone as "employerPhone",
+            -- the registration number on the company record (Company › CIPC registration) stands in until one is typed here
+            coalesce(nullif(registration_number, ''), (select nullif(reference, '') from company_record_items where section = 'RECORD' and title ilike 'CIPC registration%' limit 1)) as "registrationNumber",
+            (select nullif(reference, '') from company_record_items where section = 'RECORD' and title ilike 'SARS income tax number%' limit 1) as "incomeTaxNumber"
      from team_pay_settings where id = 1`);
   const teamRun = (id) => db.oneOrNone(
     `select id, to_char(month, 'YYYY-MM') as month, to_char(commission_month, 'YYYY-MM') as "commissionMonth", pay_date as "payDate", status,
@@ -3120,9 +3124,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const b = req.body || {};
       await db.none(
         `update team_pay_settings set employer_name = coalesce(nullif($1,''), employer_name), employer_address = nullif($2,''), paye_reference = nullif($3,''),
-           uif_reference = nullif($4,''), sdl_reference = nullif($5,''), sars_registered = $6, sdl_enabled = $7, pay_day = $8, updated_by = $9, updated_at = now() where id = 1`,
+           uif_reference = nullif($4,''), sdl_reference = nullif($5,''), sars_registered = $6, sdl_enabled = $7, pay_day = $8, updated_by = $9,
+           employer_email = nullif($10,''), employer_phone = nullif($11,''), registration_number = nullif($12,''), updated_at = now() where id = 1`,
         [text(b.employerName, 160), text(b.employerAddress, 300), text(b.payeReference, 40), text(b.uifReference, 40), text(b.sdlReference, 40),
-         b.sarsRegistered === true, b.sdlEnabled === true, Math.min(31, Math.max(1, Math.trunc(Number(b.payDay) || 25))), actor(req)]);
+         b.sarsRegistered === true, b.sdlEnabled === true, Math.min(31, Math.max(1, Math.trunc(Number(b.payDay) || 25))), actor(req),
+         email(b.employerEmail) || "", text(b.employerPhone, 40), text(b.registrationNumber, 40)]);
       res.json({ settings: await teamSettings() });
     })
   );

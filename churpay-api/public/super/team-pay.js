@@ -76,6 +76,8 @@
       sarsNote.appendChild(document.createTextNode(s.sarsRegistered
         ? ' PAYE and UIF are worked out on every payslip'+(s.sdlEnabled?', with SDL':'')+' (PAYE ref '+(s.payeReference||'not added')+').'
         : ' SARS deductions are off: Churpay is not registered as an employer yet, so PAYE and UIF stay at R0. Once you register, add the reference numbers under Employer and SARS and they switch on.'));
+      // the payslip header needs these (founder 2026-10-14: 'churpay address and contact details wont show on payslip')
+      if(!s.employerAddress||!(s.employerEmail||s.employerPhone)){ sarsNote.appendChild(document.createElement('br')); sarsNote.appendChild(document.createTextNode(' Add Churpay’s '+[!s.employerAddress?'address':'',!(s.employerEmail||s.employerPhone)?'payroll email or phone':''].filter(Boolean).join(' and ')+' under Employer and SARS: they print at the top of every payslip.')); }
     }
 
     function renderRun(){
@@ -218,7 +220,10 @@
       var s=state.data.settings;
       C().formPanel({title:'Employer and SARS',detail:'Shown on every payslip',mode:'Team pay',submitText:'Save',fields:[
         {key:'employerName',label:'Employer name',required:true,value:s.employerName},
-        {key:'employerAddress',label:'Address',type:'textarea',rows:2,value:s.employerAddress||''},
+        {key:'employerAddress',label:'Address',type:'textarea',rows:2,value:s.employerAddress||'',placeholder:'Street, suburb, city, postal code'},
+        {key:'employerEmail',label:'Payroll email',type:'email',value:s.employerEmail||'',placeholder:'payroll@churpay.com',help:'Printed on every payslip for questions about pay'},
+        {key:'employerPhone',label:'Phone',value:s.employerPhone||''},
+        {key:'registrationNumber',label:'Company registration number',value:s.registrationNumber||'',help:'From Company › CIPC registration unless you type another'},
         {key:'payDay',label:'Pay day (day of the month)',type:'number',value:s.payDay},
         {type:'section',label:'SARS',help:'Switch on once Churpay has its PAYE reference (starts with 7). PAYE and UIF are then worked out on every new or refreshed run.'},
         {key:'sarsRegistered',label:'Registered with SARS as an employer',type:'select',value:s.sarsRegistered?'yes':'no',options:[{value:'no',label:'Not yet'},{value:'yes',label:'Yes'}]},
@@ -228,7 +233,7 @@
         {key:'sdlEnabled',label:'Pay SDL (only when the yearly payroll is over R500 000)',type:'select',value:s.sdlEnabled?'yes':'no',options:[{value:'no',label:'No'},{value:'yes',label:'Yes'}]}
       ]}).then(function(v){ if(!v) return;
         if(v.sarsRegistered==='yes'&&!v.payeReference){ fail(new Error('Add the PAYE reference before switching SARS on')); return; }
-        return C().request('/team-pay/settings',{method:'PATCH',body:{employerName:v.employerName,employerAddress:v.employerAddress,payDay:Number(v.payDay)||25,sarsRegistered:v.sarsRegistered==='yes',payeReference:v.payeReference,uifReference:v.uifReference,sdlReference:v.sdlReference,sdlEnabled:v.sdlEnabled==='yes'}})
+        return C().request('/team-pay/settings',{method:'PATCH',body:{employerName:v.employerName,employerAddress:v.employerAddress,employerEmail:v.employerEmail,employerPhone:v.employerPhone,registrationNumber:v.registrationNumber,payDay:Number(v.payDay)||25,sarsRegistered:v.sarsRegistered==='yes',payeReference:v.payeReference,uifReference:v.uifReference,sdlReference:v.sdlReference,sdlEnabled:v.sdlEnabled==='yes'}})
           .then(function(){ C().toast('Saved'+(state.run&&state.run.status==='DRAFT'?'. Refresh the draft run to apply it.':'')); return load(); });
       }).catch(fail);
     }

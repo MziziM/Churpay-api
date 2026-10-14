@@ -81,15 +81,17 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     y += 34;
     doc.font(B).fontSize(11).fillColor(TONE.ink).text(clean(settings.employerName) || "Churpay (Pty) Ltd", L, y, { width: W * 0.6 });
     y = doc.y + 2;
+    // address, contact, registration and SARS numbers under the employer's name
     const employerLines = [
-      clean(settings.employerAddress),
-      [settings.payeReference ? `PAYE ref ${clean(settings.payeReference)}` : "", settings.uifReference ? `UIF ref ${clean(settings.uifReference)}` : "", settings.sdlReference ? `SDL ref ${clean(settings.sdlReference)}` : ""].filter(Boolean).join("   ·   "),
+      clean(settings.employerAddress).replace(/\s*\n\s*/g, ", "),
+      [clean(settings.employerPhone), clean(settings.employerEmail)].filter(Boolean).join("   ·   "),
+      [settings.registrationNumber ? `Reg. no. ${clean(settings.registrationNumber)}` : "", settings.payeReference ? `PAYE ref ${clean(settings.payeReference)}` : "", settings.uifReference ? `UIF ref ${clean(settings.uifReference)}` : "", settings.sdlReference ? `SDL ref ${clean(settings.sdlReference)}` : ""].filter(Boolean).join("   ·   "),
     ].filter(Boolean);
     for (const line of employerLines) {
       doc.font(R).fontSize(8.5).fillColor(TONE.muted).text(line, L, y, { width: W * 0.62 });
       y = doc.y + 1;
     }
-    y = Math.max(y, doc.page.margins.top + 70) + 10;
+    y = Math.max(y, doc.page.margins.top + 74) + 10;
     doc.moveTo(L, y).lineTo(L + W, y).lineWidth(1).strokeColor(TONE.ink).stroke();
     y += 14;
 
@@ -205,7 +207,7 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     const fy = doc.page.height - doc.page.margins.bottom - 34;
     doc.moveTo(L, fy).lineTo(L + W, fy).lineWidth(0.6).strokeColor(TONE.line).stroke();
     doc.font(R).fontSize(7.5).fillColor(TONE.faint).text(
-      `Private and confidential. Issued by ${clean(settings.employerName) || "Churpay"} on ${dayLabel(generatedAt)} with Churpay. Keep it for your tax records; ask the employer about anything that looks wrong.`,
+      `Private and confidential. Issued by ${clean(settings.employerName) || "Churpay"} on ${dayLabel(generatedAt)}. Keep it for your tax records. Questions about this payslip: ${[clean(settings.employerEmail), clean(settings.employerPhone)].filter(Boolean).join(" or ") || "the employer"}.`,
       L, fy + 6, { width: W, align: "left" }
     );
   }
