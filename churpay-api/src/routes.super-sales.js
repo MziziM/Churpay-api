@@ -3195,7 +3195,15 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       res.status(201).json({ run: await teamRunWithItems(row.id) });
     })
   );
-  router.get("/sales/team-pay/runs/:id", requireHr, wrap(async (req, res) => { await loadActor(req); res.json({ run: await teamRunWithItems(uuid(req.params.id)) }); }));
+  // opening a draft brings it up to date with the team list first (founder 2026-10-14: 'in october nothing is approved
+  // but 60k still there'): a draft never shows a salary the team record no longer has
+  router.get("/sales/team-pay/runs/:id", requireHr, wrap(async (req, res) => {
+    await loadActor(req);
+    const id = uuid(req.params.id);
+    const draft = await teamRun(id);
+    if (draft?.status === "DRAFT") await buildTeamItems(draft);
+    res.json({ run: await teamRunWithItems(id) });
+  }));
   router.post(
     "/sales/team-pay/runs/:id/refresh",
     requireHr,
