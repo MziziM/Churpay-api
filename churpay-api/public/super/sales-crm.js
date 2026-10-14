@@ -382,10 +382,11 @@
       return {from:from,name:m.name,at:m.at,text:m.text}; });
   }
   function chatText(chat){ return (chat||[]).map(function(m){ return (m.at||m.name?'['+(m.at||'')+'] '+(m.name||(m.from==='REP'?'Me':'Them'))+': ':'')+m.text; }).join('\n'); }
-  function chatView(chat){
-    var box=make('div','sales-crm-chat');
+  function chatView(chat, loggedAt, box){
+    box=box||make('div','sales-crm-chat');
     (chat||[]).forEach(function(m){ var b=make('div','sales-crm-bubble '+(m.from==='REP'?'rep':'church'));
-      var who=[m.name||(m.from==='REP'?'Sent':'Their reply'),m.at].filter(Boolean).join(' · '); b.appendChild(make('small','',who));
+      // every message carries a time: WhatsApp's own when it was copied with one, else when it was logged (2026-10-14)
+      var who=[m.name||(m.from==='REP'?'Sent':'Their reply'),m.at||(loggedAt?whenLabel(loggedAt):'')].filter(Boolean).join(' · '); b.appendChild(make('small','',who));
       b.appendChild(make('p','',m.text)); box.appendChild(b); });
     return box;
   }
@@ -1367,12 +1368,12 @@
         csend.addEventListener('click',function(){ var v=String(cta.value||'').trim(); if(!v){ cta.focus(); return; } csend.disabled=true;
           request('/leads/'+lead.id+'/comments',{method:'POST',body:{body:v}}).then(function(){ toast('Comment added'); return refresh(); }).catch(function(err){ csend.disabled=false; toast(err.message||'Could not add the comment'); }); });
         cbox.appendChild(cta); cbox.appendChild(csend); timeline.appendChild(cbox);
-        acts.forEach(function(a){ var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER'||a.outcome==='VOICEMAIL';
-          var replied=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; });
-          var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?(a.outcome==='VOICEMAIL'?' · voicemail left':' · no answer'):'')+(replied?' · reply received':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
-          if((a.chat||[]).length) row.querySelector('span').appendChild(chatView(a.chat));
-          var strip=attachmentStrip(a); if(strip) row.querySelector('span').appendChild(strip);
-          if(a.editedAt) row.querySelector('span').appendChild(make('small','sales-crm-edited','Edited '+whenLabel(a.editedAt)));
+        // the parts of one WhatsApp conversation, pasted one after the other, read as one chat (founder 2026-10-14:
+        // 'why this not becoming one convo with the time added'): back-to-back WhatsApp entries join into one card, oldest
+        // message first like WhatsApp, each part keeping its own Edit, Delete and Comment
+        function entryExtras(a, span){
+          var strip=attachmentStrip(a); if(strip) span.appendChild(strip);
+          if(a.editedAt) span.appendChild(make('small','sales-crm-edited','Edited '+whenLabel(a.editedAt)));
           // comments under the entry: the owner coaches, the rep answers (founder 2026-10-07)
           var me=String((state.me&&state.me.email)||'').toLowerCase();
           if((a.comments||[]).length){
@@ -1383,7 +1384,7 @@
               if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); item.appendChild(x); }
               cl.appendChild(item);
             });
-            row.querySelector('span').appendChild(cl);
+            span.appendChild(cl);
           }
           // the person who logged it (or the owner) can fix a wrong photo or a typo; only the owner can take an entry off
           var fix=make('div','sales-crm-quick');
@@ -1392,7 +1393,35 @@
             if(state.role==='OWNER'){ var del=make('button','btn ghost'); del.type='button'; del.appendChild(icon('trash')); del.appendChild(document.createTextNode(' Delete')); del.addEventListener('click',function(){ deleteActivity(a); }); fix.appendChild(del); }
           }
           var cb=make('button','btn ghost'); cb.type='button'; cb.appendChild(icon('message-circle')); cb.appendChild(document.createTextNode(' Comment')); cb.addEventListener('click',function(){ commentOn(a); }); fix.appendChild(cb);
-          row.querySelector('span').appendChild(fix);
+          span.appendChild(fix);
+        }
+        var items=[];
+        acts.forEach(function(a){ var isChat=a.kind==='WHATSAPP'&&(a.chat||[]).length>0; var last=items[items.length-1];
+          if(isChat&&last&&last.chat) last.acts.push(a); else items.push({chat:isChat,acts:[a]}); });
+        items.forEach(function(item){
+          if(item.acts.length>1){
+            var parts=item.acts.slice().reverse(); var newest=item.acts[0];
+            var anyReply=parts.some(function(a){ return (a.chat||[]).some(function(m){ return m.from==='CHURCH'; }); });
+            var people=parts.map(function(a){ return a.actorName==='system'?'Churpay':a.actorName; }).filter(function(n,i,arr){ return n&&arr.indexOf(n)===i; });
+            var crow=illoRow(KIND_ILLO.WHATSAPP||'ob-cert', (KINDS.WHATSAPP||KINDS.NOTE)[1]+' · conversation'+(anyReply?' · reply received':''), [parts.length+' parts',people.join(', ')].filter(Boolean).join(' — '), make('em','stw off',whenLabel(newest.createdAt)));
+            var cspan=crow.querySelector('span'); var chatBox=make('div','sales-crm-chat');
+            parts.forEach(function(a){ chatView(a.chat,a.createdAt,chatBox); });
+            cspan.appendChild(chatBox);
+            parts.forEach(function(a){
+              // which part the buttons below belong to
+              var mine=(a.chat||[]).some(function(m){ return m.from==='REP'; }), theirs=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; });
+              var what=mine&&theirs?'Messages':theirs?'Their reply':'What was sent';
+              cspan.appendChild(make('small','sales-crm-edited',[what+' · logged '+whenLabel(a.createdAt)+(a.actorName&&a.actorName!=='system'?' by '+a.actorName:''),a.note].filter(Boolean).join(' — ')));
+              entryExtras(a, cspan);
+            });
+            tl.appendChild(crow); return;
+          }
+          var a=item.acts[0];
+          var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER'||a.outcome==='VOICEMAIL';
+          var replied=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; });
+          var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?(a.outcome==='VOICEMAIL'?' · voicemail left':' · no answer'):'')+(replied?' · reply received':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
+          if((a.chat||[]).length) row.querySelector('span').appendChild(chatView(a.chat,a.createdAt));
+          entryExtras(a, row.querySelector('span'));
           tl.appendChild(row); });
         if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps, notes and comments land here'));
         timeline.appendChild(tl); body.appendChild(timeline);

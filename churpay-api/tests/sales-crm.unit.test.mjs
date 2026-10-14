@@ -389,5 +389,11 @@ test("a WhatsApp chat is pasted as text, not a screenshot, and each message land
   // one message copied on its own has no header: it is their reply on the reply form
   assert.deepEqual(parse("We will discuss with the board.", "CHURCH", lead, "Sine").map((m) => m.from), ["CHURCH"]);
   assert.match(js, /\['WHATSAPP','REACHED','WhatsApp reply received','message-reply'/);
-  assert.match(js, /function chatView\(chat\)/);
+  assert.match(js, /function chatView\(chat, loggedAt, box\)/);
+});
+
+test("back-to-back WhatsApp entries read as one conversation with a time on every message (founder 2026-10-14)", async () => {
+  const js = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(js, /if\(isChat&&last&&last\.chat\) last\.acts\.push\(a\)/);
+  assert.match(js, /m\.at\|\|\(loggedAt\?whenLabel\(loggedAt\):''\)/);
 });
