@@ -99,7 +99,7 @@
         {label:'UIF',align:'right',render:function(i){ return rands(i.uifEmployeeCents); }},
         {label:'Net pay',align:'right',status:false,render:function(i){ return make('strong','num',rands(i.netCents)); }},
         {label:'Actions',render:function(i){ var w=make('div','sales-crm-row-btns'); var ps=btn('Payslip','file-text'); ps.addEventListener('click',function(){ printSlips([i]); }); w.appendChild(ps);
-          if(canEmail(run)){ var me=btn(i.payslipEmailedAt?'Emailed '+day(i.payslipEmailedAt):'Email','mail'); me.title=i.payslipEmailedTo?'Sent to '+i.payslipEmailedTo+'. Send again':'Email this payslip'; me.addEventListener('click',function(){ emailSlips(run,[i]); }); w.appendChild(me); }
+          if(run.items.length){ var me=btn(i.payslipEmailedAt?'Emailed '+day(i.payslipEmailedAt):'Email','mail'); me.title=i.payslipEmailedTo?'Sent to '+i.payslipEmailedTo+'. Send again':'Email this payslip'; me.addEventListener('click',function(){ emailSlips(run,[i]); }); w.appendChild(me); }
           if(draft){ var ad=btn('Adjust','adjustments'); ad.addEventListener('click',function(){ adjust(i); }); w.appendChild(ad); } return w; }}
       ];
       var tbl=make('div','beta-table-host'); runCard.appendChild(tbl);
@@ -113,7 +113,7 @@
         var ro=btn('Reopen','arrow-back-up'); ro.addEventListener('click',function(){ act('/team-pay/runs/'+run.id+'/reopen',null,'Reopened'); }); bar.appendChild(ro); }
       if(run.status==='PAID'){ var bk2=btn('Bank upload file','file-spreadsheet'); bk2.addEventListener('click',function(){ bankFile(run); }); bar.appendChild(bk2); }
       if(run.items.length){ var all=btn('All payslips','printer'); all.addEventListener('click',function(){ printSlips(run.items); }); bar.appendChild(all); }
-      if(run.items.length&&canEmail(run)){ var ea=btn('Email all payslips','mail'); ea.addEventListener('click',function(){ emailSlips(run, run.items); }); bar.appendChild(ea); }
+      if(run.items.length){ var ea=btn('Email all payslips','mail'); ea.addEventListener('click',function(){ emailSlips(run, run.items); }); bar.appendChild(ea); }
       var emp=btn('EMP201 for SARS','receipt-tax'); emp.addEventListener('click',function(){ emp201(run); }); bar.appendChild(emp);
       runCard.appendChild(bar);
     }
@@ -251,14 +251,18 @@
     // payslips are a PDF made on the server (founder 2026-10-14: 'payslip format is not professional and we want to send
     // them via email also'): the same file is shown here, downloaded, printed and attached to each person's email
     function payslipPath(run, items){ return '/team-pay/runs/'+run.id+'/payslips.pdf'+(items&&items.length&&items.length<run.items.length?'?items='+items.map(function(i){ return i.id; }).join(','):''); }
-    function canEmail(run){ return run.status==='APPROVED'||run.status==='PAID'; }
     function emailSlips(run, items){
       var names=items.map(function(i){ return i.employeeName; });
       var resent=items.some(function(i){ return i.payslipEmailedAt; });
-      return confirmStep(items.length===1?'Email '+names[0]+' their payslip?':'Email '+items.length+' payslips?',
-        (items.length===1?'It goes to the email on their team record':'Each person gets only their own payslip')+', as a PDF.'+(resent?' Some were emailed before; they get it again.':''), 'Send').then(function(ok){
+      var draft=run.status==='DRAFT';
+      // a draft's figures can still change, so its payslips go out only once it is approved: one step does both
+      var title=draft?'Approve '+monthLabel(run.month)+' and email '+(items.length===1?names[0]+' their payslip?':items.length+' payslips?'):(items.length===1?'Email '+names[0]+' their payslip?':'Email '+items.length+' payslips?');
+      var detail=(draft?'Payslips go out only once the run is approved, so nobody gets figures that may still change. This approves '+monthLabel(run.month)+' (net '+rands(run.totals.netCents)+' to '+run.items.length+' people; you can reopen it until it is marked paid), then sends. ':'')+
+        (items.length===1?'It goes to the email on their team record':'Each person gets only their own payslip')+', as a PDF.'+(resent?' Some were emailed before; they get it again.':'');
+      return confirmStep(title, detail, draft?'Approve and email':'Send').then(function(ok){
         if(!ok) return;
-        return C().request('/team-pay/runs/'+run.id+'/email-payslips',{method:'POST',body:{itemIds:items.map(function(i){ return i.id; })}}).then(function(r){
+        var ready=draft?C().request('/team-pay/runs/'+run.id+'/approve',{method:'POST'}):Promise.resolve();
+        return ready.then(function(){ return C().request('/team-pay/runs/'+run.id+'/email-payslips',{method:'POST',body:{itemIds:items.map(function(i){ return i.id; })}}); }).then(function(r){
           state.run=r.run; load(r.run.id);
           var msg=(r.sent.length?r.sent.length+' payslip'+(r.sent.length===1?'':'s')+' emailed':'Nothing was sent');
           if(r.skipped&&r.skipped.length) msg+=' · not sent: '+r.skipped.map(function(x){ return x.name+' ('+x.reason+')'; }).join(', ');
@@ -273,7 +277,7 @@
       var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label','Payslips');
       var headEl=make('div','beta-form-modal__head'); var tw=make('div'); tw.appendChild(make('h3','',items.length===1?'Payslip · '+items[0].employeeName:'Payslips · '+items.length+' people')); tw.appendChild(make('p','',monthLabel(run.month)+(items.length===1&&items[0].payslipEmailedAt?' · emailed '+day(items[0].payslipEmailedAt):''))); headEl.appendChild(tw);
       var hb=make('div','sales-crm-modal-actions');
-      var dl=btn('Download','download'); var pr=btn('Print','printer'); var em=canEmail(run)?btn(items.length===1?'Email it':'Email them','mail','primary'):null;
+      var dl=btn('Download','download'); var pr=btn('Print','printer'); var em=btn(items.length===1?'Email it':'Email them','mail','primary');
       var x=make('button','beta-form-modal__close'); x.type='button'; x.setAttribute('aria-label','Close'); x.appendChild(icon('x'));
       hb.appendChild(dl); hb.appendChild(pr); if(em) hb.appendChild(em); hb.appendChild(x); headEl.appendChild(hb);
       var frame=make('iframe','team-pay-frame'); frame.setAttribute('title','Payslip');
