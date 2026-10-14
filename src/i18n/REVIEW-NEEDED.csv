@@ -1954,3 +1954,12 @@ You are on the list for {service}. Enjoy the service.,Usohlwini lwe-{service}. J
 Join on {platform},Joyina ku-{platform},Kenela ho {platform}
 Join the service,Joyina inkonzo,Kenela tshebeletso
 Could not check you in. Try again.,Asikwazanga ukukubhalisa. Zama futhi.,Re hlolehile ho o ngodisa. Leka hape.
+Choose a ticket.,Khetha ithikithi.,Kgetha tekete.
+Could not start ticket checkout.,Asikwazanga ukuqala ukukhokhela ithikithi.,Re hlolehile ho qala tefo ya tekete.
+From {amount},Kusukela ku-{amount},Ho tloha ho {amount}
+Choose your ticket,Khetha ithikithi lakho,Kgetha tekete ya hao
+Sold out,Kuthengiwe konke,Di rekilwe kaofela
+Early-bird until {date},Intengo yokuqala kuze kube ngu-{date},Theko ya pele ho fihlela {date}
+Only {count} left,Kusele angu-{count} kuphela,Ho setse {count} feela
+Discount code (if you have one),Ikhodi yesaphulelo (uma unayo),Khoutu ya theolelo (haeba o na le yona)
+Continue to pay,Qhubeka ukhokhe,Tswela pele o lefe

@@ -10331,11 +10331,18 @@ function ChurchLifeScreen({ navigation, route }) {
     await loadChurchLife({ silent: true });
   };
 
-  const submitEventRegistration = async (eventRow) => {
+  const submitEventRegistration = async (eventRow, choice = null) => {
     const eventId = String(eventRow?.id || "").trim();
     if (!eventId) throw new Error(t("Event is missing id."));
     const isTicketed = eventRow?.isTicketed === true && Number(eventRow?.price || 0) > 0;
     if (isTicketed) {
+      // an event with ticket types asks which ticket first, with room for a discount code (2026-10-14)
+      const ticketTypes = Array.isArray(eventRow?.ticketTypes) ? eventRow.ticketTypes : [];
+      if (ticketTypes.length && !choice) {
+        const firstOpen = ticketTypes.find((type) => !type?.soldOut);
+        setTicketPick({ event: eventRow, typeId: String(firstOpen?.id || ""), code: "", busy: false, error: "" });
+        return;
+      }
       try {
         const existingTicket = await getChurchLifeEventTicket(eventId);
         if (existingTicket?.ticket) {
@@ -10359,7 +10366,7 @@ function ChurchLifeScreen({ navigation, route }) {
           }
         }
       }
-      const checkout = await createChurchLifeEventTicketCheckout(eventId, { quantity: 1 });
+      const checkout = await createChurchLifeEventTicketCheckout(eventId, { quantity: 1, ticketTypeId: choice?.typeId || "", promoCode: choice?.code || "" });
       if (checkout?.alreadyRegistered || checkout?.registration) {
         await openMemberEventTicketModal({ eventId });
         const title = String(checkout?.event?.title || eventRow?.title || "event").trim() || "event";
@@ -10784,6 +10791,21 @@ function ChurchLifeScreen({ navigation, route }) {
   const [lifeConfirmingAssignment, setLifeConfirmingAssignment] = useState(false);
   // Can't → a small sheet asks why; the team leader sees the reason on the plan and on Serving
   const [servingDeclineFor, setServingDeclineFor] = useState(null);
+  const [ticketPick, setTicketPick] = useState(null);
+  const continueTicketPick = async () => {
+    if (!ticketPick?.event || ticketPick.busy) return;
+    if (!ticketPick.typeId) {
+      setTicketPick((current) => (current ? { ...current, error: t("Choose a ticket.") } : current));
+      return;
+    }
+    setTicketPick((current) => (current ? { ...current, busy: true, error: "" } : current));
+    try {
+      await submitEventRegistration(ticketPick.event, { typeId: ticketPick.typeId, code: String(ticketPick.code || "").trim() });
+      setTicketPick(null);
+    } catch (err) {
+      setTicketPick((current) => (current ? { ...current, busy: false, error: String(err?.message || t("Could not start ticket checkout.")) } : current));
+    }
+  };
   const [servingDeclineReason, setServingDeclineReason] = useState("");
   const confirmLifeAssignment = async (row, answer = "CONFIRMED", reason = "") => {
     const scheduleId = String(row?.scheduleId || row?.id || "").trim();
@@ -10872,6 +10894,54 @@ function ChurchLifeScreen({ navigation, route }) {
     );
   };
 
+  // the ticket choice sheet shows over the Events list and the main Church Life page alike
+  const ticketPickModal = (
+      <Modal visible={!!ticketPick} transparent animationType="fade" onRequestClose={() => (ticketPick?.busy ? null : setTicketPick(null))}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: spacing.lg }}>
+          <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(22), padding: ui(16), gap: ui(12), width: "100%", maxWidth: 520, maxHeight: "90%", alignSelf: "center" }}>
+            <View style={{ gap: ui(3) }}>
+              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(17) }}>{t("Choose your ticket")}</Text>
+              <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13) }}>
+                {[ticketPick?.event?.title, formatDateTimeLabel(ticketPick?.event?.startsAt)].filter(Boolean).join(" \u00b7 ")}
+              </Text>
+            </View>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: ui(8) }} keyboardShouldPersistTaps="handled">
+              {(Array.isArray(ticketPick?.event?.ticketTypes) ? ticketPick.event.ticketTypes : []).map((type) => {
+                const soldOut = type?.soldOut === true;
+                const meta = soldOut
+                  ? t("Sold out")
+                  : [
+                      type?.earlyBird && type?.earlyUntil ? t("Early-bird until {date}", { date: formatDateLabel(type.earlyUntil) }) : "",
+                      type?.remaining != null ? t("Only {count} left", { count: type.remaining }) : "",
+                    ].filter(Boolean).join(" \u00b7 ");
+                return (
+                  <SunsetRow
+                    key={String(type?.id)}
+                    icon={ticketPick?.event?.illo || "ob-tent"}
+                    title={String(type?.name || t("Ticket"))}
+                    meta={meta || null}
+                    selected={String(type?.id) === ticketPick?.typeId}
+                    trailing={<SunsetStatus kind={soldOut ? "off" : "wait"}>{money(type?.currentPrice)}</SunsetStatus>}
+                    onPress={soldOut ? undefined : () => setTicketPick((current) => (current ? { ...current, typeId: String(type?.id), error: "" } : current))}
+                  />
+                );
+              })}
+              <SunsetField
+                label={t("Discount code (if you have one)")}
+                value={ticketPick?.code || ""}
+                onChangeText={(value) => setTicketPick((current) => (current ? { ...current, code: value, error: "" } : current))}
+                autoCapitalize="characters"
+              />
+            </ScrollView>
+            {ticketPick?.error ? <ErrorBanner message={ticketPick.error} /> : null}
+            <View style={{ flexDirection: "row", gap: ui(8), justifyContent: "flex-end" }}>
+              <SmallButton label={t("Not now")} tone="ghost" onPress={() => setTicketPick(null)} disabled={ticketPick?.busy} />
+              <SmallButton label={ticketPick?.busy ? t("Opening…") : t("Continue to pay")} onPress={continueTicketPick} disabled={ticketPick?.busy || !ticketPick?.typeId} />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+  );
   if (!loading && status?.active && churchLifeActionOpen) {
     return (
       <Screen
@@ -11248,7 +11318,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   : isRegistered || hasMemberRegistration ? ["ok", t("Registered")]
                   : isCancelled ? ["off", t("Cancelled")]
                   : isFull ? ["late", t("Full")]
-                  : isTicketed ? ["wait", money(event?.price)]
+                  : isTicketed ? ["wait", (event?.ticketTypes?.length || 0) > 1 ? t("From {amount}", { amount: money(event?.price) }) : money(event?.price)]
                   : ["ok", t("Free")];
                 const meta = [formatDateTimeLabel(event?.startsAt), event?.venue].filter(Boolean).join(" \u00b7 ");
                 return (
@@ -11775,6 +11845,7 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
           </>}
         />
+        {ticketPickModal}
       </Screen>
     );
   }
@@ -11958,6 +12029,8 @@ function ChurchLifeScreen({ navigation, route }) {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {ticketPickModal}
 
       <Modal
         visible={eventTicketModalOpen}

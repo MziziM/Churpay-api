@@ -2620,5 +2620,14 @@
   "You are on the list for {service}. Enjoy the service.": "O lenaneng la {service}. Natefelwa ke tshebeletso.",
   "Join on {platform}": "Kenela ho {platform}",
   "Join the service": "Kenela tshebeletso",
-  "Could not check you in. Try again.": "Re hlolehile ho o ngodisa. Leka hape."
+  "Could not check you in. Try again.": "Re hlolehile ho o ngodisa. Leka hape.",
+  "Choose a ticket.": "Kgetha tekete.",
+  "Could not start ticket checkout.": "Re hlolehile ho qala tefo ya tekete.",
+  "From {amount}": "Ho tloha ho {amount}",
+  "Choose your ticket": "Kgetha tekete ya hao",
+  "Sold out": "Di rekilwe kaofela",
+  "Early-bird until {date}": "Theko ya pele ho fihlela {date}",
+  "Only {count} left": "Ho setse {count} feela",
+  "Discount code (if you have one)": "Khoutu ya theolelo (haeba o na le yona)",
+  "Continue to pay": "Tswela pele o lefe"
 }

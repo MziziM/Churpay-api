@@ -1441,3 +1441,18 @@ body.beta-form-modal-open{overflow:hidden}
 .beta-guide .bg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .beta-guide .bg-hide{border:0;background:none;padding:4px 2px;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 @media (max-width:720px){.beta-guide{grid-template-columns:56px minmax(0,1fr)}.beta-guide>svg{width:56px;height:52px}.beta-guide .bg-actions{grid-column:1/-1;justify-content:flex-start}}
+/* Event tickets sheet (2026-10-14): ticket types, discount codes, complimentary tickets, what sold */
+.ticket-sheet .ticket-sheet__section{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--line)}
+.ticket-sheet .ticket-sheet__section:first-child{border-top:0;padding-top:0}
+.ticket-sheet .ticket-sheet__section h4{margin:0;font-size:16px;font-weight:600;color:var(--ink)}
+.ticket-sheet .ticket-sheet__note{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+.ticket-sheet .ticket-type-list{display:grid;gap:10px}
+.ticket-sheet .ticket-type-row{display:grid;gap:8px;padding:14px;border-radius:16px;background:var(--page)}
+.ticket-sheet .ticket-type-row__fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}
+.ticket-sheet .ticket-type-row__foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ticket-sheet .ticket-line{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ticket-sheet .ticket-line:last-child{border-bottom:0}
+.ticket-sheet .ticket-line__text{display:grid;gap:2px;min-width:0}
+.ticket-sheet .ticket-line__text strong{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.ticket-sheet .ticket-comp-result{display:grid;gap:8px;padding:14px;border-radius:16px;background:var(--page)}
+.ticket-sheet .inline-page-actions{justify-content:flex-start}

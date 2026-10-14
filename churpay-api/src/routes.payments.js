@@ -12,6 +12,7 @@ import {
 import { isSubscriptionRecovery, subscriptionRecoveryMetadata, findOpenSubscriptionRecovery } from "./subscription-recovery.js";
 import { createEventHouseholdsRouter } from "./routes.event-households.js";
 import { enqueueEventRefund, createEventRefundProcessor } from "./event-refund-continuity.js";
+import { listTicketTypes, listTicketTypesForEvents, listPromoCodes, resolveTicketChoice, recordTicketPurchase, saveTicketTypes, savePromoCode, ticketError } from "./event-ticket-pricing.js";
 import { createHouseholdChildHandler } from "./household-creation.js";
 import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
@@ -6788,6 +6789,8 @@ async function upsertChurchEventExternalRegistration({
       $9::jsonb,$10,$10
     )
     on conflict (church_id, event_id, lower(coalesce(email, '')), coalesce(phone, ''))
+      -- the unique index is partial; naming its condition lets Postgres use it (without it every insert failed)
+      where lower(coalesce(email, '')) <> '' or coalesce(phone, '') <> ''
     do update set
       full_name = excluded.full_name,
       status = excluded.status,
@@ -26265,9 +26268,14 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
       );
     }
 
+    const typesByEvent = await listTicketTypesForEvents(db, rows.filter((r) => r.isTicketed).map((r) => r.id)).catch(() => new Map());
     return res.json({
       ok: true,
-      events: rows.map(normalizeChurchEventRow),
+      events: rows.map((r) => {
+        const out = normalizeChurchEventRow(r);
+        const types = typesByEvent.get(r.id);
+        return types?.length ? { ...out, ticketTypes: types.map(publicTicketType) } : out;
+      }),
       meta: { limit, offset, includePastDays, campusId: campusId || null, returned: rows.length },
     });
   } catch (err) {
@@ -26634,11 +26642,21 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
     );
     const existingStatus = normalizeChurchEventRegistrationStatus(existing?.status || "", "");
     const alreadyActive = CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(existingStatus);
-    const unitPrice = toCurrencyNumber(Number(event?.price || 0));
     const quantity = Math.max(
       1,
       Math.min(CHURCH_EVENT_TICKET_MAX_QUANTITY, parsePositiveInt(req.body?.quantity, 1) || 1)
     );
+    // ticket type, early-bird price and discount code (2026-10-14); an event without types keeps its single price
+    let ticketChoice = null;
+    if (!alreadyActive) {
+      try {
+        ticketChoice = await resolveTicketChoice(db, { event: { ...event, id: eventId }, ticketTypeId: req.body?.ticketTypeId, promoCode: req.body?.promoCode, quantity });
+      } catch (err) {
+        if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message, code: err.code });
+        throw err;
+      }
+    }
+    const unitPrice = ticketChoice ? ticketChoice.unitPrice : toCurrencyNumber(Number(event?.price || 0));
 
     const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId);
     if (!alreadyActive) {
@@ -26765,10 +26783,14 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
           memberPk,
           quantity,
           unitPrice,
+          ticketTypeId: ticketChoice?.type?.id || null,
+          ticketTypeName: ticketChoice?.type?.name || null,
+          promoCode: ticketChoice?.promo?.code || null,
         }),
         checkoutProvider,
       ]
     );
+    if (ticketChoice) await recordTicketPurchase(db, { paymentIntentId: intent.id, churchId, eventId, choice: ticketChoice });
 
     const callbackUrls = getPaymentCallbackUrls(intent.id, intent.mPaymentId || intent.id, checkoutProvider);
     let checkoutResult = null;
@@ -26834,6 +26856,11 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
         ticketAmount: pricing.amount,
         churpayFee: pricing.platformFeeAmount,
         totalCharged: pricing.amountGross,
+        ticketTypeName: ticketChoice?.type?.name || null,
+        basePrice: ticketChoice?.basePrice ?? unitPrice,
+        discount: ticketChoice?.discount || 0,
+        promoCode: ticketChoice?.promo?.code || null,
+        earlyBird: ticketChoice?.early === true,
       },
     });
   } catch (err) {
@@ -27472,9 +27499,30 @@ router.get("/public/church-life/events/ticket", async (req, res) => {
       return res.status(410).json({ error: "This ticket is cancelled." });
     }
 
+    let ticketType = null;
+    let cancel = null;
+    if (resolved.kind === "EXTERNAL") {
+      const reg = resolved.registration;
+      const purchase = reg.ticketPaymentIntentId
+        ? await db.oneOrNone("select ticket_type_name as name, quantity, promo_code as \"promoCode\" from church_event_ticket_purchases where payment_intent_id = $1", [reg.ticketPaymentIntentId]).catch(() => null)
+        : null;
+      const comp = reg.source === "COMP";
+      const typeName = purchase?.name || reg.metadata?.ticketTypeName || null;
+      if (typeName || comp) ticketType = { name: typeName, comp, quantity: purchase?.quantity || 1 };
+      const startsAt = resolved.event.startsAt ? new Date(resolved.event.startsAt).getTime() : null;
+      const deadline = startsAt ? new Date(startsAt - PUBLIC_TICKET_CANCEL_CUTOFF_HOURS * 3600 * 1000) : null;
+      cancel = {
+        allowed: status === "REGISTERED" && !reg.checkedInAt && (!deadline || deadline.getTime() > Date.now()),
+        until: deadline ? deadline.toISOString() : null,
+        refunds: !!reg.ticketPaymentIntentId && !comp,
+      };
+    }
+
     return res.json({
       ok: true,
       registrationKind: resolved.kind,
+      ticketType,
+      cancel,
       event: normalizeChurchEventRow(resolved.event),
       registration:
         resolved.kind === "MEMBER"
@@ -27488,6 +27536,98 @@ router.get("/public/church-life/events/ticket", async (req, res) => {
     }
     console.error("[public/church-life/events] ticket resolve error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// A buyer without the app cancels their own ticket from its link and is refunded, up to a day before the event
+// (founder 2026-10-14: 'build 1 to 4'). App members cancel in the app, as before.
+const PUBLIC_TICKET_CANCEL_CUTOFF_HOURS = 24;
+
+/** What a buyer may see of a ticket type: no sold counts, only whether it is sold out or nearly. */
+function publicTicketType(type) {
+  return {
+    id: type.id,
+    name: type.name,
+    price: type.price,
+    currentPrice: type.currentPrice,
+    earlyBird: type.earlyBird,
+    earlyUntil: type.earlyBird ? type.earlyUntil : null,
+    remaining: type.remaining != null && type.remaining <= 20 ? type.remaining : null,
+    soldOut: type.remaining != null && type.remaining <= 0,
+  };
+}
+
+router.post("/public/church-life/events/ticket/cancel", async (req, res) => {
+  try {
+    const ticketToken = extractEventTicketToken(req.body?.ticket || req.body?.ticketToken || "");
+    if (!ticketToken) return res.status(400).json({ error: "ticket is required." });
+    const resolved = await resolveChurchEventTicketByToken(ticketToken);
+    if (!resolved?.ticket) return res.status(404).json({ error: "Ticket not found." });
+    if (resolved.kind !== "EXTERNAL") {
+      return res.status(409).json({ error: "Cancel this ticket in the Churpay app, under the event.", code: "CANCEL_IN_APP" });
+    }
+    const churchId = resolved.event.churchId || resolved.registration.churchId;
+    const eventId = resolved.event.id;
+    const registrationId = resolved.registration.id;
+
+    const outcome = await db.tx(async (t) => {
+      const reg = await t.oneOrNone(
+        `select id, full_name as "fullName", email, phone, status, source, ticket_payment_intent_id as "ticketPaymentIntentId", checked_in_at as "checkedInAt"
+         from church_event_external_registrations where church_id = $1 and event_id = $2 and id = $3 for update`,
+        [churchId, eventId, registrationId]
+      );
+      if (!reg) throw ticketError("Ticket not found.", 404, "TICKET_NOT_FOUND");
+      const status = normalizeChurchEventExternalRegistrationStatus(reg.status, "REGISTERED");
+      if (status === "CANCELLED") throw ticketError("This ticket is already cancelled.", 410, "ALREADY_CANCELLED");
+      if (status === "CHECKED_IN" || reg.checkedInAt) throw ticketError("This ticket was already used at the door, so it cannot be cancelled.", 409, "ALREADY_CHECKED_IN");
+      if (status !== "REGISTERED") throw ticketError("This ticket cannot be cancelled yet. Finish paying first, or ask the church.", 409, "NOT_CANCELLABLE");
+      const startsAt = resolved.event.startsAt ? new Date(resolved.event.startsAt) : null;
+      if (startsAt && startsAt.getTime() - Date.now() < PUBLIC_TICKET_CANCEL_CUTOFF_HOURS * 3600 * 1000) {
+        throw ticketError(`Tickets can be cancelled up to ${PUBLIC_TICKET_CANCEL_CUTOFF_HOURS} hours before the event. Please contact the church.`, 409, "TOO_LATE");
+      }
+      let refundRequest = null;
+      if (reg.ticketPaymentIntentId) {
+        const intent = await t.oneOrNone(
+          `select id, status, source, amount, amount_gross as "amountGross", metadata from payment_intents
+           where id = $1 and church_id = $2 for update`,
+          [reg.ticketPaymentIntentId, churchId]
+        );
+        if (intent && String(intent.status || "").toUpperCase() === "PAID") {
+          refundRequest = intent.metadata?.eventTicketRefund
+            ? await t.oneOrNone("select * from church_event_refund_requests where payment_intent_id = $1", [intent.id])
+            : await enqueueEventRefund(t, { churchId, eventId, registrationId: null, memberPk: null, intent });
+        }
+      }
+      await t.none("delete from church_event_seat_assignments where church_id = $1 and event_id = $2 and external_registration_id = $3", [churchId, eventId, reg.id]);
+      await t.none(
+        `update church_event_external_registrations
+         set status = 'CANCELLED', seat_section = null, seat_row = null, seat_number = null, seat_label = null,
+             metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('cancelledBy', 'BUYER', 'cancelledAt', now()), updated_at = now()
+         where id = $1`,
+        [reg.id]
+      );
+      await t.none(
+        "insert into church_workflow_audit(church_id,actor_id,action,entity_id,details)values($1,null,'EVENT_TICKET_CANCELLED_BY_BUYER',$2,$3::jsonb)",
+        [churchId, reg.id, JSON.stringify({ eventId, refundRequestId: refundRequest?.id || null, comp: reg.source === "COMP" })]
+      );
+      return { reg, refundRequest };
+    });
+
+    const processed = outcome.refundRequest && outcome.refundRequest.status === "REQUESTED"
+      ? await createEventRefundProcessor({ db, getGateway: (id) => PaymentGatewayFactory.get(id) })(outcome.refundRequest.id, churchId, null)
+      : outcome.refundRequest;
+    const refund = processed ? { requestId: processed.id, status: processed.status, amount: Number(processed.amount) } : null;
+
+    await sendChurchEventCancellationEmail({ to: outcome.reg.email, fullName: outcome.reg.fullName, eventRow: resolved.event, refund }).catch(() => null);
+    return res.json({ ok: true, refund });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Ticket cancelling is not available yet." });
+    }
+    const statusCode = Number(err?.statusCode || 0);
+    if (statusCode >= 400 && statusCode < 500) return res.status(statusCode).json({ error: err.message, code: err.code || undefined });
+    console.error("[public/church-life/events] ticket cancel error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not cancel the ticket. Please try again or contact the church." });
   }
 });
 
@@ -27623,15 +27763,19 @@ router.get("/public/church-life/events/:eventId", async (req, res) => {
       [event.churchId, eventId]
     );
 
+    const ticketTypes = await listTicketTypes(db, eventId, { activeOnly: true }).catch(() => []);
     return res.json({
       ok: true,
-      event: normalizeChurchEventRow({
-        ...event,
-        registrationCount: counts.memberCount,
-        externalRegistrationCount: counts.externalCount,
-        totalRegistrationCount: counts.totalCount,
-        ticketsSoldCount: Number(sold?.count || 0),
-      }),
+      event: {
+        ...normalizeChurchEventRow({
+          ...event,
+          registrationCount: counts.memberCount,
+          externalRegistrationCount: counts.externalCount,
+          totalRegistrationCount: counts.totalCount,
+          ticketsSoldCount: Number(sold?.count || 0),
+        }),
+        ticketTypes: ticketTypes.map(publicTicketType),
+      },
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -27961,7 +28105,9 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
 
       await assertChurchEventCapacityAvailable(churchId, eventId, event, { tx: t });
 
-      const unitPrice = toCurrencyNumber(Number(event?.price || 0));
+      // ticket type, early-bird price and discount code (2026-10-14); an event without types keeps its single price
+      const ticketChoice = await resolveTicketChoice(t, { event: { ...event, id: eventId }, ticketTypeId: req.body?.ticketTypeId, promoCode: req.body?.promoCode, quantity });
+      const unitPrice = ticketChoice.unitPrice;
       const amount = toCurrencyNumber(unitPrice * quantity);
       if (!(Number.isFinite(amount) && amount > 0)) {
         throw Object.assign(new Error("Ticket amount is invalid."), { statusCode: 400 });
@@ -28084,9 +28230,13 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
             quantity,
             unitPrice,
             publicCheckout: true,
+            ticketTypeId: ticketChoice.type?.id || null,
+            ticketTypeName: ticketChoice.type?.name || null,
+            promoCode: ticketChoice.promo?.code || null,
           }),
         ]
       );
+      await recordTicketPurchase(t, { paymentIntentId: intent.id, churchId, eventId, choice: ticketChoice });
 
       const callbackUrls = getPaymentCallbackUrls(intent.id, intent.mPaymentId || intent.id, checkoutProvider);
       const checkoutResult = await createCheckoutWithGateway(
@@ -28137,6 +28287,11 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
           ticketAmount: pricing.amount,
           churpayFee: pricing.platformFeeAmount,
           totalCharged: pricing.amountGross,
+          ticketTypeName: ticketChoice.type?.name || null,
+          basePrice: ticketChoice.basePrice,
+          discount: ticketChoice.discount || 0,
+          promoCode: ticketChoice.promo?.code || null,
+          earlyBird: ticketChoice.early === true,
         },
       };
     });
@@ -28187,7 +28342,7 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
     }
     const statusCode = Number(err?.statusCode || err?.status || 0);
     if (statusCode >= 400 && statusCode < 500) {
-      return res.status(statusCode).json({ error: err?.message || "Could not start event ticket checkout." });
+      return res.status(statusCode).json({ error: err?.message || "Could not start event ticket checkout.", code: err?.code || undefined });
     }
     console.error("[public/church-life/events] ticket-checkout error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
@@ -33977,6 +34132,240 @@ router.patch(
       }
       console.error("[admin/church-life/events] patch error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// Ticket types, discount codes and complimentary tickets (founder 2026-10-14: 'build 1 to 4'). Prices live in
+// event-ticket-pricing.js; these routes only read and save them for the portal.
+async function loadChurchEventTicketing(t, churchId, eventId) {
+  const [types, codes, sales, comps] = await Promise.all([
+    listTicketTypes(t, eventId),
+    listPromoCodes(t, eventId),
+    t.any(
+      `select p.payment_intent_id as "paymentIntentId", p.ticket_type_name as "ticketTypeName", p.quantity, p.unit_price as "unitPrice",
+              p.base_price as "basePrice", p.discount, p.promo_code as "promoCode", p.early_bird as "earlyBird", p.created_at as "createdAt",
+              coalesce(nullif(pi.payer_name, ''), nullif(pi.member_name, ''), 'Buyer') as "buyerName",
+              nullif(pi.payer_email, '') as "buyerEmail",
+              coalesce(nullif(pi.payer_phone, ''), nullif(pi.member_phone, '')) as "buyerPhone",
+              (coalesce(pi.metadata, '{}'::jsonb) ? 'eventTicketRefund') as refunded
+       from church_event_ticket_purchases p
+       join payment_intents pi on pi.id = p.payment_intent_id
+       where p.church_id = $1 and p.event_id = $2 and upper(pi.status) = 'PAID'
+       order by p.created_at desc limit 500`,
+      [churchId, eventId]
+    ),
+    t.any(
+      `select id, full_name as "fullName", email, phone, status, metadata->>'ticketTypeName' as "ticketTypeName",
+              metadata->>'compNote' as note, created_at as "createdAt"
+       from church_event_external_registrations
+       where church_id = $1 and event_id = $2 and source = 'COMP'
+       order by created_at desc limit 500`,
+      [churchId, eventId]
+    ),
+  ]);
+  return {
+    types,
+    promoCodes: codes,
+    sales: sales.map((r) => ({ ...r, quantity: Number(r.quantity || 1), unitPrice: Number(r.unitPrice), basePrice: Number(r.basePrice), discount: Number(r.discount || 0) })),
+    comps,
+  };
+}
+
+function sendTicketingError(res, err, label) {
+  if (err?.code === "42P01" || err?.code === "42703") {
+    return res.status(503).json({ error: "Ticket types are not available yet. Run migrations and retry." });
+  }
+  const statusCode = Number(err?.statusCode || 0);
+  if (statusCode >= 400 && statusCode < 500) return res.status(statusCode).json({ error: err.message, code: err.code || undefined });
+  console.error(`[admin/church-life/events] ${label}`, err?.message || err, err?.stack);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
+router.get(
+  "/admin/church-life/events/:eventId/ticketing",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("events.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const eventId = String(req.params?.eventId || "").trim();
+      if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+      const event = await findChurchEventById(churchId, eventId);
+      if (!event) return res.status(404).json({ error: "Event not found." });
+      return res.json({ ok: true, event: normalizeChurchEventRow(event), ...(await loadChurchEventTicketing(db, churchId, eventId)) });
+    } catch (err) {
+      return sendTicketingError(res, err, "ticketing load error");
+    }
+  }
+);
+
+router.put(
+  "/admin/church-life/events/:eventId/ticket-types",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("events.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const eventId = String(req.params?.eventId || "").trim();
+      if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+      const out = await db.tx(async (t) => {
+        const event = await findChurchEventById(churchId, eventId, { tx: t });
+        if (!event) throw ticketError("Event not found.", 404, "EVENT_NOT_FOUND");
+        const minPrice = await saveTicketTypes(t, { churchId, eventId, types: req.body?.types });
+        // The event's own price stays what every older screen reads: the cheapest ticket, or unchanged when the
+        // church removed all its types (it then sells one ticket at that price, as before).
+        if (minPrice != null) {
+          await t.none("update church_events set is_ticketed = true, price = $3, updated_at = now() where church_id = $1 and id = $2", [churchId, eventId, minPrice]);
+        }
+        await t.none(
+          "insert into church_workflow_audit(church_id,actor_id,action,entity_id,details)values($1,$2,'EVENT_TICKET_TYPES_SAVED',$3,$4::jsonb)",
+          [churchId, req.user?.id || null, eventId, JSON.stringify({ count: Array.isArray(req.body?.types) ? req.body.types.length : 0, minPrice })]
+        );
+        return loadChurchEventTicketing(t, churchId, eventId);
+      });
+      return res.json({ ok: true, ...out });
+    } catch (err) {
+      return sendTicketingError(res, err, "ticket types save error");
+    }
+  }
+);
+
+router.post(
+  "/admin/church-life/events/:eventId/promo-codes",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("events.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const eventId = String(req.params?.eventId || "").trim();
+      if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+      const out = await db.tx(async (t) => {
+        const event = await findChurchEventById(churchId, eventId, { tx: t });
+        if (!event) throw ticketError("Event not found.", 404, "EVENT_NOT_FOUND");
+        await savePromoCode(t, { churchId, eventId, body: req.body || {} });
+        return loadChurchEventTicketing(t, churchId, eventId);
+      });
+      return res.status(201).json({ ok: true, ...out });
+    } catch (err) {
+      return sendTicketingError(res, err, "promo code create error");
+    }
+  }
+);
+
+router.patch(
+  "/admin/church-life/events/:eventId/promo-codes/:codeId",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("events.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const eventId = String(req.params?.eventId || "").trim();
+      const codeId = String(req.params?.codeId || "").trim();
+      if (!UUID_REGEX.test(eventId) || !UUID_REGEX.test(codeId)) return res.status(400).json({ error: "Invalid id." });
+      if (typeof req.body?.active !== "boolean") return res.status(400).json({ error: "Send active true or false." });
+      const out = await db.tx(async (t) => {
+        const row = await t.oneOrNone(
+          "update church_event_promo_codes set active = $4, updated_at = now() where church_id = $1 and event_id = $2 and id = $3 returning id",
+          [churchId, eventId, codeId, req.body.active]
+        );
+        if (!row) throw ticketError("Discount code not found.", 404, "PROMO_NOT_FOUND");
+        return loadChurchEventTicketing(t, churchId, eventId);
+      });
+      return res.json({ ok: true, ...out });
+    } catch (err) {
+      return sendTicketingError(res, err, "promo code update error");
+    }
+  }
+);
+
+router.post(
+  "/admin/church-life/events/:eventId/comp-tickets",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("events.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const eventId = String(req.params?.eventId || "").trim();
+      if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+      const fullName = String(req.body?.fullName || "").replace(/\s+/g, " ").trim().slice(0, 160);
+      const email = normalizeExternalEventEmail(req.body?.email);
+      const phone = normalizeExternalEventPhone(req.body?.phone);
+      const note = String(req.body?.note || "").replace(/\s+/g, " ").trim().slice(0, 160);
+      if (!fullName) return res.status(400).json({ error: "Who is the ticket for? Add their name." });
+      if (!email && !phone) return res.status(400).json({ error: "Add their phone number or email so the ticket can reach them." });
+
+      const out = await db.tx(async (t) => {
+        const event = await findChurchEventById(churchId, eventId, { tx: t });
+        if (!event) throw ticketError("Event not found.", 404, "EVENT_NOT_FOUND");
+        let type = null;
+        const types = await listTicketTypes(t, eventId, { activeOnly: true });
+        if (types.length) {
+          const wanted = String(req.body?.ticketTypeId || "").trim();
+          type = wanted ? types.find((x) => x.id === wanted) : types[0];
+          if (!type) throw ticketError("Choose a ticket type.", 400, "TICKET_TYPE_REQUIRED");
+          if (type.remaining != null && type.remaining < 1) throw ticketError(`${type.name} tickets are sold out.`, 409, "TICKET_TYPE_SOLD_OUT");
+        }
+        const capacity = Number(event.capacity || 0);
+        if (capacity > 0) {
+          const counts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+          if (Number(counts?.totalCount || 0) >= capacity) throw ticketError("This event is full.", 409, "EVENT_FULL");
+        }
+        // Never turn someone's paid ticket into a free one: the same person already holding a ticket keeps it.
+        const existing = await t.oneOrNone(
+          `select id, source from church_event_external_registrations
+           where church_id = $1 and event_id = $2 and lower(coalesce(email, '')) = lower(coalesce($3, '')) and coalesce(phone, '') = coalesce($4, '')
+             and status <> 'CANCELLED' limit 1`,
+          [churchId, eventId, email || "", phone || ""]
+        );
+        if (existing) throw ticketError("This person already has a ticket for this event.", 409, "ALREADY_HAS_TICKET");
+        const registration = await upsertChurchEventExternalRegistration({
+          churchId,
+          eventId,
+          fullName,
+          email,
+          phone,
+          status: "REGISTERED",
+          source: "COMP",
+          metadata: { comp: true, ticketTypeId: type?.id || null, ticketTypeName: type?.name || null, compNote: note || null },
+          actorId: req.user?.id || null,
+          tx: t,
+        });
+        await t.none(
+          "insert into church_workflow_audit(church_id,actor_id,action,entity_id,details)values($1,$2,'EVENT_COMP_TICKET_GIVEN',$3,$4::jsonb)",
+          [churchId, req.user?.id || null, registration.id, JSON.stringify({ eventId, fullName, ticketTypeName: type?.name || null, note: note || null })]
+        );
+        const ticket = buildChurchEventExternalTicket({ eventRow: event, registrationRow: registration });
+        return { event, registration, ticket, ticketing: await loadChurchEventTicketing(t, churchId, eventId) };
+      });
+
+      if (out.registration?.email) {
+        await sendChurchEventRegistrationEmail({
+          to: out.registration.email,
+          fullName: out.registration.fullName,
+          eventRow: out.event,
+          isTicketed: true,
+          ticket: out.ticket,
+        }).catch((err) => console.warn("[admin/church-life/events] comp ticket email failed", err?.message || err));
+      }
+      return res.status(201).json({ ok: true, ticket: out.ticket, ...out.ticketing });
+    } catch (err) {
+      return sendTicketingError(res, err, "comp ticket error");
     }
   }
 );

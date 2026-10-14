@@ -243,6 +243,65 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         font-size: 0.9rem;
         text-decoration: underline;
       }
+      /* ticket types (2026-10-14): one row per type, the early-bird price while it lasts */
+      .types {
+        display: grid;
+        gap: 8px;
+      }
+      .types .lbl {
+        font-size: 0.83rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-weight: 800;
+        color: var(--muted);
+      }
+      .type-opt {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 15px;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: #fff;
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: 500;
+        font-size: 0.98rem;
+        color: var(--text);
+        cursor: pointer;
+      }
+      .type-opt input {
+        width: auto;
+        margin: 0;
+        accent-color: var(--primary);
+      }
+      .type-opt.on {
+        border-color: rgba(12, 168, 150, 0.65);
+        box-shadow: 0 0 0 4px rgba(12, 168, 150, 0.12);
+      }
+      .type-opt.off {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .type-opt .nm {
+        flex: 1;
+        min-width: 0;
+      }
+      .type-opt .nm small {
+        display: block;
+        color: var(--muted);
+        font-size: 0.82rem;
+        margin-top: 2px;
+      }
+      .type-opt .pr {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .sum {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
       .hidden {
         display: none !important;
       }
@@ -309,10 +368,19 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
               <input id="phone" maxlength="40" placeholder="082..." />
             </label>
           </div>
+          <div id="typesWrap" class="types hidden">
+            <span class="lbl">Ticket</span>
+            <div id="typeList" class="types"></div>
+          </div>
           <label id="quantityWrap" class="hidden">
             Ticket quantity
             <input id="quantity" type="number" min="1" max="20" step="1" value="1" />
           </label>
+          <label id="promoWrap" class="hidden">
+            Discount code (if you have one)
+            <input id="promoCode" maxlength="40" autocomplete="off" />
+          </label>
+          <p id="priceSummary" class="sum hidden"></p>
           <div class="btns">
             <button id="registerBtn" class="primary" type="button">Register now</button>
             <button id="buyBtn" class="secondary hidden" type="button">Buy ticket</button>
@@ -341,6 +409,62 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       const stayWebLink = document.getElementById("stayWebLink");
 
       let currentEvent = null;
+      let ticketTypes = [];
+      let chosenTypeId = "";
+      const rand = (n) => `R ${Number(n || 0).toFixed(2)}`;
+      const shortDate = (v) => {
+        const d = v ? new Date(v) : null;
+        return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+      };
+
+      function renderTypes() {
+        const list = document.getElementById("typeList");
+        list.replaceChildren();
+        ticketTypes.forEach((t) => {
+          const opt = document.createElement("label");
+          opt.className = "type-opt" + (t.soldOut ? " off" : "") + (t.id === chosenTypeId ? " on" : "");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "ticketType";
+          radio.value = t.id;
+          radio.checked = t.id === chosenTypeId;
+          radio.disabled = !!t.soldOut;
+          radio.addEventListener("change", () => {
+            chosenTypeId = t.id;
+            renderTypes();
+          });
+          const nm = document.createElement("span");
+          nm.className = "nm";
+          nm.textContent = t.name;
+          const note = t.soldOut
+            ? "Sold out"
+            : [t.earlyBird ? `Early-bird until ${shortDate(t.earlyUntil)}, then ${rand(t.price)}` : "", t.remaining != null ? `Only ${t.remaining} left` : ""].filter(Boolean).join(" · ");
+          if (note) {
+            const small = document.createElement("small");
+            small.textContent = note;
+            nm.appendChild(small);
+          }
+          const pr = document.createElement("span");
+          pr.className = "pr";
+          pr.textContent = rand(t.currentPrice);
+          opt.append(radio, nm, pr);
+          list.appendChild(opt);
+        });
+        updateSummary();
+      }
+
+      function updateSummary() {
+        const el = document.getElementById("priceSummary");
+        if (!currentEvent || !(currentEvent.isTicketed === true && Number(currentEvent.price || 0) > 0)) {
+          el.classList.add("hidden");
+          return;
+        }
+        const qty = Math.max(1, Math.min(20, Number(document.getElementById("quantity").value || 1)));
+        const type = ticketTypes.find((t) => t.id === chosenTypeId);
+        const unit = type ? type.currentPrice : Number(currentEvent.price || 0);
+        el.textContent = `${qty} × ${type ? type.name : "ticket"} at ${rand(unit)} = ${rand(unit * qty)}. A discount code comes off on the payment page.`;
+        el.classList.remove("hidden");
+      }
 
       function setMessage(text, isError = false) {
         msg.classList.remove("hidden");
@@ -434,13 +558,23 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           return;
         }
         const isTicketed = data.event.isTicketed === true && Number(data.event.price || 0) > 0;
+        ticketTypes = Array.isArray(data.event.ticketTypes) ? data.event.ticketTypes : [];
         if (isTicketed) {
           const price = Number(data.event.price || 0).toFixed(2);
-          badgeEl.textContent = `Ticketed • ZAR ${price}`;
+          badgeEl.textContent = ticketTypes.length > 1 ? `Tickets from ZAR ${price}` : `Ticketed • ZAR ${price}`;
           badgeEl.classList.remove("hidden");
           buyBtn.classList.remove("hidden");
           quantityWrap.classList.remove("hidden");
+          document.getElementById("promoWrap").classList.remove("hidden");
           registerBtn.textContent = "Register paid ticket";
+          if (ticketTypes.length) {
+            const first = ticketTypes.find((t) => !t.soldOut);
+            chosenTypeId = first ? first.id : "";
+            document.getElementById("typesWrap").classList.remove("hidden");
+            renderTypes();
+          } else {
+            updateSummary();
+          }
         } else {
           badgeEl.classList.add("hidden");
           buyBtn.classList.add("hidden");
@@ -508,6 +642,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
               email: payload.email,
               phone: payload.phone,
               quantity: payload.quantity,
+              ticketTypeId: chosenTypeId || undefined,
+              promoCode: String(document.getElementById("promoCode").value || "").trim() || undefined,
             }),
           });
           const data = await response.json().catch(() => ({}));
@@ -526,6 +662,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         }
       }
 
+      document.getElementById("quantity").addEventListener("input", updateSummary);
       registerBtn.addEventListener("click", register);
       buyBtn.addEventListener("click", buyTicket);
 

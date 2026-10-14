@@ -2620,5 +2620,14 @@
   "You are on the list for {service}. Enjoy the service.": "Usohlwini lwe-{service}. Jabulela inkonzo.",
   "Join on {platform}": "Joyina ku-{platform}",
   "Join the service": "Joyina inkonzo",
-  "Could not check you in. Try again.": "Asikwazanga ukukubhalisa. Zama futhi."
+  "Could not check you in. Try again.": "Asikwazanga ukukubhalisa. Zama futhi.",
+  "Choose a ticket.": "Khetha ithikithi.",
+  "Could not start ticket checkout.": "Asikwazanga ukuqala ukukhokhela ithikithi.",
+  "From {amount}": "Kusukela ku-{amount}",
+  "Choose your ticket": "Khetha ithikithi lakho",
+  "Sold out": "Kuthengiwe konke",
+  "Early-bird until {date}": "Intengo yokuqala kuze kube ngu-{date}",
+  "Only {count} left": "Kusele angu-{count} kuphela",
+  "Discount code (if you have one)": "Ikhodi yesaphulelo (uma unayo)",
+  "Continue to pay": "Qhubeka ukhokhe"
 }

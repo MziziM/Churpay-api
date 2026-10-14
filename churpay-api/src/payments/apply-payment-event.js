@@ -804,6 +804,8 @@ async function upsertExternalEventRegistrationTx(
     )
     values ($1,$2,$3,nullif($4,''),nullif($5,''),'REGISTERED','PUBLIC_LINK',$6,$7::jsonb,null,null)
     on conflict (church_id, event_id, lower(coalesce(email, '')), coalesce(phone, ''))
+      -- the unique index is partial; naming its condition lets Postgres use it
+      where lower(coalesce(email, '')) <> '' or coalesce(phone, '') <> ''
     do update set
       full_name = excluded.full_name,
       status = 'REGISTERED',

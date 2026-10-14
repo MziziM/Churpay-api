@@ -2620,5 +2620,14 @@
   "You are on the list for {service}. Enjoy the service.": "You are on the list for {service}. Enjoy the service.",
   "Join on {platform}": "Join on {platform}",
   "Join the service": "Join the service",
-  "Could not check you in. Try again.": "Could not check you in. Try again."
+  "Could not check you in. Try again.": "Could not check you in. Try again.",
+  "Choose a ticket.": "Choose a ticket.",
+  "Could not start ticket checkout.": "Could not start ticket checkout.",
+  "From {amount}": "From {amount}",
+  "Choose your ticket": "Choose your ticket",
+  "Sold out": "Sold out",
+  "Early-bird until {date}": "Early-bird until {date}",
+  "Only {count} left": "Only {count} left",
+  "Discount code (if you have one)": "Discount code (if you have one)",
+  "Continue to pay": "Continue to pay"
 }

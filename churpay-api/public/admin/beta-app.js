@@ -6822,6 +6822,7 @@
           {label:'Edit', action:'event-edit', id:row.id},
           {label:'Share link', action:'event-share', id:row.id},
           {label:'Registrations', action:'event-registrations', id:row.id},
+          {label:'Tickets', action:'event-tickets', id:row.id},
           {label:'Export', action:'event-export', id:row.id}
         ]); }}
       ], rows, 'No events yet.');
@@ -13012,6 +13013,233 @@
         return { message:'Event registrations loaded.', refresh:false };
       });
     }
+    /* Tickets for one event (founder 2026-10-14: churches sell conference and camp tickets on Quicket; 'build 1 to 4'):
+       ticket types with early-bird prices, discount codes, complimentary tickets for speakers and guests, and what sold. */
+    function openEventTicketsSheet(eventId){
+      var event = rowById(live.events, eventId) || {};
+      var base = '/api/admin/church-life/events/' + encodeURIComponent(eventId);
+      closeActionModal();
+      var backdrop = make('div','beta-modal-backdrop beta-form-backdrop open'); backdrop.id = 'betaFormModal';
+      var modal = make('div','beta-modal beta-form-modal ticket-sheet'); modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true');
+      var head = make('div','beta-form-modal__head'); var titleWrap = make('div');
+      titleWrap.appendChild(make('h3','', 'Tickets'));
+      titleWrap.appendChild(make('p','', [event.title, event.startsAt ? formatDateShort(event.startsAt) : null].filter(Boolean).join(' · ')));
+      head.appendChild(titleWrap);
+      var x = make('button','beta-form-modal__close'); x.type = 'button'; x.setAttribute('aria-label','Close'); x.appendChild(make('i','ti ti-x')); x.addEventListener('click', closeActionModal); head.appendChild(x);
+      modal.appendChild(head);
+      var body = make('div','inline-action-card beta-form-modal__body');
+      body.appendChild(make('p','ticket-sheet__note','Loading tickets…'));
+      modal.appendChild(body); backdrop.appendChild(modal);
+      document.body.appendChild(backdrop); document.body.classList.add('beta-form-modal-open');
+
+      function field(labelText, input){ var l = make('label'); l.appendChild(document.createTextNode(labelText + ' ')); l.appendChild(input); return l; }
+      function input(type, value, placeholder){ var i = make('input'); i.type = type; if(value != null) i.value = String(value); if(placeholder) i.placeholder = placeholder; return i; }
+      function button(cls, text, onClick){ var b = make('button', cls, text); b.type = 'button'; b.addEventListener('click', onClick); return b; }
+      function busy(btn, promise){
+        btn.disabled = true;
+        return promise.then(function(data){ btn.disabled = false; return data; }, function(err){ btn.disabled = false; showToast(err && err.message ? err.message : 'That did not work. Try again.'); throw err; });
+      }
+      function section(title, detail){
+        var s = make('section','ticket-sheet__section');
+        s.appendChild(make('h4','', title));
+        if(detail) s.appendChild(make('p','ticket-sheet__note', detail));
+        body.appendChild(s);
+        return s;
+      }
+      function priceLine(t){
+        var parts = [formatMoney(t.price)];
+        if(t.earlyPrice != null && t.earlyUntil) parts.push((t.earlyBird ? 'now ' : 'was ') + formatMoney(t.earlyPrice) + ' early-bird until ' + formatDateShort(t.earlyUntil));
+        return parts.join(' · ');
+      }
+
+      var lastComp = null;
+      function render(data){
+        clear(body);
+        var types = arrayOf(data && data.types).filter(function(t){ return t.active !== false; });
+
+        /* 1. Ticket types */
+        var typesSec = section('Ticket types', 'Adult, student, couple, VIP: each with its own price and number of tickets. Leave the number empty for no limit. The cheapest price shows on the event. Taken means paid, being paid right now, or given free.');
+        var list = make('div','ticket-type-list');
+        function addTypeRow(t){
+          t = t || {};
+          var row = make('div','ticket-type-row');
+          row.setAttribute('data-id', t.id || '');
+          var form = make('div','drawer-form ticket-type-row__fields');
+          var name = input('text', t.name || '', 'Adult'); name.maxLength = 80; name.setAttribute('data-k','name');
+          var price = input('text', t.price != null ? t.price : '', '450'); price.inputMode = 'decimal'; price.setAttribute('data-k','price');
+          var early = input('text', t.earlyPrice != null ? t.earlyPrice : '', 'Optional'); early.inputMode = 'decimal'; early.setAttribute('data-k','earlyPrice');
+          var until = input('date', t.earlyUntil ? dateInputValue(t.earlyUntil) : ''); until.setAttribute('data-k','earlyUntil');
+          var cap = input('number', t.capacity != null ? t.capacity : '', 'No limit'); cap.min = '1'; cap.setAttribute('data-k','capacity');
+          form.appendChild(field('Ticket name', name));
+          form.appendChild(field('Price (R)', price));
+          form.appendChild(field('Early-bird price (R)', early));
+          form.appendChild(field('Early-bird until', until));
+          form.appendChild(field('Number of tickets', cap));
+          row.appendChild(form);
+          var foot = make('div','ticket-type-row__foot');
+          foot.appendChild(make('span','ticket-sheet__note', t.id ? formatCount(t.sold || 0) + ' taken' + (t.remaining != null ? ' · ' + formatCount(t.remaining) + ' left' : '') + ' · ' + priceLine(t) : 'New ticket type'));
+          foot.appendChild(button('btn ghost', 'Remove', function(){ row.remove(); }));
+          row.appendChild(foot);
+          list.appendChild(row);
+        }
+        types.forEach(addTypeRow);
+        if(!types.length) addTypeRow({ name:'General', price: event.price || '' });
+        typesSec.appendChild(list);
+        var typeActs = make('div','inline-page-actions');
+        typeActs.appendChild(button('btn ghost', 'Add a ticket type', function(){ addTypeRow(); }));
+        var saveTypes = button('btn primary', 'Save ticket types', function(){
+          var payload = [];
+          var problem = '';
+          list.querySelectorAll('.ticket-type-row').forEach(function(row){
+            var get = function(k){ var el = row.querySelector('[data-k="' + k + '"]'); return el ? String(el.value || '').trim() : ''; };
+            var name = get('name'), price = readMoney(get('price')), earlyRaw = get('earlyPrice'), early = earlyRaw ? readMoney(earlyRaw) : null, until = get('earlyUntil');
+            if(!name && !get('price')) return;
+            if(!problem && !(price > 0)) problem = 'Give "' + (name || 'each ticket') + '" a price, like 450 or 450,00.';
+            if(!problem && earlyRaw && !(early > 0)) problem = 'The early-bird price for "' + name + '" is not a number.';
+            payload.push({
+              id: row.getAttribute('data-id') || null,
+              name: name,
+              price: price,
+              earlyPrice: early,
+              earlyUntil: early != null && until ? until + 'T23:59:00+02:00' : null,
+              capacity: get('capacity') ? Number(get('capacity')) : null
+            });
+          });
+          if(problem){ showToast(problem); return; }
+          if(!payload.length){ showToast('Add at least one ticket type.'); return; }
+          busy(saveTypes, apiRequest(base + '/ticket-types', { method:'PUT', body:{ types:payload } })).then(function(next){
+            showToast('Ticket types saved.');
+            if(next && next.types){ var ev = rowById(live.events, eventId); if(ev){ ev.isTicketed = true; ev.price = Math.min.apply(null, next.types.filter(function(t){ return t.active !== false; }).map(function(t){ return Number(t.price); })); } }
+            render(next);
+          }).catch(function(){});
+        });
+        typeActs.appendChild(saveTypes);
+        typesSec.appendChild(typeActs);
+
+        /* 2. Discount codes */
+        var codesSec = section('Discount codes', 'A code takes a percentage or an amount off. Give it a limit or an end date if you like. A code can never make a ticket free; give a complimentary ticket instead.');
+        arrayOf(data && data.promoCodes).forEach(function(c){
+          var row = make('div','ticket-line');
+          var text = make('div','ticket-line__text');
+          text.appendChild(make('strong','', c.code));
+          text.appendChild(make('span','ticket-sheet__note', [
+            c.kind === 'PERCENT' ? Number(c.value) + '% off' : formatMoney(c.value) + ' off',
+            c.ticketTypeName ? c.ticketTypeName + ' only' : null,
+            'used ' + formatCount(c.uses || 0) + (c.maxUses ? ' of ' + formatCount(c.maxUses) : ''),
+            c.validUntil ? 'until ' + formatDateShort(c.validUntil) : null,
+            c.active === false ? 'switched off' : null
+          ].filter(Boolean).join(' · ')));
+          row.appendChild(text);
+          var toggle = button('btn ghost', c.active === false ? 'Switch on' : 'Switch off', function(){
+            busy(toggle, apiRequest(base + '/promo-codes/' + encodeURIComponent(c.id), { method:'PATCH', body:{ active: c.active === false } })).then(render).catch(function(){});
+          });
+          row.appendChild(toggle);
+          codesSec.appendChild(row);
+        });
+        var codeForm = make('div','drawer-form');
+        var code = input('text', '', 'EARLY10'); code.maxLength = 40; code.style.textTransform = 'uppercase';
+        var kind = make('select'); [['PERCENT','Percentage off'],['AMOUNT','Rand amount off']].forEach(function(o){ var op = make('option','',o[1]); op.value = o[0]; kind.appendChild(op); });
+        var value = input('text', '', '10'); value.inputMode = 'decimal';
+        var maxUses = input('number', '', 'No limit'); maxUses.min = '1';
+        var validUntil = input('date', '');
+        var forType = make('select'); var anyOpt = make('option','','Any ticket'); anyOpt.value = ''; forType.appendChild(anyOpt);
+        types.forEach(function(t){ var op = make('option','', t.name); op.value = t.id; forType.appendChild(op); });
+        codeForm.appendChild(field('Code', code));
+        codeForm.appendChild(field('Discount', kind));
+        codeForm.appendChild(field('How much', value));
+        codeForm.appendChild(field('How many times', maxUses));
+        codeForm.appendChild(field('Ends on', validUntil));
+        if(types.length) codeForm.appendChild(field('For', forType));
+        codesSec.appendChild(codeForm);
+        var codeActs = make('div','inline-page-actions');
+        var addCode = button('btn primary', 'Add code', function(){
+          var amount = readMoney(value.value);
+          if(!(amount > 0)){ showToast('How much is the discount? Type a number like 10.'); return; }
+          busy(addCode, apiRequest(base + '/promo-codes', { method:'POST', body:{
+            code: code.value, kind: kind.value, value: amount,
+            maxUses: maxUses.value ? Number(maxUses.value) : null,
+            validUntil: validUntil.value ? validUntil.value + 'T23:59:00+02:00' : null,
+            ticketTypeId: forType.value || null
+          } })).then(function(next){ showToast('Code ' + String(code.value).toUpperCase() + ' added.'); render(next); }).catch(function(){});
+        });
+        codeActs.appendChild(addCode);
+        codesSec.appendChild(codeActs);
+
+        /* 3. Complimentary tickets */
+        var compSec = section('Complimentary tickets', 'A free ticket for a speaker, a worship team or a guest. They get the same ticket with a QR code. Send them the link.');
+        var compForm = make('div','drawer-form');
+        var cName = input('text', '', 'Full name'); cName.maxLength = 160;
+        var cPhone = input('tel', '', '082 123 4567');
+        var cEmail = input('email', '', 'Optional');
+        var cNote = input('text', '', 'Speaker, worship team…'); cNote.maxLength = 160;
+        var cType = make('select'); types.forEach(function(t){ var op = make('option','', t.name); op.value = t.id; cType.appendChild(op); });
+        compForm.appendChild(field('Name', cName));
+        compForm.appendChild(field('Phone', cPhone));
+        compForm.appendChild(field('Email', cEmail));
+        if(types.length) compForm.appendChild(field('Ticket', cType));
+        compForm.appendChild(field('Why', cNote));
+        compSec.appendChild(compForm);
+        var compResult = make('div','ticket-comp-result'); compResult.hidden = true;
+        var compActs = make('div','inline-page-actions');
+        var give = button('btn primary', 'Give ticket', function(){
+          busy(give, apiRequest(base + '/comp-tickets', { method:'POST', body:{
+            fullName: cName.value, phone: cPhone.value, email: cEmail.value, note: cNote.value, ticketTypeId: cType.value || null
+          } })).then(function(next){
+            var link = next && next.ticket && next.ticket.webTicketUrl;
+            lastComp = link ? { link:link, who:String(next.ticket.holderName || '') } : null;
+            render(next);
+            showToast('Ticket given.');
+          }).catch(function(){});
+        });
+        compActs.appendChild(give);
+        compSec.appendChild(compActs);
+        compSec.appendChild(compResult);
+        if(lastComp) showCompLink(lastComp.link, lastComp.who);
+        arrayOf(data && data.comps).forEach(function(c){
+          var row = make('div','ticket-line');
+          var text = make('div','ticket-line__text');
+          text.appendChild(make('strong','', c.fullName));
+          text.appendChild(make('span','ticket-sheet__note', [c.ticketTypeName, c.note, c.phone || c.email, labelize(c.status)].filter(Boolean).join(' · ')));
+          row.appendChild(text);
+          compSec.appendChild(row);
+        });
+
+        /* 4. What sold */
+        var sales = arrayOf(data && data.sales);
+        var salesSec = section('Sold', sales.length ? null : 'No paid tickets yet.');
+        sales.forEach(function(s){
+          var row = make('div','ticket-line');
+          var text = make('div','ticket-line__text');
+          text.appendChild(make('strong','', s.buyerName));
+          text.appendChild(make('span','ticket-sheet__note', [
+            (s.ticketTypeName || 'Ticket') + (s.quantity > 1 ? ' × ' + s.quantity : ''),
+            formatMoney(s.unitPrice) + (s.quantity > 1 ? ' each' : ''),
+            s.earlyBird ? 'early-bird' : null,
+            s.promoCode ? 'code ' + s.promoCode : null,
+            s.refunded ? 'cancelled and refunded' : null,
+            formatDateShort(s.createdAt)
+          ].filter(Boolean).join(' · ')));
+          row.appendChild(text);
+          salesSec.appendChild(row);
+        });
+
+        function showCompLink(link, who){
+          clear(compResult); compResult.hidden = false;
+          compResult.appendChild(make('p','ticket-sheet__note', (who ? who + '’s' : 'The') + ' ticket link. Send it on WhatsApp or SMS:'));
+          var linkBox = input('text', link); linkBox.readOnly = true; compResult.appendChild(linkBox);
+          compResult.appendChild(button('btn ghost', 'Copy link', function(){ copyText(link).then(function(){ showToast('Ticket link copied.'); }); }));
+        }
+        var acts = make('div','inline-page-actions');
+        acts.appendChild(button('btn ghost', 'Close', closeActionModal));
+        body.appendChild(acts);
+      }
+
+      apiRequest(base + '/ticketing').then(render).catch(function(err){
+        clear(body);
+        body.appendChild(make('p','ticket-sheet__note', err && err.message ? err.message : 'Could not load tickets.'));
+        body.appendChild(button('btn ghost', 'Close', closeActionModal));
+      });
+    }
     /* Several approved counts usually go to the bank as one deposit; the picks survive a page refresh until the
        deposit is created (or the page reloads). */
     var selectedCashCountIds = new Set();
@@ -13158,6 +13386,9 @@
           return;
         }else if(action === 'event-share'){
           resultPromise = copyText(eventPublicLink(rowById(live.events, id))).then(function(){ return { message:'Event link copied.', refresh:false }; });
+        }else if(action === 'event-tickets'){
+          openEventTicketsSheet(id);
+          return;
         }else if(action === 'event-registrations'){
           resultPromise = showEventRegistrations(id);
         }else if(action === 'event-export'){

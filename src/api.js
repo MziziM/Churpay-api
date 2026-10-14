@@ -1093,12 +1093,15 @@ export function listChurchLifeEvents({ limit = 50, includePastDays = 0 } = {}) {
   return request(`/church-life/events${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
-export function createChurchLifeEventTicketCheckout(eventId, { quantity = 1 } = {}) {
+export function createChurchLifeEventTicketCheckout(eventId, { quantity = 1, ticketTypeId = "", promoCode = "" } = {}) {
   const id = String(eventId || "").trim();
   if (!id) return Promise.reject(new Error("eventId is required"));
+  const body = { quantity: Math.max(1, Number.parseInt(String(quantity || "1"), 10) || 1) };
+  if (ticketTypeId) body.ticketTypeId = String(ticketTypeId);
+  if (String(promoCode || "").trim()) body.promoCode = String(promoCode).trim();
   return request(`/church-life/events/${encodeURIComponent(id)}/ticket-checkout`, {
     method: "POST",
-    body: { quantity: Math.max(1, Number.parseInt(String(quantity || "1"), 10) || 1) },
+    body,
   });
 }
 
