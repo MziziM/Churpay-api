@@ -5647,6 +5647,28 @@ async function syncChurchAttendanceFromCheckins({ churchId, serviceId, actorId =
     if (err?.code !== "42P01" && err?.code !== "42703") throw err;
   }
 
+  // Online check-ins (the stream link and the app) are attendance too, visitors included (founder 2026-10-14: 'visitor
+  // are not counted on streaming services like sunday school'). A member also checked in at the door counts once.
+  let onlineCount = 0;
+  let onlineVisitorsCount = 0;
+  try {
+    const onlineRow = await tx.one(
+      `
+      select count(*)::int as count,
+             count(*) filter (where upper(coalesce(sc.attendee_type, 'VISITOR')) <> 'MEMBER')::int as visitors
+      from church_service_stream_checkins sc
+      where sc.church_id = $1 and sc.service_id = $2
+        and not (sc.member_pk is not null and exists (select 1 from church_checkins cx where cx.service_id = sc.service_id and cx.member_pk = sc.member_pk))
+      `,
+      [safeChurchId, safeServiceId]
+    );
+    onlineCount = Number(onlineRow?.count || 0);
+    onlineVisitorsCount = Number(onlineRow?.visitors || 0);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+  firstTimeGuestsCount += onlineVisitorsCount;
+
   const existing = await tx.oneOrNone(
     `
     select
@@ -5663,8 +5685,8 @@ async function syncChurchAttendanceFromCheckins({ churchId, serviceId, actorId =
     [safeChurchId, safeServiceId]
   );
 
-  const totalAttendance = memberCheckinsCount + childrenCheckinsCount;
-  const liveAdultsCount = Math.max(Number(memberAgeBreakdown?.adultsCount || 0), 0);
+  const totalAttendance = memberCheckinsCount + childrenCheckinsCount + onlineCount;
+  const liveAdultsCount = Math.max(Number(memberAgeBreakdown?.adultsCount || 0), 0) + onlineCount;
   const liveYouthCount = Math.max(Number(memberAgeBreakdown?.youthCount || 0), 0);
   const liveChildrenCount = Math.max(Number(childrenCheckinsCount || 0), 0);
   const liveTotalAttendance = Math.max(Number(totalAttendance || 0), 0);
@@ -5808,6 +5830,10 @@ async function syncRecentChurchAttendanceFromCheckins({
       `
     : "";
 
+  const streamExistsSql = (await hasDbColumn("church_service_stream_checkins", "id"))
+    ? "or exists (select 1 from church_service_stream_checkins sc where sc.church_id = s.church_id and sc.service_id = s.id)"
+    : "";
+
   const services = await tx.manyOrNone(
     `
     select s.id
@@ -5822,6 +5848,7 @@ async function syncRecentChurchAttendanceFromCheckins({
           where c.church_id = s.church_id and c.service_id = s.id
         )
         ${childrenExistsSql}
+        ${streamExistsSql}
       )
     order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
     limit $5
@@ -24058,6 +24085,20 @@ router.get(
         hasDbColumn("payment_intents", "member_phone"),
         hasDbColumn("church_children_checkins", "id"),
       ]);
+      // Online check-ins (the stream link and the app) count as attendance too (founder 2026-10-14: 'visitor are not
+      // counted on streaming services like sunday school'). A member checked in both in person and online counts once.
+      const hasStreamCheckins = await hasDbColumn("church_service_stream_checkins", "id");
+      const ONLINE_ONLY_SQL = "not (sc.member_pk is not null and exists (select 1 from church_checkins cx where cx.service_id = sc.service_id and cx.member_pk = sc.member_pk))";
+      const onlineCount = (where, visitorsOnly = false) =>
+        hasStreamCheckins
+          ? `coalesce((select count(*)::int from church_service_stream_checkins sc join church_services s2 on s2.id = sc.service_id
+               where sc.church_id = $1 and ${where} and ${ONLINE_ONLY_SQL}${visitorsOnly ? " and upper(coalesce(sc.attendee_type, 'VISITOR')) <> 'MEMBER'" : ""}), 0)`
+          : "0";
+      const mainService2 = `coalesce(s2.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'`;
+      const weekOnline = (visitorsOnly) => onlineCount(`${mainService2} and s2.service_date >= $4::date and s2.service_date < $5::date and ($3::uuid is null or s2.campus_id = $3::uuid)
+                 and (s2.service_date::date - extract(dow from s2.service_date::date)::int)::date = s.week_start`, visitorsOnly);
+      const periodOnline = onlineCount(`${mainService2} and s2.service_date >= $2::date and s2.service_date < $5::date and ($4::uuid is null or s2.campus_id = $4::uuid)`);
+      const serviceOnline = onlineCount("sc.service_id = s.id");
 
       const txServiceDateExpr = hasTxServiceDate
         ? "coalesce(t.service_date, (t.created_at at time zone 'UTC')::date)"
@@ -24306,11 +24347,11 @@ router.get(
           )
           select
             s.week_start as "weekStart",
-            ${weeklyCheckInsExpr} as "checkInsCount",
-            ${weeklyAttendeesExpr} as "uniqueAttendees",
+            (${weeklyCheckInsExpr} + ${weekOnline(false)})::int as "checkInsCount",
+            (${weeklyAttendeesExpr} + ${weekOnline(false)})::int as "uniqueAttendees",
             ${weeklyChildrenCheckInsExpr} as "childrenCheckInsCount",
             ${weeklyChildrenAttendeesExpr} as "uniqueChildrenAttendees",
-            coalesce(a.first_time_visitors, 0)::int as "firstTimeVisitors",
+            (coalesce(a.first_time_visitors, 0) + ${weekOnline(true)})::int as "firstTimeVisitors",
             coalesce(a.returning_visitors, 0)::int as "returningVisitors",
             coalesce(g.giving_amount, 0)::numeric(12,2) as "givingAmount",
             coalesce(g.donor_count, 0)::int as "donorCount"
@@ -24381,8 +24422,8 @@ router.get(
               and (${txServiceDateExpr}) < $5::date
           )
           select
-            ${periodCheckInsExpr} as "checkInsCount",
-            ${periodAttendeesExpr} as "uniqueAttendees",
+            (${periodCheckInsExpr} + ${periodOnline})::int as "checkInsCount",
+            (${periodAttendeesExpr} + ${periodOnline})::int as "uniqueAttendees",
             ${periodChildrenCheckInsExpr} as "childrenCheckInsCount",
             ${periodChildrenAttendeesExpr} as "uniqueChildrenAttendees",
             (select count(*) from period_givers)::int as "uniqueGivers",
@@ -24501,8 +24542,8 @@ router.get(
               s.service_date as "serviceDate",
               s.campus_id as "campusId",
               coalesce(cc.name, 'Unspecified') as campus,
-              ${serviceCheckInsExpr} as "checkInsCount",
-              ${serviceAttendanceExpr} as "attendanceCount",
+              (${serviceCheckInsExpr} + ${serviceOnline})::int as "checkInsCount",
+              (${serviceAttendanceExpr} + ${serviceOnline})::int as "attendanceCount",
               (
                 select count(*)::int
                 from church_apologies a
@@ -24579,7 +24620,7 @@ router.get(
               s.service_date as "serviceDate",
               s.campus_id as "campusId",
               coalesce(cc.name, 'Unspecified') as campus,
-              ${serviceAttendanceExpr} as "attendanceCount"
+              (${serviceAttendanceExpr} + ${serviceOnline})::int as "attendanceCount"
             from church_services s
             left join church_campuses cc on cc.id = s.campus_id
             where s.church_id = $1
@@ -25841,6 +25882,7 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
          limit 1`,
         [churchId, serviceId, req.user.id, member?.full_name || "Member", member?.phone || null, member?.email || null, streamPlatform, notes, `MEMBER:${req.user.id}`]
       );
+      if (!online.idempotent) await trySyncChurchAttendanceFromCheckins({ churchId, serviceId, actorId: req.user?.id || null });
       return res.status(online.idempotent ? 200 : 201).json({
         ok: true,
         idempotent: online.idempotent === true,
@@ -27451,6 +27493,8 @@ router.post("/public/church-life/services/:serviceId/stream-checkins", async (re
       ]
     );
     if (!row) return res.status(500).json({ error: "Could not save stream check-in." });
+    // online check-ins count in the service's attendance straight away (2026-10-14)
+    if (row.idempotent !== true) await trySyncChurchAttendanceFromCheckins({ churchId, serviceId, actorId: null });
 
     // Anyone can open this page and type a phone number, so the answer never carries a member's details: only the
     // first name to greet them (2026-10-13; it used to return the matched member's full name, email and phone).
@@ -29808,6 +29852,18 @@ router.get(
         return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
       }
       const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+      // online check-ins count in a service's total (founder 2026-10-14: 'visitor are not counted on streaming services
+      // like sunday school'); a member also checked in at the door counts once
+      const hasStreamCheckins = await hasDbColumn("church_service_stream_checkins", "id");
+      const onlineJoin = hasStreamCheckins
+        ? `left join lateral (
+            select count(*)::int as count,
+                   count(*) filter (where upper(coalesce(sc.attendee_type, 'VISITOR')) <> 'MEMBER')::int as visitors
+            from church_service_stream_checkins sc
+            where sc.service_id = s.id and sc.church_id = s.church_id
+              and not (sc.member_pk is not null and exists (select 1 from church_checkins cx where cx.service_id = sc.service_id and cx.member_pk = sc.member_pk))
+          ) oc on true`
+        : "left join lateral (select 0::int as count, 0::int as visitors) oc on true";
 
       const rows = await db.manyOrNone(
         `
@@ -29843,11 +29899,14 @@ router.get(
           ${hasChildrenCheckins ? 'coalesce(cci.count, 0)::int as "childrenCheckInsCount",' : '0::int as "childrenCheckInsCount",'}
           ${
             hasChildrenCheckins
-              ? '(coalesce(ci.count, 0) + coalesce(cci.count, 0))::int as "totalCheckInsCount",'
-              : 'coalesce(ci.count, 0)::int as "totalCheckInsCount",'
+              ? '(coalesce(ci.count, 0) + coalesce(cci.count, 0) + coalesce(oc.count, 0))::int as "totalCheckInsCount",'
+              : '(coalesce(ci.count, 0) + coalesce(oc.count, 0))::int as "totalCheckInsCount",'
           }
+          coalesce(oc.count, 0)::int as "onlineCheckInsCount",
+          coalesce(oc.visitors, 0)::int as "onlineVisitorsCount",
           coalesce(ap.count, 0)::int as "apologiesCount"
         from church_services s
+        ${onlineJoin}
         left join church_group_meetings gm on gm.service_id = s.id and gm.church_id = s.church_id
         left join church_groups g on g.id = gm.group_id and g.church_id = s.church_id
         left join lateral (
