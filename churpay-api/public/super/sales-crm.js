@@ -10,9 +10,9 @@
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
   var SIZES=[['','Not known'],['SMALL','Under 100 members'],['MEDIUM','100 – 499 members'],['LARGE','500+ members']];
   /* What a rep can say happened, in the words they use: [kind, outcome, label, icon, a planned step it finishes]. */
-  var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null],['EMAIL','','Email sent','mail',/e-?mail|\bmail\b/i],['CALL','VOICEMAIL','Left voicemail','phone-pause',null],['WHATSAPP','REACHED','WhatsApp reply received','message-reply',null]];
+  var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null],['EMAIL','','Email sent','mail',/e-?mail|\bmail\b/i],['CALL','VOICEMAIL','Left voicemail','phone-pause',null],['WHATSAPP','REACHED','WhatsApp reply received','message-reply',null],['EMAIL','REPLIED','Email reply received','mail-opened',null]];
   // the order a rep reads them in: voicemail sits beside No answer (founder 2026-10-12)
-  function doneList(){ return [0,1,8,2,9,3,4,5,7,6].map(function(i){ return DONE_ACTIONS[i]; }); }
+  function doneList(){ return [0,1,8,2,9,3,4,5,7,10,6].map(function(i){ return DONE_ACTIONS[i]; }); }
   // the action that finishes a planned step; booking is checked before the demo itself ("Call to book a demo" = booked)
   function doneActionFor(step){ var t=String(step||''); if(!t.trim()) return null; var order=[4,3,5,7,2,0]; /* email before WhatsApp: "Send the pricing by email" is an email */ for(var i=0;i<order.length;i++){ var a=DONE_ACTIONS[order[i]]; if(a[4]&&a[4].test(t)) return a; } return null; }
   var KINDS={CALL:['phone','Call'],WHATSAPP:['brand-whatsapp','WhatsApp'],VISIT:['map-pin','Visit'],DEMO:['presentation','Demo'],EMAIL:['mail','Email'],NOTE:['note','Note'],STAGE:['arrows-right','Update']};
@@ -1062,8 +1062,8 @@
         var team=cardEl('Per rep',d.from===d.to?dayName(d.from):dayName(d.from)+' to '+dayName(d.to));
         var rows=make('div','rows');
         d.summary.forEach(function(r){
-          var done=r.calls+r.whatsapp+r.emails+r.visits+r.demos+r.notes;
-          var bits=[r.calls?r.calls+' call'+(r.calls===1?'':'s')+' ('+r.reached+' answered)':'',r.whatsapp?r.whatsapp+' WhatsApp':'',r.visits?r.visits+' visit'+(r.visits===1?'':'s'):'',r.demos?r.demos+' demo'+(r.demos===1?'':'s'):'',r.emails?r.emails+' email'+(r.emails===1?'':'s'):'',r.leadsAdded?r.leadsAdded+' new lead'+(r.leadsAdded===1?'':'s'):'',r.won?r.won+' won':''].filter(Boolean).join(' · ');
+          var done=r.calls+r.whatsapp+r.emails+(r.emailReplies||0)+r.visits+r.demos+r.notes;
+          var bits=[r.calls?r.calls+' call'+(r.calls===1?'':'s')+' ('+r.reached+' answered)':'',r.whatsapp?r.whatsapp+' WhatsApp':'',r.visits?r.visits+' visit'+(r.visits===1?'':'s'):'',r.demos?r.demos+' demo'+(r.demos===1?'':'s'):'',r.emails?r.emails+' email'+(r.emails===1?'':'s'):'',r.replies?r.replies+' repl'+(r.replies===1?'y':'ies'):'',r.leadsAdded?r.leadsAdded+' new lead'+(r.leadsAdded===1?'':'s'):'',r.won?r.won+' won':''].filter(Boolean).join(' · ');
           var meta=done?bits+' · '+r.churches+' church'+(r.churches===1?'':'es'):(r.leadsAdded?bits:'Nothing logged'+(r.lastActivityAt?' · last activity '+whenLabel(r.lastActivityAt):''));
           var row=illoRow('ob-people',r.fullName,meta,make('em','stw '+(done?'ok':'late'),done?String(done):'0'));
           row.style.cursor='pointer'; row.addEventListener('click',function(){ repSel.value=r.email; load(); });
@@ -1078,7 +1078,7 @@
           var row=make('div','sales-crm-agenda-row');
           var t=make('div','sales-crm-time',new Date(a.at).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'})); t.appendChild(make('small','',(a.repName||'').split(' ')[0])); row.appendChild(t);
           var who=make('div','sales-crm-cell'); who.appendChild(make('b','',a.churchName)); who.appendChild(make('small','',[a.area,a.place].filter(Boolean).join(' · '))); row.appendChild(who);
-          var k=KINDS[a.kind]||['note',a.kind]; var what=make('div','sales-crm-cell'); var head=make('b'); head.appendChild(icon(k[0])); head.appendChild(document.createTextNode(' '+k[1]+(OUT[a.outcome]?' · '+(a.kind==='CALL'?OUT[a.outcome]:a.outcome==='REACHED'?'sent':OUT[a.outcome]):'')+(a.photos?' · '+a.photos+' photo'+(a.photos===1?'':'s'):'')+(a.voice?' · voice note':''))); what.appendChild(head); if(a.note) what.appendChild(make('small','',a.note)); row.appendChild(what);
+          var k=KINDS[a.kind]||['note',a.kind]; var what=make('div','sales-crm-cell'); var head=make('b'); head.appendChild(icon(k[0])); head.appendChild(document.createTextNode(' '+k[1]+(a.reply?' · they replied':OUT[a.outcome]?' · '+(a.kind==='CALL'?OUT[a.outcome]:a.outcome==='REACHED'?'sent':OUT[a.outcome]):'')+(a.photos?' · '+a.photos+' photo'+(a.photos===1?'':'s'):'')+(a.voice?' · voice note':''))); what.appendChild(head); if((a.chat||[]).length) what.appendChild(chatView(a.chat,a.at)); if(a.note) what.appendChild(make('small','',a.note)); row.appendChild(what);
           var btns=make('div','sales-crm-row-btns'); var open=make('button','btn ghost','Open'); open.type='button'; open.addEventListener('click',function(){ openLead(a.leadId); }); btns.appendChild(open); row.appendChild(btns);
           list.appendChild(row);
         });
@@ -1259,7 +1259,9 @@
         if(wa){ var a=make('button','btn primary'); a.type='button'; a.appendChild(icon('brand-whatsapp')); a.appendChild(document.createTextNode(' WhatsApp')); a.addEventListener('click',function(){ openMessagePicker(state,lead,'WHATSAPP',function(note){ logActivity(lead,'WHATSAPP','REACHED','WhatsApp',note); }); }); reach.appendChild(a); }
         if(lead.phone){ var rr=make('button','btn ghost'); rr.type='button'; rr.appendChild(icon('message-reply')); rr.appendChild(document.createTextNode(' Their reply')); rr.addEventListener('click',function(){ logActivity(lead,'WHATSAPP','REACHED','WhatsApp reply received'); }); reach.appendChild(rr); }
         if(lead.phone){ var c=make('a','btn ghost'); c.href='tel:'+String(lead.phone).replace(/[^\d+]/g,''); c.appendChild(icon('phone')); c.appendChild(document.createTextNode(' '+lead.phone)); reach.appendChild(c); }
-        if(lead.email){ var m=make('button','btn ghost'); m.type='button'; m.appendChild(icon('mail')); m.appendChild(document.createTextNode(' Email')); m.addEventListener('click',function(){ openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email',note); },function(){ refresh(); }); }); reach.appendChild(m); }
+        if(lead.email){ var m=make('button','btn ghost'); m.type='button'; m.appendChild(icon('mail')); m.appendChild(document.createTextNode(' Email')); m.addEventListener('click',function(){ openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email',note); },function(){ refresh(); }); }); reach.appendChild(m);
+          // a reply that came to the rep's own mailbox (founder 2026-10-15: 'no reply even on emails')
+          var er=make('button','btn ghost'); er.type='button'; er.appendChild(icon('mail-opened')); er.appendChild(document.createTextNode(' Their email reply')); er.addEventListener('click',function(){ logActivity(lead,'EMAIL','REPLIED','Email reply received'); }); reach.appendChild(er); }
         var edit=make('button','btn ghost'); edit.type='button'; edit.appendChild(icon('pencil')); edit.appendChild(document.createTextNode(' Edit')); reach.appendChild(edit);
         if(lead.stage!=='WON'&&lead.stage!=='LOST'){ var prop=make('button','btn ghost'); prop.type='button'; prop.appendChild(icon('file-certificate')); prop.appendChild(document.createTextNode(' Proposal')); prop.addEventListener('click',function(){ makeProposal(lead); }); reach.appendChild(prop); }
         body.appendChild(reach);
@@ -1418,7 +1420,7 @@
           }
           var a=item.acts[0];
           var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER'||a.outcome==='VOICEMAIL';
-          var replied=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; });
+          var replied=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; })||a.outcome==='REPLIED'||(a.kind==='EMAIL'&&a.actorName==='system');
           var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?(a.outcome==='VOICEMAIL'?' · voicemail left':' · no answer'):'')+(replied?' · reply received':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
           if((a.chat||[]).length) row.querySelector('span').appendChild(chatView(a.chat,a.createdAt));
           entryExtras(a, row.querySelector('span'));
@@ -1574,7 +1576,7 @@
       function logActivity(lead, kind, outcome, label, presetNote, skipEmailChoice){
         // an email written in the CRM carries a reply address, so the church's answer files itself on this lead (founder
         // 2026-10-12: 38 emails were logged and no reply came back; they went out from the rep's own mailbox)
-        if(kind==='EMAIL'&&lead.email&&!skipEmailChoice){
+        if(kind==='EMAIL'&&outcome!=='REPLIED'&&lead.email&&!skipEmailChoice){
           return formPanel({title:'Email · '+lead.churchName,detail:lead.email,mode:'Log',submitText:'Next',fields:[{key:'how',label:'How',type:'select',value:'here',options:[{value:'here',label:'Write it here: their reply comes back to this church'},{value:'logged',label:'I already sent it from my own email'}]}]})
             .then(function(v){ if(!v) return; if(v.how==='logged') return logActivity(lead,kind,outcome,label,presetNote,true);
               openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email sent',note,true); },function(){ refresh(); }); })
@@ -1602,7 +1604,7 @@
         var chatFields=kind==='WHATSAPP'?[{key:'chat',label:replyLog?'Their reply, copied from WhatsApp':'The chat, copied from WhatsApp',type:'custom',wide:true,build:function(){ return chatField(lead,replyLog?'CHURCH':'REP',presetNote&&!replyLog?[{from:'REP',name:(state.me&&state.me.fullName)||'',at:'',text:presetNote}]:null,(state.me&&state.me.fullName)||''); }}]:[];
         if(kind==='WHATSAPP'&&!replyLog) presetNote='';
         return formPanel({title:label,detail:lead.churchName,mode:'Log',submitText:'Log it',fields:chatFields.concat([
-          {key:'note',label:kind==='NOTE'?'Note':kind==='WHATSAPP'?'Your note (optional)':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE',value:presetNote||'',placeholder:noAnswer?'Optional':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
+          {key:'note',label:kind==='NOTE'?'Note':kind==='WHATSAPP'?'Your note (optional)':outcome==='REPLIED'?'Their reply, copied from the email':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE'||outcome==='REPLIED',value:presetNote||'',placeholder:noAnswer?'Optional':outcome==='REPLIED'?'Paste what they wrote':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
         ].concat(demoFields,sizeFields,[
           {type:'section',label:booked?'The demo':'Next step'},
           {key:'nextStep',label:booked?'What it is':'What happens next',value:nextValue,placeholder:'Send onboarding link'},

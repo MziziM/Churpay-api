@@ -482,7 +482,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // Every update a rep logs reaches the owner as a notification (founder 2026-10-09: "any update we get from Sine
   // should be on notification, then open her team activity"). Only reps' own entries: the owner's and Churpay's are
   // not news to the owner.
-  const OUTCOME_WORDS = { REACHED: "answered", NO_ANSWER: "no answer", VOICEMAIL: "voicemail", BUSY: "busy", CALLBACK: "call back", WRONG_NUMBER: "wrong number" };
+  const OUTCOME_WORDS = { REACHED: "answered", REPLIED: "they replied", NO_ANSWER: "no answer", VOICEMAIL: "voicemail", BUSY: "busy", CALLBACK: "call back", WRONG_NUMBER: "wrong number" };
   async function notifyOwnersOfRepActivity(t, leadId, { id, kind, outcome, note, actorEmail }) {
     const rep = await t.oneOrNone(
       `select coalesce(r.full_name, c.email) as name from super_admin_credentials c left join sales_reps r on lower(r.email) = lower(c.email)
@@ -1726,7 +1726,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const body = req.body || {};
       const kind = oneOf(body.kind, ACTIVITY_KINDS, null);
       if (!kind) throw failure(400, "Choose what happened: call, WhatsApp, visit, demo, email or note.");
-      const outcome = ["CALL", "WHATSAPP"].includes(kind) ? oneOf(body.outcome, ACTIVITY_OUTCOMES, null) : null;
+      // an email reply that went to the rep's own mailbox is logged by the rep (founder 2026-10-15: 'no reply even on emails')
+      const outcome = ["CALL", "WHATSAPP"].includes(kind) ? oneOf(body.outcome, ACTIVITY_OUTCOMES, null) : kind === "EMAIL" && body.outcome === "REPLIED" ? "REPLIED" : null;
       let note = text(body.note, 2000);
       if (kind === "NOTE" && !note) throw failure(400, "Write the note first.");
       const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
@@ -1787,7 +1788,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
         }
         // Actually reaching them moves a NEW lead on by itself and clears the no-answer streak; an unanswered call does not.
-        const reached = outcome === "REACHED" || ["VISIT", "DEMO"].includes(kind);
+        const reached = outcome === "REACHED" || outcome === "REPLIED" || ["VISIT", "DEMO"].includes(kind);
         await t.none(
           `update sales_leads set
              last_activity_at = now(),
@@ -1944,7 +1945,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     recipients = [...new Set(recipients)].filter((e) => e && e !== author);
     if (!recipients.length) return;
     const KIND = { CALL: "Call", WHATSAPP: "WhatsApp", VISIT: "Visit", DEMO: "Demo", EMAIL: "Email", NOTE: "Note", STAGE: "Update" };
-    const OUT = { REACHED: "answered", NO_ANSWER: "no answer", VOICEMAIL: "voicemail left" };
+    const OUT = { REACHED: "answered", NO_ANSWER: "no answer", VOICEMAIL: "voicemail left", REPLIED: "they replied" };
     const when = new Date(row.createdAt).toLocaleString("en-ZA", { timeZone: SALES_TIMEZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
     const base = String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
     for (const to of recipients) {

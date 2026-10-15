@@ -5,6 +5,9 @@ import { sendEmail as defaultSendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail as defaultBranded } from "./email-branding.js";
 
 const SALES_TIMEZONE = "Africa/Johannesburg";
+// the church answered: an email reply (filed by the CRM mailbox, or logged by the rep) or a WhatsApp chat with their message in it
+const REPLY = `((lower(a.actor_email) = 'system' and a.kind = 'EMAIL') or (a.kind = 'EMAIL' and a.outcome = 'REPLIED')
+  or (a.kind = 'WHATSAPP' and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(a.chat) = 'array' then a.chat else '[]'::jsonb end) m where m->>'from' = 'CHURCH')))`;
 
 export function todayInJohannesburg(now = new Date()) {
   return new Date(now.getTime() + 2 * 3600 * 1000).toISOString().slice(0, 10);
@@ -15,30 +18,37 @@ export async function loadTeamActivity({ from, to, rep = "" } = {}) {
   const window = `a.created_at >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and a.created_at < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
   const leadWindow = (col) => `${col} >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and ${col} < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
   const params = [from, to];
-  const repWhere = repFilter ? (params.push(repFilter), `lower(a.actor_email) = $${params.length}`) : "lower(a.actor_email) <> 'system'";
+  // a church's email reply filed by the CRM mailbox is logged by 'system': it counts for the rep who owns the church
+  // (founder 2026-10-15: 'in team activity we have whatsapp sent only no reply even on emails')
+  const who = `(case when lower(a.actor_email) = 'system' then lower(l.owner_email) else lower(a.actor_email) end)`;
+  const repWhere = repFilter ? (params.push(repFilter), `${who} = $${params.length}`) : `(lower(a.actor_email) <> 'system' or (a.kind = 'EMAIL' and l.owner_email is not null))`;
+  const shown = `${window} and ${repWhere} and a.kind <> 'STAGE' and (lower(a.actor_email) <> 'system' or a.kind = 'EMAIL')`;
   const [items, counts, added, won, reps] = await Promise.all([
     db.any(
-      `select a.id, a.kind, a.outcome, a.note, a.place, a.created_at as "at", a.edited_at as "editedAt",
+      `select a.id, a.kind, a.outcome, a.note, a.place, a.chat, a.created_at as "at", a.edited_at as "editedAt",
               l.id as "leadId", l.church_name as "churchName", l.area,
-              lower(a.actor_email) as "repEmail", coalesce(r.full_name, a.actor_email) as "repName",
+              ${REPLY} as reply,
+              ${who} as "repEmail", coalesce(r.full_name, ${who}) as "repName",
               (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind = 'PHOTO') as photos,
               (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind <> 'PHOTO') as voice
          from sales_activities a join sales_leads l on l.id = a.lead_id
-         left join sales_reps r on lower(r.email) = lower(a.actor_email)
-        where ${window} and ${repWhere} and a.kind <> 'STAGE'
+         left join sales_reps r on lower(r.email) = ${who}
+        where ${shown}
         order by a.created_at desc limit 400`, params),
     db.any(
-      `select lower(a.actor_email) as email,
+      `select ${who} as email,
               count(*) filter (where a.kind = 'CALL')::int as calls,
               count(*) filter (where a.kind = 'CALL' and a.outcome = 'REACHED')::int as reached,
               count(*) filter (where a.kind = 'CALL' and a.outcome = 'NO_ANSWER')::int as "noAnswer",
               count(*) filter (where a.kind = 'WHATSAPP')::int as whatsapp,
-              count(*) filter (where a.kind = 'EMAIL')::int as emails,
+              count(*) filter (where a.kind = 'EMAIL' and not ${REPLY})::int as emails,
+              count(*) filter (where ${REPLY})::int as replies,
+              count(*) filter (where a.kind = 'EMAIL' and ${REPLY})::int as "emailReplies",
               count(*) filter (where a.kind = 'VISIT')::int as visits,
               count(*) filter (where a.kind = 'DEMO')::int as demos,
               count(*) filter (where a.kind = 'NOTE')::int as notes,
               count(distinct a.lead_id)::int as churches
-         from sales_activities a where ${window} and ${repWhere} and a.kind <> 'STAGE' group by 1`, params),
+         from sales_activities a join sales_leads l on l.id = a.lead_id where ${shown} group by 1`, params),
     db.any(`select lower(l.created_by) as email, count(*)::int as n from sales_leads l where ${leadWindow("l.created_at")} group by 1`, [from, to]),
     db.any(`select lower(l.owner_email) as email, count(*)::int as n from sales_leads l where l.stage = 'WON' and ${leadWindow("l.won_at")} group by 1`, [from, to]),
     db.any(`select lower(r.email) as email, r.full_name as "fullName",
@@ -52,7 +62,7 @@ export async function loadTeamActivity({ from, to, rep = "" } = {}) {
   const summary = people.map((p) => ({
     ...p,
     calls: c[p.email]?.calls || 0, reached: c[p.email]?.reached || 0, noAnswer: c[p.email]?.noAnswer || 0,
-    whatsapp: c[p.email]?.whatsapp || 0, emails: c[p.email]?.emails || 0, visits: c[p.email]?.visits || 0,
+    whatsapp: c[p.email]?.whatsapp || 0, emails: c[p.email]?.emails || 0, replies: c[p.email]?.replies || 0, emailReplies: c[p.email]?.emailReplies || 0, visits: c[p.email]?.visits || 0,
     demos: c[p.email]?.demos || 0, notes: c[p.email]?.notes || 0, churches: c[p.email]?.churches || 0,
     leadsAdded: ad[p.email]?.n || 0, won: w[p.email]?.n || 0,
   }));
@@ -62,8 +72,15 @@ export async function loadTeamActivity({ from, to, rep = "" } = {}) {
 // ---- the owner's 18:00 email: each rep's day, so nobody has to open every church ----------------------------
 const KIND_LABEL = { CALL: "Call", WHATSAPP: "WhatsApp", VISIT: "Visit", DEMO: "Demo", EMAIL: "Email", NOTE: "Note" };
 const OUTCOME_LABEL = { REACHED: "answered", NO_ANSWER: "no answer" };
-// a call is answered; a WhatsApp or email is sent
-const outcomeLabel = (a) => (a.outcome === "REACHED" && a.kind !== "CALL" ? " · sent" : OUTCOME_LABEL[a.outcome] ? ` · ${OUTCOME_LABEL[a.outcome]}` : "");
+// a call is answered; a WhatsApp or email is sent, or the church replied
+const outcomeLabel = (a) => (a.reply ? " · they replied" : a.outcome === "REACHED" && a.kind !== "CALL" ? " · sent" : OUTCOME_LABEL[a.outcome] ? ` · ${OUTCOME_LABEL[a.outcome]}` : "");
+// what the line says: the rep's note, else the chat itself (their reply when there is one, else what was sent)
+export function entryText(a) {
+  if (a.note) return String(a.note);
+  const chat = Array.isArray(a.chat) ? a.chat : [];
+  const theirs = chat.filter((m) => m.from === "CHURCH");
+  return (theirs.length ? theirs : chat).map((m) => m.text).join(" / ");
+}
 const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -75,6 +92,7 @@ export function repDayLine(r) {
     r.visits ? plural(r.visits, "visit", "visits") : "",
     r.demos ? plural(r.demos, "demo", "demos") : "",
     r.emails ? plural(r.emails, "email", "emails") : "",
+    r.replies ? plural(r.replies, "reply", "replies") : "",
     r.leadsAdded ? plural(r.leadsAdded, "new lead", "new leads") : "",
     r.won ? `${r.won} won` : "",
   ].filter(Boolean);
@@ -85,7 +103,7 @@ export function buildTeamDayEmail(data, { buildBrandedInfoEmail = defaultBranded
   const t = data.summary.reduce((a, r) => ({ calls: a.calls + r.calls, visits: a.visits + r.visits, demos: a.demos + r.demos, whatsapp: a.whatsapp + r.whatsapp, quiet: a.quiet + (repDayLine(r) === "Nothing logged today" ? 1 : 0) }), { calls: 0, visits: 0, demos: 0, whatsapp: 0, quiet: 0 });
   const headline = [t.calls ? plural(t.calls, "call", "calls") : "", t.whatsapp ? `${t.whatsapp} WhatsApp` : "", t.visits ? plural(t.visits, "visit", "visits") : "", t.demos ? plural(t.demos, "demo", "demos") : ""].filter(Boolean).join(", ") || "nothing logged";
   const time = (v) => new Date(v).toLocaleTimeString("en-ZA", { timeZone: SALES_TIMEZONE, hour: "2-digit", minute: "2-digit", hour12: false });
-  const list = data.items.slice(0, 30).map((a) => `<tr><td style="padding:6px 10px 6px 0;color:#525C66;font-size:13px;white-space:nowrap;vertical-align:top;">${esc(time(a.at))}</td><td style="padding:6px 0;font-size:13px;color:#141B22;vertical-align:top;"><b>${esc(a.churchName)}</b> · ${esc(String(a.repName || "").split(" ")[0])}<br><span style="color:#525C66;">${esc(KIND_LABEL[a.kind] || a.kind)}${outcomeLabel(a)}${a.photos ? ` · ${plural(a.photos, "photo", "photos")}` : ""}${a.voice ? " · voice note" : ""}${a.note ? " · " + esc(String(a.note).slice(0, 140)) : ""}</span></td></tr>`).join("");
+  const list = data.items.slice(0, 30).map((a) => `<tr><td style="padding:6px 10px 6px 0;color:#525C66;font-size:13px;white-space:nowrap;vertical-align:top;">${esc(time(a.at))}</td><td style="padding:6px 0;font-size:13px;color:#141B22;vertical-align:top;"><b>${esc(a.churchName)}</b> · ${esc(String(a.repName || "").split(" ")[0])}<br><span style="color:#525C66;">${esc(KIND_LABEL[a.kind] || a.kind)}${outcomeLabel(a)}${a.photos ? ` · ${plural(a.photos, "photo", "photos")}` : ""}${a.voice ? " · voice note" : ""}${entryText(a) ? " · " + esc(entryText(a).slice(0, 140)) : ""}</span></td></tr>`).join("");
   const extraHtml = data.items.length
     ? `<p style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#141B22;">What happened</p><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;">${list}</table>${data.items.length > 30 ? `<p style="margin:8px 0 0;font-size:12px;color:#525C66;">And ${data.items.length - 30} more in Team activity.</p>` : ""}`
     : "";
@@ -97,7 +115,7 @@ export function buildTeamDayEmail(data, { buildBrandedInfoEmail = defaultBranded
     statusPill: "TEAM · " + new Date(`${data.from}T12:00:00+02:00`).toLocaleDateString("en-ZA", { timeZone: SALES_TIMEZONE, weekday: "long", day: "numeric", month: "long" }).toUpperCase(),
     details: data.summary.map((r) => [r.fullName, repDayLine(r)]),
     extraHtml,
-    extraText: data.items.slice(0, 30).map((a) => `${time(a.at)} · ${a.churchName} · ${a.repName} · ${KIND_LABEL[a.kind] || a.kind}${outcomeLabel(a)}${a.note ? " · " + a.note : ""}`),
+    extraText: data.items.slice(0, 30).map((a) => `${time(a.at)} · ${a.churchName} · ${a.repName} · ${KIND_LABEL[a.kind] || a.kind}${outcomeLabel(a)}${entryText(a) ? " · " + entryText(a) : ""}`),
     notes: ["Open Team activity in the CRM for any other day, or to see one rep only."],
     actionLabel: "Open Team activity",
     actionUrl: `${portalBase()}/super/portal`,
