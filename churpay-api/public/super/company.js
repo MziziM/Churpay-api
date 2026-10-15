@@ -70,7 +70,24 @@
 
   var data=null, hosts={}, mounted=false, year=null;
   function load(){ return request('/company'+(year?'?year='+year:'')).then(function(d){ data=d; year=d.year; renderAll(); }).catch(fail); }
-  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); }
+  /* ---- Launch (founder 2026-10-15: 'please move launch to company not crm'): the launch plan, owner only ---- */
+  function openLaunchPlan(){ return request('/company/launch-plan').then(function(d){ if(window.LockUI) LockUI.viewer('Launch 2027',d.html||'','A pastors\u2019 breakfast in Johannesburg · draft 1 · print, or save it as a PDF'); }).catch(function(err){ C().toast(err.message||'Could not open the launch plan'); }); }
+  function renderLaunch(host){
+    if(!host) return; clear(host); var L=window.LockUI; if(!L) return;
+    var open=make('button','btn primary'); open.type='button'; open.appendChild(icon('confetti')); open.appendChild(document.createTextNode(' Open the launch plan')); open.addEventListener('click',openLaunchPlan);
+    var c=L.card('Launch 2027','A pastors\u2019 breakfast in Johannesburg · draft 1, 15 October 2026');
+    c.appendChild(L.big('40','demos booked on the morning · the target'));
+    var r=L.rows();
+    [['ob-cal','Thursday 11 March 2027, 08:00\u201311:30','Proposed · two weeks before Easter','wait','Proposed'],
+     ['ob-people','250 invited, 100\u2013120 in the room','A pastor and the church\u2019s treasurer together · RSVPs on a Churpay event page','off','Guests'],
+     ['ob-mic','Six speakers','Host pastor, a senior leader, you, a pastor of a live church, a treasurer and an MC · names by 4 December','wait','Choose'],
+     ['ob-coins','R56 800 in full, R28 000 lean','Estimates until quoted','wait','Budget'],
+     ['ob-cert','15 churches signed by 31 March, 10 paying by 30 April','Every guest called within 48 hours','off','Targets'],
+     ['ob-gift','Six decisions by 31 October','Date, speakers, host church, budget, launch offer, livestream','late','Decide']
+    ].forEach(function(x){ r.appendChild(L.row({illo:x[0],title:x[1],meta:x[2],kind:x[3],word:x[4],onClick:openLaunchPlan})); });
+    c.appendChild(r); c.appendChild(L.actions([open])); host.appendChild(c);
+  }
+  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); renderLaunch(hosts.launch); }
 
   /* ---- the lock's three blocks at the top of the tab: the record, the policies, the goals ---- */
   function overviewBlocks(){

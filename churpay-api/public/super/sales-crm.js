@@ -566,23 +566,6 @@
     }).catch(function(err){ clear(host); host.appendChild(make('p','table-count-note',err.message||'Could not load the sources')); });
   }
   /* ---- church kit stock (owner, founder 2026-10-08): what Churpay holds, and paid orders waiting for delivery ---- */
-  /* ---- Launch (founder 2026-10-15: 'add launch on crm' · 'super portal'): the launch plan, owner only ---- */
-  function openLaunchPlan(){ return request('/launch-plan').then(function(d){ if(window.LockUI) LockUI.viewer('Launch 2027',d.html||'','A pastors\u2019 breakfast in Johannesburg · draft 1 · print, or save it as a PDF'); }).catch(function(err){ toast(err.message||'Could not open the launch plan'); }); }
-  function renderLaunch(host){
-    clear(host); host.classList.add('sales-crm','section-page-generated','lock'); var L=window.LockUI; if(!L) return;
-    var open=make('button','btn primary'); open.type='button'; open.appendChild(icon('confetti')); open.appendChild(document.createTextNode(' Open the launch plan')); open.addEventListener('click',openLaunchPlan);
-    var c=L.card('Launch 2027','A pastors\u2019 breakfast in Johannesburg · draft 1, 15 October 2026');
-    c.appendChild(L.big('40','demos booked on the morning · the target'));
-    var r=L.rows();
-    [['ob-cal','Thursday 11 March 2027, 08:00\u201311:30','Proposed · two weeks before Easter','wait','Proposed'],
-     ['ob-people','250 invited, 100\u2013120 in the room','A pastor and the church\u2019s treasurer together · RSVPs on a Churpay event page','off','Guests'],
-     ['ob-mic','Six speakers','Host pastor, a senior leader, you, a pastor of a live church, a treasurer and an MC · names by 4 December','wait','Choose'],
-     ['ob-coins','R56 800 in full, R28 000 lean','Estimates until quoted','wait','Budget'],
-     ['ob-cert','15 churches signed by 31 March, 10 paying by 30 April','Every guest called within 48 hours','off','Targets'],
-     ['ob-gift','Six decisions by 31 October','Date, speakers, host church, budget, launch offer, livestream','late','Decide']
-    ].forEach(function(x){ r.appendChild(L.row({illo:x[0],title:x[1],meta:x[2],kind:x[3],word:x[4],onClick:openLaunchPlan})); });
-    c.appendChild(r); c.appendChild(L.actions([open])); host.appendChild(c);
-  }
   function renderKitStock(host){
     clear(host); host.classList.add('sales-crm','section-page-generated'); host.appendChild(make('p','table-count-note','Loading…'));
     request('/kit/stock').then(function(d){ clear(host);
@@ -1843,5 +1826,5 @@
   if(IS_OWNER_PORTAL){ window.setTimeout(railCount,800); window.setInterval(railCount,120000); if(window.ChurpayLive) window.ChurpayLive.on(function(ev){ if(ev.t==='sales_notifications'||ev.t==='resync') railCount(); }); }
   // a file the API serves only with the token, fetched fresh each time (a payslip PDF changes when the run does)
   function fileBlob(path){ return fetch(API+path,{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'}).then(function(res){ if(!res.ok) return res.text().then(function(t){ var j=null; try{ j=JSON.parse(t); }catch(_e){} throw new Error((j&&j.error)||('HTTP '+res.status)); }); return res.blob(); }); }
-  window.SalesCrm={fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderLaunch:renderLaunch,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  window.SalesCrm={fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();
