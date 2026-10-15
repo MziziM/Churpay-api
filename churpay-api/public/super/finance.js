@@ -40,13 +40,13 @@
   }
   var STREAMS=[['fees','Giving fees'],['subscriptions','Subscriptions'],['packs','Message packs'],['kit','Church kit']];
   var STREAM_ILLO={fees:'ob-gift',subscriptions:'ob-coins',packs:'ob-chat',kit:'ob-laptop'};
-  var COST_ILLO={TECH:'ob-laptop',MESSAGING:'ob-chat',APPS:'ob-qr',MARKETING:'ob-speaker',TRAVEL:'ob-car',OFFICE:'ob-call',PROFESSIONAL:'ob-cert',HARDWARE:'ob-projector',BANK:'ob-bank',SALARIES_OTHER:'ob-people',OTHER:'ob-coins'};
+  var COST_ILLO={LOAN_INTEREST:'ob-bank',TECH:'ob-laptop',MESSAGING:'ob-chat',APPS:'ob-qr',MARKETING:'ob-speaker',TRAVEL:'ob-car',OFFICE:'ob-call',PROFESSIONAL:'ob-cert',HARDWARE:'ob-projector',BANK:'ob-bank',SALARIES_OTHER:'ob-people',OTHER:'ob-coins'};
   // open another pill of the Finance tab (the corner chip on a card)
   function goPill(label){ var panel=hosts.overview&&hosts.overview.closest('.panel'); var b=panel&&Array.prototype.filter.call(panel.querySelectorAll('.section-tabs button'),function(x){ return (x.querySelector('.qa-label')||x).textContent.trim()===label; })[0]; if(b) b.click(); }
 
-  var data=null, hosts={}, mounted=false;
+  var data=null, loansData=null, hosts={}, mounted=false;
   function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
-  function load(){ return request('/finance?months=12').then(function(d){ data=d; renderAll(); }).catch(fail); }
+  function load(){ return Promise.all([request('/finance?months=12'),request('/finance/loans').catch(function(){ return {loans:[]}; })]).then(function(r){ data=r[0]; loansData=r[1]; renderAll(); }).catch(fail); }
   function months(){ return data?data.months:[]; }
   function cur(){ var m=months(); return m[m.length-1]; }
   function prev(){ var m=months(); return m[m.length-2]; }
@@ -118,6 +118,7 @@
     cr.appendChild(data.cash==null
       ? LockUI.row({illo:'ob-bank',title:'Cash in the bank',meta:'Add a month-end bank balance from your statement',kind:'wait',word:'Add',onClick:readOnly()?null:editBalance})
       : LockUI.row({illo:'ob-bank',title:'Cash '+rands(data.cash),meta:data.runway==null?'Not losing money at this pace':data.runway+' month'+(data.runway===1?'':'s')+' of runway at this pace',kind:data.cash<0?'late':(data.runway!=null&&data.runway<6?'wait':'ok'),word:data.cash<0?'Overdrawn':(data.runway==null?'Earning':data.runway+' months')}));
+    if(data.loans&&data.loans.count) cr.appendChild(LockUI.row({illo:'ob-bank',title:'Loans owed '+rands(data.loans.balanceCents),meta:rands(data.loans.monthlyCents)+' repaid a month · '+data.loans.count+' loan'+(data.loans.count===1?'':'s'),kind:'wait',word:'Loans',onClick:function(){ goPill('Loans'); }}));
     mc.appendChild(cr); grid.appendChild(mc);
     // 2 · where the money comes from
     var streams=LockUI.card('Where income comes from',monthLabel(m.month)+' so far',{label:'Income',onClick:function(){ goPill('Income'); }});
@@ -209,6 +210,87 @@
       return {illo:funding?'ob-bank':(COST_ILLO[e.category]||'ob-coins'),title:e.description,meta:[String(e.spentOn).slice(0,10),funding?(data.fundingCategories[e.category]||e.category):(data.categories[e.category]||e.category),e.supplier,e.source==='BANK'?'from the bank':'',e.endMonth?'until '+String(e.endMonth).slice(0,7):''].filter(Boolean).join(' · '),amount:(funding?'+ ':'')+rands(e.amountCents)+(e.recurring?(e.yearly?' a year':' a month'):''),amountCls:funding?'in':'',kind:funding?'new':(e.recurring?'ok':'off'),word:funding?'Money in':(e.recurring?(e.yearly?'Every year':'Every month'):'Once'),actions:acts}; }, 'Nothing added yet. Add your monthly costs first: servers, WhatsApp, phones.');
     host.appendChild(list);
   }
+  /* ---- Loans (founder 2026-10-15: 'what happens if the equipment in the office is bought by loans' → 'yes build loan
+     register'): what Churpay borrowed, what each repayment did and what is still owed. ---- */
+  function pctText(bp){ return (Number(bp||0)/100).toFixed(2).replace(/0+$/,'').replace(/\.$/,'').replace('.',',')+'%'; }
+  function dayText(ymd){ var d=new Date(String(ymd).slice(0,10)+'T12:00:00'); return isNaN(d)?String(ymd||''):d.toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}); }
+  function renderLoans(host){
+    clear(host); var list=(loansData&&loansData.loans)||[]; var active=list.filter(function(l){ return l.status==='ACTIVE'; });
+    var bar=make('div','fin-actions'); var add=btn('Add a loan','plus','primary'); add.addEventListener('click',function(){ editLoan(null); }); bar.appendChild(add); host.appendChild(bar);
+    var owed=active.reduce(function(t,l){ return t+Number(l.balanceCents||0); },0), monthly=active.reduce(function(t,l){ return t+Number(l.instalmentCents||0); },0);
+    var yearAgo=new Date(Date.now()-365*864e5).toISOString().slice(0,10), interest=0;
+    list.forEach(function(l){ (l.payments||[]).forEach(function(p){ if(p.paidOn>=yearAgo) interest+=Number(p.interestCents||0); }); });
+    var c=card('Loans',active.length?active.length+' loan'+(active.length===1?'':'s')+' being repaid':'Nothing borrowed right now');
+    c.appendChild(LockUI.big(rands(owed),'still owed'));
+    c.appendChild(LockUI.kpis([{label:'Repaid a month',value:rands(monthly)},{label:'Interest, last 12 months',value:rands(interest)}],'half'));
+    c.appendChild(make('p','sub','A loan is money in, not income. Each repayment splits itself: the interest is a cost in Profit and loss, the rest pays the loan down and only lowers cash.'));
+    host.appendChild(c);
+    var lc=card('Every loan','What was borrowed, on what terms, and when it ends');
+    LockUI.list(lc, list, function(l){
+      var acts=readOnly()?[]:[{label:'Record a payment',icon:'cash',onClick:function(){ payLoan(l); }},{label:'Edit',icon:'pencil',onClick:function(){ editLoan(l); }},{label:'Delete',cls:'danger',onClick:function(){ deleteLoan(l); }}];
+      if(l.status!=='ACTIVE') acts=acts.slice(1);
+      return {illo:'ob-bank',title:l.lender+(l.purpose?' · '+l.purpose:''),
+        meta:[rands(l.principalCents)+' on '+dayText(l.receivedOn),l.rateBp?pctText(l.rateBp)+' a year':'No interest',l.instalmentCents?rands(l.instalmentCents)+' a month'+(l.autoPay?' by debit order':''):'',
+          l.status==='ACTIVE'&&l.nextDueOn?'next '+dayText(l.nextDueOn):'',l.status==='ACTIVE'&&l.payoffOn?'paid off by '+monthLabel(l.payoffOn.slice(0,7)):'',
+          l.paidTo==='SUPPLIER'?'paid to the seller':'',(l.assets||[]).length?'bought '+l.assets.map(function(a){ return a.name; }).join(', '):''].filter(Boolean).join(' · '),
+        amount:rands(l.balanceCents),kind:l.status==='ACTIVE'?'wait':'ok',word:l.status==='ACTIVE'?'Owed':'Paid off',actions:acts};
+    }, 'No loans yet. Add one when Churpay borrows money or buys equipment on credit.');
+    host.appendChild(lc);
+    var pays=[]; list.forEach(function(l){ (l.payments||[]).forEach(function(p){ pays.push({p:p,l:l}); }); });
+    pays.sort(function(a,b){ return String(b.p.paidOn).localeCompare(String(a.p.paidOn)); });
+    var pc=card('Repayments','Newest first · interest is a cost, capital pays the loan down');
+    LockUI.list(pc, pays.slice(0,36), function(x){ var p=x.p, debit=p.source==='SCHEDULE';
+      return {illo:'ob-coins',title:x.l.lender,meta:[dayText(p.paidOn),'interest '+rands(p.interestCents),'capital '+rands(p.capitalCents),p.note].filter(Boolean).join(' · '),amount:rands(p.amountCents),kind:'off',word:debit?'Debit order':'Paid',
+        actions:readOnly()||debit?[]:[{label:'Delete',cls:'danger',onClick:function(){ deletePayment(x.l,p); }}]};
+    }, 'No repayments yet. A loan on a debit order records each month’s repayment by itself on its date.');
+    host.appendChild(pc);
+  }
+  function editLoan(l){
+    l=l||{}; var isNew=!l.id; var cats=(loansData&&loansData.categories)||data.categories||{};
+    C().formPanel({title:isNew?'Add a loan':'Edit the loan from '+l.lender,detail:'Money Churpay borrowed. It adds to cash, not to income, and what is still owed shows here, on the Board and in the investor pack.',mode:'Finance',submitText:isNew?'Add':'Save',fields:[
+      {key:'lender',label:'Who lent it',required:true,value:l.lender||'',placeholder:'FNB, Vodacom, a family member'},
+      {key:'purpose',label:'What it is for',value:l.purpose||'',placeholder:'Laptops for the Durban office'},
+      {key:'principal',label:'Amount borrowed (R)',inputmode:'decimal',required:true,value:moneyText(l.principalCents),placeholder:'45 000,00'},
+      {key:'rate',label:'Interest a year (%)',inputmode:'decimal',value:l.rateBp?String(l.rateBp/100).replace('.',','):'',placeholder:'11,75',help:'Leave empty when there is no interest'},
+      {key:'term',label:'Term (months)',inputmode:'numeric',value:l.termMonths||'',placeholder:'24'},
+      {key:'instalment',label:'Monthly repayment (R)',inputmode:'decimal',value:moneyText(l.instalmentCents),help:'Leave empty and Churpay works it out from the amount, the interest and the term'},
+      {key:'receivedOn',label:'Date of the loan',type:'date',required:true,value:l.receivedOn||today()},
+      {key:'firstPaymentOn',label:'First repayment',type:'date',value:l.firstPaymentOn||''},
+      {key:'autoPay',label:'How it is repaid',type:'select',value:l.id&&!l.autoPay?'no':'yes',options:[{value:'yes',label:'Debit order: each repayment is recorded by itself'},{value:'no',label:'I record each payment'}]},
+      {key:'paidTo',label:'Where the money went',type:'select',value:l.paidTo||'CHURPAY',options:[{value:'CHURPAY',label:'Into Churpay’s bank account'},{value:'SUPPLIER',label:'Straight to the seller (bought on credit)'}]},
+      {key:'costCategory',label:'What it bought counts as',type:'select',value:l.id?(l.costCategory||''):'OFFICE',options:[{value:'',label:'It is already in Finance (do not count it again)'}].concat(Object.keys(cats).filter(function(k){ return k!=='LOAN_INTEREST'; }).map(function(k){ return {value:k,label:cats[k]}; })),help:'Only when the lender paid the seller: the purchase is a cost on the day, so cash only moves with the repayments'},
+      {key:'note',label:'Note',type:'textarea',value:l.note||''}
+    ]}).then(function(v){ if(!v) return;
+      var principal=readMoney(v.principal); if(!isFinite(principal)||principal<=0){ fail(new Error('Write the amount borrowed, like 45 000,00')); return; }
+      var rate=v.rate?readMoney(v.rate):0; if(!isFinite(rate)||rate<0){ fail(new Error('Write the interest as a percentage, like 11,75')); return; }
+      var inst=v.instalment?readMoney(v.instalment):null; if(v.instalment&&(!isFinite(inst)||inst<=0)){ fail(new Error('Write the monthly repayment, like 2 150,00')); return; }
+      var body={lender:v.lender,purpose:v.purpose,principalCents:Math.round(principal*100),rateBp:Math.round(rate*100),termMonths:v.term?Number(String(v.term).replace(/\D/g,'')):null,
+        instalmentCents:inst==null?null:Math.round(inst*100),receivedOn:v.receivedOn,firstPaymentOn:v.firstPaymentOn||null,autoPay:v.autoPay==='yes',paidTo:v.paidTo,costCategory:v.paidTo==='SUPPLIER'?(v.costCategory||null):null,note:v.note};
+      return request(isNew?'/finance/loans':'/finance/loans/'+l.id,{method:isNew?'POST':'PATCH',body:body}).then(function(){ C().toast(isNew?'Loan added':'Saved'); return load(); });
+    }).catch(fail);
+  }
+  function payLoan(l){
+    C().formPanel({title:'Payment to '+l.lender,detail:rands(l.balanceCents)+' still owed. '+(l.autoPay?'The debit order records itself: a payment here is an extra one, and all of it pays the loan down.':'This month’s interest comes off first; the rest pays the loan down.'),mode:'Finance',submitText:'Record',fields:[
+      {key:'paidOn',label:'Date paid',type:'date',required:true,value:today()},
+      {key:'amount',label:'Amount (R)',inputmode:'decimal',required:true,value:l.autoPay?'':moneyText(l.nextAmountCents||l.instalmentCents)},
+      {key:'interest',label:'Of which interest (R)',inputmode:'decimal',value:'',help:l.autoPay?'Usually none on an extra payment':'Leave empty and Churpay works it out; fill it in from the statement to match the bank exactly'},
+      {key:'note',label:'Note',type:'textarea',value:'',placeholder:l.autoPay?'An extra payment: the debit order records itself':''}
+    ]}).then(function(v){ if(!v) return;
+      var amount=readMoney(v.amount); if(!isFinite(amount)||amount<=0){ fail(new Error('Write the amount, like 2 150,00')); return; }
+      var interest=v.interest?readMoney(v.interest):null; if(v.interest&&(!isFinite(interest)||interest<0)){ fail(new Error('Write the interest, like 412,50')); return; }
+      return request('/finance/loans/'+l.id+'/payments',{method:'POST',body:{paidOn:v.paidOn,amountCents:Math.round(amount*100),interestCents:interest==null?null:Math.round(interest*100),note:v.note}})
+        .then(function(r){ C().toast('Recorded · interest '+rands(r.interestCents)+' · capital '+rands(r.capitalCents)); return load(); });
+    }).catch(fail);
+  }
+  function deleteLoan(l){
+    C().formPanel({title:'Delete this loan?',detail:l.lender+' · '+rands(l.principalCents)+'. Its repayments go too, and the equipment it bought stays without a loan.',mode:'Finance',submitText:'Delete',danger:true,fields:[]})
+      .then(function(v){ if(!v) return; return request('/finance/loans/'+l.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail);
+  }
+  function deletePayment(l,p){
+    C().formPanel({title:'Delete this payment?',detail:l.lender+' · '+dayText(p.paidOn)+' · '+rands(p.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]})
+      .then(function(v){ if(!v) return; return request('/finance/loans/'+l.id+'/payments/'+p.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail);
+  }
+
   /* ---- Profit and loss ---- */
   function pnlRows(){
     var out=[]; var ms=months();
@@ -219,6 +301,8 @@
     line('Costs',function(m){ return -m.costs.total; },'total');
     line('Profit',function(m){ return m.profit; },'grand');
     line('Money in (investment, loans)',function(m){ return m.funding; });
+    // a loan paid down is cash out but not a cost (2026-10-15)
+    if(ms.some(function(m){ return m.loanRepaid; })) line('Loans repaid (capital)',function(m){ return -(m.loanRepaid||0); });
     return out;
   }
   function renderPnl(host){
@@ -331,7 +415,7 @@
     var streams=STREAMS.map(function(s){ return '<tr><td>'+esc(s[1])+'</td><td class="n">'+esc(rands(ms.reduce(function(a,x){ return a+x.income[s[0]]; },0)))+'</td></tr>'; }).join('');
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Churpay · investor pack</title><style>'+css+'</style></head><body><main class="p">'+
       '<div class="hd"><div><h1>Churpay · how the business is doing</h1><p>Live figures from Churpay’s records · '+esc(new Date().toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'}))+'</p></div><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay"></div>'+
-      '<div class="k"><div><span>Income, last 12 months</span><b>'+esc(randsK(y12))+'</b></div><div><span>Churches giving online · '+esc(monthLabel(m.month,true))+'</span><b>'+m.liveChurches+'</b></div><div><span>Costs, last 12 months</span><b>'+esc(randsK(c12))+'</b></div><div><span>'+(data.cash==null?'Cash':'Cash · runway')+'</span><b>'+(data.cash==null?'—':esc(randsK(data.cash)))+'</b>'+(data.runway!=null?'<span>'+data.runway+' months at this pace</span>':'')+'</div></div>'+
+      '<div class="k"><div><span>Income, last 12 months</span><b>'+esc(randsK(y12))+'</b></div><div><span>Churches giving online · '+esc(monthLabel(m.month,true))+'</span><b>'+m.liveChurches+'</b></div><div><span>Costs, last 12 months</span><b>'+esc(randsK(c12))+'</b></div><div><span>'+(data.cash==null?'Cash':'Cash · runway')+'</span><b>'+(data.cash==null?'—':esc(randsK(data.cash)))+'</b>'+(data.runway!=null?'<span>'+data.runway+' months at this pace</span>':'')+(data.loans&&data.loans.count?'<span>'+esc(randsK(data.loans.balanceCents))+' owed on loans</span>':'')+'</div></div>'+
       measuresPackHtml()+
       '<div class="two"><div><h3>Income and costs by month</h3><svg viewBox="0 0 '+(ms.length*44+12)+' 152" width="100%" role="img" aria-label="Income and costs by month">'+bars+'</svg><p class="fine">Teal: income. Grey: costs.</p></div>'+
       '<div><h3>Where income comes from (12 months)</h3><table>'+streams+'</table></div></div>'+
@@ -386,7 +470,9 @@
   /* ---- forms ---- */
   function editEntry(e, kind){
     var funding=kind==='FUNDING'; var cats=funding?data.fundingCategories:data.categories;
-    C().formPanel({title:e?'Edit '+e.description:(funding?'Money in':'Add a cost'),detail:funding?'Investment, a loan or money you put in. It adds to cash, not to income.':'A cost Churpay paid. Monthly ones repeat by themselves.',mode:'Finance',submitText:e?'Save':'Add',fields:[
+    // loans have their own register with repayments (Finance › Loans, 2026-10-15); an old loan entry keeps its kind
+    if(funding&&!(e&&e.category==='LOAN')){ cats=Object.assign({},cats); delete cats.LOAN; }
+    C().formPanel({title:e?'Edit '+e.description:(funding?'Money in':'Add a cost'),detail:funding?'Investment, a grant or money you put in. It adds to cash, not to income. A loan goes in Loans, with its repayments.':'A cost Churpay paid. Monthly ones repeat by themselves.',mode:'Finance',submitText:e?'Save':'Add',fields:[
       {key:'description',label:funding?'What it is':'What it was for',required:true,value:e?e.description:'',placeholder:funding?'Seed investment':'Google Cloud servers'},
       {key:'category',label:'Kind',type:'select',value:e?e.category:(funding?'OWNER':'TECH'),options:Object.keys(cats).map(function(k){ return {value:k,label:cats[k]}; })},
       {key:'amount',label:'Amount (R)',inputmode:'decimal',required:true,value:e?moneyText(e.amountCents):'',placeholder:'3 500,00'},
@@ -485,6 +571,7 @@
     if(hosts.overview) renderOverview(hosts.overview);
     if(hosts.income) renderIncome(hosts.income);
     if(hosts.costs) renderCosts(hosts.costs);
+    if(hosts.loans) renderLoans(hosts.loans);
     if(hosts.pnl) renderPnl(hosts.pnl);
     if(hosts.plan) renderPlan(hosts.plan);
     if(hosts.measures) renderMeasures(hosts.measures);

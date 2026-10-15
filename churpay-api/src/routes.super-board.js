@@ -15,6 +15,7 @@
 //   GET/POST/PATCH/DELETE /board/risks, /board/decisions
 import express from "express";
 import { readFileSync } from "node:fs";
+import { loansOwedCents } from "./finance-loans.js";
 import { createMoney, cashAndRunway, monthList, runwayMonths, ONLINE_GIFT_SQL, NOT_DEMO, MONTH_OF } from "./routes.super-finance.js";
 
 const TZ = "Africa/Johannesburg";
@@ -94,7 +95,7 @@ export function createBoardRouter({ db, requireSuperRole }) {
   async function scorecard(count = 12) {
     const months = monthList(Math.min(Math.max(count, 3), 24));
     const from = `${months[0]}-01`;
-    const [rows, history, revenue, gpv, givers, targets, cash] = await Promise.all([
+    const [rows, history, revenue, gpv, givers, targets, cash, loansOwed] = await Promise.all([
       money(months),
       payingHistory(),
       revenueByChurchMonth(`${monthList(24)[0]}-01`),
@@ -107,6 +108,7 @@ export function createBoardRouter({ db, requireSuperRole }) {
               where ${ONLINE_GIFT_SQL} and t.created_at >= ($1::date - interval '1 day') group by 1`, [from]),
       db.any(`select metric, to_char(month, 'YYYY-MM') as month, value::float as value from board_targets where month >= $1::date`, [from]).catch(() => []),
       cashAndRunway(db).catch(() => ({ cash: null, runway: null })),
+      loansOwedCents(db),
     ]);
     const gpvBy = new Map(gpv.map((r) => [r.month, r]));
     const planRows = (PLAN.plans.P10 || PLAN.plans[Object.keys(PLAN.plans)[0]]).rows || [];
@@ -161,7 +163,7 @@ export function createBoardRouter({ db, requireSuperRole }) {
     const now = series[series.length - 1];
     return {
       months, series, lastWholeMonth: last.month,
-      now: { payingChurches: history.filter((h) => !h.stoppedAt || h.status === "ACTIVE").length, mrrCents: now.mrrCents, arrCents: now.arrCents, cashCents: cash.cash, runwayMonths: cash.runway },
+      now: { payingChurches: history.filter((h) => !h.stoppedAt || h.status === "ACTIVE").length, mrrCents: now.mrrCents, arrCents: now.arrCents, cashCents: cash.cash, runwayMonths: cash.runway, loansOwedCents: loansOwed },
       planPath: PLAN.paths?.P || "Investor plan",
     };
   }
@@ -291,7 +293,7 @@ export function createBoardRouter({ db, requireSuperRole }) {
       `${R(s.gpvCents)} given through Churpay by ${plural(s.membersGiving, "giver", "givers")} at ${plural(s.liveChurches, "church", "churches")}`,
       `Income ${R(s.incomeCents)} against costs ${R(s.costsCents)}: ${s.profitCents >= 0 ? "a profit" : "a loss"} of ${R(Math.abs(s.profitCents))}`,
       sc.now.runwayMonths != null ? `${plural(sc.now.runwayMonths, "month", "months")} of runway at this pace` : (sc.now.cashCents == null ? "Runway not shown yet: a month-end bank balance is still to be added" : "Not losing money at this pace"),
-    ];
+    ].concat(sc.now.loansOwedCents ? [`${R(sc.now.loansOwedCents)} still owed on loans`] : []);
     return { month: ym, metrics: s, previous: prev, now: sc.now, highlights, narrative: words?.narrative || "", asks: words?.asks || "", publishedAt: words?.publishedAt || null, updatedAt: words?.updatedAt || null };
   }
   router.get("/board/update", requireRead, wrap(async (req, res) => res.json(await updateFor(text(req.query.month, 7) || monthList(2)[0]))));

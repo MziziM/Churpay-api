@@ -4,6 +4,7 @@
 // added once (monthly ones repeat) or imported from the bank statement. Projections are the funding model behind the
 // investor deck (src/data/finance-plan.json, from brand/documents/funding/model.py). Owner only.
 import express from "express";
+import { catchUpLoans, loanSummary, splitPayment, instalmentFor, todayInSa, LOAN_COLUMNS, PAYMENT_COLUMNS } from "./finance-loans.js";
 import { readFileSync } from "node:fs";
 import { paystackCheckSummary } from "./paystack-fee-check.js";
 
@@ -21,6 +22,7 @@ export const FINANCE_COST_CATEGORIES = Object.freeze({
   PROFESSIONAL: "Accountant, legal and registrations",
   HARDWARE: "Church kit stock",
   BANK: "Bank and card fees",
+  LOAN_INTEREST: "Loan interest",
   SALARIES_OTHER: "People paid outside Team pay",
   OTHER: "Other",
 });
@@ -88,10 +90,15 @@ export async function cashAndRunway(db) {
   const rows = await money(monthList(6), fee);
   if (!last) return { cash: null, runway: null, lastMonth: rows[rows.length - 2] || null };
   const first = String(last.onDate).slice(0, 7);
-  const since = rows.filter((r) => r.month > first).reduce((t, r) => t + r.profit + r.funding, 0);
+  const since = rows.filter((r) => r.month > first).reduce((t, r) => t + cashFlow(r), 0);
   const cash = Number(last.balanceCents) + since;
-  return { cash, runway: runwayMonths(cash, rows.map((r) => r.profit)), lastMonth: rows[rows.length - 2] || null };
+  return { cash, runway: runwayMonths(cash, rows.map(burnOf)), lastMonth: rows[rows.length - 2] || null };
 }
+
+// what a month did to the bank: profit, money in, less loans paid down (capital is cash out but not a cost)
+export const cashFlow = (r) => r.profit + r.funding - (r.loanRepaid || 0);
+// what runway is measured on: the month's profit less loan capital repaid (money in is left out)
+export const burnOf = (r) => r.profit - (r.loanRepaid || 0);
 
 // income and costs by month, shared by Finance and HR (the VAT line); see createFinanceRouter for what counts
 export function createMoney(db) {
@@ -141,6 +148,14 @@ export function createMoney(db) {
     const claims = await db.any(
       `select to_char(spent_on, 'YYYY-MM') as month, category, sum(amount_cents)::bigint as c from team_expense_claims
        where status in ('APPROVED', 'PAID') and spent_on >= $1::date group by 1, 2`, [from]).catch(() => []);
+    // loans: the money is in on the day it came (a loan paid straight to a seller is also the purchase, a cost on the
+    // same day); each repayment's interest is a cost and its capital is cash out (founder 2026-10-15)
+    await catchUpLoans(db).catch((err) => console.error("[finance] loan catch-up", err?.message || err));
+    const [loans, loanPays] = await Promise.all([
+      db.any(`select principal_cents as "principalCents", to_char(received_on, 'YYYY-MM') as month, paid_to as "paidTo", cost_category as "costCategory" from finance_loans`).catch(() => []),
+      db.any(`select to_char(paid_on, 'YYYY-MM') as month, sum(interest_cents)::bigint as interest, sum(capital_cents)::bigint as capital
+              from finance_loan_payments where paid_on >= $1::date group by 1`, [from]).catch(() => []),
+    ]);
     const n = (map, m, k = "c") => Number(map.get(m)?.[k] || 0);
     return months.map((m) => {
       const income = { fees: n(fees, m), subscriptions: n(subsCard, m) + n(invoices, m), packs: n(packs, m), kit: n(kit, m) };
@@ -152,6 +167,17 @@ export function createMoney(db) {
         byCategory[e.category] = (byCategory[e.category] || 0) + Number(e.amountCents);
       }
       for (const c of claims) if (c.month === m) byCategory[c.category] = (byCategory[c.category] || 0) + Number(c.c);
+      let loanRepaid = 0;
+      for (const l of loans) {
+        if (l.month !== m) continue;
+        funding += Number(l.principalCents);
+        if (l.paidTo === "SUPPLIER" && l.costCategory) byCategory[l.costCategory] = (byCategory[l.costCategory] || 0) + Number(l.principalCents);
+      }
+      for (const p of loanPays) {
+        if (p.month !== m) continue;
+        if (Number(p.interest)) byCategory.LOAN_INTEREST = (byCategory.LOAN_INTEREST || 0) + Number(p.interest);
+        loanRepaid += Number(p.capital);
+      }
       // Paystack's fee on money churches pay Churpay by card (subscriptions, message packs); Churpay does not store it,
       // so it is the rate in Finance settings: 2.9% + R1, plus VAT (Churpay is not VAT-registered, so it cannot claim it)
       const cardCents = n(subsCard, m) + n(invoices, m, "card") + n(packs, m, "card");
@@ -159,7 +185,7 @@ export function createMoney(db) {
       const cardFees = cardCount ? Math.round((cardCents * fee.bp / 10000 + cardCount * fee.fixedCents) * (fee.vat ? 1.15 : 1)) : 0;
       const costs = { team: n(team, m), crmCommission: n(crmCommission, m), kitStock: n(kit, m, "cost"), cardFees, byCategory };
       costs.total = costs.team + costs.crmCommission + costs.kitStock + costs.cardFees + Object.values(byCategory).reduce((a, b) => a + b, 0);
-      return { month: m, income, costs, profit: income.total - costs.total, funding, liveChurches: n(live, m, "live") };
+      return { month: m, income, costs, profit: income.total - costs.total, funding, loanRepaid, liveChurches: n(live, m, "live") };
     });
   }}
 
@@ -255,6 +281,103 @@ export function createFinanceRouter({ db, requireSuperRole }) {
      where i.status = 'ISSUED' and i.voided_at is null and coalesce(c.is_demo, false) = false
      order by i.due_at nulls last, i.issued_at`);
 
+  // ---- loans register (founder 2026-10-15: 'yes build loan register') -------------------------------------------------
+  async function loanList() {
+    const [loans, payments, assets] = await Promise.all([
+      db.any(`select ${LOAN_COLUMNS} from finance_loans l order by (l.status = 'ACTIVE') desc, l.received_on desc`),
+      db.any(`select ${PAYMENT_COLUMNS} from finance_loan_payments p order by p.paid_on, p.created_at`),
+      db.any(`select id, name, loan_id as "loanId" from company_assets where loan_id is not null order by name`).catch(() => []),
+    ]);
+    const today = todayInSa();
+    return loans.map((l) => {
+      const own = payments.filter((p) => p.loanId === l.id);
+      return { ...l, ...loanSummary(l, own, today), payments: own.slice().reverse(), assets: assets.filter((a) => a.loanId === l.id) };
+    });
+  }
+  // what is owed in total and taken a month, for the Overview, the investor pack and the Board
+  async function loansOwed() {
+    const list = await loanList().catch(() => []);
+    const active = list.filter((l) => l.status === "ACTIVE");
+    return { count: active.length, balanceCents: active.reduce((t, l) => t + l.balanceCents, 0), monthlyCents: active.reduce((t, l) => t + (l.instalmentCents || 0), 0) };
+  }
+  function readLoan(b) {
+    const lender = text(b.lender, 120); if (!lender) throw failure(400, "Write who lent the money.");
+    const principal = cents(b.principalCents); if (!(principal > 0)) throw failure(400, "Write how much was borrowed.");
+    const rate = b.rateBp == null || b.rateBp === "" ? 0 : Math.round(Number(b.rateBp));
+    if (!Number.isFinite(rate) || rate < 0 || rate > 10000) throw failure(400, "Write the yearly interest as a percentage, like 11,5.");
+    const term = b.termMonths == null || b.termMonths === "" ? null : Math.round(Number(b.termMonths));
+    if (term != null && !(term >= 1 && term <= 600)) throw failure(400, "Write the term in months, like 24.");
+    let inst = b.instalmentCents == null || b.instalmentCents === "" ? null : cents(b.instalmentCents);
+    if (inst != null && !(inst > 0)) throw failure(400, "Write the monthly repayment as an amount.");
+    if (inst == null && term) inst = instalmentFor({ principalCents: principal, rateBp: rate, termMonths: term });
+    if (!isDate(b.receivedOn)) throw failure(400, "Choose the date the loan was taken.");
+    const first = isDate(b.firstPaymentOn) ? b.firstPaymentOn : null;
+    if (first && first < b.receivedOn) throw failure(400, "The first repayment cannot be before the loan.");
+    const paidTo = b.paidTo === "SUPPLIER" ? "SUPPLIER" : "CHURPAY";
+    const costCategory = paidTo === "SUPPLIER" && Object.prototype.hasOwnProperty.call(FINANCE_COST_CATEGORIES, b.costCategory) ? b.costCategory : null;
+    const autoPay = b.autoPay !== false;
+    if (autoPay && (!first || !inst)) throw failure(400, "A debit order needs the first repayment date and the monthly repayment (or the term).");
+    return [lender, text(b.purpose, 200) || null, principal, rate, term, inst, b.receivedOn, first, paidTo, costCategory, autoPay, text(b.note, 500) || null];
+  }
+
+  router.get("/finance/loans", requireFinanceRead, wrap(async (req, res) => {
+    await catchUpLoans(db, { force: true });
+    const loans = await loanList();
+    res.json({ loans, categories: FINANCE_COST_CATEGORIES });
+  }));
+  router.post("/finance/loans", requireOwner, wrap(async (req, res) => {
+    const v = readLoan(req.body || {});
+    const row = await db.one(
+      `insert into finance_loans (lender, purpose, principal_cents, rate_bp, term_months, instalment_cents, received_on, first_payment_on, paid_to, cost_category, auto_pay, note, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`, [...v, actor(req)]);
+    await catchUpLoans(db, { force: true });
+    res.status(201).json({ id: row.id });
+  }));
+  router.patch("/finance/loans/:id", requireOwner, wrap(async (req, res) => {
+    const v = readLoan(req.body || {});
+    const row = await db.oneOrNone(
+      `update finance_loans set lender=$1, purpose=$2, principal_cents=$3, rate_bp=$4, term_months=$5, instalment_cents=$6, received_on=$7, first_payment_on=$8,
+         paid_to=$9, cost_category=$10, auto_pay=$11, note=$12, status = 'ACTIVE', updated_at=now() where id=$13 returning id`, [...v, uuid(req.params.id)]);
+    if (!row) throw failure(404, "That loan was not found.");
+    await catchUpLoans(db, { force: true });
+    res.json({ ok: true });
+  }));
+  router.delete("/finance/loans/:id", requireOwner, wrap(async (req, res) => {
+    const row = await db.oneOrNone(`delete from finance_loans where id = $1 returning id`, [uuid(req.params.id)]);
+    if (!row) throw failure(404, "That loan was not found.");
+    res.json({ ok: true });
+  }));
+  // a repayment: this month's interest first, the rest pays the loan down (an amount more than is owed is refused)
+  router.post("/finance/loans/:id/payments", requireOwner, wrap(async (req, res) => {
+    const b = req.body || {};
+    const loan = await db.oneOrNone(`select ${LOAN_COLUMNS} from finance_loans l where l.id = $1`, [uuid(req.params.id)]);
+    if (!loan) throw failure(404, "That loan was not found.");
+    if (!isDate(b.paidOn)) throw failure(400, "Choose the date it was paid.");
+    const amount = cents(b.amountCents); if (!(amount > 0)) throw failure(400, "Write the amount paid.");
+    const payments = await db.any(`select ${PAYMENT_COLUMNS} from finance_loan_payments p where p.loan_id = $1`, [loan.id]);
+    const owed = Number(loan.principalCents) - payments.filter((p) => p.paidOn <= b.paidOn).reduce((t, p) => t + Number(p.capitalCents), 0);
+    // on a debit order the month's interest is already in the debit order: a payment typed in is an extra one, all capital
+    let split = loan.autoPay ? { interestCents: 0, capitalCents: Math.min(amount, Math.max(0, owed)), extraCents: Math.max(0, amount - Math.max(0, owed)) } : splitPayment(owed, loan.rateBp, amount);
+    if (b.interestCents != null && b.interestCents !== "") {
+      const interest = cents(b.interestCents);
+      if (!(interest >= 0) || interest > amount) throw failure(400, "The interest cannot be more than the payment.");
+      split = { interestCents: interest, capitalCents: amount - interest, extraCents: Math.max(0, amount - interest - owed) };
+    }
+    const randText = (c) => `R ${Math.floor(c / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${String(c % 100).padStart(2, "0")}`;
+    if (split.extraCents > 0) throw failure(400, `That is more than is owed: ${randText(Math.max(0, owed))} is left${loan.autoPay ? "" : ", plus this month's interest"}.`);
+    await db.none(
+      `insert into finance_loan_payments (loan_id, paid_on, amount_cents, interest_cents, capital_cents, source, note, created_by) values ($1,$2,$3,$4,$5,'MANUAL',$6,$7)`,
+      [loan.id, b.paidOn, amount, split.interestCents, split.capitalCents, text(b.note, 300) || null, actor(req)]);
+    if (owed - split.capitalCents <= 0) await db.none(`update finance_loans set status = 'PAID_OFF', updated_at = now() where id = $1`, [loan.id]);
+    res.status(201).json({ ok: true, ...split });
+  }));
+  router.delete("/finance/loans/:loanId/payments/:id", requireOwner, wrap(async (req, res) => {
+    const row = await db.oneOrNone(`delete from finance_loan_payments where id = $1 and loan_id = $2 returning id`, [uuid(req.params.id), uuid(req.params.loanId)]);
+    if (!row) throw failure(404, "That payment was not found.");
+    await db.none(`update finance_loans set status = 'ACTIVE', updated_at = now() where id = $1`, [req.params.loanId]);
+    res.json({ ok: true });
+  }));
+
   router.get("/finance/cp-bank-plan", requireOwner, wrap(async (req, res) => res.json({ html: CP_BANK_PLAN })));
 
   router.get(
@@ -279,7 +402,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       if (balances.length) {
         const first = monthOfDate(balances[0].onDate);
         const span = monthList(36).filter((m) => m > first);
-        const flows = new Map((span.length ? await money(span, feeOf(s)) : []).map((r) => [r.month, r.profit + r.funding]));
+        const flows = new Map((span.length ? await money(span, feeOf(s)) : []).map((r) => [r.month, cashFlow(r)]));
         const between = (a, b) => [...flows.keys()].filter((m) => m > a && m <= b).reduce((t, m) => t + flows.get(m), 0);
         for (let i = 1; i < balances.length; i += 1) {
           const prevB = balances[i - 1], b = balances[i];
@@ -319,7 +442,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
         paystackCheck: await paystackCheckSummary(db),
         settings: s, months: rows, entries, trials, cash, balances, checks, debtors: owed, measures: await measures(rows),
         owedCents: owed.reduce((a, d) => a + Number(d.amountCents || 0), 0),
-        runway: cash == null ? null : runwayMonths(cash, rows.map((r) => r.profit)),
+        runway: cash == null ? null : runwayMonths(cash, rows.map(burnOf)),
+        loans: await loansOwed(),
         categories: FINANCE_COST_CATEGORIES, fundingCategories: FINANCE_FUNDING_CATEGORIES,
         plan: { source: PLAN.source, paths: PLAN.paths, rates: PLAN.rates, path: s?.planPath || "P", rate: s?.planRate || "10", ...plan },
         scenarios: PLAN.rates.map((r) => ({ rate: r, low: PLAN.plans[`${s?.planPath || "P"}${r}`].low, firstProfit: PLAN.plans[`${s?.planPath || "P"}${r}`].firstProfit })),

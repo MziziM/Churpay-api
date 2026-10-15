@@ -107,7 +107,7 @@ export function createHrRouter({ db, requireSuperRole }) {
     requireOwner,
     wrap(async (req, res) => {
       const today = localToday();
-      const [offices, employees, claims, leave, assets, deadlines, docCounts] = await Promise.all([
+      const [offices, employees, claims, leave, assets, deadlines, docCounts, loans] = await Promise.all([
         db.any(`select id, name, city, province, kind, to_char(opened_on, 'YYYY-MM-DD') as "openedOn", to_char(closed_on, 'YYYY-MM-DD') as "closedOn" from company_offices order by (kind = 'HQ') desc, name`),
         db.any(`select id, full_name as "fullName", role_title as "roleTitle", office_id as "officeId", annual_leave_days::float as "annualLeaveDays", status,
                        lower(rep_email) as "repEmail", to_char(start_date, 'YYYY-MM-DD') as "startDate" from team_pay_employees order by status, full_name`),
@@ -115,11 +115,13 @@ export function createHrRouter({ db, requireSuperRole }) {
         db.any(`select ${LEAVE_COLUMNS} from team_leave l join team_pay_employees e on e.id = l.employee_id
                 where l.to_date >= (now() at time zone '${TZ}')::date - interval '120 days' order by (l.status = 'REQUESTED') desc, l.from_date desc limit 200`),
         db.any(`select a.id, a.name, a.kind, a.serial, a.office_id as "officeId", a.employee_id as "employeeId", e.full_name as "employeeName",
-                       to_char(a.bought_on, 'YYYY-MM-DD') as "boughtOn", a.cost_cents as "costCents", a.status, a.note
-                from company_assets a left join team_pay_employees e on e.id = a.employee_id order by a.status, a.kind, a.name`),
+                       to_char(a.bought_on, 'YYYY-MM-DD') as "boughtOn", a.cost_cents as "costCents", a.status, a.note, a.loan_id as "loanId", fl.lender as "loanLender"
+                from company_assets a left join team_pay_employees e on e.id = a.employee_id left join finance_loans fl on fl.id = a.loan_id order by a.status, a.kind, a.name`),
         db.any(`select id, title, kind, to_char(due_on, 'YYYY-MM-DD') as "dueOn", repeat, remind_days as "remindDays", office_id as "officeId", note, done_at as "doneAt"
                 from company_deadlines order by done_at nulls first, due_on`),
         db.any(`select employee_id as id, count(*)::int as n, min(expires_on) filter (where expires_on >= current_date) as "nextExpiry" from team_documents group by 1`),
+        // the loans equipment can be bought with (Finance › Loans, 2026-10-15)
+        db.any(`select id, lender, purpose, paid_to as "paidTo", status from finance_loans order by received_on desc`).catch(() => []),
       ]);
       const reviewRows = await db.any(`select distinct on (employee_id) employee_id as id, to_char(held_on, 'YYYY-MM-DD') as "lastOn", to_char(next_review_on, 'YYYY-MM-DD') as "nextOn"
         from team_reviews order by employee_id, held_on desc`).catch(() => []);
@@ -130,7 +132,7 @@ export function createHrRouter({ db, requireSuperRole }) {
       const rows = await money(monthList(12));
       const turnover = rows.reduce((a, r) => a + r.income.total, 0);
       res.json({
-        today, offices, claims, leave, assets,
+        today, offices, claims, leave, assets, loans,
         employees: employees.map((e) => ({ ...e, used: bal[e.id] || { annual: 0, sick: 0, family: 0 }, documents: docs[e.id] || { count: 0, nextExpiry: null }, review: reviews[e.id] || null })),
         leavingReasons: LEAVING_REASONS,
         deadlines: deadlines.map((d) => ({ ...d, state: deadlineState(d, today) })),
@@ -276,14 +278,17 @@ export function createHrRouter({ db, requireSuperRole }) {
     const cost = b.costCents == null || b.costCents === "" ? null : cents(b.costCents);
     if (cost != null && (!Number.isFinite(cost) || cost < 0)) throw failure(400, "Write the cost as an amount.");
     return [name, Object.prototype.hasOwnProperty.call(ASSET_KINDS, b.kind) ? b.kind : "OTHER", text(b.serial, 80) || null, uuidOrNull(b.officeId), uuidOrNull(b.employeeId),
-      isDate(b.boughtOn) ? b.boughtOn : null, cost, ["IN_USE", "IN_STOCK", "REPAIR", "LOST", "SOLD", "RETIRED"].includes(b.status) ? b.status : "IN_USE", text(b.note, 300) || null];
+      isDate(b.boughtOn) ? b.boughtOn : null, cost, ["IN_USE", "IN_STOCK", "REPAIR", "LOST", "SOLD", "RETIRED"].includes(b.status) ? b.status : "IN_USE", text(b.note, 300) || null, uuidOrNull(b.loanId)];
   }
   router.post("/hr/assets", requireOwner, wrap(async (req, res) => {
     const b = req.body || {}; const v = readAsset(b);
     const row = await db.tx(async (t) => {
-      const a = await t.one(`insert into company_assets (name, kind, serial, office_id, employee_id, bought_on, cost_cents, status, note) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`, v);
-      // bought now: the cost goes into Finance too, so it is not typed twice
-      if (b.recordCost === true && v[6] > 0 && v[5]) {
+      const a = await t.one(`insert into company_assets (name, kind, serial, office_id, employee_id, bought_on, cost_cents, status, note, loan_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`, v);
+      // bought now: the cost goes into Finance too, so it is not typed twice. A loan the lender paid straight to the
+      // seller already counts the purchase (Finance › Loans), so it is not added again.
+      const loan = v[9] ? await t.oneOrNone(`select paid_to as "paidTo", cost_category as "costCategory" from finance_loans where id = $1`, [v[9]]) : null;
+      if (v[9] && !loan) throw failure(400, "That loan was not found.");
+      if (b.recordCost === true && v[6] > 0 && v[5] && !(loan?.paidTo === "SUPPLIER" && loan.costCategory)) {
         await t.none(`insert into finance_entries (kind, category, description, supplier, amount_cents, spent_on, office_id, source, created_by)
                       values ('COST', $1, $2, null, $3, $4, $5, 'MANUAL', $6)`,
           [v[1] === "KIOSK" ? "HARDWARE" : "OFFICE", `Equipment: ${v[0]}`, v[6], v[5], v[3], actor(req)]);
@@ -294,7 +299,7 @@ export function createHrRouter({ db, requireSuperRole }) {
   }));
   router.patch("/hr/assets/:id", requireOwner, wrap(async (req, res) => {
     const v = readAsset(req.body || {});
-    const row = await db.oneOrNone(`update company_assets set name=$1, kind=$2, serial=$3, office_id=$4, employee_id=$5, bought_on=$6, cost_cents=$7, status=$8, note=$9, updated_at=now() where id=$10 returning id`, [...v, uuid(req.params.id)]);
+    const row = await db.oneOrNone(`update company_assets set name=$1, kind=$2, serial=$3, office_id=$4, employee_id=$5, bought_on=$6, cost_cents=$7, status=$8, note=$9, loan_id=$10, updated_at=now() where id=$11 returning id`, [...v, uuid(req.params.id)]);
     if (!row) throw failure(404, "That item was not found.");
     res.json({ ok: true });
   }));

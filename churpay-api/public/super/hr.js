@@ -140,7 +140,7 @@
     var all=data.assets||[]; var value=all.filter(function(a){ return ['IN_USE','IN_STOCK','REPAIR'].indexOf(a.status)>=0; }).reduce(function(t,a){ return t+Number(a.costCents||0); },0);
     host.appendChild(head('Equipment','Laptops, phones, kiosks and stock: who has what, where, and what it cost',[add]));
     var c=card('Equipment',rands(value)+' in use or in stock');
-    LockUI.list(c, all, function(a){ var st=ASSET[a.status]||['off',a.status]; return {illo:ASSET_ILLO[a.kind]||'ob-tools',title:a.name,meta:[data.kinds.assets[a.kind]||a.kind,a.serial?'Serial '+a.serial:'',a.employeeName||'Nobody',officeName(a.officeId)].filter(Boolean).join(' · '),amount:a.costCents?rands(a.costCents):'',kind:st[0],word:st[1],actions:[{label:'Edit',icon:'pencil',onClick:function(){ assetForm(a); }}]}; }, 'Nothing yet. Add the laptops, phones and demo kiosks Churpay owns.');
+    LockUI.list(c, all, function(a){ var st=ASSET[a.status]||['off',a.status]; return {illo:ASSET_ILLO[a.kind]||'ob-tools',title:a.name,meta:[data.kinds.assets[a.kind]||a.kind,a.serial?'Serial '+a.serial:'',a.employeeName||'Nobody',officeName(a.officeId),a.loanLender?'Loan from '+a.loanLender:''].filter(Boolean).join(' · '),amount:a.costCents?rands(a.costCents):'',kind:st[0],word:st[1],actions:[{label:'Edit',icon:'pencil',onClick:function(){ assetForm(a); }}]}; }, 'Nothing yet. Add the laptops, phones and demo kiosks Churpay owns.');
     host.appendChild(c);
   }
   function assetForm(a){
@@ -153,11 +153,13 @@
       {key:'officeId',label:'Office',type:'select',value:a.officeId||'',options:officeOptions(false)},
       {key:'cost',label:'Cost (R)',inputmode:'decimal',value:moneyText(a.costCents),placeholder:'14 999,00'},
       {key:'boughtOn',label:'Bought on',type:'date',value:a.boughtOn||''},
+      // bought with a loan (Finance › Loans, 2026-10-15): the loan carries the repayments and what is still owed
+      {key:'loanId',label:'Paid with',type:'select',value:a.loanId||'',options:[{value:'',label:'Churpay\u2019s own money'}].concat((data.loans||[]).filter(function(l){ return l.status==='ACTIVE'||l.id===a.loanId; }).map(function(l){ return {value:l.id,label:'Loan from '+l.lender+(l.purpose?' · '+l.purpose:'')}; })),help:(data.loans||[]).length?'':'Add the loan in Finance › Loans first'},
       {key:'status',label:'Status',type:'select',value:a.status||'IN_USE',options:Object.keys(ASSET).map(function(k){ return {value:k,label:ASSET[k][1]}; })},
       {key:'note',label:'Note',type:'textarea',value:a.note||''}
-    ].concat(isNew?[{key:'record',label:'Also record the cost in Finance',type:'select',value:'yes',options:[{value:'yes',label:'Yes, it was bought on that date'},{value:'no',label:'No, it is already in Finance'}]}]:[])}).then(function(v){ if(!v) return;
+    ].concat(isNew?[{key:'record',label:'Also record the cost in Finance',type:'select',value:'yes',options:[{value:'yes',label:'Yes, it was bought on that date'},{value:'no',label:'No, it is already in Finance'}],help:'A loan the lender paid straight to the seller already counts the purchase'}]:[])}).then(function(v){ if(!v) return;
       var cost=v.cost?readMoney(v.cost):null; if(v.cost&&!isFinite(cost)){ fail(new Error('Write the cost, like 14 999,00')); return; }
-      var body={name:v.name,kind:v.kind,serial:v.serial,employeeId:v.employeeId||null,officeId:v.officeId||null,costCents:cost==null?null:Math.round(cost*100),boughtOn:v.boughtOn,status:v.status,note:v.note,recordCost:v.record==='yes'};
+      var body={name:v.name,kind:v.kind,serial:v.serial,employeeId:v.employeeId||null,officeId:v.officeId||null,costCents:cost==null?null:Math.round(cost*100),boughtOn:v.boughtOn,status:v.status,note:v.note,loanId:v.loanId||null,recordCost:v.record==='yes'};
       return request(isNew?'/hr/assets':'/hr/assets/'+a.id,{method:isNew?'POST':'PATCH',body:body}).then(function(){ C().toast(isNew?'Added':'Saved'); return load(); });
     }).catch(fail);
   }
