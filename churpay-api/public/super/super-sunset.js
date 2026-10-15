@@ -268,6 +268,44 @@
       '</div>');
   }
 
+  /* ---------- App: downloads from both stores and who is on the app (founder 2026-10-15: 'can i get stats of people
+     downloading app' → 'build app card'). Store numbers are read every six hours into the server; a store that is not
+     connected yet says what it is waiting for. ---------- */
+  function appSubview() {
+    var a = L().appStats || null;
+    if (!a || !a.stores) return subview('<div class="rows">' + row('ob-globe', 'Loading app numbers', 'Google Play, the App Store and Churpay accounts', 'off', 'Loading') + '</div>');
+    var p = a.stores.play || {}, s = a.stores.appStore || {}, acc = a.accounts || {};
+    var day = function (v) { var d = K.dt(v); return d ? d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) : ''; };
+    var kpi = function (v, l) { return '<div class="wk"><b class="num">' + esc(v) + '</b><span>' + esc(l) + '</span></div>'; };
+    var stores = function (key) { return num(p[key]) + num(s[key]); };
+    var kpiRow = '<div class="wks">' + kpi(count(stores('last30')), 'downloads, last 30 days') + kpi(count(stores('last7')), 'downloads, last 7 days') +
+      kpi(count(acc.total), 'accounts made in the app') + kpi(count(acc.new7), 'new accounts this week') + '</div>';
+    var weeks = arr(a.weekly).map(function (w) { return { label: day(w.weekStart), value: num(w.play) + num(w.appStore) }; });
+    var storeRows = function (st, name, extra) {
+      if (st.connected === false || (st.lastError && !st.lastOkAt)) {
+        var why = st.lastError || (arr(st.missing).length ? 'Waiting for the ' + arr(st.missing).join(', ') : 'Not connected yet');
+        return row('ob-globe', name + ' is not reading yet', why, 'wait', 'Waiting');
+      }
+      return row('ob-globe', 'Downloads', (st.firstDay ? 'Since ' + day(st.firstDay) : 'Since the first report') + ' · ' + count(st.last30) + ' in the last 30 days', 'ok', count(st.allTime)) + extra +
+        (st.lastError ? row('ob-bell', 'The last read failed', st.lastError, 'late', 'Check') : row('ob-cert', 'Up to date', st.lastOkAt ? 'Read ' + (K.ago(st.lastOkAt) || 'today') : 'Read every six hours', 'off', 'Live'));
+    };
+    var play = storeRows(p, 'Google Play', p.activeDevices != null ? row('ob-people', 'Phones with the app', 'Android devices with Churpay installed on ' + day(p.activeOn) + ' · ' + count(p.uninstalls30) + ' uninstalls in 30 days', 'ok', count(p.activeDevices)) : '');
+    var apple = storeRows(s, 'App Store', num(s.redownloads30) ? row('ob-people', 'Downloaded again', 'The same Apple ID, last 30 days', 'off', count(s.redownloads30)) : '');
+    var phones = arr(a.phones), word = { ios: 'iPhone', android: 'Android' };
+    var people = row('ob-profile', 'Accounts made in the app', count(acc.new30) + ' new in the last 30 days', 'ok', count(acc.total)) +
+      phones.map(function (ph) { return row('ob-bell', (word[ph.platform] || label(ph.platform)) + ' with notifications on', count(ph.active30) + ' opened the app in the last 30 days', 'off', count(ph.people)); }).join('');
+    var churches = arr(a.churches).map(function (c) { var share = c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0; return row('ob-church', c.name, count(c.onApp) + ' of ' + plural(c.people, 'person', 'people') + ' on the app', share >= 50 ? 'ok' : share >= 20 ? 'wait' : 'off', share + '%'); }).join('');
+    return subview('<style>.wks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}.wk{background:var(--card);border-radius:16px;padding:12px 14px}.wk b{display:block;font-size:24px}.wk span{color:var(--muted);font-size:12px}</style>' +
+      kpiRow +
+      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
+      card('', 'Downloads each week', 'Last 12 weeks · Google Play and the App Store together', barsCard(weeks, count) + '<div class="fine" style="margin-top:8px">' + esc('Google Play ' + count(p.last30) + ' · App Store ' + count(s.last30) + ' in the last 30 days') + '</div>') +
+      card('', 'People on the app', 'Churpay accounts, demo church left out', '<div class="rows">' + people + '</div>') +
+      card('', 'Google Play', 'Android', '<div class="rows">' + play + '</div>') +
+      card('', 'App Store', 'iPhone and iPad', '<div class="rows">' + apple + '</div>') +
+      '</div>' +
+      card('', 'Churches on the app', 'Share of each church’s people with an app account', '<div class="rows">' + (churches || row('ob-church', 'No church has app accounts yet', 'They show here as members sign up in the app', 'off', '0')) + '</div>') );
+  }
+
   /* ---------- CRM (its own tab since 2026-09-27): the month, the funnel, what needs someone, demos, the team, wins ---------- */
   function report() { return L().salesReport || null; }
   // the full list, read after the report (so both count the same leads); this week's list until it arrives
@@ -569,5 +607,5 @@
     btn.disabled = true; Promise.resolve(run(btn.getAttribute('data-id'))).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
   });
 
-  K.register({ hero: hero, counts: counts, alerts: { go: ['admin', 'Alerts'], count: function () { return L().loaded ? alertsList().length : 0; } }, subviews: { 'crm:plan': planVsActual, 'crm:ratings': ratingsOverview, 'growth:website': websiteSubview, 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, crm: crmOverview, growth: growthOverview, admin: adminOverview } });
+  K.register({ hero: hero, counts: counts, alerts: { go: ['admin', 'Alerts'], count: function () { return L().loaded ? alertsList().length : 0; } }, subviews: { 'crm:plan': planVsActual, 'crm:ratings': ratingsOverview, 'growth:website': websiteSubview, 'growth:app': appSubview, 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, crm: crmOverview, growth: growthOverview, admin: adminOverview } });
 })();

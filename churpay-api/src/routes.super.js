@@ -3,6 +3,7 @@ import { applyBranchPriceToCardSubscription, branchPriceCheck } from "./branch-b
 import { createSalesCrmRouter } from "./routes.super-sales.js";
 import { createFinanceRouter } from "./routes.super-finance.js";
 import { createBoardRouter } from "./routes.super-board.js";
+import { createAppStatsRouter } from "./routes.super-app-stats.js";
 import { createTodayRouter } from "./routes.super-today.js";
 import { createHrRouter } from "./routes.super-hr.js";
 import { createStaffRouter } from "./routes.super-staff.js";
@@ -10686,6 +10687,7 @@ router.use(createSupportRepliesRouter({db,requireSuperAdmin}));
 router.use(createSalesCrmRouter({ db, requireSuperRole }));
 router.use(createFinanceRouter({ db, requireSuperRole }));
 router.use(createBoardRouter({ db, requireSuperRole })); // the owner's Board (2026-10-10)
+router.use(createAppStatsRouter({ db, requireSuperRole })); // Growth › App: downloads and app use (2026-10-15)
 router.use(createTodayRouter({ db, requireSuperRole }));
 router.use(createHrRouter({ db, requireSuperRole }));
 router.use(createStaffRouter({ db, requireSuperRole }));

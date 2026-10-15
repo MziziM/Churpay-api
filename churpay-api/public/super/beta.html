@@ -391,6 +391,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-tabs" aria-label="Growth sections" data-sub="growth">
       <button class="active" type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Analytics</span></button>
       <button type="button"><span class="ci"><i class="ti ti-world" aria-hidden="true"></i></span><span class="qa-label">Website</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-device-mobile" aria-hidden="true"></i></span><span class="qa-label">App</span></button>
       <button type="button"><span class="ci"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span class="qa-label">Marketplace</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Projects</span></button>
     </div>
@@ -403,6 +404,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       </div></div>
     </div>
     <div class="section-page" data-page="website"></div>
+    <div class="section-page" data-page="app"></div>
     <div class="section-page" data-page="marketplace">
       <div class="row c-1"><div class="card"><i class="ti ti-briefcase exp" aria-hidden="true"></i><h3>Job listings</h3>
         <div class="beta-tools" aria-label="Job filters">
@@ -3444,16 +3446,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       safeRequest('/api/super/settings', { settings:{} }),
       safeRequest('/api/super/legal-documents', { documents:[] }),
       safeRequest('/api/super/audit-logs?limit=80&offset=0', { logs:[] }),
-      safeRequest('/api/super/tickets?limit=100&offset=0'+(q?'&search='+encodeURIComponent(q):''), { tickets:[] })
+      safeRequest('/api/super/tickets?limit=100&offset=0'+(q?'&search='+encodeURIComponent(q):''), { tickets:[] }),
+      safeRequest('/api/super/app-stats', null)
     ]).then(function(res){
-      var summary=res[0], churches=res[1], onboarding=res[2], anomalies=res[3], payouts=res[4], funds=res[5], analytics=res[6], bookings=res[7], jobs=res[8], projects=res[9], transactions=res[10], members=res[11], settings=res[12], legal=res[13], audit=res[14], tickets=res[15];
+      var summary=res[0], churches=res[1], onboarding=res[2], anomalies=res[3], payouts=res[4], funds=res[5], analytics=res[6], bookings=res[7], jobs=res[8], projects=res[9], transactions=res[10], members=res[11], settings=res[12], legal=res[13], audit=res[14], tickets=res[15], appStats=res[16];
       renderPulse(summary, churches, onboarding, anomalies, transactions, payouts);
       renderMoney(summary, payouts, funds, transactions);
       renderChurches(churches, onboarding, members);
       renderGrowth(analytics, bookings, jobs, projects);
       renderAdmin(settings, legal, audit, tickets);
       applyLoadFailureUi();
-      publishSunsetLive({ summary:summary, churches:churches, onboarding:onboarding, anomalies:anomalies, payouts:payouts, funds:funds, analytics:analytics, bookings:bookings, jobs:jobs, projects:projects, transactions:transactions, members:members, settings:settings, legal:legal, audit:audit, tickets:tickets });
+      publishSunsetLive({ summary:summary, churches:churches, onboarding:onboarding, anomalies:anomalies, payouts:payouts, funds:funds, analytics:analytics, bookings:bookings, jobs:jobs, projects:projects, transactions:transactions, members:members, settings:settings, legal:legal, audit:audit, tickets:tickets, appStats:appStats });
     });
   }
 

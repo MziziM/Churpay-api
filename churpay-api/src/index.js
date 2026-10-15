@@ -26,6 +26,7 @@ import { runPaystackFeeCheck } from "./paystack-fee-check.js";
 import { runPageCheck } from "./page-check.js";
 import { runRetention } from "./retention-job.js";
 import { runCrmMailInbox } from "./crm-mail-inbox.js";
+import { runAppStoreStats } from "./app-store-stats.js";
 import { runGrowthSubscriptionRetryJobs } from "./growth-subscription-retry-jobs.js";
 import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
 import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
@@ -1870,6 +1871,17 @@ function startCrmMailInboxLoop() {
   setTimeout(run, 20000).unref?.();
 }
 
+// app downloads from Google Play and the App Store into app_store_daily, every six hours (2026-10-15)
+function startAppStoreStatsLoop() {
+  if (!parseBool(process.env.APP_STORE_STATS_ENABLED, true)) return;
+  const run = async () => {
+    try { console.log("[jobs] app store stats", JSON.stringify(await runAppStoreStats())); }
+    catch (err) { console.error("[jobs] app store stats failed", err?.message || err); }
+  };
+  const timer = setInterval(run, 6 * 3600 * 1000); if (!keepJobTimersReferenced) timer.unref();
+  setTimeout(run, 90 * 1000).unref?.();
+}
+
 function startSuperPayoutDigestLoop() {
   const enabled = parseBool(process.env.PAYOUT_SUPER_DIGEST_ENABLED, true);
   if (!enabled) return;
@@ -2049,6 +2061,7 @@ async function boot() {
     startPaystackFeeCheckLoop();
     startPageCheckLoop();
     startCrmMailInboxLoop();
+    startAppStoreStatsLoop();
     startRetentionLoop();
     startSalesDigestLoop();
     startOpsReportsLoop();
