@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churpay Launch 2027</title>
+<style>
+{{PORTAL_CSS}}
+/* only what the portal has no piece for: the run of show's time column */
+html{scroll-behavior:smooth}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.page-table-wrap td.t{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+.page-table-wrap td.r,.page-table-wrap th.r{text-align:right;font-variant-numeric:tabular-nums}
+.page-table-wrap tr.total td{font-weight:600}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-activity"></i> Pulse</button>
+  <button type="button"><i class="ti ti-wallet"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Churches</button>
+  <button type="button"><i class="ti ti-address-book"></i> CRM</button>
+  <button type="button" class="active"><i class="ti ti-confetti"></i> Launch</button>
+  <button type="button"><i class="ti ti-chart-line"></i> Growth</button>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Plan · 15 Oct 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Draft 1 · for your decisions</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="launch">
+  <div class="greet sun"><div><h1>Launch</h1><p>Churpay launch · a pastors' breakfast in Johannesburg · proposed for Thursday 11 March 2027 · budget R20 000–R60 000</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><div><b>Pastors and treasurers leave having seen giving work, with a demo booked</b><span>A church gathering, not a tech conference · 6 decisions for you</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-greeter"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-layout-dashboard"></i></span><span class="qa-label">Overview</span></button>
+    <button type="button" data-go="day"><span class="ci"><i class="ti ti-clock"></i></span><span class="qa-label">The morning</span></button>
+    <button type="button" data-go="speakers"><span class="ci"><i class="ti ti-microphone"></i></span><span class="qa-label">Speakers</span><b class="sunset-count">6</b></button>
+    <button type="button" data-go="guests"><span class="ci"><i class="ti ti-users"></i></span><span class="qa-label">Guests and invites</span></button>
+    <button type="button" data-go="budget"><span class="ci"><i class="ti ti-coins"></i></span><span class="qa-label">Budget</span></button>
+    <button type="button" data-go="timeline"><span class="ci"><i class="ti ti-calendar-event"></i></span><span class="qa-label">Timeline</span></button>
+    <button type="button" data-go="after"><span class="ci"><i class="ti ti-phone-call"></i></span><span class="qa-label">After the launch</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-checklist"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">6</b></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="What this is for"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><div class="bg-body"><b>The launch: giving first, shown live</b><p>One morning for 100–120 pastors and treasurers from Gauteng. They give on their own phones and watch it land on the big screen, hear from a church already using Churpay, and book a demo with a rep before they leave. Giving leads; the church software comes second.</p></div><div class="bg-actions"><button type="button" class="btn primary" data-go="day">See the morning</button><button type="button" class="btn ghost" data-go="decisions">Decisions</button></div></section>
+
+  <!-- ===== OVERVIEW ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Plan overview</h3><p>What the morning has to achieve, what it costs, and how it should feel.</p></div><div class="acts"><button type="button" class="chip" data-go="speakers">Speakers</button><button type="button" class="chip" data-go="budget">Budget</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>What it must achieve</h3><div class="sub">Counted in the CRM, tagged "Launch 2027" · targets proposed</div><div class="ic"><span class="ic-go" data-go="after"><i class="ti ti-arrow-up-right"></i><em class="ic-t">After</em></span></div>
+        <div class="close-num"><b class="num">40</b><span>demos booked on the morning</span></div>
+        <div class="rails">
+          <div><div class="h"><b>Pastors and treasurers invited</b><span class="num">250</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+          <div><div class="h"><b>In the room</b><span class="num">100–120</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div><div class="h"><b>Churches signed by 31 March</b><span class="num">15</span></div><div class="bricks sm"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div><div class="h"><b>Paying by 30 April</b><span class="num">10</span></div><div class="bricks sm"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        </div></section>
+      <section class="card"><h3>What it costs</h3><div class="sub">Estimates to be quoted · Churpay is not VAT-registered</div><div class="ic"><span class="ic-go" data-go="budget"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Budget</em></span></div>
+        <div class="close-num"><b class="num">R56k</b><span>the full morning · lean version about R28k</span></div>
+        <div class="kpis two"><div><span>Per guest</span><b class="num">R470</b></div><div><span>Per demo booked</span><b class="num">R1 400</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Paid back by 4 paying churches</b><small>At about R1 280 a month each, the Gauteng figure in the growth plan</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Year one</em></div>
+        </div></section>
+      <section class="card"><h3>How it should feel</h3><div class="sub">A church gathering</div><div class="ic"><span class="ic-go" data-go="day"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Morning</em></span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-pray"/></svg><span><b>Prayer and worship open it</b><small>The host church's worship team; a senior leader closes with a blessing</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Church</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Everyone gives, live</b><small>A QR on the screen; the gifts appear as they come in</small></span><em class="stw new"><i class="ti ti-sparkles"></i>The moment</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Real churches speak</b><small>A pastor and a treasurer already on Churpay, not us</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Trust</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Run on Churpay itself</b><small>RSVPs and free tickets on a Churpay event page</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Proof</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== THE MORNING ===== -->
+  <div class="plan-sec" id="day">
+    <div class="sunset-page-head"><div><h3>The morning</h3><p>Thursday 11 March 2027, 08:00 to 11:30. A weekday morning lets pastors come without losing a Sunday or a whole day, and it ends before lunch-time meetings.</p></div></div>
+    <section class="card"><h3>Run of show</h3><div class="sub">About 1 h 45 on stage, then an hour at the demo tables</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Run of show">
+        <thead><tr><th>Time</th><th>What happens</th><th>Who</th><th class="r">Minutes</th></tr></thead>
+        <tbody>
+          <tr><td class="t">07:00</td><td>Team in: Wi-Fi and mobile data tested, the door and demo tables set up, the giving QR tested on the big screen</td><td>Churpay team, AV</td><td class="r">60</td></tr>
+          <tr><td class="t">08:00</td><td>Doors open: guests show their ticket QR, collect a name badge, breakfast</td><td>Reps at the door</td><td class="r">45</td></tr>
+          <tr><td class="t">08:45</td><td>Welcome and opening prayer</td><td>Host pastor</td><td class="r">5</td></tr>
+          <tr><td class="t">08:50</td><td>Worship</td><td>Host church worship team</td><td class="r">10</td></tr>
+          <tr><td class="t">09:00</td><td>Why we are here this morning</td><td>MC</td><td class="r">5</td></tr>
+          <tr><td class="t">09:05</td><td>Keynote: stewardship and giving in the church today</td><td>Senior church leader</td><td class="r">15</td></tr>
+          <tr><td class="t">09:20</td><td>Why Churpay exists: cash, envelopes, Monday counting, givers who never get an 18A certificate</td><td>Founder</td><td class="r">12</td></tr>
+          <tr><td class="t">09:32</td><td>Everyone gives: scan the QR, give to the host church's outreach, watch the total climb on the screen</td><td>Founder, MC</td><td class="r">8</td></tr>
+          <tr><td class="t">09:40</td><td>Launch video: a Sunday at a church on Churpay</td><td>Screen</td><td class="r">3</td></tr>
+          <tr><td class="t">09:43</td><td>What changed for our church</td><td>Pastor of a live church</td><td class="r">8</td></tr>
+          <tr><td class="t">09:51</td><td>The money side: payouts to the church's own account, reconciliation, 18A certificates in February</td><td>Church treasurer</td><td class="r">8</td></tr>
+          <tr><td class="t">09:59</td><td>Panel questions from the floor</td><td>Pastor, treasurer, founder · MC asks</td><td class="r">20</td></tr>
+          <tr><td class="t">10:19</td><td>How to start today, and the launch offer</td><td>Founder</td><td class="r">5</td></tr>
+          <tr><td class="t">10:24</td><td>Closing prayer and blessing</td><td>Senior church leader</td><td class="r">6</td></tr>
+          <tr><td class="t">10:30</td><td>Demo tables: giving app · admin portal · Sunday check-in and children · finance and 18A. Reps book each demo in the CRM before the guest leaves</td><td>Reps, founder</td><td class="r">60</td></tr>
+          <tr><td class="t">11:30</td><td>Close</td><td></td><td class="r"></td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">The live giving moment uses the host church's real Churpay giving link, so the money goes to its outreach, not to Churpay. If the host church is not on Churpay yet, the Demo Church shows the same moment without real money.</p>
+    </section>
+  </div>
+
+  <!-- ===== SPEAKERS ===== -->
+  <div class="plan-sec" id="speakers">
+    <div class="sunset-page-head"><div><h3>Speakers</h3><p>Who speaks is the founder's choice. The people below are roles; each needs a name and a yes by 4 December 2026.</p></div></div>
+    <section class="card"><h3>Six people on the programme</h3><div class="sub">Churches trust churches: four of the six are not Churpay</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Speakers">
+        <thead><tr><th>Role</th><th>What they bring</th><th>Who to look for</th><th>Name</th></tr></thead>
+        <tbody>
+          <tr><td>Host pastor</td><td>Welcome, prayer, the venue</td><td>The pastor of the church that hosts the morning, ideally a Churpay church in Johannesburg</td><td>To choose</td></tr>
+          <tr><td>Senior church leader</td><td>Keynote and closing blessing; the reason others come</td><td>A fellowship or network head, or a widely respected senior pastor in Gauteng</td><td>To choose</td></tr>
+          <tr><td>Founder</td><td>The story, the live giving moment, the offer</td><td>Mzwakhe Mzizi</td><td>Confirmed</td></tr>
+          <tr><td>Pastor of a live church</td><td>What changed since their church started on Churpay</td><td>A pastor whose church gives online every month on Churpay</td><td>To choose</td></tr>
+          <tr><td>Church treasurer</td><td>The money side: trust, payouts, reconciliation, 18A</td><td>The treasurer or finance person of a live church, or a church accountant</td><td>To choose</td></tr>
+          <tr><td>MC</td><td>Keeps time, runs the panel, warm with pastors</td><td>Someone known in Gauteng churches; can be the host church's MC</td><td>To choose</td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">Each speaker gets a one-page brief (what to cover, minutes, who else speaks), a call with the founder in February, and a thank-you gift. Proposed: invite speakers in person, with a letter, during November.</p>
+    </section>
+  </div>
+
+  <!-- ===== GUESTS ===== -->
+  <div class="plan-sec" id="guests">
+    <div class="sunset-page-head"><div><h3>Guests and invites</h3><p>A pastor and the church's treasurer together, by invitation, so the person who decides and the person who counts the money both see it.</p></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Who is invited</h3><div class="sub">250 invitations for 100–120 in the room</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Leads in the CRM</b><small>Gauteng churches the reps have spoken to, biggest first</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Main list</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>The speakers' own networks</b><small>Each speaker brings pastors they know; their invitation counts most</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Strongest</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Churches already on Churpay</b><small>They come free with a guest pastor they bring along</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Bring one</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Fraternals and ministers' forums</b><small>Announced at their January meetings</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Extra</em></div>
+        </div></section>
+      <section class="card"><h3>How they RSVP</h3><div class="sub">On Churpay itself</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>A Churpay event page</b><small>Free tickets, capped at the room's size, so seats are not over-booked</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>Reminders</b><small>A WhatsApp the week before and the day before, from the guest list</small></span><em class="stw wait"><i class="ti ti-clock"></i>Reps</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>The door</b><small>Guests show their ticket QR; whether the kiosk can scan it is checked before January</small></span><em class="stw wait"><i class="ti ti-clock"></i>To check</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>A rep calls every invite</b><small>An invitation without a call is mostly ignored</small></span><em class="stw wait"><i class="ti ti-clock"></i>February</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== BUDGET ===== -->
+  <div class="plan-sec" id="budget">
+    <div class="sunset-page-head"><div><h3>Budget</h3><p>For 130 people (guests, speakers, team). Estimates: every line gets three quotes before money is spent. No VAT is claimed because Churpay is not VAT-registered.</p></div></div>
+    <section class="card"><h3>Full and lean</h3><div class="sub">Within R20 000–R60 000</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Budget">
+        <thead><tr><th>Line</th><th>What it covers</th><th class="r">Full</th><th class="r">Lean</th></tr></thead>
+        <tbody>
+          <tr><td>Venue</td><td>A church hall (gift and cleaning) or a small conference room</td><td class="r">R6 000</td><td class="r">R2 000</td></tr>
+          <tr><td>Breakfast</td><td>Full breakfast at about R160 a head · lean: R110</td><td class="r">R20 800</td><td class="r">R14 300</td></tr>
+          <tr><td>Sound, screen, projector</td><td>Two mics, a big screen, a laptop feed; lean uses the church's own</td><td class="r">R7 500</td><td class="r">R2 500</td></tr>
+          <tr><td>Printing</td><td>Programmes, badges, table cards, two pull-up banners</td><td class="r">R5 500</td><td class="r">R3 500</td></tr>
+          <tr><td>Launch video</td><td>2–3 minutes filmed on a Sunday at a live church</td><td class="r">R6 000</td><td class="r">—</td></tr>
+          <tr><td>Photographer</td><td>Photos for socials and the website</td><td class="r">R3 500</td><td class="r">R1 500</td></tr>
+          <tr><td>Speakers' thank-you gifts</td><td>Five gifts</td><td class="r">R2 500</td><td class="r">R1 500</td></tr>
+          <tr><td>Buffer</td><td>About 10%</td><td class="r">R5 000</td><td class="r">R2 700</td></tr>
+          <tr class="total"><td>Total</td><td></td><td class="r">R56 800</td><td class="r">R28 000</td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">Kiosk, printer, iPads and demo phones come from what Churpay already has. The launch goes in Finance as a Marketing and events cost in March 2027.</p>
+    </section>
+  </div>
+
+  <!-- ===== TIMELINE ===== -->
+  <div class="plan-sec" id="timeline">
+    <div class="sunset-page-head"><div><h3>Timeline</h3><p>21 weeks from today. Churches close for most of December, so speakers and the save-the-date have to be done before then.</p></div></div>
+    <section class="card"><h3>From now to 11 March</h3><div class="sub">Founder unless another owner is named</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>By 31 Oct 2026 · decide</b><small>The date, the budget level, the speaker list and the launch offer (see Decisions)</small></span><em class="stw wait"><i class="ti ti-clock"></i>2 weeks</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mic"/></svg><span><b>November · ask the speakers and the host church</b><small>In person, with a letter. Three catering quotes. The invite list built in the CRM with the tag "Launch 2027" (sales team)</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Nov</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>By 4 Dec · speakers confirmed, save-the-date sent</b><small>Reps and WhatsApp, before churches close for December</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Dec</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>January · venue paid, video filmed, invitations out by 22 Jan</b><small>The RSVP event page goes live with the invitations</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Jan</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>February · every invite called, printing and AV booked</b><small>Speaker calls and briefs; the giving moment rehearsed on mobile data (sales team calls)</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Feb</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>1–10 Mar · final numbers and rehearsal</b><small>Numbers to the caterer on 4 March, reminders out, a full rehearsal at the venue on Tuesday 9 March</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Mar</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Thursday 11 March · the launch</b><small>Two weeks before Easter (Good Friday is 26 March) and clear of the 22 March public holiday</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Launch</em></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== AFTER ===== -->
+  <div class="plan-sec" id="after">
+    <div class="sunset-page-head"><div><h3>After the launch</h3><p>The morning only counts if the follow-up happens within two days.</p></div></div>
+    <section class="card"><h3>The two weeks after</h3><div class="sub">Every guest is already a lead in the CRM from their RSVP</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Within 48 hours · every guest called</b><small>Thank them, confirm the demo booked on the morning, or book one</small></span><em class="stw wait"><i class="ti ti-clock"></i>Reps</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Within 2 weeks · every demo done</b><small>At the church, with the pastor and the treasurer</small></span><em class="stw wait"><i class="ti ti-clock"></i>Reps</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>Photos and the video on socials</b><small>Drafted in Metricool; posted after your yes</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Founder</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Thank-you to the speakers and the host church</b><small>A letter and the morning's total given to their outreach</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Founder</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>30 April · the result</b><small>Guests, demos, signed and paying churches, cost per church, against the targets on this page</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Board</em></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== DECISIONS ===== -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing is booked or spent until these are decided.</p></div></div>
+    <section class="card"><h3>Six decisions</h3><div class="sub">By 31 October 2026</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>1 · The date</b><small>Proposed: Thursday 11 March 2027, 08:00–11:30</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mic"/></svg><span><b>2 · The five speakers and the MC</b><small>Names for the roles under Speakers</small></span><em class="stw wait"><i class="ti ti-clock"></i>Yours</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>3 · The host church and venue</b><small>A Churpay church in Johannesburg with a hall for 130, parking and good mobile signal</small></span><em class="stw wait"><i class="ti ti-clock"></i>Yours</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>4 · Full or lean budget</b><small>R56 800 or R28 000</small></span><em class="stw wait"><i class="ti ti-clock"></i>Yours</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>5 · The launch offer</b><small>Proposed: churches that sign up by 31 March get 3 months of Growth free (the free-months option already in the owner portal)</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>6 · Livestream or not</b><small>Proposed: no livestream; record it and post the best parts. A room of pastors works better than a screen</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+      </div>
+    </section>
+  </div>
+
+<script>/* the portal turns a table into cards on narrow screens; each cell carries its column name */document.querySelectorAll(".beta-app-list table").forEach(function(t){var h=[].map.call(t.querySelectorAll("thead th"),function(x){return x.textContent});t.querySelectorAll("tbody tr").forEach(function(r){[].forEach.call(r.children,function(c,i){if(h[i])c.setAttribute("data-label",h[i])})})});</script>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go);x.classList.toggle("sunset-on",x.dataset.go===b.dataset.go)})});</script>
+</section>
+</div></main>
+</div>
+</body>
+</html>
