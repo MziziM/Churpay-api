@@ -4398,7 +4398,7 @@ async function sendFormSubmissionEmails({ form, formRow, submission, answers, fu
     validateEmail(formRow?.churchPastorEmail) ||
     validateEmail(formRow?.organizerContactEmail);
   if (hostEmail && hostEmail !== email) {
-    const portalUrl = `${normalizeApiBaseUrl()}/admin/beta.html#forms`;
+    const portalUrl = `${normalizeApiBaseUrl()}/admin/portal#forms`;
     const notice = buildBrandedInfoEmail({
       subject: `New submission: ${title}`,
       recipientName: "Team",

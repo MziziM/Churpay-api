@@ -29,7 +29,7 @@
   function options(list){ return list.map(function(p){ return {value:p[0],label:p[1]}; }); }
   function token(){ try{ return window.localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }
 
-  var exposed={}; var IS_OWNER_PORTAL=/\/super\/beta\.html/.test(location.pathname);
+  var exposed={}; var IS_OWNER_PORTAL=/^\/super\/(?:portal|beta\.html)$/.test(location.pathname);
   function request(path, opts){
     opts=opts||{};
     var headers={Authorization:'Bearer '+token()};

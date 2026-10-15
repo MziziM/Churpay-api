@@ -462,7 +462,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         <div class="card"><h3>Resolved</h3><div class="lead"><b id="suSupportResolved">—</b><span class="up">Closed</span></div></div>
       </div></div>
       <div class="row c-1"><div class="card"><i class="ti ti-inbox exp" aria-hidden="true"></i><h3>Support queue</h3>
-        <div class="page-actions"><button id="suNewSupportTicketBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> New ticket</button><a id="suOpenSupportPortal" class="btn ghost" href="/super/support-beta.html">Open support workspace</a></div>
+        <div class="page-actions"><button id="suNewSupportTicketBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> New ticket</button><a id="suOpenSupportPortal" class="btn ghost" href="/super/support">Open support workspace</a></div>
         <div id="suSupportBody" class="beta-table-host"></div></div></div>
     </div>
     <!-- Alerts: drawn by super-sunset.js from the same list Pulse's "Needs attention" reads -->
@@ -3600,8 +3600,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       live.profile = (me && me.profile) || me || null; renderIdentity();
       // a rep or one of the staff has their own page; nothing here would load for them
       var signedRole=String((live.profile&&live.profile.superRole)||'').toUpperCase();
-      if(signedRole==='SALES'){ window.location.replace('/super/sales-beta.html'); return; }
-      if(signedRole==='ACCOUNTANT'||signedRole==='HR'||signedRole==='STANDBY'){ window.location.replace('/super/team-beta.html'); return; }
+      if(signedRole==='SALES'){ window.location.replace('/super/sales'); return; }
+      if(signedRole==='ACCOUNTANT'||signedRole==='HR'||signedRole==='STANDBY'){ window.location.replace('/super/team'); return; }
       return reloadSuperData();
     }).catch(function(err){ if(err&&err.status===401){ redirectToLogin(); return; } renderIdentity(); return reloadSuperData(); });
   }

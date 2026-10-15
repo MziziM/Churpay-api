@@ -16,7 +16,7 @@ const DAY = 86400000;
 const PLAN_WORDS = { GROWTH_MONTHLY: "Growth, monthly", GROWTH_ANNUAL: "Growth, annual", CHURCH_PLUS_MONTHLY: "Church+, monthly", CHURCH_PLUS_ANNUAL: "Church+, annual" };
 
 export function subscriptionPortalUrl(base = process.env.PUBLIC_BASE_URL || "https://api.churpay.com") {
-  return `${String(base).replace(/\/+$/, "")}/admin/beta.html#admin/subscription`;
+  return `${String(base).replace(/\/+$/, "")}/admin/portal#admin/subscription`;
 }
 
 /**

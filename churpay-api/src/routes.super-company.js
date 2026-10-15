@@ -164,7 +164,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   async function tellTeam(policy, people, changed) {
     let sent = 0;
     for (const m of people) {
-      const page = m.role === "SALES" ? "/super/sales-beta.html" : "/super/team-beta.html";
+      const page = m.role === "SALES" ? "/super/sales" : "/super/team";
       const mail = buildBrandedInfoEmail({
         subject: changed ? `Policy changed: ${policy.title}` : `New policy to read: ${policy.title}`,
         recipientName: m.fullName || "there",

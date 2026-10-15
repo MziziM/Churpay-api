@@ -169,7 +169,7 @@ app.get("/__readiness", async (req, res) => {
     return res
       .type("html")
       .send(
-        `<!doctype html><title>Local readiness fixture</title><script>${["member", "waitlistMember"].includes(role) ? "sessionStorage.setItem('churpay.member.web.session'," + JSON.stringify(token) + ");location.replace('/member/');" : "localStorage.setItem('churpay.admin.lastActivityAt',String(Date.now()));localStorage.setItem('churpay.admin.token'," + JSON.stringify(token) + ");location.replace('" + (classic ? "/admin/" : "/admin/beta.html") + "');"}</script>`,
+        `<!doctype html><title>Local readiness fixture</title><script>${["member", "waitlistMember"].includes(role) ? "sessionStorage.setItem('churpay.member.web.session'," + JSON.stringify(token) + ");location.replace('/member/');" : "localStorage.setItem('churpay.admin.lastActivityAt',String(Date.now()));localStorage.setItem('churpay.admin.token'," + JSON.stringify(token) + ");location.replace('" + (classic ? "/admin/" : "/admin/portal") + "');"}</script>`,
       );
   }
   res.type("html").send(

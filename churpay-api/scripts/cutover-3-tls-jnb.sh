@@ -47,7 +47,7 @@ EOF
 echo "[tls] verifying over HTTPS"
 check() { local host; host="$(echo "$1" | sed -E 's#https://([^/]+).*#\1#')"; printf '  %-46s %s\n' "$1" "$(curl -s -m 20 -o /dev/null -w '%{http_code} %{remote_ip}' --resolve "$host:443:$NEW_IP" "$1")"; }
 check https://api.churpay.com/health
-check https://api.churpay.com/admin/beta.html
+check https://api.churpay.com/admin/portal
 check https://api.churpay.com/g/test
 check https://churpay.com/
 check https://churpay.com/onboarding

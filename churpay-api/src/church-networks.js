@@ -9,7 +9,7 @@ import { createNotification } from "./notifications.js";
 export const LEVY_BASES = Object.freeze(["TITHES_OFFERINGS", "ALL_GIVING"]);
 
 function portalUrl() {
-  return `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/admin/beta.html#admin/network`;
+  return `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/admin/portal#admin/network`;
 }
 
 export function monthStart(value) {

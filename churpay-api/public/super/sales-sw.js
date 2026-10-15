@@ -1,8 +1,8 @@
 /* The rep's workspace keeps working with no signal: the page, its files and the last pipeline it saw come from
-   this cache when the network is gone. Controls /super/sales-beta.html only. Network first, always: the cache
+   this cache when the network is gone. Controls /super/sales only. Network first, always: the cache
    is a fallback, never the answer while there is signal (versioned ?v= files excepted, which never change). */
-const CACHE_NAME = "churpay-sales-v20261009d";
-const SHELL_URL = "/super/sales-beta.html";
+const CACHE_NAME = "churpay-sales-v20261015portal";
+const SHELL_URL = "/super/sales";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(new Request(SHELL_URL, { cache: "reload" }))).catch(() => undefined));

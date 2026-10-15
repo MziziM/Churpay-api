@@ -164,7 +164,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   function setText(id,v){ var n=$(id); if(n) n.textContent=String(v||'—'); }
   function redirectToLogin(){ try{ window.localStorage.removeItem(TOKEN_KEY); }catch(_e){} try{ if(navigator.serviceWorker&&navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:'CLEAR'}); }catch(_e){} window.location.replace('/super/login/?for=sales'); }
   // with no signal the page, its files and the last pipeline it saw come from the service worker's cache
-  if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('/super/sales-sw.js',{scope:'/super/sales-beta.html',updateViaCache:'none'}).catch(function(){}); }); }
+  if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('/super/sales-sw.js',{scope:'/super/sales',updateViaCache:'none'}).catch(function(){}); }); }
   function initials(name){ var p=String(name||'').trim().split(/\s+/).filter(Boolean); return ((p[0]||'S')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(); }
 
   var btn=$('betaUserMenuBtn'), menu=$('betaUserMenu');
@@ -207,7 +207,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     onReady:function(state){
       // The owner has the whole portal; this page is the rep's.
       // nothing of the owner's is fetched or cached here: the next rep on this phone must never see it offline
-      if(state.role!=='SALES'){ try{ if(navigator.serviceWorker&&navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:'CLEAR'}); }catch(_e){} window.location.replace('/super/beta.html'); return false; }
+      if(state.role!=='SALES'){ try{ if(navigator.serviceWorker&&navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:'CLEAR'}); }catch(_e){} window.location.replace('/super/portal'); return false; }
       var me=state.me||{};
       setText('betaUserName', me.fullName); setText('betaAvatar', initials(me.fullName)); setText('betaWho', me.fullName);
       setText('slName', me.fullName); setText('slEmail', me.email); setText('slPhone', me.phone);

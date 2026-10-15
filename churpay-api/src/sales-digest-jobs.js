@@ -49,7 +49,7 @@ export async function buildSalesDigest(recipient) {
     stopped.length ? `${plural(stopped.length, "church has", "churches have")} stopped giving` : null,
     notLive.length ? `${plural(notLive.length, "church is", "churches are")} not live yet` : null,
   ].filter(Boolean).join(" · ") + ".";
-  const path = isOwner ? "/super/beta.html" : "/super/sales-beta.html";
+  const path = isOwner ? "/super/portal" : "/super/sales";
   // the phone nudge only speaks of what needs doing today: due steps and slipped ones
   const sms = due.length + overdue.length
     ? { summary: [due.length ? `${plural(due.length, "step", "steps")} due today` : null, overdue.length ? `${overdue.length} overdue` : null].filter(Boolean).join(", "), link: `${portalBase().replace(/^https?:\/\//, "")}${path}` }

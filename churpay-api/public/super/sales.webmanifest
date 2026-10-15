@@ -2,7 +2,7 @@
   "name": "Churpay sales",
   "short_name": "Churpay sales",
   "description": "Your churches, from the first call to live on Churpay.",
-  "start_url": "/super/sales-beta.html",
+  "start_url": "/super/sales",
   "scope": "/super/",
   "display": "standalone",
   "background_color": "#F1F2F3",

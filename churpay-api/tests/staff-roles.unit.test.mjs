@@ -56,7 +56,7 @@ test("each staff role is named only on its own routes", async () => {
 
 test("staff sign in to their own page, and a code never goes to the owner's phone", async () => {
   const login = await readFile(new URL("../public/super/login/app.js", import.meta.url), "utf8");
-  assert.match(login, /role === "ACCOUNTANT" \|\| role === "HR" \|\| role === "STANDBY"\) return "\/super\/team-beta.html"/);
+  assert.match(login, /role === "ACCOUNTANT" \|\| role === "HR" \|\| role === "STANDBY"\) return "\/super\/team"/);
   const superJs = await readFile(new URL("../src/routes.super.js", import.meta.url), "utf8");
   assert.match(superJs, /ownPhoneOnly: \["SALES", "ACCOUNTANT", "HR", "STANDBY"\]\.includes/);
   const page = await readFile(new URL("../public/super/team-beta.html", import.meta.url), "utf8");

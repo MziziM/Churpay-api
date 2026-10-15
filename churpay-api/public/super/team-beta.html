@@ -267,7 +267,7 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
   }
   api('/me').then(function(me){
     var p=(me&&me.profile)||me||{}; var role=String(p.superRole||'').toUpperCase();
-    if(!ROLE_NAMES[role]){ window.location.replace(role==='SALES'?'/super/sales-beta.html':'/super/beta.html'); return; }
+    if(!ROLE_NAMES[role]){ window.location.replace(role==='SALES'?'/super/sales':'/super/portal'); return; }
     var name=p.fullName||p.name||p.email||'';
     setText('betaUserName',name); setText('betaAvatar',initials(name)); setText('betaWho',name);
     setText('tmName',name); setText('tmEmail',p.email); setText('tmRole',ROLE_NAMES[role]);

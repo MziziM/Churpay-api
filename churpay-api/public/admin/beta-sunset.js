@@ -172,7 +172,7 @@
     var top = el('<div class="nv-top"></div>');
     var nav = $('#nav');
     var topnav = $('.topnav');
-    top.appendChild(el('<a class="nv-wordmark" href="/admin/beta.html" aria-label="Churpay"><img class="light" src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay" /><img class="dark" src="/assets/brand/churpay-wordmark-light.png?v=20260912sunset1" alt="Churpay" /></a>'));
+    top.appendChild(el('<a class="nv-wordmark" href="/admin/portal" aria-label="Churpay"><img class="light" src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay" /><img class="dark" src="/assets/brand/churpay-wordmark-light.png?v=20260912sunset1" alt="Churpay" /></a>'));
     if (nav) top.appendChild(nav);
     top.appendChild(el('<span class="sp"></span>'));
     // branch switcher (branches stage 2): shown when the person can see two or more branches

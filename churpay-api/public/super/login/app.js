@@ -7,14 +7,14 @@
   const requestedContext = String(urlParams.get("for") || "").toLowerCase();
   const loginContext = requestedContext === "support" || requestedContext === "sales" ? requestedContext : "owner";
   // Both workspaces sign in to the beta portals; Classic stays reachable at /super/?classic=1.
-  const loginDestination = loginContext === "support" ? "/super/support-beta.html" : loginContext === "sales" ? "/super/sales-beta.html" : "/super/beta.html";
+  const loginDestination = loginContext === "support" ? "/super/support" : loginContext === "sales" ? "/super/sales" : "/super/portal";
   const loginPath = loginContext === "owner" ? "/super/login/" : `/super/login/?for=${loginContext}`;
   const signInLabel = () => (loginContext === "support" ? "Sign in to support" : loginContext === "sales" ? "Sign in to sales" : "Sign in");
   // A sales rep can only use the sales workspace, whichever sign-in link they came through.
   const destinationFor = (profile) => {
     const role = String(profile?.superRole || "").toUpperCase();
-    if (role === "SALES") return "/super/sales-beta.html";
-    if (role === "ACCOUNTANT" || role === "HR" || role === "STANDBY") return "/super/team-beta.html"; // staff (2026-10-08)
+    if (role === "SALES") return "/super/sales";
+    if (role === "ACCOUNTANT" || role === "HR" || role === "STANDBY") return "/super/team"; // staff (2026-10-08)
     return loginDestination;
   };
 

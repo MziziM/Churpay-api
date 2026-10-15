@@ -7,7 +7,7 @@ const { assetsIn, PAGES, SITE_PAGES } = await import("../src/page-check.js");
 const { RETENTION_RULES } = await import("../src/retention-job.js");
 
 test("nightly page check (batch 4, 2026-10-09): every portal page, each local script and stylesheet it references", () => {
-  assert.ok(PAGES.includes("/super/beta.html") && PAGES.includes("/admin/beta.html") && PAGES.includes("/super/sales-beta.html"));
+  assert.ok(PAGES.includes("/super/portal") && PAGES.includes("/admin/portal") && PAGES.includes("/super/sales"));
   assert.ok(SITE_PAGES.includes("https://churpay.com/"), "the website is checked on its own host");
   const html = `<script src="/super/live.js?v=abc"></script><link rel="stylesheet" href="/brand/tokens.css" /><script src="https://cdn.x/y.js"></script><link rel="icon" href="/favicon.ico">`;
   assert.deepEqual(assetsIn(html), ["/super/live.js?v=abc", "/brand/tokens.css"]);

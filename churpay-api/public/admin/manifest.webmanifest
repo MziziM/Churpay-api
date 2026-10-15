@@ -13,7 +13,7 @@
       "name": "Open the portal",
       "short_name": "Portal",
       "description": "Open the Churpay admin portal.",
-      "url": "/admin/beta.html",
+      "url": "/admin/portal",
       "icons": [
         {
           "src": "/admin/icons/icon-192.png?v=20260930mark",

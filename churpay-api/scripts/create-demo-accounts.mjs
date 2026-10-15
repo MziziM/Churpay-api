@@ -235,7 +235,7 @@ async function main() {
   });
 
   console.log(`\nDemo accounts for ${church.name} (${church.id}, join code ${church.join_code || "-"})\n`);
-  console.log("Portal  https://api.churpay.com/admin/beta.html");
+  console.log("Portal  https://api.churpay.com/admin/portal");
   console.log(`  email     ${ADMIN_EMAIL}`);
   console.log(`  password  ${adminPassword}\n`);
   console.log("Kiosk (Churpay app > Kiosk sign-in: username + PIN)");

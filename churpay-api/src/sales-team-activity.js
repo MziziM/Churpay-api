@@ -100,7 +100,7 @@ export function buildTeamDayEmail(data, { buildBrandedInfoEmail = defaultBranded
     extraText: data.items.slice(0, 30).map((a) => `${time(a.at)} · ${a.churchName} · ${a.repName} · ${KIND_LABEL[a.kind] || a.kind}${outcomeLabel(a)}${a.note ? " · " + a.note : ""}`),
     notes: ["Open Team activity in the CRM for any other day, or to see one rep only."],
     actionLabel: "Open Team activity",
-    actionUrl: `${portalBase()}/super/beta.html`,
+    actionUrl: `${portalBase()}/super/portal`,
     webBaseUrl: "https://churpay.com",
   });
 }

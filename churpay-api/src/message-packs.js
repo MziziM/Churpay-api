@@ -22,7 +22,7 @@ function portalBase() {
 }
 
 export function messagingPortalUrl() {
-  return `${portalBase()}/admin/beta.html#admin/messaging`;
+  return `${portalBase()}/admin/portal#admin/messaging`;
 }
 
 /** The 1st of next month in South Africa, when the plan's messages come back. */
@@ -85,7 +85,7 @@ export async function createCardTopup({ churchId, packCode, payerEmail, payerNam
         amount: pack.priceCents,
         currency: "ZAR",
         reference,
-        callback_url: `${portalBase()}/admin/beta.html?msgpack=${encodeURIComponent(reference)}#admin/messaging`,
+        callback_url: `${portalBase()}/admin/portal?msgpack=${encodeURIComponent(reference)}#admin/messaging`,
         metadata: {
           kind: "MESSAGE_PACK",
           churchId,

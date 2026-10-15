@@ -69,7 +69,7 @@ async function alertOwner(row, isNew) {
     details: [["Where", clip(row.tag || row.route || row.source, 160)], row.route ? ["Request", clip(row.route, 160)] : null, ["Seen", `${row.occurrences} time${row.occurrences === 1 ? "" : "s"}`], ["Part", row.source]].filter(Boolean),
     notes: ["Open errors are listed in the owner portal under Admin, Alerts. Mark one fixed there and you are told if it returns."],
     actionLabel: "Open the owner portal",
-    actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/beta.html#admin/alerts`,
+    actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/portal#admin/alerts`,
   });
   for (const address of to) await sendEmail({ to: address, subject: message.subject, text: message.text, html: message.html, idempotencyKey: `app-error:${row.fingerprint}:${new Date().toISOString().slice(0, 13)}:${address}` });
   await db.none("update app_error_events set last_alerted_at = now() where id = $1", [row.id]);

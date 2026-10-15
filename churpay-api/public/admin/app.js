@@ -2787,7 +2787,7 @@
     if (nextView === "shop") await Promise.all([loadShopItems(), loadShopOrders()]);
   }
 
-  // The portal is /admin/beta.html. Classic is closed (founder 2026-10-14: 'i think now we need to close classics'):
+  // The portal is /admin/portal (the old /admin/beta.html address redirects there). Classic is closed (founder 2026-10-14: 'i think now we need to close classics'):
   // this page only signs people in, then every Classic address opens the matching part of the portal. An old
   // "Classic" choice remembered in the browser is dropped.
   const ADMIN_PORTAL_PREF_KEY = "churpay.admin.portal";
@@ -2802,20 +2802,20 @@
     try { window.localStorage.removeItem(ADMIN_PORTAL_PREF_KEY); } catch (_err) {}
     const path = window.location.pathname.replace(/\/+$/, "");
     const match = CLASSIC_TO_PORTAL.find(([re]) => re.test(path));
-    return "/admin/beta.html" + (match ? match[1] : "");
+    return "/admin/portal" + (match ? match[1] : "");
   }
 
   function requestedBetaReturnUrl() {
     const params = new URLSearchParams(window.location.search || "");
     if (String(params.get("returnTo") || "").toLowerCase() !== "beta") return defaultBetaUrl(params);
-    const rawTarget = String(params.get("betaTarget") || "/admin/beta.html").trim() || "/admin/beta.html";
+    const rawTarget = String(params.get("betaTarget") || "/admin/portal").trim() || "/admin/portal";
     try {
       const target = new URL(rawTarget, window.location.origin);
-      if (target.origin !== window.location.origin) return "/admin/beta.html";
-      if (target.pathname !== "/admin/beta.html") return "/admin/beta.html";
-      return `${target.pathname}${target.search}${target.hash}`;
+      if (target.origin !== window.location.origin) return "/admin/portal";
+      if (target.pathname !== "/admin/portal" && target.pathname !== "/admin/beta.html") return "/admin/portal";
+      return `/admin/portal${target.search}${target.hash}`;
     } catch (_err) {
-      return "/admin/beta.html";
+      return "/admin/portal";
     }
   }
 

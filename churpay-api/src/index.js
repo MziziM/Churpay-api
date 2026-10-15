@@ -1102,7 +1102,36 @@ async function betaShellHtml() {
   // stamped on every request: the page's other assets (beta-sunset.js, the CSS) change without beta.html changing
   return stampPortalAssets(betaShellCache.shell, PUBLIC_DIR);
 }
-app.get("/admin/beta.html", async (req, res, next) => {
+// Clean portal addresses (founder 2026-10-14: 'yes rename them'). The old beta.html addresses keep working as
+// permanent redirects so bookmarks, home-screen apps and links in old emails still land in the right place.
+const PORTAL_PAGES = {
+  "/super/portal": "super/beta.html",
+  "/super/support": "super/support-beta.html",
+  "/super/sales": "super/sales-beta.html",
+  "/super/team": "super/team-beta.html",
+};
+const OLD_PORTAL_ADDRESSES = {
+  "/admin/beta.html": "/admin/portal",
+  "/super/beta.html": "/super/portal",
+  "/super/support-beta.html": "/super/support",
+  "/super/sales-beta.html": "/super/sales",
+  "/super/team-beta.html": "/super/team",
+  "/support/beta.html": "/super/support",
+};
+app.get(Object.keys(OLD_PORTAL_ADDRESSES), (req, res) => {
+  const query = req.originalUrl.indexOf("?");
+  res.redirect(301, OLD_PORTAL_ADDRESSES[req.path] + (query >= 0 ? req.originalUrl.slice(query) : ""));
+});
+app.get(Object.keys(PORTAL_PAGES), async (req, res, next) => {
+  try {
+    const html = await renderPortalHtml(path.join(PUBLIC_DIR, PORTAL_PAGES[req.path]), PUBLIC_DIR);
+    res.setHeader("Cache-Control", "no-store");
+    res.type("html").send(html);
+  } catch (err) {
+    next(err);
+  }
+});
+app.get("/admin/portal", async (req, res, next) => {
   try {
     const html = await betaShellHtml();
     res.setHeader("Cache-Control", "no-store");
@@ -1221,7 +1250,7 @@ app.get(/^\/admin(?:\/.*)?$/, (req, res, next) => {
 
 // The support workspace lives under the owner portal; /support is the address people are told.
 app.get(["/support", "/support/"], (_req, res) => {
-  res.redirect(302, "/super/support-beta.html");
+  res.redirect(302, "/super/support");
 });
 
 // Super admin portal routes

@@ -240,7 +240,7 @@ async function tellRequester(db, ticketId, { title, body, type }) {
     const mail = buildBrandedInfoEmail({
       subject: `${title}: ${String(t.subject || "").slice(0, 60)}`, recipientName: t.fullName || "there", headline: title, intro: body,
       statusPill: "SUPPORT", notes: ["Reply in the portal under Admin › Support, or answer this email."],
-      actionLabel: "Open support", actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/admin/beta.html#admin/support`,
+      actionLabel: "Open support", actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/admin/portal#admin/support`,
     });
     await sendEmail({ to: t.email, subject: mail.subject, text: mail.text, html: mail.html, idempotencyKey: `support:${t.id}:${type}:${Date.now()}` }).catch(() => {});
   }

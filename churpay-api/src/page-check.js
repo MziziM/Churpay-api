@@ -4,7 +4,7 @@
 // 05:30, before the morning check and before any church.
 import { recordError } from "./error-tracking.js";
 
-export const PAGES = Object.freeze(["/super/beta.html", "/super/sales-beta.html", "/super/team-beta.html", "/super/login/", "/admin/beta.html", "/admin/login/"]);
+export const PAGES = Object.freeze(["/super/portal", "/super/sales", "/super/team", "/super/login/", "/admin/portal", "/admin/login/"]);
 // the public website lives on its own host; checked only when the check runs against production
 export const SITE_PAGES = Object.freeze(["https://churpay.com/", "https://churpay.com/onboarding"]);
 

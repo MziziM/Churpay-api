@@ -246,7 +246,7 @@ export async function runOpsReport(kind, { now = new Date(), force = false } = {
       details: report.facts,
       notes: report.lines.length ? report.lines : ["Nothing to report."],
       actionLabel: "Open the owner portal",
-      actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/beta.html`,
+      actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/portal`,
     });
     for (const address of to) await sendEmail({ to: address, subject: message.subject, text: message.text, html: message.html, idempotencyKey: `ops-report:${kind}:${slot}:${address}` });
     await db.none(`update ops_report_log set sent_at = now(), needs_attention = $2 where id = $1`, [claimed.id, !!report.needsAttention]);

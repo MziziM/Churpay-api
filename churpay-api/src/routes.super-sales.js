@@ -982,7 +982,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         statusPill: "SALES · ASSIGNED",
         details: names.map((n) => ["Church", n]),
         actionLabel: "Open the pipeline",
-        actionUrl: `${String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/sales-beta.html`,
+        actionUrl: `${String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/sales`,
         webBaseUrl: "https://churpay.com",
       }) });
     } catch (err) { console.error("[super/sales] assignment email failed", err?.message || err); }
@@ -1965,7 +1965,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         ].filter(Boolean),
         notes: ["Reply with a comment under the same entry so the conversation stays on the church."],
         actionLabel: "Open the church",
-        actionUrl: `${base}/super/${toRep ? "sales-beta" : "beta"}.html#lead-${row.leadId}`,
+        actionUrl: `${base}/super/${toRep ? "sales" : "portal"}#lead-${row.leadId}`,
         webBaseUrl: "https://churpay.com",
       });
       await sendEmail({ to, ...mail, idempotencyKey: `crm-comment:${comment.id}:${to}` });
