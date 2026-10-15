@@ -7,12 +7,17 @@ import express from "express";
 import { delegatedApproval } from "./approvals.js";
 import { replyAddressFor } from "./crm-mail-inbox.js";
 import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
 import { buildTeamPayslipsPdf, payslipFileName, taxYearOf } from "./team-payslip-pdf.js";
 import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
 import { churchHealth } from "./sales-church-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
+
+// the launch plan (founder 2026-10-15: 'add launch on crm' · 'super portal'): brand/documents/launch-plan-2027.src.html,
+// built into src/data; shown in the owner's CRM, never a public link
+const LAUNCH_PLAN = readFileSync(new URL("./data/launch-plan.html", import.meta.url), "utf8");
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
 const text = (v, max = 300) =>
@@ -393,6 +398,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireSales = requireSuperRole("OWNER", "SALES");
   const requireOwner = requireSuperRole("OWNER");
+  router.get("/sales/launch-plan", requireOwner, (req, res) => res.json({ html: LAUNCH_PLAN }));
   // Team pay: the HR person keeps the team list and prepares the pay runs; approving and paying stay the owner's
   const requireOwnPassword = requireSuperRole("SALES", "ACCOUNTANT", "HR", "STANDBY"); // staff are handed a temporary password too
   const requireHr = requireSuperRole("OWNER", "HR");
