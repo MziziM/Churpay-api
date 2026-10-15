@@ -6,8 +6,8 @@ import { buildBrandedInfoEmail as defaultBranded } from "./email-branding.js";
 
 const SALES_TIMEZONE = "Africa/Johannesburg";
 // the church answered: an email reply (filed by the CRM mailbox, or logged by the rep) or a WhatsApp chat with their message in it
-const REPLY = `((lower(a.actor_email) = 'system' and a.kind = 'EMAIL') or (a.kind = 'EMAIL' and a.outcome = 'REPLIED')
-  or (a.kind = 'WHATSAPP' and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(a.chat) = 'array' then a.chat else '[]'::jsonb end) m where m->>'from' = 'CHURCH')))`;
+const REPLY = `coalesce((lower(a.actor_email) = 'system' and a.kind = 'EMAIL') or (a.kind = 'EMAIL' and a.outcome = 'REPLIED')
+  or (a.kind = 'WHATSAPP' and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(a.chat) = 'array' then a.chat else '[]'::jsonb end) m where m->>'from' = 'CHURCH')), false)`;
 
 export function todayInJohannesburg(now = new Date()) {
   return new Date(now.getTime() + 2 * 3600 * 1000).toISOString().slice(0, 10);
