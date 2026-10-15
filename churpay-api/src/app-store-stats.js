@@ -1,7 +1,9 @@
 // App downloads from both stores, saved a day at a time in app_store_daily (founder 2026-10-15: 'can i get stats of
 // people downloading app' → 'build app card'). Google Play: the monthly install reports Play writes to its own
 // storage bucket, read with the churpay-analytics service account ("View app information and download bulk reports").
-// Apple: App Store Connect's daily sales reports, read with an API key (Sales role). Each store is optional: an
+// Apple: App Store Connect's analytics reports ("App Downloads Standard"), read with an API key. Apple's sales reports
+// answered "no sales" for every day although Analytics showed downloads, so the analytics reports are used; the
+// founder switched them on 2026-10-15 (a one-time snapshot for the history and an ongoing daily report). Each store is optional: an
 // unset store says what it needs instead of failing.
 import zlib from "node:zlib";
 import jwt from "jsonwebtoken";
@@ -25,7 +27,7 @@ export function appleConfig(env = process.env) {
   const vendor = String(env.APP_STORE_CONNECT_VENDOR_NUMBER || "").trim();
   let key = String(env.APP_STORE_CONNECT_KEY_BASE64 || "").trim();
   if (key) { try { key = Buffer.from(key, "base64").toString("utf8"); } catch { key = ""; } }
-  const missing = [!keyId && "key ID", !issuerId && "issuer ID", !key.includes("PRIVATE KEY") && "key file", !vendor && "vendor number"].filter(Boolean);
+  const missing = [!keyId && "key ID", !issuerId && "issuer ID", !key.includes("PRIVATE KEY") && "key file"].filter(Boolean);
   return { keyId, issuerId, vendor, key, missing };
 }
 
@@ -106,23 +108,25 @@ async function syncPlay({ db, fetchImpl, months }) {
 }
 
 // ---- App Store ----------------------------------------------------------------------------------------------------
-/** One day's Apple sales summary (tab separated) → downloads, redownloads and updates of our app. */
-export function parseAppleSales(text, appId = APPLE_APP_ID()) {
+/** An "App Downloads Standard" file (tab separated) → per day: first downloads, redownloads and updates of our app. */
+export function parseAppleDownloads(text, appId = APPLE_APP_ID()) {
   const lines = String(text || "").split(/\r?\n/).filter(Boolean);
-  const head = (lines.shift() || "").split("\t").map((h) => h.trim().toLowerCase());
-  const at = { type: head.indexOf("product type identifier"), units: head.indexOf("units"), app: head.indexOf("apple identifier") };
-  const out = { downloads: 0, redownloads: 0, updates: 0 };
-  if (at.type < 0 || at.units < 0) return out;
+  const head = (lines.shift() || "").split("\t").map((h) => h.trim().replace(/^"|"$/g, "").toLowerCase());
+  const at = { day: head.indexOf("date"), type: head.indexOf("download type"), count: head.indexOf("counts"), app: head.indexOf("app apple identifier") };
+  const days = new Map();
+  if (at.day < 0 || at.type < 0 || at.count < 0) return days;
   for (const line of lines) {
-    const c = line.split("\t");
-    if (at.app >= 0 && appId && String(c[at.app] || "").trim() !== appId) continue;
-    const type = String(c[at.type] || "").trim().toUpperCase(), units = Math.round(Number(c[at.units]) || 0);
-    // 1 / 1F / 1T: a first download; 3…: downloaded again; 7…: an update (Apple's product type identifiers)
-    if (/^1[FT]?$/.test(type)) out.downloads += units;
-    else if (/^3[FT]?$/.test(type)) out.redownloads += units;
-    else if (/^7[FT]?$/.test(type)) out.updates += units;
+    const c = line.split("\t").map((v) => v.trim().replace(/^"|"$/g, ""));
+    if (at.app >= 0 && appId && c[at.app] && c[at.app] !== appId) continue;
+    const day = String(c[at.day] || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const type = String(c[at.type] || "").toLowerCase(), n = Math.round(Number(c[at.count]) || 0);
+    const d = days.get(day) || { downloads: 0, redownloads: 0, updates: 0 };
+    if (type.startsWith("first")) d.downloads += n;
+    else if (type.startsWith("redownload")) d.redownloads += n;
+    else if (type.includes("update")) d.updates += n;
+    days.set(day, d);
   }
-  return out;
+  return days;
 }
 
 function appleToken(cfg) {
@@ -130,40 +134,51 @@ function appleToken(cfg) {
   return jwt.sign({ iss: cfg.issuerId, iat: now, exp: now + 15 * 60, aud: "appstoreconnect-v1" }, cfg.key, { algorithm: "ES256", keyid: cfg.keyId, header: { typ: "JWT" } });
 }
 
-const ymd = (d) => d.toISOString().slice(0, 10);
-
-async function syncApple({ db, fetchImpl, days }) {
+async function syncApple({ db, fetchImpl }) {
   const cfg = appleConfig();
   if (cfg.missing.length) throw new Error(`App Store is not connected yet: the ${cfg.missing.join(", ")} ${cfg.missing.length === 1 ? "is" : "are"} missing on the server.`);
-  // the last three days are read again (Apple adds late downloads); older days only when they are missing
-  const have = new Set((await db.any(`select day::text as day from app_store_daily where store = 'APP_STORE' and day >= current_date - $1::int`, [days])).map((r) => r.day));
-  const wanted = [];
-  for (let back = 1; back <= days; back += 1) {
-    const d = new Date(Date.now() - back * 864e5); const key = ymd(d);
-    if (back <= 3 || !have.has(key)) wanted.push(key);
-  }
-  let saved = 0;
-  for (const day of wanted.slice(0, 60)) {
-    const q = new URLSearchParams({ "filter[frequency]": "DAILY", "filter[reportType]": "SALES", "filter[reportSubType]": "SUMMARY", "filter[vendorNumber]": cfg.vendor, "filter[reportDate]": day, "filter[version]": "1_0" });
-    const res = await fetchImpl(`https://api.appstoreconnect.apple.com/v1/salesReports?${q}`, { headers: { Authorization: `Bearer ${appleToken(cfg)}`, Accept: "application/a-gzip" } });
-    let counts = { downloads: 0, redownloads: 0, updates: 0 };
-    if (res.status === 404) {
-      // no sales that day, or the day is not ready yet: only a day Apple has finished is saved as zero
-      if (day >= ymd(new Date(Date.now() - 2 * 864e5))) continue;
-    } else if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      const msg = body.errors?.[0]?.detail || body.errors?.[0]?.title || res.status;
-      throw new Error(res.status === 401 || res.status === 403 ? `App Store Connect refused the key (${msg}). The key needs the Sales role.` : `App Store sales report: ${msg}`);
-    } else {
-      counts = parseAppleSales(zlib.gunzipSync(Buffer.from(await res.arrayBuffer())).toString("utf8"));
+  const api = async (path) => {
+    const res = await fetchImpl(path.startsWith("http") ? path : `https://api.appstoreconnect.apple.com${path}`, { headers: { Authorization: `Bearer ${appleToken(cfg)}` } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`App Store Connect: ${body.errors?.[0]?.detail || body.errors?.[0]?.title || res.status}`);
+    return body;
+  };
+  const all = async (path) => { const out = []; let next = path; while (next) { const page = await api(next); out.push(...(page.data || [])); next = page.links?.next || null; } return out; };
+  const requests = await all(`/v1/apps/${APPLE_APP_ID()}/analyticsReportRequests`);
+  if (!requests.length) throw new Error("App Store analytics reports are not switched on for ChurPay.");
+  const seen = new Set((await db.any(`select instance_id from app_store_report_instances`)).map((r) => r.instance_id));
+  let saved = 0, instances = 0;
+  for (const request of requests) {
+    const reports = (await all(`/v1/analyticsReportRequests/${request.id}/reports?filter[category]=COMMERCE`)).filter((r) => /app downloads standard/i.test(r.attributes?.name || ""));
+    for (const report of reports) {
+      for (const inst of await all(`/v1/analyticsReports/${report.id}/instances?filter[granularity]=DAILY&limit=200`)) {
+        instances += 1;
+        if (seen.has(inst.id)) continue;
+        const days = new Map();
+        for (const seg of await all(`/v1/analyticsReportInstances/${inst.id}/segments`)) {
+          const res = await fetchImpl(seg.attributes.url);
+          if (!res.ok) throw new Error(`App Store report file: ${res.status}`);
+          const buf = Buffer.from(await res.arrayBuffer());
+          const text = buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf).toString("utf8") : buf.toString("utf8");
+          for (const [day, d] of parseAppleDownloads(text)) {
+            const t = days.get(day) || { downloads: 0, redownloads: 0, updates: 0 };
+            t.downloads += d.downloads; t.redownloads += d.redownloads; t.updates += d.updates; days.set(day, t);
+          }
+        }
+        // a day's numbers come whole from one report file: the snapshot and the daily report agree, the newer one stays
+        for (const [day, d] of days) {
+          await db.none(
+            `insert into app_store_daily (day, store, downloads, redownloads, updates, fetched_at) values ($1, 'APP_STORE', $2, $3, $4, now())
+             on conflict (day, store) do update set downloads = excluded.downloads, redownloads = excluded.redownloads, updates = excluded.updates, fetched_at = now()`,
+            [day, d.downloads, d.redownloads, d.updates]
+          );
+          saved += 1;
+        }
+        await db.none(`insert into app_store_report_instances (instance_id, processing_date, days) values ($1, $2, $3) on conflict (instance_id) do nothing`, [inst.id, inst.attributes?.processingDate || null, days.size]);
+      }
     }
-    await db.none(
-      `insert into app_store_daily (day, store, downloads, redownloads, updates, fetched_at) values ($1, 'APP_STORE', $2, $3, $4, now())
-       on conflict (day, store) do update set downloads = excluded.downloads, redownloads = excluded.redownloads, updates = excluded.updates, fetched_at = now()`,
-      [day, counts.downloads, counts.redownloads, counts.updates]
-    );
-    saved += 1;
   }
+  if (!instances) throw new Error("Apple is preparing the first reports. They usually arrive within one or two days of switching them on (15 Oct).");
   return saved;
 }
 
@@ -176,11 +191,11 @@ async function recordSync(db, store, error) {
 }
 
 /** Read both stores into app_store_daily. Runs every six hours; the first run fills the last months. */
-export async function runAppStoreStats({ db = defaultDb, fetchImpl = fetch, playMonths = null, appleDays = 120 } = {}) {
+export async function runAppStoreStats({ db = defaultDb, fetchImpl = fetch, playMonths = null } = {}) {
   const result = {};
   // the first read goes back to the app's first month on Play (March 2026); after that the last two months
   if (!playMonths) playMonths = (await db.oneOrNone(`select 1 from app_store_daily where store = 'PLAY' limit 1`)) ? 2 : 9;
-  for (const [store, job] of [["PLAY", () => syncPlay({ db, fetchImpl, months: playMonths })], ["APP_STORE", () => syncApple({ db, fetchImpl, days: appleDays })]]) {
+  for (const [store, job] of [["PLAY", () => syncPlay({ db, fetchImpl, months: playMonths })], ["APP_STORE", () => syncApple({ db, fetchImpl })]]) {
     try { result[store] = { saved: await job() }; await recordSync(db, store, null); }
     catch (err) { result[store] = { error: err?.message || String(err) }; await recordSync(db, store, result[store].error).catch(() => {}); }
   }

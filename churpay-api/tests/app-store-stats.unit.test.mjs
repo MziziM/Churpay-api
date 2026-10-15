@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
-const { decodeReport, parsePlayInstalls, parseAppleSales, appleConfig } = await import("../src/app-store-stats.js");
+const { decodeReport, parsePlayInstalls, parseAppleDownloads, appleConfig } = await import("../src/app-store-stats.js");
 const { weekOf, weeklyDownloads } = await import("../src/routes.super-app-stats.js");
 
 test("a Play install report (UTF-16 CSV) becomes a row a day", () => {
@@ -15,13 +15,15 @@ test("a Play install report (UTF-16 CSV) becomes a row a day", () => {
   ]);
 });
 
-test("an Apple sales summary counts our app's downloads, redownloads and updates only", () => {
-  const tsv = ["Provider\tSKU\tProduct Type Identifier\tUnits\tApple Identifier", "APPLE\tx\t1F\t3\t6759453825", "APPLE\tx\t1\t2\t6759453825", "APPLE\tx\t3F\t1\t6759453825", "APPLE\tx\t7F\t9\t6759453825", "APPLE\ty\t1F\t50\t111"].join("\n");
-  assert.deepEqual(parseAppleSales(zlib.gunzipSync(zlib.gzipSync(tsv)).toString("utf8"), "6759453825"), { downloads: 5, redownloads: 1, updates: 9 });
+test("an Apple App Downloads file counts our app's first downloads, redownloads and updates by day", () => {
+  const tsv = ["Date\tApp Name\tApp Apple Identifier\tDownload Type\tTerritory\tCounts", "2026-10-13\tChurPay\t6759453825\tFirst-time download\tZA\t3", "2026-10-13\tChurPay\t6759453825\tFirst-time download\tBW\t1",
+    "2026-10-13\tChurPay\t6759453825\tRedownload\tZA\t2", "2026-10-13\tChurPay\t6759453825\tAuto-update\tZA\t5", "2026-10-13\tChurPay\t6759453825\tManual update\tZA\t1", "2026-10-14\tChurPay\t6759453825\tFirst-time download\tZA\t2", "2026-10-13\tOther\t111\tFirst-time download\tZA\t50"].join("\n");
+  const days = parseAppleDownloads(zlib.gunzipSync(zlib.gzipSync(tsv)).toString("utf8"), "6759453825");
+  assert.deepEqual(Object.fromEntries(days), { "2026-10-13": { downloads: 4, redownloads: 2, updates: 6 }, "2026-10-14": { downloads: 2, redownloads: 0, updates: 0 } });
 });
 
 test("the App Store says what is missing", () => {
-  assert.deepEqual(appleConfig({ APP_STORE_CONNECT_KEY_ID: "5L6ZTB9V9Z" }).missing, ["issuer ID", "key file", "vendor number"]);
+  assert.deepEqual(appleConfig({ APP_STORE_CONNECT_KEY_ID: "5L6ZTB9V9Z" }).missing, ["issuer ID", "key file"]);
 });
 
 test("downloads add up by week (Monday first)", () => {
