@@ -445,40 +445,25 @@ export function createVisitingMembersRouter({ db, requireAuth, usher, helpers })
     }
     const service = await loadOpenService(churchId, serviceId);
     const allowContact = req.body?.allowContact === true || req.body?.allowContact === "true";
-    const subject = await visitorRowFor(churchId, person, null);
+    // No person is made at the church they visit (founder 2026-10-15: 'why visitors on stream link you add them as
+    // members' → 'stop adding'): like a stream-link visitor, the visit is only an online check-in that counts as a visitor.
     const platform = helpers.normalizeStreamPlatform(helpers.streamPlatformFromUrl(service.onlineUrl) || "OTHER");
     const row = await db.one(
       `with inserted as (
          insert into church_service_stream_checkins (church_id, service_id, member_pk, attendee_type, full_name, phone, email,
            stream_platform, viewer_location, source_label, notes, dedupe_key, submitted_at, created_at, updated_at)
-         values ($1,$2,$3,'VISITOR',$4,$5,null,$6,null,'VISITING_APP',$7,$8,now(),now(),now())
+         values ($1,$2,null,'VISITOR',$3,$4,null,$5,null,'VISITING_APP',$6,$7,now(),now(),now())
          on conflict (church_id, service_id, dedupe_key) do nothing
          returning id, false as idempotent
        )
        select * from inserted
        union all
-       select id, true as idempotent from church_service_stream_checkins where church_id = $1 and service_id = $2 and dedupe_key = $8
+       select id, true as idempotent from church_service_stream_checkins where church_id = $1 and service_id = $2 and dedupe_key = $7
        limit 1`,
-      [churchId, service.id, subject.id, person.full_name, allowContact ? person.phone || null : null, platform,
-        `Visiting from ${person.church_name || "another church"}. Checked in with Churpay.`, `VISITING:${subject.id}`]
+      [churchId, service.id, person.full_name, allowContact ? person.phone || null : null, platform,
+        `Visiting from ${person.church_name || "another church"}. Checked in with Churpay.`, `VISITING_PERSON:${person.id}`]
     );
-    if (!row.idempotent) {
-      await trySyncChurchAttendanceFromCheckins({ churchId, serviceId: service.id, actorId: null });
-      try {
-        await upsertVisitorIntakeFollowupFromDoorCheckIn({
-          churchId,
-          campusId: service.campusId || null,
-          serviceId: service.id,
-          member: subject,
-          visitorName: person.full_name,
-          visitorPhone: allowContact ? person.phone : null,
-          sourceLabel: `an online Churpay check-in · member at ${person.church_name || "another church"}`,
-          actorId: null,
-        });
-      } catch (err) {
-        console.error("[visiting-members] online follow-up failed", err?.message || err);
-      }
-    }
+    if (!row.idempotent) await trySyncChurchAttendanceFromCheckins({ churchId, serviceId: service.id, actorId: null });
     res.status(row.idempotent ? 200 : 201).json({
       ok: true,
       idempotent: row.idempotent === true,

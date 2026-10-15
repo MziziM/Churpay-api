@@ -28,9 +28,9 @@ test("the stream link finds a member whatever way the phone is typed, and the li
 test("a member of another church checks in to an online service with their Churpay account (founder 2026-10-14)", async () => {
   const visiting = await (await import("node:fs/promises")).readFile(new URL("../src/visiting-members.js", import.meta.url), "utf8");
   const route = visiting.slice(visiting.indexOf('r.post("/church-life/online-visit"'), visiting.indexOf("/** The usher typed a number."));
-  assert.match(route, /const subject = await visitorRowFor\(churchId, person, null\)/); // the same visiting row as the pass
-  assert.match(route, /values \(\$1,\$2,\$3,'VISITOR',\$4,\$5,null/); // counted as a visitor
+  assert.doesNotMatch(route, /visitorRowFor|createChurchMember/); // no person is made at the church they visit (2026-10-15)
+  assert.match(route, /values \(\$1,\$2,null,'VISITOR',\$3,\$4,null/); // counted as a visitor
   assert.match(route, /allowContact \? person\.phone \|\| null : null/); // phone only when they say so
   assert.match(route, /"SAME_CHURCH"/);
-  assert.match(route, /`VISITING:\$\{subject\.id\}`/); // checking in twice keeps one row
+  assert.match(route, /`VISITING_PERSON:\$\{person\.id\}`/); // checking in twice keeps one row
 });
