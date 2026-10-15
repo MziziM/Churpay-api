@@ -19,8 +19,8 @@ jobs:
           echo "$body" | grep -q '"ok":true' || { echo "::error::api.churpay.com/health returned: $body"; exit 1; }
       - name: Portal shell
         run: |
-          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://api.churpay.com/admin/beta.html)"
-          [ "$code" = "200" ] || { echo "::error::admin/beta.html returned $code"; exit 1; }
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://api.churpay.com/admin/portal)"
+          [ "$code" = "200" ] || { echo "::error::admin/portal returned $code"; exit 1; }
       - name: Website
         run: |
           code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://churpay.com/)"
