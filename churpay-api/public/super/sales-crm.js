@@ -30,12 +30,16 @@
   function token(){ try{ return window.localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }
 
   var exposed={}; var IS_OWNER_PORTAL=/^\/super\/(?:portal|beta\.html)$/.test(location.pathname);
+  var signInRedirect=null;
   function request(path, opts){
     opts=opts||{};
     var headers={Authorization:'Bearer '+token()};
     if(typeof opts.body!=='undefined') headers['Content-Type']='application/json';
     return fetch(API+path,{method:opts.method||'GET',headers:headers,credentials:'same-origin',body:typeof opts.body!=='undefined'?JSON.stringify(opts.body):undefined})
       .then(function(res){ return res.text().then(function(t){ var json=null; try{ json=t?JSON.parse(t):null; }catch(_e){}
+        // a sign-in lasts 12 hours: say so and go to the sign-in page, never a bare "Unauthorized" (founder 2026-10-16)
+        if(res.status===401){ var out=new Error('Your sign-in has ended (sign-ins last 12 hours). Taking you to sign in again.'); out.status=401; out.body=json||{};
+          if(!signInRedirect){ signInRedirect=window.setTimeout(function(){ window.location.href='/super/login/'; },2500); } throw out; }
         if(!res.ok){ var err=new Error((json&&json.error)||('HTTP '+res.status)); err.status=res.status; err.body=json||{}; throw err; }
         return json; }); });
   }
@@ -951,14 +955,18 @@
         ownerSelect.value=state.owner; });
     }
 
+    // pasted links survive a sign-in that ended mid-way: they are put back the next time the form opens
+    function keptLinks(){ try{ return sessionStorage.getItem('churpay.crm.fbLinks')||''; }catch(_e){ return ''; } }
+    function keepLinks(v){ try{ if(v) sessionStorage.setItem('churpay.crm.fbLinks',v); else sessionStorage.removeItem('churpay.crm.fbLinks'); }catch(_e){} }
     function addFromFacebook(){
       formPanel({title:'Add churches from Facebook',detail:'Paste the Facebook page of each church, one per line. Each becomes a lead named from its page, with a step to fill its number and address from the page.',mode:'CRM',submitText:'Add them',fields:[
-        {key:'text',label:'Facebook page links',type:'textarea',required:true,wide:true,placeholder:'facebook.com/GraceFamilyChurch\nfacebook.com/RhemaTembisa',help:'On Facebook, open the church\u2019s page, tap Share › Copy link, and paste it here. Up to 100 at a time.'}
+        {key:'text',label:'Facebook page links',type:'textarea',required:true,wide:true,value:keptLinks(),placeholder:'facebook.com/GraceFamilyChurch\nfacebook.com/RhemaTembisa',help:'On Facebook, open the church\u2019s page, tap Share › Copy link, and paste it here. Up to 100 at a time. A share link (facebook.com/share/…) has no name in it: the church comes in as “Church on Facebook” until you fill it from the page.'}
       ].concat(state.role==='OWNER'?[
         // the owner finds churches and hands them to a rep in one go (founder 2026-10-16: 'i can paste them also?')
         {key:'ownerEmail',label:'Who gets them',type:'select',value:'',options:[{value:'',label:'Me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; /* reps with their own CRM sign-in */ }).map(function(r){ return {value:r.email,label:r.fullName}; })),help:'The rep gets an email listing the churches that are now theirs.'}
       ]:[])}).then(function(values){ if(!values) return;
-        return request('/leads/from-links',{method:'POST',body:{text:values.text,ownerEmail:values.ownerEmail||undefined}}).then(function(r){
+        keepLinks(values.text);
+        return request('/leads/from-links',{method:'POST',body:{text:values.text,ownerEmail:values.ownerEmail||undefined}}).then(function(r){ keepLinks('');
           var added=(r.added||[]).length, skipped=r.skipped||[];
           toast(added+' church'+(added===1?'':'es')+' added'+(skipped.length?' · '+skipped.length+' already in the CRM':''));
           if(skipped.length){ var p=openPanel('Already in the CRM',skipped.length===1?'This church was not added again.':skipped.length+' churches were not added again.','CRM'); var rows=make('div','rows');
@@ -1307,6 +1315,8 @@
               if(!found.phone&&!found.email&&!found.area){ toast('No phone, email or address found in that text'); return; }
               var merged={}; Object.keys(lead).forEach(function(k){ merged[k]=lead[k]; });
               if(found.phone) merged.phone=found.phone; if(found.email) merged.email=found.email; if(found.area){ merged.area=found.area; merged.town=''; }
+              // a church added from a share link has no real name yet: the box starts empty so its name is typed in
+              if(/^Church on Facebook\b/.test(lead.churchName||'')) merged.churchName='';
               // the details are in: the Facebook step is done, and the next one is to reach them
               if(/facebook page/i.test(lead.nextStep||'')&&(found.phone||found.email)) merged.nextStep=found.phone?'Call or WhatsApp: introduce Churpay':'Email: introduce Churpay';
               var fields=leadFields(merged,state);
