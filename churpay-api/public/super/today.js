@@ -56,7 +56,10 @@
       .then(function(r){ return r.ok?r.json():null; }).then(function(d){ if(d) render(d); }).catch(function(){});
   }
   function mount(el){ if(!el||host) return; host=el; load(); timer=window.setInterval(load,5*60*1000);
-    [800,2500,6000].forEach(function(ms){ window.setTimeout(place,ms); });
+    // the moment the overview cards are put into the panel, Today goes back above them, before the screen is drawn
+    // (founder 2026-10-16: 'today comes then goes down then comes up again' — timers at 0.8 s, 2.5 s and 6 s moved it late)
+    if(window.MutationObserver&&host.parentElement) new MutationObserver(place).observe(host.parentElement,{childList:true});
+    else [800,2500,6000].forEach(function(ms){ window.setTimeout(place,ms); });
     // back on Pulse after doing something elsewhere: the list is fresh
     document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('#nav button[data-tab="pulse"]'); if(b) window.setTimeout(load,200); }); }
   window.ChurpayToday={mount:mount,reload:load};
