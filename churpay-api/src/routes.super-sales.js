@@ -1306,6 +1306,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         );
         added.push({ id: row.id, churchName, link });
       }
+      // the owner pasted them for a rep: the rep hears that the churches are theirs
+      if (added.length && ownerEmail && ownerEmail !== actor(req)) notifyAssigned(ownerEmail, added.map((a) => a.churchName), actor(req));
       res.status(201).json({ added, skipped });
     })
   );

@@ -954,8 +954,11 @@
     function addFromFacebook(){
       formPanel({title:'Add churches from Facebook',detail:'Paste the Facebook page of each church, one per line. Each becomes a lead named from its page, with a step to fill its number and address from the page.',mode:'CRM',submitText:'Add them',fields:[
         {key:'text',label:'Facebook page links',type:'textarea',required:true,wide:true,placeholder:'facebook.com/GraceFamilyChurch\nfacebook.com/RhemaTembisa',help:'On Facebook, open the church\u2019s page, tap Share › Copy link, and paste it here. Up to 100 at a time.'}
-      ]}).then(function(values){ if(!values) return;
-        return request('/leads/from-links',{method:'POST',body:{text:values.text}}).then(function(r){
+      ].concat(state.role==='OWNER'?[
+        // the owner finds churches and hands them to a rep in one go (founder 2026-10-16: 'i can paste them also?')
+        {key:'ownerEmail',label:'Who gets them',type:'select',value:'',options:[{value:'',label:'Me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; /* reps with their own CRM sign-in */ }).map(function(r){ return {value:r.email,label:r.fullName}; })),help:'The rep gets an email listing the churches that are now theirs.'}
+      ]:[])}).then(function(values){ if(!values) return;
+        return request('/leads/from-links',{method:'POST',body:{text:values.text,ownerEmail:values.ownerEmail||undefined}}).then(function(r){
           var added=(r.added||[]).length, skipped=r.skipped||[];
           toast(added+' church'+(added===1?'':'es')+' added'+(skipped.length?' · '+skipped.length+' already in the CRM':''));
           if(skipped.length){ var p=openPanel('Already in the CRM',skipped.length===1?'This church was not added again.':skipped.length+' churches were not added again.','CRM'); var rows=make('div','rows');
