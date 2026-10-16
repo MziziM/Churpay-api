@@ -484,7 +484,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // should be on notification, then open her team activity"). Only reps' own entries: the owner's and Churpay's are
   // not news to the owner.
   const OUTCOME_WORDS = { REACHED: "answered", REPLIED: "they replied", NO_ANSWER: "no answer", VOICEMAIL: "voicemail", BUSY: "busy", CALLBACK: "call back", WRONG_NUMBER: "wrong number" };
-  async function notifyOwnersOfRepActivity(t, leadId, { id, kind, outcome, note, actorEmail }) {
+  async function notifyOwnersOfRepActivity(t, leadId, { id, kind, outcome, note, actorEmail, replied = false }) {
     const rep = await t.oneOrNone(
       `select coalesce(r.full_name, c.email) as name from super_admin_credentials c left join sales_reps r on lower(r.email) = lower(c.email)
         where lower(c.email) = lower($1) and upper(coalesce(c.super_role, '')) = 'SALES'`, [actorEmail || ""]);
@@ -494,7 +494,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     if (!owners.length) return;
     const first = String(rep.name || "").split(" ")[0] || rep.name;
     const verb = { CALL: "called", WHATSAPP: "WhatsApped", EMAIL: "emailed", VISIT: "visited", NOTE: "left a note on", STAGE: "moved", DEMO: "had a demo with", SMS: "texted" }[kind] || String(kind || "").toLowerCase();
-    const title = `${first} ${verb} ${lead?.churchName || "a church"}${outcome ? " · " + (OUTCOME_WORDS[outcome] || String(outcome).toLowerCase().replace(/_/g, " ")) : ""}`;
+    // only a call is "answered": a WhatsApp or email was sent, or the church replied (founder 2026-10-16: 'notifications
+    // on crm says answerd to email or whatsapp sent')
+    const word = replied ? "they replied" : outcome === "REACHED" && kind !== "CALL" ? "sent" : outcome ? OUTCOME_WORDS[outcome] || String(outcome).toLowerCase().replace(/_/g, " ") : "";
+    const title = `${first} ${verb} ${lead?.churchName || "a church"}${word ? " · " + word : ""}`;
     for (const to of owners) {
       await t.none(
         `insert into sales_notifications (recipient_email, kind, lead_id, activity_id, actor_email, title, body) values ($1, 'TEAM', $2, $3, $4, $5, $6)`,
@@ -1784,7 +1787,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place, client_ref, chat) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,''),$9,$10::jsonb) returning id`,
           [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : "", clientRef, chat ? JSON.stringify(chat) : null]
         );
-        await notifyOwnersOfRepActivity(t, lead.id, { id: activity.id, kind, outcome, note: note || chatSummary(chat), actorEmail: actor(req) }).catch((err) => console.error("[sales] owner notification", err?.message || err));
+        await notifyOwnersOfRepActivity(t, lead.id, { id: activity.id, kind, outcome, note: note || chatSummary(chat), actorEmail: actor(req), replied: (chat || []).some((m) => m.from === "CHURCH") }).catch((err) => console.error("[sales] owner notification", err?.message || err));
         for (const file of files) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
         }
