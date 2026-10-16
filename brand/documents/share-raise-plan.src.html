@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churpay Share Raise</title>
+<style>
+{{PORTAL_CSS}}
+/* only what the portal has no piece for: the comparison table and the sources list */
+html{scroll-behavior:smooth}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.page-table-wrap td.r,.page-table-wrap th.r{text-align:right;font-variant-numeric:tabular-nums}
+.page-table-wrap tr.total td{font-weight:600}
+.src-list{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
+.src-list a{color:inherit}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-activity"></i> Pulse</button>
+  <button type="button"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button"><i class="ti ti-chart-dots"></i> Board</button>
+  <button type="button" class="active"><i class="ti ti-building"></i> Company</button>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Plan · 16 Oct 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Draft 1 · for you and a lawyer</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="company">
+  <div class="greet sun"><div><h1>Share raise</h1><p>Selling Churpay shares to people who believe in it, from R1 000 each · three legal routes · draft 1, 16 October 2026 · general information, not legal or investment advice</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><div><b>Many people, R1 000 each, done within the law</b><span>Recommended: a crowdfunding platform, with a small private round first · 6 decisions for you</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-give"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-layout-dashboard"></i></span><span class="qa-label">Overview</span></button>
+    <button type="button" data-go="law"><span class="ci"><i class="ti ti-scale"></i></span><span class="qa-label">The law</span></button>
+    <button type="button" data-go="routes"><span class="ci"><i class="ti ti-route"></i></span><span class="qa-label">Three routes</span><b class="sunset-count">3</b></button>
+    <button type="button" data-go="shares"><span class="ci"><i class="ti ti-chart-pie"></i></span><span class="qa-label">What R1 000 buys</span></button>
+    <button type="button" data-go="ready"><span class="ci"><i class="ti ti-checklist"></i></span><span class="qa-label">Get ready</span></button>
+    <button type="button" data-go="guard"><span class="ci"><i class="ti ti-shield-check"></i></span><span class="qa-label">Guardrails</span></button>
+    <button type="button" data-go="timeline"><span class="ci"><i class="ti ti-calendar-event"></i></span><span class="qa-label">Timeline</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-list-check"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">6</b></button>
+    <button type="button" data-go="sources"><span class="ci"><i class="ti ti-link"></i></span><span class="qa-label">Sources</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="What this is for"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><div class="bg-body"><b>Why this plan</b><p>NL Mutual Bank sold shares at R10 each with a minimum of R1 000 (100 shares), and GoGetta lets people invest from R1 000. Churpay is a private company, so it cannot advertise shares to the public itself. This page sets out the three ways the law allows, and what to settle before anyone is asked for money.</p></div><div class="bg-actions"><button type="button" class="btn primary" data-go="routes">See the routes</button><button type="button" class="btn ghost" data-go="decisions">Decisions</button></div></section>
+
+  <!-- ===== OVERVIEW ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Plan overview</h3><p>The recommendation, the example numbers and what keeps control with you.</p></div><div class="acts"><button type="button" class="chip" data-go="routes">Routes</button><button type="button" class="chip" data-go="shares">Shares</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>The recommendation</h3><div class="sub">Two routes together, the third later</div><div class="ic"><span class="ic-go" data-go="routes"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Routes</em></span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>1 · A small private round now</b><small>Up to 50 people who already believe in Churpay, together at most R1 million</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>First</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>2 · A crowdfunding platform after the launch</b><small>GoGetta: anyone from R1 000; the platform runs the legal side</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Many people</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>3 · A public offer, later</b><small>The NL Mutual Bank way; it fits the CP Bank stage, not today</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Later</em></div>
+        </div></section>
+      <section class="card"><h3>An example raise</h3><div class="sub">Numbers to show the idea · the valuation is agreed with investors</div><div class="ic"><span class="ic-go" data-go="shares"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Shares</em></span></div>
+        <div class="close-num"><b class="num">R5.5m</b><span>the funding plan's raise · 5 500 new shares at R1 000</span></div>
+        <div class="kpis two"><div><span>You keep</span><b class="num">80%</b></div><div><span>Investors own</span><b class="num">20%</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>At a R22 million value before the raise</b><small>The low end of the funding plan's range; not a valuation anyone has agreed</small></span><em class="stw wait"><i class="ti ti-clock"></i>Example</em></div>
+        </div></section>
+      <section class="card"><h3>What stays yours</h3><div class="sub">Control under the Companies Act, unless the MOI sets other thresholds</div><div class="ic"><span class="ic-go" data-go="ready"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Get ready</em></span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Above 75%: you pass special resolutions alone</b><small>Changing the MOI, issuing new share classes, selling the business</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Keep</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>Above 50%: you run the company</b><small>Ordinary resolutions, appointing directors</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Keep</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Giving stays separate</b><small>Shares are never sold through the giving app or by pastors to their congregations</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Rule</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== THE LAW ===== -->
+  <div class="plan-sec" id="law">
+    <div class="sunset-page-head"><div><h3>The law in plain words</h3><p>Churpay (Pty) Ltd is a private company. A private company may not offer its shares to the public; a public offer needs a public company and a prospectus registered with CIPC. Section 96 of the Companies Act lists the offers that are not "to the public". A company lawyer confirms all of this before anyone is approached.</p></div></div>
+    <section class="card"><h3>Offers a private company may make</h3><div class="sub">Companies Act 71 of 2008, section 96, with the Companies Regulations</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Up to 50 people, at most R1 million together</b><small>Section 96(1)(g): a written offer, no advertising or selling costs, accepted by no more than 50 people within six months, the total within the prescribed amount (R1 million, regulation 45(2)), and no similar offer in the previous 12 months (regulation 45(1))</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Route 1</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>One investor putting in R1 million or more</b><small>Section 96(1)(b): an offer where a single investor's total is at least the prescribed R1 million is not to the public. This is the angel or strategic investor route</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Allowed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>Directors, existing shareholders, staff</b><small>Section 96(1)(c), (e) and (f): offers only to them, or an employee share scheme under section 97</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Allowed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Anyone, from R1 000</b><small>Not open to Churpay on its own. Equity crowdfunding platforms such as GoGetta run these offers and say they are regulated by the FSCA; how each platform structures it is their part to explain</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Route 2</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>The public, by advert</b><small>Only as a public company with a registered prospectus (section 99). NL Mutual Bank's 2021 public offer, made under banking law, is the nearest example</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Route 3</em></div>
+      </div>
+      <p class="plan-fine">The R1 million figures come from regulation 45 as published on acts.co.za; the Companies Regulations were last amended in 2023, so the lawyer checks the current official text.</p>
+    </section>
+  </div>
+
+  <!-- ===== ROUTES ===== -->
+  <div class="plan-sec" id="routes">
+    <div class="sunset-page-head"><div><h3>Three routes</h3><p>Side by side: who can invest, how much, what it costs and how long it takes.</p></div></div>
+    <section class="card"><h3>Compared</h3><div class="sub">Costs are what to ask for; none has been quoted yet</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Three routes">
+        <thead><tr><th>Route</th><th>Who can invest</th><th>How much</th><th>What it costs</th><th>Time</th><th>Fit for Churpay</th></tr></thead>
+        <tbody>
+          <tr><td>1 · Private round</td><td>Up to 50 people you invite in writing; no adverts</td><td>At most R1 million together, e.g. 20 people × R50 000</td><td>A lawyer for the subscription agreement and MOI changes</td><td>4–8 weeks</td><td>Now: pastors, leaders and business people who know Churpay</td></tr>
+          <tr><td>2 · Crowdfunding platform</td><td>Anyone the platform accepts, from R1 000</td><td>GoGetta lists raises of R1.5m–R10m</td><td>Fees not published: ask GoGetta in writing. For scale, Uprise.Africa used to take an 8% success fee and advised R150 000–R200 000 for legal, video and finance work</td><td>Vetting, then a campaign (GoGetta's first two raises filled in six weeks)</td><td>After the launch, when there are paying churches to show</td></tr>
+          <tr><td>3 · Public offer</td><td>Anyone, by advert</td><td>No set limit</td><td>Convert to a public company, audited accounts, a prospectus, lawyers, auditors</td><td>Months</td><td>Later: the CP Bank stage, the NL Mutual Bank way</td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">GoGetta is strict: its co-founder said 4 of 256 businesses reviewed from January 2022 were approved. Churpay applies with the launch results and the Board numbers.</p>
+    </section>
+  </div>
+
+  <!-- ===== SHARES ===== -->
+  <div class="plan-sec" id="shares">
+    <div class="sunset-page-head"><div><h3>What R1 000 buys</h3><p>You hold 100 shares today. At any real value one of them is worth far more than R1 000, so the shares are split first: the same company in more, smaller pieces. The split changes nothing about what you own.</p></div></div>
+    <section class="card"><h3>An example at a R22 million value before the raise</h3><div class="sub">The funding plan's low end · the real value is agreed with investors</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Example raise">
+        <thead><tr><th>Step</th><th class="r">Shares</th><th class="r">Price a share</th><th class="r">Value</th><th class="r">Yours</th></tr></thead>
+        <tbody>
+          <tr><td>Today</td><td class="r">100</td><td class="r">R220 000</td><td class="r">R22 000 000</td><td class="r">100%</td></tr>
+          <tr><td>Split each share into 220</td><td class="r">22 000</td><td class="r">R1 000</td><td class="r">R22 000 000</td><td class="r">100%</td></tr>
+          <tr><td>Route 1: R1 million from up to 50 people</td><td class="r">+1 000</td><td class="r">R1 000</td><td class="r">R23 000 000</td><td class="r">95.7%</td></tr>
+          <tr><td>Route 2: R4.5 million from the crowd</td><td class="r">+4 500</td><td class="r">R1 000</td><td class="r">R27 500 000</td><td class="r">80.0%</td></tr>
+          <tr class="total"><td>After both</td><td class="r">27 500</td><td class="r">R1 000</td><td class="r">R27 500 000</td><td class="r">80.0%</td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">One R1 000 share is then 1 in 27 500 of Churpay (about 0.004%). If a later round is priced higher, every share is worth more; if the business does badly, investors can lose what they put in, and they are told so in writing.</p>
+    </section>
+  </div>
+
+  <!-- ===== GET READY ===== -->
+  <div class="plan-sec" id="ready">
+    <div class="sunset-page-head"><div><h3>Get ready</h3><p>What an investor, a platform or a lawyer asks for first. Most of it is already in the owner portal.</p></div></div>
+    <section class="card"><h3>Before anyone is asked for money</h3><div class="sub">Founder unless another owner is named</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>A company lawyer</b><small>Confirms the route, the R1 million cap, the share split, a new MOI and the subscription agreement</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>First</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>The books up to date</b><small>A month-end bank balance in Finance (none yet), every cost in, the loans register filled; an accountant reviews the year</small></span><em class="stw wait"><i class="ti ti-clock"></i>Finance</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>The numbers investors read</b><small>Board › Scorecard and the investor update: paying churches, income, costs, runway</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>A value to start from</b><small>The funding plan's range is a starting point; an accountant or the platform helps set the price</small></span><em class="stw wait"><i class="ti ti-clock"></i>To agree</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>A separate bank account for share money</b><small>So investors' money never mixes with churches' giving or Churpay's running costs</small></span><em class="stw wait"><i class="ti ti-clock"></i>To open</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>The share register in Company › Owners</b><small>Every new shareholder recorded with their shares, the date and the price paid</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== GUARDRAILS ===== -->
+  <div class="plan-sec" id="guard">
+    <div class="sunset-page-head"><div><h3>Guardrails</h3><p>Churpay holds churches' giving. Its name has to stay clean, so the raise keeps clear of the giving relationship.</p></div></div>
+    <section class="card"><h3>Five rules</h3><div class="sub">Proposed</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Never through the giving app or the portals</b><small>No share offer to members or churches inside Churpay</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Never</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>No pastor sells shares to a congregation</b><small>A pastor may invest personally; the church's pulpit and WhatsApp groups are not a sales channel</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Never</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>The risk in writing</b><small>Every investor signs that they can lose what they put in, and that shares are hard to sell</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Always</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>FICA on every investor</b><small>Identity and source of funds, kept with the share register</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Always</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>Investors hear from Churpay</b><small>The investor update from the Board tab, every quarter</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== TIMELINE ===== -->
+  <div class="plan-sec" id="timeline">
+    <div class="sunset-page-head"><div><h3>Timeline</h3><p>The private round before the launch, the crowd after it, when there is a full room and paying churches to point to.</p></div></div>
+    <section class="card"><h3>From now to mid-2027</h3><div class="sub">Proposed</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>November 2026 · lawyer and accountant</b><small>Route confirmed, share split and new MOI drafted, the year's books reviewed, the share-money account opened</small></span><em class="stw wait"><i class="ti ti-clock"></i>Nov</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>December–February · the private round</b><small>Written offers to up to 50 people you choose, closed within six months of the first offer, at most R1 million</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Dec–Feb</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>11 March 2027 · the launch</b><small>Kept apart from the share raise: no share pitch at the pastors' breakfast</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Launch</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>April–May 2027 · apply to GoGetta</b><small>With the launch results, the Board scorecard and the investor update</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Apr</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Mid-2027 · the crowd campaign</b><small>If GoGetta accepts Churpay; about six weeks on the platform</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Mid-2027</em></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== DECISIONS ===== -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing is offered to anyone until these are decided and the lawyer has confirmed the route.</p></div></div>
+    <section class="card"><h3>Six decisions</h3><div class="sub">Before the lawyer meeting</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>1 · The routes</b><small>Proposed: a private round now, a crowdfunding platform after the launch, a public offer later</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>2 · How much to raise, and when</b><small>The funding plan says R5.5 million; proposed R1 million privately, the rest through the crowd</small></span><em class="stw wait"><i class="ti ti-clock"></i>Yours</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>3 · How much you keep</b><small>Proposed: at least 75%, so you pass special resolutions alone</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>4 · The value to start from</b><small>With an accountant; the example uses R22 million</small></span><em class="stw wait"><i class="ti ti-clock"></i>Yours</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>5 · The 50 people</b><small>Who you invite to the private round, in writing</small></span><em class="stw wait"><i class="ti ti-clock"></i>Yours</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>6 · The lawyer and the accountant</b><small>Who you use; two quotes each</small></span><em class="stw wait"><i class="ti ti-clock"></i>Yours</em></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== SOURCES ===== -->
+  <div class="plan-sec" id="sources">
+    <div class="sunset-page-head"><div><h3>Sources</h3><p>Read on 16 October 2026. Press articles are from 2021–2022 and may be out of date.</p></div></div>
+    <section class="card"><h3>Where the facts come from</h3><div class="sub">Check the current versions before relying on them</div>
+      <ul class="src-list">
+        <li><a href="https://www.acts.co.za/companies-act-2008/96_offers_that_are_not_offers_to_public" target="_blank" rel="noopener">Companies Act 71 of 2008, section 96: offers that are not offers to the public</a></li>
+        <li><a href="https://www.acts.co.za/companies_act_2008/r351_45__time_periods_and_threshold_values" target="_blank" rel="noopener">Companies Regulations, regulation 45: the R1 million threshold and the 12-month period</a></li>
+        <li><a href="https://www.sowetan.co.za/news/south-africa/2021-06-03-new-mutual-bank-will-help-smmes/" target="_blank" rel="noopener">Sowetan, June 2021: NL Mutual Bank's public offer at R10 a share, minimum R1 000</a></li>
+        <li><a href="https://ventureburn.com/2022/08/equity-based-crowdfunding-gogetta-kickstarts-start-ups/?amp=1" target="_blank" rel="noopener">Ventureburn, August 2022: GoGetta, from R1 000, raises of R1.5m–R10m</a></li>
+        <li><a href="https://ventureburn.com/2022/12/r6m-in-6-weeks-heres-how-gogetta-did-it/" target="_blank" rel="noopener">Ventureburn, December 2022: GoGetta's first raises and its vetting</a></li>
+        <li><a href="https://ventureburn.com/2019/03/uprise-africa-what-startups-should-know-qa/" target="_blank" rel="noopener">Ventureburn, March 2019: Uprise.Africa's 8% success fee and campaign costs</a></li>
+      </ul>
+    </section>
+  </div>
+
+<script>/* the portal turns a table into cards on narrow screens; each cell carries its column name */document.querySelectorAll(".beta-app-list table").forEach(function(t){var h=[].map.call(t.querySelectorAll("thead th"),function(x){return x.textContent});t.querySelectorAll("tbody tr").forEach(function(r){[].forEach.call(r.children,function(c,i){if(h[i])c.setAttribute("data-label",h[i])})})});</script>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go);x.classList.toggle("sunset-on",x.dataset.go===b.dataset.go)})});</script>
+</section>
+</div></main>
+</div>
+</body>
+</html>
