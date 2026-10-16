@@ -616,6 +616,7 @@
     var fields=[
       {type:'section',label:'The church'},
       {key:'churchName',label:'Church name',required:true,value:lead.churchName,placeholder:'Rhema Tembisa',wide:true},
+      {key:'link',label:'Facebook page or website',type:'url',value:lead.link||'',placeholder:'facebook.com/GraceFamilyChurch',wide:true,autocomplete:'off'},
       {key:'area',label:'Area',value:lead.area,placeholder:'Tembisa'},
       {key:'town',label:'Town or suburb',value:lead.town||'',placeholder:'Tembisa',help:'Visits and reports group churches by this. Read from the area when left empty.'},
       {key:'sizeBand',label:'Size',type:'select',options:options(SIZES),value:lead.sizeBand||''},
@@ -637,6 +638,22 @@
     }
     if(!lead.id) fields.push({key:'note',label:'First note',type:'textarea',wide:true,placeholder:'How you met, what they use today, who decides'});
     return fields;
+  }
+  /* A church's Facebook Intro, copied and pasted (founder 2026-10-16): the phone, email and address in it. Facebook
+     does not let Churpay read the page itself, so the rep copies the Intro (or the whole About page) and pastes. */
+  function readFacebookIntro(textIn){
+    var t=String(textIn||'').replace(/\r/g,''); var out={};
+    var ph=t.match(/(?:\+?27|\b0)[ \t-]?\(?[1-8]\d\)?(?:[ \t-]?\d){7}\b/); // on one line only: a postcode above a number is not part of it
+    if(ph){ var d=ph[0].replace(/\D/g,''); if(/^27/.test(d)) d='0'+d.slice(2); if(d.length===10) out.phone=d.slice(0,3)+' '+d.slice(3,6)+' '+d.slice(6); }
+    var em=t.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i); if(em) out.email=em[0].toLowerCase();
+    var lines=t.split('\n').map(function(l){ return l.replace(/\s+/g,' ').trim(); }).filter(Boolean);
+    var PHONE=/(?:\+?27|\b0)[ \t-]?\(?[1-8]\d\)?(?:[ \t-]?\d){7}\b/;
+    // an address line: never the phone, email or a web address; it names South Africa, a street word, or ends in a postcode after a comma
+    var addr=lines.filter(function(l){ return !PHONE.test(l)&&!/@|https?:|www\./i.test(l)&&(/south africa/i.test(l)||/\b(street|st|road|rd|avenue|ave|drive|dr|crescent|lane|close|extension|ext|section|zone|village|township)\b/i.test(l)||(/,/.test(l)&&/\b\d{4}\s*$/.test(l))); })[0];
+    if(addr) out.area=addr.replace(/,?\s*south africa\b/i,'').replace(/,?\s*\b\d{4}\s*$/,'').replace(/^address:?\s*/i,'').replace(/,\s*$/,'').slice(0,120);
+    var site=lines.map(function(l){ return (l.match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:co\.za|org\.za|org|com|church|africa|net)(?:\/\S*)?/i)||[])[0]; }).filter(function(x){ return x&&!/facebook|instagram|youtube|tiktok|whatsapp|wa\.me|gmail|yahoo|outlook/i.test(x)&&x.indexOf('@')<0; })[0];
+    if(site) out.website=site;
+    return out;
   }
   function leadPayload(values){ var out={}; Object.keys(values).forEach(function(k){ out[k]=values[k]; }); if('nextStepAt' in out) out.nextStepAt=fromLocalInput(out.nextStepAt); return out; }
 
@@ -687,8 +704,10 @@
     });
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
+    // churches found on Facebook (founder 2026-10-16): paste many page links, each becomes a lead named from its page
+    var fbBtn=make('button','btn ghost'); fbBtn.type='button'; fbBtn.setAttribute('data-crm','facebook'); fbBtn.appendChild(icon('brand-facebook')); fbBtn.appendChild(document.createTextNode(' Add from Facebook'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(fbBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
@@ -932,6 +951,19 @@
         ownerSelect.value=state.owner; });
     }
 
+    function addFromFacebook(){
+      formPanel({title:'Add churches from Facebook',detail:'Paste the Facebook page of each church, one per line. Each becomes a lead named from its page, with a step to fill its number and address from the page.',mode:'CRM',submitText:'Add them',fields:[
+        {key:'text',label:'Facebook page links',type:'textarea',required:true,wide:true,placeholder:'facebook.com/GraceFamilyChurch\nfacebook.com/RhemaTembisa',help:'On Facebook, open the church\u2019s page, tap Share › Copy link, and paste it here. Up to 100 at a time.'}
+      ]}).then(function(values){ if(!values) return;
+        return request('/leads/from-links',{method:'POST',body:{text:values.text}}).then(function(r){
+          var added=(r.added||[]).length, skipped=r.skipped||[];
+          toast(added+' church'+(added===1?'':'es')+' added'+(skipped.length?' · '+skipped.length+' already in the CRM':''));
+          if(skipped.length){ var p=openPanel('Already in the CRM',skipped.length===1?'This church was not added again.':skipped.length+' churches were not added again.','CRM'); var rows=make('div','rows');
+            skipped.forEach(function(x){ rows.appendChild(illoRow('ob-church',x.churchName,x.why+' · '+x.link.replace(/^https:\/\/(www\.)?/,''),make('em','stw off','Skipped'))); });
+            var c=make('div','card sunset-overview'); c.appendChild(rows); p.shell.appendChild(c); p.focus(); }
+          return load(); }); })
+        .catch(function(err){ toast(err.message||'Could not add the churches'); });
+    }
     function addLead(){
       formPanel({title:'Add a lead',detail:'A church you are speaking to. It stays yours until it is won or lost.',mode:'CRM',submitText:'Add lead',fields:leadFields(null,state)})
         .then(function(values){ if(!values) return; var body=leadPayload(values);
@@ -1262,6 +1294,23 @@
         if(lead.email){ var m=make('button','btn ghost'); m.type='button'; m.appendChild(icon('mail')); m.appendChild(document.createTextNode(' Email')); m.addEventListener('click',function(){ openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email',note); },function(){ refresh(); }); }); reach.appendChild(m);
           // a reply that came to the rep's own mailbox (founder 2026-10-15: 'no reply even on emails')
           var er=make('button','btn ghost'); er.type='button'; er.appendChild(icon('mail-opened')); er.appendChild(document.createTextNode(' Their email reply')); er.addEventListener('click',function(){ logActivity(lead,'EMAIL','REPLIED','Email reply received'); }); reach.appendChild(er); }
+        // the church's Facebook page (founder 2026-10-16): open it, then paste its Intro to fill the lead
+        if(lead.link){ var fbo=make('a','btn ghost'); fbo.href=lead.link; fbo.target='_blank'; fbo.rel='noopener'; fbo.appendChild(icon(/facebook\.com/.test(lead.link)?'brand-facebook':'world')); fbo.appendChild(document.createTextNode(/facebook\.com/.test(lead.link)?' Facebook page':' Website')); reach.appendChild(fbo);
+          var fill=make('button','btn ghost'); fill.type='button'; fill.appendChild(icon('clipboard-text')); fill.appendChild(document.createTextNode(' Fill from the page')); reach.appendChild(fill);
+          fill.addEventListener('click',function(){
+            formPanel({title:'Fill from the page',detail:lead.churchName,mode:'CRM',submitText:'Read it',fields:[
+              {key:'text',label:'The page\u2019s Intro or About text',type:'textarea',required:true,wide:true,placeholder:'Religious organisation\n12 Main Road, Tembisa, South Africa, 1632\n082 123 4567\ninfo@gracechurch.co.za',help:'On the Facebook page, press and hold (or select) the Intro or About section, copy it all and paste it here. The phone, email and address are picked out; you check them next.'}
+            ]}).then(function(v){ if(!v) return; var found=readFacebookIntro(v.text);
+              if(!found.phone&&!found.email&&!found.area){ toast('No phone, email or address found in that text'); return; }
+              var merged={}; Object.keys(lead).forEach(function(k){ merged[k]=lead[k]; });
+              if(found.phone) merged.phone=found.phone; if(found.email) merged.email=found.email; if(found.area){ merged.area=found.area; merged.town=''; }
+              // the details are in: the Facebook step is done, and the next one is to reach them
+              if(/facebook page/i.test(lead.nextStep||'')&&(found.phone||found.email)) merged.nextStep=found.phone?'Call or WhatsApp: introduce Churpay':'Email: introduce Churpay';
+              var fields=leadFields(merged,state);
+              return formPanel({title:'Check and save',detail:lead.churchName+' · '+['phone','email','area'].filter(function(k){ return found[k]; }).map(function(k){ return {phone:'phone',email:'email',area:'address'}[k]; }).join(', ')+' found'+(found.website?' · website '+found.website:''),mode:'CRM',submitText:'Save',fields:fields})
+                .then(function(values){ if(!values) return; return patch(lead.id,leadPayload(values),'Details saved'); }); })
+              .catch(function(err){ toast(err.message||'Could not read that'); });
+          }); }
         var edit=make('button','btn ghost'); edit.type='button'; edit.appendChild(icon('pencil')); edit.appendChild(document.createTextNode(' Edit')); reach.appendChild(edit);
         if(lead.stage!=='WON'&&lead.stage!=='LOST'){ var prop=make('button','btn ghost'); prop.type='button'; prop.appendChild(icon('file-certificate')); prop.appendChild(document.createTextNode(' Proposal')); prop.addEventListener('click',function(){ makeProposal(lead); }); reach.appendChild(prop); }
         body.appendChild(reach);
@@ -1732,7 +1781,7 @@
     var searchTimer=null; searchInput.addEventListener('input',function(){ window.clearTimeout(searchTimer); searchTimer=window.setTimeout(function(){ state.search=searchInput.value.trim(); load(); },280); });
     ownerSelect.addEventListener('change',function(){ state.owner=ownerSelect.value; load(); });
     planBtn.addEventListener('click',planFirst); visitsBtn.addEventListener('click',planVisits); callBtn.addEventListener('click',callList);
-    addBtn.addEventListener('click',addLead); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); notifBtn.addEventListener('click',openNotifications); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
+    addBtn.addEventListener('click',addLead); fbBtn.addEventListener('click',addFromFacebook); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); notifBtn.addEventListener('click',openNotifications); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
     // churches already on Churpay: each gets its own link, emailed to its pastor and admins, after the owner sees the list
     ratingsBtn.addEventListener('click',function(){
       request('/feedback/ask-churches').then(function(d){

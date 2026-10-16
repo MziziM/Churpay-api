@@ -12,6 +12,7 @@ import { sendEmail } from "./email-delivery.js";
 import { buildTeamPayslipsPdf, payslipFileName, taxYearOf } from "./team-payslip-pdf.js";
 import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
 import { churchHealth } from "./sales-church-health.js";
+import { normalizeLink, nameFromLink, linksFromText } from "./sales-lead-links.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 
 
@@ -158,6 +159,7 @@ const LEAD_COLUMNS = `
   l.area,
   l.size_band as "sizeBand",
   l.town,
+  l.link,
   l.source,
   l.source_detail as "sourceDetail",
   l.interest,
@@ -1259,9 +1261,52 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         if (body.accountId) await t.none(`update sales_leads set account_id = (select id from sales_accounts where id = $2) where id = $1`, [row.id, uuid(body.accountId)]);
         const town = text(body.town, 80) || townFromArea(body.area);
         if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
+        const link = normalizeLink(body.link);
+        if (link) await t.none(`update sales_leads set link = $2 where id = $1`, [row.id, link]);
         return row;
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
+    })
+  );
+
+  // Facebook page links pasted in one go (founder 2026-10-16: 'it seem tedious to her to add all churches on crm'):
+  // each new link is a lead named from the page address, with the next step to fill its details from the page. A link
+  // already on a lead, or a church already in the pipeline by name, is skipped and named.
+  router.post(
+    "/sales/leads/from-links",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const body = req.body || {};
+      const links = (Array.isArray(body.links) ? body.links.map(normalizeLink).filter(Boolean) : linksFromText(body.text)).slice(0, 100);
+      if (!links.length) throw failure(400, "Paste at least one Facebook page link, like facebook.com/GraceFamilyChurch.");
+      const ownerEmail = await resolveOwner(req, body.ownerEmail, actor(req));
+      const added = [], skipped = [];
+      for (const link of links) {
+        const onLead = await db.oneOrNone(`select church_name as "churchName" from sales_leads where lower(link) = lower($1) limit 1`, [link]);
+        if (onLead) { skipped.push({ link, churchName: onLead.churchName, why: "This page is already on a lead" }); continue; }
+        const guess = nameFromLink(link);
+        if (guess) {
+          // a lead from a link has no area yet, so the same name anywhere in the open pipeline counts as the same church
+          const twin = await db.oneOrNone(
+            `select l.id, l.church_name as "churchName", coalesce(r.full_name, l.owner_email) as "ownerName" ${LEAD_FROM}
+             where l.stage <> 'LOST' and lower(l.church_name) = lower($1) order by l.created_at limit 1`, [guess]);
+          if (twin) {
+            await db.none(`update sales_leads set link = $2, updated_at = now() where id = $1 and link is null`, [twin.id, link]);
+            skipped.push({ link, churchName: twin.churchName, why: `Already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}` });
+            continue;
+          }
+        }
+        const churchName = guess || `Church on Facebook ${added.length + skipped.length + 1}`;
+        const row = await db.one(
+          `insert into sales_leads (church_name, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link)
+           values ($1, 'RESEARCH', 'Facebook', 'UNSURE', 'NEW', $2,
+                   (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $3, $4, $5) returning id`,
+          [churchName, guess ? "Fill the details from their Facebook page" : "Open the Facebook page: name and number", ownerEmail, actor(req), link]
+        );
+        added.push({ id: row.id, churchName, link });
+      }
+      res.status(201).json({ added, skipped });
     })
   );
 
@@ -1710,6 +1755,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         }
       });
       if (next.ownerEmail && next.ownerEmail !== (lead.ownerEmail || null)) notifyAssigned(next.ownerEmail, [next.churchName], actor(req));
+      // the church's Facebook page or website (founder 2026-10-16)
+      if (has("link")) await db.none(`update sales_leads set link = $2 where id = $1`, [lead.id, normalizeLink(body.link)]);
       // the town: as typed, or read from a changed address (founder 2026-10-12)
       if (has("town") || (has("area") && (next.area || "") !== (lead.area || ""))) {
         await db.none(`update sales_leads set town = nullif($2, '') where id = $1`, [lead.id, text(body.town, 80) || townFromArea(next.area)]);
