@@ -709,9 +709,11 @@
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
     // churches found on Facebook (founder 2026-10-16): paste many page links, each becomes a lead named from its page
+    // churches by area from Google Maps, and from Facebook once Meta approves (founder 2026-10-16)
+    var findBtn=make('button','btn ghost'); findBtn.type='button'; findBtn.setAttribute('data-crm','find'); findBtn.appendChild(icon('map-search')); findBtn.appendChild(document.createTextNode(' Find churches'));
     var fbBtn=make('button','btn ghost'); fbBtn.type='button'; fbBtn.setAttribute('data-crm','facebook'); fbBtn.appendChild(icon('brand-facebook')); fbBtn.appendChild(document.createTextNode(' Add from Facebook'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(fbBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(findBtn); headActions.appendChild(fbBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
@@ -958,6 +960,52 @@
     // pasted links survive a sign-in that ended mid-way: they are put back the next time the form opens
     function keptLinks(){ try{ return sessionStorage.getItem('churpay.crm.fbLinks')||''; }catch(_e){ return ''; } }
     function keepLinks(v){ try{ if(v) sessionStorage.setItem('churpay.crm.fbLinks',v); else sessionStorage.removeItem('churpay.crm.fbLinks'); }catch(_e){} }
+    function findChurches(){
+      var p=openPanel('Find churches','Search an area or a church name. Tick the churches to add; ones already in the CRM are marked.','CRM'); p.focus();
+      var tools=make('form','beta-tools inline-action-card'); tools.setAttribute('aria-label','Find churches');
+      var qf=make('label','field field-wide'); qf.appendChild(make('span','','Area or church')); var qi=make('input'); qi.type='search'; qi.placeholder='Tembisa, Soshanguve, Rhema Pretoria'; qi.required=true; qf.appendChild(qi); tools.appendChild(qf);
+      var sf=make('label','field'); sf.appendChild(make('span','','Search on')); var ss=make('select'); [['GOOGLE','Google Maps'],['FACEBOOK','Facebook']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; ss.appendChild(op); }); sf.appendChild(ss); tools.appendChild(sf);
+      var who=null; if(state.role==='OWNER'){ var wf=make('label','field'); wf.appendChild(make('span','','Who gets them')); who=make('select'); [{value:'',label:'Me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; }).map(function(r){ return {value:r.email,label:r.fullName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; who.appendChild(op); }); wf.appendChild(who); tools.appendChild(wf); }
+      var go=make('button','btn primary'); go.type='submit'; go.appendChild(icon('search')); go.appendChild(document.createTextNode(' Search')); var ga=make('div','inline-page-actions'); ga.appendChild(go); tools.appendChild(ga);
+      p.shell.appendChild(tools);
+      var card=make('div','card sunset-overview'); var info=make('p','table-count-note','Type an area and press Search.'); var rows=make('div','rows'); card.appendChild(info); card.appendChild(rows);
+      var acts=make('div','sales-crm-quick'); var more=make('button','btn ghost','More results'); more.type='button'; more.style.display='none'; // .btn sets display, so hidden alone does not hide it var add=make('button','btn primary'); add.type='button'; add.disabled=true; add.appendChild(icon('plus')); var addLabel=document.createTextNode(' Add to the CRM'); add.appendChild(addLabel); acts.appendChild(more); acts.appendChild(add); card.appendChild(acts);
+      p.shell.appendChild(card);
+      var chosen={}, next=null, lastQ='', lastSource='';
+      function count(){ var n=Object.keys(chosen).length; add.disabled=!n; addLabel.textContent=n?' Add '+n+' to the CRM':' Add to the CRM'; }
+      function paint(results, append){
+        if(!append) clear(rows);
+        results.forEach(function(r){
+          var meta=[r.address||'No address',r.phone||'No phone',r.rating?('\u2605 '+r.rating+' ('+r.ratings+')'):''].filter(Boolean).join(' · ');
+          var tag=make('em','stw '+(r.inCrm?'off':'new'),r.inCrm?'In the CRM':'Add');
+          var row=illoRow('ob-church',r.name,r.inCrm?meta+' · with '+(r.inCrm.ownerName||'nobody'):meta,tag);
+          if(!r.inCrm){ row.setAttribute('role','button'); row.tabIndex=0;
+            var toggle=function(){ if(chosen[r.sourceId]){ delete chosen[r.sourceId]; tag.className='stw new'; tag.textContent='Add'; } else { chosen[r.sourceId]=r; tag.className='stw ok'; tag.textContent='Chosen'; } count(); };
+            row.addEventListener('click',toggle); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); toggle(); } }); }
+          rows.appendChild(row);
+        });
+      }
+      function run(page){
+        var q=String(qi.value||'').trim(); if(!q) return; if(!page){ chosen={}; count(); } lastQ=q; lastSource=ss.value;
+        info.textContent='Searching…'; go.disabled=true; more.style.display='none';
+        request('/find-churches?'+new URLSearchParams({q:q,source:ss.value,page:page||''}).toString()).then(function(d){
+          go.disabled=false; next=d.nextPageToken||null; more.style.display=next?'':'none';
+          var res=d.results||[]; var fresh=res.filter(function(r){ return !r.inCrm; }).length;
+          info.textContent=res.length?(res.length+' found · '+fresh+' not in the CRM yet'+(state.role==='OWNER'&&ss.value==='GOOGLE'?' · '+d.googleThisMonth+' of 1 000 free Google searches used this month':'')):'Nothing found. Try a nearby area or another spelling.';
+          paint(res, !!page);
+        }).catch(function(err){ go.disabled=false; info.textContent=err.message||'The search did not work'; });
+      }
+      tools.addEventListener('submit',function(ev){ ev.preventDefault(); run(null); });
+      more.addEventListener('click',function(){ if(next&&lastQ) { qi.value=lastQ; ss.value=lastSource; run(next); } });
+      add.addEventListener('click',function(){
+        var items=Object.keys(chosen).map(function(k){ return chosen[k]; }); if(!items.length) return; add.disabled=true;
+        request('/find-churches/add',{method:'POST',body:{items:items,ownerEmail:who&&who.value?who.value:undefined}}).then(function(r){
+          var n=(r.added||[]).length, sk=(r.skipped||[]).length; toast(n+' church'+(n===1?'':'es')+' added'+(sk?' · '+sk+' already in the CRM':''));
+          chosen={}; count(); p.close(); return load();
+        }).catch(function(err){ add.disabled=false; toast(err.message||'Could not add them'); });
+      });
+      window.setTimeout(function(){ qi.focus(); },50);
+    }
     function addFromFacebook(){
       formPanel({title:'Add churches from Facebook',detail:'Paste the Facebook page of each church, one per line. Each becomes a lead named from its page, with a step to fill its number and address from the page.',mode:'CRM',submitText:'Add them',fields:[
         {key:'text',label:'Facebook page links',type:'textarea',required:true,wide:true,value:keptLinks(),placeholder:'facebook.com/GraceFamilyChurch\nfacebook.com/RhemaTembisa',help:'On Facebook, open the church\u2019s page, tap Share › Copy link, and paste it here. Up to 100 at a time. A share link (facebook.com/share/…) has no name in it: the church comes in as “Church on Facebook” until you fill it from the page.'}
@@ -1794,7 +1842,7 @@
     var searchTimer=null; searchInput.addEventListener('input',function(){ window.clearTimeout(searchTimer); searchTimer=window.setTimeout(function(){ state.search=searchInput.value.trim(); load(); },280); });
     ownerSelect.addEventListener('change',function(){ state.owner=ownerSelect.value; load(); });
     planBtn.addEventListener('click',planFirst); visitsBtn.addEventListener('click',planVisits); callBtn.addEventListener('click',callList);
-    addBtn.addEventListener('click',addLead); fbBtn.addEventListener('click',addFromFacebook); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); notifBtn.addEventListener('click',openNotifications); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
+    addBtn.addEventListener('click',addLead); fbBtn.addEventListener('click',addFromFacebook); findBtn.addEventListener('click',findChurches); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); notifBtn.addEventListener('click',openNotifications); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
     // churches already on Churpay: each gets its own link, emailed to its pastor and admins, after the owner sees the list
     ratingsBtn.addEventListener('click',function(){
       request('/feedback/ask-churches').then(function(d){

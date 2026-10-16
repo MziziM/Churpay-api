@@ -13,6 +13,7 @@ import { buildTeamPayslipsPdf, payslipFileName, taxYearOf } from "./team-payslip
 import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
 import { churchHealth } from "./sales-church-health.js";
 import { normalizeLink, nameFromLink, linksFromText } from "./sales-lead-links.js";
+import { finderConfig, searchGoogle, searchFacebook } from "./church-finder.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 
 
@@ -1307,6 +1308,70 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         added.push({ id: row.id, churchName, link });
       }
       // the owner pasted them for a rep: the rep hears that the churches are theirs
+      if (added.length && ownerEmail && ownerEmail !== actor(req)) notifyAssigned(ownerEmail, added.map((a) => a.churchName), actor(req));
+      res.status(201).json({ added, skipped });
+    })
+  );
+
+  // ---- find churches by area (founder 2026-10-16) ------------------------------------------------------------------------
+  // Google Maps now; Facebook once Meta approves. Each result says whether the church is already in the CRM (same phone,
+  // same link or the same name), so a rep never adds it twice.
+  async function markInCrm(results) {
+    for (const r of results) {
+      const nine = String(r.phone || "").replace(/\D/g, "").slice(-9);
+      const links = [r.link, r.mapsLink, r.website].map(normalizeLink).filter(Boolean);
+      r.inCrm = await db.oneOrNone(
+        `select l.id, l.church_name as "churchName", coalesce(r.full_name, l.owner_email) as "ownerName" ${LEAD_FROM}
+          where l.stage <> 'LOST' and (
+            ($1 <> '' and right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 9) = $1)
+            or (lower(l.link) = any($2::text[]))
+            or lower(l.church_name) = lower($3))
+          order by l.created_at limit 1`, [nine.length === 9 ? nine : "", links.map((l) => l.toLowerCase()), r.name]);
+    }
+    return results;
+  }
+  router.get(
+    "/sales/find-churches",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const source = String(req.query.source || "GOOGLE").toUpperCase() === "FACEBOOK" ? "FACEBOOK" : "GOOGLE";
+      const q = text(req.query.q, 120);
+      const used = await db.one(`select count(*)::int as n from sales_finder_searches where source = 'GOOGLE' and created_at >= date_trunc('month', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg'`).catch(() => ({ n: 0 }));
+      const config = finderConfig();
+      if (!q) return res.json({ results: [], nextPageToken: null, config, googleThisMonth: used.n });
+      let out;
+      try { out = await (source === "FACEBOOK" ? searchFacebook : searchGoogle)(q, { pageToken: text(req.query.page, 2000) || null }); }
+      catch (err) { throw failure(err.status || 502, err.message); }
+      await db.none(`insert into sales_finder_searches (source, query, results, actor_email) values ($1, $2, $3, $4)`, [source, q, out.results.length, actor(req)]).catch(() => {});
+      res.json({ results: await markInCrm(out.results), nextPageToken: out.nextPageToken, config, googleThisMonth: used.n + (source === "GOOGLE" ? 1 : 0) });
+    })
+  );
+  router.post(
+    "/sales/find-churches/add",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const items = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, 60);
+      if (!items.length) throw failure(400, "Choose at least one church.");
+      const ownerEmail = await resolveOwner(req, req.body?.ownerEmail, actor(req));
+      const added = [], skipped = [];
+      for (const it of items) {
+        const r = { name: text(it.name, 160), phone: text(it.phone, 40), area: text(it.area, 120), link: normalizeLink(it.link), mapsLink: normalizeLink(it.mapsLink), website: normalizeLink(it.website) };
+        if (!r.name) continue;
+        const [checked] = await markInCrm([{ ...r }]);
+        if (checked.inCrm) { skipped.push({ churchName: checked.inCrm.churchName, why: `Already in the pipeline${checked.inCrm.ownerName ? " with " + checked.inCrm.ownerName : ""}` }); continue; }
+        const fromFacebook = String(it.source || "").toUpperCase() === "FACEBOOK";
+        const row = await db.one(
+          `insert into sales_leads (church_name, phone, email, area, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link)
+           values ($1, nullif($2,''), nullif($3,''), nullif($4,''), 'RESEARCH', $5, 'UNSURE', 'NEW', $6,
+                   (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $7, $8, $9) returning id`,
+          [r.name, r.phone, email(it.email), r.area, fromFacebook ? "Facebook" : "Google Maps",
+            r.phone ? "Call or WhatsApp: introduce Churpay" : "Find their number", ownerEmail, actor(req), r.link || r.website || r.mapsLink]);
+        const town = townFromArea(r.area);
+        if (town) await db.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
+        added.push({ id: row.id, churchName: r.name });
+      }
       if (added.length && ownerEmail && ownerEmail !== actor(req)) notifyAssigned(ownerEmail, added.map((a) => a.churchName), actor(req));
       res.status(201).json({ added, skipped });
     })
