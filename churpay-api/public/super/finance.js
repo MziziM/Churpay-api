@@ -509,21 +509,6 @@
   }
 
   /* ---- bank statement import: the CSV is read here, each line gets a kind, and only chosen lines are saved ---- */
-  function parseCsv(textIn){
-    var rows=[], row=[], cell='', q=false;
-    for(var i=0;i<textIn.length;i++){ var ch=textIn[i];
-      if(q){ if(ch==='"'){ if(textIn[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; continue; }
-      if(ch==='"') q=true; else if(ch===','||ch===';') { row.push(cell); cell=''; } else if(ch==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; } else if(ch!=='\r') cell+=ch; }
-    if(cell||row.length){ row.push(cell); rows.push(row); }
-    return rows.filter(function(r){ return r.some(function(c){ return String(c).trim(); }); });
-  }
-  var MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
-  function readDate(v){ var s=String(v||'').trim(), m;
-    if((m=/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/.exec(s))) return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
-    if((m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/.exec(s))) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
-    if((m=/^(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{4})/i.exec(s))&&MONTHS[m[2].toLowerCase()]) return m[3]+'-'+String(MONTHS[m[2].toLowerCase()]).padStart(2,'0')+'-'+m[1].padStart(2,'0');
-    if((m=/^(\d{8})$/.exec(s))) return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);
-    return null; }
   var GUESS=[[/google|gcp|cloud|aws|github|expo|hosting|domain|cloudflare|resend|metricool|canva|openai|anthropic|claude/i,'TECH'],[/twilio|whatsapp|meta|bulksms|smsportal/i,'MESSAGING'],[/apple|play console|app store/i,'APPS'],
     [/engen|shell|sasol|caltex|total|bp |fuel|uber|bolt|toll|flysafair|airlink|lift|avis|gautrain/i,'TRAVEL'],[/vodacom|mtn|telkom|cell c|rain|airtime|data|afrihost/i,'OFFICE'],[/fee|charge|commission|monthly account|service fee/i,'BANK'],[/accountant|cipc|sars|attorney|legal|audit/i,'PROFESSIONAL'],[/facebook ads|google ads|print|banner|marketing/i,'MARKETING']];
   function guess(desc){ for(var i=0;i<GUESS.length;i++){ if(GUESS[i][0].test(desc)) return GUESS[i][1]; } return 'OTHER'; }
@@ -539,17 +524,15 @@
       r.onload=function(){ previewImport(String(r.result||'')); }; r.readAsText(f); });
     input.click();
   }
+  // CSV statements are read by the church portal's own reader (admin/statement-csv.js, founder 2026-10-16): the same
+  // bank layouts, Dr/Cr columns, separators and balance columns as churches get; money in is +, money out is −
   function previewImport(raw){
-    var rows=parseCsv(raw); if(rows.length<2){ fail(new Error('That file has no statement lines')); return; }
-    var hi=0; for(var i=0;i<Math.min(rows.length,15);i++){ if(rows[i].some(function(c){ return /date/i.test(c); })){ hi=i; break; } }
-    var head=rows[hi].map(function(h){ return String(h).trim().toLowerCase(); });
-    function col(re){ for(var k=0;k<head.length;k++){ if(re.test(head[k])) return k; } return -1; }
-    var cDate=col(/date/), cDesc=col(/desc|narr|detail|reference|transaction|particular/), cAmt=col(/^amount|amount$|^amount \(|value/), cDebit=col(/debit|money out|withdraw/), cCredit=col(/credit|money in|deposit/);
-    if(cDate<0||(cAmt<0&&cDebit<0)){ fail(new Error('Could not find the Date and Amount columns. Export the statement as CSV from your bank’s online banking.')); return; }
+    if(!window.ChurpayStatementCsv){ fail(new Error('The statement reader did not load. Refresh the page and try again.')); return; }
+    var parsed; try{ parsed=ChurpayStatementCsv.parse(raw); }catch(err){ fail(err); return; }
     var lines=[];
-    rows.slice(hi+1).forEach(function(r){ var d=readDate(r[cDate]); if(!d) return; var desc=String(cDesc>=0?r[cDesc]:'').trim()||'Bank line';
-      var amt=cAmt>=0?readMoney(r[cAmt]):((readMoney(r[cCredit])||0)-Math.abs(readMoney(r[cDebit])||0)); if(!isFinite(amt)||!amt) return;
-      lines.push({date:d,description:desc.slice(0,200),cents:Math.round(amt*100)}); });
+    (parsed.rows||[]).forEach(function(r){ var cents=Math.round((Number(r.incomeAmount||0)-Number(r.expenseAmount||0))*100); if(!cents) return;
+      lines.push({date:r.date,description:String(r.description||r.reference||'Bank line').trim().slice(0,200),cents:cents}); });
+    if(!lines.length){ fail(new Error('No dated lines with an amount were found')); return; }
     previewLines(lines);
   }
   function previewLines(lines){

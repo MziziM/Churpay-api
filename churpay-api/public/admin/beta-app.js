@@ -9995,6 +9995,8 @@
       direction:['type','transaction type','entry type','dr cr','debit credit','debit or credit','sign','indicator','direction']
     };
     var STATEMENT_BALANCE_HEADERS = ['balance','running balance','available balance','closing balance','ledger balance'];
+    // a money column is never a balance or a date: 'Value Date' once read as the amount (2026-10-16)
+    var STATEMENT_NOT_MONEY_HEADERS = STATEMENT_BALANCE_HEADERS.concat(['date']);
     function statementHeaderMatches(header, aliases){
       return aliases.map(normalizeStatementHeader).filter(Boolean).some(function(alias){
         return header === alias || header.indexOf(alias) >= 0;
@@ -10021,9 +10023,9 @@
         var delimiter = detectCsvDelimiter(lines[i]);
         var headers = parseCsvLine(lines[i], delimiter).map(normalizeStatementHeader);
         var dateIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.date);
-        var debitIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.debit, { exclude:STATEMENT_BALANCE_HEADERS });
-        var creditIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.credit, { exclude:STATEMENT_BALANCE_HEADERS });
-        var amountIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.amount, { exclude:STATEMENT_BALANCE_HEADERS });
+        var debitIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.debit, { exclude:STATEMENT_NOT_MONEY_HEADERS });
+        var creditIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.credit, { exclude:STATEMENT_NOT_MONEY_HEADERS });
+        var amountIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.amount, { exclude:STATEMENT_NOT_MONEY_HEADERS });
         var descriptionIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.description);
         var referenceIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.reference);
         var score = 0;
@@ -10082,9 +10084,9 @@
       var dateIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.date);
       var descriptionIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.description);
       var referenceIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.reference);
-      var debitIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.debit, { exclude:STATEMENT_BALANCE_HEADERS });
-      var creditIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.credit, { exclude:STATEMENT_BALANCE_HEADERS });
-      var amountIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.amount, { exclude:STATEMENT_BALANCE_HEADERS });
+      var debitIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.debit, { exclude:STATEMENT_NOT_MONEY_HEADERS });
+      var creditIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.credit, { exclude:STATEMENT_NOT_MONEY_HEADERS });
+      var amountIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.amount, { exclude:STATEMENT_NOT_MONEY_HEADERS });
       var balanceIdx = findStatementColumnIndex(headers, STATEMENT_BALANCE_HEADERS);
       var directionIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.direction);
       var rows = [];
