@@ -6,6 +6,12 @@
   var API='/api/super/sales';
   var VIEWS=[['week','This week'],['booked','Booked'],['followup','Follow up'],['won','Won · 30d'],['lost','Lost']];
   var PROVINCES=['Gauteng','KwaZulu-Natal','Western Cape','Eastern Cape','Limpopo','Mpumalanga','North West','Free State','Northern Cape'];
+  // a rep's regions in a few words: "Gauteng · Ekurhuleni, Pretoria" or "All of KwaZulu-Natal"
+  function regionWords(regions){
+    var list=Array.isArray(regions)?regions:[]; if(!list.length) return '-';
+    var by={}; list.forEach(function(r){ (by[r.province]=by[r.province]||[]).push(r.city); });
+    return Object.keys(by).map(function(p){ return by[p].some(function(c){ return !c; })?'All of '+p:p+' · '+by[p].join(', '); }).join('; ');
+  }
   var STAGES=[['NEW','New'],['CONTACTED','Contacted'],['DEMO','Demo'],['ONBOARDING','Onboarding'],['TRIAL','Trial'],['WON','Won'],['LOST','Lost']];
   var SOURCES=[['REP_LINK','Signup link'],['REFERRAL','Referral'],['NETWORK','Pastors’ network'],['CONFERENCE','Conference'],['WALK_IN','Visit'],['WEBSITE','Website'],['BOOK_DEMO','Demo booking'],['APP_STORE','App store'],['RESEARCH','Lead research'],['OTHER','Other']];
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
@@ -2000,6 +2006,7 @@
         BetaTables.renderInto(teamHost,[
           {label:'Name',render:function(r){ var w=make('div'); w.appendChild(make('strong','',r.fullName)); w.appendChild(make('p','beta-muted-line',r.email)); return w; }},
           {label:'Phone',render:function(r){ return r.phone||'-'; }},
+          {label:'Regions',render:function(r){ return r.canSignIn?regionWords(r.regions):'-'; }},
           {label:'Open leads',align:'right',render:function(r){ return String(r.openLeads||0); }},
           {label:'Target',align:'right',render:function(r){ return r.canSignIn?String(r.monthlyTarget||0)+' a month':'-'; }},
           {label:'Won · 30d',align:'right',render:function(r){ return String(r.won30d||0); }},
@@ -2007,10 +2014,57 @@
           {label:'Last activity',render:function(r){ return r.lastActivityAt?whenLabel(r.lastActivityAt):'-'; }},
           {label:'Status',render:function(r){ return !r.active?'Inactive':(r.canSignIn?'Active':'Owner'); }},
           {label:'Actions',render:function(r){ if(!r.canSignIn) return BetaTables.actionButtons([{label:'Edit',action:'edit',cls:'ghost',extra:{'rep-id':r.id}},{label:'Copy signup link',action:'link',cls:'ghost',more:true,extra:{'rep-id':r.id}}]);
-            return BetaTables.actionButtons([{label:'Commission',action:'commission',cls:'ghost',extra:{'rep-id':r.id}},{label:'Edit',action:'edit',cls:'ghost',extra:{'rep-id':r.id}},{label:'Copy signup link',action:'link',cls:'ghost',more:true,extra:{'rep-id':r.id}},{label:'New password',action:'reset',cls:'ghost',more:true,extra:{'rep-id':r.id}},{label:r.active?'Deactivate':'Enable',action:'toggle',cls:r.active?'danger':'ghost',more:true,extra:{'rep-id':r.id}}]); }}
+            return BetaTables.actionButtons([{label:'Regions',action:'regions',cls:'ghost',extra:{'rep-id':r.id}},{label:'Commission',action:'commission',cls:'ghost',extra:{'rep-id':r.id}},{label:'Edit',action:'edit',cls:'ghost',extra:{'rep-id':r.id}},{label:'Copy signup link',action:'link',cls:'ghost',more:true,extra:{'rep-id':r.id}},{label:'New password',action:'reset',cls:'ghost',more:true,extra:{'rep-id':r.id}},{label:r.active?'Deactivate':'Enable',action:'toggle',cls:r.active?'danger':'ghost',more:true,extra:{'rep-id':r.id}}]); }}
         ],state.reps,make('div','beta-table-empty','No one yet'),{ariaLabel:'Sales team',noPaging:true});
       }
-      function reload(){ return loadReps().then(paint); }
+      function reload(){ return loadReps().then(paint).then(paintRegions); }
+      // Regions (founder 2026-10-17: 'yes build regions'): where the churches are, and who services each place
+      var regionsHost=make('div'); p.shell.insertBefore(regionsHost,calHost);
+      function paintRegions(){
+        return request('/regions').then(function(d){ clear(regionsHost);
+          var c=make('div','card'); var h=make('div','sales-crm-head'); h.appendChild(make('h3','','Regions')); c.appendChild(h);
+          c.appendChild(make('p','beta-form-help','Where the churches in the CRM are and who services each place. New website sign-ups, demo bookings and app enquiries go to the rep for their city, then to the rep for the whole province, then to whoever gets website sign-ups. Set a rep\u2019s places with Regions on their row.'));
+          var shown=(d.provinces||[]).filter(function(pv){ return pv.open+pv.won>0||pv.reps.length||pv.cities.some(function(ct){ return ct.reps.length; }); });
+          if(!shown.length){ c.appendChild(make('p','table-count-note','No churches have a province yet')); regionsHost.appendChild(c); return; }
+          shown.forEach(function(pv){
+            var rows=make('div','rows'); rows.style.marginBottom='12px';
+            var who=pv.reps.length?pv.reps.join(', ')+' (all of it)':'';
+            var byCity=pv.cities.some(function(ct){ return ct.reps.length; });
+            rows.appendChild(illoRow('ob-globe',pv.province,pv.open+' open · '+pv.won+' won'+(pv.unowned?' · '+pv.unowned+' with no rep':'')+(pv.noCity?' · '+pv.noCity+' with no city':''),make('em','stw '+(who?'ok':byCity?'wait':(pv.open?'late':'off')),who||(byCity?'By city':'Nobody'))));
+            pv.cities.filter(function(ct){ return ct.open+ct.won>0||ct.reps.length; }).forEach(function(ct){
+              var names=ct.reps.length?ct.reps.join(', '):'';
+              var r=illoRow('ob-church',ct.city,ct.open+' open · '+ct.won+' won'+(ct.unowned?' · '+ct.unowned+' with no rep':''),make('em','stw '+(names?'ok':(ct.open?'wait':'off')),names||'Nobody'));
+              r.style.marginLeft='24px'; rows.appendChild(r); });
+            c.appendChild(rows);
+          });
+          regionsHost.appendChild(c);
+        }).catch(function(){});
+      }
+      function editRegions(rep){
+        var rp=openPanel('Regions · '+rep.fullName,'The provinces and cities '+String(rep.fullName).split(' ')[0]+' services. New churches there go to them first.','Owner only'); rp.focus();
+        var body=make('div'); rp.shell.appendChild(body); body.appendChild(make('p','table-count-note','Loading…'));
+        request('/regions').then(function(d){ clear(body);
+          var mine=(rep.regions||[]); var boxes=[];
+          function has(pv,city){ return mine.some(function(r){ return r.province===pv&&String(r.city||'')===String(city||''); }); }
+          var provs=(d.provinces||[]).slice().sort(function(a,b){ return (b.open+b.won)-(a.open+a.won); });
+          provs.forEach(function(pv){
+            var c=make('div','card'); c.style.marginBottom='12px'; var h=make('div','sales-crm-head'); h.appendChild(make('h3','',pv.province)); h.appendChild(make('span','muted',pv.open+pv.won?(pv.open+' open · '+pv.won+' won'):'No churches yet')); c.appendChild(h);
+            var grid=make('div'); grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px';
+            function box(label, sub, city){ var l=make('label','field field-checkbox beta-form-check'); var i=make('input'); i.type='checkbox'; i.checked=has(pv.province,city); l.appendChild(i); var t=make('span',''); t.appendChild(document.createTextNode(label)); if(sub) t.appendChild(make('small','',' '+sub)); l.appendChild(t); grid.appendChild(l); boxes.push({province:pv.province,city:city,input:i}); return i; }
+            var all=box('All of '+pv.province,pv.reps.filter(function(n){ return n!==rep.fullName; }).length?'· also '+pv.reps.filter(function(n){ return n!==rep.fullName; }).join(', '):'',null);
+            var cityBoxes=pv.cities.map(function(ct){ var others=ct.reps.filter(function(n){ return n!==rep.fullName; }); return box(ct.city,[ct.open+ct.won?(ct.open+ct.won)+' churches':'',others.length?'· '+others.join(', '):''].filter(Boolean).join(' '),ct.city); });
+            function sync(){ cityBoxes.forEach(function(cb){ cb.disabled=all.checked; if(all.checked) cb.checked=false; }); }
+            all.addEventListener('change',sync); sync();
+            c.appendChild(grid); body.appendChild(c);
+          });
+          var save=make('button','btn primary'); save.type='button'; save.appendChild(icon('check')); save.appendChild(document.createTextNode(' Save regions'));
+          var acts=make('div','beta-form-actions'); acts.appendChild(save); body.appendChild(acts);
+          save.addEventListener('click',function(){ save.disabled=true;
+            var regions=boxes.filter(function(b){ return b.input.checked; }).map(function(b){ return {province:b.province,city:b.city}; });
+            request('/reps/'+rep.id,{method:'PATCH',body:{regions:regions}}).then(function(){ toast('Regions saved for '+String(rep.fullName).split(' ')[0]); rp.close(); return reload(); })
+              .catch(function(err){ save.disabled=false; toast(err.message||'Could not save the regions'); }); });
+        }).catch(function(err){ clear(body); body.appendChild(make('p','table-count-note',err.message||'Could not load the regions')); });
+      }
       add.addEventListener('click',function(){
         formPanel({title:'Add sales rep',detail:'Creates their sign-in. You get a temporary password to pass on.',mode:'Owner only',submitText:'Add rep',fields:[
           {key:'fullName',label:'Full name',required:true,autocomplete:'off'},{key:'email',label:'Work email',type:'email',required:true,autocomplete:'off',help:'Their sign-in, and where the security code is sent.'},{key:'phone',label:'Phone / WhatsApp',type:'tel',inputmode:'tel',autocomplete:'off'}
@@ -2025,6 +2079,7 @@
             {key:'commissionGrowth',label:'Growth · monthly',type:'number',inputmode:'numeric',value:rep.commissionGrowthCents/100},{key:'commissionChurchPlus',label:'Church+ · monthly',type:'number',inputmode:'numeric',value:rep.commissionChurchPlusCents/100},{key:'clawbackDays',label:'Taken back if the church stops paying within (days)',type:'number',inputmode:'numeric',value:rep.clawbackDays==null?90:rep.clawbackDays,help:'0 = never. A church that stops paying inside this period gives the commission back (a minus line if already paid out).'},
             {key:'commissionAnnual',label:'Any annual plan',type:'number',inputmode:'numeric',value:rep.commissionAnnualCents/100},{key:'bonusTarget',label:'Bonus target (paid churches in a month)',type:'number',inputmode:'numeric',value:rep.bonusTarget},{key:'bonus',label:'Bonus',type:'number',inputmode:'numeric',value:rep.bonusCents/100}]:[])}).then(function(v){ if(!v) return; return request('/reps/'+rep.id,{method:'PATCH',body:v}).then(function(){ toast('Saved'); if(rep.email!==String(state.me.email||'').toLowerCase()) return reload(); return request('/me').then(function(d){ state.me=d.me||state.me; signatureCard(sigHost,state.me,'Founder and CEO'); return reload(); }); }); }).catch(function(err){ toast(err.message); }); }
         if(action==='link'){ copyText(SIGNUP_BASE+rep.referralCode,'Signup link copied'); }
+        if(action==='regions') editRegions(rep);
         if(action==='commission'){ var cp=openPanel('Commission · '+rep.fullName,'What they have earned, month by month. A month can be marked paid once it has ended.','Owner only'); cp.focus(); var host=make('div'); cp.shell.appendChild(host); renderCommission(host,{repEmail:rep.email,month:thisMonth(),canPay:true}); }
         if(action==='reset'){ formPanel({title:'New password for '+rep.fullName,detail:'Their current password stops working at once.',mode:'Owner only',danger:true,submitText:'Make new password',fields:[]}).then(function(v){ if(!v) return; return request('/reps/'+rep.id,{method:'PATCH',body:{resetPassword:true}}).then(function(data){ showPassword(data.rep,data.temporaryPassword); }); }).catch(function(err){ toast(err.message); }); }
         if(action==='toggle'){ formPanel({title:(rep.active?'Deactivate ':'Enable ')+rep.fullName,detail:rep.active?'They are signed out at once and can no longer sign in. Their leads stay in their name until you reassign them.':'They can sign in again.',mode:'Owner only',danger:rep.active,submitText:rep.active?'Deactivate':'Enable',fields:[]}).then(function(v){ if(!v) return; return request('/reps/'+rep.id,{method:'PATCH',body:{active:!rep.active}}).then(reload); }).catch(function(err){ toast(err.message); }); }

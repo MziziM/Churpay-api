@@ -15,7 +15,7 @@ import { churchHealth } from "./sales-church-health.js";
 import { normalizeLink, nameFromLink, linksFromText } from "./sales-lead-links.js";
 import { finderConfig, searchGoogle, searchFacebook } from "./church-finder.js";
 import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
-import { regionFromText, normalizeProvince } from "./sa-regions.js";
+import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVINCES as PROVINCE_NAMES } from "./sa-regions.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 
 
@@ -833,24 +833,34 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // Website sign-ups, demo bookings and app-store enquiries go to the reps marked "Gets website sign-ups", the one
   // with the fewest open churches first (founder 2026-10-12: a church was won with no rep on it, so nobody followed it
   // or earned on it). With no such rep they wait for the owner under Assign leads, as before.
+  // A rep with regions gets the new ones in their regions first (founder 2026-10-17: 'yes build regions'): a rep named
+  // for the city before one covering the whole province; anything outside every region goes to the "Gets website
+  // sign-ups" reps as before.
   async function assignInbound() {
     const reps = await db.any(
-      `select lower(r.email) as email, r.full_name as name,
+      `select lower(r.email) as email, r.full_name as name, r.takes_inbound as "takesInbound", r.regions,
               (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as open
-         from sales_reps r where r.active and r.takes_inbound order by 3, r.created_at`);
+         from sales_reps r where r.active and (r.takes_inbound or jsonb_array_length(r.regions) > 0)
+          and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')
+        order by 5, r.created_at`);
     if (!reps.length) return;
     const leads = await db.any(
-      `select id, church_name as "churchName", source from sales_leads
+      `select id, church_name as "churchName", source, city, province from sales_leads
         where owner_email is null and stage not in ('WON','LOST') and source = any($1) and created_at >= now() - interval '30 days'
         order by created_at`, [INBOUND_SOURCES]);
     const given = new Map();
     for (const lead of leads) {
-      reps.sort((a, b) => a.open - b.open);
-      const rep = reps[0];
+      const byCity = reps.filter((r) => regionMatch(r.regions, lead) === "city");
+      const byProvince = reps.filter((r) => regionMatch(r.regions, lead) === "province");
+      const pool = byCity.length ? byCity : byProvince.length ? byProvince : reps.filter((r) => r.takesInbound);
+      if (!pool.length) continue; // outside every region and nobody takes the rest: it waits under Assign leads
+      pool.sort((a, b) => a.open - b.open);
+      const rep = pool[0];
       const row = await db.oneOrNone(`update sales_leads set owner_email = $2, updated_at = now() where id = $1 and owner_email is null returning id`, [lead.id, rep.email]);
       if (!row) continue;
       rep.open += 1;
-      await logActivity(db, lead.id, { kind: "STAGE", note: `Given to ${rep.name}: a new ${lead.source === "BOOK_DEMO" ? "demo booking" : lead.source === "APP_STORE" ? "app enquiry" : "sign-up on churpay.com"}`, actorEmail: "system" });
+      const where = byCity.includes(rep) ? ` in ${lead.city}` : byProvince.includes(rep) ? ` in ${lead.province}` : "";
+      await logActivity(db, lead.id, { kind: "STAGE", note: `Given to ${rep.name}: a new ${lead.source === "BOOK_DEMO" ? "demo booking" : lead.source === "APP_STORE" ? "app enquiry" : "sign-up on churpay.com"}${where}`, actorEmail: "system" });
       if (!given.has(rep.email)) given.set(rep.email, []);
       given.get(rep.email).push(lead.churchName);
     }
@@ -2704,12 +2714,44 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     r.earns_commission as "earnsCommission", r.created_at as "createdAt", r.referral_code as "referralCode",
     r.commission_growth_cents as "commissionGrowthCents", r.commission_church_plus_cents as "commissionChurchPlusCents",
     r.commission_annual_cents as "commissionAnnualCents", r.bonus_target as "bonusTarget", r.bonus_cents as "bonusCents", r.commission_clawback_days as "clawbackDays",
-    r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled", r.takes_inbound as "takesInbound", r.contact_email as "contactEmail",
+    r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled", r.takes_inbound as "takesInbound", r.contact_email as "contactEmail", r.regions,
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as "openLeads",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON' and l.won_at >= now() - interval '30 days') as "won30d",
     (select max(a.created_at) from sales_activities a where lower(a.actor_email) = lower(r.email)) as "lastActivityAt",
     exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES') as "canSignIn"
   `;
+
+  // Regions (founder 2026-10-17): every province and city with churches in the CRM, who services it, and the open
+  // churches nobody owns there; plus the cities we know, for choosing a rep's regions
+  router.get(
+    "/sales/regions",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const [rows, reps] = await Promise.all([
+        db.any(`select province, city, count(*) filter (where stage not in ('WON','LOST'))::int as open, count(*) filter (where stage = 'WON')::int as won,
+                       count(*) filter (where owner_email is null and stage not in ('WON','LOST'))::int as unowned
+                  from sales_leads where province is not null group by 1, 2`),
+        db.any(`select lower(r.email) as email, r.full_name as "fullName", r.regions from sales_reps r
+                 where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`),
+      ]);
+      const known = citiesByProvince();
+      const provinces = PROVINCE_NAMES.map((province) => {
+        const here = rows.filter((r) => r.province === province);
+        const names = [...new Set([...here.map((r) => r.city).filter(Boolean), ...known[province]])];
+        const covering = (city) => reps.filter((rep) => regionMatch(rep.regions, { province, city })).map((rep) => rep.fullName);
+        const cities = names.map((city) => {
+          const r = here.find((x) => x.city === city) || { open: 0, won: 0, unowned: 0 };
+          return { city, open: r.open, won: r.won, unowned: r.unowned, reps: covering(city) };
+        }).sort((a, b) => b.open + b.won - (a.open + a.won) || a.city.localeCompare(b.city));
+        const noCity = here.find((x) => !x.city);
+        const sum = (k) => here.reduce((n, r) => n + r[k], 0);
+        return { province, open: sum("open"), won: sum("won"), unowned: sum("unowned"), noCity: noCity ? noCity.open : 0,
+          reps: reps.filter((rep) => regionMatch(rep.regions, { province, city: null }) === "province").map((rep) => rep.fullName), cities };
+      });
+      res.json({ provinces });
+    })
+  );
 
   router.get(
     "/sales/reps",
@@ -2850,6 +2892,19 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       }
       if (has("digestSmsEnabled")) await db.none(`update sales_reps set digest_sms_enabled = $2, updated_at = now() where id = $1`, [rep.id, body.digestSmsEnabled === true || body.digestSmsEnabled === "true"]);
       if (has("takesInbound")) await db.none(`update sales_reps set takes_inbound = $2, updated_at = now() where id = $1`, [rep.id, body.takesInbound === true || body.takesInbound === "true"]);
+      // the regions they service: whole provinces, or cities in them (founder 2026-10-17: 'yes build regions')
+      if (has("regions")) {
+        const seen = new Set(); const regions = [];
+        for (const r of Array.isArray(body.regions) ? body.regions.slice(0, 100) : []) {
+          const province = normalizeProvince(r?.province); if (!province) continue;
+          const city = text(r?.city, 80) || null;
+          const key = `${province}|${(city || "").toLowerCase()}`; if (seen.has(key)) continue; seen.add(key);
+          regions.push({ province, city });
+        }
+        // a whole province makes its cities redundant
+        const whole = new Set(regions.filter((r) => !r.city).map((r) => r.province));
+        await db.none(`update sales_reps set regions = $2::jsonb, updated_at = now() where id = $1`, [rep.id, JSON.stringify(regions.filter((r) => !r.city || !whole.has(r.province)))]);
+      }
       if (has("earnsCommission")) await db.none(`update sales_reps set earns_commission = $2, updated_at = now() where id = $1`, [rep.id, body.earnsCommission === true]);
 
       let password = null;

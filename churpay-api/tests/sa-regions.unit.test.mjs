@@ -42,3 +42,16 @@ test("suburb extensions, hyphens and street-line postcodes are read (production 
   assert.equal(regionFromText("", "3358 Slovenia Street 2188").province, "Gauteng");
   assert.equal(regionFromText("", "Stand 1234").province, null, "a stand number is not a postcode");
 });
+
+test("a rep's regions: the city first, then the whole province (founder 2026-10-17: 'yes build regions')", async () => {
+  const { regionMatch } = await import("../src/sa-regions.js");
+  const regions = [{ province: "Gauteng", city: "Ekurhuleni" }, { province: "KwaZulu-Natal", city: null }];
+  assert.equal(regionMatch(regions, { province: "Gauteng", city: "Ekurhuleni" }), "city");
+  assert.equal(regionMatch(regions, { province: "Gauteng", city: "Pretoria" }), null);
+  assert.equal(regionMatch(regions, { province: "KwaZulu-Natal", city: "Durban" }), "province");
+  assert.equal(regionMatch(regions, { province: null, city: null }), null);
+  const src = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const assign = src.slice(src.indexOf("async function assignInbound"), src.indexOf("async function assignInbound") + 2500);
+  assert.match(assign, /const pool = byCity\.length \? byCity : byProvince\.length \? byProvince : reps\.filter\(\(r\) => r\.takesInbound\)/);
+  assert.match(src, /"\/sales\/regions",\s*requireOwner/);
+});

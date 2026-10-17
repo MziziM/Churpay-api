@@ -81,6 +81,22 @@ const CITIES = [
   ["De Aar", NC, "de aar,colesberg,hanover,richmond nc,britstown,victoria west"],
 ];
 
+/** Every city we know, by province, for choosing a rep's regions. */
+export function citiesByProvince() {
+  const out = Object.fromEntries(PROVINCES.map((p) => [p, []]));
+  for (const [city, province] of CITIES) out[province].push(city);
+  return out;
+}
+
+/** Does a lead in this city and province sit in one of these regions? "city" when a named city matches, "province" when the whole province is covered. */
+export function regionMatch(regions, { city, province }) {
+  if (!province) return null;
+  const list = Array.isArray(regions) ? regions : [];
+  if (city && list.some((r) => r?.province === province && r?.city && String(r.city).toLowerCase() === String(city).toLowerCase())) return "city";
+  if (list.some((r) => r?.province === province && !r?.city)) return "province";
+  return null;
+}
+
 const PLACE = new Map(); // place name → { city, province }
 for (const [city, province, places] of CITIES) for (const p of places.split(",")) PLACE.set(p.trim(), { city, province });
 // names that are also common words or streets ("George Street", "Strand Road"): only an exact part of the address counts
