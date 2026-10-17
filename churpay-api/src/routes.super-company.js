@@ -15,6 +15,8 @@ const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.
 // the launch plan (founder 2026-10-15: 'add launch on crm' → 'please move launch to company not crm'):
 // brand/documents/launch-plan-2027.src.html built into src/data; owner only, never a public link
 const LAUNCH_PLAN = readFileSync(new URL("./data/launch-plan.html", import.meta.url), "utf8");
+// brand/documents/share-raise-plan.src.html, the same way (founder 2026-10-17: 'share raise is not in my company')
+const SHARE_RAISE_PLAN = readFileSync(new URL("./data/share-raise-plan.html", import.meta.url), "utf8");
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const ITEM_STATUSES = Object.freeze({ TODO: "Fill in", DONE: "In place", NOT_YET: "Not yet", NOT_NEEDED: "Not needed" });
 export const GOAL_MEASURES = Object.freeze({ PAYING_CHURCHES: "Paying churches", LIVE_CHURCHES: "Live churches (gave online in 30 days)", INCOME: "Churpay income this year (R)", CUSTOM: "Something else (you update it)" });
@@ -209,6 +211,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
 
   // ---- everything for the owner's tab ----
   router.get("/company/launch-plan", requireOwner, (req, res) => res.json({ html: LAUNCH_PLAN }));
+  router.get("/company/share-raise-plan", requireOwner, (req, res) => res.json({ html: SHARE_RAISE_PLAN }));
   router.get("/company", requireOwner, wrap(async (req, res) => {
     const year = Number(req.query.year) >= 2024 && Number(req.query.year) <= 2100 ? Number(req.query.year) : thisYear();
     const [identity, items, policies, acceptances, people, minutes, members, goals, suggestions] = await Promise.all([
