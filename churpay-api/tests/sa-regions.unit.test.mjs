@@ -34,3 +34,11 @@ test("the pipeline filters by province and city", async () => {
   const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
   assert.match(ui, /&province='\+encodeURIComponent\(state\.province\)/);
 });
+
+test("suburb extensions, hyphens and street-line postcodes are read (production misses, 2026-10-17)", () => {
+  assert.equal(regionFromText("Naledi Ext 2", "940 Tau street, Naledi ext 2").city, "Johannesburg");
+  assert.equal(regionFromText("Overline Kwa-Thema", "").city, "Ekurhuleni");
+  assert.equal(regionFromText("Phase 4 Tshepisong", "").city, "Johannesburg");
+  assert.equal(regionFromText("", "3358 Slovenia Street 2188").province, "Gauteng");
+  assert.equal(regionFromText("", "Stand 1234").province, null, "a stand number is not a postcode");
+});
