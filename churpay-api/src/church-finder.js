@@ -1,3 +1,5 @@
+import { placeRegion, normalizeProvince } from "./sa-regions.js";
+
 // Find churches by area for the CRM (founder 2026-10-16: 'how can add facebook account in crm to get the churches' →
 // 'you can build it but … facebook have alot of churches than google maps'). Two sources behind one search:
 // Google Maps (Places API, works with a key) and Facebook (Pages Search, only once Meta approves Churpay's app for
@@ -5,7 +7,7 @@
 
 const GOOGLE_FIELDS = [
   "places.id", "places.displayName", "places.formattedAddress", "places.nationalPhoneNumber", "places.internationalPhoneNumber",
-  "places.websiteUri", "places.googleMapsUri", "places.rating", "places.userRatingCount", "places.businessStatus", "nextPageToken",
+  "places.websiteUri", "places.googleMapsUri", "places.rating", "places.userRatingCount", "places.businessStatus", "places.addressComponents", "nextPageToken",
 ].join(",");
 
 export function finderConfig(env = process.env) {
@@ -34,6 +36,17 @@ export function googleQuery(q) {
   return /\b(church|churches|ministr|assembl|tabernacle|chapel|fellowship|cathedral|parish|mission)\w*/i.test(s) ? s : `churches in ${s}`;
 }
 
+/** Google's address parts → the CRM's city and province: a known suburb maps to its city (Soweto → Johannesburg). */
+export function regionFromGoogle(components) {
+  const part = (type) => (Array.isArray(components) ? components : []).find((c) => Array.isArray(c.types) && c.types.includes(type));
+  const province = normalizeProvince(part("administrative_area_level_1")?.longText);
+  for (const type of ["sublocality_level_1", "sublocality", "locality", "administrative_area_level_2"]) {
+    const name = part(type)?.longText; const known = name ? placeRegion(name) : null;
+    if (known) return { city: known.city, province: province || known.province };
+  }
+  return { city: part("locality")?.longText || null, province };
+}
+
 export async function searchGoogle(q, { pageToken = null, fetchImpl = fetch, env = process.env } = {}) {
   const key = String(env.GOOGLE_PLACES_API_KEY || "").trim();
   if (!key) throw Object.assign(new Error("Google Maps search is not switched on yet: the Places API key is not on the server."), { status: 503 });
@@ -47,7 +60,7 @@ export async function searchGoogle(q, { pageToken = null, fetchImpl = fetch, env
     source: "GOOGLE", sourceId: p.id, name: String(p.displayName?.text || "").trim(), address: p.formattedAddress || null,
     area: areaFromAddress(p.formattedAddress), phone: saPhone(p.nationalPhoneNumber || p.internationalPhoneNumber),
     website: p.websiteUri || null, link: p.websiteUri || p.googleMapsUri || null, mapsLink: p.googleMapsUri || null,
-    rating: p.rating || null, ratings: p.userRatingCount || 0,
+    rating: p.rating || null, ratings: p.userRatingCount || 0, ...regionFromGoogle(p.addressComponents),
   })).filter((r) => r.name);
   return { results, nextPageToken: data.nextPageToken || null };
 }

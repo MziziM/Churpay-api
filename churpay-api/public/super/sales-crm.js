@@ -5,6 +5,7 @@
   var TOKEN_KEY='churpay.super.token';
   var API='/api/super/sales';
   var VIEWS=[['week','This week'],['booked','Booked'],['followup','Follow up'],['won','Won · 30d'],['lost','Lost']];
+  var PROVINCES=['Gauteng','KwaZulu-Natal','Western Cape','Eastern Cape','Limpopo','Mpumalanga','North West','Free State','Northern Cape'];
   var STAGES=[['NEW','New'],['CONTACTED','Contacted'],['DEMO','Demo'],['ONBOARDING','Onboarding'],['TRIAL','Trial'],['WON','Won'],['LOST','Lost']];
   var SOURCES=[['REP_LINK','Signup link'],['REFERRAL','Referral'],['NETWORK','Pastors’ network'],['CONFERENCE','Conference'],['WALK_IN','Visit'],['WEBSITE','Website'],['BOOK_DEMO','Demo booking'],['APP_STORE','App store'],['RESEARCH','Lead research'],['OTHER','Other']];
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
@@ -70,7 +71,7 @@
     if(cell!==''||row.length){ row.push(cell); rows.push(row); }
     return rows.filter(function(r){ return r.some(function(c){ return String(c).trim()!==''; }); });
   }
-  var CSV_KEYS=[[/^(church|church ?name|name|organisation|organization)$/,'churchName'],[/^(contact|contact ?name|pastor|person)$/,'contactName'],[/^(role|title|position)$/,'contactRole'],[/^(phone|cell|cellphone|mobile|whatsapp|tel|telephone|number)$/,'phone'],[/^(e-?mail)$/,'email'],[/^(area|town|city|suburb|location)$/,'area'],[/^(size|size ?band|members)$/,'sizeBand'],[/^(source|from|where)$/,'source'],[/^(detail|source ?detail|referred by)$/,'sourceDetail'],[/^(interest|plan|plan ?interest)$/,'interest'],[/^(next ?step)$/,'nextStep'],[/^(note|notes|comment|comments)$/,'note']];
+  var CSV_KEYS=[[/^(church|church ?name|name|organisation|organization)$/,'churchName'],[/^(contact|contact ?name|pastor|person)$/,'contactName'],[/^(role|title|position)$/,'contactRole'],[/^(phone|cell|cellphone|mobile|whatsapp|tel|telephone|number)$/,'phone'],[/^(e-?mail)$/,'email'],[/^(area|town|city|suburb|location)$/,'area'],[/^(province|region)$/,'province'],[/^(size|size ?band|members)$/,'sizeBand'],[/^(source|from|where)$/,'source'],[/^(detail|source ?detail|referred by)$/,'sourceDetail'],[/^(interest|plan|plan ?interest)$/,'interest'],[/^(next ?step)$/,'nextStep'],[/^(note|notes|comment|comments)$/,'note']];
   function csvKey(header){ var h=String(header||'').trim().toLowerCase().replace(/[_-]+/g,' '); for(var i=0;i<CSV_KEYS.length;i++){ if(CSV_KEYS[i][0].test(h)) return CSV_KEYS[i][1]; } return null; }
   function csvToLeads(textIn){
     var rows=parseCsv(textIn); if(!rows.length) return {leads:[],columns:[],unknown:[]};
@@ -800,6 +801,9 @@
       {key:'link',label:'Facebook page or website',type:'url',value:lead.link||'',placeholder:'facebook.com/GraceFamilyChurch',wide:true,autocomplete:'off'},
       {key:'area',label:'Area',value:lead.area,placeholder:'Tembisa'},
       {key:'town',label:'Town or suburb',value:lead.town||'',placeholder:'Tembisa',help:'Visits and reports group churches by this. Read from the area when left empty.'},
+      // the region a rep services (founder 2026-10-17): read from the town and area, corrected here
+      {key:'city',label:'City',value:lead.city||'',placeholder:'Ekurhuleni',help:'The metro or main town. Read from the town and area when left empty.'},
+      {key:'province',label:'Province',type:'select',value:lead.province||'',options:[{value:'',label:'Read from the address'}].concat(PROVINCES.map(function(p){ return {value:p,label:p}; }))},
       {key:'sizeBand',label:'Size',type:'select',options:options(SIZES),value:lead.sizeBand||''},
       {type:'section',label:'Who you speak to'},
       {key:'contactName',label:'Name',value:lead.contactName,placeholder:'Pastor N. Mahlangu',autocomplete:'off'},
@@ -840,7 +844,7 @@
 
   function mount(host, opts){
     opts=opts||{};
-    var state={role:'',me:{},reps:[],view:'week',search:'',owner:'',counts:{},leads:[],loading:false};
+    var state={role:'',me:{},reps:[],view:'week',search:'',owner:'',province:'',city:'',counts:{},leads:[],loading:false};
     clear(host); host.classList.add('sales-crm','section-page-generated');
     var tabs=make('div','page-pills sales-crm-views'); tabs.setAttribute('role','tablist'); tabs.setAttribute('aria-label','Pipeline');
     var card=make('section','card sales-crm-card'); card.setAttribute('data-sunset-record','1');
@@ -893,7 +897,11 @@
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
-    tools.appendChild(searchField); tools.appendChild(ownerField);
+    // province and city (founder 2026-10-17: 'filter churches in crm with city and provinces'): the choices are the ones
+    // among the leads, with how many each has
+    var provinceField=make('label','field'); provinceField.appendChild(make('span','','Province')); var provinceSelect=make('select'); provinceField.appendChild(provinceSelect);
+    var cityField=make('label','field'); cityField.appendChild(make('span','','City')); var citySelect=make('select'); cityField.appendChild(citySelect);
+    tools.appendChild(searchField); tools.appendChild(ownerField); tools.appendChild(provinceField); tools.appendChild(cityField);
     var meta=make('p','table-count-note','Loading leads'); var tableHost=make('div','beta-table-host'); tableHost.id=(host.id||'salesCrm')+'Table';
     // the white block the table lives in; flagged so the page's normaliser leaves it alone
     var records=make('section','card sunset sales-crm-records'); records.setAttribute('data-sunset-record','1');
@@ -953,7 +961,8 @@
       if(l.score!=null&&l.score>=40){ var sc=make('em','sales-crm-score '+(l.score>=70?'hot':'warm'),l.score>=70?'Hot':'Warm'); sc.title='Score '+l.score+' of 100: stage, church size, how they came in, whether they answered lately'; nm.appendChild(sc); }
       if(l.cooling){ var co=make('em','sales-crm-score cooling','Cooling'); co.title='Moved the demo '+l.postponedCount+' times'; nm.appendChild(co); }
       b.appendChild(nm); who.appendChild(b);
-      var sub=[l.contactName,l.town||l.area].filter(Boolean).join(' · '); if(sub) who.appendChild(line(sub,'muted'));
+      var place=l.town||l.area; if(l.city&&String(place||'').toLowerCase()!==String(l.city).toLowerCase()) place=(place?place+', ':'')+l.city;
+      var sub=[l.contactName,place].filter(Boolean).join(' · '); if(sub) who.appendChild(line(sub,'muted'));
       r.appendChild(who);
       var step=make('div','sales-crm-cell'); step.appendChild(line(closed(l)?(l.stage==='LOST'?(l.lostReason||'Lost'):'On Churpay'):(l.nextStep||'Nothing planned')));
       if(state.role==='OWNER'&&repCount>1) step.appendChild(line(l.ownerName||'No rep','muted'));
@@ -973,7 +982,7 @@
       GROUP_ORDER.forEach(function(key){ var grp=groups[key]; if(!grp) return;
         grp.rows.sort(function(a,b){ var x=a.nextStepAt?Date.parse(a.nextStepAt):Infinity, y=b.nextStepAt?Date.parse(b.nextStepAt):Infinity; if(key==='won'||key==='lost'){ x=-Date.parse(a.lastActivityAt||0); y=-Date.parse(b.lastActivityAt||0); } return x-y; });
         grp.rows.forEach(function(l){ flat.push([key,l]); }); });
-      var pageKey=state.view+'|'+state.search+'|'+state.owner; if(agendaPage.key!==pageKey) agendaPage={key:pageKey,index:0};
+      var pageKey=state.view+'|'+state.search+'|'+state.owner+'|'+(state.province||'')+'|'+(state.city||''); if(agendaPage.key!==pageKey) agendaPage={key:pageKey,index:0};
       var size=agendaSize(), pages=Math.max(1,Math.ceil(flat.length/size)); agendaPage.index=Math.min(agendaPage.index,pages-1);
       var from=agendaPage.index*size, slice=flat.slice(from,from+size);
       var wrap=make('div','sales-crm-agenda'); wrap.setAttribute('aria-label','Leads'); var last='';
@@ -1130,8 +1139,21 @@
       loadScore();
       if(special()) return loadSpecial().catch(function(err){ meta.textContent="Couldn't load. "+(err.message||''); });
       var qs='?view='+(state.search?'all':state.view); if(state.search) qs+='&search='+encodeURIComponent(state.search); if(state.owner) qs+='&owner='+encodeURIComponent(state.owner);
-      return request('/leads'+qs).then(function(data){ state.counts=data.counts||{}; state.leads=data.leads||[]; renderTable(); foundCount(); })
+      if(state.province) qs+='&province='+encodeURIComponent(state.province); if(state.city) qs+='&city='+encodeURIComponent(state.city);
+      return request('/leads'+qs).then(function(data){ state.counts=data.counts||{}; state.leads=data.leads||[]; paintRegions(data.regions||[]); renderTable(); foundCount(); })
         .catch(function(err){ meta.textContent="Couldn't load leads. "+(err.message||''); if(err.status===401&&opts.onSignedOut) opts.onSignedOut(); });
+    }
+    function paintRegions(regions){
+      function fill(sel, rows, all, value){ clear(sel); var o=document.createElement('option'); o.value=''; o.textContent=all; sel.appendChild(o);
+        rows.forEach(function(r){ var op=document.createElement('option'); op.value=r[0]; op.textContent=r[1]+' ('+r[2]+')'; sel.appendChild(op); }); sel.value=value; if(sel.value!==value) sel.value=''; }
+      var byProv={}, byCity={}, noProv=0, noCity=0;
+      regions.forEach(function(r){ if(r.province) byProv[r.province]=(byProv[r.province]||0)+r.n; else noProv+=r.n;
+        if(!state.province||state.province===(r.province||'none')){ if(r.city) byCity[r.city]=(byCity[r.city]||0)+r.n; else noCity+=r.n; } });
+      var provs=PROVINCES.filter(function(p){ return byProv[p]; }).map(function(p){ return [p,p,byProv[p]]; });
+      Object.keys(byProv).filter(function(p){ return PROVINCES.indexOf(p)<0; }).forEach(function(p){ provs.push([p,p,byProv[p]]); });
+      if(noProv) provs.push(['none','Not set',noProv]);
+      var cities=Object.keys(byCity).sort().map(function(c){ return [c,c,byCity[c]]; }); if(noCity) cities.push(['none','Not set',noCity]);
+      fill(provinceSelect,provs,'Every province',state.province||''); fill(citySelect,cities,state.province?'Every city in '+(state.province==='none'?'no province':state.province):'Every city',state.city||'');
     }
     function loadReps(){
       if(state.role!=='OWNER') return Promise.resolve();
@@ -2014,6 +2036,8 @@
     tabs.addEventListener('keydown',function(ev){ if(ev.key!=='Enter'&&ev.key!==' ') return; var s=ev.target.closest('[data-view]'); if(!s) return; ev.preventDefault(); s.click(); });
     var searchTimer=null; searchInput.addEventListener('input',function(){ window.clearTimeout(searchTimer); searchTimer=window.setTimeout(function(){ state.search=searchInput.value.trim(); load(); },280); });
     ownerSelect.addEventListener('change',function(){ state.owner=ownerSelect.value; load(); });
+    provinceSelect.addEventListener('change',function(){ state.province=provinceSelect.value; state.city=''; load(); });
+    citySelect.addEventListener('change',function(){ state.city=citySelect.value; load(); });
     planBtn.addEventListener('click',planFirst); visitsBtn.addEventListener('click',planVisits); callBtn.addEventListener('click',callList);
     addBtn.addEventListener('click',addLead); findBtn.addEventListener('click',findChurches); teamBtn.addEventListener('click',openTeam); activityBtn.addEventListener('click',openActivity); notifBtn.addEventListener('click',openNotifications); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport);
     // churches already on Churpay: each gets its own link, emailed to its pastor and admins, after the owner sees the list

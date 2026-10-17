@@ -15,6 +15,7 @@ import { churchHealth } from "./sales-church-health.js";
 import { normalizeLink, nameFromLink, linksFromText } from "./sales-lead-links.js";
 import { finderConfig, searchGoogle, searchFacebook } from "./church-finder.js";
 import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
+import { regionFromText, normalizeProvince } from "./sa-regions.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 
 
@@ -91,6 +92,15 @@ export function townFromArea(area) {
   return pick.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 80);
 }
 
+// City and province (founder 2026-10-17: 'filter churches in crm with city and provinces'): what was typed or came from
+// Google Maps wins; otherwise they are read from the town and the address. Marked read either way.
+export async function fillRegion(t, leadId, { town = "", area = "", city = "", province = "", name = "" } = {}) {
+  // no town or address: a church's name often carries its place ("Rhema Tembisa", "Zion Pimville")
+  const read = String(town || "").trim() || String(area || "").trim() ? regionFromText(town, area) : regionFromText(name);
+  await t.none(`update sales_leads set city = $2, province = $3, region_read_at = now() where id = $1`,
+    [leadId, text(city, 80) || read.city || null, normalizeProvince(province) || read.province || null]);
+}
+
 function parseWhen(value) {
   if (value === null || value === "" || typeof value === "undefined") return null;
   const date = new Date(value);
@@ -161,6 +171,8 @@ const LEAD_COLUMNS = `
   l.area,
   l.size_band as "sizeBand",
   l.town,
+  l.city,
+  l.province,
   l.link,
   l.source,
   l.source_detail as "sourceDetail",
@@ -795,6 +807,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     // A town for every lead that has an address but none yet (founder 2026-10-12)
     const noTown = await db.any(`select id, area from sales_leads where town is null and coalesce(trim(area), '') <> '' limit 500`);
     for (const row of noTown) { const town = townFromArea(row.area); if (town) await db.none(`update sales_leads set town = $2 where id = $1 and town is null`, [row.id, town]); }
+    // and a city and province for every lead not read yet (founder 2026-10-17)
+    const unread = await db.any(`select id, church_name as name, town, area, city, province from sales_leads where region_read_at is null limit 500`).catch(() => []);
+    for (const row of unread) await fillRegion(db, row.id, { name: row.name, town: row.town, area: row.area, city: row.city, province: row.province });
 
     // Onboarding that cannot finish (founder 2026-10-12: two churches sat in Onboarding for three weeks). A sign-up that
     // no longer exists on churpay.com sends the lead back to Contacted with a call to help them sign up; a sign-up still
@@ -1179,6 +1194,17 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           where.push(`lower(l.owner_email) = $${params.length}`);
         }
       }
+      // the regions on offer in the filters: every province and city among the leads this person can see
+      const rp = []; const regionScope = where.join(" and "); rp.push(...params);
+      const regions = await db.any(
+        `select l.province, l.city, count(*)::int as n from sales_leads l where ${regionScope} group by 1, 2 order by 1 nulls last, 2 nulls last`, rp);
+      // province and city (founder 2026-10-17); 'none' finds the leads still without one
+      for (const [key, col] of [["province", "l.province"], ["city", "l.city"]]) {
+        const v = text(req.query[key], 80);
+        if (!v) continue;
+        if (v === "none") where.push(`${col} is null`);
+        else { params.push(v.toLowerCase()); where.push(`lower(${col}) = $${params.length}`); }
+      }
       const base = where.join(" and ");
 
       const counts = await db.one(
@@ -1204,7 +1230,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
          limit 500`,
         params
       );
-      res.json({ view, counts, leads: leads.map(present) });
+      res.json({ view, counts, leads: leads.map(present), regions });
     })
   );
 
@@ -1263,6 +1289,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         if (body.accountId) await t.none(`update sales_leads set account_id = (select id from sales_accounts where id = $2) where id = $1`, [row.id, uuid(body.accountId)]);
         const town = text(body.town, 80) || townFromArea(body.area);
         if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
+        await fillRegion(t, row.id, { name: body.churchName, town, area: body.area, city: body.city, province: body.province });
         const link = normalizeLink(body.link);
         if (link) await t.none(`update sales_leads set link = $2 where id = $1`, [row.id, link]);
         return row;
@@ -1334,6 +1361,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const out = await addToFound(req, items.map((it) => ({
         source: String(it.source || "").toUpperCase() === "FACEBOOK" ? "FACEBOOK" : "GOOGLE", name: it.name, phone: it.phone, email: it.email,
         area: it.area, link: it.link || it.website || it.mapsLink, website: it.website, rating: it.rating, ratings: it.ratings,
+        city: it.city, province: it.province,
       })), ownerEmail);
       res.status(201).json(out);
     })
@@ -1345,7 +1373,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   const FOUND_COLUMNS = `f.id, f.source, f.status, f.church_name as "churchName", f.contact_name as "contactName", f.phone, f.email, f.area, f.link, f.website, f.rating::float as rating,
     f.ratings, f.read_note as "readNote", (f.screenshot is not null) as "hasScreenshot", lower(f.owner_email) as "ownerEmail",
     coalesce(r.full_name, f.owner_email) as "ownerName", f.created_by as "createdBy", f.lead_id as "leadId", f.created_at as "createdAt",
-    coalesce(f.given_at, f.created_at) as "waitingSince", f.given_by as "givenBy"`;
+    coalesce(f.given_at, f.created_at) as "waitingSince", f.given_by as "givenBy", f.city, f.province`;
   const foundScope = (req, params) => {
     if (!isRep(req)) return "true";
     params.push(actor(req));
@@ -1419,7 +1447,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   async function addToFound(req, rows, ownerEmail) {
     const added = [], skipped = [];
     for (const it of rows) {
-      const r = { name: text(it.name, 160), phone: text(it.phone, 40), email: email(it.email), area: text(it.area, 120), link: normalizeLink(it.link), website: normalizeLink(it.website) };
+      const r = { name: text(it.name, 160), phone: text(it.phone, 40), email: email(it.email), area: text(it.area, 120), link: normalizeLink(it.link), website: normalizeLink(it.website),
+        city: text(it.city, 80) || null, province: normalizeProvince(it.province) };
       if (!r.name) continue;
       const [checked] = await markInCrm([{ ...r, mapsLink: null }]);
       if (checked.inCrm) { skipped.push({ churchName: checked.inCrm.churchName, link: r.link || "", why: `Already in the pipeline${checked.inCrm.ownerName ? " with " + checked.inCrm.ownerName : ""}` }); continue; }
@@ -1427,10 +1456,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (twin) { skipped.push({ churchName: twin.churchName, link: r.link || "", why: "Already waiting in Found" }); continue; }
       const givenTo = ownerEmail && ownerEmail !== actor(req); // added straight into a rep's Found: it counts as given
       const row = await db.one(
-        `insert into sales_found (source, church_name, phone, email, area, link, website, rating, ratings, owner_email, created_by, given_at, given_by)
-         values ($1, $2, nullif($3,''), nullif($4,''), nullif($5,''), $6, $7, $8, $9, $10, $11, case when $12 then now() end, case when $12 then $11 end) returning id`,
+        `insert into sales_found (source, church_name, phone, email, area, link, website, rating, ratings, owner_email, created_by, given_at, given_by, city, province)
+         values ($1, $2, nullif($3,''), nullif($4,''), nullif($5,''), $6, $7, $8, $9, $10, $11, case when $12 then now() end, case when $12 then $11 end, $13, $14) returning id`,
         [it.source, r.name, r.phone, r.email, r.area, r.link, r.website, Number.isFinite(Number(it.rating)) && it.rating ? Number(it.rating) : null,
-          Number.isFinite(Number(it.ratings)) ? Math.trunc(Number(it.ratings)) : null, ownerEmail, actor(req), Boolean(givenTo)]);
+          Number.isFinite(Number(it.ratings)) ? Math.trunc(Number(it.ratings)) : null, ownerEmail, actor(req), Boolean(givenTo), r.city, r.province]);
       added.push({ id: row.id, churchName: r.name });
     }
     if (added.length && ownerEmail) await notifyFound(ownerEmail, actor(req), added.map((a) => a.churchName));
@@ -1543,8 +1572,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const twinCrm = fields.churchName || fields.phone ? (await markInCrm([{ name: fields.churchName || "", phone: fields.phone, link: fields.link, website: fields.website, mapsLink: null }]))[0].inCrm : null;
       const note = [!fields.isChurch ? "This does not look like a church page." : "", fields.note || "", !fields.churchName ? "The name could not be read." : ""].filter(Boolean).join(" ") || null;
       await db.none(
-        `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, contact_name = $9, updated_at = now() where id = $1`,
-        [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note, fields.contactName]);
+        `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, contact_name = $9,
+           city = $10, province = $11, updated_at = now() where id = $1`,
+        [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note, fields.contactName, ...(({ city, province }) => [city, province])(regionFromText(fields.area))]);
       const item = await loadFound(req, row.id);
       res.status(201).json({ item: Object.assign(item, { inCrm: twinCrm }) });
     })
@@ -1595,6 +1625,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             [f.churchName, f.phone || "", f.email || "", f.area || "", detail, step, ownerEmail, actor(req), f.link || f.website, f.contactName || "", whenFirst]);
           const town = townFromArea(f.area);
           if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
+          await fillRegion(t, row.id, { name: f.churchName, town, area: f.area, city: f.city, province: f.province });
           await t.none(`update sales_found set status = 'MOVED', lead_id = $2, owner_email = $3, done_at = now(), updated_at = now() where id = $1`, [f.id, row.id, ownerEmail]);
           return row;
         });
@@ -1712,6 +1743,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           );
           const town = text(r.town || r.suburb, 80) || townFromArea(r.area || r.town || r.city);
           if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [lead.id, town]);
+          await fillRegion(t, lead.id, { name: churchName, town, area: r.area || r.town || r.city, province: r.province });
           if (text(r.note || r.notes, 2000)) await logActivity(t, lead.id, { kind: "NOTE", note: r.note || r.notes, actorEmail: actor(req) });
           await logActivity(t, lead.id, { kind: "STAGE", note: "Imported from a spreadsheet", actorEmail: actor(req) });
           newIds.push(lead.id);
@@ -1972,8 +2004,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const stamp = new Date().toLocaleDateString("en-CA", { timeZone: SALES_TIMEZONE });
       res.setHeader("Content-Type", "text/csv; charset=utf-8");
       res.setHeader("Content-Disposition", `attachment; filename="churpay-leads-${stamp}.csv"`);
-      res.send(csv(["Church", "Contact", "Role", "Phone", "Email", "Area", "Size", "Source", "Source detail", "Interest", "Stage", "Status", "Next step", "Next step at", "Owner", "Lost reason", "Created", "Won", "Lost", "Last activity"],
-        rows.map((l) => [l.churchName, l.contactName, l.contactRole, l.phone, l.email, l.area, l.sizeBand, l.source, l.sourceDetail, l.interest, l.stage, leadStatus(l).label, l.nextStep, l.nextStepAt, l.ownerName, l.lostReason, l.createdAt, l.wonAt, l.lostAt, l.lastActivityAt])));
+      res.send(csv(["Church", "Contact", "Role", "Phone", "Email", "Area", "Town", "City", "Province", "Size", "Source", "Source detail", "Interest", "Stage", "Status", "Next step", "Next step at", "Owner", "Lost reason", "Created", "Won", "Lost", "Last activity"],
+        rows.map((l) => [l.churchName, l.contactName, l.contactRole, l.phone, l.email, l.area, l.town, l.city, l.province, l.sizeBand, l.source, l.sourceDetail, l.interest, l.stage, leadStatus(l).label, l.nextStep, l.nextStepAt, l.ownerName, l.lostReason, l.createdAt, l.wonAt, l.lostAt, l.lastActivityAt])));
     })
   );
 
@@ -2112,6 +2144,19 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       // the town: as typed, or read from a changed address (founder 2026-10-12)
       if (has("town") || (has("area") && (next.area || "") !== (lead.area || ""))) {
         await db.none(`update sales_leads set town = nullif($2, '') where id = $1`, [lead.id, text(body.town, 80) || townFromArea(next.area)]);
+      }
+      // city and province: as chosen, or read again from a changed address or town
+      const placeChanged = has("town") || (has("area") && (next.area || "") !== (lead.area || ""));
+      if (has("city") || has("province") || placeChanged) {
+        // left empty, or still the old value after the address changed: read again from the town and address
+        const read = regionFromText(has("town") ? text(body.town, 80) : lead.town, next.area);
+        const sameAsBefore = (v, old) => String(v || "").trim().toLowerCase() === String(old || "").trim().toLowerCase();
+        let city = has("city") ? text(body.city, 80) : lead.city || "";
+        let province = has("province") ? normalizeProvince(body.province) : lead.province || null;
+        if (placeChanged && sameAsBefore(city, lead.city)) city = "";
+        if (placeChanged && sameAsBefore(province, lead.province)) province = null;
+        await db.none(`update sales_leads set city = $2, province = $3, region_read_at = now() where id = $1`,
+          [lead.id, city || read.city || null, province || read.province || null]);
       }
       // A rep who hands a lead away can no longer load it; the owner role always can.
       const params = [lead.id];
