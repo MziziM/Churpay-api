@@ -639,10 +639,17 @@
         }
         nextOne(0);
       });
-      move.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return; move.disabled=true;
-        request('/found/move',{method:'POST',body:{ids:ids,ownerEmail:who&&who.value?who.value:undefined}}).then(function(r){
-          var n=(r.moved||[]).length, sk=r.skipped||[]; toast(n+' church'+(n===1?'':'es')+' moved to the pipeline'+(sk.length?' · '+sk.map(function(x){ return x.churchName+': '+x.why; }).join(' · '):''));
-          return again(); }).catch(function(err){ move.disabled=false; toast(err.message||'Could not move them'); }); });
+      // the rep chooses when the first step is (founder 2026-10-17: 'why cant me or sales rep add the date i want')
+      move.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return;
+        var tomorrow=new Date(Date.now()+864e5); var at=toLocalInput(tomorrow.toISOString()).slice(0,10)+'T09:00';
+        var whose=who&&who.value?String((state.reps.filter(function(r){ return r.email===who.value; })[0]||{}).fullName||who.value).split(' ')[0]+'\u2019s':'your';
+        formPanel({title:'Move '+ids.length+' to the pipeline',detail:(ids.length===1?'It goes':'They go')+' to '+whose+' pipeline, under This week on the day you choose. You can change the date later on each church.',mode:'Found',submitText:'Move',fields:[
+          {key:'nextStepAt',label:'When is the first step?',type:'datetime-local',required:true,value:at,help:'Usually a call or WhatsApp to introduce Churpay.'}
+        ]}).then(function(v){ if(!v) return; move.disabled=true;
+          return request('/found/move',{method:'POST',body:{ids:ids,ownerEmail:who&&who.value?who.value:undefined,nextStepAt:fromLocalInput(v.nextStepAt)}}).then(function(r){
+            var n=(r.moved||[]).length, sk=r.skipped||[]; toast(n+' church'+(n===1?'':'es')+' moved to the pipeline. Find '+(n===1?'it':'them')+' under Pipeline › This week'+(sk.length?' · '+sk.map(function(x){ return x.churchName+': '+x.why; }).join(' · '):''));
+            return again(); }); })
+          .catch(function(err){ move.disabled=false; toast(err.message||'Could not move them'); }); });
       drop.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return;
         formPanel({title:ids.length===1?'Not a church?':'Clear '+ids.length+' churches?',detail:'They leave Found and do not go to the pipeline.',mode:'Found',submitText:'Clear',fields:[{key:'reason',label:'Why (optional)',value:'',placeholder:'Not a church, closed, outside our area'}]})
           .then(function(v){ if(!v) return; return request('/found/dismiss',{method:'POST',body:{ids:ids,reason:v.reason}}).then(function(){ toast('Cleared'); return again(); }); }).catch(function(err){ toast(err.message||'Could not clear them'); }); });
@@ -1527,6 +1534,13 @@
         } else {
           var reopen=make('button','btn ghost'); reopen.type='button'; reopen.appendChild(icon('rotate')); reopen.appendChild(document.createTextNode(' Reopen')); reopen.addEventListener('click',function(){ patch(lead.id,{stage:'CONTACTED',lostReason:''},'Lead reopened'); }); stageRow.appendChild(reopen);
         }
+        // the owner removes a church added by mistake or twice (founder 2026-10-17: 'on crm i cant delete churches'); a rep marks it lost
+        if(state.role==='OWNER'){ var delBtn=make('button','btn ghost danger'); delBtn.type='button'; delBtn.appendChild(icon('trash')); delBtn.appendChild(document.createTextNode(' Delete')); stageRow.appendChild(delBtn);
+          delBtn.addEventListener('click',function(){
+            formPanel({title:'Delete '+lead.churchName+'?',detail:'The church, its steps, calls, messages and notes are removed for good. To keep the history, mark it lost instead.',mode:'CRM',danger:true,submitText:'Delete',fields:[]})
+              .then(function(v){ if(!v) return; return request('/leads/'+lead.id,{method:'DELETE'}).then(function(){ toast(lead.churchName+' deleted'); p.close(); return load(); }); })
+              .catch(function(err){ toast(err.message||'Could not delete it'); });
+          }); }
         var denBtn=make('button','btn ghost'); denBtn.type='button'; denBtn.appendChild(icon('sitemap')); denBtn.appendChild(document.createTextNode(data.account?' Denomination':' Add to a denomination')); denBtn.addEventListener('click',function(){
           request('/accounts').then(function(d){ var opts2=[{value:'',label:'None'}].concat((d.accounts||[]).map(function(a){ return {value:a.id,label:a.name}; }));
             if(opts2.length===1){ toast('Add the denomination first under Denominations'); return; }

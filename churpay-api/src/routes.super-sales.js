@@ -1484,6 +1484,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 100);
       if (!ids.length) throw failure(400, "Choose at least one church.");
+      // the first step's day and time, as the rep chose it; today if none was given
+      const whenFirst = req.body?.nextStepAt ? parseWhen(req.body.nextStepAt) : null;
       const moved = [], skipped = [];
       for (const id of ids) {
         const f = await loadFound(req, id);
@@ -1502,8 +1504,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           const row = await t.one(
             `insert into sales_leads (church_name, phone, email, area, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link, contact_name)
              values ($1, nullif($2,''), nullif($3,''), nullif($4,''), 'RESEARCH', $5, 'UNSURE', 'NEW', $6,
-                     (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $7, $8, $9, nullif($10,'')) returning id`,
-            [f.churchName, f.phone || "", f.email || "", f.area || "", detail, step, ownerEmail, actor(req), f.link || f.website, f.contactName || ""]);
+                     coalesce($11::timestamptz, (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg'), $7, $8, $9, nullif($10,'')) returning id`,
+            [f.churchName, f.phone || "", f.email || "", f.area || "", detail, step, ownerEmail, actor(req), f.link || f.website, f.contactName || "", whenFirst]);
           const town = townFromArea(f.area);
           if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
           await t.none(`update sales_found set status = 'MOVED', lead_id = $2, owner_email = $3, done_at = now(), updated_at = now() where id = $1`, [f.id, row.id, ownerEmail]);
