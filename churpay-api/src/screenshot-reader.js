@@ -10,10 +10,11 @@ const MODEL = () => String(process.env.FOUND_READER_MODEL || process.env.CHUR_AI
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["isChurch", "churchName", "phone", "email", "address", "facebookPage", "website", "unsure"],
+  required: ["isChurch", "churchName", "contactName", "phone", "email", "address", "facebookPage", "website", "unsure"],
   properties: {
     isChurch: { type: "boolean", description: "True when the screenshot shows a church, ministry or congregation" },
     churchName: { type: ["string", "null"], description: "The page or church name exactly as shown" },
+    contactName: { type: ["string", "null"], description: "The pastor, bishop or contact person named, with their title, e.g. Pastor T. Mokoena; null if none" },
     phone: { type: ["string", "null"], description: "A phone or WhatsApp number shown on the page" },
     email: { type: ["string", "null"] },
     address: { type: ["string", "null"], description: "The street address or area shown" },
@@ -22,7 +23,8 @@ const SCHEMA = {
     unsure: { type: ["string", "null"], description: "One short sentence on anything that could not be read clearly, else null" },
   },
 };
-const PROMPT = "This is a screenshot of a church's Facebook page, taken by a sales rep in South Africa. Read only what is visible on the page: the church's name, phone number, email, address, its Facebook page address or username, and website. Never guess or invent a value; use null when it is not shown. Phone numbers are South African.";
+// a Facebook page, its About section, or a church poster or flyer (founder 2026-10-17: 'can it read also posters')
+const PROMPT = "This picture was taken by a sales rep in South Africa. It is a screenshot of a church's Facebook page or its About section, or a church poster or flyer (a service, event, conference or crusade poster). Read only what is visible: the church's name (on a poster, the hosting church or ministry, not the event title), the pastor or contact person named, the phone or WhatsApp number, email, address or venue, Facebook page address or username, and website. Never guess or invent a value; use null when it is not shown. Phone numbers are South African.";
 
 export function readerConfigured(env = process.env) { return Boolean(String(env.OPENAI_API_KEY || "").trim()); }
 
@@ -30,6 +32,14 @@ function outputText(data) {
   return (Array.isArray(data?.output) ? data.output : [])
     .filter((o) => o?.type === "message" && Array.isArray(o.content))
     .flatMap((o) => o.content).filter((c) => c?.type === "output_text" && typeof c.text === "string").map((c) => c.text).join("").trim();
+}
+
+// posters print names in capitals: "HOLY HILL ASSEMBLY" → "Holy Hill Assembly" (short words like AFM, ZCC stay)
+const SMALL_WORDS = new Set(["of", "the", "and", "in", "for", "at"]);
+export function titleIfShouting(name) {
+  if (!name || /[a-z]/.test(name) || !/[A-Z]{4}/.test(name)) return name;
+  return name.split(/\s+/).map((w, i) => (w.length <= 3 && /^[A-Z]+$/.test(w) && !SMALL_WORDS.has(w.toLowerCase()) ? w
+    : i && SMALL_WORDS.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0) + w.slice(1).toLowerCase())).join(" ");
 }
 
 /** What the reader answered → the CRM's fields. */
@@ -42,7 +52,8 @@ export function fieldsFromReading(r) {
   const mail = clean(r.email, 200);
   return {
     isChurch: r.isChurch !== false,
-    churchName: clean(r.churchName, 160),
+    churchName: titleIfShouting(clean(r.churchName, 160)),
+    contactName: clean(r.contactName, 120),
     phone: r.phone ? saPhone(r.phone) : null,
     email: mail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? mail.toLowerCase() : null,
     area: areaFromAddress(clean(r.address, 200)),

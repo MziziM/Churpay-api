@@ -1,20 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { fieldsFromReading, readChurchScreenshot } from "../src/screenshot-reader.js";
+import { fieldsFromReading, readChurchScreenshot, titleIfShouting } from "../src/screenshot-reader.js";
 import { areaFromAddress } from "../src/church-finder.js";
 
 test("what the reader answers becomes the CRM's fields (founder 2026-10-17)", () => {
-  assert.deepEqual(fieldsFromReading({ isChurch: true, churchName: "New Covenant Worship Centre", phone: "+27 72 345 6789", email: "Info@NewCov.org.za", address: "Block L, 2215 Mabopane Highway, Soshanguve, South Africa, 0152", facebookPage: "@NewCovenantWC", website: "newcovenantwc.co.za", unsure: null }), {
-    isChurch: true, churchName: "New Covenant Worship Centre", phone: "072 345 6789", email: "info@newcov.org.za", area: "Block L, 2215 Mabopane Highway, Soshanguve",
+  assert.deepEqual(fieldsFromReading({ isChurch: true, churchName: "New Covenant Worship Centre", contactName: "Pastor T. Mokoena", phone: "+27 72 345 6789", email: "Info@NewCov.org.za", address: "Block L, 2215 Mabopane Highway, Soshanguve, South Africa, 0152", facebookPage: "@NewCovenantWC", website: "newcovenantwc.co.za", unsure: null }), {
+    isChurch: true, churchName: "New Covenant Worship Centre", contactName: "Pastor T. Mokoena", phone: "072 345 6789", email: "info@newcov.org.za", area: "Block L, 2215 Mabopane Highway, Soshanguve",
     link: "https://www.facebook.com/NewCovenantWC", website: "https://newcovenantwc.co.za", note: null });
   assert.equal(fieldsFromReading({ isChurch: false, churchName: "null", phone: null, email: "not an email", address: null, facebookPage: null, website: null, unsure: "Blurry" }).churchName, null);
   assert.equal(areaFromAddress("12 Main Rd, Tembisa, 1632, South Africa"), "12 Main Rd, Tembisa");
+  // posters print names in capitals
+  assert.equal(titleIfShouting("HOLY HILL ASSEMBLY"), "Holy Hill Assembly");
+  assert.equal(titleIfShouting("AFM CHURCH OF TEMBISA"), "AFM Church of Tembisa");
+  assert.equal(titleIfShouting("Grace Harvest"), "Grace Harvest");
 });
 
 test("the screenshot goes to the model as a picture and the answer must fit the fixed shape", async () => {
   let body = null;
-  const fetchImpl = async (_url, opts) => { body = JSON.parse(opts.body); return { ok: true, json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ isChurch: true, churchName: "Holy Hill", phone: "011 920 1234", email: null, address: null, facebookPage: null, website: null, unsure: null }) }] }] }) }; };
+  const fetchImpl = async (_url, opts) => { body = JSON.parse(opts.body); return { ok: true, json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ isChurch: true, churchName: "Holy Hill", contactName: null, phone: "011 920 1234", email: null, address: null, facebookPage: null, website: null, unsure: null }) }] }] }) }; };
   const out = await readChurchScreenshot("data:image/png;base64,AAAA", { fetchImpl, env: { OPENAI_API_KEY: "k" } });
   assert.equal(out.churchName, "Holy Hill");
   assert.equal(body.input[0].content[1].type, "input_image");

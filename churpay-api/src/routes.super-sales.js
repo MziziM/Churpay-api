@@ -1342,7 +1342,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // ---- Found (founder 2026-10-17): churches waiting to be checked before they join the pipeline ----------------------
   // Screenshots of Facebook pages (read by CHUR AI's model), Google Maps results and Facebook links land here. A rep
   // sees what they found or were given; the owner sees everything.
-  const FOUND_COLUMNS = `f.id, f.source, f.status, f.church_name as "churchName", f.phone, f.email, f.area, f.link, f.website, f.rating::float as rating,
+  const FOUND_COLUMNS = `f.id, f.source, f.status, f.church_name as "churchName", f.contact_name as "contactName", f.phone, f.email, f.area, f.link, f.website, f.rating::float as rating,
     f.ratings, f.read_note as "readNote", (f.screenshot is not null) as "hasScreenshot", lower(f.owner_email) as "ownerEmail",
     coalesce(r.full_name, f.owner_email) as "ownerName", f.created_by as "createdBy", f.lead_id as "leadId", f.created_at as "createdAt"`;
   const foundScope = (req, params) => {
@@ -1436,11 +1436,28 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await db.none(`update sales_found set status = 'FAILED', read_note = $2, updated_at = now() where id = $1`, [row.id, text(err.message, 300)]);
         return res.status(201).json({ item: await loadFound(req, row.id), error: err.message });
       }
+      // a second picture of a church already waiting (the page's top, then its About section, or a poster) fills in what
+      // the first one did not show, instead of making a second row (founder 2026-10-17: 'can i upload two pictures')
+      if (fields.churchName || fields.phone) {
+        const sp = [row.id, fields.churchName || "", String(fields.phone || "").replace(/\D/g, "").slice(-9)];
+        const same = await db.oneOrNone(
+          `select f.id from sales_found f where f.id <> $1 and f.status in ('WAITING','FAILED') and (
+             ($2 <> '' and lower(f.church_name) = lower($2)) or (length($3) = 9 and right(regexp_replace(coalesce(f.phone, ''), '\\D', '', 'g'), 9) = $3))
+             and ${foundScope(req, sp)} order by f.created_at limit 1`, sp);
+        if (same) {
+          await db.none(
+            `update sales_found set church_name = coalesce(church_name, $2), contact_name = coalesce(contact_name, $3), phone = coalesce(phone, $4), email = coalesce(email, $5),
+               area = coalesce(area, $6), link = coalesce(link, $7), website = coalesce(website, $8), status = 'WAITING', updated_at = now() where id = $1`,
+            [same.id, fields.churchName, fields.contactName, fields.phone, fields.email, fields.area, fields.link, fields.website]);
+          await db.none(`delete from sales_found where id = $1`, [row.id]);
+          return res.status(201).json({ item: await loadFound(req, same.id), merged: true });
+        }
+      }
       const twinCrm = fields.churchName || fields.phone ? (await markInCrm([{ name: fields.churchName || "", phone: fields.phone, link: fields.link, website: fields.website, mapsLink: null }]))[0].inCrm : null;
       const note = [!fields.isChurch ? "This does not look like a church page." : "", fields.note || "", !fields.churchName ? "The name could not be read." : ""].filter(Boolean).join(" ") || null;
       await db.none(
-        `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, updated_at = now() where id = $1`,
-        [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note]);
+        `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, contact_name = $9, updated_at = now() where id = $1`,
+        [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note, fields.contactName]);
       const item = await loadFound(req, row.id);
       res.status(201).json({ item: Object.assign(item, { inCrm: twinCrm }) });
     })
@@ -1453,9 +1470,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const f = await loadFound(req, req.params.id);
       const b = req.body || {}; const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
       await db.none(
-        `update sales_found set church_name = $2, phone = nullif($3,''), email = nullif($4,''), area = nullif($5,''), link = $6, status = case when status = 'FAILED' then 'WAITING' else status end, updated_at = now() where id = $1`,
+        `update sales_found set church_name = $2, phone = nullif($3,''), email = nullif($4,''), area = nullif($5,''), link = $6, contact_name = nullif($7,''), status = case when status = 'FAILED' then 'WAITING' else status end, updated_at = now() where id = $1`,
         [f.id, has("churchName") ? text(b.churchName, 160) : f.churchName, has("phone") ? text(b.phone, 40) : f.phone || "", has("email") ? email(b.email) : f.email || "",
-          has("area") ? text(b.area, 120) : f.area || "", has("link") ? normalizeLink(b.link) : f.link]);
+          has("area") ? text(b.area, 120) : f.area || "", has("link") ? normalizeLink(b.link) : f.link, has("contactName") ? text(b.contactName, 120) : f.contactName || ""]);
       res.json({ item: await loadFound(req, f.id) });
     })
   );
@@ -1480,13 +1497,13 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const ownerEmail = await resolveOwner(req, req.body?.ownerEmail || f.ownerEmail || undefined, actor(req));
         const isFacebook = /facebook\.com/.test(f.link || "");
         const step = f.phone ? "Call or WhatsApp: introduce Churpay" : f.email ? "Email: introduce Churpay" : isFacebook ? "Fill the details from their Facebook page" : "Find their number";
-        const detail = { SCREENSHOT: "Facebook screenshot", GOOGLE: "Google Maps", FACEBOOK: "Facebook", FACEBOOK_LINK: "Facebook" }[f.source] || "Found";
+        const detail = { SCREENSHOT: "Picture (Facebook or poster)", GOOGLE: "Google Maps", FACEBOOK: "Facebook", FACEBOOK_LINK: "Facebook" }[f.source] || "Found";
         const lead = await db.tx(async (t) => {
           const row = await t.one(
-            `insert into sales_leads (church_name, phone, email, area, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link)
+            `insert into sales_leads (church_name, phone, email, area, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link, contact_name)
              values ($1, nullif($2,''), nullif($3,''), nullif($4,''), 'RESEARCH', $5, 'UNSURE', 'NEW', $6,
-                     (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $7, $8, $9) returning id`,
-            [f.churchName, f.phone || "", f.email || "", f.area || "", detail, step, ownerEmail, actor(req), f.link || f.website]);
+                     (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $7, $8, $9, nullif($10,'')) returning id`,
+            [f.churchName, f.phone || "", f.email || "", f.area || "", detail, step, ownerEmail, actor(req), f.link || f.website, f.contactName || ""]);
           const town = townFromArea(f.area);
           if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
           await t.none(`update sales_found set status = 'MOVED', lead_id = $2, owner_email = $3, done_at = now(), updated_at = now() where id = $1`, [f.id, row.id, ownerEmail]);

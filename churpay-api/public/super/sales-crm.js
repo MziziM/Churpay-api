@@ -572,7 +572,7 @@
   /* ---- church kit stock (owner, founder 2026-10-08): what Churpay holds, and paid orders waiting for delivery ---- */
   /* ---- Found (founder 2026-10-17): churches waiting to be checked before they join the pipeline. Screenshots of
      Facebook pages are read here; Find churches and Facebook links land here too. ---- */
-  var SOURCE_WORD={SCREENSHOT:'Facebook screenshot',GOOGLE:'Google Maps',FACEBOOK:'Facebook',FACEBOOK_LINK:'Facebook link'};
+  var SOURCE_WORD={SCREENSHOT:'Picture',GOOGLE:'Google Maps',FACEBOOK:'Facebook',FACEBOOK_LINK:'Facebook link'};
   /** The Found screen in any host: the CRM pipeline's Found pill, the owner's CRM › Found tab, the rep's Found tab. */
   function renderFoundInto(host, ctx){
     ctx=ctx||{}; var state={role:ctx.role,reps:ctx.reps||[]}; var foundPicked={};
@@ -587,7 +587,7 @@
       var who=null; if(state.role==='OWNER'){ var wf=make('label','field'); wf.appendChild(make('span','','Who gets them')); who=make('select');
         [{value:'',label:'Me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; }).map(function(r){ return {value:r.email,label:r.fullName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; who.appendChild(op); });
         wf.appendChild(who); tools.appendChild(wf); }
-      var up=make('button','btn primary'); up.type='button'; up.appendChild(icon('photo-plus')); up.appendChild(document.createTextNode(' Add screenshots'));
+      var up=make('button','btn primary'); up.type='button'; up.appendChild(icon('photo-plus')); up.appendChild(document.createTextNode(' Add pictures'));
       var file=make('input'); file.type='file'; file.accept='image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif'; file.multiple=true; file.hidden=true;
       up.addEventListener('click',function(){ if(!d.reader){ toast('The screenshot reader is not set up on the server'); return; } file.click(); });
       var move=make('button','btn ghost'); move.type='button'; move.appendChild(icon('arrow-right')); var moveLabel=document.createTextNode(' Move to pipeline'); move.appendChild(moveLabel); move.disabled=true;
@@ -599,40 +599,43 @@
       var note=make('p','table-count-note',items.length+' waiting · tap a church to choose it, check what was read, then move it to the pipeline');
       if(items.length) tableHost.appendChild(note);
       else { var em=make('div','empty-state sunset'); em.appendChild(illoEl('ob-church')); em.appendChild(make('b','','Nothing waiting'));
-        em.appendChild(make('span','','Add screenshots of church Facebook pages here, or use Find churches on the Pipeline tab.')); tableHost.appendChild(em); }
+        em.appendChild(make('span','','Add screenshots of church Facebook pages or church posters here, or use Find churches on the Pipeline tab.')); tableHost.appendChild(em); }
       function picked(){ var ids=Object.keys(foundPicked); move.disabled=drop.disabled=!ids.length; moveLabel.textContent=ids.length?' Move '+ids.length+' to pipeline':' Move to pipeline'; dropLabel.textContent=ids.length>1?' Not churches ('+ids.length+')':' Not a church'; }
       var list=make('div','rows found-list');
       items.forEach(function(f){
         var reading=f.status==='READING', failed=f.status==='FAILED';
         var title=f.churchName||(reading?'Reading the screenshot…':failed?'Could not be read':'Name not read');
-        var bits=[f.phone||'No phone',f.email,f.area,SOURCE_WORD[f.source]||f.source,f.ownerName&&state.role==='OWNER'?'for '+String(f.ownerName).split(' ')[0]:''].filter(Boolean).join(' · ');
+        var bits=[f.contactName,f.phone||'No phone',f.email,f.area,SOURCE_WORD[f.source]||f.source,f.ownerName&&state.role==='OWNER'?'for '+String(f.ownerName).split(' ')[0]:''].filter(Boolean).join(' · ');
         var warn=f.inCrm?'Already in the pipeline'+(f.inCrm.ownerName?' with '+f.inCrm.ownerName:''):(f.readNote||'');
         var tag=make('em','stw '+(f.inCrm?'late':failed?'late':reading?'wait':'new'),f.inCrm?'In the CRM':failed?'Check it':reading?'Reading':'Choose');
-        var row=illoRow('ob-church',title,bits+(warn?' · '+warn:''),tag);
-        if(f.hasScreenshot){ var old=row.querySelector('svg'); var img=make('img','found-shot'); img.alt='Screenshot'; img.style.cssText='width:56px;height:56px;object-fit:cover;object-position:top;border-radius:12px;flex:0 0 auto;cursor:zoom-in';
+        // the right-hand slot holds the row's actions and its tag, as small text actions (the CRM's template list does the same)
+        var right=make('span','sales-crm-row-actions');
+        var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); right.appendChild(ed);
+        if(f.link){ var op=make('a','sales-crm-text-action',/facebook\.com/.test(f.link)?'Facebook page':'Website'); op.href=f.link; op.target='_blank'; op.rel='noopener'; op.addEventListener('click',function(ev){ ev.stopPropagation(); }); right.appendChild(op); }
+        if(f.inCrm){ var cl=make('button','sales-crm-text-action','Clear'); cl.type='button'; cl.addEventListener('click',function(ev){ ev.stopPropagation(); request('/found/dismiss',{method:'POST',body:{ids:[f.id],reason:'Already in the pipeline'}}).then(function(){ again(); }); }); right.appendChild(cl); }
+        right.appendChild(tag);
+        var row=illoRow('ob-church',title,bits+(warn?' · '+warn:''),right);
+        if(f.hasScreenshot){ var old=row.querySelector('svg'); var img=make('img','found-shot'); img.alt='Screenshot'; img.title='Open the screenshot';
+          // the row's first column is the illustration's 40px; a screenshot gets 48px so it never runs into the text
+          img.style.cssText='width:48px;height:48px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:zoom-in';
+          row.style.gridTemplateColumns='48px minmax(0,1fr) auto';
           fileBlob('/found/'+f.id+'/screenshot').then(function(b){ img.src=URL.createObjectURL(b); }).catch(function(){});
           img.addEventListener('click',function(ev){ ev.stopPropagation(); if(img.src) window.open(img.src,'_blank','noopener'); });
           if(old) old.replaceWith(img); }
-        var span=row.querySelector('span');
-        var acts=make('div','sales-crm-row-btns'); acts.style.marginTop='6px';
-        var ed=make('button','btn ghost','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); acts.appendChild(ed);
-        if(f.link){ var op=make('a','btn ghost',/facebook\.com/.test(f.link)?'Facebook page':'Open'); op.href=f.link; op.target='_blank'; op.rel='noopener'; op.addEventListener('click',function(ev){ ev.stopPropagation(); }); acts.appendChild(op); }
-        if(span) span.appendChild(acts);
-        if(!reading&&!f.inCrm){ row.setAttribute('role','button'); row.tabIndex=0;
-          var toggle=function(){ if(foundPicked[f.id]){ delete foundPicked[f.id]; tag.className='stw new'; tag.textContent='Choose'; } else { foundPicked[f.id]=f; tag.className='stw ok'; tag.textContent='Chosen'; } picked(); };
+        if(!reading&&!f.inCrm){ row.setAttribute('role','button'); row.tabIndex=0; row.style.cursor='pointer';
+          var toggle=function(){ if(foundPicked[f.id]){ delete foundPicked[f.id]; tag.className='stw new'; tag.textContent='Choose'; row.classList.remove('on'); } else { foundPicked[f.id]=f; tag.className='stw ok'; tag.textContent='Chosen'; row.classList.add('on'); } picked(); };
           row.addEventListener('click',toggle); row.addEventListener('keydown',function(ev){ if(ev.target===row&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); toggle(); } }); }
-        else if(f.inCrm){ var cl=make('button','btn ghost','Clear'); cl.type='button'; cl.addEventListener('click',function(ev){ ev.stopPropagation(); request('/found/dismiss',{method:'POST',body:{ids:[f.id],reason:'Already in the pipeline'}}).then(function(){ again(); }); }); acts.appendChild(cl); }
         list.appendChild(row);
       });
       tableHost.appendChild(list);
       file.addEventListener('change',function(){
         var files=Array.prototype.slice.call(file.files||[]).slice(0,30); file.value=''; if(!files.length) return;
-        var done=0, bad=0; up.disabled=true;
+        var done=0, bad=0, merged=0; up.disabled=true;
         function nextOne(i){
-          if(i>=files.length){ up.disabled=false; toast(done+' screenshot'+(done===1?'':'s')+' read'+(bad?' · '+bad+' could not be read':'')+'. Check them, then move them to the pipeline.'); return again(); }
-          if(!note.parentNode) tableHost.insertBefore(note,tableHost.firstChild); note.textContent='Reading screenshot '+(i+1)+' of '+files.length+'…';
+          if(i>=files.length){ up.disabled=false; toast(done+' picture'+(done===1?'':'s')+' read'+(merged?' · '+merged+' added to a church already in Found':'')+(bad?' · '+bad+' could not be read':'')+'. Check them, then move them to the pipeline.'); return again(); }
+          if(!note.parentNode) tableHost.insertBefore(note,tableHost.firstChild); note.textContent='Reading picture '+(i+1)+' of '+files.length+'…';
           return shrinkImage(files[i]).then(function(dataUrl){ return request('/found/screenshot',{method:'POST',body:{data:dataUrl,ownerEmail:who&&who.value?who.value:undefined}}); })
-            .then(function(r){ if(r&&r.error) bad++; else done++; }).catch(function(){ bad++; }).then(function(){ return nextOne(i+1); });
+            .then(function(r){ if(r&&r.error) bad++; else { done++; if(r&&r.merged) merged++; } }).catch(function(){ bad++; }).then(function(){ return nextOne(i+1); });
         }
         nextOne(0);
       });
@@ -648,6 +651,7 @@
   function editFound(f, after){
     formPanel({title:'Check the church',detail:(SOURCE_WORD[f.source]||'Found')+(f.readNote?' · '+f.readNote:''),mode:'Found',submitText:'Save',fields:[
       {key:'churchName',label:'Church name',required:true,value:f.churchName||'',wide:true},
+      {key:'contactName',label:'Pastor or contact person',value:f.contactName||'',placeholder:'Pastor T. Mokoena'},
       {key:'phone',label:'Phone / WhatsApp',type:'tel',inputmode:'tel',value:f.phone||''},
       {key:'email',label:'Email',type:'email',value:f.email||''},
       {key:'area',label:'Address or area',value:f.area||'',wide:true},
