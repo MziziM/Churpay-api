@@ -688,12 +688,14 @@
       tableHost.appendChild(list);
       file.addEventListener('change',function(){
         var files=Array.prototype.slice.call(file.files||[]).slice(0,30); file.value=''; if(!files.length) return;
-        var done=0, bad=0, merged=0; up.disabled=true;
+        var done=0, bad=0, merged=0, readIds=[]; up.disabled=true;
         function nextOne(i){
-          if(i>=files.length){ up.disabled=false; toast(done+' picture'+(done===1?'':'s')+' read'+(merged?' · '+merged+' added to a church already in Found':'')+(bad?' · '+bad+' could not be read':'')+'. Check them, then move them to the pipeline.'); return again(); }
+          if(i>=files.length){ up.disabled=false;
+            // pictures added for a rep: the rep hears once, with the churches' names, after the whole batch is read
+            if(who&&who.value&&readIds.length) request('/found/notify',{method:'POST',body:{ids:readIds}}).catch(function(){}); toast(done+' picture'+(done===1?'':'s')+' read'+(merged?' · '+merged+' added to a church already in Found':'')+(bad?' · '+bad+' could not be read':'')+'. Check them, then move them to the pipeline.'); return again(); }
           if(!note.parentNode) tableHost.insertBefore(note,tableHost.firstChild); note.textContent='Reading picture '+(i+1)+' of '+files.length+'…';
           return shrinkImage(files[i]).then(function(dataUrl){ return request('/found/screenshot',{method:'POST',body:{data:dataUrl,ownerEmail:who&&who.value?who.value:undefined}}); })
-            .then(function(r){ if(r&&r.error) bad++; else { done++; if(r&&r.merged) merged++; } }).catch(function(){ bad++; }).then(function(){ return nextOne(i+1); });
+            .then(function(r){ if(r&&r.item&&r.item.id) readIds.push(r.item.id); if(r&&r.error) bad++; else { done++; if(r&&r.merged) merged++; } }).catch(function(){ bad++; }).then(function(){ return nextOne(i+1); });
         }
         nextOne(0);
       });

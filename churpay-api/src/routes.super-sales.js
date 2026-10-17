@@ -1352,20 +1352,38 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     // a church given to another rep leaves the finder's Found; one with no rep stays with whoever found it
     return `(lower(f.owner_email) = $${params.length} or (f.owner_email is null and lower(f.created_by) = $${params.length}))`;
   };
-  // a rep hears about churches put in their Found by someone else: one notification while unread, its count kept current
-  // (pictures arrive one request at a time, so a batch of twenty is still one notification)
-  async function notifyFound(to, byEmail) {
+  // a rep hears about churches put in their Found by someone else, by name (founder 2026-10-17: 'she is going to get
+  // notified that sent her churches?' → 'yes add both'): one CRM notification per giver while unread, its count kept
+  // current, and an email at the moment of giving with the churches' names (like a lead assigned in the pipeline)
+  async function notifyFound(to, byEmail, names = []) {
     try {
       if (!to || to === byEmail) return;
-      const rep = await db.oneOrNone(`select 1 from sales_reps r where lower(r.email) = $1 and r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`, [to]);
+      const rep = await db.oneOrNone(`select full_name as "fullName" from sales_reps r where lower(r.email) = $1 and r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`, [to]);
       if (!rep) return;
-      const { n } = await db.one(`select count(*)::int as n from sales_found where lower(owner_email) = $1 and status in ('READING','WAITING','FAILED')`, [to]);
-      if (!n) return;
-      const title = `${n} ${n === 1 ? "church is" : "churches are"} waiting in your Found`;
-      const body = "Check each one, then move it to your pipeline on the day you choose.";
-      const open = await db.oneOrNone(`select id from sales_notifications where lower(recipient_email) = $1 and kind = 'FOUND' and read_at is null order by created_at desc limit 1`, [to]);
-      if (open) await db.none(`update sales_notifications set title = $2, body = $3, actor_email = $4, created_at = now() where id = $1`, [open.id, title, body, byEmail]);
+      const giver = await db.oneOrNone(`select full_name as "fullName" from sales_reps where lower(email) = $1`, [byEmail]);
+      const from = String(giver?.fullName || "").split(" ")[0] || "The office";
+      const c = await db.one(
+        `select count(*) filter (where lower(coalesce(given_by, created_by)) = $2)::int as mine, count(*)::int as total
+           from sales_found where lower(owner_email) = $1 and status in ('READING','WAITING','FAILED')`, [to, byEmail]);
+      if (!c.mine) return;
+      const title = `${from} gave you ${c.mine} ${c.mine === 1 ? "church" : "churches"} to check`;
+      const body = `${c.total > c.mine ? `${c.total} waiting in your Found in all. ` : ""}Check each one, then move it to your pipeline on the day you choose.`;
+      const open = await db.oneOrNone(`select id from sales_notifications where lower(recipient_email) = $1 and kind = 'FOUND' and read_at is null and lower(coalesce(actor_email, '')) = $2 order by created_at desc limit 1`, [to, byEmail]);
+      if (open) await db.none(`update sales_notifications set title = $2, body = $3, created_at = now() where id = $1`, [open.id, title, body]);
       else await addNotification({ to, kind: "FOUND", actorEmail: byEmail, title, body });
+      const list = names.filter(Boolean);
+      if (!list.length) return;
+      await sendEmail({ to, ...buildBrandedInfoEmail({
+        subject: `${from} gave you ${list.length === 1 ? list[0] : `${list.length} churches`} to check`,
+        recipientName: String(rep.fullName || "").split(" ")[0] || "there",
+        headline: list.length === 1 ? "A church is waiting in your Found" : `${list.length} churches are waiting in your Found`,
+        intro: `${from} gave ${list.length === 1 ? "it" : "them"} to you just now. Check each one, then move it to your pipeline on the day you choose.`,
+        statusPill: "SALES · FOUND",
+        details: list.slice(0, 20).map((n) => ["Church", n]).concat(list.length > 20 ? [["And", `${list.length - 20} more`]] : []),
+        actionLabel: "Open Found",
+        actionUrl: `${String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/sales`,
+        webBaseUrl: "https://churpay.com",
+      }) });
     } catch (err) { console.error("[super/sales] found notification failed", err?.message || err); }
   }
   // the owner hears when a rep acts on churches the owner gave them (founder 2026-10-17: 'i want notifications of
@@ -1407,14 +1425,15 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (checked.inCrm) { skipped.push({ churchName: checked.inCrm.churchName, link: r.link || "", why: `Already in the pipeline${checked.inCrm.ownerName ? " with " + checked.inCrm.ownerName : ""}` }); continue; }
       const twin = await waitingTwin(db, r);
       if (twin) { skipped.push({ churchName: twin.churchName, link: r.link || "", why: "Already waiting in Found" }); continue; }
+      const givenTo = ownerEmail && ownerEmail !== actor(req); // added straight into a rep's Found: it counts as given
       const row = await db.one(
-        `insert into sales_found (source, church_name, phone, email, area, link, website, rating, ratings, owner_email, created_by)
-         values ($1, $2, nullif($3,''), nullif($4,''), nullif($5,''), $6, $7, $8, $9, $10, $11) returning id`,
+        `insert into sales_found (source, church_name, phone, email, area, link, website, rating, ratings, owner_email, created_by, given_at, given_by)
+         values ($1, $2, nullif($3,''), nullif($4,''), nullif($5,''), $6, $7, $8, $9, $10, $11, case when $12 then now() end, case when $12 then $11 end) returning id`,
         [it.source, r.name, r.phone, r.email, r.area, r.link, r.website, Number.isFinite(Number(it.rating)) && it.rating ? Number(it.rating) : null,
-          Number.isFinite(Number(it.ratings)) ? Math.trunc(Number(it.ratings)) : null, ownerEmail, actor(req)]);
+          Number.isFinite(Number(it.ratings)) ? Math.trunc(Number(it.ratings)) : null, ownerEmail, actor(req), Boolean(givenTo)]);
       added.push({ id: row.id, churchName: r.name });
     }
-    if (added.length && ownerEmail) await notifyFound(ownerEmail, actor(req));
+    if (added.length && ownerEmail) await notifyFound(ownerEmail, actor(req), added.map((a) => a.churchName));
     return { added, skipped, found: true };
   }
   async function loadFound(req, id) {
@@ -1493,8 +1512,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const bytes = Buffer.from(m[2], "base64");
       if (bytes.length > 6 * 1024 * 1024) throw failure(400, "That screenshot is too big.");
       const ownerEmail = await resolveOwner(req, req.body?.ownerEmail, actor(req));
-      const row = await db.one(`insert into sales_found (source, status, screenshot, screenshot_mime, owner_email, created_by) values ('SCREENSHOT', 'READING', $1, $2, $3, $4) returning id`,
-        [bytes, m[1], ownerEmail, actor(req)]);
+      // a picture added for a rep counts as given; the rep hears once the whole batch is read (POST /sales/found/notify)
+      const row = await db.one(
+        `insert into sales_found (source, status, screenshot, screenshot_mime, owner_email, created_by, given_at, given_by)
+         values ('SCREENSHOT', 'READING', $1, $2, $3, $4, case when $5 then now() end, case when $5 then $4 end) returning id`,
+        [bytes, m[1], ownerEmail, actor(req), Boolean(ownerEmail && ownerEmail !== actor(req))]);
       let fields;
       try { fields = await readChurchScreenshot(dataUrl, { identity: `crm:${actor(req)}` }); }
       catch (err) {
@@ -1524,7 +1546,6 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, contact_name = $9, updated_at = now() where id = $1`,
         [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note, fields.contactName]);
       const item = await loadFound(req, row.id);
-      if (ownerEmail) await notifyFound(ownerEmail, actor(req));
       res.status(201).json({ item: Object.assign(item, { inCrm: twinCrm }) });
     })
   );
@@ -1597,11 +1618,28 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 200).map(uuid).filter(Boolean);
       if (!ids.length) throw failure(400, "Choose at least one church.");
       const to = await resolveOwner(req, req.body?.ownerEmail, null);
-      const r = await db.result(
+      const rows = await db.any(
         `update sales_found set owner_email = $2, given_at = case when $2::text is null then null else now() end, given_by = case when $2::text is null then null else $3 end, updated_at = now()
-          where id = any($1::uuid[]) and status in ('READING','WAITING','FAILED')`, [ids, to, actor(req)]);
-      if (to) await notifyFound(to, actor(req));
-      res.json({ given: r.rowCount || 0, ownerEmail: to });
+          where id = any($1::uuid[]) and status in ('READING','WAITING','FAILED') returning church_name as "churchName"`, [ids, to, actor(req)]);
+      if (to && rows.length) await notifyFound(to, actor(req), rows.map((x) => x.churchName || "A picture still to check"));
+      res.json({ given: rows.length, ownerEmail: to });
+    })
+  );
+  // after a batch of pictures is read for a rep: one notification and one email with the churches' names
+  router.post(
+    "/sales/found/notify",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 200).map(uuid);
+      if (!ids.length) return res.json({ told: 0 });
+      const rows = await db.any(
+        `select lower(owner_email) as "to", church_name as "churchName" from sales_found
+          where id = any($1::uuid[]) and lower(given_by) = $2 and owner_email is not null and status in ('READING','WAITING','FAILED')`, [ids, actor(req)]);
+      const byRep = {};
+      for (const r of rows) (byRep[r.to] = byRep[r.to] || []).push(r.churchName || "A picture still to check");
+      for (const [to, names] of Object.entries(byRep)) await notifyFound(to, actor(req), names);
+      res.json({ told: Object.keys(byRep).length });
     })
   );
   router.post(

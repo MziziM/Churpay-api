@@ -40,7 +40,7 @@ test("the owner gives Found churches to a rep, who chooses when to start (founde
   const give = src.slice(src.indexOf('"/sales/found/give"'), src.indexOf('"/sales/found/dismiss"'));
   assert.match(give, /requireOwner/, "only the owner gives churches away");
   assert.match(give, /given_at/);
-  assert.match(give, /notifyFound\(to, actor\(req\)\)/, "the rep is told");
+  assert.match(give, /notifyFound\(to, actor\(req\), rows\.map/, "the rep is told, with the churches' names");
   // a church given to another rep leaves the finder's Found
   assert.match(src, /lower\(f\.owner_email\) = \$\$\{params\.length\} or \(f\.owner_email is null and lower\(f\.created_by\)/);
   const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
@@ -60,4 +60,14 @@ test("the owner hears when a rep acts on churches they gave, and keeps a Given l
   const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
   assert.match(ui, /'Given to reps'/);
   assert.match(ui, /n\.kind==='FOUND_DONE'\) FOUND_START_VIEW='given'/);
+});
+
+test("the rep is told who gave the churches, in the CRM and by email (founder 2026-10-17)", async () => {
+  const src = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("async function notifyFound"), src.indexOf("async function tellGiver"));
+  assert.match(fn, /\$\{from\} gave you/);
+  assert.match(fn, /sendEmail\(/);
+  assert.match(src, /"\/sales\/found\/notify",\s*requireOwner/);
+  const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(ui, /request\('\/found\/notify'/);
 });
