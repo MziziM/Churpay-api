@@ -12,6 +12,7 @@
     var by={}; list.forEach(function(r){ (by[r.province]=by[r.province]||[]).push(r.city); });
     return Object.keys(by).map(function(p){ return by[p].some(function(c){ return !c; })?'All of '+p:p+' · '+by[p].join(', '); }).join('; ');
   }
+  var LOST_CHOICES=[['HAS_SYSTEM','Already has a system'],['TOO_SMALL','Too small for now'],['NOT_INTERESTED','Not interested'],['NO_ANSWER','Could not reach them'],['LATER','Not now, try later'],['OTHER','Other']];
   var STAGES=[['NEW','New'],['CONTACTED','Contacted'],['DEMO','Demo'],['ONBOARDING','Onboarding'],['TRIAL','Trial'],['WON','Won'],['LOST','Lost']];
   var SOURCES=[['REP_LINK','Signup link'],['REFERRAL','Referral'],['NETWORK','Pastors’ network'],['CONFERENCE','Conference'],['WALK_IN','Visit'],['WEBSITE','Website'],['BOOK_DEMO','Demo booking'],['APP_STORE','App store'],['RESEARCH','Lead research'],['OTHER','Other']];
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
@@ -894,12 +895,14 @@
       p.focus();
     });
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
+    var healthBtn=make('button','btn ghost'); healthBtn.type='button'; healthBtn.setAttribute('data-crm','health'); healthBtn.appendChild(icon('heartbeat')); healthBtn.appendChild(document.createTextNode(' Lead health'));
+    healthBtn.addEventListener('click',function(){ openHealth(); });
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
     // churches found on Facebook (founder 2026-10-16): paste many page links, each becomes a lead named from its page
     // churches by area from Google Maps, and from Facebook once Meta approves (founder 2026-10-16)
     var findBtn=make('button','btn ghost'); findBtn.type='button'; findBtn.setAttribute('data-crm','find'); findBtn.appendChild(icon('map-search')); findBtn.appendChild(document.createTextNode(' Find churches'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(findBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(healthBtn); headActions.appendChild(moreBtn); headActions.appendChild(findBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
@@ -1376,6 +1379,62 @@
       repSel.addEventListener('change',load); whenSel.addEventListener('change',load); load();
     }
 
+    // Lead health (founder 2026-10-17: 'for us not to loose leads … can we get reports of where we need to improve'):
+    // the churches leaking out by name, where they stall, how fast and how often reps get through, who has too much
+    function openHealth(){
+      var p=openPanel('Lead health','Every open church should have a rep, a next step and a recent try. These are the ones that do not, and where the pipeline needs work.','CRM'); p.focus();
+      var tools=null, repSel=null;
+      if(state.role==='OWNER'){ tools=make('div','beta-tools inline-action-card'); var rf=make('label','field'); rf.appendChild(make('span','','Whose churches')); repSel=make('select');
+        [['','Everyone']].concat(state.reps.filter(function(r){ return r.canSignIn||r.openLeads; }).map(function(r){ return [r.email,r.fullName]; })).forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; repSel.appendChild(op); });
+        rf.appendChild(repSel); tools.appendChild(rf); p.shell.appendChild(tools); repSel.addEventListener('change',paint); }
+      var body=make('div'); p.shell.appendChild(body);
+      var KINDS=[['noRep','No rep','Nobody owns it, so nobody calls'],['overdue','Step overdue','The planned step is more than a day late'],['notContacted','Not contacted in 2 days','Added more than 2 days ago and nothing tried yet'],
+        ['unreachable','3+ tries, no answer','Try another way: a visit, an email or Facebook'],['demoStalled','Demo with no outcome','In Demo and nothing logged for 7 days'],['quiet','Quiet for 14 days','Nothing logged for two weeks']];
+      function card(title, help){ var c=make('section','card'); c.style.marginBottom='12px'; var h=make('div','sales-crm-head'); h.appendChild(make('h3','',title)); c.appendChild(h); if(help) c.appendChild(make('p','beta-form-help',help)); var r=make('div','rows'); c.appendChild(r); body.appendChild(c); return r; }
+      function pct(a,b){ return b?Math.round(a/b*100)+'%':'—'; }
+      function hours(h){ return h===null||h===undefined?'—':h<1?'under an hour':h<48?Math.round(h)+' h':Math.round(h/24)+' days'; }
+      function paint(){
+        clear(body); body.appendChild(make('p','table-count-note','Loading…'));
+        request('/health'+(repSel&&repSel.value?'?rep='+encodeURIComponent(repSel.value):'')).then(function(d){ clear(body);
+          var total=Object.keys(d.leakCount).reduce(function(n,k){ return n+d.leakCount[k]; },0);
+          // 1 · the leaks, a count each, then the churches by name
+          var sum=card('Leaks', d.totals.open+' open churches · '+d.totals.neverTried+' not tried yet · '+d.totals.won+' won · '+d.totals.lost+' lost');
+          KINDS.forEach(function(k){ if(k[0]==='noRep'&&repSel===null) return; var n=d.leakCount[k[0]]||0;
+            sum.appendChild(illoRow(n?'ob-bell':'ob-cert',k[1],k[2],make('em','stw '+(n?(k[0]==='quiet'||k[0]==='notContacted'?'wait':'late'):'ok'),n?String(n):'None'))); });
+          if(!total) sum.appendChild(make('p','table-count-note','Nothing is leaking. Every open church has a rep, a step on time and a recent try.'));
+          KINDS.forEach(function(k){ var list=d.leaks[k[0]]||[]; if(!list.length) return;
+            var r=card(k[1]+' · '+list.length,k[2]);
+            list.forEach(function(l){ var row=illoRow('ob-church',l.churchName,[l.detail,l.ownerName,l.city].filter(Boolean).join(' · '),make('em','stw late','Open'));
+              row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0; var go=function(){ openLead(l.id); };
+              row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } }); r.appendChild(row); }); });
+          // 2 · how far new churches get, and where they sit
+          var c=d.cohort; var fr=card('Where churches stall','Churches added in the last 90 days, how far they got, and how long the open ones have sat in their stage.');
+          fr.appendChild(illoRow('ob-people',c.added+' added → '+c.tried+' tried ('+pct(c.tried,c.added)+') → '+c.reached+' reached ('+pct(c.reached,c.added)+') → '+c.demo+' demo ('+pct(c.demo,c.added)+') → '+c.won+' won ('+pct(c.won,c.added)+')','The last 90 days',make('em','stw '+(c.added&&c.tried/c.added<0.8?'late':'ok'),pct(c.tried,c.added)+' tried')));
+          d.stages.filter(function(s){ return s.n&&s.stage!=='WON'&&s.stage!=='LOST'; }).forEach(function(s){
+            fr.appendChild(illoRow('ob-cal',labelOf(STAGES,s.stage)+' · '+s.n,'Half have been here '+(s.medianDays===null?'—':s.medianDays+' days')+' or longer',make('em','stw '+(s.medianDays>14?'late':s.medianDays>7?'wait':'ok'),(s.medianDays===null?'—':s.medianDays+' d')))); });
+          // 3 · speed to first contact, and calls answered
+          var sp=card('Speed to first contact','How long a new church waits for its first call, WhatsApp, email or visit. Aim: within 48 hours.');
+          d.speed.bySource.concat(d.speed.byRep.map(function(x){ return Object.assign({},x,{source:x.rep,isRep:true}); })).forEach(function(x){
+            sp.appendChild(illoRow(x.isRep?'ob-profile':'ob-globe',x.source,x.leads+' added · '+(x.tried?x.tried+' tried · half within '+hours(x.medianHours):'none tried yet'),make('em','stw '+(x.leads&&x.within48h/x.leads>=0.8?'ok':'late'),pct(x.within48h,x.leads)+' in 48 h'))); });
+          if(d.pickup.length){ var pk=card('Calls answered','Calls in the last 30 days. A low rate means calling at better times, or WhatsApp first.');
+            d.pickup.forEach(function(x){ pk.appendChild(illoRow('ob-call',x.rep,x.reached+' of '+x.calls+' calls answered',make('em','stw '+(x.rate>=50?'ok':'wait'),x.rate+'%'))); }); }
+          // 4 · capacity
+          if(d.capacity.length){ var cp=card('Capacity','Steps due this week against what each person got through last week. Too many means churches will wait: share them out or hire.');
+            d.capacity.forEach(function(x){ cp.appendChild(illoRow('ob-profile',x.rep,x.open+' open · '+x.dueWeek+' steps due this week ('+x.perDay+' a day) · '+x.doneWeek+' done last week ('+x.donePerDay+' a day)',make('em','stw '+(x.overloaded?'late':'ok'),x.overloaded?'Too many':'OK'))); }); }
+          // 5 · lost, and what is missing
+          var lo=card('Why churches are lost','Chosen when a church is marked lost.');
+          if(!d.lost.length) lo.appendChild(illoRow('ob-gift','Nothing lost yet','',make('em','stw ok','0')));
+          d.lost.forEach(function(x){ lo.appendChild(illoRow('ob-more',x.label,x.n+' church'+(x.n===1?'':'es'),make('em','stw off',String(x.n)))); });
+          var g=d.gaps; var gp=card('Missing information','On open churches. Size lets reps call the big churches first; interest shows which plan to show.');
+          [['ob-church','Size not known',g.noSize],['ob-coins','Plan interest unsure',g.unsureInterest],['ob-call','No phone or email',g.noContact],['ob-globe','No province',g.noRegion]].forEach(function(x){
+            gp.appendChild(illoRow(x[0],x[1],x[2]+' of '+g.open+' open churches',make('em','stw '+(x[2]?(x[2]/Math.max(1,g.open)>0.3?'late':'wait'):'ok'),pct(x[2],g.open)))); });
+          // 6 · by province
+          if(d.regions.length){ var rg=card('By province','Where the leaks are, to plan the next reps.');
+            d.regions.forEach(function(x){ var bad=x.neverTried+x.overdue+x.noRep; rg.appendChild(illoRow('ob-globe',x.province,x.open+' open · '+x.won+' won · '+x.neverTried+' not tried · '+x.overdue+' overdue'+(x.noRep?' · '+x.noRep+' no rep':''),make('em','stw '+(bad?'wait':'ok'),bad?bad+' to fix':'OK'))); }); }
+        }).catch(function(err){ clear(body); body.appendChild(make('p','table-count-note',err.message||'Could not load lead health')); });
+      }
+      paint();
+    }
     function openReport(){
       var p=openPanel('Pipeline report','Where leads are, how they convert, and why they are lost. Leads older than 45 days count towards conversion.','CRM'); p.focus();
       var body=make('div','sunset-overview'); p.shell.appendChild(body);
@@ -1979,9 +2038,12 @@
         ]}).then(function(values){ if(!values||values.stage===lead.stage) return; return patch(lead.id,{stage:values.stage},'Stage moved'); });
       }
       function markLost(lead){
+        // a reason that can be counted, then the rep's own words (founder 2026-10-17: lost reasons as choices)
         formPanel({title:'Mark lost',detail:lead.churchName,mode:'CRM',danger:true,submitText:'Mark lost',fields:[
-          {key:'lostReason',label:'Why was it lost?',type:'textarea',wide:true,required:true,placeholder:'Staying with their bank’s speedpoint; revisit in January'}
-        ]}).then(function(values){ if(!values) return; return patch(lead.id,{stage:'LOST',lostReason:values.lostReason},'Marked lost'); });
+          {key:'lostCategory',label:'Why was it lost?',type:'select',required:true,value:'',options:[{value:'',label:'Choose a reason'}].concat(LOST_CHOICES.map(function(c){ return {value:c[0],label:c[1]}; }))},
+          {key:'lostReason',label:'In your words',type:'textarea',wide:true,placeholder:'Staying with their bank’s speedpoint; revisit in January'}
+        ]}).then(function(values){ if(!values) return; var label=(LOST_CHOICES.filter(function(c){ return c[0]===values.lostCategory; })[0]||[])[1]||'Other';
+          return patch(lead.id,{stage:'LOST',lostCategory:values.lostCategory,lostReason:String(values.lostReason||'').trim()||label},'Marked lost'); });
       }
       // Done or WhatsApp from a list row: the log form opens over the lead as soon as it has loaded
       request('/leads/'+leadId).then(function(data){ paint(data); if(pendingLog){ var q=pendingLog; pendingLog=null; logActivity(data.lead,q[0],q[1],q[2],q[3]); } })

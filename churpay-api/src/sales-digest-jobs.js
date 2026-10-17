@@ -7,6 +7,7 @@ import { sendProviderSms, smsEnabled } from "./messaging-router.js";
 import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 import { churchHealth } from "./sales-church-health.js";
 import { planFirstStepsForEveryone } from "./routes.super-sales.js";
+import { buildLeadHealth, LEAK_KINDS } from "./sales-lead-health.js";
 
 const TZ = "Africa/Johannesburg";
 const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
@@ -135,4 +136,61 @@ export async function runSalesDailyDigest() {
     }
   }
   return { ok: true, planned, sent, smsSent, recipients: recipients.length };
+}
+
+// The owner's Monday Lead health email (founder 2026-10-17: 'can we get reports of where we need to improve'): the
+// leaks by kind with the first churches named, who has too much, speed to first contact, calls answered and what is
+// missing. Monday 07:30, once (claimed in sales_digest_log under "health:<email>").
+export async function buildLeadHealthEmail(recipient, health) {
+  const h = health || (await buildLeadHealth(db, {}));
+  const names = (list) => list.slice(0, 3).map((l) => l.churchName).join(", ") + (list.length > 3 ? ` and ${list.length - 3} more` : "");
+  const rows = [];
+  for (const [key, label] of LEAK_KINDS) {
+    const list = h.leaks[key] || [];
+    rows.push([`${label} · ${list.length}`, list.length ? names(list) : "None"]);
+  }
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+  const c = h.cohort;
+  rows.push(["Last 90 days", `${c.added} added → ${c.tried} tried (${pct(c.tried, c.added)}) → ${c.demo} demo → ${c.won} won`]);
+  const added = h.speed.bySource.reduce((n, x) => n + x.leads, 0), fast = h.speed.bySource.reduce((n, x) => n + x.within48h, 0);
+  rows.push(["First contact in 48 hours", `${pct(fast, added)} of churches added in 90 days`]);
+  for (const p of h.pickup) rows.push([`Calls answered · ${p.rep}`, `${p.reached} of ${p.calls} (${p.rate}%) in 30 days`]);
+  for (const x of h.capacity) rows.push([`${x.overloaded ? "Too many · " : ""}${x.rep}`, `${x.open} open · ${x.dueWeek} steps due this week · ${x.doneWeek} done last week`]);
+  const g = h.gaps;
+  rows.push(["Missing information", `size ${g.noSize}, plan interest ${g.unsureInterest}, phone and email ${g.noContact}, province ${g.noRegion} (of ${g.open} open)`]);
+  const leaks = Object.values(h.leakCount).reduce((n, v) => n + v, 0);
+  const overloaded = h.capacity.filter((x) => x.overloaded).map((x) => x.rep.split(" ")[0]);
+  const intro = [leaks ? `${plural(leaks, "church needs", "churches need")} attention` : "Nothing is leaking", overloaded.length ? `${overloaded.join(" and ")} ${overloaded.length === 1 ? "has" : "have"} more than they can work` : null].filter(Boolean).join(" · ") + ".";
+  return buildBrandedInfoEmail({
+    subject: `Lead health · ${leaks ? plural(leaks, "church", "churches") + " to fix" : "nothing leaking"}`,
+    recipientName: String(recipient.fullName || "").split(" ")[0] || "there",
+    headline: "Lead health this week",
+    intro,
+    statusPill: "SALES · MONDAY",
+    details: rows.slice(0, 30),
+    notes: ["Every open church should have a rep, a next step and a recent try. The full list, by name, is on CRM › Pipeline › Lead health."],
+    actionLabel: "Open Lead health",
+    actionUrl: `${portalBase()}/super/portal`,
+    webBaseUrl: "https://churpay.com",
+  });
+}
+
+export async function runLeadHealthWeekly({ force = false } = {}) {
+  const day = new Date().toLocaleDateString("en-ZA", { timeZone: TZ, weekday: "long" });
+  if (!force && day !== "Monday") return { ok: true, skipped: true, sent: 0 };
+  const owners = await db.manyOrNone(
+    `select lower(r.email) as email, r.full_name as "fullName" from sales_reps r
+      where r.active and r.digest_enabled and not exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`).catch(() => []);
+  if (!owners.length) return { ok: true, sent: 0 };
+  const health = await buildLeadHealth(db, {});
+  let sent = 0;
+  for (const o of owners) {
+    const claimed = await db.oneOrNone(
+      `insert into sales_digest_log (recipient_email, digest_date, items) values ($1, (now() at time zone '${TZ}')::date, $2)
+       on conflict (lower(recipient_email), digest_date) do nothing returning id`, [`health:${o.email}`, Object.values(health.leakCount).reduce((n, v) => n + v, 0)]);
+    if (!claimed) continue;
+    await sendEmail({ to: o.email, ...(await buildLeadHealthEmail(o, health)), idempotencyKey: `lead-health:${o.email}:${claimed.id}` });
+    sent += 1;
+  }
+  return { ok: true, sent };
 }

@@ -16,6 +16,7 @@ import { normalizeLink, nameFromLink, linksFromText } from "./sales-lead-links.j
 import { finderConfig, searchGoogle, searchFacebook } from "./church-finder.js";
 import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
 import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVINCES as PROVINCE_NAMES } from "./sa-regions.js";
+import { buildLeadHealth } from "./sales-lead-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 
 
@@ -53,6 +54,8 @@ const ACTIVITY_KINDS = ["CALL", "WHATSAPP", "VISIT", "DEMO", "EMAIL", "NOTE"];
 // VOICEMAIL: a message left on the answering machine (founder 2026-10-12); like no answer, they were not reached
 const ACTIVITY_OUTCOMES = ["REACHED", "NO_ANSWER", "VOICEMAIL"];
 const NOT_REACHED = ["NO_ANSWER", "VOICEMAIL"];
+// why a church was lost, as choices that can be counted (founder 2026-10-17); the rep's words stay in lost_reason
+export const LOST_CATEGORIES = { HAS_SYSTEM: "Already has a system", TOO_SMALL: "Too small for now", NOT_INTERESTED: "Not interested", NO_ANSWER: "Could not reach them", LATER: "Not now, try later", OTHER: "Other" };
 // A WhatsApp chat pasted as text (founder 2026-10-13): each message is from the rep or from the church, with the
 // sender's name and the time as WhatsApp printed it. Up to 100 messages; the client parses the paste.
 function cleanChat(raw) {
@@ -188,6 +191,7 @@ const LEAD_COLUMNS = `
   l.church_id as "churchId",
   l.account_id as "accountId",
   l.no_answer_count as "noAnswerCount",
+  l.lost_category as "lostCategory",
   l.last_activity_at as "lastActivityAt",
   l.won_at as "wonAt",
   l.lost_at as "lostAt",
@@ -2108,6 +2112,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         nextStep: has("nextStep") ? text(body.nextStep, 160) : lead.nextStep,
         nextStepAt: has("nextStepAt") ? parseWhen(body.nextStepAt) : lead.nextStepAt,
         lostReason: has("lostReason") ? text(body.lostReason, 300) : lead.lostReason,
+        lostCategory: has("lostCategory") ? oneOf(body.lostCategory, Object.keys(LOST_CATEGORIES), "OTHER") : lead.lostCategory,
         ownerEmail: await resolveOwner(req, has("ownerEmail") ? body.ownerEmail : undefined, lead.ownerEmail),
       };
       if (!next.churchName) throw failure(400, "Church name is required.");
@@ -2128,16 +2133,17 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
              owner_email = $16,
              won_at = case when $12 = 'WON' then coalesce(won_at, now()) else null end,
              lost_at = case when $12 = 'LOST' then coalesce(lost_at, now()) else null end,
+             lost_category = case when $12 = 'LOST' then coalesce($17, 'OTHER') else null end,
              updated_at = now()
            where id = $1`,
           [
             lead.id, next.churchName, next.contactName || "", next.contactRole || "", next.phone || "", next.email || "",
             next.area || "", next.sizeBand, next.source, next.sourceDetail || "", next.interest, next.stage,
-            next.nextStep || "", next.nextStepAt, next.lostReason || "", next.ownerEmail,
+            next.nextStep || "", next.nextStepAt, next.lostReason || "", next.ownerEmail, next.lostCategory || null,
           ]
         );
         if (stageChanged) {
-          const label = next.stage === "LOST" ? `Marked lost: ${next.lostReason}` : `Stage: ${lead.stage} → ${next.stage}`;
+          const label = next.stage === "LOST" ? `Marked lost (${LOST_CATEGORIES[next.lostCategory || "OTHER"]}): ${next.lostReason}` : `Stage: ${lead.stage} → ${next.stage}`;
           await logActivity(t, lead.id, { kind: "STAGE", note: label, actorEmail: actor(req) });
         }
         if ((next.ownerEmail || null) !== (lead.ownerEmail || null)) {
@@ -2246,6 +2252,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
         }
         // Actually reaching them moves a NEW lead on by itself and clears the no-answer streak; an unanswered call does not.
+        // A third unanswered try turns a planned call or WhatsApp into another way in (founder 2026-10-17: 'we want every
+        // lead to be serviced'); a step the rep typed themselves is kept.
         const reached = outcome === "REACHED" || outcome === "REPLIED" || ["VISIT", "DEMO"].includes(kind);
         await t.none(
           `update sales_leads set
@@ -2277,6 +2285,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         );
         if (body.stage === "DEMO" && ["NEW", "CONTACTED"].includes(String(lead.stage || "").toUpperCase())) {
           await t.none(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1,'STAGE',$2,$3)`, [lead.id, "Moved to Demo: demo booked", actor(req)]);
+        }
+        if (NOT_REACHED.includes(outcome)) {
+          await t.none(
+            `update sales_leads set next_step = 'No answer ×' || no_answer_count || ': visit, email or message them on Facebook'
+              where id = $1 and no_answer_count >= 3 and (next_step is null or next_step ~* '^(call|whatsapp|try|phone|ring|follow)')`, [lead.id]);
         }
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
@@ -2558,6 +2571,17 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   );
 
   // ---- report: how the pipeline is performing ------------------------------------------------------------
+  // Lead health (founder 2026-10-17): where churches leak out of the pipeline and where to improve. A rep sees their own.
+  router.get(
+    "/sales/health",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const rep = isRep(req) ? me.email : email(req.query.rep) || null;
+      res.json(await buildLeadHealth(db, { repEmail: rep }));
+    })
+  );
+
   router.get(
     "/sales/report",
     requireSales,
@@ -2579,7 +2603,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         db.one(`select count(*)::int as total, count(*) filter (where l.stage = 'WON')::int as won, count(*) filter (where l.stage = 'LOST')::int as lost,
                        round(avg(extract(epoch from (l.won_at - l.created_at)) / 86400) filter (where l.stage = 'WON'))::int as "avgDaysToWon"
                 from sales_leads l where ${where} and l.created_at < now() - interval '45 days'`, params),
-        db.any(`select lower(coalesce(nullif(trim(l.lost_reason), ''), 'no reason given')) as reason, count(*)::int as n from sales_leads l where ${where} and l.stage = 'LOST' group by 1 order by n desc limit 6`, params),
+        db.any(`select coalesce(l.lost_category, 'OTHER') as category, count(*)::int as n from sales_leads l where ${where} and l.stage = 'LOST' group by 1 order by n desc`, params)
+          .then((rows) => rows.map((r) => ({ reason: LOST_CATEGORIES[r.category] || r.category, n: r.n }))),
         db.any(`select l.source, count(*)::int as n, count(*) filter (where l.stage = 'WON')::int as won from sales_leads l where ${where} group by l.source order by n desc`, params),
         db.any(`select a.kind, count(*)::int as n from sales_activities a join sales_leads l on l.id = a.lead_id where ${where} and a.created_at >= now() - interval '30 days' and a.actor_email <> 'system' group by a.kind order by n desc`, params),
         isRep(req) ? Promise.resolve([]) : db.any(`select lower(r.email) as email, r.full_name as name,
