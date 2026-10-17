@@ -574,13 +574,67 @@
      Facebook pages are read here; Find churches and Facebook links land here too. ---- */
   var SOURCE_WORD={SCREENSHOT:'Picture',GOOGLE:'Google Maps',FACEBOOK:'Facebook',FACEBOOK_LINK:'Facebook link'};
   /** The Found screen in any host: the CRM pipeline's Found pill, the owner's CRM › Found tab, the rep's Found tab. */
+  // the owner's two lists in Found: churches waiting, and churches given to reps with what became of each
+  // (founder 2026-10-17: 'continue to have the list of churches i gave then show the ones actioned and not actioned')
+  var FOUND_START_VIEW=null;
+  function foundPills(ctx, counts, onPick){
+    var pills=make('div','page-pills sales-crm-views'); pills.setAttribute('role','tablist'); pills.setAttribute('aria-label','Found'); pills.style.marginBottom='12px';
+    [['waiting','Waiting',counts.waiting],['given','Given to reps',counts.givenWaiting]].forEach(function(v){
+      var on=(ctx.view||'waiting')===v[0]; var b=make('button','page-pill'+(on?' on':'')); b.type='button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected',on?'true':'false');
+      b.appendChild(document.createTextNode(v[1])); b.appendChild(make('b','',v[2]||0)); if(v[0]==='given') b.title='Not acted on yet';
+      b.addEventListener('click',function(){ if(!on){ ctx.view=v[0]; onPick(); } }); pills.appendChild(b); });
+    return pills;
+  }
+  function renderGivenInto(host, ctx){
+    function again(){ return renderFoundInto(host, ctx); }
+    return request('/found?status=GIVEN'+(ctx.rep?'&rep='+encodeURIComponent(ctx.rep):'')).then(function(d){
+      if(ctx.onCount) ctx.onCount(d.counts.waiting);
+      clear(host); var tableHost=host;
+      var pills=foundPills(ctx,d.counts,again);
+      var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Given to reps'); tools.style.marginBottom='12px';
+      var wf=make('label','field'); wf.appendChild(make('span','','Rep')); var sel=make('select');
+      [{value:'',label:'Every rep'}].concat((d.reps||[]).map(function(r){ return {value:r.ownerEmail,label:r.ownerName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; if(o.value===(ctx.rep||'')) op.selected=true; sel.appendChild(op); });
+      sel.addEventListener('change',function(){ ctx.rep=sel.value; again(); }); wf.appendChild(sel); tools.appendChild(wf);
+      host.appendChild(pills); host.appendChild(tools);
+      if(ctx.card){ tableHost=make('section','card sunset sales-crm-records'); tableHost.setAttribute('data-sunset-record','1'); host.appendChild(tableHost); }
+      // one line a rep: given, acted on (moved or cleared), still waiting
+      var reps=(d.reps||[]).filter(function(r){ return !ctx.rep||r.ownerEmail===ctx.rep; });
+      if(reps.length){ var sum=make('div','rows found-given-summary'); sum.style.marginBottom='12px';
+        reps.forEach(function(r){ var acted=r.moved+r.cleared;
+          sum.appendChild(illoRow('ob-people',r.ownerName,r.given+' given · '+acted+' acted on ('+r.moved+' to the pipeline, '+r.cleared+' cleared) · '+r.waiting+' waiting',make('em','stw '+(r.waiting?'wait':'ok'),r.waiting?r.waiting+' waiting':'All done'))); });
+        tableHost.appendChild(sum); }
+      var items=d.items||[];
+      if(!items.length){ var em=make('div','empty-state sunset'); em.appendChild(illoEl('ob-church')); em.appendChild(make('b','','Nothing given yet'));
+        em.appendChild(make('span','','Choose churches on Waiting and press Give to a rep. They show here with what the rep did.')); tableHost.appendChild(em); return; }
+      var list=make('div','rows found-list');
+      items.forEach(function(f){
+        var who=String(f.ownerName||'').split(' ')[0]; var waiting=['READING','WAITING','FAILED'].indexOf(f.status)>=0;
+        var days=Math.floor((Date.now()-new Date(f.givenAt).getTime())/864e5);
+        var stage=(STAGES.filter(function(x){ return x[0]===f.leadStage; })[0]||[])[1];
+        var what=waiting?'Not acted on yet'+(days>=1?' · waiting '+days+' day'+(days===1?'':'s'):'')
+          :f.status==='MOVED'?'Moved to the pipeline '+whenLabel(f.doneAt).replace(/ \d\d:\d\d$/,'')+(f.leadId?(stage?' · stage '+stage:'')+(f.leadNextStepAt&&f.leadStage!=='WON'&&f.leadStage!=='LOST'?' · next step '+whenLabel(f.leadNextStepAt):''):' · removed from the CRM since')
+          :'Cleared '+whenLabel(f.doneAt).replace(/ \d\d:\d\d$/,'')+(f.dismissedReason?' · '+f.dismissedReason:'');
+        var bits=['Given to '+who+' '+whenLabel(f.givenAt).replace(/ \d\d:\d\d$/,''),f.area,what].filter(Boolean).join(' · ');
+        var tag=make('em','stw '+(waiting?(days>=7?'late':'wait'):f.status==='MOVED'?'ok':'off'),waiting?'Waiting':f.status==='MOVED'?'In pipeline':'Cleared');
+        var row=illoRow('ob-church',f.churchName||'A picture',bits,tag);
+        if(f.status==='MOVED'&&f.leadId&&window.SalesCrm&&window.SalesCrm.openLead){ row.setAttribute('role','button'); row.tabIndex=0; row.style.cursor='pointer'; row.title='Open the church';
+          var go=function(){ window.SalesCrm.openLead(f.leadId); };
+          row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } }); }
+        list.appendChild(row);
+      });
+      tableHost.appendChild(list);
+    });
+  }
   function renderFoundInto(host, ctx){
     ctx=ctx||{}; var state={role:ctx.role,reps:ctx.reps||[]}; var foundPicked={};
     function again(){ return renderFoundInto(host, ctx); }
     host.classList.add('sales-crm','section-page-generated');
+    if(ctx.role==='OWNER'&&FOUND_START_VIEW){ ctx.view=FOUND_START_VIEW; FOUND_START_VIEW=null; }
+    if(ctx.role==='OWNER'&&ctx.view==='given') return renderGivenInto(host, ctx);
     return request('/found').then(function(d){
       var items=d.items||[]; if(ctx.onCount) ctx.onCount(d.counts.waiting);
       clear(host); var tableHost=host;
+      if(ctx.role==='OWNER') host.appendChild(foundPills(ctx,d.counts,again));
       // the CRM's filter bar (as Team activity): who gets them as a labelled field, the actions on the right
       // (founder 2026-10-17: 'fix ui/ux' — the bare select and loose buttons did not look like the portal)
       var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Found');
@@ -1218,7 +1272,7 @@
         clear(rows); paintNotifCount(d.unread||0);
         if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet',IS_OWNER_PORTAL?'Updates from the team and comments show here':'Comments on your churches and churches given to you show here')); return; }
         d.items.forEach(function(n){
-          var row=illoRow(n.kind==='FOUND'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
+          var row=illoRow(n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
           if(!n.readAt) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
           var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
@@ -1226,7 +1280,8 @@
             if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); openActivity({rep:n.actorEmail,when:'week',leadId:n.leadId}); return; }
             if(n.leadId){ p.close(null); openLead(n.leadId); return; }
             // churches given to the rep: open their Found tab (the rep's page has a Found tab, the owner's CRM a Found pill)
-            if(n.kind==='FOUND'){ p.close(null); var ft=document.querySelector('nav button[data-tab="found"]')||Array.prototype.filter.call(document.querySelectorAll('.panel[data-panel="crm"] .section-tabs button'),function(b){ return b.textContent.trim()==='Found'; })[0]; if(ft) ft.click(); } };
+            if(n.kind==='FOUND_DONE') FOUND_START_VIEW='given';
+            if(n.kind==='FOUND'||n.kind==='FOUND_DONE'){ p.close(null); var ft=document.querySelector('nav button[data-tab="found"]')||Array.prototype.filter.call(document.querySelectorAll('.panel[data-panel="crm"] .section-tabs button'),function(b){ return b.textContent.trim()==='Found'; })[0]; if(ft) ft.click(); } };
           row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });
           rows.appendChild(row);
         });

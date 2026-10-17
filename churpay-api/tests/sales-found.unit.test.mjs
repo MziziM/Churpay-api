@@ -49,3 +49,15 @@ test("the owner gives Found churches to a rep, who chooses when to start (founde
   const digest = await readFile(new URL("../src/sales-digest-jobs.js", import.meta.url), "utf8");
   assert.match(digest, /waiting in Found/, "the morning email counts them");
 });
+
+test("the owner hears when a rep acts on churches they gave, and keeps a Given list (founder 2026-10-17)", async () => {
+  const src = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const move = src.slice(src.indexOf('"/sales/found/move"'), src.indexOf('"/sales/found/give"'));
+  assert.match(move, /tellGiver\(req, forGiver, "MOVED"\)/);
+  const dismiss = src.slice(src.indexOf('"/sales/found/dismiss"'), src.indexOf('"/sales/found/dismiss"') + 1400);
+  assert.match(dismiss, /tellGiver\(req, forGiver, "CLEARED"\)/);
+  assert.match(src, /status \|\| ""\)\.toUpperCase\(\) === "GIVEN" && !isRep\(req\)/, "only the owner sees the Given list");
+  const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(ui, /'Given to reps'/);
+  assert.match(ui, /n\.kind==='FOUND_DONE'\) FOUND_START_VIEW='given'/);
+});

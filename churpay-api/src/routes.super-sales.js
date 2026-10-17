@@ -1368,6 +1368,29 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       else await addNotification({ to, kind: "FOUND", actorEmail: byEmail, title, body });
     } catch (err) { console.error("[super/sales] found notification failed", err?.message || err); }
   }
+  // the owner hears when a rep acts on churches the owner gave them (founder 2026-10-17: 'i want notifications of
+  // churches that i gave that have been actioned'): one notification per giver for each move or clear
+  async function tellGiver(req, done, verb) {
+    try {
+      const by = actor(req);
+      const groups = {};
+      for (const d of done) if (d.givenBy && d.givenBy !== by) (groups[d.givenBy] = groups[d.givenBy] || []).push(d);
+      if (!Object.keys(groups).length) return;
+      const me = await db.oneOrNone(`select full_name as "fullName" from sales_reps where lower(email) = $1`, [by]);
+      const first = String(me?.fullName || by).split(" ")[0];
+      for (const [to, list] of Object.entries(groups)) {
+        const n = list.length;
+        const title = verb === "MOVED"
+          ? `${first} moved ${n === 1 ? list[0].churchName : `${n} churches you gave`} to the pipeline`
+          : `${first} cleared ${n === 1 ? list[0].churchName : `${n} churches you gave`}`;
+        const names = list.slice(0, 8).map((d) => d.churchName).join(", ") + (n > 8 ? ` and ${n - 8} more` : "");
+        const day = list[0].when ? new Date(list[0].when).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "short" }) : "";
+        const body = verb === "MOVED" ? `${n === 1 ? "" : names + ". "}${day ? `First step ${day}` : "Now in their pipeline"}.`
+          : `${n === 1 ? "" : names + ". "}${list[0].reason || "Not a church we will contact"}.`;
+        await addNotification({ to, kind: "FOUND_DONE", leadId: verb === "MOVED" && n === 1 ? list[0].leadId : null, actorEmail: by, title, body });
+      }
+    } catch (err) { console.error("[super/sales] found done notification failed", err?.message || err); }
+  }
   async function waitingTwin(t, { name, phone, link }) {
     const nine = String(phone || "").replace(/\D/g, "").slice(-9);
     return t.oneOrNone(
@@ -1408,6 +1431,28 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       // the pipeline's tab count only (cheap, on every pipeline load)
       if (req.query.count) { const cp0 = []; return res.json({ counts: await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp0)}`, cp0) }); }
+      // the owner's Given list: every church given to a rep, waiting or acted on, with what became of it
+      if (String(req.query.status || "").toUpperCase() === "GIVEN" && !isRep(req)) {
+        const gp = []; let repFilter = "";
+        if (req.query.rep) { gp.push(email(req.query.rep)); repFilter = `and lower(f.owner_email) = $${gp.length}`; }
+        const [items, reps] = await Promise.all([
+          db.any(
+            `select ${FOUND_COLUMNS}, f.given_at as "givenAt", f.done_at as "doneAt", f.dismissed_reason as "dismissedReason",
+                    l.stage as "leadStage", l.next_step as "leadNextStep", l.next_step_at as "leadNextStepAt"
+               from sales_found f left join sales_reps r on lower(r.email) = lower(f.owner_email) left join sales_leads l on l.id = f.lead_id
+              where f.given_at is not null ${repFilter}
+              order by (f.status in ('READING','WAITING','FAILED')) desc, coalesce(f.done_at, f.given_at) desc limit 300`, gp),
+          db.any(
+            `select lower(f.owner_email) as "ownerEmail", coalesce(max(r.full_name), lower(f.owner_email)) as "ownerName", count(*)::int as given,
+                    count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting,
+                    count(*) filter (where f.status = 'MOVED')::int as moved, count(*) filter (where f.status = 'DISMISSED')::int as cleared
+               from sales_found f left join sales_reps r on lower(r.email) = lower(f.owner_email)
+              where f.given_at is not null group by lower(f.owner_email) order by 2`),
+        ]);
+        const counts = await db.one(`select count(*) filter (where status in ('READING','WAITING','FAILED'))::int as waiting,
+          count(*) filter (where given_at is not null and status in ('READING','WAITING','FAILED'))::int as "givenWaiting" from sales_found`);
+        return res.json({ items, reps, counts });
+      }
       const done = String(req.query.status || "").toUpperCase() === "DONE";
       const params = [];
       const where = foundScope(req, params);
@@ -1418,6 +1463,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!done) await markInCrm(items.map((i) => Object.assign(i, { name: i.churchName || "" })));
       const cp = [];
       const c = await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp)}`, cp);
+      if (!isRep(req)) c.givenWaiting = (await db.one(`select count(*)::int as n from sales_found where given_at is not null and status in ('READING','WAITING','FAILED')`)).n;
       res.json({ items, counts: c, reader: readerConfigured() });
     })
   );
@@ -1506,7 +1552,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!ids.length) throw failure(400, "Choose at least one church.");
       // the first step's day and time, as the rep chose it; today if none was given
       const whenFirst = req.body?.nextStepAt ? parseWhen(req.body.nextStepAt) : null;
-      const moved = [], skipped = [];
+      const moved = [], skipped = [], forGiver = [];
       for (const id of ids) {
         const f = await loadFound(req, id);
         if (!["WAITING", "FAILED"].includes(f.status)) continue;
@@ -1532,7 +1578,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           return row;
         });
         moved.push({ id: lead.id, churchName: f.churchName, ownerEmail });
+        forGiver.push({ givenBy: f.givenBy, churchName: f.churchName, leadId: lead.id, when: whenFirst });
       }
+      await tellGiver(req, forGiver, "MOVED");
       const byOwner = {};
       for (const m of moved) if (m.ownerEmail && m.ownerEmail !== actor(req)) (byOwner[m.ownerEmail] = byOwner[m.ownerEmail] || []).push(m.churchName);
       for (const [to, names] of Object.entries(byOwner)) notifyAssigned(to, names, actor(req));
@@ -1562,13 +1610,16 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       await loadActor(req);
       const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 200);
-      let n = 0;
+      let n = 0; const forGiver = [];
+      const reason = text(req.body?.reason, 200) || "Not a church we will contact";
       for (const id of ids) {
         const f = await loadFound(req, id);
         const r = await db.result(`update sales_found set status = 'DISMISSED', dismissed_reason = $2, done_at = now(), updated_at = now() where id = $1 and status in ('READING','WAITING','FAILED')`,
-          [f.id, text(req.body?.reason, 200) || "Not a church we will contact"]);
+          [f.id, reason]);
         n += r.rowCount || 0;
+        if (r.rowCount) forGiver.push({ givenBy: f.givenBy, churchName: f.churchName || "A picture", reason });
       }
+      await tellGiver(req, forGiver, "CLEARED");
       res.json({ dismissed: n });
     })
   );
