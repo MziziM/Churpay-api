@@ -24,7 +24,8 @@ export function saPhone(raw) {
 
 /** "12 Main Rd, Tembisa, 1632, South Africa" → "12 Main Rd, Tembisa" (the CRM's area; the town is read from it). */
 export function areaFromAddress(address) {
-  return String(address || "").replace(/,?\s*South Africa\s*$/i, "").replace(/,?\s*\b\d{4}\b(?=\s*(,|$))/g, "").replace(/\s*,\s*$/, "").trim().slice(0, 120) || null;
+  // the postcode first (it can come after the country), then the country
+  return String(address || "").replace(/,?\s*\b\d{3,4}\b(?=\s*(,|$))/g, "").replace(/,?\s*South Africa\s*(?=,|$)/i, "").replace(/\s*,\s*$/, "").trim().slice(0, 120) || null;
 }
 
 /** A search typed as an area ("Tembisa") becomes a church search; "Rhema Tembisa" is searched as typed. */

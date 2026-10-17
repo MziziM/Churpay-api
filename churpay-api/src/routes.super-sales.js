@@ -14,6 +14,7 @@ import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js"
 import { churchHealth } from "./sales-church-health.js";
 import { normalizeLink, nameFromLink, linksFromText } from "./sales-lead-links.js";
 import { finderConfig, searchGoogle, searchFacebook } from "./church-finder.js";
+import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 
 
@@ -1282,34 +1283,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const links = (Array.isArray(body.links) ? body.links.map(normalizeLink).filter(Boolean) : linksFromText(body.text)).slice(0, 100);
       if (!links.length) throw failure(400, "Paste at least one Facebook page link, like facebook.com/GraceFamilyChurch.");
       const ownerEmail = await resolveOwner(req, body.ownerEmail, actor(req));
-      const added = [], skipped = [];
-      for (const link of links) {
-        const onLead = await db.oneOrNone(`select church_name as "churchName" from sales_leads where lower(link) = lower($1) limit 1`, [link]);
-        if (onLead) { skipped.push({ link, churchName: onLead.churchName, why: "This page is already on a lead" }); continue; }
-        const guess = nameFromLink(link);
-        if (guess) {
-          // a lead from a link has no area yet, so the same name anywhere in the open pipeline counts as the same church
-          const twin = await db.oneOrNone(
-            `select l.id, l.church_name as "churchName", coalesce(r.full_name, l.owner_email) as "ownerName" ${LEAD_FROM}
-             where l.stage <> 'LOST' and lower(l.church_name) = lower($1) order by l.created_at limit 1`, [guess]);
-          if (twin) {
-            await db.none(`update sales_leads set link = $2, updated_at = now() where id = $1 and link is null`, [twin.id, link]);
-            skipped.push({ link, churchName: twin.churchName, why: `Already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}` });
-            continue;
-          }
-        }
-        const churchName = guess || `Church on Facebook ${added.length + skipped.length + 1}`;
-        const row = await db.one(
-          `insert into sales_leads (church_name, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link)
-           values ($1, 'RESEARCH', 'Facebook', 'UNSURE', 'NEW', $2,
-                   (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $3, $4, $5) returning id`,
-          [churchName, guess ? "Fill the details from their Facebook page" : "Open the Facebook page: name and number", ownerEmail, actor(req), link]
-        );
-        added.push({ id: row.id, churchName, link });
-      }
-      // the owner pasted them for a rep: the rep hears that the churches are theirs
-      if (added.length && ownerEmail && ownerEmail !== actor(req)) notifyAssigned(ownerEmail, added.map((a) => a.churchName), actor(req));
-      res.status(201).json({ added, skipped });
+      // into Found first (founder 2026-10-17): a rep checks each church before it joins the pipeline
+      const out = await addToFound(req, links.map((link, i) => ({ source: "FACEBOOK_LINK", name: nameFromLink(link) || `Church on Facebook ${i + 1}`, link })), ownerEmail);
+      res.status(201).json(out);
     })
   );
 
@@ -1355,25 +1331,189 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const items = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, 60);
       if (!items.length) throw failure(400, "Choose at least one church.");
       const ownerEmail = await resolveOwner(req, req.body?.ownerEmail, actor(req));
-      const added = [], skipped = [];
-      for (const it of items) {
-        const r = { name: text(it.name, 160), phone: text(it.phone, 40), area: text(it.area, 120), link: normalizeLink(it.link), mapsLink: normalizeLink(it.mapsLink), website: normalizeLink(it.website) };
-        if (!r.name) continue;
-        const [checked] = await markInCrm([{ ...r }]);
-        if (checked.inCrm) { skipped.push({ churchName: checked.inCrm.churchName, why: `Already in the pipeline${checked.inCrm.ownerName ? " with " + checked.inCrm.ownerName : ""}` }); continue; }
-        const fromFacebook = String(it.source || "").toUpperCase() === "FACEBOOK";
-        const row = await db.one(
-          `insert into sales_leads (church_name, phone, email, area, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link)
-           values ($1, nullif($2,''), nullif($3,''), nullif($4,''), 'RESEARCH', $5, 'UNSURE', 'NEW', $6,
-                   (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $7, $8, $9) returning id`,
-          [r.name, r.phone, email(it.email), r.area, fromFacebook ? "Facebook" : "Google Maps",
-            r.phone ? "Call or WhatsApp: introduce Churpay" : "Find their number", ownerEmail, actor(req), r.link || r.website || r.mapsLink]);
-        const town = townFromArea(r.area);
-        if (town) await db.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
-        added.push({ id: row.id, churchName: r.name });
+      const out = await addToFound(req, items.map((it) => ({
+        source: String(it.source || "").toUpperCase() === "FACEBOOK" ? "FACEBOOK" : "GOOGLE", name: it.name, phone: it.phone, email: it.email,
+        area: it.area, link: it.link || it.website || it.mapsLink, website: it.website, rating: it.rating, ratings: it.ratings,
+      })), ownerEmail);
+      res.status(201).json(out);
+    })
+  );
+
+  // ---- Found (founder 2026-10-17): churches waiting to be checked before they join the pipeline ----------------------
+  // Screenshots of Facebook pages (read by CHUR AI's model), Google Maps results and Facebook links land here. A rep
+  // sees what they found or were given; the owner sees everything.
+  const FOUND_COLUMNS = `f.id, f.source, f.status, f.church_name as "churchName", f.phone, f.email, f.area, f.link, f.website, f.rating::float as rating,
+    f.ratings, f.read_note as "readNote", (f.screenshot is not null) as "hasScreenshot", lower(f.owner_email) as "ownerEmail",
+    coalesce(r.full_name, f.owner_email) as "ownerName", f.created_by as "createdBy", f.lead_id as "leadId", f.created_at as "createdAt"`;
+  const foundScope = (req, params) => {
+    if (!isRep(req)) return "true";
+    params.push(actor(req));
+    return `(lower(f.created_by) = $${params.length} or lower(f.owner_email) = $${params.length})`;
+  };
+  async function waitingTwin(t, { name, phone, link }) {
+    const nine = String(phone || "").replace(/\D/g, "").slice(-9);
+    return t.oneOrNone(
+      `select id, church_name as "churchName" from sales_found where status in ('READING','WAITING') and (
+         ($1 <> '' and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = $1) or ($2 <> '' and lower(link) = lower($2)) or ($3 <> '' and lower(church_name) = lower($3)))
+       limit 1`, [nine.length === 9 ? nine : "", link || "", name || ""]);
+  }
+  async function addToFound(req, rows, ownerEmail) {
+    const added = [], skipped = [];
+    for (const it of rows) {
+      const r = { name: text(it.name, 160), phone: text(it.phone, 40), email: email(it.email), area: text(it.area, 120), link: normalizeLink(it.link), website: normalizeLink(it.website) };
+      if (!r.name) continue;
+      const [checked] = await markInCrm([{ ...r, mapsLink: null }]);
+      if (checked.inCrm) { skipped.push({ churchName: checked.inCrm.churchName, link: r.link || "", why: `Already in the pipeline${checked.inCrm.ownerName ? " with " + checked.inCrm.ownerName : ""}` }); continue; }
+      const twin = await waitingTwin(db, r);
+      if (twin) { skipped.push({ churchName: twin.churchName, link: r.link || "", why: "Already waiting in Found" }); continue; }
+      const row = await db.one(
+        `insert into sales_found (source, church_name, phone, email, area, link, website, rating, ratings, owner_email, created_by)
+         values ($1, $2, nullif($3,''), nullif($4,''), nullif($5,''), $6, $7, $8, $9, $10, $11) returning id`,
+        [it.source, r.name, r.phone, r.email, r.area, r.link, r.website, Number.isFinite(Number(it.rating)) && it.rating ? Number(it.rating) : null,
+          Number.isFinite(Number(it.ratings)) ? Math.trunc(Number(it.ratings)) : null, ownerEmail, actor(req)]);
+      added.push({ id: row.id, churchName: r.name });
+    }
+    return { added, skipped, found: true };
+  }
+  async function loadFound(req, id) {
+    const params = [uuid(id)];
+    const row = await db.oneOrNone(`select ${FOUND_COLUMNS} from sales_found f left join sales_reps r on lower(r.email) = lower(f.owner_email) where f.id = $1 and ${foundScope(req, params)}`, params);
+    if (!row) throw failure(404, "That church is not in Found.");
+    return row;
+  }
+
+  router.get(
+    "/sales/found",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      // the pipeline's tab count only (cheap, on every pipeline load)
+      if (req.query.count) { const cp0 = []; return res.json({ counts: await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp0)}`, cp0) }); }
+      const done = String(req.query.status || "").toUpperCase() === "DONE";
+      const params = [];
+      const where = foundScope(req, params);
+      const items = await db.any(
+        `select ${FOUND_COLUMNS} from sales_found f left join sales_reps r on lower(r.email) = lower(f.owner_email)
+          where ${where} and f.status ${done ? "in ('MOVED','DISMISSED')" : "in ('READING','WAITING','FAILED')"}
+          order by ${done ? "f.done_at desc nulls last" : "(f.status = 'FAILED') desc, f.created_at desc"} limit 200`, params);
+      if (!done) await markInCrm(items.map((i) => Object.assign(i, { name: i.churchName || "" })));
+      const cp = [];
+      const c = await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp)}`, cp);
+      res.json({ items, counts: c, reader: readerConfigured() });
+    })
+  );
+  router.get(
+    "/sales/found/:id/screenshot",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const params = [uuid(req.params.id)];
+      const row = await db.oneOrNone(`select f.screenshot, f.screenshot_mime from sales_found f where f.id = $1 and ${foundScope(req, params)}`, params);
+      if (!row?.screenshot) throw failure(404, "No screenshot.");
+      res.setHeader("Content-Type", /^image\/(png|jpeg|webp)$/.test(row.screenshot_mime || "") ? row.screenshot_mime : "image/jpeg");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      res.end(row.screenshot);
+    })
+  );
+  // one screenshot a request: it is read while the rep waits (a few seconds) and comes back as a row to check
+  router.post(
+    "/sales/found/screenshot",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const dataUrl = String(req.body?.data || "");
+      const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+      if (!m) throw failure(400, "Choose a screenshot (a PNG or JPEG picture).");
+      const bytes = Buffer.from(m[2], "base64");
+      if (bytes.length > 6 * 1024 * 1024) throw failure(400, "That screenshot is too big.");
+      const ownerEmail = await resolveOwner(req, req.body?.ownerEmail, actor(req));
+      const row = await db.one(`insert into sales_found (source, status, screenshot, screenshot_mime, owner_email, created_by) values ('SCREENSHOT', 'READING', $1, $2, $3, $4) returning id`,
+        [bytes, m[1], ownerEmail, actor(req)]);
+      let fields;
+      try { fields = await readChurchScreenshot(dataUrl, { identity: `crm:${actor(req)}` }); }
+      catch (err) {
+        await db.none(`update sales_found set status = 'FAILED', read_note = $2, updated_at = now() where id = $1`, [row.id, text(err.message, 300)]);
+        return res.status(201).json({ item: await loadFound(req, row.id), error: err.message });
       }
-      if (added.length && ownerEmail && ownerEmail !== actor(req)) notifyAssigned(ownerEmail, added.map((a) => a.churchName), actor(req));
-      res.status(201).json({ added, skipped });
+      const twinCrm = fields.churchName || fields.phone ? (await markInCrm([{ name: fields.churchName || "", phone: fields.phone, link: fields.link, website: fields.website, mapsLink: null }]))[0].inCrm : null;
+      const note = [!fields.isChurch ? "This does not look like a church page." : "", fields.note || "", !fields.churchName ? "The name could not be read." : ""].filter(Boolean).join(" ") || null;
+      await db.none(
+        `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, updated_at = now() where id = $1`,
+        [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note]);
+      const item = await loadFound(req, row.id);
+      res.status(201).json({ item: Object.assign(item, { inCrm: twinCrm }) });
+    })
+  );
+  router.patch(
+    "/sales/found/:id",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const f = await loadFound(req, req.params.id);
+      const b = req.body || {}; const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
+      await db.none(
+        `update sales_found set church_name = $2, phone = nullif($3,''), email = nullif($4,''), area = nullif($5,''), link = $6, status = case when status = 'FAILED' then 'WAITING' else status end, updated_at = now() where id = $1`,
+        [f.id, has("churchName") ? text(b.churchName, 160) : f.churchName, has("phone") ? text(b.phone, 40) : f.phone || "", has("email") ? email(b.email) : f.email || "",
+          has("area") ? text(b.area, 120) : f.area || "", has("link") ? normalizeLink(b.link) : f.link]);
+      res.json({ item: await loadFound(req, f.id) });
+    })
+  );
+  // into the pipeline: one lead each, with the step that fits what is known; a church already there is not doubled
+  router.post(
+    "/sales/found/move",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 100);
+      if (!ids.length) throw failure(400, "Choose at least one church.");
+      const moved = [], skipped = [];
+      for (const id of ids) {
+        const f = await loadFound(req, id);
+        if (!["WAITING", "FAILED"].includes(f.status)) continue;
+        if (!f.churchName) { skipped.push({ churchName: "A screenshot", why: "Add the church's name first" }); continue; }
+        const [checked] = await markInCrm([{ name: f.churchName, phone: f.phone, link: f.link, website: f.website, mapsLink: null }]);
+        if (checked.inCrm) {
+          await db.none(`update sales_found set status = 'DISMISSED', dismissed_reason = $2, lead_id = $3, done_at = now(), updated_at = now() where id = $1`, [f.id, `Already in the pipeline as ${checked.inCrm.churchName}`, checked.inCrm.id]);
+          skipped.push({ churchName: f.churchName, why: `Already in the pipeline${checked.inCrm.ownerName ? " with " + checked.inCrm.ownerName : ""}` }); continue;
+        }
+        const ownerEmail = await resolveOwner(req, req.body?.ownerEmail || f.ownerEmail || undefined, actor(req));
+        const isFacebook = /facebook\.com/.test(f.link || "");
+        const step = f.phone ? "Call or WhatsApp: introduce Churpay" : f.email ? "Email: introduce Churpay" : isFacebook ? "Fill the details from their Facebook page" : "Find their number";
+        const detail = { SCREENSHOT: "Facebook screenshot", GOOGLE: "Google Maps", FACEBOOK: "Facebook", FACEBOOK_LINK: "Facebook" }[f.source] || "Found";
+        const lead = await db.tx(async (t) => {
+          const row = await t.one(
+            `insert into sales_leads (church_name, phone, email, area, source, source_detail, interest, stage, next_step, next_step_at, owner_email, created_by, link)
+             values ($1, nullif($2,''), nullif($3,''), nullif($4,''), 'RESEARCH', $5, 'UNSURE', 'NEW', $6,
+                     (date_trunc('day', now() at time zone 'Africa/Johannesburg') + interval '23 hours') at time zone 'Africa/Johannesburg', $7, $8, $9) returning id`,
+            [f.churchName, f.phone || "", f.email || "", f.area || "", detail, step, ownerEmail, actor(req), f.link || f.website]);
+          const town = townFromArea(f.area);
+          if (town) await t.none(`update sales_leads set town = $2 where id = $1`, [row.id, town]);
+          await t.none(`update sales_found set status = 'MOVED', lead_id = $2, owner_email = $3, done_at = now(), updated_at = now() where id = $1`, [f.id, row.id, ownerEmail]);
+          return row;
+        });
+        moved.push({ id: lead.id, churchName: f.churchName, ownerEmail });
+      }
+      const byOwner = {};
+      for (const m of moved) if (m.ownerEmail && m.ownerEmail !== actor(req)) (byOwner[m.ownerEmail] = byOwner[m.ownerEmail] || []).push(m.churchName);
+      for (const [to, names] of Object.entries(byOwner)) notifyAssigned(to, names, actor(req));
+      res.json({ moved, skipped });
+    })
+  );
+  router.post(
+    "/sales/found/dismiss",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 200);
+      let n = 0;
+      for (const id of ids) {
+        const f = await loadFound(req, id);
+        const r = await db.result(`update sales_found set status = 'DISMISSED', dismissed_reason = $2, done_at = now(), updated_at = now() where id = $1 and status in ('READING','WAITING','FAILED')`,
+          [f.id, text(req.body?.reason, 200) || "Not a church we will contact"]);
+        n += r.rowCount || 0;
+      }
+      res.json({ dismissed: n });
     })
   );
 

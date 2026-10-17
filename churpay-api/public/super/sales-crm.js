@@ -826,8 +826,8 @@
       t.appendChild(make('span','',state.search?'Try the church name, the area or a phone number.':(state.view==='week'?'Add the churches you are speaking to and they will show here when a step is due.':'Leads move here as they progress.')));
       w.appendChild(t); return w;
     }
-    var EXTRA=function(){ return [['churches',state.role==='OWNER'?'Churches':'My churches'],['accounts','Denominations']]; };
-    function special(){ return (state.view==='churches'||state.view==='accounts')&&!state.search; }
+    var EXTRA=function(){ return [['found','Found'],['churches',state.role==='OWNER'?'Churches':'My churches'],['accounts','Denominations']]; };
+    function special(){ return (state.view==='found'||state.view==='churches'||state.view==='accounts')&&!state.search; }
     function renderTabs(){
       clear(tabs);
       VIEWS.forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); s.appendChild(make('b','',state.counts[v[0]]||0)); tabs.appendChild(s); });
@@ -898,7 +898,83 @@
         {label:'Open',align:'right',render:function(a){ return String(a.open); }}
       ];
     }
+    // how many churches wait in Found, on the tab, whichever view is open
+    function foundCount(){ return request('/found?count=1').then(function(d){ state.extraCounts=state.extraCounts||{}; state.extraCounts.found=d.counts.waiting; renderTabs(); }).catch(function(){}); }
+    /* ---- Found (founder 2026-10-17): churches waiting to be checked before they join the pipeline. Screenshots of
+       Facebook pages are read here; Find churches and Facebook links land here too. ---- */
+    var SOURCE_WORD={SCREENSHOT:'Facebook screenshot',GOOGLE:'Google Maps',FACEBOOK:'Facebook',FACEBOOK_LINK:'Facebook link'};
+    var foundPicked={};
+    function renderFound(){
+      return request('/found').then(function(d){
+        var items=d.items||[]; state.extraCounts=state.extraCounts||{}; state.extraCounts.found=d.counts.waiting; renderTabs(); foundPicked={};
+        clear(meta); clear(tableHost);
+        var bar=make('div','sales-crm-quick'); bar.style.flexWrap='wrap';
+        var up=make('button','btn primary'); up.type='button'; up.appendChild(icon('photo-plus')); up.appendChild(document.createTextNode(' Add screenshots'));
+        var file=make('input'); file.type='file'; file.accept='image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif'; file.multiple=true; file.hidden=true;
+        up.addEventListener('click',function(){ if(!d.reader){ toast('The screenshot reader is not set up on the server'); return; } file.click(); });
+        var who=null; if(state.role==='OWNER'){ who=make('select'); who.setAttribute('aria-label','Who gets them'); [{value:'',label:'Who gets them: me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; }).map(function(r){ return {value:r.email,label:'Who gets them: '+r.fullName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; who.appendChild(op); }); }
+        var move=make('button','btn ghost'); move.type='button'; move.appendChild(icon('arrow-right')); var moveLabel=document.createTextNode(' Move to pipeline'); move.appendChild(moveLabel); move.disabled=true;
+        var drop=make('button','btn ghost'); drop.type='button'; drop.appendChild(icon('x')); var dropLabel=document.createTextNode(' Not a church'); drop.appendChild(dropLabel); drop.disabled=true;
+        [up,file].concat(who?[who]:[]).concat([move,drop]).forEach(function(n){ bar.appendChild(n); });
+        var note=make('p','table-count-note',items.length?items.length+' waiting · tap a church to choose it, check what was read, then move it to the pipeline':'Nothing waiting. Add screenshots of church Facebook pages, use Find churches, or Add from Facebook.');
+        // the buttons above the list (the pipeline's note line sits under the table)
+        var head=make('div','found-head'); head.style.cssText='display:grid;gap:8px;margin:2px 0 12px'; head.appendChild(bar); head.appendChild(note); tableHost.appendChild(head);
+        function picked(){ var ids=Object.keys(foundPicked); move.disabled=drop.disabled=!ids.length; moveLabel.textContent=ids.length?' Move '+ids.length+' to pipeline':' Move to pipeline'; dropLabel.textContent=ids.length>1?' Not churches ('+ids.length+')':' Not a church'; }
+        var list=make('div','rows found-list');
+        items.forEach(function(f){
+          var reading=f.status==='READING', failed=f.status==='FAILED';
+          var title=f.churchName||(reading?'Reading the screenshot…':failed?'Could not be read':'Name not read');
+          var bits=[f.phone||'No phone',f.email,f.area,SOURCE_WORD[f.source]||f.source,f.ownerName&&state.role==='OWNER'?'for '+String(f.ownerName).split(' ')[0]:''].filter(Boolean).join(' · ');
+          var warn=f.inCrm?'Already in the pipeline'+(f.inCrm.ownerName?' with '+f.inCrm.ownerName:''):(f.readNote||'');
+          var tag=make('em','stw '+(f.inCrm?'late':failed?'late':reading?'wait':'new'),f.inCrm?'In the CRM':failed?'Check it':reading?'Reading':'Choose');
+          var row=illoRow('ob-church',title,bits+(warn?' · '+warn:''),tag);
+          if(f.hasScreenshot){ var old=row.querySelector('svg'); var img=make('img','found-shot'); img.alt='Screenshot'; img.style.cssText='width:56px;height:56px;object-fit:cover;object-position:top;border-radius:12px;flex:0 0 auto;cursor:zoom-in';
+            fileBlob('/found/'+f.id+'/screenshot').then(function(b){ img.src=URL.createObjectURL(b); }).catch(function(){});
+            img.addEventListener('click',function(ev){ ev.stopPropagation(); if(img.src) window.open(img.src,'_blank','noopener'); });
+            if(old) old.replaceWith(img); }
+          var span=row.querySelector('span');
+          var acts=make('div','sales-crm-row-btns'); acts.style.marginTop='6px';
+          var ed=make('button','btn ghost','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f); }); acts.appendChild(ed);
+          if(f.link){ var op=make('a','btn ghost',/facebook\.com/.test(f.link)?'Facebook page':'Open'); op.href=f.link; op.target='_blank'; op.rel='noopener'; op.addEventListener('click',function(ev){ ev.stopPropagation(); }); acts.appendChild(op); }
+          if(span) span.appendChild(acts);
+          if(!reading&&!f.inCrm){ row.setAttribute('role','button'); row.tabIndex=0;
+            var toggle=function(){ if(foundPicked[f.id]){ delete foundPicked[f.id]; tag.className='stw new'; tag.textContent='Choose'; } else { foundPicked[f.id]=f; tag.className='stw ok'; tag.textContent='Chosen'; } picked(); };
+            row.addEventListener('click',toggle); row.addEventListener('keydown',function(ev){ if(ev.target===row&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); toggle(); } }); }
+          else if(f.inCrm){ var cl=make('button','btn ghost','Clear'); cl.type='button'; cl.addEventListener('click',function(ev){ ev.stopPropagation(); request('/found/dismiss',{method:'POST',body:{ids:[f.id],reason:'Already in the pipeline'}}).then(function(){ renderFound(); }); }); acts.appendChild(cl); }
+          list.appendChild(row);
+        });
+        tableHost.appendChild(list);
+        file.addEventListener('change',function(){
+          var files=Array.prototype.slice.call(file.files||[]).slice(0,30); file.value=''; if(!files.length) return;
+          var done=0, bad=0; up.disabled=true;
+          function nextOne(i){
+            if(i>=files.length){ up.disabled=false; toast(done+' screenshot'+(done===1?'':'s')+' read'+(bad?' · '+bad+' could not be read':'')+'. Check them, then move them to the pipeline.'); return renderFound(); }
+            note.textContent='Reading screenshot '+(i+1)+' of '+files.length+'…';
+            return shrinkImage(files[i]).then(function(dataUrl){ return request('/found/screenshot',{method:'POST',body:{data:dataUrl,ownerEmail:who&&who.value?who.value:undefined}}); })
+              .then(function(r){ if(r&&r.error) bad++; else done++; }).catch(function(){ bad++; }).then(function(){ return nextOne(i+1); });
+          }
+          nextOne(0);
+        });
+        move.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return; move.disabled=true;
+          request('/found/move',{method:'POST',body:{ids:ids,ownerEmail:who&&who.value?who.value:undefined}}).then(function(r){
+            var n=(r.moved||[]).length, sk=r.skipped||[]; toast(n+' church'+(n===1?'':'es')+' moved to the pipeline'+(sk.length?' · '+sk.map(function(x){ return x.churchName+': '+x.why; }).join(' · '):''));
+            return renderFound(); }).catch(function(err){ move.disabled=false; toast(err.message||'Could not move them'); }); });
+        drop.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return;
+          formPanel({title:ids.length===1?'Not a church?':'Clear '+ids.length+' churches?',detail:'They leave Found and do not go to the pipeline.',mode:'Found',submitText:'Clear',fields:[{key:'reason',label:'Why (optional)',value:'',placeholder:'Not a church, closed, outside our area'}]})
+            .then(function(v){ if(!v) return; return request('/found/dismiss',{method:'POST',body:{ids:ids,reason:v.reason}}).then(function(){ toast('Cleared'); return renderFound(); }); }).catch(function(err){ toast(err.message||'Could not clear them'); }); });
+      });
+    }
+    function editFound(f){
+      formPanel({title:'Check the church',detail:(SOURCE_WORD[f.source]||'Found')+(f.readNote?' · '+f.readNote:''),mode:'Found',submitText:'Save',fields:[
+        {key:'churchName',label:'Church name',required:true,value:f.churchName||'',wide:true},
+        {key:'phone',label:'Phone / WhatsApp',type:'tel',inputmode:'tel',value:f.phone||''},
+        {key:'email',label:'Email',type:'email',value:f.email||''},
+        {key:'area',label:'Address or area',value:f.area||'',wide:true},
+        {key:'link',label:'Facebook page or website',type:'url',value:f.link||'',wide:true}
+      ]}).then(function(v){ if(!v) return; return request('/found/'+f.id,{method:'PATCH',body:v}).then(function(){ toast('Saved'); return renderFound(); }); }).catch(function(err){ toast(err.message||'Could not save'); });
+    }
     function loadSpecial(){
+      if(state.view==='found') return renderFound();
       if(state.view==='churches') return request('/churches').then(function(d){ state.extraCounts=state.extraCounts||{}; state.extraCounts.churches=d.totals.all; renderTabs();
         var t=d.totals; meta.textContent=t.all?t.all+' church'+(t.all===1?'':'es')+' · '+t.healthy+' healthy · '+t.growing+' growing · '+t.stopped+' stopped giving · '+t.notLive+' not live yet':'Churches you bring in land here once they sign up';
         if(window.BetaTables) BetaTables.renderInto(tableHost, churchColumns(), d.churches, (function(){ var w=make('div','beta-table-empty'); w.appendChild(icon('building-church')); var x=make('div'); x.appendChild(make('b','','No churches yet')); x.appendChild(make('span','','A lead lands here when its church signs up, with its go-live checklist and givers.')); w.appendChild(x); return w; })(), {ariaLabel:'Churches'}); });
@@ -947,7 +1023,7 @@
       loadScore();
       if(special()) return loadSpecial().catch(function(err){ meta.textContent="Couldn't load. "+(err.message||''); });
       var qs='?view='+(state.search?'all':state.view); if(state.search) qs+='&search='+encodeURIComponent(state.search); if(state.owner) qs+='&owner='+encodeURIComponent(state.owner);
-      return request('/leads'+qs).then(function(data){ state.counts=data.counts||{}; state.leads=data.leads||[]; renderTable(); })
+      return request('/leads'+qs).then(function(data){ state.counts=data.counts||{}; state.leads=data.leads||[]; renderTable(); foundCount(); })
         .catch(function(err){ meta.textContent="Couldn't load leads. "+(err.message||''); if(err.status===401&&opts.onSignedOut) opts.onSignedOut(); });
     }
     function loadReps(){
@@ -961,7 +1037,7 @@
     function keptLinks(){ try{ return sessionStorage.getItem('churpay.crm.fbLinks')||''; }catch(_e){ return ''; } }
     function keepLinks(v){ try{ if(v) sessionStorage.setItem('churpay.crm.fbLinks',v); else sessionStorage.removeItem('churpay.crm.fbLinks'); }catch(_e){} }
     function findChurches(){
-      var p=openPanel('Find churches','Search an area or a church name. Tick the churches to add; ones already in the CRM are marked.','CRM'); p.focus();
+      var p=openPanel('Find churches','Search an area or a church name. Tick the churches to add to Found; ones already in the CRM are marked.','CRM'); p.focus();
       var tools=make('form','beta-tools inline-action-card'); tools.setAttribute('aria-label','Find churches');
       var qf=make('label','field field-wide'); qf.appendChild(make('span','','Area or church')); var qi=make('input'); qi.type='search'; qi.placeholder='Tembisa, Soshanguve, Rhema Pretoria'; qi.required=true; qf.appendChild(qi); tools.appendChild(qf);
       var sf=make('label','field'); sf.appendChild(make('span','','Search on')); var ss=make('select'); [['GOOGLE','Google Maps'],['FACEBOOK','Facebook']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; ss.appendChild(op); }); sf.appendChild(ss); tools.appendChild(sf);
@@ -969,10 +1045,10 @@
       var go=make('button','btn primary'); go.type='submit'; go.appendChild(icon('search')); go.appendChild(document.createTextNode(' Search')); var ga=make('div','inline-page-actions'); ga.appendChild(go); tools.appendChild(ga);
       p.shell.appendChild(tools);
       var card=make('div','card sunset-overview'); var info=make('p','table-count-note','Type an area and press Search.'); var rows=make('div','rows'); card.appendChild(info); card.appendChild(rows);
-      var acts=make('div','sales-crm-quick'); var more=make('button','btn ghost','More results'); more.type='button'; more.style.display='none'; // .btn sets display, so hidden alone does not hide it var add=make('button','btn primary'); add.type='button'; add.disabled=true; add.appendChild(icon('plus')); var addLabel=document.createTextNode(' Add to the CRM'); add.appendChild(addLabel); acts.appendChild(more); acts.appendChild(add); card.appendChild(acts);
+      var acts=make('div','sales-crm-quick'); var more=make('button','btn ghost','More results'); more.type='button'; more.style.display='none'; // .btn sets display, so hidden alone does not hide it var add=make('button','btn primary'); add.type='button'; add.disabled=true; add.appendChild(icon('plus')); var addLabel=document.createTextNode(' Add to Found'); add.appendChild(addLabel); acts.appendChild(more); acts.appendChild(add); card.appendChild(acts);
       p.shell.appendChild(card);
       var chosen={}, next=null, lastQ='', lastSource='';
-      function count(){ var n=Object.keys(chosen).length; add.disabled=!n; addLabel.textContent=n?' Add '+n+' to the CRM':' Add to the CRM'; }
+      function count(){ var n=Object.keys(chosen).length; add.disabled=!n; addLabel.textContent=n?' Add '+n+' to Found':' Add to Found'; }
       function paint(results, append){
         if(!append) clear(rows);
         results.forEach(function(r){
@@ -1000,14 +1076,14 @@
       add.addEventListener('click',function(){
         var items=Object.keys(chosen).map(function(k){ return chosen[k]; }); if(!items.length) return; add.disabled=true;
         request('/find-churches/add',{method:'POST',body:{items:items,ownerEmail:who&&who.value?who.value:undefined}}).then(function(r){
-          var n=(r.added||[]).length, sk=(r.skipped||[]).length; toast(n+' church'+(n===1?'':'es')+' added'+(sk?' · '+sk+' already in the CRM':''));
-          chosen={}; count(); p.close(); return load();
+          var n=(r.added||[]).length, sk=(r.skipped||[]).length; toast(n+' church'+(n===1?'':'es')+' added to Found'+(sk?' · '+sk+' already there or in the CRM':'')+'. Check them, then move them to the pipeline.');
+          chosen={}; count(); p.close(); state.view='found'; state.search=''; searchInput.value=''; return load();
         }).catch(function(err){ add.disabled=false; toast(err.message||'Could not add them'); });
       });
       window.setTimeout(function(){ qi.focus(); },50);
     }
     function addFromFacebook(){
-      formPanel({title:'Add churches from Facebook',detail:'Paste the Facebook page of each church, one per line. Each becomes a lead named from its page, with a step to fill its number and address from the page.',mode:'CRM',submitText:'Add them',fields:[
+      formPanel({title:'Add churches from Facebook',detail:'Paste the Facebook page of each church, one per line. Each goes to Found, named from its page, to check before it joins the pipeline.',mode:'CRM',submitText:'Add them',fields:[
         {key:'text',label:'Facebook page links',type:'textarea',required:true,wide:true,value:keptLinks(),placeholder:'facebook.com/GraceFamilyChurch\nfacebook.com/RhemaTembisa',help:'On Facebook, open the church\u2019s page, tap Share › Copy link, and paste it here. Up to 100 at a time. A share link (facebook.com/share/…) has no name in it: the church comes in as “Church on Facebook” until you fill it from the page.'}
       ].concat(state.role==='OWNER'?[
         // the owner finds churches and hands them to a rep in one go (founder 2026-10-16: 'i can paste them also?')
@@ -1016,11 +1092,11 @@
         keepLinks(values.text);
         return request('/leads/from-links',{method:'POST',body:{text:values.text,ownerEmail:values.ownerEmail||undefined}}).then(function(r){ keepLinks('');
           var added=(r.added||[]).length, skipped=r.skipped||[];
-          toast(added+' church'+(added===1?'':'es')+' added'+(skipped.length?' · '+skipped.length+' already in the CRM':''));
+          toast(added+' church'+(added===1?'':'es')+' added to Found'+(skipped.length?' · '+skipped.length+' already there or in the CRM':''));
           if(skipped.length){ var p=openPanel('Already in the CRM',skipped.length===1?'This church was not added again.':skipped.length+' churches were not added again.','CRM'); var rows=make('div','rows');
             skipped.forEach(function(x){ rows.appendChild(illoRow('ob-church',x.churchName,x.why+' · '+x.link.replace(/^https:\/\/(www\.)?/,''),make('em','stw off','Skipped'))); });
             var c=make('div','card sunset-overview'); c.appendChild(rows); p.shell.appendChild(c); p.focus(); }
-          return load(); }); })
+          state.view='found'; state.search=''; searchInput.value=''; return load(); }); })
         .catch(function(err){ toast(err.message||'Could not add the churches'); });
     }
     function addLead(){
