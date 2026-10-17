@@ -29,7 +29,13 @@ export async function buildSalesDigest(recipient) {
   const health = await churchHealth(db, isOwner ? "true" : "lower(l.owner_email) = lower($1)", params).catch(() => []);
   const stopped = health.filter((h) => h.status.key === "STOPPED").slice(0, 8);
   const notLive = health.filter((h) => (h.status.key === "NOT_LIVE" || h.status.key === "NO_PAYSTACK") && h.approvedAt && Date.now() - new Date(h.approvedAt).getTime() > 14 * 864e5).slice(0, 8);
-  const items = due.length + overdue.length + fresh.length + unowned.length + stopped.length + notLive.length;
+  // churches waiting in Found (founder 2026-10-17: given to a rep, who chooses when to start): the rep's own, or all for the owner
+  const found = await db.oneOrNone(
+    `select count(*)::int as n, min(coalesce(f.given_at, f.created_at)) as oldest from sales_found f where f.status in ('WAITING','FAILED')
+       ${isOwner ? "" : "and (lower(f.owner_email) = lower($1) or (f.owner_email is null and lower(f.created_by) = lower($1)))"}`, params).catch(() => null);
+  const foundN = found?.n || 0;
+  const foundDays = foundN && found.oldest ? Math.floor((Date.now() - new Date(found.oldest).getTime()) / 864e5) : 0;
+  const items = due.length + overdue.length + fresh.length + unowned.length + stopped.length + notLive.length + foundN;
   if (!items) return null;
 
   const rows = [];
@@ -37,10 +43,11 @@ export async function buildSalesDigest(recipient) {
   overdue.forEach((r) => rows.push([`Overdue · ${r.church}`, `${r.step || "Next step"} · was ${day(r.at)}`]));
   fresh.forEach((r) => rows.push([`New · ${r.church}`, `${String(r.source || "").replace(/_/g, " ").toLowerCase()} · ${r.stage.toLowerCase()}`]));
   unowned.forEach((r) => rows.push([`Nobody owns · ${r.church}`, `${String(r.source || "").replace(/_/g, " ").toLowerCase()} · ${day(r.at)}`]));
+  if (foundN) rows.push([`Found · ${plural(foundN, "church", "churches")} waiting`, `${foundDays >= 2 ? `oldest ${foundDays} days · ` : ""}check them, then move them to the pipeline on the day you choose`]);
   stopped.forEach((h) => rows.push([`Stopped giving · ${h.churchName}`, `last online gift ${day(h.lastGiftAt)}${isOwner && h.ownerName ? " · " + h.ownerName : ""} · call the pastor this week`]));
   notLive.forEach((h) => rows.push([`Not live yet · ${h.churchName}`, `${h.status.key === "NO_PAYSTACK" ? "Paystack not connected" : "no online gift yet"}${isOwner && h.ownerName ? " · " + h.ownerName : ""}`]));
 
-  const headline = stopped.length && !due.length ? `${plural(stopped.length, "church has", "churches have")} stopped giving` : due.length ? `${plural(due.length, "step", "steps")} due today` : overdue.length ? `${plural(overdue.length, "step has", "steps have")} slipped` : fresh.length + unowned.length ? `${plural(fresh.length + unowned.length, "new lead", "new leads")}` : `${plural(notLive.length, "church is", "churches are")} not live yet`;
+  const headline = stopped.length && !due.length ? `${plural(stopped.length, "church has", "churches have")} stopped giving` : due.length ? `${plural(due.length, "step", "steps")} due today` : overdue.length ? `${plural(overdue.length, "step has", "steps have")} slipped` : fresh.length + unowned.length ? `${plural(fresh.length + unowned.length, "new lead", "new leads")}` : notLive.length ? `${plural(notLive.length, "church is", "churches are")} not live yet` : `${plural(foundN, "church", "churches")} waiting in Found`;
   const intro = [
     due.length ? `${plural(due.length, "step", "steps")} due today` : null,
     overdue.length ? `${plural(overdue.length, "overdue", "overdue")}` : null,
@@ -48,6 +55,7 @@ export async function buildSalesDigest(recipient) {
     unowned.length ? `${plural(unowned.length, "lead", "leads")} with no rep` : null,
     stopped.length ? `${plural(stopped.length, "church has", "churches have")} stopped giving` : null,
     notLive.length ? `${plural(notLive.length, "church is", "churches are")} not live yet` : null,
+    foundN ? `${plural(foundN, "church", "churches")} waiting in Found` : null,
   ].filter(Boolean).join(" · ") + ".";
   const path = isOwner ? "/super/portal" : "/super/sales";
   // the phone nudge only speaks of what needs doing today: due steps and slipped ones

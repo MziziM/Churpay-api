@@ -1344,12 +1344,30 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // sees what they found or were given; the owner sees everything.
   const FOUND_COLUMNS = `f.id, f.source, f.status, f.church_name as "churchName", f.contact_name as "contactName", f.phone, f.email, f.area, f.link, f.website, f.rating::float as rating,
     f.ratings, f.read_note as "readNote", (f.screenshot is not null) as "hasScreenshot", lower(f.owner_email) as "ownerEmail",
-    coalesce(r.full_name, f.owner_email) as "ownerName", f.created_by as "createdBy", f.lead_id as "leadId", f.created_at as "createdAt"`;
+    coalesce(r.full_name, f.owner_email) as "ownerName", f.created_by as "createdBy", f.lead_id as "leadId", f.created_at as "createdAt",
+    coalesce(f.given_at, f.created_at) as "waitingSince", f.given_by as "givenBy"`;
   const foundScope = (req, params) => {
     if (!isRep(req)) return "true";
     params.push(actor(req));
-    return `(lower(f.created_by) = $${params.length} or lower(f.owner_email) = $${params.length})`;
+    // a church given to another rep leaves the finder's Found; one with no rep stays with whoever found it
+    return `(lower(f.owner_email) = $${params.length} or (f.owner_email is null and lower(f.created_by) = $${params.length}))`;
   };
+  // a rep hears about churches put in their Found by someone else: one notification while unread, its count kept current
+  // (pictures arrive one request at a time, so a batch of twenty is still one notification)
+  async function notifyFound(to, byEmail) {
+    try {
+      if (!to || to === byEmail) return;
+      const rep = await db.oneOrNone(`select 1 from sales_reps r where lower(r.email) = $1 and r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`, [to]);
+      if (!rep) return;
+      const { n } = await db.one(`select count(*)::int as n from sales_found where lower(owner_email) = $1 and status in ('READING','WAITING','FAILED')`, [to]);
+      if (!n) return;
+      const title = `${n} ${n === 1 ? "church is" : "churches are"} waiting in your Found`;
+      const body = "Check each one, then move it to your pipeline on the day you choose.";
+      const open = await db.oneOrNone(`select id from sales_notifications where lower(recipient_email) = $1 and kind = 'FOUND' and read_at is null order by created_at desc limit 1`, [to]);
+      if (open) await db.none(`update sales_notifications set title = $2, body = $3, actor_email = $4, created_at = now() where id = $1`, [open.id, title, body, byEmail]);
+      else await addNotification({ to, kind: "FOUND", actorEmail: byEmail, title, body });
+    } catch (err) { console.error("[super/sales] found notification failed", err?.message || err); }
+  }
   async function waitingTwin(t, { name, phone, link }) {
     const nine = String(phone || "").replace(/\D/g, "").slice(-9);
     return t.oneOrNone(
@@ -1373,6 +1391,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           Number.isFinite(Number(it.ratings)) ? Math.trunc(Number(it.ratings)) : null, ownerEmail, actor(req)]);
       added.push({ id: row.id, churchName: r.name });
     }
+    if (added.length && ownerEmail) await notifyFound(ownerEmail, actor(req));
     return { added, skipped, found: true };
   }
   async function loadFound(req, id) {
@@ -1459,6 +1478,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, contact_name = $9, updated_at = now() where id = $1`,
         [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note, fields.contactName]);
       const item = await loadFound(req, row.id);
+      if (ownerEmail) await notifyFound(ownerEmail, actor(req));
       res.status(201).json({ item: Object.assign(item, { inCrm: twinCrm }) });
     })
   );
@@ -1517,6 +1537,23 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       for (const m of moved) if (m.ownerEmail && m.ownerEmail !== actor(req)) (byOwner[m.ownerEmail] = byOwner[m.ownerEmail] || []).push(m.churchName);
       for (const [to, names] of Object.entries(byOwner)) notifyAssigned(to, names, actor(req));
       res.json({ moved, skipped });
+    })
+  );
+  // the owner gives waiting churches to a rep, who checks them and moves them to the pipeline on the day they choose
+  // (founder 2026-10-17: 'found churches should be in found of sales rep when i give them then they decide when')
+  router.post(
+    "/sales/found/give",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 200).map(uuid).filter(Boolean);
+      if (!ids.length) throw failure(400, "Choose at least one church.");
+      const to = await resolveOwner(req, req.body?.ownerEmail, null);
+      const r = await db.result(
+        `update sales_found set owner_email = $2, given_at = case when $2::text is null then null else now() end, given_by = case when $2::text is null then null else $3 end, updated_at = now()
+          where id = any($1::uuid[]) and status in ('READING','WAITING','FAILED')`, [ids, to, actor(req)]);
+      if (to) await notifyFound(to, actor(req));
+      res.json({ given: r.rowCount || 0, ownerEmail: to });
     })
   );
   router.post(

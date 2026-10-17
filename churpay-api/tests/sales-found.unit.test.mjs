@@ -34,3 +34,18 @@ test("Find churches and Facebook links go to Found, not straight to the pipeline
   assert.match(links, /addToFound\(/); assert.doesNotMatch(links, /insert into sales_leads/);
   assert.match(add, /addToFound\(/); assert.doesNotMatch(add, /insert into sales_leads/);
 });
+
+test("the owner gives Found churches to a rep, who chooses when to start (founder 2026-10-17)", async () => {
+  const src = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const give = src.slice(src.indexOf('"/sales/found/give"'), src.indexOf('"/sales/found/dismiss"'));
+  assert.match(give, /requireOwner/, "only the owner gives churches away");
+  assert.match(give, /given_at/);
+  assert.match(give, /notifyFound\(to, actor\(req\)\)/, "the rep is told");
+  // a church given to another rep leaves the finder's Found
+  assert.match(src, /lower\(f\.owner_email\) = \$\$\{params\.length\} or \(f\.owner_email is null and lower\(f\.created_by\)/);
+  const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(ui, /request\('\/found\/give'/);
+  assert.match(ui, /n\.kind==='FOUND'/, "the notification opens Found");
+  const digest = await readFile(new URL("../src/sales-digest-jobs.js", import.meta.url), "utf8");
+  assert.match(digest, /waiting in Found/, "the morning email counts them");
+});

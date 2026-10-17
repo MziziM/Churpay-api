@@ -592,7 +592,9 @@
       up.addEventListener('click',function(){ if(!d.reader){ toast('The screenshot reader is not set up on the server'); return; } file.click(); });
       var move=make('button','btn ghost'); move.type='button'; move.appendChild(icon('arrow-right')); var moveLabel=document.createTextNode(' Move to pipeline'); move.appendChild(moveLabel); move.disabled=true;
       var drop=make('button','btn ghost'); drop.type='button'; drop.appendChild(icon('x')); var dropLabel=document.createTextNode(' Not a church'); drop.appendChild(dropLabel); drop.disabled=true;
-      var bar=make('div','inline-page-actions'); [move,drop,up,file].forEach(function(n){ bar.appendChild(n); }); tools.appendChild(bar);
+      // the owner gives churches to a rep's Found; the rep chooses when to start (founder 2026-10-17)
+      var give=null, giveLabel=null; if(state.role==='OWNER'){ give=make('button','btn ghost'); give.type='button'; give.appendChild(icon('user-share')); giveLabel=document.createTextNode(' Give to a rep'); give.appendChild(giveLabel); give.disabled=true; }
+      var bar=make('div','inline-page-actions'); [move,give,drop,up,file].filter(Boolean).forEach(function(n){ bar.appendChild(n); }); tools.appendChild(bar);
       // on its own tab: the bar, then the list in the pipeline's white card; inside the pipeline the bar sits on top of the list
       if(ctx.card){ tools.style.marginBottom='12px'; host.appendChild(tools); tableHost=make('section','card sunset sales-crm-records'); tableHost.setAttribute('data-sunset-record','1'); host.appendChild(tableHost); }
       else { tools.style.marginBottom='12px'; tableHost.appendChild(tools); }
@@ -600,12 +602,14 @@
       if(items.length) tableHost.appendChild(note);
       else { var em=make('div','empty-state sunset'); em.appendChild(illoEl('ob-church')); em.appendChild(make('b','','Nothing waiting'));
         em.appendChild(make('span','','Add screenshots of church Facebook pages or church posters here, or use Find churches on the Pipeline tab.')); tableHost.appendChild(em); }
-      function picked(){ var ids=Object.keys(foundPicked); move.disabled=drop.disabled=!ids.length; moveLabel.textContent=ids.length?' Move '+ids.length+' to pipeline':' Move to pipeline'; dropLabel.textContent=ids.length>1?' Not churches ('+ids.length+')':' Not a church'; }
+      function picked(){ var ids=Object.keys(foundPicked); move.disabled=drop.disabled=!ids.length; if(give){ give.disabled=!ids.length; giveLabel.textContent=ids.length?' Give '+ids.length+' to a rep':' Give to a rep'; } moveLabel.textContent=ids.length?' Move '+ids.length+' to pipeline':' Move to pipeline'; dropLabel.textContent=ids.length>1?' Not churches ('+ids.length+')':' Not a church'; }
       var list=make('div','rows found-list');
       items.forEach(function(f){
         var reading=f.status==='READING', failed=f.status==='FAILED';
         var title=f.churchName||(reading?'Reading the screenshot…':failed?'Could not be read':'Name not read');
-        var bits=[f.contactName,f.phone||'No phone',f.email,f.area,SOURCE_WORD[f.source]||f.source,f.ownerName&&state.role==='OWNER'?'for '+String(f.ownerName).split(' ')[0]:''].filter(Boolean).join(' · ');
+        // how long it has waited since it was found or given, so none sit for weeks
+        var days=Math.floor((Date.now()-new Date(f.waitingSince||f.createdAt).getTime())/864e5);
+        var bits=[f.contactName,f.phone||'No phone',f.email,f.area,SOURCE_WORD[f.source]||f.source,f.ownerName&&state.role==='OWNER'?'for '+String(f.ownerName).split(' ')[0]:'',days>=2?'waiting '+days+' days':''].filter(Boolean).join(' · ');
         var warn=f.inCrm?'Already in the pipeline'+(f.inCrm.ownerName?' with '+f.inCrm.ownerName:''):(f.readNote||'');
         var tag=make('em','stw '+(f.inCrm?'late':failed?'late':reading?'wait':'new'),f.inCrm?'In the CRM':failed?'Check it':reading?'Reading':'Choose');
         // the right-hand slot holds the row's actions and its tag, as small text actions (the CRM's template list does the same)
@@ -642,7 +646,11 @@
       // the rep chooses when the first step is (founder 2026-10-17: 'why cant me or sales rep add the date i want')
       move.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return;
         var tomorrow=new Date(Date.now()+864e5); var at=toLocalInput(tomorrow.toISOString()).slice(0,10)+'T09:00';
-        var whose=who&&who.value?String((state.reps.filter(function(r){ return r.email===who.value; })[0]||{}).fullName||who.value).split(' ')[0]+'\u2019s':'your';
+        // whose pipeline: the rep chosen above, else the rep they were given to (when they share one), else yours
+        var givenTo=ids.map(function(id){ return foundPicked[id].ownerEmail||''; }).filter(function(e,i,a){ return a.indexOf(e)===i; });
+        var toEmail=who&&who.value?who.value:(givenTo.length===1?givenTo[0]:'');
+        var toRep=state.reps.filter(function(r){ return r.canSignIn&&String(r.email).toLowerCase()===String(toEmail).toLowerCase(); })[0];
+        var whose=toRep?String(toRep.fullName||toRep.email).split(' ')[0]+'\u2019s':'your';
         formPanel({title:'Move '+ids.length+' to the pipeline',detail:(ids.length===1?'It goes':'They go')+' to '+whose+' pipeline, under This week on the day you choose. You can change the date later on each church.',mode:'Found',submitText:'Move',fields:[
           {key:'nextStepAt',label:'When is the first step?',type:'datetime-local',required:true,value:at,help:'Usually a call or WhatsApp to introduce Churpay.'}
         ]}).then(function(v){ if(!v) return; move.disabled=true;
@@ -653,6 +661,17 @@
       drop.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return;
         formPanel({title:ids.length===1?'Not a church?':'Clear '+ids.length+' churches?',detail:'They leave Found and do not go to the pipeline.',mode:'Found',submitText:'Clear',fields:[{key:'reason',label:'Why (optional)',value:'',placeholder:'Not a church, closed, outside our area'}]})
           .then(function(v){ if(!v) return; return request('/found/dismiss',{method:'POST',body:{ids:ids,reason:v.reason}}).then(function(){ toast('Cleared'); return again(); }); }).catch(function(err){ toast(err.message||'Could not clear them'); }); });
+      if(give) give.addEventListener('click',function(){ var ids=Object.keys(foundPicked); if(!ids.length) return;
+        var reps=state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; });
+        if(!reps.length){ toast('Add a rep who can sign in first (CRM › Sales team)'); return; }
+        formPanel({title:'Give '+ids.length+' to a rep',detail:(ids.length===1?'It waits':'They wait')+' in the rep\u2019s Found. They check '+(ids.length===1?'it':'each one')+' and move '+(ids.length===1?'it':'them')+' to their pipeline on the day they choose. They get a notification.',mode:'Found',submitText:'Give',fields:[
+          {key:'ownerEmail',label:'Which rep?',type:'select',required:true,value:who&&who.value?who.value:reps[0].email,options:reps.map(function(r){ return {value:r.email,label:r.fullName}; }).concat([{value:'',label:'Back to me'}])}
+        ]}).then(function(v){ if(!v) return; give.disabled=true;
+          return request('/found/give',{method:'POST',body:{ids:ids,ownerEmail:v.ownerEmail||''}}).then(function(r){
+            var name=v.ownerEmail?String((reps.filter(function(x){ return x.email===v.ownerEmail; })[0]||{}).fullName||v.ownerEmail).split(' ')[0]:'';
+            toast(r.given+' church'+(r.given===1?'':'es')+(name?' given to '+name+'. They wait in '+name+'\u2019s Found':' back with you'));
+            return again(); }); })
+          .catch(function(err){ give.disabled=false; toast(err.message||'Could not give them'); }); });
     });
   }
   function editFound(f, after){
@@ -1199,13 +1218,15 @@
         clear(rows); paintNotifCount(d.unread||0);
         if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet',IS_OWNER_PORTAL?'Updates from the team and comments show here':'Comments on your churches and churches given to you show here')); return; }
         d.items.forEach(function(n){
-          var row=illoRow(n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
+          var row=illoRow(n.kind==='FOUND'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
           if(!n.readAt) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
           var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
             // a rep's update opens that rep's Team activity for the week (founder 2026-10-09); a comment or a handed-over church opens the church
             if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); openActivity({rep:n.actorEmail,when:'week',leadId:n.leadId}); return; }
-            if(n.leadId){ p.close(null); openLead(n.leadId); } };
+            if(n.leadId){ p.close(null); openLead(n.leadId); return; }
+            // churches given to the rep: open their Found tab (the rep's page has a Found tab, the owner's CRM a Found pill)
+            if(n.kind==='FOUND'){ p.close(null); var ft=document.querySelector('nav button[data-tab="found"]')||Array.prototype.filter.call(document.querySelectorAll('.panel[data-panel="crm"] .section-tabs button'),function(b){ return b.textContent.trim()==='Found'; })[0]; if(ft) ft.click(); } };
           row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });
           rows.appendChild(row);
         });
