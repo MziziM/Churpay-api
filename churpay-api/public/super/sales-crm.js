@@ -1390,49 +1390,81 @@
       var body=make('div'); p.shell.appendChild(body);
       var KINDS=[['noRep','No rep','Nobody owns it, so nobody calls'],['overdue','Step overdue','The planned step is more than a day late'],['notContacted','Not contacted in 2 days','Added more than 2 days ago and nothing tried yet'],
         ['unreachable','3+ tries, no answer','Try another way: a visit, an email or Facebook'],['demoStalled','Demo with no outcome','In Demo and nothing logged for 7 days'],['quiet','Quiet for 14 days','Nothing logged for two weeks']];
-      function card(title, help){ var c=make('section','card'); c.style.marginBottom='12px'; var h=make('div','sales-crm-head'); h.appendChild(make('h3','',title)); c.appendChild(h); if(help) c.appendChild(make('p','beta-form-help',help)); var r=make('div','rows'); c.appendChild(r); body.appendChild(c); return r; }
+      function card(title, help, host){ var c=make('section','card'); c.style.marginBottom='12px'; var h=make('div','sales-crm-head'); h.appendChild(make('h3','',title)); c.appendChild(h); if(help) c.appendChild(make('p','beta-form-help',help)); var r=make('div','rows'); c.appendChild(r); (host||body).appendChild(c); return r; }
       function pct(a,b){ return b?Math.round(a/b*100)+'%':'—'; }
       function hours(h){ return h===null||h===undefined?'—':h<1?'under an hour':h<48?Math.round(h)+' h':Math.round(h/24)+' days'; }
-      function paint(){
-        clear(body); body.appendChild(make('p','table-count-note','Loading…'));
-        request('/health'+(repSel&&repSel.value?'?rep='+encodeURIComponent(repSel.value):'')).then(function(d){ clear(body);
-          var total=Object.keys(d.leakCount).reduce(function(n,k){ return n+d.leakCount[k]; },0);
-          // 1 · the leaks, a count each, then the churches by name
-          var sum=card('Leaks', d.totals.open+' open churches · '+d.totals.neverTried+' not tried yet · '+d.totals.won+' won · '+d.totals.lost+' lost');
-          KINDS.forEach(function(k){ if(k[0]==='noRep'&&repSel===null) return; var n=d.leakCount[k[0]]||0;
-            sum.appendChild(illoRow(n?'ob-bell':'ob-cert',k[1],k[2],make('em','stw '+(n?(k[0]==='quiet'||k[0]==='notContacted'?'wait':'late'):'ok'),n?String(n):'None'))); });
+      // one part at a time (founder 2026-10-17: 'how can we make lead health not to be long list'): the leaks first, as
+      // one row each; a row opens its churches, five at a time
+      var VIEWS=[['leaks','Leaks'],['stall','Where they stall'],['speed','Speed and calls'],['team','Capacity'],['data','Lost and missing'],['regions','Provinces']];
+      var view='leaks', last=null;
+      var pills=make('div','page-pills sales-crm-views'); pills.setAttribute('role','tablist'); pills.setAttribute('aria-label','Lead health'); pills.style.margin='0 0 12px';
+      p.shell.insertBefore(pills,body);
+      function paintPills(){ clear(pills); VIEWS.forEach(function(v){ var on=view===v[0]; var b=make('button','page-pill'+(on?' on':'')); b.type='button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected',on?'true':'false'); b.appendChild(document.createTextNode(v[1]));
+        if(v[0]==='leaks'&&last){ var n=Object.keys(last.leakCount).reduce(function(t,k){ return t+last.leakCount[k]; },0); b.appendChild(make('b','',n)); }
+        b.addEventListener('click',function(){ if(on) return; view=v[0]; paintPills(); show(); }); pills.appendChild(b); }); }
+      // the churches go into the list itself, after the leak's row and indented, five at a time; `added` keeps them to remove
+      function churchRows(list, after, from, added){
+        var at=after;
+        list.slice(from,from+5).forEach(function(l){ var row=illoRow('ob-church',l.churchName,[l.detail,l.ownerName,l.city].filter(Boolean).join(' · '),make('em','stw late','Open'));
+          row.style.cssText+=';cursor:pointer;margin-left:24px'; row.setAttribute('role','button'); row.tabIndex=0; var go=function(){ openLead(l.id); };
+          row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });
+          at.parentNode.insertBefore(row,at.nextSibling); at=row; added.push(row); });
+        if(list.length>from+5){ var wrap=make('p','table-count-note'); wrap.style.marginLeft='24px'; var rest=list.length-from-5; var more=make('button','btn ghost',rest<=5?'Show the other '+rest:'Show 5 more of '+rest); more.type='button'; wrap.appendChild(more);
+          more.addEventListener('click',function(){ wrap.remove(); added.splice(added.indexOf(wrap),1); churchRows(list,at,from+5,added); }); at.parentNode.insertBefore(wrap,at.nextSibling); added.push(wrap); }
+      }
+      function show(){
+        var d=last; if(!d) return; clear(body);
+        if(view==='leaks'){
+          var sum=card('Leaks', d.totals.open+' open churches · '+d.totals.neverTried+' not tried yet · '+d.totals.won+' won · '+d.totals.lost+' lost. Tap a leak to see its churches.');
+          var total=0;
+          KINDS.forEach(function(k){ if(k[0]==='noRep'&&repSel===null) return; var list=d.leaks[k[0]]||[]; var n=list.length; total+=n;
+            var tag=make('em','stw '+(n?(k[0]==='quiet'||k[0]==='notContacted'?'wait':'late'):'ok'),n?String(n):'None');
+            var row=illoRow(n?'ob-bell':'ob-cert',k[1],k[2],tag); sum.appendChild(row);
+            if(!n) return;
+            var open=null; row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0; row.setAttribute('aria-expanded','false');
+            var toggle=function(){ if(open){ open.forEach(function(n){ n.remove(); }); open=null; row.setAttribute('aria-expanded','false'); return; }
+              open=[]; churchRows(list,row,0,open); row.setAttribute('aria-expanded','true'); };
+            row.addEventListener('click',toggle); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); toggle(); } }); });
           if(!total) sum.appendChild(make('p','table-count-note','Nothing is leaking. Every open church has a rep, a step on time and a recent try.'));
-          KINDS.forEach(function(k){ var list=d.leaks[k[0]]||[]; if(!list.length) return;
-            var r=card(k[1]+' · '+list.length,k[2]);
-            list.forEach(function(l){ var row=illoRow('ob-church',l.churchName,[l.detail,l.ownerName,l.city].filter(Boolean).join(' · '),make('em','stw late','Open'));
-              row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0; var go=function(){ openLead(l.id); };
-              row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } }); r.appendChild(row); }); });
-          // 2 · how far new churches get, and where they sit
+        }
+        if(view==='stall'){
           var c=d.cohort; var fr=card('Where churches stall','Churches added in the last 90 days, how far they got, and how long the open ones have sat in their stage.');
           fr.appendChild(illoRow('ob-people',c.added+' added → '+c.tried+' tried ('+pct(c.tried,c.added)+') → '+c.reached+' reached ('+pct(c.reached,c.added)+') → '+c.demo+' demo ('+pct(c.demo,c.added)+') → '+c.won+' won ('+pct(c.won,c.added)+')','The last 90 days',make('em','stw '+(c.added&&c.tried/c.added<0.8?'late':'ok'),pct(c.tried,c.added)+' tried')));
           d.stages.filter(function(s){ return s.n&&s.stage!=='WON'&&s.stage!=='LOST'; }).forEach(function(s){
             fr.appendChild(illoRow('ob-cal',labelOf(STAGES,s.stage)+' · '+s.n,'Half have been here '+(s.medianDays===null?'—':s.medianDays+' days')+' or longer',make('em','stw '+(s.medianDays>14?'late':s.medianDays>7?'wait':'ok'),(s.medianDays===null?'—':s.medianDays+' d')))); });
-          // 3 · speed to first contact, and calls answered
+        }
+        if(view==='speed'){
           var sp=card('Speed to first contact','How long a new church waits for its first call, WhatsApp, email or visit. Aim: within 48 hours.');
           d.speed.bySource.concat(d.speed.byRep.map(function(x){ return Object.assign({},x,{source:x.rep,isRep:true}); })).forEach(function(x){
             sp.appendChild(illoRow(x.isRep?'ob-profile':'ob-globe',x.source,x.leads+' added · '+(x.tried?x.tried+' tried · half within '+hours(x.medianHours):'none tried yet'),make('em','stw '+(x.leads&&x.within48h/x.leads>=0.8?'ok':'late'),pct(x.within48h,x.leads)+' in 48 h'))); });
           if(d.pickup.length){ var pk=card('Calls answered','Calls in the last 30 days. A low rate means calling at better times, or WhatsApp first.');
             d.pickup.forEach(function(x){ pk.appendChild(illoRow('ob-call',x.rep,x.reached+' of '+x.calls+' calls answered',make('em','stw '+(x.rate>=50?'ok':'wait'),x.rate+'%'))); }); }
-          // 4 · capacity
-          if(d.capacity.length){ var cp=card('Capacity','Steps due this week against what each person got through last week. Too many means churches will wait: share them out or hire.');
-            d.capacity.forEach(function(x){ cp.appendChild(illoRow('ob-profile',x.rep,x.open+' open · '+x.dueWeek+' steps due this week ('+x.perDay+' a day) · '+x.doneWeek+' done last week ('+x.donePerDay+' a day)',make('em','stw '+(x.overloaded?'late':'ok'),x.overloaded?'Too many':'OK'))); }); }
-          // 5 · lost, and what is missing
+        }
+        if(view==='team'){
+          var cp=card('Capacity','Steps due this week against what each person got through last week. Too many means churches will wait: share them out or hire.');
+          if(!d.capacity.length) cp.appendChild(make('p','table-count-note','No one owns churches yet'));
+          d.capacity.forEach(function(x){ cp.appendChild(illoRow('ob-profile',x.rep,x.open+' open · '+x.dueWeek+' steps due this week ('+x.perDay+' a day) · '+x.doneWeek+' done last week ('+x.donePerDay+' a day)',make('em','stw '+(x.overloaded?'late':'ok'),x.overloaded?'Too many':'OK'))); });
+        }
+        if(view==='data'){
           var lo=card('Why churches are lost','Chosen when a church is marked lost.');
           if(!d.lost.length) lo.appendChild(illoRow('ob-gift','Nothing lost yet','',make('em','stw ok','0')));
           d.lost.forEach(function(x){ lo.appendChild(illoRow('ob-more',x.label,x.n+' church'+(x.n===1?'':'es'),make('em','stw off',String(x.n)))); });
           var g=d.gaps; var gp=card('Missing information','On open churches. Size lets reps call the big churches first; interest shows which plan to show.');
           [['ob-church','Size not known',g.noSize],['ob-coins','Plan interest unsure',g.unsureInterest],['ob-call','No phone or email',g.noContact],['ob-globe','No province',g.noRegion]].forEach(function(x){
             gp.appendChild(illoRow(x[0],x[1],x[2]+' of '+g.open+' open churches',make('em','stw '+(x[2]?(x[2]/Math.max(1,g.open)>0.3?'late':'wait'):'ok'),pct(x[2],g.open)))); });
-          // 6 · by province
-          if(d.regions.length){ var rg=card('By province','Where the leaks are, to plan the next reps.');
-            d.regions.forEach(function(x){ var bad=x.neverTried+x.overdue+x.noRep; rg.appendChild(illoRow('ob-globe',x.province,x.open+' open · '+x.won+' won · '+x.neverTried+' not tried · '+x.overdue+' overdue'+(x.noRep?' · '+x.noRep+' no rep':''),make('em','stw '+(bad?'wait':'ok'),bad?bad+' to fix':'OK'))); }); }
-        }).catch(function(err){ clear(body); body.appendChild(make('p','table-count-note',err.message||'Could not load lead health')); });
+        }
+        if(view==='regions'){
+          var rg=card('By province','Where the leaks are, to plan the next reps.');
+          if(!d.regions.length) rg.appendChild(make('p','table-count-note','No churches yet'));
+          d.regions.forEach(function(x){ var bad=x.neverTried+x.overdue+x.noRep; rg.appendChild(illoRow('ob-globe',x.province,x.open+' open · '+x.won+' won · '+x.neverTried+' not tried · '+x.overdue+' overdue'+(x.noRep?' · '+x.noRep+' no rep':''),make('em','stw '+(bad?'wait':'ok'),bad?bad+' to fix':'OK'))); });
+        }
       }
+      function paint(){
+        clear(body); body.appendChild(make('p','table-count-note','Loading…'));
+        request('/health'+(repSel&&repSel.value?'?rep='+encodeURIComponent(repSel.value):'')).then(function(d){ last=d; paintPills(); show(); })
+          .catch(function(err){ clear(body); body.appendChild(make('p','table-count-note',err.message||'Could not load lead health')); });
+      }
+      paintPills();
       paint();
     }
     function openReport(){
