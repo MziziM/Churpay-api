@@ -581,19 +581,25 @@
     return request('/found').then(function(d){
       var items=d.items||[]; if(ctx.onCount) ctx.onCount(d.counts.waiting);
       clear(host); var tableHost=host;
-      // on its own tab the list sits in the white card the pipeline uses; inside the pipeline it already does
-      if(ctx.card){ tableHost=make('section','card sunset sales-crm-records'); tableHost.setAttribute('data-sunset-record','1'); host.appendChild(tableHost); }
-      var bar=make('div','sales-crm-quick'); bar.style.flexWrap='wrap';
+      // the CRM's filter bar (as Team activity): who gets them as a labelled field, the actions on the right
+      // (founder 2026-10-17: 'fix ui/ux' — the bare select and loose buttons did not look like the portal)
+      var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Found');
+      var who=null; if(state.role==='OWNER'){ var wf=make('label','field'); wf.appendChild(make('span','','Who gets them')); who=make('select');
+        [{value:'',label:'Me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; }).map(function(r){ return {value:r.email,label:r.fullName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; who.appendChild(op); });
+        wf.appendChild(who); tools.appendChild(wf); }
       var up=make('button','btn primary'); up.type='button'; up.appendChild(icon('photo-plus')); up.appendChild(document.createTextNode(' Add screenshots'));
       var file=make('input'); file.type='file'; file.accept='image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif'; file.multiple=true; file.hidden=true;
       up.addEventListener('click',function(){ if(!d.reader){ toast('The screenshot reader is not set up on the server'); return; } file.click(); });
-      var who=null; if(state.role==='OWNER'){ who=make('select'); who.setAttribute('aria-label','Who gets them'); [{value:'',label:'Who gets them: me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; }).map(function(r){ return {value:r.email,label:'Who gets them: '+r.fullName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; who.appendChild(op); }); }
       var move=make('button','btn ghost'); move.type='button'; move.appendChild(icon('arrow-right')); var moveLabel=document.createTextNode(' Move to pipeline'); move.appendChild(moveLabel); move.disabled=true;
       var drop=make('button','btn ghost'); drop.type='button'; drop.appendChild(icon('x')); var dropLabel=document.createTextNode(' Not a church'); drop.appendChild(dropLabel); drop.disabled=true;
-      [up,file].concat(who?[who]:[]).concat([move,drop]).forEach(function(n){ bar.appendChild(n); });
-      var note=make('p','table-count-note',items.length?items.length+' waiting · tap a church to choose it, check what was read, then move it to the pipeline':'Nothing waiting. Add screenshots of church Facebook pages, use Find churches, or Add from Facebook.');
-      // the buttons above the list (the pipeline's note line sits under the table)
-      var head=make('div','found-head'); head.style.cssText='display:grid;gap:8px;margin:2px 0 12px'; head.appendChild(bar); head.appendChild(note); tableHost.appendChild(head);
+      var bar=make('div','inline-page-actions'); [move,drop,up,file].forEach(function(n){ bar.appendChild(n); }); tools.appendChild(bar);
+      // on its own tab: the bar, then the list in the pipeline's white card; inside the pipeline the bar sits on top of the list
+      if(ctx.card){ tools.style.marginBottom='12px'; host.appendChild(tools); tableHost=make('section','card sunset sales-crm-records'); tableHost.setAttribute('data-sunset-record','1'); host.appendChild(tableHost); }
+      else { tools.style.marginBottom='12px'; tableHost.appendChild(tools); }
+      var note=make('p','table-count-note',items.length+' waiting · tap a church to choose it, check what was read, then move it to the pipeline');
+      if(items.length) tableHost.appendChild(note);
+      else { var em=make('div','empty-state sunset'); em.appendChild(illoEl('ob-church')); em.appendChild(make('b','','Nothing waiting'));
+        em.appendChild(make('span','','Add screenshots of church Facebook pages here, or use Find churches on the Pipeline tab.')); tableHost.appendChild(em); }
       function picked(){ var ids=Object.keys(foundPicked); move.disabled=drop.disabled=!ids.length; moveLabel.textContent=ids.length?' Move '+ids.length+' to pipeline':' Move to pipeline'; dropLabel.textContent=ids.length>1?' Not churches ('+ids.length+')':' Not a church'; }
       var list=make('div','rows found-list');
       items.forEach(function(f){
@@ -624,7 +630,7 @@
         var done=0, bad=0; up.disabled=true;
         function nextOne(i){
           if(i>=files.length){ up.disabled=false; toast(done+' screenshot'+(done===1?'':'s')+' read'+(bad?' · '+bad+' could not be read':'')+'. Check them, then move them to the pipeline.'); return again(); }
-          note.textContent='Reading screenshot '+(i+1)+' of '+files.length+'…';
+          if(!note.parentNode) tableHost.insertBefore(note,tableHost.firstChild); note.textContent='Reading screenshot '+(i+1)+' of '+files.length+'…';
           return shrinkImage(files[i]).then(function(dataUrl){ return request('/found/screenshot',{method:'POST',body:{data:dataUrl,ownerEmail:who&&who.value?who.value:undefined}}); })
             .then(function(r){ if(r&&r.error) bad++; else done++; }).catch(function(){ bad++; }).then(function(){ return nextOne(i+1); });
         }
