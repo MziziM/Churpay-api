@@ -1014,6 +1014,41 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     });
   }
 
+  // the image field: a preview, Upload and Remove; the picture is shrunk to 512px so the church record stays small
+  function imageFieldWidget(input, field){
+    var box=make('div','beta-image-field'); box.style.cssText='display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px';
+    var pic=document.createElement('img'); pic.alt='Logo'; pic.style.cssText='width:64px;height:64px;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#fff;padding:4px';
+    var none=make('span','beta-form-help','No logo yet');
+    var file=document.createElement('input'); file.type='file'; file.accept='image/png,image/jpeg,image/webp,image/svg+xml'; file.hidden=true;
+    var up=make('button','btn ghost'); up.type='button'; up.innerHTML='<i class="ti ti-upload" aria-hidden="true"></i> '; up.appendChild(document.createTextNode('Upload logo'));
+    var rm=make('button','btn ghost'); rm.type='button'; rm.textContent='Remove';
+    function show(){ var v=String(input.value||''); pic.hidden=!v; none.hidden=!!v; rm.hidden=!v; if(v) pic.src=v; up.lastChild.textContent=v?'Change logo':'Upload logo'; }
+    up.addEventListener('click',function(){ file.click(); });
+    rm.addEventListener('click',function(){ input.value=''; show(); });
+    file.addEventListener('change',function(){
+      var f=file.files&&file.files[0]; file.value=''; if(!f) return;
+      if(f.size>8*1024*1024){ toast('That picture is too big (8 MB at most)'); return; }
+      var rd=new FileReader();
+      rd.onload=function(){
+        var src=String(rd.result||'');
+        if(/^data:image\/svg/.test(src)){ input.value=src; show(); return; }
+        var im=new Image();
+        im.onload=function(){
+          var k=Math.min(1,512/Math.max(im.width,im.height)); var c=document.createElement('canvas');
+          c.width=Math.max(1,Math.round(im.width*k)); c.height=Math.max(1,Math.round(im.height*k));
+          c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+          // PNG keeps a see-through background; a photo-like JPEG stays a JPEG
+          input.value=/png|webp/.test(f.type)?c.toDataURL('image/png'):c.toDataURL('image/jpeg',0.9); show();
+        };
+        im.onerror=function(){ toast('That file could not be read as a picture'); };
+        im.src=src;
+      };
+      rd.readAsDataURL(f);
+    });
+    if(typeof field.value!=='undefined'&&field.value!==null) input.value=String(field.value);
+    box.appendChild(pic); box.appendChild(none); box.appendChild(up); box.appendChild(rm); box.appendChild(file); show();
+    return box;
+  }
   function formModal(opts){
     opts = opts || {};
     return new Promise(function(resolve){
@@ -1055,7 +1090,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         }
         var key=field.key||field.name;
         if(!key) return;
-        var label=make('label',field.type==='checkbox'?'field field-checkbox beta-form-check':'field');
+        var label=make(field.type==='image'?'div':'label',field.type==='checkbox'?'field field-checkbox beta-form-check':'field');
         var title=make('span','',field.label||key);
         var input;
         if(field.type==='textarea'){
@@ -1069,6 +1104,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             else { opt.value=String(option.value); opt.textContent=String(option.label||option.value); }
             input.appendChild(opt);
           });
+        } else if(field.type==='image'){
+          // a picture chosen from the computer, kept as the image itself, the way a church uploads its own logo
+          // (founder 2026-10-17: 'can i add logos for churches on super portal?')
+          input=document.createElement('input'); input.type='hidden';
+          label.appendChild(title); title=make('span','');
+          label.appendChild(imageFieldWidget(input, field));
         } else {
           input=document.createElement('input');
           input.type=field.type==='checkbox'?'checkbox':(field.type||'text');
@@ -1145,12 +1186,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       {type:'section',label:'Identity',help:'Matches the classic church profile editor.'},
       {key:'name',label:'Church name',value:church.name||'',required:true,wide:true},
       {key:'joinCode',label:'Join code',value:church.joinCode||'',placeholder:'Auto-generate if blank'},
-      {key:'logoUrl',label:'Logo URL',value:church.logoUrl||'',placeholder:'https://example.com/logo.png'},
       {key:'platformFeeTier',label:'Platform fee tier',type:'select',value:church.platformFeeTier||'STARTER',options:[
         {value:'STARTER',label:'Starter - R2.50 + 1.5%'},
         {value:'GROWTH',label:'Growth - R2.50 + 1.25%'},
         {value:'CHURCH_PLUS',label:'Church+ - R2.50 + 1%'}
       ]},
+      {key:'logoUrl',label:'Logo',type:'image',wide:true,value:church.logoUrl||'',help:'PNG, JPG or SVG. It shows on the app, the give page and receipts.'},
       {type:'section',label:'Address and contacts',help:'Used by support and onboarding corrections.'},
       {key:'addressLine1',label:'Address line 1',value:v('addressLine1'),wide:true},
       {key:'addressLine2',label:'Address line 2',value:v('addressLine2'),wide:true},
