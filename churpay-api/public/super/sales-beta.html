@@ -73,6 +73,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <span class="beta-badge">Sales</span>
     <nav class="nav" id="nav">
       <button class="active" data-tab="pipeline"><i class="ti ti-chart-line" aria-hidden="true"></i> Pipeline</button>
+      <button data-tab="found"><i class="ti ti-photo-search" aria-hidden="true"></i> Found</button>
       <button data-tab="commission"><i class="ti ti-coins" aria-hidden="true"></i> Commission</button>
       <button data-tab="me"><i class="ti ti-receipt" aria-hidden="true"></i> Claims and leave</button>
       <button data-tab="account"><i class="ti ti-user-circle" aria-hidden="true"></i> Account</button>
@@ -99,6 +100,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   </section>
 
   <!-- COMMISSION -->
+  <!-- FOUND (founder 2026-10-17): churches waiting to be checked before they join the pipeline (sales-crm.js) -->
+  <section class="panel" data-panel="found">
+    <div class="page-head" data-sunset-head="1">
+      <div>
+        <h3>Found</h3>
+        <p>Churches from your screenshots and searches, waiting to be checked.</p>
+      </div>
+    </div>
+    <div id="slFound"></div>
+  </section>
+
   <section class="panel" data-panel="commission">
     <div class="page-head" data-sunset-head="1">
       <div>
@@ -226,6 +238,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   $('slCopyLinkBtn').addEventListener('click',copyLink);
   $('slCopyLinkBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); copyLink(); } });
   // the statement is fetched the first time the tab is opened, and again each time after
+  nav.querySelector('button[data-tab="found"]').addEventListener('click',function(){ SalesCrm.renderFoundPage($('slFound'),{role:'SALES'}); });
   nav.querySelector('button[data-tab="commission"]').addEventListener('click',function(){ SalesCrm.renderCommission($('slCommission'),{canPay:false}); });
   nav.querySelector('button[data-tab="me"]').addEventListener('click',function(){ if(window.ChurpayHrMe){ if(!$('slHrMe').firstChild) ChurpayHrMe.mount($('slHrMe')); else ChurpayHrMe.reload(); } });
 
