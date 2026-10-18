@@ -77,7 +77,7 @@ test("a picture added by mistake can be removed from Found (founder 2026-10-18)"
   const del = src.slice(src.indexOf('router.delete(\n    "/sales/found/:id"'), src.indexOf('"/sales/found/dismiss"'));
   assert.match(del, /delete from sales_found where id = \$1/);
   assert.match(del, /\["READING", "WAITING", "FAILED"\]\.includes\(f\.status\)/, "only while it is still waiting");
-  assert.match(del, /isRep\(req\) && String\(f\.createdBy/, "a rep removes only what they added");
+  assert.match(del, /"\/sales\/found\/:id",\s*requireOwner/, "deleting is the owner's, as every delete in the CRM");
   const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
   assert.match(ui, /if\(f\.canRemove\)\{ var rm=make\('button','sales-crm-text-action','Remove'\)/);
 });

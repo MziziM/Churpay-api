@@ -1523,8 +1523,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           where ${where} and f.status ${done ? "in ('MOVED','DISMISSED')" : "in ('READING','WAITING','FAILED')"}
           order by ${done ? "f.done_at desc nulls last" : "(f.status = 'FAILED') desc, f.created_at desc"} limit 200`, params);
       if (!done) await markInCrm(items.map((i) => Object.assign(i, { name: i.churchName || "" })));
-      // Remove (a picture added by mistake) is for whoever added it, or the owner
-      for (const i of items) i.canRemove = !isRep(req) || String(i.createdBy || "").toLowerCase() === actor(req);
+      // Remove (a picture added by mistake) is the owner's, as every delete in the CRM
+      for (const i of items) i.canRemove = !isRep(req);
       const cp = [];
       const c = await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp)}`, cp);
       if (!isRep(req)) c.givenWaiting = (await db.one(`select count(*)::int as n from sales_found where given_at is not null and status in ('READING','WAITING','FAILED')`)).n;
@@ -1690,15 +1690,15 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
   // a picture added by mistake (founder 2026-10-18: 'in found i cant delete when added a picture by mistake'): the row
-  // and its picture are deleted for good. Only one still waiting, and only by whoever added it or the owner.
+  // and its picture are deleted for good, while it is still waiting. The owner only, as every delete in the CRM; a rep
+  // clears it with Not a church.
   router.delete(
     "/sales/found/:id",
-    requireSales,
+    requireOwner,
     wrap(async (req, res) => {
       await loadActor(req);
       const f = await loadFound(req, req.params.id);
       if (!["READING", "WAITING", "FAILED"].includes(f.status)) throw failure(409, "That church has already left Found.");
-      if (isRep(req) && String(f.createdBy || "").toLowerCase() !== actor(req)) throw failure(403, "Only whoever added it, or the owner, can remove it.");
       await db.none(`delete from sales_found where id = $1`, [f.id]);
       res.json({ removed: true });
     })
