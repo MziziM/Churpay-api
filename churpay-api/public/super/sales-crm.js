@@ -678,6 +678,13 @@
         var right=make('span','sales-crm-row-actions');
         var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); right.appendChild(ed);
         if(f.link){ var op=make('a','sales-crm-text-action',/facebook\.com/.test(f.link)?'Facebook page':'Website'); op.href=f.link; op.target='_blank'; op.rel='noopener'; op.addEventListener('click',function(ev){ ev.stopPropagation(); }); right.appendChild(op); }
+        // added by mistake: deleted with its picture (founder 2026-10-18)
+        if(f.canRemove){ var rm=make('button','sales-crm-text-action','Remove'); rm.type='button';
+          rm.addEventListener('click',function(ev){ ev.stopPropagation();
+            formPanel({title:'Remove '+(f.churchName||'this picture')+'?',detail:'It is deleted from Found with its picture, for good. Use this for a picture added by mistake; for a real church you will not contact, use Not a church.',mode:'Found',danger:true,submitText:'Remove',fields:[]})
+              .then(function(v){ if(!v) return; return request('/found/'+f.id,{method:'DELETE'}).then(function(){ delete foundPicked[f.id]; toast('Removed'); return again(); }); })
+              .catch(function(err){ toast(err.message||'Could not remove it'); }); });
+          right.appendChild(rm); }
         if(f.inCrm){ var cl=make('button','sales-crm-text-action','Clear'); cl.type='button'; cl.addEventListener('click',function(ev){ ev.stopPropagation(); request('/found/dismiss',{method:'POST',body:{ids:[f.id],reason:'Already in the pipeline'}}).then(function(){ again(); }); }); right.appendChild(cl); }
         right.appendChild(tag);
         var row=illoRow('ob-church',title,bits+(warn?' · '+warn:''),right);
