@@ -43,3 +43,9 @@ test("the lock is written down", async () => {
   assert.match(doc, /## Locked: Portal look and illustrations \(2026-10-19\)/);
   assert.match(doc, /When no illustration fits, draw a new one in this style/);
 });
+
+test("church admin portal: the guide's buttons are page actions (32px pills, both the same) and every button is a pill", async () => {
+  const css = await read("../public/admin/beta-sunset.css");
+  assert.match(css, /\.beta-guide \.bg-actions \.btn\{height:32px;min-height:32px;[^}]*border-radius:999px/);
+  assert.match(css, /\.plans \.pl-more\{[^}]*border-radius:999px/);
+});

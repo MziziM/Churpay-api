@@ -70,6 +70,11 @@ The founder asked for the UI/UX to be checked for consistency and then locked "s
 - `page-pill` tabs (30px);
 - `formPanel` for every form.
 
+### Church admin portal (checked 2026-10-19)
+- All 61 tabs and pills open with no errors, and every picture they name is drawn.
+- Guide cards (`beta-guide.js`) use the page-action buttons: 32px pills, the two of them the same height.
+- Wrappers drawn as `.card` with no background or border are not cards; their square corners are right.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners. Table cells are 14.5px, headers 12px.
