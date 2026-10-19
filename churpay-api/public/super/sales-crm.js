@@ -603,6 +603,13 @@
       var wf=make('label','field'); wf.appendChild(make('span','','Rep')); var sel=make('select');
       [{value:'',label:'Every rep'}].concat((d.reps||[]).map(function(r){ return {value:r.ownerEmail,label:r.ownerName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; if(o.value===(ctx.rep||'')) op.selected=true; sel.appendChild(op); });
       sel.addEventListener('change',function(){ ctx.rep=sel.value; again(); }); wf.appendChild(sel); tools.appendChild(wf);
+      // the churches not acted on yet first; the moved and cleared ones under Done (founder 2026-10-19: 'when she moved
+      // churches … it should remove it from waiting')
+      var isWaiting=function(f){ return ['READING','WAITING','FAILED'].indexOf(f.status)>=0; };
+      var all=d.items||[], nWait=all.filter(isWaiting).length, nDone=all.length-nWait;
+      var sf=make('label','field'); sf.appendChild(make('span','','Show')); var showSel=make('select');
+      [['waiting','Not acted on yet ('+nWait+')'],['done','Done: moved or cleared ('+nDone+')']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; if(o[0]===(ctx.givenShow||'waiting')) op.selected=true; showSel.appendChild(op); });
+      showSel.addEventListener('change',function(){ ctx.givenShow=showSel.value; again(); }); sf.appendChild(showSel); tools.appendChild(sf);
       host.appendChild(pills); host.appendChild(tools);
       if(ctx.card){ tableHost=make('section','card sunset sales-crm-records'); tableHost.setAttribute('data-sunset-record','1'); host.appendChild(tableHost); }
       // one line a rep: given, acted on (moved or cleared), still waiting
@@ -611,9 +618,11 @@
         reps.forEach(function(r){ var acted=r.moved+r.cleared;
           sum.appendChild(illoRow('ob-people',r.ownerName,r.given+' given · '+acted+' acted on ('+r.moved+' to the pipeline, '+r.cleared+' cleared) · '+r.waiting+' waiting',make('em','stw '+(r.waiting?'wait':'ok'),r.waiting?r.waiting+' waiting':'All done'))); });
         tableHost.appendChild(sum); }
-      var items=d.items||[];
-      if(!items.length){ var em=make('div','empty-state sunset'); em.appendChild(illoEl('ob-church')); em.appendChild(make('b','','Nothing given yet'));
-        em.appendChild(make('span','','Choose churches on Waiting and press Give to a rep. They show here with what the rep did.')); tableHost.appendChild(em); return; }
+      var showDone=ctx.givenShow==='done';
+      var items=(d.items||[]).filter(function(f){ return showDone?!isWaiting(f):isWaiting(f); });
+      if(!items.length){ var em=make('div','empty-state sunset'); em.appendChild(illoEl('ob-church'));
+        em.appendChild(make('b','',!all.length?'Nothing given yet':showDone?'Nothing done yet':'Nothing waiting'));
+        em.appendChild(make('span','',!all.length?'Choose churches on Waiting and press Give to a rep. They show here with what the rep did.':showDone?'Churches a rep moved to the pipeline or cleared show here.':'Every church you gave has been moved to a pipeline or cleared. See them under Done.')); tableHost.appendChild(em); return; }
       var list=make('div','rows found-list');
       items.forEach(function(f){
         var who=String(f.ownerName||'').split(' ')[0]; var waiting=['READING','WAITING','FAILED'].indexOf(f.status)>=0;
