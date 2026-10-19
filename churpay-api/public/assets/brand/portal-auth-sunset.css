@@ -1,3 +1,5 @@
+/* sign-in pages stay still when pulled hard down or up (founder 2026-10-19) */
+html,body{overscroll-behavior:none}
 /* portal-auth-sunset.css — the portal sign-in pages (admin Classic entry, super and support workspace login)
    in the locked sunset language (Figtree, page/card tokens, warm art panel, pill actions, status words).
    Replaces portal-auth.css. Every id and class the login scripts use is kept; this only restyles. */
