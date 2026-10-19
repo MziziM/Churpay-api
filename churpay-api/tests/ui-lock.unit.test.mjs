@@ -106,3 +106,10 @@ test("apps: a fall is warm and a rise is teal; summary rows scale with the phone
   assert.match(sunset, /fontSize: ui\(r\.total \? 13 : 12\)/);
   assert.match(sunset, /fontSize: ui\(r\.total \? 15 : 12\)/);
 });
+
+test("CRM Found: Waiting and Given to reps each have the CRM's Search field, kept apart", async () => {
+  const src = await read("../public/super/sales-crm.js");
+  assert.match(src, /foundSearch\(ctx,'Church, contact, area or phone','waiting'\)/);
+  assert.match(src, /foundSearch\(ctx,'Church, contact, area or rep','given'\)/);
+  assert.match(src, /row\.setAttribute\('data-q',foundQ\(f\)\);[\s\S]*row\.setAttribute\('data-q',foundQ\(f\)\);/);
+});

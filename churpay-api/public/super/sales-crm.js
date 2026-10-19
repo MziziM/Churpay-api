@@ -619,6 +619,19 @@
       b.addEventListener('click',function(){ if(!on){ ctx.view=v[0]; onPick(); } }); pills.appendChild(b); });
     return pills;
   }
+  // Search on both Found lists (founder 2026-10-19: 'we dont have search on found waiting and given to sales rep'): the
+  // pipeline's Search field, filtering the loaded rows as you type; it stays when the list reloads
+  function foundSearch(ctx, placeholder, key){
+    // each list keeps its own search, so a word typed on Waiting does not hide rows on Given to reps
+    var k=key||'q'; ctx.qs=ctx.qs||{};
+    var sf=make('label','field field-wide'); sf.appendChild(make('span','','Search')); var si=make('input'); si.type='search'; si.placeholder=placeholder; si.value=ctx.qs[k]||''; sf.appendChild(si);
+    return {field:sf,input:si,bind:function(list,none){
+      function run(){ var typed=String(ctx.qs[k]||'').trim(), q=typed.toLowerCase(), digits=q.replace(/\D/g,''), shown=0;
+        Array.prototype.forEach.call(list.children,function(r){ var t=r.getAttribute('data-q')||''; var hit=!q||t.indexOf(q)>=0||(digits.length>=3&&t.replace(/\D/g,'').indexOf(digits)>=0); r.style.display=hit?'':'none'; if(hit) shown++; });
+        none.style.display=q&&!shown?'':'none'; none.textContent=q&&!shown?'No church matches “'+typed+'”':''; }
+      si.addEventListener('input',function(){ ctx.qs[k]=si.value; run(); }); run(); }};
+  }
+  function foundQ(f){ return [f.churchName,f.contactName,f.phone,f.email,f.area,f.link,f.ownerName].filter(Boolean).join(' ').toLowerCase(); }
   function renderGivenInto(host, ctx){
     function again(){ return renderFoundInto(host, ctx); }
     return request('/found?status=GIVEN'+(ctx.rep?'&rep='+encodeURIComponent(ctx.rep):'')).then(function(d){
@@ -626,6 +639,7 @@
       clear(host); var tableHost=host;
       var pills=foundPills(ctx,d.counts,again);
       var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Given to reps'); tools.style.marginBottom='12px';
+      var gs=foundSearch(ctx,'Church, contact, area or rep','given'); tools.appendChild(gs.field);
       var wf=make('label','field'); wf.appendChild(make('span','','Rep')); var sel=make('select');
       [{value:'',label:'Every rep'}].concat((d.reps||[]).map(function(r){ return {value:r.ownerEmail,label:r.ownerName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; if(o.value===(ctx.rep||'')) op.selected=true; sel.appendChild(op); });
       sel.addEventListener('change',function(){ ctx.rep=sel.value; again(); }); wf.appendChild(sel); tools.appendChild(wf);
@@ -660,12 +674,13 @@
         var bits=['Given to '+who+' '+whenLabel(f.givenAt).replace(/ \d\d:\d\d$/,''),f.area,what].filter(Boolean).join(' · ');
         var tag=make('em','stw '+(waiting?(days>=7?'late':'wait'):f.status==='MOVED'?'ok':'off'),waiting?'Waiting':f.status==='MOVED'?'In pipeline':'Cleared');
         var row=illoRow('ob-church',f.churchName||'A picture',bits,tag);
+        row.setAttribute('data-q',foundQ(f));
         if(f.status==='MOVED'&&f.leadId&&window.SalesCrm&&window.SalesCrm.openLead){ row.setAttribute('role','button'); row.tabIndex=0; row.style.cursor='pointer'; row.title='Open the church';
           var go=function(){ window.SalesCrm.openLead(f.leadId); };
           row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } }); }
         list.appendChild(row);
       });
-      tableHost.appendChild(list);
+      tableHost.appendChild(list); var gNone=make('p','table-count-note'); tableHost.appendChild(gNone); gs.bind(list,gNone);
     });
   }
   function renderFoundInto(host, ctx){
@@ -681,6 +696,7 @@
       // the CRM's filter bar (as Team activity): who gets them as a labelled field, the actions on the right
       // (founder 2026-10-17: 'fix ui/ux' — the bare select and loose buttons did not look like the portal)
       var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Found');
+      var ws=foundSearch(ctx,'Church, contact, area or phone','waiting'); if(items.length) tools.appendChild(ws.field);
       var who=null; if(state.role==='OWNER'){ var wf=make('label','field'); wf.appendChild(make('span','','Who gets them')); who=make('select');
         [{value:'',label:'Me'}].concat(state.reps.filter(function(r){ return r.active!==false&&r.canSignIn; }).map(function(r){ return {value:r.email,label:r.fullName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; who.appendChild(op); });
         wf.appendChild(who); tools.appendChild(wf); }
@@ -723,6 +739,7 @@
         if(f.inCrm){ var cl=make('button','sales-crm-text-action','Clear'); cl.type='button'; cl.addEventListener('click',function(ev){ ev.stopPropagation(); request('/found/dismiss',{method:'POST',body:{ids:[f.id],reason:'Already in the pipeline'}}).then(function(){ again(); }); }); right.appendChild(cl); }
         right.appendChild(tag);
         var row=illoRow('ob-church',title,bits+(warn?' · '+warn:''),right);
+        row.setAttribute('data-q',foundQ(f));
         if(f.hasScreenshot){ var old=row.querySelector('svg'); var img=make('img','found-shot'); img.alt='Screenshot'; img.title='Open the screenshot';
           // the row's first column is the illustration's 40px; a screenshot gets 48px so it never runs into the text
           img.style.cssText='width:48px;height:48px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:zoom-in';
@@ -735,7 +752,7 @@
           row.addEventListener('click',toggle); row.addEventListener('keydown',function(ev){ if(ev.target===row&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); toggle(); } }); }
         list.appendChild(row);
       });
-      tableHost.appendChild(list);
+      tableHost.appendChild(list); var wNone=make('p','table-count-note'); tableHost.appendChild(wNone); ws.bind(list,wNone);
       file.addEventListener('change',function(){
         var files=Array.prototype.slice.call(file.files||[]).slice(0,30); file.value=''; if(!files.length) return;
         var done=0, bad=0, merged=0, readIds=[]; up.disabled=true;
