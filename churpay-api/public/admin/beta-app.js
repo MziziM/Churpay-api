@@ -3282,6 +3282,7 @@
         {label:'Parent lookup', name:'parentRef', placeholder:'Parent phone, email, or member ID', required:true},
         {label:'Child name', name:'childName', placeholder:'Child full name', required:true},
         {label:'Date of birth', name:'dateOfBirth', inputType:'date'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:'UNSPECIFIED'}, {label:'Girl', value:'FEMALE'}, {label:'Boy', value:'MALE'}]},
         {label:'Relationship', name:'relationship', type:'select', options:[{label:'Child', value:'CHILD'}, {label:'Step child', value:'STEP_CHILD'}]},
         {label:'School grade', name:'schoolGrade', placeholder:'Grade 4'},
         {label:'Share parent address', name:'shareAddress', inputType:'checkbox', value:true}
@@ -3293,6 +3294,7 @@
         {label:'Selection key', name:'selectionKey', type:'hidden'},
         {label:'Child name', name:'childName', required:true},
         {label:'Date of birth', name:'dateOfBirth', inputType:'date'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:'UNSPECIFIED'}, {label:'Girl', value:'FEMALE'}, {label:'Boy', value:'MALE'}]},
         {label:'Relationship', name:'relationship', type:'select', options:[{label:'Child', value:'CHILD'}, {label:'Step child', value:'STEP_CHILD'}, {label:'Other', value:'OTHER'}]},
         {label:'School grade', name:'schoolGrade'},
         {label:'Parent name (walk-in)', name:'parentName'},
@@ -11979,6 +11981,7 @@
               childName:requirePayload(payload, 'childName', 'Child name'),
               dateOfBirth:String(payload.dateOfBirth || '').trim() || null,
               relationship:String(payload.relationship || 'CHILD').trim().toUpperCase(),
+              gender:String(payload.gender || 'UNSPECIFIED').trim().toUpperCase(),
               schoolGrade:String(payload.schoolGrade || '').trim() || null,
               shareAddress:payload.shareAddress !== false
             }
@@ -11991,6 +11994,7 @@
           childName:requirePayload(payload, 'childName', 'Child name'),
           dateOfBirth:String(payload.dateOfBirth || '').trim() || null,
           relationship:String(payload.relationship || 'CHILD').trim().toUpperCase(),
+          gender:String(payload.gender || 'UNSPECIFIED').trim().toUpperCase(),
           schoolGrade:String(payload.schoolGrade || '').trim() || null
         };
         if(source === 'WALK_IN'){
@@ -14093,6 +14097,7 @@
             childName:childProfile.childName || childProfile.childMemberName || '',
             dateOfBirth:dateInputValue(childProfile.dateOfBirth),
             relationship:String(childProfile.relationship || 'CHILD').toUpperCase(),
+            gender:String(childProfile.gender || childProfile.childGender || 'UNSPECIFIED').toUpperCase(),
             schoolGrade:childProfile.schoolGrade || '',
             parentName:childProfile.parentMemberName || childProfile.parentName || '',
             parentPhone:childProfile.parentPhone || '',
@@ -14100,7 +14105,9 @@
           }).filter(function(field){
             // the walk-in parent boxes are saved only for a walk-in child; a household child's parents are its family
             // members, so the boxes are left out rather than shown and ignored (founder 2026-10-19)
-            return String(childProfile.source || 'HOUSEHOLD').toUpperCase() === 'WALK_IN' || ['parentName','parentPhone','parentEmail'].indexOf(field.name) < 0;
+            var walkIn = String(childProfile.source || 'HOUSEHOLD').toUpperCase() === 'WALK_IN';
+            if(field.name === 'gender') return !walkIn; // a walk-in check-in keeps no gender
+            return walkIn || ['parentName','parentPhone','parentEmail'].indexOf(field.name) < 0;
           }));
           return;
         }else if(action === 'child-pickup-row'){
