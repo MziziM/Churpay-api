@@ -16367,7 +16367,8 @@ function AdminChurchScreen({ navigation }) {
             <View style={{ gap: ui(8) }}>
               <SunsetField label={t("Church name")} value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
               <SunsetField label={t("Join code (optional)")} value={joinCode} onChangeText={setJoinCode} placeholder={t("Made from the name, e.g. GCCOC-1234")} autoCapitalize="characters" />
-              <SunsetField label={t("Logo link")} value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
+              {/* an uploaded logo is picture data, shown above with Change logo / Remove; the link field is for a web address only */}
+              {/^data:/i.test(String(logoUrl || "")) ? null : <SunsetField label={t("Logo link")} value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />}
             </View>
             <Mon>{t("Get paid · Paystack")}</Mon>
             <SumRows rows={[

@@ -86,6 +86,10 @@ The founder asked for the UI/UX to be checked for consistency and then locked "s
 - Two views slide up on purpose and stay: the Give fund picker (the flow Apple approved) and a project's full page. They are whole views, not pop-ups.
 - Pictures come from `ILLO_BY_ID` in `sunset.js`; an unknown id shows as ⋯. Every picture a church can choose in the portal (`beta-illo.js`) must be in that map.
 - Colours outside the theme are deliberate and stay: the event ticket (printed-paper look), the black Sign in with Apple button (Apple's rule), the dark camera scanner, black photo and video backgrounds, shadows, the kiosk's own palette and the label printer.
+- Checked on a running app 2026-10-19 (pastor, member, church admin and door tablet, against the test server): every tab and page opens with no errors.
+- A number that went down is warm (`palette.danger`), one that went up is teal, on every trend arrow and pill.
+- Text sizes go through `ui()` so they grow with the phone like the rest; the summary rows (`SumRows`) did not.
+- Something only the portal can do (staff roles, kiosk logins, counter PINs, bank statements) opens a note saying where in the portal, never a page that cannot do it.
 - Guarded by `tests/ui-lock.unit.test.mjs`.
 
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)

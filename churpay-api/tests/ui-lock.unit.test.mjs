@@ -92,3 +92,17 @@ test("apps: the lock is written down", async () => {
   const doc = await read("../../CHURPAY_UI_UX_LOCK.md");
   assert.match(doc, /### Apps: member, pastor and kiosk \(checked 2026-10-19\)/);
 });
+
+test("apps: a fall is warm and a rise is teal; summary rows scale with the phone like every other line", async () => {
+  const pastor = await read("../../src/screens/PastorScreens.js");
+  assert.match(pastor, /color: item\.down \? palette\.danger : P_TEAL_DEEP/, "PTwo colours a fall warm");
+  assert.match(pastor, /color: Number\(delta\) < 0 \? palette\.danger : P_TEAL_DEEP/, "attendance fall is warm");
+  assert.match(pastor, /color: givingDelta < 0 \? palette\.danger : P_TEAL_DEEP/, "Finance giving pill");
+  const admin = await read("../../src/screens/AdminWorkspaceScreens.js");
+  assert.match(admin, /down: data\.monthChange < 0/);
+  assert.match(admin, /color: change < 0 \? palette\.danger : "#087F73"/, "admin Money pill");
+  assert.doesNotMatch(admin, /navigate\("AdminChurch", \{ focus: "(team|devices)" \}\)/, "Team & roles and Devices are set in the portal, not on the church profile page");
+  const sunset = await read("../../src/components/ui/sunset.js");
+  assert.match(sunset, /fontSize: ui\(r\.total \? 13 : 12\)/);
+  assert.match(sunset, /fontSize: ui\(r\.total \? 15 : 12\)/);
+});

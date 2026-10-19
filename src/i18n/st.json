@@ -2639,5 +2639,7 @@
   "Girl": "Ngwanana",
   "Boy": "Moshanyana",
   "Girl or boy · optional": "Ngwanana kapa moshanyana · boikgethelo",
-  "Edit": "Fetola"
+  "Edit": "Fetola",
+  "Staff roles are given in the Churpay portal on a computer: Admin › Access › Staff access.": "Mesebetsi ya basebetsi e fanwa ho portal ya Churpay khomputareng: Admin › Access › Staff access.",
+  "Kiosk and children logins and offering counter PINs are set in the Churpay portal on a computer: Admin › Access.": "Ho kena ha kiosk le ha bana le di-PIN tsa babadi ba nyehelo di beha ho portal ya Churpay khomputareng: Admin › Access."
 }

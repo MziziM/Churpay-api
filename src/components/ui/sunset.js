@@ -366,9 +366,9 @@ export const SumRows = ({ rows = [], style }) => {
     <View style={[{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(6), paddingHorizontal: ui(14) }, style]}>
       {shown.map((r, i) => (
         <View key={`${r.label}-${i}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: ui(12), paddingVertical: ui(8), borderTopWidth: i === 0 ? 0 : 1, borderTopColor: palette.border }}>
-          <Text style={{ color: r.total ? palette.text : palette.muted, fontFamily: fonts.body, fontSize: r.total ? 13 : 12 }}>{r.label}</Text>
+          <Text style={{ color: r.total ? palette.text : palette.muted, fontFamily: fonts.body, fontSize: ui(r.total ? 13 : 12) }}>{r.label}</Text>
           {typeof r.value === "string" || typeof r.value === "number" ? (
-            <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: "right", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: r.total ? 15 : 12 }}>{r.value}</Text>
+            <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: "right", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(r.total ? 15 : 12) }}>{r.value}</Text>
           ) : (
             r.value
           )}

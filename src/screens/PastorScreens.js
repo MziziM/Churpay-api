@@ -573,7 +573,7 @@ const PTwo = ({ items = [] }) => {
           <RNText adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20) }}>{item.value}</RNText>
           <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>
             {item.label}
-            {item.em ? <RNText style={{ color: P_TEAL_DEEP, fontFamily: fonts.bodyMedium }}>{item.em}</RNText> : null}
+            {item.em ? <RNText style={{ color: item.down ? palette.danger : P_TEAL_DEEP, fontFamily: fonts.bodyMedium }}>{item.em}</RNText> : null}
             {item.tail ? <RNText>{item.tail}</RNText> : null}
           </RNText>
         </View>
@@ -589,7 +589,7 @@ const PTrio = ({ attendance = 0, delta = 0, visitors = 0, converts = 0, onPressC
   const lab = { color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) };
   return (
     <View style={{ flexDirection: "row", gap: ui(8) }}>
-      <View style={tile}><Illo id="ob-people" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={num}>{Number(attendance || 0)}</RNText><RNText style={lab}>{t("Attended")} <RNText style={{ color: P_TEAL_DEEP, fontFamily: fonts.bodyMedium }}>{Number(delta) >= 0 ? "▲" : "▼"}{Math.abs(Number(delta || 0))}</RNText></RNText></View>
+      <View style={tile}><Illo id="ob-people" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={num}>{Number(attendance || 0)}</RNText><RNText style={lab}>{t("Attended")} <RNText style={{ color: Number(delta) < 0 ? palette.danger : P_TEAL_DEEP, fontFamily: fonts.bodyMedium }}>{Number(delta) >= 0 ? "▲" : "▼"}{Math.abs(Number(delta || 0))}</RNText></RNText></View>
       <View style={tile}><Illo id="ob-globe" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={num}>{Number(visitors || 0)}</RNText><RNText style={lab}>{t("Visitors")}</RNText></View>
       <Pressable onPress={onPressConverts} style={({ pressed }) => [tile, { backgroundColor: P_TEAL_DEEP, opacity: pressed ? 0.88 : 1 }]}><Illo id="il-give" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={[num, { color: "#FFFFFF" }]}>{Number(converts || 0)}</RNText><RNText style={[lab, { color: "rgba(255,255,255,0.85)" }]}>{t("New converts")}</RNText></Pressable>
     </View>
@@ -1505,7 +1505,7 @@ function PastorHomeScreen({ navigation }) {
           <PMon>{t("Last Sunday")}</PMon>
           <PTrio attendance={lastAttendance} delta={attendanceDelta} visitors={lastVisitors} converts={lastConverts} onPressConverts={() => navigation.navigate("PastorCare")} />
           <PMon>{t("This month")}</PMon>
-          <PTwo items={[{ value: formatPastorCurrency(currentMonthGiving), label: t("Given · "), em: `${givingDelta >= 0 ? "▲" : "▼"}${Math.abs(givingDelta)}%`, tail: " " + t("vs {month}", { month: previousMonthName }) }, { value: String(monthVisitors), label: t("First-time visitors") }]} />
+          <PTwo items={[{ value: formatPastorCurrency(currentMonthGiving), label: t("Given · "), em: `${givingDelta >= 0 ? "▲" : "▼"}${Math.abs(givingDelta)}%`, down: givingDelta < 0, tail: " " + t("vs {month}", { month: previousMonthName }) }, { value: String(monthVisitors), label: t("First-time visitors") }]} />
           </>}
           />
         </View>
@@ -3503,8 +3503,8 @@ function PastorFinanceScreen({ navigation }) {
               <RNText adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(24) }}>{formatPastorMoney(currentMonth)}</RNText>
             </View>
             <View style={{ alignItems: "flex-end" }}>
-              <View style={{ paddingVertical: ui(4), paddingHorizontal: ui(9), borderRadius: 999, backgroundColor: "#E3F5F2" }}><RNText style={{ color: P_TEAL_DEEP, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{`${givingDelta >= 0 ? "▲" : "▼"}${Math.abs(givingDelta)}%`}</RNText></View>
-              <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), marginTop: ui(2) }}>{`vs ${previousMonthName}`}</RNText>
+              <View style={{ paddingVertical: ui(4), paddingHorizontal: ui(9), borderRadius: 999, backgroundColor: withAlpha(givingDelta < 0 ? palette.danger : P_TEAL_DEEP, 0.12) }}><RNText style={{ color: givingDelta < 0 ? palette.danger : P_TEAL_DEEP, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{`${givingDelta >= 0 ? "▲" : "▼"}${Math.abs(givingDelta)}%`}</RNText></View>
+              <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), marginTop: ui(2) }}>{t("vs {month}", { month: previousMonthName })}</RNText>
             </View>
           </View>
           <PMonthBars data={monthlyData} currentIndex={currentIndex} />

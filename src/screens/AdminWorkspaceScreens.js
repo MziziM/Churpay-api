@@ -43,6 +43,7 @@ import {
 } from "../api";
 // tr() reads the language in use; every component here calls useI18n() so it redraws when the language changes.
 import { tr as t, tk, useI18n } from "../lib/i18n";
+import { appAlert } from "../components/ui/notice";
 
 const CLOSED = new Set(["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"]);
 const ATTENDANCE_KEYS = ["attendanceTotal", "totalAttendance", "totalCheckInsCount", "checkInsCount", "attendanceCount"];
@@ -129,8 +130,8 @@ function MoneyFigure({ eyebrow, amount, change, changeLabel }) {
       </View>
       {change !== undefined ? (
         <View style={{ alignItems: "flex-end" }}>
-          <View style={{ paddingVertical: ui(4), paddingHorizontal: ui(9), borderRadius: 999, backgroundColor: "#E3F5F2" }}>
-            <Text style={{ color: "#087F73", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{delta(change)}</Text>
+          <View style={{ paddingVertical: ui(4), paddingHorizontal: ui(9), borderRadius: 999, backgroundColor: change < 0 ? "rgba(168,75,52,0.12)" : "#E3F5F2" }}>
+            <Text style={{ color: change < 0 ? palette.danger : "#087F73", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{delta(change)}</Text>
           </View>
           {changeLabel ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), marginTop: ui(2) }}>{changeLabel}</Text> : null}
         </View>
@@ -164,7 +165,7 @@ function HomeTab({ navigation, data, profile }) {
       <PTrio attendance={data.lastSunday.attendance} delta={data.lastSunday.attendanceDelta} visitors={data.lastSunday.visitors} converts={data.lastSunday.newConverts} onPressConverts={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
       <PMon>{t("This month")}</PMon>
       <PTwo items={[
-        { value: formatPastorCurrency(data.monthGiving), label: t("Given \u00b7 "), em: delta(data.monthChange), tail: ` in ${monthName}` },
+        { value: formatPastorCurrency(data.monthGiving), label: t("Given \u00b7 "), em: delta(data.monthChange), down: data.monthChange < 0, tail: ` in ${monthName}` },
         data.membersJoinedAvailable ? { value: String(data.membersJoined), label: t("New members") } : { value: String(data.totalMembers), label: t("Members") },
       ]} />
     </>
@@ -306,8 +307,8 @@ function SetupTab({ navigation, data }) {
       <PMon>{t("Church")}</PMon>
       <View style={{ gap: ui(8) }}>
         <PRow icon="ob-cert" title={t("Profile & logo")} meta={t("Name, join code and identity")} onPress={() => navigation.navigate("AdminChurch", { focus: "profile" })} />
-        <PRow icon="ob-people" title={t("Team & roles")} meta={t("Staff access and permissions")} onPress={() => navigation.navigate("AdminChurch", { focus: "team" })} />
-        <PRow icon="ob-qr" title={t("Devices & access")} meta={t("Kiosk logins and counter PINs")} onPress={() => navigation.navigate("AdminChurch", { focus: "devices" })} />
+        <PRow icon="ob-people" title={t("Team & roles")} meta={t("Staff access and permissions")} onPress={() => appAlert(t("Team & roles"), t("Staff roles are given in the Churpay portal on a computer: Admin \u203a Access \u203a Staff access."), undefined, { illo: "ob-people" })} />
+        <PRow icon="ob-qr" title={t("Devices & access")} meta={t("Kiosk logins and counter PINs")} onPress={() => appAlert(t("Devices & access"), t("Kiosk and children logins and offering counter PINs are set in the Churpay portal on a computer: Admin \u203a Access."), undefined, { illo: "ob-qr" })} />
       </View>
       <PMon>{t("You")}</PMon>
       <PRow icon="ob-more" title={t("My profile")} meta={t("Your details, sign-in and app settings")} onPress={() => navigation.navigate("Profile")} />
