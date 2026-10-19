@@ -2,6 +2,7 @@
 //
 // Two roles reach these routes. OWNER sees every lead and manages the reps. SALES (a sales rep) sees and edits
 // only the leads they own, and can reach nothing else under /api/super (see requireSuperAdmin in auth.js).
+import { mountSalesAi } from "./routes.super-sales-ai.js";
 import { loadTeamActivity, todayInJohannesburg, REACTION_EMOJI, REACTIONS_JSON } from "./sales-team-activity.js";
 import express from "express";
 import { delegatedApproval } from "./approvals.js";
@@ -202,7 +203,9 @@ const LEAD_COLUMNS = `
   l.handover,
   l.postponed_count as "postponedCount",
   l.promising_at as "promisingAt",
-  l.promising_by as "promisingBy"
+  l.promising_by as "promisingBy",
+  l.ai_warmth as "aiWarmth",
+  l.ai_warmth_reason as "aiWarmthReason"
 `;
 const LEAD_FROM = `from sales_leads l left join sales_reps r on lower(r.email) = lower(l.owner_email)`;
 // a demo booking or website message (m) from someone the pipeline already has: same email, or same phone (last nine digits)
@@ -244,6 +247,8 @@ export function leadScore(lead, now = new Date()) {
   if (Number(lead.noAnswerCount || 0) >= 3) score -= 15;
   if (isCooling(lead)) score -= 25; // moved their demo twice or more
   if (lead.promisingAt) score += 15; // a rep marked it promising after talking to them (founder 2026-10-19)
+  // what the church said in the notes, as the AI reads them: −10 to +15 (founder 2026-10-19: 'build all')
+  if (Number.isFinite(Number(lead.aiWarmth)) && lead.aiWarmth !== null) score += Math.max(-10, Math.min(15, Math.round(Number(lead.aiWarmth))));
   return Math.max(0, Math.min(100, score));
 }
 // A demo is booked and not yet held: the lead is at Demo, the after-demo follow-ups have not started, and the planned
@@ -1927,6 +1932,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // AI in the CRM (founder 2026-10-19: 'build all'): its routes share this router's rules; warmAfterEntry gives the notes
+  // their say in the score after an entry is logged
+  const warmAfterEntry = mountSalesAi(router, { db, requireSales, wrap, failure, loadLead, loadActor, actor, isRep, scope });
+
   // ---- proposals (founder 2026-10-08): a priced offer the church opens and accepts, at /p/<token> --------------------
   const PROPOSAL_PLANS = ["STARTER", "GROWTH_MONTHLY", "GROWTH_ANNUAL", "CHURCH_PLUS_MONTHLY", "CHURCH_PLUS_ANNUAL"];
   router.post(
@@ -2120,7 +2129,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       const lead = await loadLead(req, req.params.leadId);
       const activities = await db.any(
-        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.edited_at as "editedAt", a.lat, a.lng, a.place, a.chat,
+        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.edited_at as "editedAt", a.lat, a.lng, a.place, a.chat, a.ai_read as "aiRead",
                 lower(a.actor_email) as "actorEmail", coalesce(r.full_name, a.actor_email) as "actorName",
                 coalesce((select json_agg(json_build_object('id', f.id, 'kind', f.kind, 'mime', f.mime, 'filename', f.filename, 'size', f.size_bytes) order by f.created_at)
                           from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files,
@@ -2357,6 +2366,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
               where id = $1 and no_answer_count >= 3 and (next_step is null or next_step ~* '^(call|whatsapp|try|phone|ring|follow)')`, [lead.id]);
         }
       });
+      warmAfterEntry(req, lead.id, note || (Array.isArray(body.chat) ? body.chat.map((m) => m?.text).join(" ") : ""));
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
     })
   );

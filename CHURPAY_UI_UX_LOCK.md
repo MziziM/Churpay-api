@@ -70,6 +70,10 @@ The founder asked for the UI/UX to be checked for consistency and then locked "s
 - `page-pill` tabs (30px);
 - `formPanel` for every form.
 
+### AI in the CRM (2026-10-19)
+- Built from the CRM's own pieces only: the brief is an `illoRow` in a `rows` list; "Tell it in your own words" is the inline form (`inline-action-card` + `drawer-form`); answers and coaching are `card`s with an `h3`; buttons are the usual `btn ghost` / `btn primary` with the `sparkles` icon; Ask and Coaching sit with the other header buttons.
+- Text the AI read or wrote starts with ✦. The AI fills a form or a draft and a person saves or sends it; it never saves or sends on its own.
+
 ### Church admin portal (checked 2026-10-19)
 - All 61 tabs and pills open with no errors, and every picture they name is drawn.
 - Guide cards (`beta-guide.js`) use the page-action buttons: 32px pills, the two of them the same height.
