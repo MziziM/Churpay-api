@@ -1133,7 +1133,7 @@
         var lb=make('section','card'); lb.appendChild(make('h3','','Leaderboard')); lb.appendChild(make('div','sub','Paying churches this month'));
         var meRow=d.leaderboard.filter(function(r){ return r.you; })[0];
         if(meRow){ var place=make('div','close-num'); place.appendChild(make('b','num',ordinal(meRow.rank))); place.appendChild(make('span','','of '+d.leaderboard.length+' on the team')); lb.appendChild(place); }
-        var rows=make('div','rows'); d.leaderboard.forEach(function(r){ rows.appendChild(illoRow(r.rank===1&&r.paying?'ob-gift':'ob-people',(r.rank)+'. '+r.name+(r.you?' (you)':''),r.signups+' signup'+(r.signups===1?'':'s'),make('em','stw '+(r.paying>=r.payingTarget?'ok':(r.you?'new':'off')),r.paying+' paying'))); });
+        var rows=make('div','rows'); d.leaderboard.forEach(function(r){ rows.appendChild(illoRow('ob-profile',(r.rank)+'. '+r.name+(r.you?' (you)':''),r.signups+' signup'+(r.signups===1?'':'s'),make('em','stw '+(r.paying>=r.payingTarget?'ok':(r.you?'new':'off')),r.paying+' paying'))); });
         lb.appendChild(rows); grid.appendChild(lb);
       }
       scoreHost.appendChild(grid);
@@ -1556,7 +1556,7 @@
           var gr=make('div','rows sales-crm-target-rows');
           gr.appendChild(illoRow('ob-coins','Won this month',t.won+' paid church'+(t.won===1?'':'es'),make('em','stw '+(t.won?'ok':'off'),String(t.won))));
           gr.appendChild(illoRow('ob-cal','Likely from the open pipeline','Weighted by stage: demo 30%, onboarding 60%, trial 80%',make('em','stw wait','+'+t.likely)));
-          gr.appendChild(illoRow('ob-gift',t.target?(t.gap?t.gap+' to go':'Target reached'):'Forecast',t.target?'Forecast for the month: '+t.forecast+' of '+t.target:'Forecast for the month: '+t.forecast,make('em','stw '+(t.target&&t.forecast>=t.target?'ok':'late'),t.target&&t.forecast>=t.target?'On track':(t.target?'Behind':'–'))));
+          gr.appendChild(illoRow('il-growth',t.target?(t.gap?t.gap+' to go':'Target reached'):'Forecast',t.target?'Forecast for the month: '+t.forecast+' of '+t.target:'Forecast for the month: '+t.forecast,make('em','stw '+(t.target&&t.forecast>=t.target?'ok':'late'),t.target&&t.forecast>=t.target?'On track':(t.target?'Behind':'–'))));
           goal.appendChild(gr); body.appendChild(goal); }
         var grid=make('div','nv-grid hy'); if(d.target) grid.classList.add('hy2');
         var pipe=cardEl('Pipeline',d.rep?(state.role==='OWNER'?'Leads owned by '+((state.reps.filter(function(r){ return r.email===d.rep; })[0]||{}).fullName||d.rep):'Your leads'):'Every lead'); pipe.appendChild(bigEl(String(open),'open lead'+(open===1?'':'s')+' · '+total+' in all'));
@@ -1568,7 +1568,7 @@
         cr.appendChild(illoRow('ob-bell','Still open','Older than 45 days and not yet decided',make('em','stw wait',String(Math.max(0,d.conversion.total-d.conversion.won-d.conversion.lost)))));
         conv.appendChild(cr); grid.appendChild(conv);
         var lost=cardEl('Why we lose','Reasons given when a lead is marked lost'); var lr=make('div','rows');
-        if(!d.lostReasons.length) lr.appendChild(illoRow('ob-gift','Nothing lost yet','Reasons show here as leads are marked lost'));
+        if(!d.lostReasons.length) lr.appendChild(illoRow('ob-cert','Nothing lost yet','Reasons show here as leads are marked lost'));
         d.lostReasons.forEach(function(r){ lr.appendChild(illoRow('ob-more',r.reason.charAt(0).toUpperCase()+r.reason.slice(1),r.n+' lead'+(r.n===1?'':'s'),make('em','stw off',String(r.n)))); });
         lost.appendChild(lr); grid.appendChild(lost); body.appendChild(grid);
 

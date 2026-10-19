@@ -124,3 +124,10 @@ test("apps: a person is our drawn person (head, hair, shoulders in the set's col
     for (const m of src.matchAll(/<(?:Sunset)?Avatar\b[^>]*\/>/g)) assert.match(m[0], /name=\{/, `${m[0]} in ${f.split("/").pop()} gets the person's name`);
   }
 });
+
+test("CRM: a rep on the leaderboard is a person, the forecast is growth; the gift box is only the bonus", async () => {
+  const src = await read("../public/super/sales-crm.js");
+  assert.doesNotMatch(src, /r\.rank===1&&r\.paying\?'ob-gift'/);
+  assert.doesNotMatch(src, /illoRow\('ob-gift',t\.target\?/);
+  assert.doesNotMatch(src, /illoRow\('ob-gift','Nothing lost yet'/);
+});
