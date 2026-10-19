@@ -83,7 +83,7 @@
      ['ob-mic','Six speakers','Host pastor, a senior leader, you, a pastor of a live church, a treasurer and an MC · names by 4 December','wait','Choose'],
      ['ob-coins','R56 800 in full, R28 000 lean','Estimates until quoted','wait','Budget'],
      ['ob-cert','15 churches signed by 31 March, 10 paying by 30 April','Every guest called within 48 hours','off','Targets'],
-     ['ob-gift','Six decisions by 31 October','Date, speakers, host church, budget, launch offer, livestream','late','Decide']
+     ['ob-checklist','Six decisions by 31 October','Date, speakers, host church, budget, launch offer, livestream','late','Decide']
     ].forEach(function(x){ r.appendChild(L.row({illo:x[0],title:x[1],meta:x[2],kind:x[3],word:x[4],onClick:openLaunchPlan})); });
     c.appendChild(r); c.appendChild(L.actions([open])); host.appendChild(c);
   }
@@ -100,7 +100,7 @@
      ['ob-bank','3 · A public offer, later','The NL Mutual Bank way, with a prospectus; it fits the CP Bank stage','off','Later'],
      ['ob-coins','Split your 100 shares into 22 000','At an example R22 million value, one share is then R1 000; the split changes nothing about what you own','wait','Example'],
      ['ob-cal','Lawyer and accountant in November','Private round December–February · apply to GoGetta April–May 2027 · no share pitch at the launch','wait','Proposed'],
-     ['ob-gift','Six decisions before the lawyer meeting','Routes, how much and when, how much you keep, the starting value, the 50 people, the lawyer and accountant','late','Decide']
+     ['ob-checklist','Six decisions before the lawyer meeting','Routes, how much and when, how much you keep, the starting value, the 50 people, the lawyer and accountant','late','Decide']
     ].forEach(function(x){ r.appendChild(L.row({illo:x[0],title:x[1],meta:x[2],kind:x[3],word:x[4],onClick:openSharePlan})); });
     c.appendChild(r); c.appendChild(L.actions([open])); host.appendChild(c);
   }

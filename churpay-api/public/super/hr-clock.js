@@ -78,7 +78,7 @@
         if(!t.workedMinutes&&d.firstActivityToday) meta='You logged work at '+timeOf(d.firstActivityToday)+'. Clock in so your hours count.';
         act={label:'Clock in',icon:'login',cls:'btn primary',onClick:function(){ go('in'); }}; word=d.firstActivityToday&&!t.workedMinutes?['late','Not clocked in']:['off',t.workedMinutes?'Done':'Not in'];
       }
-      r.appendChild(L().row({illo:'ob-cal',title:title,meta:meta,kind:word[0],word:word[1],actions:[act]}));
+      r.appendChild(L().row({illo:'ob-clock',title:title,meta:meta,kind:word[0],word:word[1],actions:[act]}));
       c.appendChild(r); host.appendChild(c);
     }
     function go(which){
@@ -105,7 +105,7 @@
       host.appendChild(weekKpis(d.week,d.timeOff));
       var grid=L().grid('two');
       var days=L().card('The week','Clock in when you start, clock out when you finish, also on a visit day');
-      L().list(days,d.week.days,function(x){ var w=dayWord(x); return {illo:x.holiday?'ob-gift':x.scheduled?'ob-cal':'ob-more',title:dayLabel(x.day),meta:dayMeta(x),kind:w[0],word:w[1]}; });
+      L().list(days,d.week.days,function(x){ var w=dayWord(x); return {illo:x.scheduled||x.holiday?'ob-cal':'ob-more',title:dayLabel(x.day),meta:dayMeta(x),kind:w[0],word:w[1]}; });
       grid.appendChild(days);
       var reqs=L().card('Extra hours and Sunday swaps','Ask beforehand; the owner approves or declines');
       L().list(reqs,d.requests,function(x){ var st=REQ[x.status]||['off',x.status];
@@ -196,7 +196,7 @@
         w.days.forEach(function(x){ var word=dayWord(x); var entry=(w.entries||[]).filter(function(e){ return e.day===x.day; })[0]||null;
           var needs=(x.flags||[]).some(function(f){ return f==='NO_CLOCK_OUT'||f==='NOT_CLOCKED'; });
           var acts=(entry||needs)&&x.day<=today()?[{label:needs?'Fix':'Edit',icon:'pencil',onClick:function(){ fix(p,x,entry); }}]:[];
-          r.appendChild(L().row({illo:x.holiday?'ob-gift':x.scheduled?'ob-cal':'ob-more',title:dayLabel(x.day),meta:dayMeta(x),kind:word[0],word:word[1],actions:acts})); });
+          r.appendChild(L().row({illo:x.scheduled||x.holiday?'ob-cal':'ob-more',title:dayLabel(x.day),meta:dayMeta(x),kind:word[0],word:word[1],actions:acts})); });
         c.appendChild(r); host.appendChild(c);
       });
     }

@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+
+// The portal look and illustrations are locked (founder 2026-10-19: 'check our ui/ux the consistency then lock it so that
+// you dont just change it as you please' · 'when illustrator for what we adding is not there please create one than using
+// any illustrator and lock that too'). See CHURPAY_UI_UX_LOCK.md.
+const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+const drawn = (svg) => new Set([...svg.matchAll(/<symbol id="(ob-[a-z0-9-]+)"/g)].map((m) => m[1]));
+
+test("every illustration a portal page names is drawn in the set", async () => {
+  const have = drawn(await read("../public/admin/illustrations-sunset.svg.html"));
+  const files = [
+    ...(await readdir(new URL("../public/super/", import.meta.url))).filter((f) => f.endsWith(".js")).map((f) => `../public/super/${f}`),
+    ...(await readdir(new URL("../public/admin/", import.meta.url))).filter((f) => /^beta-.*\.js$/.test(f)).map((f) => `../public/admin/${f}`),
+  ];
+  const missing = [];
+  for (const f of files) {
+    const src = await read(f);
+    for (const m of src.matchAll(/['"](ob-[a-z0-9-]+)['"]/g)) if (!have.has(m[1])) missing.push(`${m[1]} in ${f.split("/").pop()}`);
+  }
+  assert.deepEqual([...new Set(missing)], [], "draw it in the set (CHURPAY_UI_UX_LOCK.md › Illustrations) rather than name one that is not there");
+});
+
+test("the drawings added for the lock are in all three copies of the set, and browsers are told the set changed", async () => {
+  const copies = [await read("../public/admin/illustrations-sunset.svg.html"), await read("../../brand/documents/sprite.svg"), await read("../../brand/illustrations/churpay-illustrations.svg")];
+  for (const id of ["ob-checklist", "ob-clock", "ob-greeter"]) for (const c of copies) assert.ok(drawn(c).has(id), `${id} in every copy`);
+  const sunset = await read("../public/admin/beta-sunset.js");
+  assert.doesNotMatch(sunset, /illustrations-sunset\.svg\.html\?v=20261007timeline/, "SPRITE_URL bumped with the new drawings");
+});
+
+test("Your list on Pulse is built with the lock's card and rows", async () => {
+  const src = await read("../public/super/today.js");
+  const block = src.slice(src.indexOf("function renderTodos"), src.indexOf("function loadTodos"));
+  assert.match(block, /L\.card\('Your list',sub,\{label:'Add',icon:'plus'/, "Add is the card's corner chip");
+  assert.match(block, /L\.list\(card,/);
+  assert.doesNotMatch(block, /btn ghost|today-row/, "no hand-made buttons or rows");
+  assert.match(block, /illo:it\.doneAt\?'ob-cert':'ob-checklist'/, "a to-do is a checklist, not a gift");
+});
+
+test("the lock is written down", async () => {
+  const doc = await read("../../CHURPAY_UI_UX_LOCK.md");
+  assert.match(doc, /## Locked: Portal look and illustrations \(2026-10-19\)/);
+  assert.match(doc, /When no illustration fits, draw a new one in this style/);
+});

@@ -49,6 +49,46 @@ The public church onboarding at `/onboarding` — `ChurchOnboardingPage` in `chu
 - All field bindings and `onSubmit` are preserved — this is presentation/flow only, no API contract change.
 - Last locked: 2026-06-19, commit `8f624d0b`, tag `PROD-onboarding-wizard-locked-2026-06-19`. If a change is needed, edit the wizard in place — do not replace it with the old form.
 
+## Locked: Portal look and illustrations (2026-10-19)
+
+The founder asked for the UI/UX to be checked for consistency and then locked "so that you don't just change it as you please". Every portal screen, including any new one, is built from what already exists. Nothing new is invented.
+
+### Owner portal pages (Pulse, Money, Churches, Finance, Board, HR, Company, Growth, Admin)
+- Built with `public/super/lock-ui.js` (`window.LockUI`) only:
+  - `head` (17px title, 12.5px line, 32px pill buttons, the first one dark);
+  - `card` (22px corners). Adding or "See all" goes in the card's corner chip, never as a loose button;
+  - `list` / `row`: an illustration, then a 13px title over an 11.5px line, then the status word (with its icon), then the row's 28px pill buttons. The first plain button is teal, `.danger` is warm, and the whole row opens what it is about;
+  - `kpis` for numbers, `bricks` for progress, `actions` for a card's buttons.
+- The host element carries the class `lock`.
+- No page-specific CSS, no full-size buttons inside rows, no CRM tables on owner business tabs. Month-by-month numbers stay `BetaTables`.
+- Pulse's Today list keeps its own rows (`today.js`). Your list under it is a `LockUI.card` with `LockUI.list`.
+
+### CRM and sales-rep pages
+`sales-crm.js` keeps its own language:
+- `illoRow` rows with `.sales-crm-text-action` text actions;
+- `beta-tools` filter bars with labelled fields;
+- `page-pill` tabs (30px);
+- `formPanel` for every form.
+
+### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
+- Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
+- Cards have 22px corners. Table cells are 14.5px, headers 12px.
+
+### Illustrations
+- One set, `churpay-api/public/admin/illustrations-sunset.svg.html` (64×60 viewBox).
+- Its five colours: navy `#3D405B`, terracotta `#E07A5F` (dark `#C25E45`), sand `#F2CC8F`, cream `#EAE4D9`, white. People use the skin tones `#6B4630` `#8A5A3B` `#A9754F`.
+- An illustration must say what the row **is**: money is coins, a date is the calendar, a document is the certificate or statement, a person is a person.
+- **When no illustration fits, draw a new one in this style.** Never borrow one that means something else; the gift box means a gift or money given, not a to-do.
+- A new drawing goes into all three copies:
+  - the portal set;
+  - `brand/documents/sprite.svg`;
+  - `brand/illustrations/churpay-illustrations.svg`.
+- Bump `SPRITE_URL` in `public/admin/beta-sunset.js`, because browsers keep the set cached.
+- `tests/ui-lock.unit.test.mjs` fails if a page names an illustration that is not drawn.
+
+### Changing any of this
+Only when the founder asks. A look change is shown to the founder first (show before build). Approved wording is never changed during a look fix.
+
 ## Retired Assets
 
 Old preview/audit HTML files, `assets/brand-preview`, old generated logo experiments, and old admin backup HTML/CSS files are retired. If a future redesign needs reference material, create a new dated folder under `design-archive/` instead of placing experiments in the repo root or production asset folders.

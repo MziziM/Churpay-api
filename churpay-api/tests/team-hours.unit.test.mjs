@@ -96,5 +96,5 @@ test("the owner edits a person's hours; Pulse has the owner's own list and count
   const mig = await readFile(new URL("../migrations/20261019_1400__owner_todos.sql", import.meta.url), "utf8");
   assert.match(mig, /where not exists \(select 1 from owner_todos t where t\.title = v\.title\)/, "the first list is added once");
   const ui = await readFile(new URL("../public/super/today.js", import.meta.url), "utf8");
-  assert.match(ui, /h\.appendChild\(make\('h3','','Your list'\)\)/);
+  assert.match(ui, /L\.card\('Your list'/);
 });

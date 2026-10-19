@@ -1347,7 +1347,7 @@
         clear(rows); paintNotifCount(d.unread||0);
         if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet',IS_OWNER_PORTAL?'Updates from the team and comments show here':'Comments on your churches and churches given to you show here')); return; }
         d.items.forEach(function(n){
-          var row=illoRow(n.kind==='HOURS'?'ob-cal':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
+          var row=illoRow(n.kind==='HOURS'?'ob-clock':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
           if(!n.readAt) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
           var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
@@ -1493,7 +1493,7 @@
         }
         if(view==='data'){
           var lo=card('Why churches are lost','Chosen when a church is marked lost.');
-          if(!d.lost.length) lo.appendChild(illoRow('ob-gift','Nothing lost yet','',make('em','stw ok','0')));
+          if(!d.lost.length) lo.appendChild(illoRow('ob-cert','Nothing lost yet','',make('em','stw ok','0')));
           d.lost.forEach(function(x){ lo.appendChild(illoRow('ob-more',x.label,x.n+' church'+(x.n===1?'':'es'),make('em','stw off',String(x.n)))); });
           var g=d.gaps; var gp=card('Missing information','On open churches. Size lets reps call the big churches first; interest shows which plan to show.');
           [['ob-church','Size not known',g.noSize],['ob-coins','Plan interest unsure',g.unsureInterest],['ob-call','No phone or email',g.noContact],['ob-globe','No province',g.noRegion]].forEach(function(x){

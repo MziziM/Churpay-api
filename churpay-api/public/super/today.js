@@ -53,34 +53,30 @@
   }
   // Your list (founder 2026-10-19: 'add it'): the owner's own decisions and errands, ticked off as they are done; each
   // opens the tab where it is done. Only the owner has it.
-  var todoHost=make('div','owner-todos');
+  var todoHost=make('div','owner-todos sales-crm finance hr lock'); todoHost.style.marginTop='12px';
   function api(path, opts){ var token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(_e){} opts=opts||{};
     return fetch('/api/super'+path,{method:opts.method||'GET',headers:Object.assign({Authorization:'Bearer '+token},opts.body?{'Content-Type':'application/json'}:{}),credentials:'same-origin',body:opts.body?JSON.stringify(opts.body):undefined})
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j; }); }); }
   function toast(t){ if(window.SalesCrm&&SalesCrm.toast) SalesCrm.toast(t); }
+  // drawn with the lock's own card and rows (window.LockUI), like every owner page: a corner chip to add, a row per item
+  // with its status word, a 28px Done pill, and the row itself opening the place it is done (founder 2026-10-19: 'my list
+  // ui/ux i dont like … especially actions buttons of your list')
   function renderTodos(items){
-    todoHost.innerHTML='';
-    var card=make('section','card sunset today-card'); card.setAttribute('data-sunset-record','1'); card.style.marginTop='12px';
+    todoHost.innerHTML=''; var L=window.LockUI; if(!L) return;
     var open=items.filter(function(i){ return !i.doneAt; }), done=items.filter(function(i){ return i.doneAt; });
-    var head=make('div','today-head'); var h=make('div'); h.appendChild(make('h3','','Your list'));
-    h.appendChild(make('p','sub',open.length?(open.length+' to do'+(done.length?' · '+done.length+' done lately':'')):'All done'+(done.length?' · '+done.length+' done lately':''))); head.appendChild(h);
-    var add=make('button','btn ghost'); add.type='button'; add.appendChild(icon('plus')); add.appendChild(document.createTextNode(' Add')); head.appendChild(add);
-    add.addEventListener('click',function(){ if(!window.SalesCrm) return; SalesCrm.formPanel({title:'Add to your list',mode:'Pulse',submitText:'Add',fields:[{key:'title',label:'What needs doing',required:true,wide:true},{key:'detail',label:'Detail (optional)',type:'textarea',wide:true}]})
-      .then(function(v){ if(!v) return; return api('/owner-todos',{method:'POST',body:{title:v.title,detail:v.detail}}).then(function(){ toast('Added'); loadTodos(); }); }).catch(function(err){ toast(err.message); }); });
-    card.appendChild(head);
-    var list=make('div','today-list');
-    open.concat(done).forEach(function(it){
-      var row=make('div','today-row '+(it.doneAt?'done':'wait')); row.appendChild(illo(it.doneAt?'ob-cert':'ob-gift'));
-      var txt=make('span','today-txt'); var b=make('b','',it.title); if(it.doneAt){ b.style.textDecoration='line-through'; b.style.opacity='.6'; } txt.appendChild(b); if(it.detail) txt.appendChild(make('small','',it.detail)); row.appendChild(txt);
-      var tick=make('button','btn ghost'); tick.type='button'; tick.appendChild(icon(it.doneAt?'arrow-back-up':'check')); tick.appendChild(document.createTextNode(it.doneAt?' Undo':' Done'));
-      tick.addEventListener('click',function(ev){ ev.stopPropagation(); api('/owner-todos/'+it.id,{method:'PATCH',body:{done:!it.doneAt}}).then(function(){ toast(it.doneAt?'Back on your list':'Done'); loadTodos(); }).catch(function(err){ toast(err.message); }); });
-      row.appendChild(tick);
-      if(it.goTab&&!it.doneAt&&document.querySelector('#nav button[data-tab="'+it.goTab+'"]')){ var o=make('button','today-go'); o.type='button'; o.setAttribute('aria-label','Open'); o.appendChild(icon('arrow-right')); o.addEventListener('click',function(){ go([it.goTab,it.goPill||'']); }); row.appendChild(o); }
-      list.appendChild(row);
-    });
-    if(!items.length) list.appendChild(make('p','sub','Nothing on your list. Press Add for anything only you can do.'));
-    card.appendChild(list); todoHost.appendChild(card);
+    var sub=open.length?(open.length+' to do'+(done.length?' · '+done.length+' done lately':'')):('All done'+(done.length?' · '+done.length+' done lately':''));
+    var card=L.card('Your list',sub,{label:'Add',icon:'plus',onClick:addTodo});
+    L.list(card,open.concat(done),function(it){
+      var canGo=it.goTab&&!it.doneAt&&document.querySelector('#nav button[data-tab="'+it.goTab+'"]');
+      return {illo:it.doneAt?'ob-cert':'ob-checklist',title:it.title,meta:it.detail||'',kind:it.doneAt?'ok':'wait',word:it.doneAt?'Done':'To do',
+        actions:[{label:it.doneAt?'Undo':'Done',icon:it.doneAt?'arrow-back-up':'check',onClick:function(ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); toggleTodo(it); }}],
+        onClick:canGo?function(){ go([it.goTab,it.goPill||'']); }:null};
+    },'Nothing on your list. Press Add for anything only you can do.');
+    todoHost.appendChild(card);
   }
+  function addTodo(){ if(!window.SalesCrm) return; SalesCrm.formPanel({title:'Add to your list',mode:'Pulse',submitText:'Add',fields:[{key:'title',label:'What needs doing',required:true,wide:true},{key:'detail',label:'Detail (optional)',type:'textarea',wide:true}]})
+    .then(function(v){ if(!v) return; return api('/owner-todos',{method:'POST',body:{title:v.title,detail:v.detail}}).then(function(){ toast('Added'); loadTodos(); }); }).catch(function(err){ toast(err.message); }); }
+  function toggleTodo(it){ api('/owner-todos/'+it.id,{method:'PATCH',body:{done:!it.doneAt}}).then(function(){ toast(it.doneAt?'Back on your list':'Done'); loadTodos(); }).catch(function(err){ toast(err.message); }); }
   function loadTodos(){ return api('/owner-todos').then(function(d){ renderTodos(d.items||[]); }).catch(function(){ todoHost.innerHTML=''; }); }
   function load(){
     var token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(_e){}
