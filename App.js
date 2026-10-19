@@ -23663,50 +23663,47 @@ class AppErrorBoundary extends React.Component {
 
   render() {
     if (!this.state.hasError) return this.props.children;
-    return (
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <SafeAreaProvider>
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: "#050505",
-              justifyContent: "center",
-              padding: 28,
-              gap: 18,
-            }}
-          >
-            <BrandMark size={56} />
-            <RNText style={{ color: "#ffffff", fontSize: 28, fontFamily: Brand.fonts.display, fontWeight: "800" }}>
-              Churpay needs a quick refresh
-            </RNText>
-            <RNText style={{ color: "#a3a3a3", fontSize: 15, lineHeight: 22, fontFamily: Brand.fonts.body }}>
+    return <AppCrashScreen message={this.state.message} onRetry={() => this.setState({ hasError: false, message: "" })} />;
+  }
+}
+
+// The screen after a crash, in the app's own look (founder 2026-10-19: 'yes put crash screen'): the page colour, one
+// centred card with a picture, the same words as before, and Try again as the main pill. Only plain pieces here, so it
+// still draws when a screen has broken.
+function AppCrashScreen({ message, onRetry }) {
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const palette = Brand.colors[scheme] || Brand.colors.light;
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <View style={{ flex: 1, backgroundColor: palette.background, justifyContent: "center", padding: ui(20) }}>
+          <View style={{ backgroundColor: palette.card, borderRadius: ui(22), padding: ui(18), gap: ui(14), width: "100%", maxWidth: 480, alignSelf: "center" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
+              <SunsetIllo id="il-support" width={ui(56)} />
+              <RNText style={{ flex: 1, minWidth: 0, color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(19), lineHeight: ui(24) }}>
+                Churpay needs a quick refresh
+              </RNText>
+            </View>
+            <RNText style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(14), lineHeight: ui(20) }}>
               We caught the error before the app could white-screen. Your data is safe.
             </RNText>
-            {this.state.message ? (
-              <RNText style={{ color: "#ef4444", fontSize: 13, lineHeight: 20, fontFamily: Brand.fonts.body }}>
-                {this.state.message}
-              </RNText>
+            {message ? (
+              <RNText style={{ color: palette.danger, fontFamily: Brand.fonts.body, fontSize: ui(12.5), lineHeight: ui(18) }}>{message}</RNText>
             ) : null}
-            <Pressable
-              onPress={() => {
-                this.setState({ hasError: false, message: "" });
-              }}
-              style={{
-                minHeight: 54,
-                borderRadius: 999,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: Brand.colors.dark.primary,
-                paddingHorizontal: 22,
-              }}
-            >
-              <RNText style={{ color: "#ffffff", fontWeight: "800", fontFamily: Brand.fonts.body }}>Try again</RNText>
-            </Pressable>
+            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={onRetry}
+                style={({ pressed }) => ({ minHeight: ui(40), paddingHorizontal: ui(16), borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: palette.text, opacity: pressed ? 0.8 : 1 })}
+              >
+                <RNText style={{ color: palette.background, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>Try again</RNText>
+              </Pressable>
+            </View>
           </View>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>
-    );
-  }
+        </View>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
 }
 
 export default function App() {
