@@ -58,7 +58,7 @@ export function ChurpayPassScreen({ navigation }) {
           <MemberCard
             name={pass?.name || ""}
             church={church}
-            avatar={<Avatar size={ui(56)} />}
+            avatar={<Avatar size={ui(56)} name={pass?.name} />}
             footer={
               <>
                 <View style={{ alignSelf: "center", backgroundColor: "#FFFFFF", borderRadius: ui(16), padding: ui(14) }}>

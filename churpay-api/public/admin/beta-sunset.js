@@ -3,7 +3,7 @@
    Nova rail + pill tab bar + sunset hero + pill sub-nav, and draws the locked overview cards for each tab. */
 (function () {
   var cfg = window.BETA_SUNSET || { portal: 'admin' };
-  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20261019checklist';
+  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20261019avatar';
   var TAB_BY_PANEL = { home: 'home', giving: 'finance', people: 'people', life: 'life', forms: 'forms', admin: 'admin' };
   var IS_ADMIN = (cfg.portal || 'admin') === 'admin';
   // super and support betas share the shell; their heroes are fixed copy (their data lives in their own engines)

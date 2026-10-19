@@ -3,6 +3,7 @@
 import React from "react";
 import { BackHandler, Image, Platform, Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import Svg, { Circle, Path } from "react-native-svg";
 import { useTheme } from "./theme";
 import { ui } from "./scale";
 import { useI18n } from "../../lib/i18n";
@@ -268,11 +269,32 @@ export const fundIconId = (fund) => {
 /* ---------- Flow primitives (Confirm / Pending / Success / lists), locked 2026-09-11 ---------- */
 
 /** Drawn head (prototype .av): warm circle with hair; `dim` for people not coming. */
-export const Avatar = ({ size = ui(38), dim = false, style }) => (
-  <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: dim ? "#B9BEC4" : "#C98A5B", borderWidth: 2, borderColor: "#FFFFFF", overflow: "hidden", alignItems: "center" }, style]}>
-    <View style={{ position: "absolute", top: size * 0.2, width: size * 0.5, height: size * 0.32, borderRadius: size * 0.25, backgroundColor: dim ? "#7C838B" : "#2B1B12" }} />
-  </View>
-);
+/* A person (founder 2026-10-19: 'remove them and use our avatars'): a small drawn person in the illustration style —
+   head, hair and shoulders in a round frame, the set's colours and skin tones. `name` picks the same look for the same
+   person every time, so a list of people is not one face repeated; `dim` is someone not here today. */
+const AV_SKIN = ["#8A5A3B", "#6B4630", "#A9754F"];
+const AV_GROUND = ["#EAE4D9", "#F2CC8F", "#EAE4D9"];
+const AV_SHIRT = ["#E07A5F", "#3D405B", "#C25E45"];
+const avPick = (name) => { let h = 0; for (const c of String(name || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+export const Avatar = ({ size = ui(38), dim = false, name = "", style }) => {
+  const h = avPick(name);
+  const skin = dim ? "#B9BEC4" : AV_SKIN[h % 3];
+  const ground = dim ? "#EEF0F2" : AV_GROUND[Math.floor(h / 3) % 3];
+  const shirt = dim ? "#C9CDD2" : AV_SHIRT[Math.floor(h / 9) % 3];
+  const hair = dim ? "#7C838B" : "#3D405B";
+  const longHair = Math.floor(h / 27) % 2 === 1;
+  return (
+    <View style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: "#FFFFFF", overflow: "hidden", backgroundColor: ground }, style]}>
+      <Svg width="100%" height="100%" viewBox="0 0 38 38">
+        <Circle cx="19" cy="19" r="19" fill={ground} />
+        <Path d="M5 40c0-9 6-14 14-14s14 5 14 14z" fill={shirt} />
+        {longHair ? <Path d="M10.6 24c-1.6-9 1-16.4 8.4-16.4s10 7.4 8.4 16.4z" fill={hair} /> : null}
+        <Circle cx="19" cy="15.5" r="7" fill={skin} />
+        <Path d="M11.8 14.5c0-8 14.4-8.8 14.4-.8-2.4-2.4-9-3.2-14.4.8z" fill={hair} />
+      </Svg>
+    </View>
+  );
+};
 
 /** Round 38px button (prototype .circ). `dot` shows an unread mark. */
 export const Circ = ({ icon, onPress, label, dot, style, size = 38, color, background }) => {

@@ -24,7 +24,7 @@ test("every illustration a portal page names is drawn in the set", async () => {
 
 test("the drawings added for the lock are in all three copies of the set, and browsers are told the set changed", async () => {
   const copies = [await read("../public/admin/illustrations-sunset.svg.html"), await read("../../brand/documents/sprite.svg"), await read("../../brand/illustrations/churpay-illustrations.svg")];
-  for (const id of ["ob-checklist", "ob-clock", "ob-greeter"]) for (const c of copies) assert.ok(drawn(c).has(id), `${id} in every copy`);
+  for (const id of ["ob-checklist", "ob-clock", "ob-greeter", "ob-avatar"]) for (const c of copies) assert.ok(drawn(c).has(id), `${id} in every copy`);
   const sunset = await read("../public/admin/beta-sunset.js");
   assert.doesNotMatch(sunset, /illustrations-sunset\.svg\.html\?v=20261007timeline/, "SPRITE_URL bumped with the new drawings");
 });
@@ -112,4 +112,15 @@ test("CRM Found: Waiting and Given to reps each have the CRM's Search field, kep
   assert.match(src, /foundSearch\(ctx,'Church, contact, area or phone','waiting'\)/);
   assert.match(src, /foundSearch\(ctx,'Church, contact, area or rep','given'\)/);
   assert.match(src, /row\.setAttribute\('data-q',foundQ\(f\)\);[\s\S]*row\.setAttribute\('data-q',foundQ\(f\)\);/);
+});
+
+test("apps: a person is our drawn person (head, hair, shoulders in the set's colours), the same look for the same name", async () => {
+  const sunset = await read("../../src/components/ui/sunset.js");
+  const av = sunset.slice(sunset.indexOf("export const Avatar"), sunset.indexOf("/** Round 38px button"));
+  assert.match(av, /<Svg[\s\S]*<Circle cx="19" cy="15\.5" r="7" fill=\{skin\}/, "drawn head");
+  assert.doesNotMatch(av, /#2B1B12|#C98A5B/, "not the old brown circle with the dark shape");
+  for (const f of ["../../App.js", "../../src/screens/PastorScreens.js", "../../src/screens/ChurpayPassScreen.js"]) {
+    const src = await read(f);
+    for (const m of src.matchAll(/<(?:Sunset)?Avatar\b[^>]*\/>/g)) assert.match(m[0], /name=\{/, `${m[0]} in ${f.split("/").pop()} gets the person's name`);
+  }
 });

@@ -464,7 +464,7 @@ const PTtl = ({ title, right = null, left = null }) => {
     </View>
   );
 };
-const PChurchHd = ({ eyebrow, title }) => {
+const PChurchHd = ({ eyebrow, title, name }) => {
   const { palette, fonts } = useTheme();
   useI18n();
   return (
@@ -473,7 +473,7 @@ const PChurchHd = ({ eyebrow, title }) => {
         <RNText style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{eyebrow}</RNText>
         <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{title}</RNText>
       </View>
-      <Avatar size={ui(38)} />
+      <Avatar size={ui(38)} name={name} />
     </View>
   );
 };
@@ -554,7 +554,7 @@ const PPersonRow = ({ name, meta, status, kind = "wait", onPress }) => {
   useI18n();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}>
-      <Avatar size={ui(38)} />
+      <Avatar size={ui(38)} name={name} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{name}</RNText>
         {meta ? <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{meta}</RNText> : null}
@@ -1481,7 +1481,7 @@ function PastorHomeScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : (
         <View style={{ gap: ui(12) }}>
-          <PChurchHd eyebrow={formatPastorLongDate()} title={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} />
+          <PChurchHd eyebrow={formatPastorLongDate()} name={profile?.fullName || profile?.name} title={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} />
           <TwoColumns
           left={<>
           <PMon>{t("This week")}</PMon>
@@ -2135,7 +2135,7 @@ function PastorMoreScreen({ navigation }) {
           <View style={{ backgroundColor: palette.action, borderRadius: ui(22), padding: ui(16), overflow: "hidden" }}>
             <View style={{ position: "absolute", right: ui(-40), top: ui(-60), width: ui(180), height: ui(180), borderRadius: ui(90), backgroundColor: "rgba(9,168,149,0.28)" }} />
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
-              <Avatar size={ui(56)} style={{ borderColor: "rgba(255,255,255,0.25)" }} />
+              <Avatar size={ui(56)} name={profile?.fullName || profile?.name} style={{ borderColor: "rgba(255,255,255,0.25)" }} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <RNText numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{profile?.fullName || profile?.name || t("Pastor")}</RNText>
                 <RNText numberOfLines={1} style={{ color: withAlpha(palette.onAction, 0.65), fontFamily: fonts.body, fontSize: ui(12) }}>{`${profile?.churchName || profile?.organizationName || t("Your church")} · ${roleLabel}`}</RNText>
@@ -3051,7 +3051,7 @@ function CareDetailScreen({ navigation, route }) {
         <TwoColumns
           left={<>
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
-              <Avatar size={ui(44)} />
+              <Avatar size={ui(44)} name={item.title} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{item.title || t("Care item")}</RNText>
                 {item.subtitle ? <RNText numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{item.subtitle}</RNText> : null}

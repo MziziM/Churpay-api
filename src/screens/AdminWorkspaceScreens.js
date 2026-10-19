@@ -157,7 +157,7 @@ function HomeTab({ navigation, data, profile }) {
   const monthName = new Date().toLocaleDateString("en-ZA", { month: "long" });
   return (
     <>
-      <PChurchHd eyebrow={formatPastorLongDate()} title={`${greetingWord()}, ${first}.`} />
+      <PChurchHd eyebrow={formatPastorLongDate()} name={profile?.fullName || profile?.name} title={`${greetingWord()}, ${first}.`} />
       <PMon>{t("This week")}</PMon>
       <MoneyFigure eyebrow={t(data.weekGiftCount === 1 ? tk("Given since Sunday · 1 gift") : tk("Given since Sunday · {n} gifts"), { n: data.weekGiftCount })} amount={data.weekGiving} />
       {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>{t("Nothing is waiting on you.")}</Quiet>}

@@ -10959,7 +10959,7 @@ function ChurchLifeScreen({ navigation, route }) {
     const initials = String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("") || "?";
     const inner = (
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12), opacity: on ? 1 : 0.6 }}>
-        <SunsetAvatar dim={on === false} />
+        <SunsetAvatar dim={on === false} name={name} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{name}</Text>
           {sub ? <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{sub}</Text> : null}
@@ -15923,7 +15923,7 @@ function ProfileScreen({ navigation, route }) {
           <MemberCard
             name={profileDisplayName}
             church={profileChurchName}
-            avatar={profilePhotoDataUrl || profile?.profilePhotoDataUrl ? <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={ui(56)} /> : <SunsetAvatar size={ui(56)} />}
+            avatar={profilePhotoDataUrl || profile?.profilePhotoDataUrl ? <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={ui(56)} /> : <SunsetAvatar size={ui(56)} name={profileDisplayName} />}
             stats={memberCardStats.map((stat) => ({ ...stat, label: t(stat.label) }))}
           />
 
