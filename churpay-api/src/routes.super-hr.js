@@ -544,7 +544,9 @@ export function createHrRouter({ db, requireSuperRole }) {
   // the owner's view: every person on the team, their week, and what waits for a decision
   router.get("/hr/hours", requireOwner, wrap(async (req, res) => {
     const monday = weekStart(isDate(req.query.week) ? req.query.week : localToday());
-    const people = await db.any(`select ${EMP_HOURS} from team_pay_employees e where e.status = 'ACTIVE' and coalesce(e.rep_email, '') <> '' order by e.full_name`);
+    // sales reps only: the CEO's own record is linked to the CRM too, but the owner does not clock in
+    const people = await db.any(`select ${EMP_HOURS} from team_pay_employees e where e.status = 'ACTIVE' and coalesce(e.rep_email, '') <> ''
+      and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(e.rep_email) and upper(coalesce(c.super_role, '')) = 'SALES') order by e.full_name`);
     const out = [];
     for (const p of people) {
       await closeStale(p.id);
