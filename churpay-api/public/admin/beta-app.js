@@ -3297,7 +3297,7 @@
         {label:'School grade', name:'schoolGrade'},
         {label:'Parent name (walk-in)', name:'parentName'},
         {label:'Parent phone (walk-in)', name:'parentPhone'},
-        {label:'Parent email (walk-in)', name:'parentEmail', inputType:'email'}
+        {label:'Parent email (walk-in)', name:'parentEmail', placeholder:'Two parents? Put / between them'}
       ] },
       importChildrenCsv:{ title:'Import children CSV', detail:'Bulk add child profiles by matching each row to a parent phone, email, or member ID.', cta:'Import children', mode:'Live import', modeClass:'live', fields:[
         {label:'CSV file', name:'childrenCsvFile', inputType:'file', accept:'.csv,text/csv,text/plain', required:true}
