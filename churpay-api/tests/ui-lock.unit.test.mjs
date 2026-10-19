@@ -150,3 +150,21 @@ test("Growth › Social: the pill and its page line up, the plan opens for the o
   assert.match(html, /<script src="\/super\/growth-social\.js"><\/script>/);
   assert.match(await read("../src/routes.super-company.js"), /router\.get\("\/growth\/social-plan", requireOwner/);
 });
+
+test("plans are portal pages, not a copy of the portal in a pop-up: Launch, Share raise and Social", async () => {
+  const company = await read("../public/super/company.js");
+  assert.match(company, /LockUI\.planPage\(host,\{path:'\/company\/launch-plan'/);
+  assert.match(company, /LockUI\.planPage\(host,\{path:'\/company\/share-raise-plan'/);
+  assert.doesNotMatch(company, /LockUI\.viewer\('(Launch 2027|Share raise)'/);
+  const social = await read("../public/super/growth-social.js");
+  assert.match(social, /LockUI\.planPage\(host,\{path:'\/growth\/social-plan'/);
+  assert.doesNotMatch(social, /LockUI\.viewer\(/);
+  const lock = await read("../public/super/lock-ui.js");
+  assert.match(lock, /body\.setAttribute\('data-sunset-replaced','1'\)/, "the record-page tidier leaves the plan's cards alone");
+  const { planParts } = await import("../src/plan-fragment.js");
+  const p = planParts(await read("../src/data/social-plan.html"));
+  assert.ok(p.content.startsWith('<section class="card beta-guide"'), "content starts at the guide card");
+  assert.doesNotMatch(p.content, /class="rail"|class="nv-top"|<script/, "no copy of the portal's frame and no scripts");
+  assert.equal(p.title, "Social · 90 days");
+  assert.equal((p.content.match(/id="script-\d+"/g) || []).length, 12, "the twelve November scripts");
+});

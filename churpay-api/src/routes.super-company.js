@@ -4,6 +4,7 @@
 // Deadlines line), policies the team reads and accepts, goals measured from the live numbers, and the owners and board
 // (directors, shares, minutes and resolutions). The owner edits everything. Everyone on the team reads who we are and
 // accepts published policies from their own page (/company/me).
+import { planResponse } from "./plan-fragment.js";
 import express from "express";
 import { readFileSync } from "node:fs";
 import { createMoney } from "./routes.super-finance.js";
@@ -212,9 +213,9 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   }
 
   // ---- everything for the owner's tab ----
-  router.get("/company/launch-plan", requireOwner, (req, res) => res.json({ html: LAUNCH_PLAN }));
-  router.get("/company/share-raise-plan", requireOwner, (req, res) => res.json({ html: SHARE_RAISE_PLAN }));
-  router.get("/growth/social-plan", requireOwner, (req, res) => res.json({ html: SOCIAL_PLAN }));
+  router.get("/company/launch-plan", requireOwner, (req, res) => res.json(planResponse(LAUNCH_PLAN, req)));
+  router.get("/company/share-raise-plan", requireOwner, (req, res) => res.json(planResponse(SHARE_RAISE_PLAN, req)));
+  router.get("/growth/social-plan", requireOwner, (req, res) => res.json(planResponse(SOCIAL_PLAN, req)));
   router.get("/company", requireOwner, wrap(async (req, res) => {
     const year = Number(req.query.year) >= 2024 && Number(req.query.year) <= 2100 ? Number(req.query.year) : thisYear();
     const [identity, items, policies, acceptances, people, minutes, members, goals, suggestions] = await Promise.all([

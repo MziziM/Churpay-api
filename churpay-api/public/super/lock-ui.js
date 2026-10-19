@@ -74,5 +74,29 @@
     pr.addEventListener('click',function(){ try{ frame.contentWindow.focus(); frame.contentWindow.print(); }catch(_e){} }); pr.focus();
     return {close:close};
   }
-  window.LockUI={viewer:viewer,make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
+  // A plan as a portal page (founder 2026-10-19: 'i dont like the way share raise, launch and social open is not our
+  // ui/ux'): the plan's own cards, rows and tables right on the pill's page, a row of chips to jump between its
+  // sections, and Print (the whole document, printed from a hidden frame, nothing opens).
+  function planPage(host, opts){
+    if(!host) return; while(host.firstChild) host.removeChild(host.firstChild);
+    var API='/api/super', tk=''; try{ tk=localStorage.getItem('churpay.super.token')||''; }catch(_e){}
+    function get(q){ return fetch(API+opts.path+(q||''),{headers:{Authorization:'Bearer '+tk},credentials:'same-origin'}).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error((j&&j.error)||'Could not open the plan'); return j; }); }); }
+    var pr=make('button','btn ghost'); pr.type='button'; pr.appendChild(icon('printer')); pr.appendChild(document.createTextNode(' Print'));
+    pr.addEventListener('click',function(){ pr.disabled=true; get('?print=1').then(function(d){ var f=make('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0'; f.srcdoc=d.html||''; f.onload=function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(_e){} setTimeout(function(){ f.remove(); },60000); }; document.body.appendChild(f); }).catch(function(err){ if(window.SalesCrm&&SalesCrm.toast) SalesCrm.toast(err.message); }).then(function(){ pr.disabled=false; }); });
+    var hd=head(opts.title||'Plan',opts.sub||'',[pr]); host.appendChild(hd);
+    // the portal's record-page tidier would turn the plan's cards into bare table pages; it leaves [data-sunset-replaced] alone
+    var body=make('div','plan-native'); body.setAttribute('data-sunset-replaced','1'); body.appendChild(make('p','table-count-note','Loading the plan…')); host.appendChild(body);
+    get('').then(function(d){
+      if(d.title) hd.querySelector('h3').textContent=d.title; if(d.sub&&!opts.sub){ var p=hd.querySelector('p')||hd.firstChild.appendChild(make('p')); p.textContent=d.sub; }
+      body.innerHTML=d.content||'';
+      // the portal's cards carry 'sunset' for their white face; the plan documents get it from their own frame
+      [].forEach.call(body.querySelectorAll('section.card:not(.beta-guide)'),function(c){ c.classList.add('sunset'); });
+      // the sections, as chips to jump to (the plan's own tabs would be a second pill bar)
+      var secs=[].slice.call(body.querySelectorAll('#overview, .plan-sec[id]')); if(secs.length>1){ var jump=make('div','plan-jump'); secs.forEach(function(sec){ var h=sec.querySelector('.sunset-page-head h3'); var c=make('button','chip',h?h.textContent:sec.id); c.type='button'; c.addEventListener('click',function(){ sec.scrollIntoView({behavior:'smooth',block:'start'}); }); jump.appendChild(c); }); body.insertBefore(jump,body.firstChild); }
+      body.addEventListener('click',function(e){ var b=e.target.closest('[data-go]'); if(!b) return; var t=body.querySelector('#'+b.getAttribute('data-go')); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); });
+      // narrow screens turn tables into cards; each cell carries its column name
+      [].forEach.call(body.querySelectorAll('.beta-app-list table'),function(t){ var hs=[].map.call(t.querySelectorAll('thead th'),function(x){ return x.textContent; }); [].forEach.call(t.querySelectorAll('tbody tr'),function(r){ [].forEach.call(r.children,function(c,i){ if(hs[i]) c.setAttribute('data-label',hs[i]); }); }); });
+    }).catch(function(err){ body.innerHTML=''; body.appendChild(make('p','table-count-note',err.message||'Could not open the plan')); });
+  }
+  window.LockUI={viewer:viewer,planPage:planPage,make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
 })();

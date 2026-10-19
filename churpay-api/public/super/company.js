@@ -70,40 +70,11 @@
 
   var data=null, hosts={}, mounted=false, year=null;
   function load(){ return request('/company'+(year?'?year='+year:'')).then(function(d){ data=d; year=d.year; renderAll(); }).catch(fail); }
-  /* ---- Launch (founder 2026-10-15: 'please move launch to company not crm'): the launch plan, owner only ---- */
-  function openLaunchPlan(){ return request('/company/launch-plan').then(function(d){ if(window.LockUI) LockUI.viewer('Launch 2027',d.html||'','A pastors\u2019 breakfast in Johannesburg · draft 1 · print, or save it as a PDF'); }).catch(function(err){ C().toast(err.message||'Could not open the launch plan'); }); }
-  function renderLaunch(host){
-    if(!host) return; clear(host); var L=window.LockUI; if(!L) return;
-    var open=make('button','btn primary'); open.type='button'; open.appendChild(icon('confetti')); open.appendChild(document.createTextNode(' Open the launch plan')); open.addEventListener('click',openLaunchPlan);
-    var c=L.card('Launch 2027','A pastors\u2019 breakfast in Johannesburg · draft 1, 15 October 2026');
-    c.appendChild(L.big('40','demos booked on the morning · the target'));
-    var r=L.rows();
-    [['ob-cal','Thursday 11 March 2027, 08:00\u201311:30','Proposed · two weeks before Easter','wait','Proposed'],
-     ['ob-people','250 invited, 100\u2013120 in the room','A pastor and the church\u2019s treasurer together · RSVPs on a Churpay event page','off','Guests'],
-     ['ob-mic','Six speakers','Host pastor, a senior leader, you, a pastor of a live church, a treasurer and an MC · names by 4 December','wait','Choose'],
-     ['ob-coins','R56 800 in full, R28 000 lean','Estimates until quoted','wait','Budget'],
-     ['ob-cert','15 churches signed by 31 March, 10 paying by 30 April','Every guest called within 48 hours','off','Targets'],
-     ['ob-checklist','Six decisions by 31 October','Date, speakers, host church, budget, launch offer, livestream','late','Decide']
-    ].forEach(function(x){ r.appendChild(L.row({illo:x[0],title:x[1],meta:x[2],kind:x[3],word:x[4],onClick:openLaunchPlan})); });
-    c.appendChild(r); c.appendChild(L.actions([open])); host.appendChild(c);
-  }
-  /* ---- Share raise (founder 2026-10-17: 'share raise is not in my company'): the share raise plan, owner only ---- */
-  function openSharePlan(){ return request('/company/share-raise-plan').then(function(d){ if(window.LockUI) LockUI.viewer('Share raise',d.html||'','Selling Churpay shares from R1 000 each · draft 1 · general information, not legal or investment advice'); }).catch(function(err){ C().toast(err.message||'Could not open the share raise plan'); }); }
-  function renderShares(host){
-    if(!host) return; clear(host); var L=window.LockUI; if(!L) return;
-    var open=make('button','btn primary'); open.type='button'; open.appendChild(icon('chart-pie')); open.appendChild(document.createTextNode(' Open the share raise plan')); open.addEventListener('click',openSharePlan);
-    var c=L.card('Share raise','Selling Churpay shares to people who believe in it, from R1 000 each · draft 1, 16 October 2026 · general information, not legal or investment advice');
-    c.appendChild(L.big('80%','yours after the example raise · R5.5m at R1 000 a share'));
-    var r=L.rows();
-    [['ob-people','1 · A small private round now','Up to 50 people you invite in writing, at most R1 million together · Companies Act s96(1)(g)','off','First'],
-     ['ob-globe','2 · A crowdfunding platform after the launch','GoGetta: anyone from R1 000; raises of R1.5m–R10m; fees to ask for in writing','off','Many people'],
-     ['ob-bank','3 · A public offer, later','The NL Mutual Bank way, with a prospectus; it fits the CP Bank stage','off','Later'],
-     ['ob-coins','Split your 100 shares into 22 000','At an example R22 million value, one share is then R1 000; the split changes nothing about what you own','wait','Example'],
-     ['ob-cal','Lawyer and accountant in November','Private round December–February · apply to GoGetta April–May 2027 · no share pitch at the launch','wait','Proposed'],
-     ['ob-checklist','Six decisions before the lawyer meeting','Routes, how much and when, how much you keep, the starting value, the 50 people, the lawyer and accountant','late','Decide']
-    ].forEach(function(x){ r.appendChild(L.row({illo:x[0],title:x[1],meta:x[2],kind:x[3],word:x[4],onClick:openSharePlan})); });
-    c.appendChild(r); c.appendChild(L.actions([open])); host.appendChild(c);
-  }
+  /* ---- Launch (founder 2026-10-15: 'please move launch to company not crm') and Share raise (founder 2026-10-17):
+     owner only. Each plan shows on its own pill as a portal page (founder 2026-10-19: 'i dont like the way share
+     raise, launch and social open is not our ui/ux'), not a copy of the portal in a pop-up ---- */
+  function renderLaunch(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/launch-plan',title:'Launch 2027'}); }
+  function renderShares(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/share-raise-plan',title:'Share raise',sub:'Selling Churpay shares from R1 000 each · draft 1 · general information, not legal or investment advice'}); }
   function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); renderLaunch(hosts.launch); renderShares(hosts.shares); }
 
   /* ---- the lock's three blocks at the top of the tab: the record, the policies, the goals ---- */
