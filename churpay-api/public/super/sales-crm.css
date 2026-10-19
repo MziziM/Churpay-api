@@ -494,3 +494,7 @@
 .sales-crm-chat-how{display:block;font-size:12px;color:var(--muted,#6B7580)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sales-crm-chat{background:#0B141A}:root:not([data-theme="light"]) .sales-crm-bubble{background:#202C33;color:#E9EDEF}:root:not([data-theme="light"]) .sales-crm-bubble.rep{background:#005C4B}:root:not([data-theme="light"]) .sales-crm-bubble small{color:#8696A0}}
 :root[data-theme="dark"] .sales-crm-chat{background:#0B141A}:root[data-theme="dark"] .sales-crm-bubble{background:#202C33;color:#E9EDEF}:root[data-theme="dark"] .sales-crm-bubble.rep{background:#005C4B}:root[data-theme="dark"] .sales-crm-bubble small{color:#8696A0}
+/* the sales-rep page's own page and card actions are 32px pills, like the owner's (2026-10-19 check found 42px on
+   Commission › Export and Print, Claims and leave › New claim and Ask for leave, Account › Report it); 40px on touch */
+#slCommission .sales-crm-quick .btn,#slHrMe .fin-actions .btn,.panel[data-panel="account"] .card > .btn{height:32px;min-height:32px;padding:0 13px;border-radius:999px;font-size:12.5px;line-height:1;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
+@media (max-width:860px),(pointer:coarse){#slCommission .sales-crm-quick .btn,#slHrMe .fin-actions .btn,.panel[data-panel="account"] .card > .btn{height:40px;min-height:40px}}

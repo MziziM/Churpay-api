@@ -75,6 +75,11 @@ The founder asked for the UI/UX to be checked for consistency and then locked "s
 - Guide cards (`beta-guide.js`) use the page-action buttons: 32px pills, the two of them the same height.
 - Wrappers drawn as `.card` with no background or border are not cards; their square corners are right.
 
+### Sales-rep portal (checked 2026-10-19)
+- All six tabs open with no errors and no missing pictures, and so do the Pipeline's panels and a church's page.
+- Page and card actions are 32px pills. The Commission, Claims and leave, and Account buttons were 42px; their rule is now in `sales-crm.css`.
+- Cards inside a CRM panel (`.sales-crm-modal .card`) are page-coloured blocks with 16px corners, on purpose, so they sit inside the panel's own 22px edge. It is the same in the owner portal.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners. Table cells are 14.5px, headers 12px.

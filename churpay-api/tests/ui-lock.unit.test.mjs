@@ -49,3 +49,9 @@ test("church admin portal: the guide's buttons are page actions (32px pills, bot
   assert.match(css, /\.beta-guide \.bg-actions \.btn\{height:32px;min-height:32px;[^}]*border-radius:999px/);
   assert.match(css, /\.plans \.pl-more\{[^}]*border-radius:999px/);
 });
+
+test("sales-rep portal: its page and card actions are the 32px pills too", async () => {
+  const css = await read("../public/super/sales-crm.css");
+  assert.match(css, /#slCommission \.sales-crm-quick \.btn,#slHrMe \.fin-actions \.btn,\.panel\[data-panel="account"\] \.card > \.btn\{height:32px;min-height:32px;[^}]*border-radius:999px/);
+  assert.match(css, /\.sales-crm-modal \.card\{[^}]*border-radius:16px/, "cards inside a CRM panel stay page-coloured blocks with 16px corners, on purpose");
+});
