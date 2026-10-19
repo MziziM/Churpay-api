@@ -1969,3 +1969,7 @@ Let {church} contact me,Vumela i-{church} ingithinte,Dumella {church} hore e iko
 Shares your phone number with them for a follow-up call.,Yabelana ngenombolo yakho yefoni nabo ukuze bakushayele.,E arolelana nomoro ya hao ya founu le bona bakeng sa mohala wa ho latela.
 Enable biometric login,Vula ukungena ngesigxivizo,Bulela ho kena ka monwana kapa sefahleho
 "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.","Sebenzisa isigxivizo somunwe noma i-Face ID ukuvikela i-ChurPay kule divayisi. Uma kwehluleka, usengangena nge-imeyili nephasiwedi yakho.","Sebedisa monwana kapa Face ID ho sireletsa ChurPay sesebedisweng sena. Ha e hloleha hamorao, o ntse o ka kena ka imeile le phasewete ya hao."
+Girl,Intombazane,Ngwanana
+Boy,Umfana,Moshanyana
+Girl or boy · optional,Intombazane noma umfana · akuphoqelekile,Ngwanana kapa moshanyana · boikgethelo
+Edit,Hlela,Fetola

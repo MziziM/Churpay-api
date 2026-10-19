@@ -2635,5 +2635,9 @@
   "Let {church} contact me": "Let {church} contact me",
   "Shares your phone number with them for a follow-up call.": "Shares your phone number with them for a follow-up call.",
   "Enable biometric login": "Enable biometric login",
-  "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.": "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password."
+  "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.": "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.",
+  "Girl": "Girl",
+  "Boy": "Boy",
+  "Girl or boy · optional": "Girl or boy · optional",
+  "Edit": "Edit"
 }

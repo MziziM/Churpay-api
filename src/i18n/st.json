@@ -2635,5 +2635,9 @@
   "Let {church} contact me": "Dumella {church} hore e ikopanye le nna",
   "Shares your phone number with them for a follow-up call.": "E arolelana nomoro ya hao ya founu le bona bakeng sa mohala wa ho latela.",
   "Enable biometric login": "Bulela ho kena ka monwana kapa sefahleho",
-  "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.": "Sebedisa monwana kapa Face ID ho sireletsa ChurPay sesebedisweng sena. Ha e hloleha hamorao, o ntse o ka kena ka imeile le phasewete ya hao."
+  "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.": "Sebedisa monwana kapa Face ID ho sireletsa ChurPay sesebedisweng sena. Ha e hloleha hamorao, o ntse o ka kena ka imeile le phasewete ya hao.",
+  "Girl": "Ngwanana",
+  "Boy": "Moshanyana",
+  "Girl or boy · optional": "Ngwanana kapa moshanyana · boikgethelo",
+  "Edit": "Fetola"
 }

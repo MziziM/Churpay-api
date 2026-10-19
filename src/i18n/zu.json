@@ -2635,5 +2635,9 @@
   "Let {church} contact me": "Vumela i-{church} ingithinte",
   "Shares your phone number with them for a follow-up call.": "Yabelana ngenombolo yakho yefoni nabo ukuze bakushayele.",
   "Enable biometric login": "Vula ukungena ngesigxivizo",
-  "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.": "Sebenzisa isigxivizo somunwe noma i-Face ID ukuvikela i-ChurPay kule divayisi. Uma kwehluleka, usengangena nge-imeyili nephasiwedi yakho."
+  "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.": "Sebenzisa isigxivizo somunwe noma i-Face ID ukuvikela i-ChurPay kule divayisi. Uma kwehluleka, usengangena nge-imeyili nephasiwedi yakho.",
+  "Girl": "Intombazane",
+  "Boy": "Umfana",
+  "Girl or boy · optional": "Intombazane noma umfana · akuphoqelekile",
+  "Edit": "Hlela"
 }

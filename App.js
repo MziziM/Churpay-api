@@ -8906,9 +8906,12 @@ function ChurchLifeScreen({ navigation, route }) {
   const [householdSearching, setHouseholdSearching] = useState(false);
   const [householdManualChildName, setHouseholdManualChildName] = useState("");
   const [householdManualChildDateOfBirth, setHouseholdManualChildDateOfBirth] = useState("");
+  // a child's gender, chosen by the parent (founder 2026-10-19: "allow parents to gender of their children"); "" = not said
+  const [householdManualChildGender, setHouseholdManualChildGender] = useState("");
   const [householdManualChildGrade, setHouseholdManualChildGrade] = useState("");
   const [editingHouseholdChildId, setEditingHouseholdChildId] = useState("");
   const [editingHouseholdChildName, setEditingHouseholdChildName] = useState("");
+  const [editingHouseholdChildGender, setEditingHouseholdChildGender] = useState("");
   const [familyRelationships, setFamilyRelationships] = useState([]);
   const [familyCandidates, setFamilyCandidates] = useState([]);
   const [familySearch, setFamilySearch] = useState("");
@@ -10209,12 +10212,14 @@ function ChurchLifeScreen({ navigation, route }) {
     await createChurchLifeHouseholdChild({
       childName,
       dateOfBirth: dateOfBirth || undefined,
+      gender: householdManualChildGender || undefined,
       schoolGrade: schoolGrade || undefined,
       relationship: "CHILD",
       shareAddress: true,
     });
     setHouseholdManualChildName("");
     setHouseholdManualChildDateOfBirth("");
+    setHouseholdManualChildGender("");
     setHouseholdManualChildGrade("");
     setFeedback(t("{childName} added to My Children.", { childName }));
     await loadChurchLife({ silent: true });
@@ -10226,6 +10231,8 @@ function ChurchLifeScreen({ navigation, route }) {
     const label = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim();
     setEditingHouseholdChildId(childId);
     setEditingHouseholdChildName(label);
+    const gender = String(child?.gender || child?.childGender || "").toUpperCase();
+    setEditingHouseholdChildGender(gender === "FEMALE" || gender === "MALE" ? gender : "");
   };
 
   const cancelHouseholdChildEdit = () => {
@@ -10238,7 +10245,7 @@ function ChurchLifeScreen({ navigation, route }) {
     if (!childId) throw new Error(t("Child profile is missing an id."));
     const childName = String(editingHouseholdChildName || "").trim();
     if (!childName) throw new Error(t("Child name is required."));
-    const response = await updateChurchLifeHouseholdChild(childId, { childName });
+    const response = await updateChurchLifeHouseholdChild(childId, { childName, gender: editingHouseholdChildGender || "UNSPECIFIED" });
     const savedName =
       String(response?.child?.childName || response?.child?.childMemberName || childName).trim() || t("Child");
     setFeedback(t("{savedName} profile updated.", { savedName }));
@@ -11781,9 +11788,10 @@ function ChurchLifeScreen({ navigation, route }) {
                   ? activeChildrenPickupItems.find((item) => String(item?.householdChildId || "") === childId)
                   : null;
                 const isCheckedIn = Boolean(activeChildCheckIn || activePickupForChild);
+                const childGender = String(child?.gender || child?.childGender || "").toUpperCase();
                 const meta = isCheckedIn
                   ? t("Checked in to kids church")
-                  : [child?.schoolGrade ? String(child.schoolGrade) : "", child?.dateOfBirth ? String(child.dateOfBirth).slice(0, 10) : ""].filter(Boolean).join(" · ") || t("Tap for safety notes and collectors");
+                  : [childGender === "FEMALE" ? t("Girl") : childGender === "MALE" ? t("Boy") : "", child?.schoolGrade ? String(child.schoolGrade) : "", child?.dateOfBirth ? String(child.dateOfBirth).slice(0, 10) : ""].filter(Boolean).join(" · ") || t("Tap for safety notes and collectors");
                 return (
                   <View key={String(child?.id || childLabel)} style={{ gap: ui(6) }}>
                     <SunsetRow
@@ -11806,8 +11814,14 @@ function ChurchLifeScreen({ navigation, route }) {
                     {isEditingChild ? (
                       <View style={{ gap: ui(8) }}>
                         <SunsetField label={t("Child name")} value={editingHouseholdChildName} onChangeText={setEditingHouseholdChildName} placeholder={t("Child name")} autoCapitalize="words" />
+                        <Mon>{t("Girl or boy \u00b7 optional")}</Mon>
+                        <SunsetChips
+                          options={[{ key: "FEMALE", label: t("Girl") }, { key: "MALE", label: t("Boy") }]}
+                          value={editingHouseholdChildGender}
+                          onChange={(next) => setEditingHouseholdChildGender((cur) => (cur === next ? "" : next))}
+                        />
                         <View style={{ flexDirection: "row", gap: ui(8) }}>
-                          <WideButton label={busy ? t("Saving…") : t("Save name")} onPress={() => performAction(() => submitHouseholdChildEdit(child))} disabled={busy || !String(editingHouseholdChildName || "").trim()} style={{ flex: 1 }} />
+                          <WideButton label={busy ? t("Saving…") : t("Save")} onPress={() => performAction(() => submitHouseholdChildEdit(child))} disabled={busy || !String(editingHouseholdChildName || "").trim()} style={{ flex: 1 }} />
                           <WideButton label={t("Cancel")} tone="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 0.6 }} />
                         </View>
                       </View>
@@ -11815,7 +11829,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <AltRow
                         actions={[
                           { label: t("Safety and collectors"), onPress: () => navigation.navigate("ChildSafety", { childId }) },
-                          { label: t("Edit name"), onPress: () => { setError(""); setFeedback(""); startHouseholdChildEdit(child); } },
+                          { label: t("Edit"), onPress: () => { setError(""); setFeedback(""); startHouseholdChildEdit(child); } },
                           { label: t("Remove"), onPress: () => confirmHouseholdChildRemove(child) },
                         ]}
                       />
@@ -11837,6 +11851,12 @@ function ChurchLifeScreen({ navigation, route }) {
                 <SunsetField label={`${t("School grade")} \u00b7 ${t("optional")}`} value={householdManualChildGrade} onChangeText={setHouseholdManualChildGrade} placeholder={t("Grade 4")} autoCapitalize="words" />
               </View>
             </View>
+            <Mon>{t("Girl or boy \u00b7 optional")}</Mon>
+            <SunsetChips
+              options={[{ key: "FEMALE", label: t("Girl") }, { key: "MALE", label: t("Boy") }]}
+              value={householdManualChildGender}
+              onChange={(next) => setHouseholdManualChildGender((cur) => (cur === next ? "" : next))}
+            />
             <WideButton label={busy ? t("Saving…") : t("Add to My children")} onPress={() => performAction(submitHouseholdManualChildAdd)} disabled={busy || !String(householdManualChildName || "").trim()} />
 
             <Mon>{t("Already a member?")}</Mon>
