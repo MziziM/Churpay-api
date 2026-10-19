@@ -56,8 +56,12 @@ function enrichPayloadForTemplate({ payload = {}, member = {}, settings = {}, te
   if (!normalize(data.churchName)) data.churchName = normalize(settings.churchName) || "your church";
 
   const normalizedTemplateKey = normalize(templateKey).toLowerCase();
-  if (normalizedTemplateKey === "giving_receipt" && !normalize(data.amount)) {
-    data.amount = normalize(data.amountLabel) || formatMoney(data.amount);
+  // the approved template's {{amount}} is text like "R100.00": a number here made Twilio refuse the whole message
+  // ("The Content Variables parameter is invalid", 2026-10-19, the first WhatsApp giving receipt)
+  if (normalizedTemplateKey === "giving_receipt") {
+    const raw = data.amount;
+    data.amount = normalize(data.amountLabel)
+      || (typeof raw === "number" || /^\s*-?\d+(\.\d+)?\s*$/.test(String(raw ?? "")) ? formatMoney(raw) : normalize(raw));
   }
 
   return {

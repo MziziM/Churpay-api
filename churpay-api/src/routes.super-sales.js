@@ -2083,7 +2083,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
                 coalesce((select json_agg(json_build_object('id', f.id, 'kind', f.kind, 'mime', f.mime, 'filename', f.filename, 'size', f.size_bytes) order by f.created_at)
                           from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files,
                 coalesce((select json_agg(json_build_object('id', c.id, 'body', c.body, 'createdAt', c.created_at, 'authorEmail', lower(c.author_email),
-                                                            'authorName', coalesce(cr.full_name, c.author_email), 'editedAt', c.edited_at) order by c.created_at)
+                                                            'authorName', coalesce(cr.full_name, c.author_email), 'editedAt', c.edited_at,
+                                                            'reactions', coalesce((select json_agg(json_build_object('emoji', y.emoji, 'email', lower(y.email), 'name', coalesce(yr.full_name, y.email)) order by y.created_at)
+                                                              from sales_comment_reactions y left join sales_reps yr on lower(yr.email) = lower(y.email) where y.comment_id = c.id), '[]'::json)) order by c.created_at)
                           from sales_activity_comments c left join sales_reps cr on lower(cr.email) = lower(c.author_email)
                           where c.activity_id = a.id), '[]'::json) as comments,
                 ${REACTIONS_JSON} as reactions
@@ -2370,8 +2372,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // logged it (or the owner) may, and never Churpay's own entries; what happened, when and where stay as logged.
   // Reactions (founder 2026-10-19: 'lets add reactions in crm'): 👍 🔥 🙏 👏 💪 on a call, WhatsApp, visit or demo. Tapping
   // one adds it, tapping it again takes it off; the person who logged the entry hears about it once per person per entry.
-  const REACTABLE = ["CALL", "WHATSAPP", "VISIT", "DEMO"];
-  const KIND_WORD = { CALL: "call", WHATSAPP: "WhatsApp", VISIT: "visit", DEMO: "demo" };
+  // a comment on the church itself is a NOTE entry (founder 2026-10-19: 'add them in comments too')
+  const REACTABLE = ["CALL", "WHATSAPP", "VISIT", "DEMO", "NOTE"];
+  const KIND_WORD = { CALL: "call", WHATSAPP: "WhatsApp", VISIT: "visit", DEMO: "demo", NOTE: "comment" };
   router.post(
     "/sales/activities/:activityId/reactions",
     requireSales,
@@ -2384,7 +2387,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         `select a.id, a.kind, a.lead_id as "leadId", lower(a.actor_email) as "actorEmail", l.church_name as "churchName"
            from sales_activities a join sales_leads l on l.id = a.lead_id where a.id = $1 and ${scope(req, params)}`, params);
       if (!a) throw failure(404, "That entry was not found.");
-      if (!REACTABLE.includes(a.kind)) throw failure(400, "Reactions are for calls, WhatsApps, visits and demos.");
+      if (!REACTABLE.includes(a.kind) || a.actorEmail === "system") throw failure(400, "Reactions are for calls, WhatsApps, visits, demos and comments.");
       const me = actor(req);
       const removed = await db.result(`delete from sales_activity_reactions where activity_id = $1 and lower(email) = $2 and emoji = $3`, [a.id, me, emoji]);
       if (!removed.rowCount) {
@@ -2395,10 +2398,43 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           // one notification per person per entry, carrying their latest reaction
           await db.none(`delete from sales_notifications where kind = 'REACTION' and activity_id = $1 and lower(actor_email) = $2 and read_at is null`, [a.id, me]).catch(() => {});
           await addNotification({ to: a.actorEmail, kind: "REACTION", leadId: a.leadId, activityId: a.id, actorEmail: me,
-            title: `${first} ${emoji} your ${KIND_WORD[a.kind]} with ${a.churchName}`.slice(0, 200) });
+            title: `${first} ${emoji} your ${KIND_WORD[a.kind]} ${a.kind === "NOTE" ? "on" : "with"} ${a.churchName}`.slice(0, 200) });
         }
       }
       const out = await db.one(`select ${REACTIONS_JSON} as reactions from sales_activities a where a.id = $1`, [a.id]);
+      res.json({ reactions: out.reactions, added: !removed.rowCount });
+    })
+  );
+
+  // reactions on a reply under an entry (2026-10-19): the same five, the same toggle, the comment's author told once
+  router.post(
+    "/sales/activity-comments/:commentId/reactions",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const emoji = String(req.body?.emoji || "");
+      if (!REACTION_EMOJI.includes(emoji)) throw failure(400, "Choose one of the reactions.");
+      const params = [uuid(req.params.commentId)];
+      const c = await db.oneOrNone(
+        `select c.id, lower(c.author_email) as "authorEmail", a.id as "activityId", a.lead_id as "leadId", l.church_name as "churchName"
+           from sales_activity_comments c join sales_activities a on a.id = c.activity_id join sales_leads l on l.id = a.lead_id
+          where c.id = $1 and ${scope(req, params)}`, params);
+      if (!c) throw failure(404, "That comment was not found.");
+      const me = actor(req);
+      const removed = await db.result(`delete from sales_comment_reactions where comment_id = $1 and lower(email) = $2 and emoji = $3`, [c.id, me, emoji]);
+      if (!removed.rowCount) {
+        await db.none(`insert into sales_comment_reactions (comment_id, email, emoji) values ($1, $2, $3) on conflict do nothing`, [c.id, me, emoji]);
+        if (c.authorEmail && c.authorEmail !== me) {
+          const who = await db.oneOrNone(`select full_name as "fullName" from sales_reps where lower(email) = $1`, [me]);
+          const first = String(who?.fullName || me).split(" ")[0];
+          await db.none(`delete from sales_notifications where kind = 'REACTION' and activity_id = $1 and lower(actor_email) = $2 and read_at is null and title like '%your comment%'`, [c.activityId, me]).catch(() => {});
+          await addNotification({ to: c.authorEmail, kind: "REACTION", leadId: c.leadId, activityId: c.activityId, actorEmail: me,
+            title: `${first} ${emoji} your comment on ${c.churchName}`.slice(0, 200) });
+        }
+      }
+      const out = await db.one(
+        `select coalesce((select json_agg(json_build_object('emoji', y.emoji, 'email', lower(y.email), 'name', coalesce(yr.full_name, y.email)) order by y.created_at)
+           from sales_comment_reactions y left join sales_reps yr on lower(yr.email) = lower(y.email) where y.comment_id = $1), '[]'::json) as reactions`, [c.id]);
       res.json({ reactions: out.reactions, added: !removed.rowCount });
     })
   );

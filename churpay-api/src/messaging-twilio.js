@@ -201,7 +201,8 @@ function contentVariablesForTemplate(templateKey, vars = {}) {
     return Object.fromEntries(
       keys
         .filter((key) => Object.prototype.hasOwnProperty.call(vars || {}, key))
-        .map((key) => [key, vars[key]])
+        // Twilio takes text only: a number or null in any variable fails the whole message (2026-10-19)
+        .map((key) => [key, String(vars[key] ?? "").trim()])
     );
   }
   return vars || {};

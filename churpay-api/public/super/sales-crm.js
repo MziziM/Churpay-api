@@ -15,9 +15,11 @@
   var LOST_CHOICES=[['HAS_SYSTEM','Already has a system'],['TOO_SMALL','Too small for now'],['NOT_INTERESTED','Not interested'],['NO_ANSWER','Could not reach them'],['LATER','Not now, try later'],['OTHER','Other']];
   // reactions on a call, WhatsApp, visit or demo (founder 2026-10-19: 'lets add reactions in crm'): the ones given, with
   // how many, and a smiley that opens the five on a tap; tapping one again takes it off
-  var REACTION_EMOJI=['👍','🔥','🙏','👏','💪'], REACTABLE=['CALL','WHATSAPP','VISIT','DEMO'];
-  function reactionBar(a, meEmail){
-    if(!a||!a.id||REACTABLE.indexOf(a.kind)<0||a.actorEmail==='system') return null;
+  var REACTION_EMOJI=['👍','🔥','🙏','👏','💪'], REACTABLE=['CALL','WHATSAPP','VISIT','DEMO','NOTE'];
+  // path: where the toggle goes; a reply under an entry passes its own (founder 2026-10-19: 'add them in comments too')
+  function reactionBar(a, meEmail, path){
+    if(!a||!a.id) return null;
+    if(!path&&(REACTABLE.indexOf(a.kind)<0||a.actorEmail==='system')) return null;
     var bar=make('div','sales-crm-reactions'); var trayOpen=false; var me=String(meEmail||'').toLowerCase();
     function paint(){
       clear(bar); var list=a.reactions||[];
@@ -34,7 +36,7 @@
           t.addEventListener('click',function(ev){ ev.stopPropagation(); trayOpen=false; toggle(e); }); tray.appendChild(t); });
         bar.appendChild(tray); }
     }
-    function toggle(e){ request('/activities/'+a.id+'/reactions',{method:'POST',body:{emoji:e}}).then(function(r){ a.reactions=r.reactions||[]; paint(); }).catch(function(err){ toast(err.message||'Could not react'); }); }
+    function toggle(e){ request(path||('/activities/'+a.id+'/reactions'),{method:'POST',body:{emoji:e}}).then(function(r){ a.reactions=r.reactions||[]; paint(); }).catch(function(err){ toast(err.message||'Could not react'); }); }
     paint(); return bar;
   }
   var STAGES=[['NEW','New'],['CONTACTED','Contacted'],['DEMO','Demo'],['ONBOARDING','Onboarding'],['TRIAL','Trial'],['WON','Won'],['LOST','Lost']];
@@ -1830,6 +1832,7 @@
               var item=make('div','sales-crm-comment'); var top=make('div','sales-crm-comment-top'); top.appendChild(make('b','',(c.authorName||c.authorEmail||'').split(' ')[0])); top.appendChild(make('small','',' · '+whenLabel(c.createdAt)+(c.editedAt?' · edited':''))); item.appendChild(top); item.appendChild(make('p','',c.body));
               if(state.role==='OWNER'||c.authorEmail===me){ var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(){ editComment(a,c); }); item.appendChild(ed); }
               if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); item.appendChild(x); }
+              var crb=reactionBar({id:c.id,reactions:c.reactions||[]}, me, '/activity-comments/'+c.id+'/reactions'); if(crb) item.appendChild(crb);
               cl.appendChild(item);
             });
             span.appendChild(cl);
