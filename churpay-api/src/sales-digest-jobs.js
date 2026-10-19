@@ -33,7 +33,8 @@ export async function buildSalesDigest(recipient) {
   // churches waiting in Found (founder 2026-10-17: given to a rep, who chooses when to start): the rep's own, or all for the owner
   const found = await db.oneOrNone(
     `select count(*)::int as n, min(coalesce(f.given_at, f.created_at)) as oldest from sales_found f where f.status in ('WAITING','FAILED')
-       ${isOwner ? "" : "and (lower(f.owner_email) = lower($1) or (f.owner_email is null and lower(f.created_by) = lower($1)))"}`, params).catch(() => null);
+       ${isOwner ? "and not exists (select 1 from super_admin_credentials c where lower(c.email) = lower(f.owner_email) and upper(coalesce(c.super_role, '')) = 'SALES')" /* the owner's own; reps' are in their emails */
+         : "and (lower(f.owner_email) = lower($1) or (f.owner_email is null and lower(f.created_by) = lower($1)))"}`, params).catch(() => null);
   const foundN = found?.n || 0;
   const foundDays = foundN && found.oldest ? Math.floor((Date.now() - new Date(found.oldest).getTime()) / 864e5) : 0;
   const items = due.length + overdue.length + fresh.length + unowned.length + stopped.length + notLive.length + foundN;

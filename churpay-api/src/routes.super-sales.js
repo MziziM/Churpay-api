@@ -1451,6 +1451,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       }
     } catch (err) { console.error("[super/sales] found done notification failed", err?.message || err); }
   }
+  // a church with a sales rep (given to them, or added for them) is in the owner's Given to reps, not in the owner's
+  // Waiting, so each church is counted once (founder 2026-10-19: 'waiting and given to rep should continue to show 103?')
+  const REP_OWNED = `exists (select 1 from super_admin_credentials c where lower(c.email) = lower(f.owner_email) and upper(coalesce(c.super_role, '')) = 'SALES')`;
+  const ownerWaitingOnly = (req) => (isRep(req) ? "" : `and not ${REP_OWNED}`);
   async function waitingTwin(t, { name, phone, link }) {
     const nine = String(phone || "").replace(/\D/g, "").slice(-9);
     return t.oneOrNone(
@@ -1492,7 +1496,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       await loadActor(req);
       // the pipeline's tab count only (cheap, on every pipeline load)
-      if (req.query.count) { const cp0 = []; return res.json({ counts: await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp0)}`, cp0) }); }
+      if (req.query.count) { const cp0 = []; return res.json({ counts: await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp0)} ${ownerWaitingOnly(req)}`, cp0) }); }
       // the owner's Given list: every church given to a rep, waiting or acted on, with what became of it
       if (String(req.query.status || "").toUpperCase() === "GIVEN" && !isRep(req)) {
         const gp = []; let repFilter = "";
@@ -1502,17 +1506,17 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             `select ${FOUND_COLUMNS}, f.given_at as "givenAt", f.done_at as "doneAt", f.dismissed_reason as "dismissedReason",
                     l.stage as "leadStage", l.next_step as "leadNextStep", l.next_step_at as "leadNextStepAt"
                from sales_found f left join sales_reps r on lower(r.email) = lower(f.owner_email) left join sales_leads l on l.id = f.lead_id
-              where f.given_at is not null ${repFilter}
+              where ${REP_OWNED} ${repFilter}
               order by (f.status in ('READING','WAITING','FAILED')) desc, coalesce(f.done_at, f.given_at) desc limit 300`, gp),
           db.any(
             `select lower(f.owner_email) as "ownerEmail", coalesce(max(r.full_name), lower(f.owner_email)) as "ownerName", count(*)::int as given,
                     count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting,
                     count(*) filter (where f.status = 'MOVED')::int as moved, count(*) filter (where f.status = 'DISMISSED')::int as cleared
                from sales_found f left join sales_reps r on lower(r.email) = lower(f.owner_email)
-              where f.given_at is not null group by lower(f.owner_email) order by 2`),
+              where ${REP_OWNED} group by lower(f.owner_email) order by 2`),
         ]);
-        const counts = await db.one(`select count(*) filter (where status in ('READING','WAITING','FAILED'))::int as waiting,
-          count(*) filter (where given_at is not null and status in ('READING','WAITING','FAILED'))::int as "givenWaiting" from sales_found`);
+        const counts = await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED') and not ${REP_OWNED})::int as waiting,
+          count(*) filter (where f.status in ('READING','WAITING','FAILED') and ${REP_OWNED})::int as "givenWaiting" from sales_found f`);
         return res.json({ items, reps, counts });
       }
       const done = String(req.query.status || "").toUpperCase() === "DONE";
@@ -1520,14 +1524,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const where = foundScope(req, params);
       const items = await db.any(
         `select ${FOUND_COLUMNS} from sales_found f left join sales_reps r on lower(r.email) = lower(f.owner_email)
-          where ${where} and f.status ${done ? "in ('MOVED','DISMISSED')" : "in ('READING','WAITING','FAILED')"}
+          where ${where} ${ownerWaitingOnly(req)} and f.status ${done ? "in ('MOVED','DISMISSED')" : "in ('READING','WAITING','FAILED')"}
           order by ${done ? "f.done_at desc nulls last" : "(f.status = 'FAILED') desc, f.created_at desc"} limit 200`, params);
       if (!done) await markInCrm(items.map((i) => Object.assign(i, { name: i.churchName || "" })));
       // Remove (a picture added by mistake) is the owner's, as every delete in the CRM
       for (const i of items) i.canRemove = !isRep(req);
       const cp = [];
-      const c = await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp)}`, cp);
-      if (!isRep(req)) c.givenWaiting = (await db.one(`select count(*)::int as n from sales_found where given_at is not null and status in ('READING','WAITING','FAILED')`)).n;
+      const c = await db.one(`select count(*) filter (where f.status in ('READING','WAITING','FAILED'))::int as waiting from sales_found f where ${foundScope(req, cp)} ${ownerWaitingOnly(req)}`, cp);
+      if (!isRep(req)) c.givenWaiting = (await db.one(`select count(*)::int as n from sales_found f where f.status in ('READING','WAITING','FAILED') and ${REP_OWNED}`)).n;
       res.json({ items, counts: c, reader: readerConfigured() });
     })
   );
