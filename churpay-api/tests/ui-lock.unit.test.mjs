@@ -55,3 +55,40 @@ test("sales-rep portal: its page and card actions are the 32px pills too", async
   assert.match(css, /#slCommission \.sales-crm-quick \.btn,#slHrMe \.fin-actions \.btn,\.panel\[data-panel="account"\] \.card > \.btn\{height:32px;min-height:32px;[^}]*border-radius:999px/);
   assert.match(css, /\.sales-crm-modal \.card\{[^}]*border-radius:16px/, "cards inside a CRM panel stay page-coloured blocks with 16px corners, on purpose");
 });
+
+// Apps (founder 2026-10-19: 'check apps too'): the member/pastor app and the kiosk
+const appFiles = async () => {
+  const out = ["../../App.js"];
+  const walk = async (dir) => {
+    for (const e of await readdir(new URL(dir, import.meta.url), { withFileTypes: true })) {
+      if (e.isDirectory()) await walk(`${dir}${e.name}/`);
+      else if (e.name.endsWith(".js")) out.push(`${dir}${e.name}`);
+    }
+  };
+  await walk("../../src/");
+  return out;
+};
+
+test("apps: every picture a church can choose in the portal is drawn in the app, and every app picture exists", async () => {
+  const sunset = await read("../../src/components/ui/sunset.js");
+  const map = sunset.slice(sunset.indexOf("const ILLO_BY_ID"), sunset.indexOf("};", sunset.indexOf("const ILLO_BY_ID")));
+  const ids = new Map([...map.matchAll(/"((?:ob|il)-[a-z0-9-]+)": "(\w+)"/g)].map((m) => [m[1], m[2]]));
+  const exported = new Set([...(await read("../../src/illustrations/index.js")).matchAll(/default as (\w+)/g)].map((m) => m[1]));
+  assert.deepEqual([...ids.values()].filter((c) => !exported.has(c)), [], "a mapped picture has no drawing");
+  const all = (await read("../public/admin/beta-illo.js")).match(/var ALL = \[([^\]]+)\]/)[1].match(/ob-[a-z0-9-]+/g);
+  assert.deepEqual(all.filter((id) => !ids.has(id)), [], "a church's chosen picture would show as ⋯ in the app");
+});
+
+test("apps: pop-ups are the app's own centred notice, never the phone's plain alert", async () => {
+  const bad = [];
+  for (const f of await appFiles()) {
+    if (f.endsWith("components/ui/notice.js")) continue; // the notice itself falls back to it before the app has mounted
+    if (/\bAlert\.alert\(/.test(await read(f))) bad.push(f.split("/").pop());
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("apps: the lock is written down", async () => {
+  const doc = await read("../../CHURPAY_UI_UX_LOCK.md");
+  assert.match(doc, /### Apps: member, pastor and kiosk \(checked 2026-10-19\)/);
+});

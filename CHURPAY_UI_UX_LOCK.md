@@ -80,6 +80,14 @@ The founder asked for the UI/UX to be checked for consistency and then locked "s
 - Page and card actions are 32px pills. The Commission, Claims and leave, and Account buttons were 42px; their rule is now in `sales-crm.css`.
 - Cards inside a CRM panel (`.sales-crm-modal .card`) are page-coloured blocks with 16px corners, on purpose, so they sit inside the panel's own 22px edge. It is the same in the owner portal.
 
+### Apps: member, pastor and kiosk (checked 2026-10-19)
+- Built from the shared pieces in `src/components/ui/sunset.js` (Tile, Row, StatusWord, Bricks, Chips, EmptyState) and the theme; the app's own look was locked 2026-09-11 and the kiosk's on the same day.
+- Every pop-up is `appAlert` / `showNotice` (`src/components/ui/notice.js`): a centred card with an illustration. Never the phone's plain alert, never a bottom sheet for a pop-up.
+- Two views slide up on purpose and stay: the Give fund picker (the flow Apple approved) and a project's full page. They are whole views, not pop-ups.
+- Pictures come from `ILLO_BY_ID` in `sunset.js`; an unknown id shows as ⋯. Every picture a church can choose in the portal (`beta-illo.js`) must be in that map.
+- Colours outside the theme are deliberate and stay: the event ticket (printed-paper look), the black Sign in with Apple button (Apple's rule), the dark camera scanner, black photo and video backgrounds, shadows, the kiosk's own palette and the label printer.
+- Guarded by `tests/ui-lock.unit.test.mjs`.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners. Table cells are 14.5px, headers 12px.
