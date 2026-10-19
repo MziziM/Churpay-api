@@ -117,6 +117,10 @@ export function createTodayRouter({ db, requireSuperRole }) {
       // the month-end bank balance, from the 1st until it is in
       if (!bank.n) add("wait", "bank", `Enter ${monthName(prevY, prevM)}’s month-end bank balance`, "So Finance can check the cash against the bank", ["finance", "Overview"]);
 
+      // What's new notes written but not published: churches have not been told (2026-10-19 review: 13 drafts, none out)
+      const wn = await safe(db.one(`select count(*)::int as n from owner_updates where published_at is null`), { n: 0 });
+      if (wn.n) add("wait", "whats-new", plural(wn.n, "What’s new note waits to be published", "What’s new notes wait to be published"), "Churches have not been told about these yet: read them and publish", ["churches", "What’s new"]);
+
       const order = { late: 0, wait: 1 };
       items.sort((a, b) => order[a.tone] - order[b.tone]);
       res.json({ date: t.iso, items });

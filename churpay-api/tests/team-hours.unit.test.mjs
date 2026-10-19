@@ -67,3 +67,34 @@ test("the clock is wired: routes, the pay run, the rep's page and the owner's HR
   const own = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
   assert.match(own, /qa-label">Hours</); assert.match(own, /ChurpayClock\.owner\(\$\('suHrHours'\)\)/);
 });
+
+test("a set lunch time, 11:00–12:00 (founder 2026-10-19: 'sine takes break at 11 -12')", () => {
+  const sine = scheduleOf({ lunchStart: "11:00", lunchMinutes: 60 });
+  assert.equal(sine.lunchEnd, "12:00");
+  assert.equal(sine.dayMinutes, 480);
+  const today = "2026-10-21";
+  const full = timesheetDay({ day: "2026-10-20", schedule: sine, today, entries: [entry("2026-10-20", "08:00", "17:00")] });
+  assert.equal(full.workedMinutes, 480, "in all day: the lunch hour comes off");
+  const out = timesheetDay({ day: "2026-10-20", schedule: sine, today, entries: [entry("2026-10-20", "08:00", "11:00"), entry("2026-10-20", "12:00", "17:00")] });
+  assert.equal(out.workedMinutes, 480, "clocked out for lunch: nothing more comes off");
+  assert.equal(out.lunchMinutes, 0);
+  const morning = timesheetDay({ day: "2026-10-20", schedule: sine, today, entries: [entry("2026-10-20", "08:00", "12:30")] });
+  assert.equal(morning.workedMinutes, 210, "in through the lunch time: it comes off even under 5 hours");
+  const early = timesheetDay({ day: "2026-10-20", schedule: sine, today, entries: [entry("2026-10-20", "08:00", "10:30")] });
+  assert.equal(early.workedMinutes, 150, "gone before lunch: nothing comes off");
+});
+
+test("the owner edits a person's hours; Pulse has the owner's own list and counts unpublished What's new (2026-10-19)", async () => {
+  const hr = await readFile(new URL("../src/routes.super-hr.js", import.meta.url), "utf8");
+  assert.match(hr, /router\.patch\("\/hr\/employees\/:id\/hours", requireOwner/);
+  assert.match(hr, /Lunch has to fall within the working day/);
+  const todos = await readFile(new URL("../src/routes.super-owner-todos.js", import.meta.url), "utf8");
+  const today = await readFile(new URL("../src/routes.super-today.js", import.meta.url), "utf8");
+  for (const r of ['router.get("/owner-todos"', 'router.post("/owner-todos"', 'router.patch("/owner-todos/:id"', 'router.delete("/owner-todos/:id"']) assert.ok(todos.includes(r), r);
+  assert.match(todos, /const requireOnlyOwner = requireSuperRole\("OWNER"\)/, "the list is the owner's alone");
+  assert.match(today, /"whats-new"/);
+  const mig = await readFile(new URL("../migrations/20261019_1400__owner_todos.sql", import.meta.url), "utf8");
+  assert.match(mig, /where not exists \(select 1 from owner_todos t where t\.title = v\.title\)/, "the first list is added once");
+  const ui = await readFile(new URL("../public/super/today.js", import.meta.url), "utf8");
+  assert.match(ui, /h\.appendChild\(make\('h3','','Your list'\)\)/);
+});

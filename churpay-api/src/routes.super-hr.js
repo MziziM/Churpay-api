@@ -411,7 +411,7 @@ export function createHrRouter({ db, requireSuperRole }) {
   // ---- a rep's own: their claims, their leave and what they have left (sales app) ---------------------------------
   // ---- hours: clock in and out, extra hours asked for beforehand, the weekly timesheet (founder 2026-10-19) -------
   const EMP_HOURS = `e.id, e.full_name as "fullName", lower(coalesce(nullif(e.rep_email, ''), e.email)) as email, e.base_salary_cents as "baseSalaryCents",
-    e.work_days as "workDays", to_char(e.work_start, 'HH24:MI') as "workStart", to_char(e.work_end, 'HH24:MI') as "workEnd", e.lunch_minutes as "lunchMinutes"`;
+    e.work_days as "workDays", to_char(e.work_start, 'HH24:MI') as "workStart", to_char(e.work_end, 'HH24:MI') as "workEnd", e.lunch_minutes as "lunchMinutes", to_char(e.lunch_start, 'HH24:MI') as "lunchStart"`;
   const REQ_COLUMNS = `x.id, x.employee_id as "employeeId", x.kind, to_char(x.work_date, 'YYYY-MM-DD') as "workDate", x.minutes, to_char(x.off_date, 'YYYY-MM-DD') as "offDate",
     x.payout, x.reason, x.status, x.requested_by as "requestedBy", x.decided_by as "decidedBy", x.decided_at as "decidedAt", x.decline_reason as "declineReason",
     x.paid_run_id as "paidRunId", x.created_at as "createdAt"`;
@@ -559,6 +559,24 @@ export function createHrRouter({ db, requireSuperRole }) {
                                    where x.status = 'REQUESTED' order by x.work_date, x.created_at`);
     res.json({ monday, people: out, pending });
   }));
+  // a person's hours: working days, start and finish, lunch time and length (founder 2026-10-19: 'sine takes break at 11 -12')
+  router.patch("/hr/employees/:id/hours", requireOwner, wrap(async (req, res) => {
+    const b = req.body || {};
+    const hhmm = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : null);
+    const days = (Array.isArray(b.workDays) ? b.workDays : []).map(Number).filter((d) => d >= 1 && d <= 7);
+    const start = hhmm(b.workStart), end = hhmm(b.workEnd), lunchStart = b.lunchStart ? hhmm(b.lunchStart) : null;
+    const lunch = Math.round(Number(b.lunchMinutes));
+    if (!days.length) throw failure(400, "Choose the working days.");
+    if (!start || !end || end <= start) throw failure(400, "Write the start and finish, like 08:00 and 17:00.");
+    if (!Number.isFinite(lunch) || lunch < 0 || lunch > 120) throw failure(400, "Lunch is 0 to 120 minutes.");
+    if (b.lunchStart && !lunchStart) throw failure(400, "Write the lunch time like 11:00, or leave it empty.");
+    if (lunchStart && (lunchStart < start || lunchStart >= end)) throw failure(400, "Lunch has to fall within the working day.");
+    const row = await db.oneOrNone(`update team_pay_employees set work_days = $2::int[], work_start = $3, work_end = $4, lunch_minutes = $5, lunch_start = $6, updated_at = now() where id = $1 returning id`,
+      [uuid(req.params.id), [...new Set(days)].sort(), start, end, lunch, lunchStart]);
+    if (!row) throw failure(404, "That person was not found.");
+    res.json({ ok: true });
+  }));
+
   // a forgotten clock-out, or a day not clocked: the owner fixes it, with a reason
   router.patch("/hr/time-entries/:id", requireOwner, wrap(async (req, res) => {
     const b = req.body || {};

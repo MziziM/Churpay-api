@@ -8,7 +8,7 @@
   var ICON={'at-risk':'heart-broken',paystack:'scale',delegated:'user-check',runway:'flame',loss:'trending-down','tickets-late':'message-question',incidents:'alert-triangle',goals:'target-arrow',reviews:'messages',policies:'file-text',record:'building',signups:'building-church',invoices:'file-invoice',payouts:'alert-triangle','payouts-stuck':'clock',demos:'presentation','crm-overdue':'phone-call','crm-unassigned':'user-question',alerts:'bell-ringing',tickets:'message-question',projects:'checklist','pay-start':'wallet','pay-approve':'wallet','pay-paid':'wallet',bank:'building-bank',claims:'receipt',leave:'beach',deadline:'calendar-due',documents:'file-certificate',vat:'receipt-tax',kit:'packages'};
   // the lock's rows carry an illustration from the sunset sprite, not a line icon in a circle (founder 2026-10-09:
   // "why is this not like our ui/ux")
-  var ILLO={'at-risk':'ob-house',paystack:'ob-coins',delegated:'ob-cert',runway:'ob-candle',loss:'ob-coins','tickets-late':'ob-chat',incidents:'ob-switch',goals:'ob-globe',reviews:'ob-profile',policies:'ob-cert',record:'ob-statement',signups:'ob-church',invoices:'ob-statement',payouts:'ob-bank','payouts-stuck':'ob-bank',demos:'ob-projector','crm-overdue':'ob-call','crm-unassigned':'ob-people','crm-nostep':'ob-cal',alerts:'ob-bell',tickets:'ob-chat',projects:'ob-tools','pay-start':'ob-coins','pay-approve':'ob-coins','pay-paid':'ob-coins',bank:'ob-bank',claims:'ob-plate',leave:'ob-tent',deadline:'ob-cal',documents:'ob-cert',vat:'ob-statement',kit:'ob-laptop'};
+  var ILLO={'whats-new':'ob-bell','at-risk':'ob-house',paystack:'ob-coins',delegated:'ob-cert',runway:'ob-candle',loss:'ob-coins','tickets-late':'ob-chat',incidents:'ob-switch',goals:'ob-globe',reviews:'ob-profile',policies:'ob-cert',record:'ob-statement',signups:'ob-church',invoices:'ob-statement',payouts:'ob-bank','payouts-stuck':'ob-bank',demos:'ob-projector','crm-overdue':'ob-call','crm-unassigned':'ob-people','crm-nostep':'ob-cal',alerts:'ob-bell',tickets:'ob-chat',projects:'ob-tools','pay-start':'ob-coins','pay-approve':'ob-coins','pay-paid':'ob-coins',bank:'ob-bank',claims:'ob-plate',leave:'ob-tent',deadline:'ob-cal',documents:'ob-cert',vat:'ob-statement',kit:'ob-laptop'};
   function illo(id){ var svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true'); var use=document.createElementNS('http://www.w3.org/2000/svg','use'); use.setAttribute('href','#'+id); svg.appendChild(use); return svg; }
   function statusWord(kind, text){ var em=make('em','stw '+kind); var i=icon(kind==='late'?'alert-circle':'clock'); em.appendChild(i); em.appendChild(document.createTextNode(text)); return em; }
   var host=null, timer=null;
@@ -49,7 +49,39 @@
       list.appendChild(row);
     });
     card.appendChild(list); host.appendChild(card);
+    host.appendChild(todoHost); loadTodos();
   }
+  // Your list (founder 2026-10-19: 'add it'): the owner's own decisions and errands, ticked off as they are done; each
+  // opens the tab where it is done. Only the owner has it.
+  var todoHost=make('div','owner-todos');
+  function api(path, opts){ var token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(_e){} opts=opts||{};
+    return fetch('/api/super'+path,{method:opts.method||'GET',headers:Object.assign({Authorization:'Bearer '+token},opts.body?{'Content-Type':'application/json'}:{}),credentials:'same-origin',body:opts.body?JSON.stringify(opts.body):undefined})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j; }); }); }
+  function toast(t){ if(window.SalesCrm&&SalesCrm.toast) SalesCrm.toast(t); }
+  function renderTodos(items){
+    todoHost.innerHTML='';
+    var card=make('section','card sunset today-card'); card.setAttribute('data-sunset-record','1'); card.style.marginTop='12px';
+    var open=items.filter(function(i){ return !i.doneAt; }), done=items.filter(function(i){ return i.doneAt; });
+    var head=make('div','today-head'); var h=make('div'); h.appendChild(make('h3','','Your list'));
+    h.appendChild(make('p','sub',open.length?(open.length+' to do'+(done.length?' · '+done.length+' done lately':'')):'All done'+(done.length?' · '+done.length+' done lately':''))); head.appendChild(h);
+    var add=make('button','btn ghost'); add.type='button'; add.appendChild(icon('plus')); add.appendChild(document.createTextNode(' Add')); head.appendChild(add);
+    add.addEventListener('click',function(){ if(!window.SalesCrm) return; SalesCrm.formPanel({title:'Add to your list',mode:'Pulse',submitText:'Add',fields:[{key:'title',label:'What needs doing',required:true,wide:true},{key:'detail',label:'Detail (optional)',type:'textarea',wide:true}]})
+      .then(function(v){ if(!v) return; return api('/owner-todos',{method:'POST',body:{title:v.title,detail:v.detail}}).then(function(){ toast('Added'); loadTodos(); }); }).catch(function(err){ toast(err.message); }); });
+    card.appendChild(head);
+    var list=make('div','today-list');
+    open.concat(done).forEach(function(it){
+      var row=make('div','today-row '+(it.doneAt?'done':'wait')); row.appendChild(illo(it.doneAt?'ob-cert':'ob-gift'));
+      var txt=make('span','today-txt'); var b=make('b','',it.title); if(it.doneAt){ b.style.textDecoration='line-through'; b.style.opacity='.6'; } txt.appendChild(b); if(it.detail) txt.appendChild(make('small','',it.detail)); row.appendChild(txt);
+      var tick=make('button','btn ghost'); tick.type='button'; tick.appendChild(icon(it.doneAt?'arrow-back-up':'check')); tick.appendChild(document.createTextNode(it.doneAt?' Undo':' Done'));
+      tick.addEventListener('click',function(ev){ ev.stopPropagation(); api('/owner-todos/'+it.id,{method:'PATCH',body:{done:!it.doneAt}}).then(function(){ toast(it.doneAt?'Back on your list':'Done'); loadTodos(); }).catch(function(err){ toast(err.message); }); });
+      row.appendChild(tick);
+      if(it.goTab&&!it.doneAt&&document.querySelector('#nav button[data-tab="'+it.goTab+'"]')){ var o=make('button','today-go'); o.type='button'; o.setAttribute('aria-label','Open'); o.appendChild(icon('arrow-right')); o.addEventListener('click',function(){ go([it.goTab,it.goPill||'']); }); row.appendChild(o); }
+      list.appendChild(row);
+    });
+    if(!items.length) list.appendChild(make('p','sub','Nothing on your list. Press Add for anything only you can do.'));
+    card.appendChild(list); todoHost.appendChild(card);
+  }
+  function loadTodos(){ return api('/owner-todos').then(function(d){ renderTodos(d.items||[]); }).catch(function(){ todoHost.innerHTML=''; }); }
   function load(){
     var token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(_e){}
     return fetch('/api/super/today',{headers:{Authorization:'Bearer '+token},credentials:'same-origin'})

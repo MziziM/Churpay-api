@@ -32,7 +32,7 @@
   var FLAG={NO_CLOCK_OUT:['late','No clock-out'],NOT_CLOCKED:['late','Not clocked in'],LATE:['wait','Late start'],SHORT:['wait','Short day'],UNAPPROVED_EXTRA:['wait','Extra not approved'],NOT_YET:['off','Not yet']};
   var REQ={REQUESTED:['wait','Waiting'],APPROVED:['ok','Approved'],DECLINED:['off','Declined']};
   function scheduleWords(s){ var names=['','Mon','Tue','Wed','Thu','Fri','Sat','Sun']; var days=(s.days||[]).slice().sort(); var run=days.length===5&&days[0]===1&&days[4]===5?'Mon–Fri':days.map(function(d){ return names[d]; }).join(', ');
-    return run+' '+s.start+'–'+s.end+(s.lunch?' with a '+(s.lunch===60?'1-hour':s.lunch+'-minute')+' lunch':''); }
+    return run+' '+s.start+'–'+s.end+(s.lunch?(s.lunchStart?', lunch '+s.lunchStart+'–'+s.lunchEnd:' with a '+(s.lunch===60?'1-hour':s.lunch+'-minute')+' lunch'):''); }
   // where they are, at clock-in and clock-out only; a phone that says no still clocks in
   function where(){ return new Promise(function(resolve){ if(!navigator.geolocation){ resolve({}); return; } var done=false; var t=setTimeout(function(){ if(!done){ done=true; resolve({}); } },8000);
     navigator.geolocation.getCurrentPosition(function(p){ if(done) return; done=true; clearTimeout(t); resolve({lat:p.coords.latitude,lng:p.coords.longitude}); },function(){ if(done) return; done=true; clearTimeout(t); resolve({}); },{enableHighAccuracy:false,timeout:7000,maximumAge:120000}); }); }
@@ -164,6 +164,19 @@
         var call=entry?request('/hr/time-entries/'+entry.id,{method:'PATCH',body:body}):request('/hr/time-entries',{method:'POST',body:Object.assign({employeeId:person.id},body)});
         return call.then(function(){ C().toast('Saved'); load(); }); }).catch(fail);
     }
+    // a person's hours (founder 2026-10-19: 'sine takes break at 11 -12')
+    function hoursForm(p){
+      var s=p.schedule||{}; var names=[[1,'Monday'],[2,'Tuesday'],[3,'Wednesday'],[4,'Thursday'],[5,'Friday'],[6,'Saturday'],[7,'Sunday']];
+      C().formPanel({title:'Hours · '+p.fullName,detail:'Extra time, late starts and short days are measured against these.',mode:'Hours',submitText:'Save',fields:[
+        {key:'days',label:'Working days',type:'select',value:(s.days||[1,2,3,4,5]).join(',')==='1,2,3,4,5'?'1,2,3,4,5':(s.days||[]).join(','),options:[{value:'1,2,3,4,5',label:'Monday to Friday'},{value:'1,2,3,4,5,6',label:'Monday to Saturday'},{value:'2,3,4,5,6',label:'Tuesday to Saturday'},{value:'1,2,3,4',label:'Monday to Thursday'}].concat((s.days||[]).join(',')&&['1,2,3,4,5','1,2,3,4,5,6','2,3,4,5,6','1,2,3,4'].indexOf((s.days||[]).join(','))<0?[{value:(s.days||[]).join(','),label:(s.days||[]).map(function(d){ return names[d-1][1].slice(0,3); }).join(', ')}]:[])},
+        {key:'start',label:'Starts',type:'time',required:true,value:s.start||'08:00'},
+        {key:'end',label:'Finishes',type:'time',required:true,value:s.end||'17:00'},
+        {key:'lunchStart',label:'Lunch starts',type:'time',value:s.lunchStart||'',help:'Leave empty for no set lunch time.'},
+        {key:'lunch',label:'Lunch (minutes)',inputmode:'numeric',required:true,value:String(s.lunch==null?60:s.lunch)}
+      ]}).then(function(v){ if(!v) return;
+        return request('/hr/employees/'+p.id+'/hours',{method:'PATCH',body:{workDays:String(v.days).split(',').map(Number),workStart:v.start,workEnd:v.end,lunchStart:v.lunchStart||null,lunchMinutes:Number(v.lunch)}})
+          .then(function(){ C().toast('Hours saved'); load(); }); }).catch(fail);
+    }
     function paint(d){
       clear(host);
       host.appendChild(L().head('Hours','Clock-ins, extra hours and Sunday swaps for everyone on the sales team. Extra time is paid only when you approved it beforehand: 1.5× the hourly rate, 2× on a Sunday or public holiday, or banked as time off. Paid extra hours go on the next pay run.',[]));
@@ -178,6 +191,7 @@
       d.people.forEach(function(p){
         var w=p.week; var c=L().card(p.fullName,scheduleWords(p.schedule)+(p.hourlyCents?' · R'+(p.hourlyCents/100).toFixed(2).replace('.',',')+' an hour':'')+(p.open?' · clocked in since '+timeOf(p.open.in):''));
         c.appendChild(weekKpis(w,p.timeOff));
+        var eh=btn('Edit hours','clock-edit'); eh.addEventListener('click',function(){ hoursForm(p); }); c.appendChild(L().actions([eh]));
         var r=L().rows();
         w.days.forEach(function(x){ var word=dayWord(x); var entry=(w.entries||[]).filter(function(e){ return e.day===x.day; })[0]||null;
           var needs=(x.flags||[]).some(function(f){ return f==='NO_CLOCK_OUT'||f==='NOT_CLOCKED'; });

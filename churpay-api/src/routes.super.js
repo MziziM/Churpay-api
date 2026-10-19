@@ -5,6 +5,7 @@ import { createFinanceRouter } from "./routes.super-finance.js";
 import { createBoardRouter } from "./routes.super-board.js";
 import { createAppStatsRouter } from "./routes.super-app-stats.js";
 import { createTodayRouter } from "./routes.super-today.js";
+import { createOwnerTodosRouter } from "./routes.super-owner-todos.js";
 import { createHrRouter } from "./routes.super-hr.js";
 import { createStaffRouter } from "./routes.super-staff.js";
 import { createDriftRouter } from "./routes.super-drift.js";
@@ -10689,6 +10690,7 @@ router.use(createFinanceRouter({ db, requireSuperRole }));
 router.use(createBoardRouter({ db, requireSuperRole })); // the owner's Board (2026-10-10)
 router.use(createAppStatsRouter({ db, requireSuperRole })); // Growth › App: downloads and app use (2026-10-15)
 router.use(createTodayRouter({ db, requireSuperRole }));
+router.use(createOwnerTodosRouter({ db, requireSuperRole })); // Pulse › Your list (2026-10-19)
 router.use(createHrRouter({ db, requireSuperRole }));
 router.use(createStaffRouter({ db, requireSuperRole }));
 router.use(createDriftRouter({ db, requireSuperRole }));

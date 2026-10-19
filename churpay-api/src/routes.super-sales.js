@@ -3672,7 +3672,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const end = `${month}-01`;
     const asked = await db.any(
       `select x.id, x.employee_id as "employeeId", to_char(x.work_date, 'YYYY-MM-DD') as "workDate", x.minutes, x.kind, x.status, x.payout,
-              e.base_salary_cents as "baseSalaryCents", e.work_days as "workDays", to_char(e.work_start, 'HH24:MI') as "workStart", to_char(e.work_end, 'HH24:MI') as "workEnd", e.lunch_minutes as "lunchMinutes"
+              e.base_salary_cents as "baseSalaryCents", e.work_days as "workDays", to_char(e.work_start, 'HH24:MI') as "workStart", to_char(e.work_end, 'HH24:MI') as "workEnd", e.lunch_minutes as "lunchMinutes", to_char(e.lunch_start, 'HH24:MI') as "lunchStart"
          from team_extra_hours x join team_pay_employees e on e.id = x.employee_id
         where x.kind = 'EXTRA' and x.status = 'APPROVED' and x.payout = 'PAY' and x.paid_run_id is null
           and x.work_date < ($1::date + interval '1 month') and x.work_date < (now() at time zone 'Africa/Johannesburg')::date`, [end]);

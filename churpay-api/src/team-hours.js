@@ -56,7 +56,10 @@ export function scheduleOf(emp = {}) {
   const start = String(emp.workStart || "08:00").slice(0, 5), end = String(emp.workEnd || "17:00").slice(0, 5);
   const lunch = Number.isFinite(Number(emp.lunchMinutes)) ? Number(emp.lunchMinutes) : 60;
   const dayMinutes = Math.max(0, minutesOf(end) - minutesOf(start) - lunch);
-  return { days, start, end, lunch, dayMinutes, weekMinutes: dayMinutes * days.length };
+  // a set lunch time, e.g. 11:00 (founder 2026-10-19: 'sine takes break at 11 -12'); null = no set time
+  const lunchStart = emp.lunchStart ? String(emp.lunchStart).slice(0, 5) : null;
+  const lunchEnd = lunchStart ? `${pad(Math.floor((minutesOf(lunchStart) + lunch) / 60) % 24)}:${pad((minutesOf(lunchStart) + lunch) % 60)}` : null;
+  return { days, start, end, lunch, lunchStart, lunchEnd, dayMinutes, weekMinutes: dayMinutes * days.length };
 }
 /** the hourly rate behind overtime: a monthly salary over the ordinary hours of an average month (52 weeks / 12) */
 export function hourlyCents(baseSalaryCents, schedule) {
@@ -82,7 +85,15 @@ export function timesheetDay({ day, schedule, entries = [], requests = [], leave
     if (!e.out) open = true;
     if (end) worked += Math.max(0, Math.round((end - new Date(e.in)) / 60000));
   }
-  const lunch = worked > 300 ? Math.min(schedule.lunch, Math.max(0, worked - 300)) : 0;
+  // lunch comes off once: not when they clocked out for it themselves (a gap of most of the lunch hour between two
+  // clock-ins); otherwise when they worked over 5 hours, or were in for the whole of a set lunch time
+  const sorted = entries.filter((e) => e.out).slice().sort((x, y) => String(x.in).localeCompare(String(y.in)));
+  let gapTaken = false;
+  for (let i = 1; i < sorted.length; i += 1) if ((new Date(sorted[i].in) - new Date(sorted[i - 1].out)) / 60000 >= Math.max(15, schedule.lunch - 15)) gapTaken = true;
+  const span = (x) => minutesOf(localTime(x));
+  const coversSetLunch = Boolean(schedule.lunchStart) && entries.some((e) => (e.out || (day === today ? now.toISOString() : null))
+    && span(e.in) <= minutesOf(schedule.lunchStart) && span(e.out || now.toISOString()) >= minutesOf(schedule.lunchEnd) && localDate(e.in) === day);
+  const lunch = gapTaken ? 0 : coversSetLunch ? Math.min(schedule.lunch, worked) : worked > 300 ? Math.min(schedule.lunch, Math.max(0, worked - 300)) : 0;
   const net = worked - lunch;
   const expected = scheduled && !onLeave ? schedule.dayMinutes : 0;
   const extra = scheduled && !onLeave ? Math.max(0, net - schedule.dayMinutes) : net;
