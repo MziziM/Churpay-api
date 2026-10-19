@@ -13,6 +13,10 @@ export function todayInJohannesburg(now = new Date()) {
   return new Date(now.getTime() + 2 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+// reactions on an entry (2026-10-19): who reacted with what, for the CRM's timeline and Team activity
+export const REACTION_EMOJI = ["👍", "🔥", "🙏", "👏", "💪"];
+export const REACTIONS_JSON = `coalesce((select json_agg(json_build_object('emoji', x.emoji, 'email', lower(x.email), 'name', coalesce(xr.full_name, x.email)) order by x.created_at)
+    from sales_activity_reactions x left join sales_reps xr on lower(xr.email) = lower(x.email) where x.activity_id = a.id), '[]'::json)`;
 export async function loadTeamActivity({ from, to, rep = "" } = {}) {
   const repFilter = String(rep || "").toLowerCase();
   const window = `a.created_at >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and a.created_at < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
@@ -30,7 +34,8 @@ export async function loadTeamActivity({ from, to, rep = "" } = {}) {
               ${REPLY} as reply,
               ${who} as "repEmail", coalesce(r.full_name, ${who}) as "repName",
               (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind = 'PHOTO') as photos,
-              (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind <> 'PHOTO') as voice
+              (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind <> 'PHOTO') as voice,
+              ${REACTIONS_JSON} as reactions
          from sales_activities a join sales_leads l on l.id = a.lead_id
          left join sales_reps r on lower(r.email) = ${who}
         where ${shown}

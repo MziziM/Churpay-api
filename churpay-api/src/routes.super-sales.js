@@ -2,7 +2,7 @@
 //
 // Two roles reach these routes. OWNER sees every lead and manages the reps. SALES (a sales rep) sees and edits
 // only the leads they own, and can reach nothing else under /api/super (see requireSuperAdmin in auth.js).
-import { loadTeamActivity, todayInJohannesburg } from "./sales-team-activity.js";
+import { loadTeamActivity, todayInJohannesburg, REACTION_EMOJI, REACTIONS_JSON } from "./sales-team-activity.js";
 import express from "express";
 import { delegatedApproval } from "./approvals.js";
 import { replyAddressFor } from "./crm-mail-inbox.js";
@@ -2085,7 +2085,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
                 coalesce((select json_agg(json_build_object('id', c.id, 'body', c.body, 'createdAt', c.created_at, 'authorEmail', lower(c.author_email),
                                                             'authorName', coalesce(cr.full_name, c.author_email), 'editedAt', c.edited_at) order by c.created_at)
                           from sales_activity_comments c left join sales_reps cr on lower(cr.email) = lower(c.author_email)
-                          where c.activity_id = a.id), '[]'::json) as comments
+                          where c.activity_id = a.id), '[]'::json) as comments,
+                ${REACTIONS_JSON} as reactions
          from sales_activities a left join sales_reps r on lower(r.email) = lower(a.actor_email)
          where a.lead_id = $1 order by a.created_at desc limit 200`,
         [lead.id]
@@ -2367,6 +2368,41 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
   // Correct a timeline entry: fix the note, take off a wrong photo or voice note, add the right one. Only the person who
   // logged it (or the owner) may, and never Churpay's own entries; what happened, when and where stay as logged.
+  // Reactions (founder 2026-10-19: 'lets add reactions in crm'): 👍 🔥 🙏 👏 💪 on a call, WhatsApp, visit or demo. Tapping
+  // one adds it, tapping it again takes it off; the person who logged the entry hears about it once per person per entry.
+  const REACTABLE = ["CALL", "WHATSAPP", "VISIT", "DEMO"];
+  const KIND_WORD = { CALL: "call", WHATSAPP: "WhatsApp", VISIT: "visit", DEMO: "demo" };
+  router.post(
+    "/sales/activities/:activityId/reactions",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const emoji = String(req.body?.emoji || "");
+      if (!REACTION_EMOJI.includes(emoji)) throw failure(400, "Choose one of the reactions.");
+      const params = [uuid(req.params.activityId)];
+      const a = await db.oneOrNone(
+        `select a.id, a.kind, a.lead_id as "leadId", lower(a.actor_email) as "actorEmail", l.church_name as "churchName"
+           from sales_activities a join sales_leads l on l.id = a.lead_id where a.id = $1 and ${scope(req, params)}`, params);
+      if (!a) throw failure(404, "That entry was not found.");
+      if (!REACTABLE.includes(a.kind)) throw failure(400, "Reactions are for calls, WhatsApps, visits and demos.");
+      const me = actor(req);
+      const removed = await db.result(`delete from sales_activity_reactions where activity_id = $1 and lower(email) = $2 and emoji = $3`, [a.id, me, emoji]);
+      if (!removed.rowCount) {
+        await db.none(`insert into sales_activity_reactions (activity_id, email, emoji) values ($1, $2, $3) on conflict do nothing`, [a.id, me, emoji]);
+        if (a.actorEmail && a.actorEmail !== "system" && a.actorEmail !== me) {
+          const who = await db.oneOrNone(`select full_name as "fullName" from sales_reps where lower(email) = $1`, [me]);
+          const first = String(who?.fullName || me).split(" ")[0];
+          // one notification per person per entry, carrying their latest reaction
+          await db.none(`delete from sales_notifications where kind = 'REACTION' and activity_id = $1 and lower(actor_email) = $2 and read_at is null`, [a.id, me]).catch(() => {});
+          await addNotification({ to: a.actorEmail, kind: "REACTION", leadId: a.leadId, activityId: a.id, actorEmail: me,
+            title: `${first} ${emoji} your ${KIND_WORD[a.kind]} with ${a.churchName}`.slice(0, 200) });
+        }
+      }
+      const out = await db.one(`select ${REACTIONS_JSON} as reactions from sales_activities a where a.id = $1`, [a.id]);
+      res.json({ reactions: out.reactions, added: !removed.rowCount });
+    })
+  );
+
   async function loadOwnActivity(req, activityId) {
     const params = [uuid(activityId)];
     const row = await db.oneOrNone(

@@ -13,6 +13,30 @@
     return Object.keys(by).map(function(p){ return by[p].some(function(c){ return !c; })?'All of '+p:p+' · '+by[p].join(', '); }).join('; ');
   }
   var LOST_CHOICES=[['HAS_SYSTEM','Already has a system'],['TOO_SMALL','Too small for now'],['NOT_INTERESTED','Not interested'],['NO_ANSWER','Could not reach them'],['LATER','Not now, try later'],['OTHER','Other']];
+  // reactions on a call, WhatsApp, visit or demo (founder 2026-10-19: 'lets add reactions in crm'): the ones given, with
+  // how many, and a smiley that opens the five on a tap; tapping one again takes it off
+  var REACTION_EMOJI=['👍','🔥','🙏','👏','💪'], REACTABLE=['CALL','WHATSAPP','VISIT','DEMO'];
+  function reactionBar(a, meEmail){
+    if(!a||!a.id||REACTABLE.indexOf(a.kind)<0||a.actorEmail==='system') return null;
+    var bar=make('div','sales-crm-reactions'); var trayOpen=false; var me=String(meEmail||'').toLowerCase();
+    function paint(){
+      clear(bar); var list=a.reactions||[];
+      REACTION_EMOJI.forEach(function(e){ var who=list.filter(function(r){ return r.emoji===e; }); if(!who.length) return;
+        var mine=who.some(function(r){ return r.email===me; });
+        var b=make('button','sales-crm-reaction'); b.type='button'; b.setAttribute('aria-pressed',mine?'true':'false');
+        b.title=who.map(function(r){ return String(r.name||r.email).split(' ')[0]; }).join(', '); b.setAttribute('aria-label',e+' from '+b.title);
+        b.appendChild(document.createTextNode(e)); b.appendChild(make('b','',String(who.length)));
+        b.addEventListener('click',function(ev){ ev.stopPropagation(); toggle(e); }); bar.appendChild(b); });
+      var add=make('button','sales-crm-reaction add'); add.type='button'; add.setAttribute('aria-label','React'); add.setAttribute('aria-expanded',trayOpen?'true':'false'); add.appendChild(icon('mood-plus'));
+      add.addEventListener('click',function(ev){ ev.stopPropagation(); trayOpen=!trayOpen; paint(); }); bar.appendChild(add);
+      if(trayOpen){ var tray=make('span','sales-crm-reaction-tray');
+        REACTION_EMOJI.forEach(function(e){ var mine=list.some(function(r){ return r.emoji===e&&r.email===me; }); var t=make('button','',e); t.type='button'; t.setAttribute('aria-label',e); t.setAttribute('aria-pressed',mine?'true':'false');
+          t.addEventListener('click',function(ev){ ev.stopPropagation(); trayOpen=false; toggle(e); }); tray.appendChild(t); });
+        bar.appendChild(tray); }
+    }
+    function toggle(e){ request('/activities/'+a.id+'/reactions',{method:'POST',body:{emoji:e}}).then(function(r){ a.reactions=r.reactions||[]; paint(); }).catch(function(err){ toast(err.message||'Could not react'); }); }
+    paint(); return bar;
+  }
   var STAGES=[['NEW','New'],['CONTACTED','Contacted'],['DEMO','Demo'],['ONBOARDING','Onboarding'],['TRIAL','Trial'],['WON','Won'],['LOST','Lost']];
   var SOURCES=[['REP_LINK','Signup link'],['REFERRAL','Referral'],['NETWORK','Pastors’ network'],['CONFERENCE','Conference'],['WALK_IN','Visit'],['WEBSITE','Website'],['BOOK_DEMO','Demo booking'],['APP_STORE','App store'],['RESEARCH','Lead research'],['OTHER','Other']];
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
@@ -1385,6 +1409,8 @@
           var t=make('div','sales-crm-time',new Date(a.at).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'})); t.appendChild(make('small','',(a.repName||'').split(' ')[0])); row.appendChild(t);
           var who=make('div','sales-crm-cell'); who.appendChild(make('b','',a.churchName)); who.appendChild(make('small','',[a.area,a.place].filter(Boolean).join(' · '))); row.appendChild(who);
           var k=KINDS[a.kind]||['note',a.kind]; var what=make('div','sales-crm-cell'); var head=make('b'); head.appendChild(icon(k[0])); head.appendChild(document.createTextNode(' '+k[1]+(a.reply?' · they replied':OUT[a.outcome]?' · '+(a.kind==='CALL'?OUT[a.outcome]:a.outcome==='REACHED'?'sent':OUT[a.outcome]):'')+(a.photos?' · '+a.photos+' photo'+(a.photos===1?'':'s'):'')+(a.voice?' · voice note':''))); what.appendChild(head); if((a.chat||[]).length) what.appendChild(chatView(a.chat,a.at)); if(a.note) what.appendChild(make('small','',a.note)); row.appendChild(what);
+          // reactions under what happened (2026-10-19); the entry's own rep is a.repEmail
+          var rbar=reactionBar({id:a.id,kind:a.kind,actorEmail:a.repEmail,reactions:a.reactions}, state.me&&state.me.email); if(rbar) what.appendChild(rbar);
           var btns=make('div','sales-crm-row-btns'); var open=make('button','btn ghost','Open'); open.type='button'; open.addEventListener('click',function(){ openLead(a.leadId); }); btns.appendChild(open); row.appendChild(btns);
           list.appendChild(row);
         });
@@ -1808,6 +1834,7 @@
             });
             span.appendChild(cl);
           }
+          var rb=reactionBar(a, me); if(rb) span.appendChild(rb);
           // the person who logged it (or the owner) can fix a wrong photo or a typo; only the owner can take an entry off
           var fix=make('div','sales-crm-quick');
           if(a.actorEmail!=='system'&&a.kind!=='STAGE'&&(state.role==='OWNER'||a.actorEmail===me)){

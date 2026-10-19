@@ -196,6 +196,15 @@
 
 /* comments under a timeline entry */
 .sales-crm-comments{display:grid;gap:6px;margin-top:8px;padding-left:10px;border-left:2px solid var(--line,#E4E7EA)}
+/* reactions on an entry (2026-10-19): what was given, with counts, and a tray of five opened by a tap */
+.sales-crm-reactions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.sales-crm-reaction{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line,#E4E7EA);background:var(--card,#fff);color:var(--ink,#1F1A16);font:inherit;font-size:13px;line-height:1;cursor:pointer}
+.sales-crm-reaction b{font-weight:600;font-size:12px}
+.sales-crm-reaction[aria-pressed="true"]{border-color:var(--action,#1F1A16);background:var(--page,#F7F3EE)}
+.sales-crm-reaction.add{width:28px;padding:0;justify-content:center;color:var(--muted,#6B6560)}
+.sales-crm-reaction-tray{display:inline-flex;gap:4px;padding:3px;border-radius:999px;border:1px solid var(--line,#E4E7EA);background:var(--card,#fff)}
+.sales-crm-reaction-tray button{width:30px;height:28px;border:0;border-radius:999px;background:transparent;font-size:16px;cursor:pointer}
+.sales-crm-reaction-tray button[aria-pressed="true"]{background:var(--page,#F7F3EE)}
 .sales-crm-comment{font-size:13px;line-height:1.4;color:var(--ink,#141B22)}
 .sales-crm-comment-top{display:block}
 .sales-crm-comment-top small{display:inline!important}
