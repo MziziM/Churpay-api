@@ -14097,6 +14097,10 @@
             parentName:childProfile.parentMemberName || childProfile.parentName || '',
             parentPhone:childProfile.parentPhone || '',
             parentEmail:childProfile.parentEmail || ''
+          }).filter(function(field){
+            // the walk-in parent boxes are saved only for a walk-in child; a household child's parents are its family
+            // members, so the boxes are left out rather than shown and ignored (founder 2026-10-19)
+            return String(childProfile.source || 'HOUSEHOLD').toUpperCase() === 'WALK_IN' || ['parentName','parentPhone','parentEmail'].indexOf(field.name) < 0;
           }));
           return;
         }else if(action === 'child-pickup-row'){
