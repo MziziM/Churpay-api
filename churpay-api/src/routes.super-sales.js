@@ -71,7 +71,7 @@ function cleanChat(raw) {
   return out.length ? out : null;
 }
 const chatSummary = (chat) => { const theirs = (chat || []).filter((m) => m.from === "CHURCH"); const last = theirs[theirs.length - 1] || (chat || [])[chat.length - 1]; return last ? (theirs.length ? "Reply: " : "") + last.text.slice(0, 300) : ""; };
-const LEAD_VIEWS = ["week", "booked", "followup", "won", "lost", "all"];
+const LEAD_VIEWS = ["week", "booked", "followup", "promising", "won", "lost", "all"];
 const SALES_TIMEZONE = "Africa/Johannesburg";
 
 const oneOf = (value, allowed, fallback) => {
@@ -200,7 +200,9 @@ const LEAD_COLUMNS = `
   l.sequence,
   l.sequence_step as "sequenceStep",
   l.handover,
-  l.postponed_count as "postponedCount"
+  l.postponed_count as "postponedCount",
+  l.promising_at as "promisingAt",
+  l.promising_by as "promisingBy"
 `;
 const LEAD_FROM = `from sales_leads l left join sales_reps r on lower(r.email) = lower(l.owner_email)`;
 // a demo booking or website message (m) from someone the pipeline already has: same email, or same phone (last nine digits)
@@ -217,6 +219,8 @@ const VIEW_SQL = {
     )`,
   booked: `l.stage = 'DEMO' and l.next_step_at >= now()`,
   followup: `l.stage in ('NEW','CONTACTED','DEMO','ONBOARDING','TRIAL') and not (l.stage = 'DEMO' and l.next_step_at >= now())`,
+  // the open churches; which of them are promising is the score's call (promisingLeads below)
+  promising: `l.stage in ('NEW','CONTACTED','DEMO','ONBOARDING','TRIAL')`,
   won: `l.stage = 'WON' and l.won_at >= now() - interval '30 days'`,
   lost: `l.stage = 'LOST'`,
   all: `true`,
@@ -239,12 +243,23 @@ export function leadScore(lead, now = new Date()) {
   if (last && now - last < 7 * 864e5 && !Number(lead.noAnswerCount || 0)) score += 10;
   if (Number(lead.noAnswerCount || 0) >= 3) score -= 15;
   if (isCooling(lead)) score -= 25; // moved their demo twice or more
+  if (lead.promisingAt) score += 15; // a rep marked it promising after talking to them (founder 2026-10-19)
   return Math.max(0, Math.min(100, score));
 }
 // A demo is booked and not yet held: the lead is at Demo, the after-demo follow-ups have not started, and the planned
 // step is the demo itself (booking writes "Demo"; a Demo-stage lead whose step is "Call again" is not waiting on one)
 export function demoAwaiting(lead) {
   return String(lead.stage || "").toUpperCase() === "DEMO" && lead.sequence !== "AFTER_DEMO" && /\bdemo\b/i.test(String(lead.nextStep || ""));
+}
+// Promising (founder 2026-10-19: 'we dont have promising on our crm?'): Hot or Warm by the score, or marked by a rep;
+// the most promising first
+export const PROMISING_FROM = 40;
+export function promisingLeads(leads, now = new Date()) {
+  return leads
+    .map((l) => ({ l, s: leadScore(l, now) }))
+    .filter(({ l, s }) => s != null && (s >= PROMISING_FROM || l.promisingAt))
+    .sort((a, b) => b.s - a.s || String(a.l.churchName || "").localeCompare(String(b.l.churchName || "")))
+    .map(({ l }) => l);
 }
 // a church that moved its demo twice or more is cooling (founder 2026-10-08)
 export function isCooling(lead) {
@@ -1234,6 +1249,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
          ${LEAD_FROM} where ${base}`,
         params
       );
+      // Promising is the score's call, so the open leads are scored here; the count rides along with the others
+      const openRows = await db.any(`select ${LEAD_COLUMNS} ${LEAD_FROM} where ${base} and ${VIEW_SQL.promising} limit 3000`, params);
+      const promising = promisingLeads(openRows);
+      counts.promising = promising.length;
+      if (view === "promising") return res.json({ view, counts, leads: promising.slice(0, 500).map(present), regions });
       const leads = await db.any(
         `select ${LEAD_COLUMNS} ${LEAD_FROM}
          where ${base} and ${VIEW_SQL[view]}
@@ -1882,6 +1902,28 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await t.none(`update sales_leads set last_activity_at = now(), stage = case when stage = 'NEW' then 'CONTACTED' else stage end, updated_at = now() where id = $1`, [lead.id]);
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
+    })
+  );
+
+  // A rep marks a church promising after a good call, or takes it off (founder 2026-10-19: 'yes build both'). It adds to
+  // the score and keeps the church on the Promising pill; the team activity says who did it.
+  router.post(
+    "/sales/leads/:leadId/promising",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      const on = req.body?.promising !== false;
+      if (["WON", "LOST"].includes(String(lead.stage)) && on) throw failure(422, "This church is already won or lost.");
+      if (Boolean(lead.promisingAt) !== on) {
+        await db.none(`update sales_leads set promising_at = ${on ? "now()" : "null"}, promising_by = $2, updated_at = now() where id = $1`, [lead.id, on ? me.email : null]);
+        // on the church's history and to the owner, but not as contact with the church: last_activity_at stays, so the
+        // score's "answered lately" and Lead health's quiet-for-14-days are not fooled by a mark
+        const note = on ? "Marked promising" : "No longer marked promising";
+        const row = await db.one(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1, 'NOTE', $2, $3) returning id`, [lead.id, note, me.email]);
+        await notifyOwnersOfRepActivity(db, lead.id, { id: row.id, kind: "NOTE", outcome: null, note, actorEmail: me.email }).catch((err) => console.error("[sales] owner notification", err?.message || err));
+      }
+      res.json({ lead: present(await loadLead(req, lead.id)) });
     })
   );
 

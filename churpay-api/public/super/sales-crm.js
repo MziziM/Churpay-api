@@ -4,7 +4,7 @@
   'use strict';
   var TOKEN_KEY='churpay.super.token';
   var API='/api/super/sales';
-  var VIEWS=[['week','This week'],['booked','Booked'],['followup','Follow up'],['won','Won · 30d'],['lost','Lost']];
+  var VIEWS=[['week','This week'],['booked','Booked'],['followup','Follow up'],['promising','Promising'],['won','Won · 30d'],['lost','Lost']];
   var PROVINCES=['Gauteng','KwaZulu-Natal','Western Cape','Eastern Cape','Limpopo','Mpumalanga','North West','Free State','Northern Cape'];
   // a rep's regions in a few words: "Gauteng · Ekurhuleni, Pretoria" or "All of KwaZulu-Natal"
   function regionWords(regions){
@@ -202,6 +202,8 @@
     var notes=[lead.nextStep?'Next step: '+lead.nextStep:'',who?'Contact: '+who:'',lead.phone?'Phone: '+lead.phone:'',lead.email?'Email: '+lead.email:'','Churpay sales'].filter(Boolean).join('\n');
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent((lead.nextStep||'Follow up')+' · '+lead.churchName)+'&dates='+stamp(start)+'/'+stamp(end)+'&details='+encodeURIComponent(notes)+(lead.area?'&location='+encodeURIComponent(lead.area):'');
   }
+  // who marked a church promising, by first name: the rep who owns it, or the email's name (founder 2026-10-19)
+  function markerName(l){ var e=String(l.promisingBy||'').toLowerCase(); if(!e) return ''; if(e===String(l.ownerEmail||'').toLowerCase()&&l.ownerName) return String(l.ownerName).split(' ')[0]; var n=e.split('@')[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase()+n.slice(1); }
   function illoRow(illo,title,meta,right){
     var d=make('div'); var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true');
     var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); d.appendChild(svg);
@@ -1024,9 +1026,12 @@
       var r=make('div','sales-crm-agenda-row'+(g==='late'?' is-late':''));
       r.appendChild(timeNode(l,g));
       var who=make('div','sales-crm-cell'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id);
-      var nm=line(l.churchName,'strong'); if(l.stage==='NEW'&&!closed(l)) nm.appendChild(make('em','sales-crm-new','New'));
+      // the name shortens and its tags (New, Hot · 74, Promising, Cooling) always show (founder 2026-10-19)
+      var nm=make('span','sales-crm-line strong sales-crm-name'); nm.title=l.churchName||''; nm.appendChild(make('span','sales-crm-name-text',l.churchName||'')); if(l.stage==='NEW'&&!closed(l)) nm.appendChild(make('em','sales-crm-new','New'));
       // how promising it is (founder 2026-10-08): Hot from 70, Warm from 40
-      if(l.score!=null&&l.score>=40){ var sc=make('em','sales-crm-score '+(l.score>=70?'hot':'warm'),l.score>=70?'Hot':'Warm'); sc.title='Score '+l.score+' of 100: stage, church size, how they came in, whether they answered lately'; nm.appendChild(sc); }
+      // the number shows on the tag, not only on hover (founder 2026-10-19: phones have no hover)
+      if(l.score!=null&&l.score>=40){ var sc=make('em','sales-crm-score '+(l.score>=70?'hot':'warm'),(l.score>=70?'Hot':'Warm')+' · '+l.score); sc.title='Score '+l.score+' of 100: stage, church size, how they came in, whether they answered lately'+(l.promisingAt?', marked promising':''); nm.appendChild(sc); }
+      if(l.promisingAt&&!closed(l)){ var pm=make('em','sales-crm-score promising','Promising'); pm.title='Marked promising'+(l.promisingBy?' by '+markerName(l):'')+' '+whenLabel(l.promisingAt); nm.appendChild(pm); }
       if(l.cooling){ var co=make('em','sales-crm-score cooling','Cooling'); co.title='Moved the demo '+l.postponedCount+' times'; nm.appendChild(co); }
       b.appendChild(nm); who.appendChild(b);
       var place=l.town||l.area; if(l.city&&String(place||'').toLowerCase()!==String(l.city).toLowerCase()) place=(place?place+', ':'')+l.city;
@@ -1044,11 +1049,14 @@
       var reps={}; state.leads.forEach(function(l){ reps[l.ownerEmail||'-']=1; }); repCount=Object.keys(reps).length;
       if(!state.leads.length){ tableHost.appendChild(emptyNode()); return; }
       var groups={};
-      state.leads.forEach(function(l){ var g=groupOf(l); (groups[g[0]]=groups[g[0]]||{label:g[1],rows:[]}).rows.push(l); });
+      // Promising (founder 2026-10-19): grouped by how promising, most promising first, as the server sent them
+      var byScore=state.view==='promising'&&!state.search;
+      var groupFor=byScore?function(l){ return l.score>=70?['hot','Hot · 70 and up']:l.score>=40?['warm','Warm · 40 to 69']:['marked','Marked by a rep']; }:groupOf;
+      state.leads.forEach(function(l){ var g=groupFor(l); (groups[g[0]]=groups[g[0]]||{label:g[1],rows:[]}).rows.push(l); });
       // ten a page across the whole list, the day headings repeated where a page starts mid-day (founder: "show only 10")
       var flat=[];
-      GROUP_ORDER.forEach(function(key){ var grp=groups[key]; if(!grp) return;
-        grp.rows.sort(function(a,b){ var x=a.nextStepAt?Date.parse(a.nextStepAt):Infinity, y=b.nextStepAt?Date.parse(b.nextStepAt):Infinity; if(key==='won'||key==='lost'){ x=-Date.parse(a.lastActivityAt||0); y=-Date.parse(b.lastActivityAt||0); } return x-y; });
+      (byScore?['hot','warm','marked']:GROUP_ORDER).forEach(function(key){ var grp=groups[key]; if(!grp) return;
+        if(!byScore) grp.rows.sort(function(a,b){ var x=a.nextStepAt?Date.parse(a.nextStepAt):Infinity, y=b.nextStepAt?Date.parse(b.nextStepAt):Infinity; if(key==='won'||key==='lost'){ x=-Date.parse(a.lastActivityAt||0); y=-Date.parse(b.lastActivityAt||0); } return x-y; });
         grp.rows.forEach(function(l){ flat.push([key,l]); }); });
       var pageKey=state.view+'|'+state.search+'|'+state.owner+'|'+(state.province||'')+'|'+(state.city||''); if(agendaPage.key!==pageKey) agendaPage={key:pageKey,index:0};
       var size=agendaSize(), pages=Math.max(1,Math.ceil(flat.length/size)); agendaPage.index=Math.min(agendaPage.index,pages-1);
@@ -1076,7 +1084,7 @@
     function emptyNode(){
       var w=make('div','beta-table-empty'); w.appendChild(icon('inbox')); var t=make('div');
       t.appendChild(make('b','',state.search?'No lead matches that search':'Nothing in this list'));
-      t.appendChild(make('span','',state.search?'Try the church name, the area or a phone number.':(state.view==='week'?'Add the churches you are speaking to and they will show here when a step is due.':'Leads move here as they progress.')));
+      t.appendChild(make('span','',state.search?'Try the church name, the area or a phone number.':(state.view==='week'?'Add the churches you are speaking to and they will show here when a step is due.':state.view==='promising'?'Churches show here when they score 40 or more (stage, size, how they came in, answering lately), or when a rep marks one promising.':'Leads move here as they progress.')));
       w.appendChild(t); return w;
     }
     var EXTRA=function(){ return [['found','Found'],['churches',state.role==='OWNER'?'Churches':'My churches'],['accounts','Denominations']]; };
@@ -1773,6 +1781,13 @@
         fact('ob-globe','Source',[labelOf(SOURCES,lead.source),lead.sourceDetail].filter(Boolean).join(' · '));
         fact('ob-profile','Rep',lead.ownerName||'Nobody yet');
         fact('ob-church','On Churpay',lead.churchId?'Church is on Churpay':(lead.onboardingRequestId?'Onboarding started':''));
+        // how promising, and the rep's own mark after a good call (founder 2026-10-19: 'yes build both')
+        if(!closed(lead)){ var prRight=make('span','sales-crm-row-actions');
+          var prBtn=make('button','sales-crm-text-action',lead.promisingAt?'Unmark':'Mark promising'); prBtn.type='button';
+          prBtn.addEventListener('click',function(){ prBtn.disabled=true; request('/leads/'+lead.id+'/promising',{method:'POST',body:{promising:!lead.promisingAt}}).then(function(r){ toast(r.lead.promisingAt?'Marked promising':'No longer marked promising'); return refresh(); }).catch(function(err){ prBtn.disabled=false; toast(err.message||'Could not change it'); }); });
+          prRight.appendChild(prBtn);
+          var band=lead.score>=70?'Hot':lead.score>=40?'Warm':'Not yet';
+          lst.appendChild(illoRow('il-growth','How promising',band+' · '+(lead.score!=null?lead.score:0)+' of 100'+(lead.promisingAt?' · marked promising'+(lead.promisingBy?' by '+markerName(lead):'')+' '+whenLabel(lead.promisingAt).replace(/ \d\d:\d\d$/,''):''),prRight)); }
         fact('ob-people','Denomination or network',data.account?data.account.name:'');
         facts.appendChild(lst);
         // several people at the church (founder 2026-10-09): pastor, admin, treasurer, each with WhatsApp and call

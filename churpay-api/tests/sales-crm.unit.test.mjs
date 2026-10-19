@@ -397,3 +397,31 @@ test("back-to-back WhatsApp entries read as one conversation with a time on ever
   assert.match(js, /if\(isChat&&last&&last\.chat\) last\.acts\.push\(a\)/);
   assert.match(js, /m\.at\|\|\(loggedAt\?whenLabel\(loggedAt\):''\)/);
 });
+
+// Promising (founder 2026-10-19: 'we dont have promising on our crm?' → 'yes build both')
+test("promising: Hot and Warm by the score or marked by a rep, most promising first; a mark adds 15", async () => {
+  const { leadScore, promisingLeads } = await import("../src/routes.super-sales.js");
+  const now = new Date("2026-10-19T10:00:00Z");
+  const base = { stage: "NEW", source: "PHONE", noAnswerCount: 0, lastActivityAt: null };
+  assert.equal(leadScore(base, now), 10);
+  assert.equal(leadScore({ ...base, promisingAt: "2026-10-19T09:00:00Z" }, now), 25, "a rep's mark adds 15");
+  const leads = [
+    { ...base, churchName: "Cold" },
+    { ...base, churchName: "Marked", promisingAt: "2026-10-19T09:00:00Z" },
+    { ...base, churchName: "Demo", stage: "DEMO" },
+    { ...base, churchName: "Trial", stage: "TRIAL" },
+    { ...base, churchName: "Won", stage: "WON", promisingAt: "2026-10-19T09:00:00Z" },
+  ];
+  assert.deepEqual(promisingLeads(leads, now).map((l) => l.churchName), ["Trial", "Demo", "Marked"]);
+});
+
+test("promising: the pill, the score on the tag, and the mark on a church's page", async () => {
+  const src = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(src, /\['promising','Promising'\]/);
+  assert.match(src, /\(l\.score>=70\?'Hot':'Warm'\)\+' · '\+l\.score/, "the number shows on the tag, not only on hover");
+  assert.match(src, /'\/leads\/'\+lead\.id\+'\/promising'/);
+  const api = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const route = api.slice(api.indexOf('"/sales/leads/:leadId/promising"'), api.indexOf("// ---- proposals"));
+  assert.match(route, /loadLead\(req, req\.params\.leadId\)/, "a rep marks only churches they can see");
+  assert.doesNotMatch(route, /logActivity\(/, "a mark is not contact with the church: last_activity_at stays");
+});
