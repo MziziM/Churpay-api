@@ -94,7 +94,7 @@
         {label:'Salary',align:'right',render:function(i){ return rands(i.salaryCents); }},
         {label:'Commission',align:'right',render:function(i){ if(!i.repEmail) return '–'; var w=make('div','team-pay-cm'); w.appendChild(make('span','',rands(i.commissionCents))); w.appendChild(make('small','',i.commissionNote||(i.commissionChurches+' church'+(i.commissionChurches===1?'':'es')))); return w; }},
         {label:'Bonus and kit',align:'right',render:function(i){ var v=Number(i.bonusCents)+Number(i.kitCents); return v?rands(v):'–'; }},
-        {label:'Other',align:'right',render:function(i){ var p=Number(i.otherEarningsCents), m=Number(i.otherDeductionsCents), r=Number(i.reimbursementCents||0); if(!p&&!m&&!r) return '–'; return [p?'+'+rands(p):'',m?'−'+rands(m):'',r?'claims '+rands(r):''].filter(Boolean).join(' '); }},
+        {label:'Other',align:'right',render:function(i){ var p=Number(i.otherEarningsCents), m=Number(i.otherDeductionsCents), r=Number(i.reimbursementCents||0), o=Number(i.overtimeCents||0); if(!p&&!m&&!r&&!o) return '–'; var w=document.createElement('span'); w.textContent=[o?'overtime '+rands(o):'',p?'+'+rands(p):'',m?'−'+rands(m):'',r?'claims '+rands(r):''].filter(Boolean).join(' '); if(i.overtimeNote) w.title=i.overtimeNote; return w; }},
         {label:'PAYE',align:'right',render:function(i){ return rands(i.payeCents); }},
         {label:'UIF',align:'right',render:function(i){ return rands(i.uifEmployeeCents); }},
         {label:'Net pay',align:'right',status:false,render:function(i){ return make('strong','num',rands(i.netCents)); }},

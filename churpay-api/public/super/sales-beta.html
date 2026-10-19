@@ -61,6 +61,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <script src="/super/sales-crm.js?v=20260921crm18"></script>
 <script src="/super/hr-me.js?v=20261007me1"></script>
+<script src="/super/lock-ui.js"></script>
+<script src="/super/hr-clock.js"></script>
 <script src="/super/company-me.js"></script>
 <script src="/admin/passkeys.js"></script>
 <script src="/super/live.js"></script>
@@ -75,6 +77,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button class="active" data-tab="pipeline"><i class="ti ti-chart-line" aria-hidden="true"></i> Pipeline</button>
       <button data-tab="found"><i class="ti ti-photo-search" aria-hidden="true"></i> Found</button>
       <button data-tab="commission"><i class="ti ti-coins" aria-hidden="true"></i> Commission</button>
+      <button data-tab="hours"><i class="ti ti-clock" aria-hidden="true"></i> Hours</button>
       <button data-tab="me"><i class="ti ti-receipt" aria-hidden="true"></i> Claims and leave</button>
       <button data-tab="account"><i class="ti ti-user-circle" aria-hidden="true"></i> Account</button>
     </nav>
@@ -96,7 +99,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       </div>
       <div class="page-head-actions"><span class="page-pill">Sales view</span></div>
     </div>
+    <div id="slClock" hidden></div>
     <div id="slSalesCrm"></div>
+  </section>
+  <!-- Hours (founder 2026-10-19): the rep's week, extra hours asked for and time off owed; hr-clock.js -->
+  <section class="panel" data-panel="hours">
+    <div id="slHours"></div>
   </section>
 
   <!-- COMMISSION -->
@@ -240,6 +248,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   // the statement is fetched the first time the tab is opened, and again each time after
   nav.querySelector('button[data-tab="found"]').addEventListener('click',function(){ SalesCrm.renderFoundPage($('slFound'),{role:'SALES'}); });
   nav.querySelector('button[data-tab="commission"]').addEventListener('click',function(){ SalesCrm.renderCommission($('slCommission'),{canPay:false}); });
+  // the Today clock above the pipeline, and the Hours tab (founder 2026-10-19: clock in)
+  var clockCard=window.ChurpayClock?ChurpayClock.card($('slClock')):null, hoursTab=null;
+  nav.querySelector('button[data-tab="hours"]').addEventListener('click',function(){ if(!window.ChurpayClock) return; if(!hoursTab) hoursTab=ChurpayClock.mine($('slHours')); else hoursTab.reload(); });
+  nav.querySelector('button[data-tab="pipeline"]').addEventListener('click',function(){ if(clockCard) clockCard.reload(); });
   nav.querySelector('button[data-tab="me"]').addEventListener('click',function(){ if(window.ChurpayHrMe){ if(!$('slHrMe').firstChild) ChurpayHrMe.mount($('slHrMe')); else ChurpayHrMe.reload(); } });
 
   // who we are, and the policies to accept (2026-10-08)

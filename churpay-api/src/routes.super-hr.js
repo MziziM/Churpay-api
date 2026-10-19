@@ -3,6 +3,7 @@
 // portal's HR tab; a sales rep sends their own claims and leave requests from the sales app (/hr/me).
 import express from "express";
 import { createMoney, monthList } from "./routes.super-finance.js";
+import { timesheetWeek, timesheetDay, scheduleOf, hourlyCents, weekStart, localDate, addDays, isoDow, hoursText, holidayName } from "./team-hours.js";
 
 const TZ = "Africa/Johannesburg";
 const VAT_THRESHOLD_CENTS = 100000000; // R1 million in 12 months: VAT registration becomes compulsory
@@ -24,7 +25,7 @@ const wrap = (fn) => async (req, res) => {
   }
 };
 
-export const LEAVE_KINDS = Object.freeze({ ANNUAL: "Annual leave", SICK: "Sick leave", FAMILY: "Family responsibility", UNPAID: "Unpaid leave", MATERNITY: "Maternity or parental", STUDY: "Study leave" });
+export const LEAVE_KINDS = Object.freeze({ ANNUAL: "Annual leave", SICK: "Sick leave", FAMILY: "Family responsibility", UNPAID: "Unpaid leave", MATERNITY: "Maternity or parental", STUDY: "Study leave", TIME_OFF: "Time off for extra hours" });
 export const ASSET_KINDS = Object.freeze({ LAPTOP: "Laptop", PHONE: "Phone", TABLET: "Tablet", KIOSK: "Kiosk", PRINTER: "Printer", FURNITURE: "Furniture", VEHICLE: "Vehicle", OTHER: "Other" });
 export const DOC_KINDS = Object.freeze({ CONTRACT: "Employment contract", ID: "ID copy", TAX: "Tax number proof", BANK: "Bank confirmation", QUALIFICATION: "Qualification", WARNING: "Warning or performance", OTHER: "Other" });
 
@@ -408,6 +409,176 @@ export function createHrRouter({ db, requireSuperRole }) {
   }));
 
   // ---- a rep's own: their claims, their leave and what they have left (sales app) ---------------------------------
+  // ---- hours: clock in and out, extra hours asked for beforehand, the weekly timesheet (founder 2026-10-19) -------
+  const EMP_HOURS = `e.id, e.full_name as "fullName", lower(coalesce(nullif(e.rep_email, ''), e.email)) as email, e.base_salary_cents as "baseSalaryCents",
+    e.work_days as "workDays", to_char(e.work_start, 'HH24:MI') as "workStart", to_char(e.work_end, 'HH24:MI') as "workEnd", e.lunch_minutes as "lunchMinutes"`;
+  const REQ_COLUMNS = `x.id, x.employee_id as "employeeId", x.kind, to_char(x.work_date, 'YYYY-MM-DD') as "workDate", x.minutes, to_char(x.off_date, 'YYYY-MM-DD') as "offDate",
+    x.payout, x.reason, x.status, x.requested_by as "requestedBy", x.decided_by as "decidedBy", x.decided_at as "decidedAt", x.decline_reason as "declineReason",
+    x.paid_run_id as "paidRunId", x.created_at as "createdAt"`;
+  const myHoursEmployee = (req) => db.oneOrNone(
+    `select ${EMP_HOURS} from team_pay_employees e where e.status = 'ACTIVE' and (lower(e.rep_email) = $1 or lower(e.email) = $1) order by (lower(e.rep_email) = $1) desc limit 1`, [actor(req)]);
+  // a clock-in left open from an earlier day is closed at that day's finishing time and marked, so the next day can start
+  const closeStale = (empId) => db.none(
+    `update team_time_entries t set clock_out_at = greatest(t.clock_in_at + interval '1 minute', ((t.clock_in_at at time zone '${TZ}')::date + e.work_end) at time zone '${TZ}'),
+            edited_by = 'system', edit_reason = 'Not clocked out: closed at the end of the working day', updated_at = now()
+       from team_pay_employees e
+      where e.id = t.employee_id and t.employee_id = $1 and t.clock_out_at is null and (t.clock_in_at at time zone '${TZ}')::date < (now() at time zone '${TZ}')::date`, [empId]);
+  async function weekFor(emp, monday) {
+    const [entries, requests, leave] = await Promise.all([
+      db.any(`select clock_in_at as "in", clock_out_at as "out", edited_by as "editedBy", id from team_time_entries
+               where employee_id = $1 and clock_in_at >= ($2::date - 1) and clock_in_at < ($2::date + 9) order by clock_in_at`, [emp.id, monday]),
+      db.any(`select ${REQ_COLUMNS} from team_extra_hours x where x.employee_id = $1 and (x.work_date between $2::date - 14 and $2::date + 21 or x.off_date between $2::date - 14 and $2::date + 21)`, [emp.id, monday]),
+      db.any(`select kind, to_char(from_date, 'YYYY-MM-DD') as "fromDate", to_char(to_date, 'YYYY-MM-DD') as "toDate" from team_leave
+               where employee_id = $1 and status = 'APPROVED' and to_date >= $2::date and from_date <= $2::date + 6`, [emp.id, monday]),
+    ]);
+    const week = timesheetWeek({ monday, schedule: scheduleOf(emp), entries: entries.map((e) => ({ in: new Date(e.in).toISOString(), out: e.out ? new Date(e.out).toISOString() : null })), requests, leave });
+    // a day whose clock-out the system had to close is flagged as not clocked out
+    for (const d of week.days) if (entries.some((e) => e.editedBy === "system" && localDate(e.in) === d.day) && !d.flags.includes("NO_CLOCK_OUT")) d.flags.push("NO_CLOCK_OUT");
+    week.entries = entries.map((e) => ({ id: e.id, in: e.in, out: e.out, editedBy: e.editedBy, day: localDate(e.in) }));
+    return week;
+  }
+  // time off earned (approved extra hours banked as time off, up to what was approved and worked) against time off taken
+  async function timeOffBalance(emp) {
+    const asked = await db.any(`select ${REQ_COLUMNS} from team_extra_hours x where x.employee_id = $1 and x.kind = 'EXTRA' and x.status = 'APPROVED' and x.payout = 'TIME_OFF'`, [emp.id]);
+    let earned = 0;
+    for (const r of asked) {
+      const entries = await db.any(`select clock_in_at as "in", clock_out_at as "out" from team_time_entries where employee_id = $1 and (clock_in_at at time zone '${TZ}')::date = $2::date`, [emp.id, r.workDate]);
+      const d = timesheetDay({ day: r.workDate, schedule: scheduleOf(emp), entries: entries.map((e) => ({ in: new Date(e.in).toISOString(), out: e.out ? new Date(e.out).toISOString() : null })), requests: asked });
+      earned += Math.min(d.extraMinutes, Number(r.minutes || 0));
+    }
+    const taken = await db.one(`select coalesce(sum(days), 0)::float as d from team_leave where employee_id = $1 and kind = 'TIME_OFF' and status <> 'DECLINED'`, [emp.id]);
+    const takenMinutes = Math.round(taken.d * scheduleOf(emp).dayMinutes);
+    return { earnedMinutes: earned, takenMinutes, balanceMinutes: earned - takenMinutes };
+  }
+  const tellOwners = async (title, body) => {
+    const owners = await db.any(`select lower(email) as email from super_admin_credentials where upper(coalesce(super_role, '')) in ('OWNER', 'HR')`).catch(() => []);
+    for (const o of owners) await db.none(`insert into sales_notifications (recipient_email, kind, title, body) values ($1, 'HOURS', $2, $3)`, [o.email, text(title, 200), text(body, 500) || null]).catch(() => {});
+  };
+  const firstName = (n) => String(n || "").split(" ")[0] || n;
+  const dayWord = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+  // the person's own clock: today, this week, their requests and time off
+  router.get("/hr/clock", requireTeam, requireActiveRep, wrap(async (req, res) => {
+    const me = await myHoursEmployee(req);
+    if (!me) return res.json({ employee: null });
+    await closeStale(me.id);
+    const today = localToday();
+    const monday = isDate(req.query.week) ? weekStart(req.query.week) : weekStart(today);
+    const [week, open, requests, balance, first] = await Promise.all([
+      weekFor(me, monday),
+      db.oneOrNone(`select id, clock_in_at as "in", in_lat is not null as "hasPlace" from team_time_entries where employee_id = $1 and clock_out_at is null`, [me.id]),
+      db.any(`select ${REQ_COLUMNS} from team_extra_hours x where x.employee_id = $1 order by x.work_date desc, x.created_at desc limit 30`, [me.id]),
+      timeOffBalance(me),
+      db.oneOrNone(`select min(created_at) as at from sales_activities where lower(actor_email) = $1 and kind <> 'STAGE' and (created_at at time zone '${TZ}')::date = $2::date`, [actor(req), today]).catch(() => null),
+    ]);
+    const s = scheduleOf(me);
+    res.json({ employee: { id: me.id, fullName: me.fullName }, schedule: s, today, holiday: holidayName(today), open, week, requests, timeOff: balance,
+      firstActivityToday: first?.at || null });
+  }));
+  const place = (b, key) => { const v = Number(b?.[key]); return Number.isFinite(v) && Math.abs(v) <= 180 ? Math.round(v * 1e6) / 1e6 : null; };
+  router.post("/hr/clock/in", requireTeam, requireActiveRep, wrap(async (req, res) => {
+    const me = await myHoursEmployee(req);
+    if (!me) throw failure(400, "You are not on Churpay's team list yet. Ask the owner to add you in HR.");
+    await closeStale(me.id);
+    try {
+      const row = await db.one(`insert into team_time_entries (employee_id, clock_in_at, in_lat, in_lng) values ($1, now(), $2, $3) returning id, clock_in_at as "in"`,
+        [me.id, place(req.body, "lat"), place(req.body, "lng")]);
+      res.status(201).json({ entry: row });
+    } catch (e) { if (e?.code === "23505") throw failure(409, "You are already clocked in."); throw e; }
+  }));
+  router.post("/hr/clock/out", requireTeam, requireActiveRep, wrap(async (req, res) => {
+    const me = await myHoursEmployee(req);
+    if (!me) throw failure(400, "You are not on Churpay's team list yet.");
+    const row = await db.oneOrNone(
+      `update team_time_entries set clock_out_at = greatest(now(), clock_in_at + interval '1 minute'), out_lat = $2, out_lng = $3, updated_at = now()
+        where employee_id = $1 and clock_out_at is null returning id, clock_in_at as "in", clock_out_at as "out"`, [me.id, place(req.body, "lat"), place(req.body, "lng")]);
+    if (!row) throw failure(409, "You are not clocked in.");
+    res.json({ entry: row });
+  }));
+
+  // extra hours, asked for beforehand: EXTRA (paid or time off, the person chooses) or a Sunday swapped for a weekday off
+  router.post("/hr/extra-hours", requireTeam, requireActiveRep, wrap(async (req, res) => {
+    const b = req.body || {};
+    let emp = await myHoursEmployee(req);
+    if (!isRep(req) && uuidOrNull(b.employeeId)) emp = await db.oneOrNone(`select ${EMP_HOURS} from team_pay_employees e where e.id = $1`, [b.employeeId]);
+    if (!emp) throw failure(400, "You are not on Churpay's team list yet. Ask the owner to add you in HR.");
+    const kind = b.kind === "SUNDAY_SWAP" ? "SUNDAY_SWAP" : "EXTRA";
+    const reason = text(b.reason, 300);
+    if (!reason) throw failure(400, "Say what the extra time is for.");
+    if (!isDate(b.workDate)) throw failure(400, "Choose the day.");
+    const today = localToday();
+    if (b.workDate < addDays(today, -7) || b.workDate > addDays(today, 90)) throw failure(400, "Choose a day from the last week up to three months ahead.");
+    let minutes = null, offDate = null, payout = null;
+    if (kind === "EXTRA") {
+      minutes = Math.round(Number(b.hours) * 60) || Math.round(Number(b.minutes));
+      if (!Number.isFinite(minutes) || minutes < 15 || minutes > 960) throw failure(400, "Write how many extra hours, from a quarter of an hour up to 16.");
+      payout = b.payout === "TIME_OFF" ? "TIME_OFF" : "PAY";
+    } else {
+      if (isoDow(b.workDate) !== 7) throw failure(400, "A swap is for a Sunday: choose the Sunday you will work.");
+      if (!isDate(b.offDate) || b.offDate < addDays(b.workDate, -6) || b.offDate > addDays(b.workDate, 6) || isoDow(b.offDate) > 5) throw failure(400, "Choose a weekday off within a week of that Sunday.");
+      if (!scheduleOf(emp).days.includes(isoDow(b.offDate)) || holidayName(b.offDate)) throw failure(400, "That day is already a day off. Choose a working day.");
+      offDate = b.offDate;
+    }
+    const owner = !isRep(req);
+    const row = await db.one(
+      `insert into team_extra_hours (employee_id, kind, work_date, minutes, off_date, payout, reason, status, requested_by, decided_by, decided_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+      [emp.id, kind, b.workDate, minutes, offDate, payout, reason, owner ? "APPROVED" : "REQUESTED", actor(req), owner ? actor(req) : null, owner ? new Date() : null]);
+    if (!owner) {
+      await tellOwners(kind === "EXTRA"
+        ? `${firstName(emp.fullName)} asks for ${hoursText(minutes)} extra on ${dayWord(b.workDate)}`
+        : `${firstName(emp.fullName)} asks to work ${dayWord(b.workDate)} and take ${dayWord(offDate)} off`,
+      `${reason}${kind === "EXTRA" ? ` · ${payout === "PAY" ? "paid" : "as time off"}` : ""}. Approve or decline in HR › Hours.`);
+    }
+    res.status(201).json({ id: row.id });
+  }));
+  router.post("/hr/extra-hours/:id/:decision(approve|decline)", requireOwner, wrap(async (req, res) => {
+    const approve = req.params.decision === "approve";
+    const row = await db.oneOrNone(
+      `update team_extra_hours set status = $2, decided_by = $3, decided_at = now(), decline_reason = $4 where id = $1 and status = 'REQUESTED' and paid_run_id is null returning id`,
+      [uuid(req.params.id), approve ? "APPROVED" : "DECLINED", actor(req), approve ? null : text(req.body?.reason, 300) || null]);
+    if (!row) throw failure(404, "That request was not found, or it was already decided.");
+    res.json({ ok: true });
+  }));
+
+  // the owner's view: every person on the team, their week, and what waits for a decision
+  router.get("/hr/hours", requireOwner, wrap(async (req, res) => {
+    const monday = weekStart(isDate(req.query.week) ? req.query.week : localToday());
+    const people = await db.any(`select ${EMP_HOURS} from team_pay_employees e where e.status = 'ACTIVE' and coalesce(e.rep_email, '') <> '' order by e.full_name`);
+    const out = [];
+    for (const p of people) {
+      await closeStale(p.id);
+      const [week, balance, open] = await Promise.all([weekFor(p, monday), timeOffBalance(p),
+        db.oneOrNone(`select clock_in_at as "in" from team_time_entries where employee_id = $1 and clock_out_at is null`, [p.id])]);
+      const hourly = hourlyCents(p.baseSalaryCents, scheduleOf(p));
+      out.push({ id: p.id, fullName: p.fullName, email: p.email, schedule: scheduleOf(p), hourlyCents: hourly, week, timeOff: balance, open });
+    }
+    const pending = await db.any(`select ${REQ_COLUMNS}, e.full_name as "employeeName" from team_extra_hours x join team_pay_employees e on e.id = x.employee_id
+                                   where x.status = 'REQUESTED' order by x.work_date, x.created_at`);
+    res.json({ monday, people: out, pending });
+  }));
+  // a forgotten clock-out, or a day not clocked: the owner fixes it, with a reason
+  router.patch("/hr/time-entries/:id", requireOwner, wrap(async (req, res) => {
+    const b = req.body || {};
+    const reason = text(b.reason, 300); if (!reason) throw failure(400, "Say why the times change.");
+    const inAt = b.in ? new Date(b.in) : null, outAt = b.out ? new Date(b.out) : null;
+    if ((inAt && Number.isNaN(inAt.getTime())) || (outAt && Number.isNaN(outAt.getTime()))) throw failure(400, "Those times are not valid.");
+    const row = await db.oneOrNone(
+      `update team_time_entries set clock_in_at = coalesce($2, clock_in_at), clock_out_at = coalesce($3, clock_out_at), edited_by = $4, edit_reason = $5, updated_at = now()
+        where id = $1 and coalesce($3, clock_out_at, now()) > coalesce($2, clock_in_at) returning id`, [uuid(req.params.id), inAt, outAt, actor(req), reason]);
+    if (!row) throw failure(400, "That entry was not found, or the clock-out is before the clock-in.");
+    res.json({ ok: true });
+  }));
+  router.post("/hr/time-entries", requireOwner, wrap(async (req, res) => {
+    const b = req.body || {};
+    const reason = text(b.reason, 300); if (!reason) throw failure(400, "Say why the day is added by hand.");
+    const inAt = new Date(b.in), outAt = new Date(b.out);
+    if (Number.isNaN(inAt.getTime()) || Number.isNaN(outAt.getTime()) || outAt <= inAt) throw failure(400, "Write a clock-in and a later clock-out.");
+    const row = await db.one(`insert into team_time_entries (employee_id, clock_in_at, clock_out_at, edited_by, edit_reason) values ($1,$2,$3,$4,$5) returning id`,
+      [uuid(b.employeeId), inAt, outAt, actor(req), reason]);
+    res.status(201).json({ id: row.id });
+  }));
+
   router.get("/hr/me", requireTeam, requireActiveRep, wrap(async (req, res) => {
     const me = await myEmployee(req);
     if (!me) return res.json({ employee: null, claims: [], leave: [] });

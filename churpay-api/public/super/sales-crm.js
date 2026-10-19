@@ -1312,7 +1312,7 @@
         clear(rows); paintNotifCount(d.unread||0);
         if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet',IS_OWNER_PORTAL?'Updates from the team and comments show here':'Comments on your churches and churches given to you show here')); return; }
         d.items.forEach(function(n){
-          var row=illoRow(n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
+          var row=illoRow(n.kind==='HOURS'?'ob-cal':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
           if(!n.readAt) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
           var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
@@ -1320,6 +1320,8 @@
             if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); openActivity({rep:n.actorEmail,when:'week',leadId:n.leadId}); return; }
             if(n.leadId){ p.close(null); openLead(n.leadId); return; }
             // churches given to the rep: open their Found tab (the rep's page has a Found tab, the owner's CRM a Found pill)
+            // a rep asks for extra hours or a Sunday swap: HR › Hours (founder 2026-10-19)
+            if(n.kind==='HOURS'){ p.close(null); if(window.LockUI) LockUI.go('hr','Hours'); return; }
             if(n.kind==='FOUND_DONE') FOUND_START_VIEW='given';
             if(n.kind==='FOUND'||n.kind==='FOUND_DONE'){ p.close(null); var ft=document.querySelector('nav button[data-tab="found"]')||Array.prototype.filter.call(document.querySelectorAll('.panel[data-panel="crm"] .section-tabs button'),function(b){ return b.textContent.trim()==='Found'; })[0]; if(ft) ft.click(); } };
           row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });

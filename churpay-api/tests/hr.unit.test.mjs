@@ -23,7 +23,11 @@ test("HR: a rep reaches only their own claims and leave; everything else is the 
   const routes = [...source.matchAll(/router\.(get|post|patch|delete)\("([^"]+)", (requireOwner|requireTeam)(, requireActiveRep)?,/g)];
   assert.ok(routes.length >= 18);
   const team = routes.filter((r) => r[3] === "requireTeam").map((r) => `${r[1]} ${r[2]}`).sort();
-  assert.deepEqual(team, ["get /hr/claims/:id/receipt", "get /hr/me", "post /hr/claims", "post /hr/leave"]);
+  // the rep's own clock and extra-hours requests (2026-10-19) join their claims and leave
+  assert.deepEqual(team, ["get /hr/claims/:id/receipt", "get /hr/clock", "get /hr/me", "post /hr/claims", "post /hr/clock/in", "post /hr/clock/out", "post /hr/extra-hours", "post /hr/leave"]);
+  // a rep's clock and requests are always their own: another person's id is honoured only for the owner
+  assert.match(source, /if \(!isRep\(req\) && uuidOrNull\(b\.employeeId\)\) emp = /);
+  assert.match(source, /owner \? "APPROVED" : "REQUESTED"/);
   for (const r of routes.filter((x) => x[3] === "requireTeam")) assert.ok(r[4], `${r[2]} checks the rep is still active`);
   // a rep's claim and leave are always their own, and wait for the owner; a receipt is only the claimant's
   assert.match(source, /isRep\(req\) \? "SUBMITTED" : "APPROVED"/);

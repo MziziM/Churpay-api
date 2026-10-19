@@ -3542,7 +3542,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     bonus_cents as "bonusCents", kit_cents as "kitCents", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents",
     gross_cents as "grossCents", paye_cents as "payeCents", uif_employee_cents as "uifEmployeeCents", uif_employer_cents as "uifEmployerCents",
     sdl_cents as "sdlCents", net_cents as "netCents", reimbursement_cents as "reimbursementCents", commission_note as "commissionNote", note,
-    payslip_emailed_at as "payslipEmailedAt", payslip_emailed_to as "payslipEmailedTo"`;
+    payslip_emailed_at as "payslipEmailedAt", payslip_emailed_to as "payslipEmailedTo",
+    overtime_cents as "overtimeCents", overtime_note as "overtimeNote", overtime_request_ids as "overtimeRequestIds"`;
   const teamSettings = () => db.one(
     `select employer_name as "employerName", employer_address as "employerAddress", paye_reference as "payeReference", uif_reference as "uifReference",
             sdl_reference as "sdlReference", sars_registered as "sarsRegistered", sdl_enabled as "sdlEnabled", pay_day as "payDay",
@@ -3566,7 +3567,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   }
   // one person's line: earnings from salary, commission and extras; PAYE and UIF only once Churpay is registered with SARS
   async function priceTeamItem(item, employee, run, settings) {
-    const gross = cents(item.salaryCents) + cents(item.commissionCents) + cents(item.bonusCents) + cents(item.kitCents) + cents(item.otherEarningsCents);
+    const gross = cents(item.salaryCents) + cents(item.commissionCents) + cents(item.bonusCents) + cents(item.kitCents) + cents(item.otherEarningsCents) + cents(item.overtimeCents);
     let paye = 0, uifEmp = 0, uifEmpr = 0, sdl = 0;
     if (settings.sarsRegistered) {
       const { calculatePayrollStatutory, payrollTaxYearForDate } = await import("./routes.payments.js");
@@ -3588,6 +3589,35 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     if (st.paid) return { commissionCents: 0, bonusCents: 0, kitCents: 0, churches: st.churches, note: `Commission for this month was already marked paid in the CRM` };
     return { commissionCents: Math.max(0, st.commissionCents), bonusCents: st.bonus.cents, kitCents: Math.max(0, st.hardwareCents), churches: st.churches, note: null };
   }
+  // approved extra hours to be paid: per person, the time worked past the day's hours up to what was approved, at 1.5×
+  // (2× on a Sunday or public holiday) of the hourly rate from their salary; unpaid ones from earlier months come along
+  async function teamOvertime(month) {
+    const { timesheetDay, scheduleOf, hourlyCents, hoursText } = await import("./team-hours.js");
+    const end = `${month}-01`;
+    const asked = await db.any(
+      `select x.id, x.employee_id as "employeeId", to_char(x.work_date, 'YYYY-MM-DD') as "workDate", x.minutes, x.kind, x.status, x.payout,
+              e.base_salary_cents as "baseSalaryCents", e.work_days as "workDays", to_char(e.work_start, 'HH24:MI') as "workStart", to_char(e.work_end, 'HH24:MI') as "workEnd", e.lunch_minutes as "lunchMinutes"
+         from team_extra_hours x join team_pay_employees e on e.id = x.employee_id
+        where x.kind = 'EXTRA' and x.status = 'APPROVED' and x.payout = 'PAY' and x.paid_run_id is null
+          and x.work_date < ($1::date + interval '1 month') and x.work_date < (now() at time zone 'Africa/Johannesburg')::date`, [end]);
+    const out = new Map();
+    for (const r of asked) {
+      const entries = await db.any(`select clock_in_at as "in", clock_out_at as "out" from team_time_entries where employee_id = $1 and clock_out_at is not null
+                                      and (clock_in_at at time zone 'Africa/Johannesburg')::date = $2::date`, [r.employeeId, r.workDate]);
+      const s = scheduleOf(r);
+      const d = timesheetDay({ day: r.workDate, schedule: s, entries: entries.map((e) => ({ in: new Date(e.in).toISOString(), out: new Date(e.out).toISOString() })), requests: [r] });
+      const minutes = Math.min(d.extraMinutes, Number(r.minutes || 0));
+      const o = out.get(r.employeeId) || { cents: 0, notes: [], ids: [] };
+      o.ids.push(r.id); // marked paid with the run even at 0 minutes, so a day not worked is not carried forever
+      if (minutes > 0) {
+        o.cents += Math.round((minutes / 60) * hourlyCents(r.baseSalaryCents, s) * d.multiplier);
+        o.notes.push(`${hoursText(minutes)} on ${new Date(`${r.workDate}T12:00:00Z`).toLocaleDateString("en-ZA", { day: "numeric", month: "short", timeZone: "UTC" })} at ${d.multiplier}×`);
+      }
+      out.set(r.employeeId, o);
+    }
+    for (const o of out.values()) o.note = o.notes.length ? `Extra hours: ${o.notes.join(", ")}` : null;
+    return out;
+  }
   async function buildTeamItems(run) {
     const settings = await teamSettings();
     const employees = await db.any(
@@ -3600,24 +3630,27 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const claimRows = await db.any(`select employee_id as "employeeId", sum(amount_cents)::bigint as c from team_expense_claims
                                     where status = 'APPROVED' and paid_run_id is null and employee_id is not null group by 1`).catch(() => []);
     const claimsBy = new Map(claimRows.map((r) => [r.employeeId, Number(r.c)]));
+    // approved extra hours taken as pay and not paid yet, worked up to the end of this month (HR › Hours, 2026-10-19)
+    const overtimeBy = await teamOvertime(run.month).catch((err) => { console.error("[team-pay] overtime", err?.message || err); return new Map(); });
     const keep = new Map(kept.map((k) => [k.employeeId, k]));
     await db.tx(async (t) => {
       await t.none(`delete from team_pay_items where run_id = $1`, [run.id]);
       for (const e of employees) {
         const c = await teamCommission(e.repEmail, `${run.commissionMonth}-01`);
         const k = keep.get(e.id) || {};
+        const ot = overtimeBy.get(e.id) || { cents: 0, note: null, ids: [] };
         const item = { salaryCents: cents(e.baseSalaryCents), commissionCents: c.commissionCents, bonusCents: c.bonusCents, kitCents: c.kitCents,
-          otherEarningsCents: cents(k.otherEarningsCents), otherDeductionsCents: cents(k.otherDeductionsCents), reimbursementCents: claimsBy.get(e.id) || 0 };
+          otherEarningsCents: cents(k.otherEarningsCents), otherDeductionsCents: cents(k.otherDeductionsCents), reimbursementCents: claimsBy.get(e.id) || 0, overtimeCents: ot.cents };
         const p = await priceTeamItem(item, e, run, settings);
         if (!p.grossCents && !item.reimbursementCents) continue; // nothing to pay this month (no salary, commission or claims): no payslip
         await t.none(
           `insert into team_pay_items (run_id, employee_id, employee_name, role_title, rep_email, salary_cents, commission_cents, commission_churches,
              bonus_cents, kit_cents, other_earnings_cents, other_deductions_cents, gross_cents, paye_cents, uif_employee_cents, uif_employer_cents,
-             sdl_cents, net_cents, commission_note, note, reimbursement_cents)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+             sdl_cents, net_cents, commission_note, note, reimbursement_cents, overtime_cents, overtime_note, overtime_request_ids)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24::uuid[])`,
           [run.id, e.id, e.fullName, e.roleTitle, e.repEmail, item.salaryCents, item.commissionCents, c.churches, item.bonusCents, item.kitCents,
            item.otherEarningsCents, item.otherDeductionsCents, p.grossCents, p.payeCents, p.uifEmployeeCents, p.uifEmployerCents, p.sdlCents, p.netCents,
-           c.note, k.note || null, item.reimbursementCents]);
+           c.note, k.note || null, item.reimbursementCents, item.overtimeCents, ot.note, ot.ids]);
       }
       await t.none(`update team_pay_runs set sars_applied = $2, sdl_applied = $3, updated_at = now() where id = $1`, [run.id, settings.sarsRegistered, settings.sarsRegistered && settings.sdlEnabled]);
     });
@@ -3907,6 +3940,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           await t.none(`update sales_commissions set status = 'PAID', paid_at = now(), paid_by = $2 where id = any($1::uuid[]) and status = 'EARNED'`, [st.rows.filter((r) => !r.reversal).map((r) => r.id), actor(req)]);
           await t.none(`update sales_hardware_sales set commission_status = 'PAID', commission_paid_at = now(), commission_paid_by = $2 where id = any($1::uuid[])`, [st.hardware.map((r) => r.id), actor(req)]);
         }
+        // the extra hours paid in this run are marked paid
+        const otIds = run.items.flatMap((i) => (Number(i.overtimeCents) > 0 && Array.isArray(i.overtimeRequestIds) ? i.overtimeRequestIds : []));
+        if (otIds.length) await t.none(`update team_extra_hours set paid_run_id = $2 where id = any($1::uuid[]) and paid_run_id is null`, [otIds, run.id]);
         // the claims refunded in this run are paid
         const refunded = run.items.filter((i) => Number(i.reimbursementCents) > 0 && i.employeeId).map((i) => i.employeeId);
         if (refunded.length) await t.none(`update team_expense_claims set status = 'PAID', paid_run_id = $2 where status = 'APPROVED' and paid_run_id is null and employee_id = any($1::uuid[])`, [refunded, run.id]);

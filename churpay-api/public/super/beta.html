@@ -116,6 +116,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/super/board.js"></script>
 <script src="/super/today.js?v=20261007today3"></script>
 <script src="/super/hr.js?v=20261007hr1"></script>
+<script src="/super/hr-clock.js"></script>
 <script src="/super/staff.js"></script>
 <script src="/admin/passkeys.js"></script>
 <script src="/super/company.js"></script>
@@ -352,6 +353,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-wallet" aria-hidden="true"></i></span><span class="qa-label">Pay</span></button>
       <button type="button"><span class="ci"><i class="ti ti-receipt" aria-hidden="true"></i></span><span class="qa-label">Claims</span></button>
       <button type="button"><span class="ci"><i class="ti ti-beach" aria-hidden="true"></i></span><span class="qa-label">Leave</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-clock" aria-hidden="true"></i></span><span class="qa-label">Hours</span></button>
       <button type="button"><span class="ci"><i class="ti ti-device-laptop" aria-hidden="true"></i></span><span class="qa-label">Equipment</span></button>
       <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">Offices</span></button>
       <button type="button"><span class="ci"><i class="ti ti-calendar-due" aria-hidden="true"></i></span><span class="qa-label">Deadlines</span></button>
@@ -360,6 +362,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="hrpay"><div id="suHrPay"></div></div>
     <div class="section-page" data-page="hrclaims"><div id="suHrClaims"></div></div>
     <div class="section-page" data-page="hrleave"><div id="suHrLeave"></div></div>
+    <div class="section-page" data-page="hrhours"><div id="suHrHours"></div></div>
     <div class="section-page" data-page="hrequipment"><div id="suHrEquipment"></div></div>
     <div class="section-page" data-page="hroffices"><div id="suHrOffices"></div></div>
     <div class="section-page" data-page="hrdeadlines"><div id="suHrDeadlines"></div></div>
@@ -3309,6 +3312,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       if(window.ChurpayHr) ChurpayHr.mount({claims:$('suHrClaims'),leave:$('suHrLeave'),equipment:$('suHrEquipment'),offices:$('suHrOffices'),deadlines:$('suHrDeadlines')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountTeamPayWhenVisible,60); });
+    // HR › Hours (founder 2026-10-19: clock in): loads each time the pill is opened
+    var hrHours=null;
+    document.addEventListener('click',function(ev){
+      var b=ev.target.closest&&ev.target.closest('.panel[data-panel="hr"] .section-tabs button'); if(!b||!window.ChurpayClock) return;
+      if((b.querySelector('.qa-label')||b).textContent.trim()!=='Hours') return;
+      window.setTimeout(function(){ if(!hrHours) hrHours=ChurpayClock.owner($('suHrHours')); else hrHours.reload(); },60);
+    });
     // CRM › Sources and Kit stock load each time their pill is opened (founder 2026-10-08)
     document.addEventListener('click',function(ev){
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="crm"] .section-tabs button'); if(!b||!window.SalesCrm) return;

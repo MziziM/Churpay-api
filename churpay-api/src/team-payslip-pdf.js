@@ -131,6 +131,7 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     }
     if (Number(item.bonusCents)) earnings.push(["Target bonus", item.bonusCents]);
     if (Number(item.kitCents)) earnings.push(["Church kit commission", item.kitCents]);
+    if (Number(item.overtimeCents)) earnings.push([item.overtimeNote ? `Overtime · ${String(item.overtimeNote).replace(/^Extra hours: /, "")}`.slice(0, 70) : "Overtime", item.overtimeCents]);
     if (Number(item.otherEarningsCents)) earnings.push(["Other earnings", item.otherEarningsCents]);
     const deductions = [["PAYE (income tax)", item.payeCents], ["UIF (employee 1%)", item.uifEmployeeCents]];
     if (Number(item.otherDeductionsCents)) deductions.push(["Other deductions", item.otherDeductionsCents]);

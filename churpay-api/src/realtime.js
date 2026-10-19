@@ -19,7 +19,7 @@ const ALERT_AFTER_FAILURES = 3;
 // who may hear about which table: a rep only about their own churches and their own notifications
 const STAFF_TABLES = {
   ACCOUNTANT: new Set(["transactions", "church_subscription_invoices", "church_payouts"]),
-  HR: new Set(["team_expense_claims", "team_leave", "company_incidents"]),
+  HR: new Set(["team_expense_claims", "team_leave", "company_incidents", "team_time_entries", "team_extra_hours"]),
 };
 const SALES_LEAD_TABLES = new Set(["sales_leads", "sales_activities", "sales_proposals"]);
 export function visibleTo(ev, role, email) {
