@@ -1460,3 +1460,6 @@ body.beta-form-modal-open{overflow:hidden}
 .ticket-sheet .ticket-line__text strong{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 .ticket-sheet .ticket-comp-result{display:grid;gap:8px;padding:14px;border-radius:16px;background:var(--page)}
 .ticket-sheet .inline-page-actions{justify-content:flex-start}
+
+/* Ask AI welcome with our picture (founder 2026-10-19: 'ask ai modal too plain add our illustrator') */
+.chur-ai-welcome{display:flex;align-items:center;gap:14px}.chur-ai-welcome__illo{width:76px;height:72px;flex:none}.chur-ai-welcome__copy{min-width:0}

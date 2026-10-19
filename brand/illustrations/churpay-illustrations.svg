@@ -734,4 +734,14 @@
       <g clip-path="url(#ob-avatar-clip)"><circle cx="32" cy="29" r="25" fill="#EAE4D9"/><path d="M13.6 57.5c0-11.8 7.9-18.4 18.4-18.4s18.4 6.6 18.4 18.4z" fill="#E07A5F"/><circle cx="32" cy="24.4" r="9.2" fill="#8A5A3B"/><path d="M22.5 23.1c0-10.5 19-11.6 19-1-3.2-3.2-11.8-4.2-19 1z" fill="#3D405B"/></g>
       <circle cx="32" cy="29" r="25" fill="none" stroke="#fff" stroke-width="2.6"/>
     </symbol>
+    <symbol id="ob-ask" viewBox="0 0 64 60">
+      <ellipse cx="30" cy="57.5" rx="22" ry="2.2" fill="#EAE4D9"/>
+      <path d="M7 58c0-11.5 6.6-17 15-17s15 5.5 15 17z" fill="#E07A5F"/>
+      <circle cx="22" cy="31" r="8.4" fill="#8A5A3B"/>
+      <path d="M13.4 29.8c0-9.4 17.2-10.4 17.2-.9-2.9-2.9-10.7-3.8-17.2.9z" fill="#3D405B"/>
+      <rect x="31" y="5" width="29" height="23" rx="8" fill="#fff" stroke="#EAE4D9" stroke-width="2"/>
+      <path d="M37.5 27l-5 7.5 10.5-6.5z" fill="#fff"/>
+      <path d="M45.5 9.5l1.9 5.3 5.3 1.9-5.3 1.9-1.9 5.3-1.9-5.3-5.3-1.9 5.3-1.9z" fill="#E07A5F"/>
+      <path d="M54 8l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="#F2CC8F"/>
+    </symbol>
 </svg>

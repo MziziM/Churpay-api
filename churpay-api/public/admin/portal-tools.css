@@ -34,3 +34,6 @@
 @keyframes chur-ai-rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}@keyframes chur-ai-pulse{0%,100%{opacity:.28;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){.chur-ai-launcher,.chur-ai-backdrop,.chur-ai-drawer,.chur-ai-message,.chur-ai-thinking i{transition:none;animation:none}}
 @media (max-width:760px){.chur-ai-launcher{width:100%}.chur-ai-drawer{inset:8px;width:auto;border-radius:20px}.chur-ai-thread{padding:16px}.chur-ai-message__body{max-width:94%}}
+
+/* Ask AI welcome with our picture (founder 2026-10-19: 'ask ai modal too plain add our illustrator') */
+.chur-ai-welcome{display:flex;align-items:center;gap:14px}.chur-ai-welcome__illo{width:76px;height:72px;flex:none}.chur-ai-welcome__copy{min-width:0}

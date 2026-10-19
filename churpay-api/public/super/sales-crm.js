@@ -1479,15 +1479,18 @@
     function openAsk(){
       var p=openPanel('Ask the CRM',state.role==='OWNER'?'Questions about the team\u2019s churches, in plain words. The answer comes from what is in the CRM.':'Questions about your churches, in plain words. The answer comes from what is in the CRM.','AI'); p.focus();
       var body=make('div','sunset-overview'); p.shell.appendChild(body);
+      // the welcome with our picture, as CHUR AI's (founder 2026-10-19: 'ask ai modal too plain add our illustrator')
+      var hello=make('div','chur-ai-welcome'); var hi=illoEl('ob-ask'); hi.setAttribute('class','chur-ai-welcome__illo'); hello.appendChild(hi); var hc=make('div','chur-ai-welcome__copy'); hello.appendChild(hc); hc.appendChild(make('h3','','What would you like to know?'));
+      hc.appendChild(make('p','',state.role==='OWNER'?'Ask about the team\u2019s churches in plain words: who is close to signing, who went quiet, why churches say no.':'Ask about your churches in plain words: who is close to signing, who went quiet, what to do next.')); body.appendChild(hello);
       var card=make('div','inline-action-card'); var form=make('div','drawer-form inline-action-form beta-action-form');
       var ql=make('label','field field-wide'); ql.appendChild(make('span','','Your question')); var q=document.createElement('textarea'); q.rows=2; q.placeholder='Which Soweto churches had a demo in September but did not sign up?'; ql.appendChild(q); form.appendChild(ql);
       var acts=make('div','inline-page-actions'); var go=make('button','btn primary'); go.type='button'; go.appendChild(icon('sparkles')); go.appendChild(document.createTextNode(' Ask')); acts.appendChild(go); form.appendChild(acts); card.appendChild(form); body.appendChild(card);
-      var tries=make('div','sales-crm-quick'); ['Which churches are closest to signing?','Who has not been contacted in two weeks?','Why are we losing churches this month?',state.role==='OWNER'?'Which rep has the most demos waiting for an outcome?':'Which of my demos still need a follow-up?'].forEach(function(t){ var b=make('button','sales-crm-text-action',t); b.type='button'; b.addEventListener('click',function(){ q.value=t; ask(); }); tries.appendChild(b); });
-      body.appendChild(tries);
+      var tries=make('div','chur-ai-prompts'); tries.style.marginBottom='4px'; ['Which churches are closest to signing?','Who has not been contacted in two weeks?','Why are we losing churches this month?',state.role==='OWNER'?'Which rep has the most demos waiting for an outcome?':'Which of my demos still need a follow-up?'].forEach(function(t){ var b=make('button','',t); b.type='button'; b.addEventListener('click',function(){ q.value=t; ask(); }); tries.appendChild(b); });
+      body.insertBefore(tries,card); // the suggestions under the welcome, as in CHUR AI
       var answers=make('div','sales-crm-ai-answers'); body.appendChild(answers);
       function ask(){ var text=q.value.trim(); if(text.length<4){ toast('Ask a question first'); q.focus(); return; }
         // each answer is a card like the CRM's others: the question as its title, the answer under it
-        go.disabled=true; var n=make('div','card'); n.style.marginTop='10px'; n.appendChild(make('h3','',text)); var a=make('div','','Looking through '+(state.role==='OWNER'?'the team\u2019s':'your')+' churches…'); a.style.whiteSpace='pre-line'; a.style.lineHeight='1.55'; n.appendChild(a); answers.insertBefore(n,answers.firstChild);
+        go.disabled=true; hello.hidden=true; var n=make('div','card'); n.style.marginTop='10px'; var qh=make('div','rows'); qh.appendChild(illoRow('ob-ask',text,'')); n.appendChild(qh); var a=make('div','','Looking through '+(state.role==='OWNER'?'the team\u2019s':'your')+' churches…'); a.style.whiteSpace='pre-line'; a.style.lineHeight='1.55'; n.appendChild(a); answers.insertBefore(n,answers.firstChild);
         request('/ai/ask',{method:'POST',body:{question:text}}).then(function(r){ a.textContent=r.answer; q.value=''; }).catch(function(err){ a.textContent=err.message||'Could not answer that just now.'; }).then(function(){ go.disabled=false; }); }
       go.addEventListener('click',ask); q.addEventListener('keydown',function(ev){ if(ev.key==='Enter'&&!ev.shiftKey){ ev.preventDefault(); ask(); } });
     }

@@ -24,7 +24,7 @@ test("every illustration a portal page names is drawn in the set", async () => {
 
 test("the drawings added for the lock are in all three copies of the set, and browsers are told the set changed", async () => {
   const copies = [await read("../public/admin/illustrations-sunset.svg.html"), await read("../../brand/documents/sprite.svg"), await read("../../brand/illustrations/churpay-illustrations.svg")];
-  for (const id of ["ob-checklist", "ob-clock", "ob-greeter", "ob-avatar"]) for (const c of copies) assert.ok(drawn(c).has(id), `${id} in every copy`);
+  for (const id of ["ob-checklist", "ob-clock", "ob-greeter", "ob-avatar", "ob-ask"]) for (const c of copies) assert.ok(drawn(c).has(id), `${id} in every copy`);
   const sunset = await read("../public/admin/beta-sunset.js");
   assert.doesNotMatch(sunset, /illustrations-sunset\.svg\.html\?v=20261007timeline/, "SPRITE_URL bumped with the new drawings");
 });
@@ -130,4 +130,13 @@ test("CRM: a rep on the leaderboard is a person, the forecast is growth; the gif
   assert.doesNotMatch(src, /r\.rank===1&&r\.paying\?'ob-gift'/);
   assert.doesNotMatch(src, /illoRow\('ob-gift',t\.target\?/);
   assert.doesNotMatch(src, /illoRow\('ob-gift','Nothing lost yet'/);
+});
+
+test("every Ask AI window opens with our picture: CHUR AI in the owner and church portals, and the CRM's Ask", async () => {
+  assert.match(await read("../public/super/portal-tools.js"), /chur-ai-welcome"><svg class="chur-ai-welcome__illo"[^>]*><use href="#ob-ask">/);
+  assert.match(await read("../public/admin/beta.html"), /chur-ai-welcome"><svg class="chur-ai-welcome__illo"[^>]*><use href="#ob-ask">/);
+  const crm = await read("../public/super/sales-crm.js");
+  assert.match(crm, /make\('div','chur-ai-welcome'\); var hi=illoEl\('ob-ask'\)/, "the CRM's Ask uses the same welcome card");
+  assert.match(crm, /var tries=make\('div','chur-ai-prompts'\)/, "and the same suggestion pills");
+  assert.match(await read("../public/admin/beta-sunset.css"), /\.chur-ai-welcome\{display:flex;align-items:center;gap:14px\}/);
 });

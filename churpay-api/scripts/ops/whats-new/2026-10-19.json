@@ -1,7 +1,32 @@
 [
- {"at":"2026-10-19T05:08:00Z","title":"Both parents' emails on a child's profile","body":"Children › Edit child profile: the parent email box now takes both parents' emails, as name and phone already did."},
- {"at":"2026-10-19T05:27:00Z","title":"Girl or Boy for each child","body":"Parents choose Girl or Boy when adding a child in the app (Church Life › Add a child). In the portal it is under Children › Edit."},
- {"at":"2026-10-19T06:07:00Z","title":"The portal stays still on phones and tablets","body":"Pulling the portal hard up or down on a phone or tablet no longer stretches and springs the page back."},
- {"at":"2026-10-19T12:30:00Z","title":"A drop in giving shows in red","body":"In the pastor and admin apps a drop in giving or attendance now shows in red and a rise in green, so it reads at a glance."},
- {"at":"2026-10-19T13:05:00Z","title":"People shown as a drawn person","body":"In the apps each person now shows as a small drawn person in Churpay's picture style, with their own look, in Care, check-in and profiles."}
+ {
+  "at": "2026-10-19T05:08:00Z",
+  "title": "Both parents' emails on a child's profile",
+  "body": "Children › Edit child profile: the parent email box now takes both parents' emails, as name and phone already did."
+ },
+ {
+  "at": "2026-10-19T05:27:00Z",
+  "title": "Girl or Boy for each child",
+  "body": "Parents choose Girl or Boy when adding a child in the app (Church Life › Add a child). In the portal it is under Children › Edit."
+ },
+ {
+  "at": "2026-10-19T06:07:00Z",
+  "title": "The portal stays still on phones and tablets",
+  "body": "Pulling the portal hard up or down on a phone or tablet no longer stretches and springs the page back."
+ },
+ {
+  "at": "2026-10-19T12:30:00Z",
+  "title": "A drop in giving shows in red",
+  "body": "In the pastor and admin apps a drop in giving or attendance now shows in red and a rise in green, so it reads at a glance."
+ },
+ {
+  "at": "2026-10-19T13:05:00Z",
+  "title": "People shown as a drawn person",
+  "body": "In the apps each person now shows as a small drawn person in Churpay's picture style, with their own look, in Care, check-in and profiles."
+ },
+ {
+  "at": "2026-10-19T14:20:00Z",
+  "title": "CHUR AI has a friendlier welcome",
+  "body": "Open CHUR AI from the sparkle button in the portal: it now greets you with Churpay's own picture above the suggested questions."
+ }
 ]
