@@ -598,7 +598,7 @@ export function createVisitingMembersRouter({ db, requireAuth, usher, helpers })
         if (host) churchId = String(host.church_id);
       }
     }
-    if (!UUID.test(churchId)) throw fail(404, "This check-in code is not for a church on Churpay.");
+    if (!UUID.test(churchId) || !(await db.oneOrNone(`select 1 from churches where id = $1`, [churchId]))) throw fail(404, "This check-in code is not for a church on Churpay.");
     res.json({ ok: true, church: { id: churchId, ...(await churchCard(churchId)) },
       service: service ? { id: service.id, name: service.serviceName || "Service", startsAt: service.startsAt || null } : null,
       closedReason });
