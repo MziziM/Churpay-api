@@ -83,10 +83,28 @@ export async function optOutByPhone({ phone, source = "whatsapp_reply_stop" }) {
   });
 }
 
+// Whether Meta has approved a WhatsApp template yet, asked of Twilio at most every 30 minutes. The invite was submitted
+// on 20 Oct 2026 (churpay_visitor_sunday_invite); until it is approved the invites wait instead of failing once.
+const approvalCache = new Map();
+export async function whatsappTemplateApproved(contentSid, { env = process.env, fetchImpl = fetch } = {}) {
+  if (!contentSid) return false;
+  const hit = approvalCache.get(contentSid);
+  if (hit && Date.now() - hit.at < 30 * 60e3) return hit.ok;
+  let ok = false;
+  try {
+    const auth = "Basic " + Buffer.from(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`).toString("base64");
+    const r = await fetchImpl(`https://content.twilio.com/v1/Content/${contentSid}/ApprovalRequests`, { headers: { Authorization: auth } });
+    const j = await r.json().catch(() => ({}));
+    ok = String(j?.whatsapp?.status || "").toLowerCase() === "approved";
+  } catch { ok = false; }
+  approvalCache.set(contentSid, { ok, at: Date.now() });
+  return ok;
+}
+
 /** the job: send what is due, to people who still agree, and never twice */
-export async function runVisitorFollowups({ dispatchMessage, contentSidFor, now = new Date(), limit = 50 } = {}) {
+export async function runVisitorFollowups({ dispatchMessage, contentSidFor, approved = whatsappTemplateApproved, now = new Date(), limit = 50 } = {}) {
   const due = await db.any(
-    `select f.id, f.kind, f.church_id as "churchId", f.member_pk as "memberPk", f.created_at as "visitAt", m.full_name as "fullName", c.name as "churchName",
+    `select f.id, f.kind, f.due_at as "dueAt", f.church_id as "churchId", f.member_pk as "memberPk", f.created_at as "visitAt", m.full_name as "fullName", c.name as "churchName",
             coalesce(mmc.whatsapp_opt_in, false) and mmc.opted_out_at is null as "stillAgrees"
        from visitor_followups f join members m on m.id = f.member_pk join churches c on c.id = f.church_id
        left join member_message_consent mmc on mmc.member_id = f.member_pk and mmc.church_id = f.church_id
@@ -95,6 +113,14 @@ export async function runVisitorFollowups({ dispatchMessage, contentSidFor, now 
   let sent = 0, skipped = 0;
   for (const f of due) {
     // claimed first, so two workers never send the same one
+    if (f.kind === "SUNDAY_INVITE") {
+      const sid = contentSidFor ? contentSidFor("visitor_sunday_invite") : null;
+      if (!sid || !(await approved(sid))) {
+        // waiting for Meta: try again on the next run, until two days after the Friday it was due (its Sunday has passed)
+        if (now.getTime() - new Date(f.dueAt).getTime() > 2 * 864e5) await db.none(`update visitor_followups set status = 'SKIPPED', reason = 'TEMPLATE_NOT_APPROVED' where id = $1 and status = 'PENDING'`, [f.id]).then(() => { skipped += 1; });
+        continue;
+      }
+    }
     const claimed = await db.oneOrNone(`update visitor_followups set status = 'SENT', sent_at = now() where id = $1 and status = 'PENDING' returning id`, [f.id]);
     if (!claimed) continue;
     const undo = (reason) => db.none(`update visitor_followups set status = 'SKIPPED', reason = $2, sent_at = null where id = $1`, [f.id, reason]).then(() => { skipped += 1; });
@@ -111,7 +137,6 @@ export async function runVisitorFollowups({ dispatchMessage, contentSidFor, now 
           where s.church_id = $1 and s.starts_at > now() and extract(isodow from s.starts_at at time zone '${TZ}') = 7 and coalesce(s.published, true) and not coalesce(s.is_online, false)
           order by s.starts_at limit 1`, [f.churchId]).catch(() => null);
       if (!service) { await undo("NO_SUNDAY_SERVICE"); continue; }
-      if (contentSidFor && !contentSidFor("visitor_sunday_invite")) { await undo("TEMPLATE_NOT_APPROVED"); continue; }
       templateKey = "visitor_sunday_invite"; vars = { firstName, churchName, serviceTime: service.time };
     }
     try {

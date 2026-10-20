@@ -50,3 +50,14 @@ test("wired in: both desk routes, the job, the STOP webhook, the person sheet, a
   const app = await read("../../App.js");
   assert.match(app, /visitorConsentText: kioskMode && registerKeepInTouch && phone/, "the words the visitor saw go with the yes");
 });
+
+test("the Sunday invite waits for Meta's approval instead of failing once", async () => {
+  const lib = await read("../src/visitor-followups.js");
+  assert.match(lib, /if \(!sid \|\| !\(await approved\(sid\)\)\)/);
+  assert.match(lib, /2 \* 864e5\) await db\.none\(`update visitor_followups set status = 'SKIPPED', reason = 'TEMPLATE_NOT_APPROVED'/);
+  let calls = 0;
+  const fakeFetch = async () => { calls += 1; return { json: async () => ({ whatsapp: { status: "pending" } }) }; };
+  assert.equal(await f.whatsappTemplateApproved("HXpending", { env: { TWILIO_ACCOUNT_SID: "a", TWILIO_AUTH_TOKEN: "b" }, fetchImpl: fakeFetch }), false);
+  await f.whatsappTemplateApproved("HXpending", { env: {}, fetchImpl: fakeFetch });
+  assert.equal(calls, 1, "asked of Twilio at most every 30 minutes");
+});
