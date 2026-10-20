@@ -4,6 +4,9 @@
 // One builder for the CRM's Lead health page and the owner's Monday email.
 
 const TZ = "Africa/Johannesburg";
+// every church in a leak, not the first 50 (founder 2026-10-20: 'Quiet for 14 days' said 50 when about 60 were quiet);
+// the page shows them five at a time, so the cap only guards against a runaway list
+const LEAK_LIST_MAX = 2000;
 const OPEN = "l.stage not in ('WON','LOST')";
 // a real try at reaching the church, by a person (not the system)
 const TRIES = "a.kind in ('CALL','WHATSAPP','EMAIL','VISIT','DEMO') and coalesce(a.actor_email, '') <> 'system'";
@@ -31,12 +34,12 @@ export async function buildLeadHealth(db, { repEmail = null } = {}) {
   const [totals, noRep, overdue, notContacted, unreachable, demoStalled, quiet] = await Promise.all([
     row(`select count(*) filter (where ${OPEN})::int as open, count(*) filter (where l.stage = 'WON')::int as won, count(*) filter (where l.stage = 'LOST')::int as lost,
            count(*) filter (where ${OPEN} and ${noTry})::int as "neverTried" ${FROM} where true ${mine}`),
-    repEmail ? Promise.resolve([]) : rows(`select ${leadCols} ${FROM} where ${OPEN} and l.owner_email is null order by l.created_at limit 50`),
-    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and l.next_step_at < now() - interval '1 day' order by l.next_step_at limit 50`),
-    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and l.created_at < now() - interval '2 days' and ${noTry} order by l.created_at limit 50`),
-    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and l.no_answer_count >= 3 order by l.no_answer_count desc limit 50`),
-    rows(`select ${leadCols} ${FROM} where l.stage = 'DEMO' ${mine} and coalesce(l.last_activity_at, l.created_at) < now() - interval '7 days' order by 10 limit 50`),
-    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and coalesce(l.last_activity_at, l.created_at) < now() - interval '14 days' order by 10 limit 50`),
+    repEmail ? Promise.resolve([]) : rows(`select ${leadCols} ${FROM} where ${OPEN} and l.owner_email is null order by l.created_at limit ${LEAK_LIST_MAX}`),
+    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and l.next_step_at < now() - interval '1 day' order by l.next_step_at limit ${LEAK_LIST_MAX}`),
+    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and l.created_at < now() - interval '2 days' and ${noTry} order by l.created_at limit ${LEAK_LIST_MAX}`),
+    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and l.no_answer_count >= 3 order by l.no_answer_count desc limit ${LEAK_LIST_MAX}`),
+    rows(`select ${leadCols} ${FROM} where l.stage = 'DEMO' ${mine} and coalesce(l.last_activity_at, l.created_at) < now() - interval '7 days' order by 10 limit ${LEAK_LIST_MAX}`),
+    rows(`select ${leadCols} ${FROM} where ${OPEN} ${mine} and coalesce(l.last_activity_at, l.created_at) < now() - interval '14 days' order by 10 limit ${LEAK_LIST_MAX}`),
   ]);
   const days = (v) => Math.max(0, Math.floor((Date.now() - new Date(v).getTime()) / 864e5));
   const when = (v) => new Date(v).toLocaleDateString("en-ZA", { timeZone: TZ, day: "numeric", month: "short" });
