@@ -2652,5 +2652,12 @@
   "On WhatsApp, from {church}": "Ku-WhatsApp, kusuka ku-{church}",
   "An invite before next Sunday": "Isimemo ngaphambi kweSonto elizayo",
   "On WhatsApp, on Friday": "Ku-WhatsApp, ngoLwesihlanu",
-  "the church": "isonto"
+  "the church": "isonto",
+  "Checking you in…": "Iyakubhalisa…",
+  "Give to {church}": "Nikela ku-{church}",
+  "No service open for check-in": "Ayikho inkonzo evulekile yokubhalisa",
+  "There is no service open for check-in today.": "Namuhla ayikho inkonzo evulekile yokubhalisa.",
+  "This check-in code could not be read. Ask the church team.": "Le khodi yokubhalisa ayifundeki. Buza ithimba lebandla.",
+  "Welcome to {church}. You are on their list for {service} as a visitor.": "Wamukelekile e-{church}. Usohlwini lwabo lwe-{service} njengesivakashi.",
+  "You are checked in at {church}.": "Ubhalisiwe e-{church}."
 }

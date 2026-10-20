@@ -107,6 +107,7 @@ import {
   listChurchLifeEvents,
   createChurchLifeEventTicketCheckout,
   checkInOnlineVisit,
+  checkInPersonVisit,
   listChurchLifeGroups,
   listChurchLifeGroupMeetings,
   listChurchLifeVolunteerTerms,
@@ -9372,28 +9373,30 @@ function ChurchLifeScreen({ navigation, route }) {
       !!deepLinkChurchId ||
       !!deepLinkCampusId;
     if (!wantsServiceAction) return;
-    if (targetAction === "checkin" && !services.length) return;
-    if (deepLinkServiceId && !services.length) return;
+    const memberChurchId = String(profile?.organizationId || profile?.churchId || "").trim();
+    // the QR of a church this member is visiting does not wait for their own church's services
+    const otherChurchByCode = !!(deepLinkChurchId && memberChurchId && deepLinkChurchId !== memberChurchId);
+    if (!otherChurchByCode) {
+      if (targetAction === "checkin" && !services.length) return;
+      if (deepLinkServiceId && !services.length) return;
+    }
 
     const marker = `${targetAction}:${deepLinkServiceId || "-"}:${deepLinkChurchId || "-"}:${deepLinkCampusId || "-"}:${nextCheckInMethod}`;
     if (handledCheckInDeepLinkRef.current === marker) return;
     handledCheckInDeepLinkRef.current = marker;
 
-    const memberChurchId = String(profile?.organizationId || profile?.churchId || "").trim();
-    if (deepLinkChurchId && memberChurchId && deepLinkChurchId !== memberChurchId) {
-      setFeedback(t("This check-in QR belongs to another church."));
+    const clearDeepLinkParams = () => {
       if (typeof navigation?.setParams === "function") {
-        navigation.setParams({
-          openAction: undefined,
-          serviceId: undefined,
-          churchId: undefined,
-          organizationId: undefined,
-          campusId: undefined,
-          source: undefined,
-          checkInMethod: undefined,
-          method: undefined,
-        });
+        navigation.setParams({ openAction: undefined, serviceId: undefined, churchId: undefined, organizationId: undefined, campusId: undefined, source: undefined, checkInMethod: undefined, method: undefined });
       }
+    };
+    // Visiting another church (founder 2026-10-20: 'fix the flow of visitors using qr codes in church for checking in
+    // and for giving when … they have app as visiting other churches'): their QR used to end at "belongs to another
+    // church", and a service QR not in this member's list checked them in at their own church. Now it asks to check in
+    // there as a visitor, then offers to give there.
+    if (otherChurchByCode && !(nextCheckInMethod === "ONLINE" && deepLinkServiceId)) {
+      clearDeepLinkParams();
+      openPersonVisit({ serviceId: deepLinkServiceId, churchId: deepLinkChurchId, campusId: deepLinkCampusId });
       return;
     }
 
@@ -9412,6 +9415,12 @@ function ChurchLifeScreen({ navigation, route }) {
         // stays the way in when the service cannot be read
         openOnlineVisit(deepLinkServiceId);
       }
+      return;
+    }
+
+    if (targetAction === "checkin" && deepLinkServiceId && !services.some((service) => String(service?.id || "").trim() === deepLinkServiceId)) {
+      clearDeepLinkParams();
+      openPersonVisit({ serviceId: deepLinkServiceId, campusId: deepLinkCampusId });
       return;
     }
 
@@ -10875,6 +10884,101 @@ function ChurchLifeScreen({ navigation, route }) {
       setOnlineVisit({ ...visit, busy: false, error: String(err?.message || t("Could not check you in. Try again.")) });
     }
   };
+  // in person at another church: check in there as a visitor, then give there (2026-10-20)
+  const [personVisit, setPersonVisit] = useState(null);
+  const giveAtVisitedChurch = (joinCode) => {
+    const code = String(joinCode || "").trim().toUpperCase();
+    if (!code) return;
+    const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
+    stackNavigation.navigate("ExternalGiving", { joinCode: code });
+  };
+  const checkInAtOwnChurch = (serviceId, campusId) => {
+    openChurchLifeAction("checkin");
+    setCheckInEntryMethod("QR");
+    const own = serviceId && services.some((service) => String(service?.id || "").trim() === serviceId) ? { id: serviceId } : pickPreferredCheckInService(services, { campusId });
+    if (own?.id) {
+      setSelectedServiceId(String(own.id));
+      setFeedback(t("Opened from service check-in QR."));
+    } else {
+      setFeedback(t("No open service is available for this check-in QR yet."));
+    }
+  };
+  const showVisitedChurchNotice = ({ title, text, churchName, joinCode, illo = "ob-church" }) => {
+    const giveLabel = t("Give to {church}", { church: churchName });
+    const actions = joinCode ? [{ label: giveLabel, primary: true, onPress: () => giveAtVisitedChurch(joinCode) }, { label: t("Close") }] : [{ label: t("Close") }];
+    if (!showNotice({ illo, title, text, actions })) {
+      appAlert(title, text, joinCode ? [{ text: t("Close"), style: "cancel" }, { text: giveLabel, onPress: () => giveAtVisitedChurch(joinCode) }] : [{ text: t("Close") }]);
+    }
+  };
+  const openPersonVisit = async ({ serviceId = "", churchId = "", campusId = "" } = {}) => {
+    const memberChurchId = String(profile?.organizationId || profile?.churchId || "").trim();
+    const query = new URLSearchParams();
+    if (serviceId) query.set("serviceId", serviceId);
+    if (churchId) query.set("churchId", churchId);
+    if (campusId) query.set("campusId", campusId);
+    let data = null;
+    try {
+      const response = await fetch(`${onlineApiOrigin()}/api/public/church-life/visit-context?${query.toString()}`);
+      data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(String(data?.error || data?.message || ""));
+    } catch (err) {
+      setFeedback(String(err?.message || "").trim() || t("This check-in code could not be read. Ask the church team."));
+      return;
+    }
+    const church = data?.church || {};
+    if (memberChurchId && String(church.id || "") === memberChurchId) {
+      checkInAtOwnChurch(serviceId, campusId);
+      return;
+    }
+    const churchName = String(church.name || "").trim() || t("this church");
+    if (!data?.service) {
+      // nothing to check in to now: they can still give there
+      setFeedback(String(data?.closedReason || "").trim() || t("There is no service open for check-in today."));
+      showVisitedChurchNotice({
+        title: t("No service open for check-in"),
+        text: String(data?.closedReason || "").trim() || t("There is no service open for check-in today."),
+        churchName,
+        joinCode: church.joinCode,
+      });
+      return;
+    }
+    setPersonVisit({
+      serviceId: String(data.service.id || serviceId || ""),
+      churchId: String(church.id || churchId || ""),
+      campusId,
+      churchName,
+      joinCode: String(church.joinCode || ""),
+      serviceName: String(data.service.name || "").trim() || t("the service"),
+      startsAt: data.service.startsAt || null,
+      share: false,
+      busy: false,
+      error: "",
+    });
+  };
+  const submitPersonVisit = async () => {
+    if (!personVisit || personVisit.busy) return;
+    const visit = personVisit;
+    setPersonVisit({ ...visit, busy: true, error: "" });
+    try {
+      const response = await checkInPersonVisit({ serviceId: visit.serviceId, churchId: visit.churchId, campusId: visit.campusId, allowContact: visit.share === true });
+      setPersonVisit(null);
+      const churchName = response?.churchName || visit.churchName;
+      setFeedback(t("You are checked in at {church}.", { church: churchName }));
+      showVisitedChurchNotice({
+        title: t("You're checked in"),
+        text: t("Welcome to {church}. You are on their list for {service} as a visitor.", { church: churchName, service: response?.serviceName || visit.serviceName }),
+        churchName,
+        joinCode: response?.joinCode || visit.joinCode,
+      });
+    } catch (err) {
+      if (String(err?.code || err?.data?.code || err?.payload?.code || "") === "SAME_CHURCH") {
+        setPersonVisit(null);
+        checkInAtOwnChurch(visit.serviceId, visit.campusId);
+        return;
+      }
+      setPersonVisit({ ...visit, busy: false, error: String(err?.message || t("Could not check you in. Try again.")) });
+    }
+  };
   const continueTicketPick = async () => {
     if (!ticketPick?.event || ticketPick.busy) return;
     if (!ticketPick.typeId) {
@@ -10998,6 +11102,29 @@ function ChurchLifeScreen({ navigation, route }) {
             disabled={onlineVisit?.busy}
           />
           {onlineVisit?.error ? <ErrorBanner message={onlineVisit.error} /> : null}
+        </NoticeCard>
+      </Modal>
+  );
+  const personVisitModal = (
+      <Modal visible={!!personVisit} transparent animationType="fade" onRequestClose={() => (personVisit?.busy ? null : setPersonVisit(null))}>
+        <NoticeCard
+          illo="ob-church"
+          title={t("Check in as a visitor")}
+          subtitle={[personVisit?.churchName, personVisit?.serviceName, formatDateTimeLabel(personVisit?.startsAt)].filter(Boolean).join(" \u00b7 ")}
+          text={t("You check in with your Churpay account. {church} sees your name and that you are visiting. Your phone, giving and details stay with your own church.", { church: personVisit?.churchName || "" })}
+          actions={[
+            { label: t("Not now"), onPress: () => setPersonVisit(null), disabled: personVisit?.busy },
+            { label: personVisit?.busy ? t("Checking you in…") : t("Check in"), primary: true, onPress: submitPersonVisit, disabled: personVisit?.busy },
+          ]}
+        >
+          <OptToggle
+            title={t("Let {church} contact me", { church: personVisit?.churchName || "" })}
+            text={t("Shares your phone number with them for a follow-up call.")}
+            value={personVisit?.share === true}
+            onValueChange={(value) => setPersonVisit((current) => (current ? { ...current, share: value } : current))}
+            disabled={personVisit?.busy}
+          />
+          {personVisit?.error ? <ErrorBanner message={personVisit.error} /> : null}
         </NoticeCard>
       </Modal>
   );
@@ -11963,6 +12090,7 @@ function ChurchLifeScreen({ navigation, route }) {
         />
         {ticketPickModal}
         {onlineVisitModal}
+        {personVisitModal}
       </Screen>
     );
   }
@@ -12147,6 +12275,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
       {ticketPickModal}
       {onlineVisitModal}
+      {personVisitModal}
 
       <Modal
         visible={eventTicketModalOpen}

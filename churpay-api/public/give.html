@@ -1647,6 +1647,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           <p class="giving-kicker">Secure giving</p>
           <h1 class="title" id="title">Give securely</h1>
           <p class="muted" id="subtitle">Loading church details...</p>
+          <!-- a service on today: the visitor who came to give can check in too (founder 2026-10-20: the church QR flow) -->
+          <a id="hereToday" href="#" hidden style="display:none;margin-top:6px;font-size:14px;font-weight:600;color:#087F73;text-decoration:none">Here today? Check in &rarr;</a>
         </div>
         <div id="modeTabs" class="mode-tabs hidden" aria-label="Giving mode">
           <button id="projectTabBtn" class="mode-tab is-active" type="button">Project</button>
@@ -2722,6 +2724,18 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         churchMetaNode.textContent = "Church: " + context.church.name + " • Join code: " + context.church.joinCode;
         fundMetaNode.textContent = "Selected fund: " + context.fund.name + " (" + context.fund.code + ")";
         renderProject(context.project, context.church);
+        // here for a service today? the same check-in page as the church's QR (founder 2026-10-20)
+        if (context.church && context.church.id && !context.project) {
+          fetch(toApiUrl("/api/public/church-life/visit-context?churchId=" + encodeURIComponent(context.church.id)))
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              var link = document.getElementById("hereToday");
+              if (!link || !d || !d.service) return;
+              link.href = "/check-in.html?churchId=" + encodeURIComponent(context.church.id);
+              link.hidden = false; link.style.display = "inline-block";
+            })
+            .catch(function () {});
+        }
         if (context.project) {
           titleNode.textContent = "Give now";
           subtitleNode.textContent = "Secure giving for " + context.church.name;

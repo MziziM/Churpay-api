@@ -1100,6 +1100,16 @@ export function checkInOnlineVisit({ serviceId, allowContact = false } = {}) {
   return request("/church-life/online-visit", { method: "POST", body: { serviceId: id, allowContact: allowContact === true } });
 }
 
+// A member of another church checks in at the church they are visiting, in person, by its QR code (2026-10-20).
+export function checkInPersonVisit({ serviceId = "", churchId = "", campusId = "", allowContact = false } = {}) {
+  const body = { allowContact: allowContact === true };
+  if (String(serviceId || "").trim()) body.serviceId = String(serviceId).trim();
+  if (String(churchId || "").trim()) body.churchId = String(churchId).trim();
+  if (String(campusId || "").trim()) body.campusId = String(campusId).trim();
+  if (!body.serviceId && !body.churchId) return Promise.reject(new Error("serviceId or churchId is required"));
+  return request("/church-life/visit-checkin", { method: "POST", body });
+}
+
 export function createChurchLifeEventTicketCheckout(eventId, { quantity = 1, ticketTypeId = "", promoCode = "" } = {}) {
   const id = String(eventId || "").trim();
   if (!id) return Promise.reject(new Error("eventId is required"));

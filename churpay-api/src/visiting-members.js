@@ -17,6 +17,8 @@ import { mayUseMessagingCredits } from "./messaging-cap.js";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ASK_RESEND_MS = 60 * 1000;
 const ASKS_PER_CHURCH_PER_10_MIN = 30;
+import { recordVisitorKeepInTouch } from "./visitor-followups.js";
+
 export const ASK_TEMPLATE_KEY = "visiting_checkin_ask";
 
 function fail(status, message, code) {
@@ -541,6 +543,155 @@ export function createVisitingMembersRouter({ db, requireAuth, usher, helpers })
     const person = await findPersonByPhone(phone);
     return person && person.church_id !== churchId ? person : null;
   }
+
+  /* ---- Church QR codes, scanned by people themselves (founder 2026-10-20: 'lets fix the flow of visitors using qr
+     codes in church for checking in and for giving when someone when they have app as visiting other churches and when
+     not having app'). A printed QR names a service, or a church (and campus) and means "today's service". ---- */
+  const TZ = "Africa/Johannesburg";
+  const publicBase = () => String(process.env.PUBLIC_WEB_BASE_URL || "https://churpay.com").replace(/\/+$/, "");
+  /** the church's open service for a church QR: today's, the one on now or next, never a closed or online-only one */
+  async function todaysService(churchId, campusId = null) {
+    const rows = await db.any(
+      `select id from church_services
+        where church_id = $1 and coalesce(published, false) and not coalesce(is_online, false)
+          and ($2::uuid is null or campus_id is null or campus_id = $2::uuid)
+          and coalesce(service_date, (starts_at at time zone '${TZ}')::date) = (now() at time zone '${TZ}')::date
+        order by case when coalesce(ends_at, starts_at + interval '3 hours') >= now() then 0 else 1 end, starts_at asc nulls last
+        limit 5`, [churchId, UUID.test(String(campusId || "")) ? campusId : null]);
+    for (const row of rows) {
+      const service = await findChurchServiceById(churchId, row.id);
+      if (service && service.published && !isChurchServiceClosed(service)) return service;
+    }
+    return null;
+  }
+  /** what a QR points at: the service named, or the church's service today */
+  async function serviceForQr({ serviceId, churchId, campusId }) {
+    if (UUID.test(String(serviceId || ""))) {
+      const host = await db.oneOrNone(`select church_id from church_services where id = $1 and published = true`, [serviceId]);
+      if (!host) throw fail(404, "This check-in code is for a service that is not open. Ask the church team.", "SERVICE_NOT_FOUND");
+      return { churchId: String(host.church_id), service: await loadOpenService(String(host.church_id), serviceId) };
+    }
+    if (!UUID.test(String(churchId || ""))) throw fail(400, "This check-in code has no church on it. Ask the church team for a fresh one.");
+    const service = await todaysService(churchId, campusId);
+    if (!service) throw fail(409, "There is no service open for check-in today.", "NO_SERVICE_TODAY");
+    return { churchId: String(churchId), service };
+  }
+  async function churchCard(churchId) {
+    const ch = await db.oneOrNone(`select name, join_code as "joinCode" from churches where id = $1`, [churchId]);
+    const code = String(ch?.joinCode || "").trim().toUpperCase();
+    return { name: ch?.name || "This church", joinCode: code || null,
+      giveUrl: code ? `${publicBase()}/g/${encodeURIComponent(code)}` : null,
+      appUrl: code ? `${publicBase()}/app?church=${encodeURIComponent(code)}` : `${publicBase()}/app` };
+  }
+
+  /** The page and the app read who the QR is for before anyone types anything. */
+  r.get("/public/church-life/visit-context", wrap(async (req, res) => {
+    const q = req.query || {};
+    let churchId = String(q.churchId || q.organizationId || "").trim();
+    let service = null; let closedReason = null;
+    try { const found = await serviceForQr({ serviceId: q.serviceId, churchId, campusId: q.campusId }); churchId = found.churchId; service = found.service; }
+    catch (e) {
+      if (!e.status || e.status >= 500) throw e;
+      closedReason = e.message;
+      if (UUID.test(String(q.serviceId || ""))) {
+        const host = await db.oneOrNone(`select church_id from church_services where id = $1`, [q.serviceId]);
+        if (host) churchId = String(host.church_id);
+      }
+    }
+    if (!UUID.test(churchId)) throw fail(404, "This check-in code is not for a church on Churpay.");
+    res.json({ ok: true, church: { id: churchId, ...(await churchCard(churchId)) },
+      service: service ? { id: service.id, name: service.serviceName || "Service", startsAt: service.startsAt || null } : null,
+      closedReason });
+  }));
+
+  /** In the app: a member of another church checks in at the church they are visiting, as a visitor, with one tap. */
+  r.post("/church-life/visit-checkin", requireAuth, wrap(async (req, res) => {
+    const person = await loadPerson(req.user?.id);
+    if (!person) throw fail(403, "Sign in to check in with Churpay.");
+    if (String(req.body?.churchId || "") && String(person.church_id || "") === String(req.body.churchId)) throw fail(409, "This is your own church. Check in from Church Life.", "SAME_CHURCH");
+    const { churchId, service } = await serviceForQr({ serviceId: req.body?.serviceId, churchId: req.body?.churchId, campusId: req.body?.campusId });
+    if (String(person.church_id || "") === churchId) throw fail(409, "This is your own church's service. Check in from Church Life.", "SAME_CHURCH");
+    const allowContact = req.body?.allowContact === true || req.body?.allowContact === "true";
+    const result = await checkIn({ churchId, service, person, method: "QR", allowContact, actorId: null });
+    if (!result.idempotent) {
+      await db.none(
+        `insert into visiting_checkin_requests (church_id, service_id, member_pk, method, status, allow_contact, visitor_member_pk, checkin_id, responded_at)
+         values ($1, $2, $3, 'SELF_QR', 'CONFIRMED', $4, $5, $6, now())`,
+        [churchId, service.id, person.id, allowContact, result.visitorPk, result.checkInId]);
+    }
+    const church = await churchCard(churchId);
+    res.status(result.idempotent ? 200 : 201).json({ ok: true, idempotent: result.idempotent, churchName: church.name, joinCode: church.joinCode, serviceName: service.serviceName || null, sharedContact: allowContact });
+  }));
+
+  /** On the web, no app: check in at the door with a name and a number. A member of this church is found by number; a
+   *  member of another church gets a name-only row here and a quiet "is this you?" (as at the tablet); anyone else is
+   *  added as a visitor, with the church's follow-up, and their yes to WhatsApp kept with its words. */
+  const doorHits = new Map();
+  function tooManyFrom(ip) {
+    const now = Date.now(); const list = (doorHits.get(ip) || []).filter((t) => now - t < 10 * 60e3);
+    list.push(now); doorHits.set(ip, list);
+    if (doorHits.size > 5000) doorHits.clear();
+    return list.length > 8;
+  }
+  r.post("/public/church-life/door-checkin", wrap(async (req, res) => {
+    if (tooManyFrom(String(req.ip || req.headers["x-forwarded-for"] || "?"))) throw fail(429, "Too many check-ins from this phone. Ask an usher at the door.");
+    const b = req.body || {};
+    const { churchId, service } = await serviceForQr({ serviceId: b.serviceId, churchId: b.churchId, campusId: b.campusId });
+    const fullName = String(b.fullName || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const tail = phoneTail(b.phone);
+    if (!tail) throw fail(400, "Type your cellphone number.");
+    const phone = `0${tail}`;
+    const asMember = String(b.attendeeType || "").toUpperCase() === "MEMBER";
+    // someone of this church with this number: a member, or a visitor who came before
+    const here = await db.oneOrNone(
+      `select * from members where church_id = $1 and deleted_at is null and upper(coalesce(account_type, '')) not in ('DEVICE', 'OFFICE')
+         and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = $2 order by created_at limit 1`, [churchId, tail]);
+    if (!here && asMember) throw fail(404, "That number is not on the church's members list. Check it, or check in as a visitor.", "NOT_A_MEMBER");
+    if (!here && fullName.length < 2) throw fail(400, "Type your name.");
+    let subject = here; let kind = here ? "MEMBER" : "VISITOR"; let created = false;
+    if (here) {
+      const tags = await db.oneOrNone(`select ministry_tags from church_member_profiles where member_pk = $1 and church_id = $2`, [here.id, churchId]);
+      if ((tags?.ministry_tags || []).some((t) => /^visitors?$/i.test(String(t)))) kind = "VISITOR";
+    } else {
+      const elsewhere = await findPersonInAnotherChurch(churchId, phone);
+      subject = elsewhere ? await linkedRowForPhone(churchId, phone) : null;
+      if (!subject) {
+        subject = await createChurchMemberFromImportRow({
+          churchId, actorId: null, placeholderPasswordHash: await bcrypt.hash(crypto.randomUUID(), 10),
+          row: {
+            // a member of another church keeps their number at home; this row is linked once they say yes in the app
+            memberPatch: { fullName, phone: elsewhere ? null : phone, email: null, dateOfBirth: null },
+            profilePatch: { joinDate: new Date().toISOString().slice(0, 10), ministryTags: ["visitors"], profileType: "VISITOR",
+              notes: elsewhere ? "Checked in with the church's QR code; a member of another church on Churpay." : "Checked in with the church's QR code." },
+          },
+        });
+        created = true;
+        try { await ensureChurchMemberIdentifiers(churchId); } catch (e) { if (e?.code !== "42P01" && e?.code !== "42703") throw e; }
+        if (elsewhere) await askToLink({ churchId, service, visitorPk: subject.id, phone, actorId: null });
+      }
+    }
+    const row = await db.one(
+      `with inserted as (
+         insert into church_checkins (church_id, campus_id, service_id, member_pk, member_id, method, checked_in_at, notes)
+         values ($1, $2, $3, $4, $5, 'QR', now(), $6)
+         on conflict (church_id, service_id, member_pk) do nothing returning id, false as idempotent)
+       select * from inserted union all
+       select id, true from church_checkins where church_id = $1 and service_id = $3 and member_pk = $4 and not exists (select 1 from inserted) limit 1`,
+      [churchId, service.campusId || null, service.id, subject.id, subject.member_id || null, kind === "VISITOR" ? "Checked in with the church's QR code." : null]);
+    if (!row.idempotent) await trySyncChurchAttendanceFromCheckins({ churchId, serviceId: service.id, actorId: null });
+    if (kind === "VISITOR" && created) {
+      await upsertVisitorIntakeFollowupFromDoorCheckIn({ churchId, campusId: service.campusId || null, serviceId: service.id, member: subject,
+        visitorName: fullName, visitorPhone: subject.phone ? phone : null, sourceLabel: "the church's QR code", actorId: null })
+        .catch((e) => console.error("[door-checkin] follow-up", e?.message || e));
+      if ((b.keepInTouch === true || b.keepInTouch === "true") && subject.phone) {
+        await recordVisitorKeepInTouch({ churchId, memberPk: subject.id, consentText: b.consentText, device: "Church QR code" })
+          .catch((e) => console.error("[door-checkin] keep in touch", e?.message || e));
+      }
+    }
+    const church = await churchCard(churchId);
+    res.status(row.idempotent ? 200 : 201).json({ ok: true, idempotent: row.idempotent, kind, firstName: firstName(subject.full_name || fullName),
+      churchName: church.name, serviceName: service.serviceName || null, giveUrl: church.giveUrl, appUrl: church.appUrl });
+  }));
 
   r.visiting = { ask, askToLink, findPersonInAnotherChurch, linkedRowForPhone, loadPerson, loadOpenService };
   return r;

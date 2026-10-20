@@ -1986,3 +1986,10 @@ Edit,Hlela,Fetola
 "An invite before next Sunday","Isimemo ngaphambi kweSonto elizayo","Memo pele ho Sontaha se tlang"
 "On WhatsApp, on Friday","Ku-WhatsApp, ngoLwesihlanu","Ka WhatsApp, ka Labohlano"
 "the church","isonto","kereke"
+Checking you in…,Iyakubhalisa…,E a o ngodisa…
+Give to {church},Nikela ku-{church},Fana ho {church}
+No service open for check-in,Ayikho inkonzo evulekile yokubhalisa,Ha ho tshebeletso e bulehileng bakeng sa ho ngodisa
+There is no service open for check-in today.,Namuhla ayikho inkonzo evulekile yokubhalisa.,Kajeno ha ho tshebeletso e bulehileng bakeng sa ho ngodisa.
+This check-in code could not be read. Ask the church team.,Le khodi yokubhalisa ayifundeki. Buza ithimba lebandla.,Khoutu ena ya ho ngodisa ha e balehe. Botsa sehlopha sa kereke.
+Welcome to {church}. You are on their list for {service} as a visitor.,Wamukelekile e-{church}. Usohlwini lwabo lwe-{service} njengesivakashi.,Rea o amohela ho {church}. O lenaneng la bona la {service} jwalo ka moeti.
+You are checked in at {church}.,Ubhalisiwe e-{church}.,O ngodisitswe ho {church}.

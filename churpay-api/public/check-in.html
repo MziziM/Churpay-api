@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-  <head>
+<head>
 <script>
 /* The online service link (method=ONLINE) is a /check-in.html link so phones with the Churpay app open the app; in a
    browser it belongs on the online check-in page (founder 2026-10-13). */
@@ -13,214 +13,218 @@
 window.addEventListener('error',function(e){if(e&&e.message)send('error',e.message,e.error&&e.error.stack);});
 window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send('promise',r&&r.message||String(r),r&&r.stack);});})();
 </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ChurPay Check-in</title>
-    <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
-    <style>
-      :root {
-        color-scheme: light;
-        --bg: #f7faf9;
-        --panel: #ffffff;
-        --text: #101010;
-        --muted: #667085;
-        --border: #e4ebe9;
-        --primary: #09a895;
-        --primary-dark: #078879;
-        --soft: #eefbf8;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        padding: 24px;
-        background: var(--bg);
-        color: var(--text);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }
-      main {
-        width: min(560px, 100%);
-        display: grid;
-        gap: 14px;
-      }
-      .card {
-        display: grid;
-        gap: 18px;
-        padding: 24px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--panel);
-        box-shadow: 0 16px 36px rgba(16, 16, 16, 0.06);
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 800;
-        letter-spacing: 0;
-      }
-      .brand-logo {
-        width: min(190px, 62vw);
-        height: auto;
-        display: block;
-      }
-      h1 {
-        margin: 0;
-        font-size: clamp(28px, 7vw, 42px);
-        line-height: 1.02;
-        letter-spacing: 0;
-      }
-      p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 15px;
-        line-height: 1.55;
-      }
-      .actions,
-      .secondary-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-      a,
-      button {
-        min-height: 44px;
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 0 18px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--text);
-        background: #ffffff;
-        font: inherit;
-        font-weight: 750;
-        text-decoration: none;
-        cursor: pointer;
-      }
-      .primary {
-        border-color: var(--primary);
-        background: var(--primary);
-        color: #ffffff;
-      }
-      .secondary-actions a {
-        min-height: 40px;
-        font-size: 14px;
-      }
-      .meta {
-        padding: 12px 14px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: #f9fbfd;
-        color: var(--muted);
-        font-size: 13px;
-        word-break: break-word;
-      }
-      .hint {
-        color: var(--muted);
-        font-size: 13px;
-      }
-      .applinks{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:14px 0 4px}
-      .applinks .store{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 16px 0 12px;border-radius:12px;background:#1B2430;color:#fff;text-decoration:none;line-height:1.05}
-      .applinks .store svg{width:22px;height:22px;flex:none}
-      .applinks .store span{display:grid;font-size:15px;font-weight:500;text-align:left}
-      .applinks .store small{font-size:10.5px;font-weight:400;opacity:.75;letter-spacing:.02em}
-    </style>
-  </head>
-  <body>
-    <main>
-      <section class="card">
-        <div class="brand">
-          <img class="brand-logo" src="/assets/brand/churpay-logo.png?v=20260627b" alt="ChurPay" />
-        </div>
-        <h1>Sunday check-in</h1>
-        <p id="status">Opening ChurPay so you can check in.</p>
-        <div class="actions">
-          <a id="openApp" class="primary" href="#">Open ChurPay</a>
-          <button id="copyLink" type="button">Copy link</button>
-        </div>
-        <!-- No app yet: the same store badges as churpay.com (AppLinks.astro) -->
-        <div class="applinks">
-          <a class="store" href="https://apps.apple.com/app/id6759453825" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.2-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.4-2.8-.1 0-2.7-1-2.7-4zM14 5.4c.7-.8 1.1-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg><span><small>Download on the</small>App Store</span></a>
-          <a class="store" href="https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo&amp;pcampaignid=checkin_qr" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.6 2.3 13.9 12 3.6 21.7c-.3-.2-.5-.6-.5-1V3.3c0-.4.2-.8.5-1zm11.7 8.3L5.5 2.2l10.8 6.2-1 2.2zm0 2.8 1 2.2L5.5 21.8l9.8-8.4zm5.3-2.9c.7.4.7 1.4 0 1.8l-3 1.7-1.5-2.6 1.5-2.6 3 1.7z"/></svg><span><small>Get it on</small>Google Play</span></a>
-        </div>
-        <div class="secondary-actions">
-          <a href="https://www.churpay.com/" rel="noopener">About ChurPay</a>
-        </div>
-        <div id="serviceMeta" class="meta">Preparing secure check-in link...</div>
-        <p id="fallbackHint" class="hint">If the app does not open automatically, tap Open ChurPay.</p>
-      </section>
-    </main>
-    <script>
-      (function () {
-        var params = new URLSearchParams(window.location.search || "");
-        var serviceId = String(params.get("serviceId") || params.get("service") || "").trim();
-        var churchId = String(params.get("churchId") || params.get("organizationId") || "").trim();
-        var campusId = String(params.get("campusId") || "").trim();
-        var action = String(params.get("action") || params.get("openAction") || "checkin").trim() || "checkin";
-        var playStoreUrl = "https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo&pcampaignid=checkin_qr";
-        var appParams = new URLSearchParams();
-        if (serviceId) appParams.set("serviceId", serviceId);
-        if (churchId) appParams.set("churchId", churchId);
-        if (campusId) appParams.set("campusId", campusId);
-        appParams.set("action", action);
-        appParams.set("method", "QR");
-        appParams.set("source", serviceId ? "qr" : "church_qr");
-        var appLink = "churpaydemo://checkin?" + appParams.toString();
-        var intentLink =
-          "intent://checkin?" +
-          appParams.toString() +
-          "#Intent;scheme=churpaydemo;package=com.churgroup.churpaydemo;S.browser_fallback_url=" +
-          encodeURIComponent(playStoreUrl) +
-          ";end";
-        var isAndroid = /Android/i.test(navigator.userAgent || "");
-        var openTarget = isAndroid ? intentLink : appLink;
-        var openApp = document.getElementById("openApp");
-        var status = document.getElementById("status");
-        var meta = document.getElementById("serviceMeta");
-        var copy = document.getElementById("copyLink");
-        var hint = document.getElementById("fallbackHint");
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Church check-in | Churpay</title>
+  <meta name="description" content="Check in at church with the church's QR code." />
+  <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
+  <style>
+    /* Check-in at church with the church's QR code (founder 2026-10-20: 'lets fix the flow of visitors using qr codes in
+       church'), in the same look as the online check-in page: Figtree, a cream intro panel, white cards, teal for the pick. */
+    @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+    :root{
+      --bg:#F4F7F6;--card:#FFFFFF;--line:#E7ECEA;--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;
+      --teal:#09A895;--teal-deep:#087F73;--teal-soft:#E3F5F2;--action:#1B2430;--on-action:#FFFFFF;
+      --pale2:#FBF0E6;--bad:#A84B34;--bad-bg:#FBE9E5;--shadow:0 2px 10px rgba(16,24,40,.04);
+      --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    }
+    @media (prefers-color-scheme:dark){:root{color-scheme:dark;
+      --bg:#0E0F11;--card:#17191C;--line:rgba(255,255,255,.1);--ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.6);--faint:rgba(255,255,255,.4);
+      --teal-deep:#5FD3C0;--teal-soft:rgba(9,168,149,.2);--action:#E8ECEF;--on-action:#111827;--pale2:#2A2320;--bad:#F0A98C;--bad-bg:#3A2622;--shadow:none}}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+    .wrap{max-width:460px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));display:grid;gap:12px}
+    .hd{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:18px;padding:12px 16px;box-shadow:var(--shadow)}
+    .hd img{height:22px;width:auto;display:block}
+    @media (prefers-color-scheme:dark){.hd img{filter:invert(1) hue-rotate(180deg) brightness(1.3)}}
+    .hd span{font-size:12px;color:var(--muted)}
+    .intro{background:var(--pale2);border-radius:22px;padding:20px 20px 18px}
+    .eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+    h1{margin:6px 0 0;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+    .intro p{margin:8px 0 0;font-size:14.5px;line-height:1.5;color:var(--muted)}
+    .open{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:12.5px;font-weight:500;color:var(--teal-deep)}
+    .open::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+    form{display:grid;gap:12px}
+    .q{background:var(--card);border-radius:20px;padding:16px 16px 18px;box-shadow:var(--shadow);border:0;margin:0;min-width:0}
+    .q legend,.q .lbl{padding:0;font-size:15.5px;font-weight:500;line-height:1.35;display:block}
+    .q legend{float:left;width:100%}
+    .q legend+*{clear:both}
+    .q small{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .chips label{position:relative}
+    .chips input{position:absolute;opacity:0;width:1px;height:1px}
+    .chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--bg);font-size:14px;font-weight:500;cursor:pointer;border:1.5px solid transparent}
+    .chips input:checked+span{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-deep)}
+    .chips input:focus-visible+span{outline:3px solid var(--teal-deep);outline-offset:2px}
+    .field{display:block;margin-top:12px}
+    .field:first-of-type{margin-top:10px}
+    .field b{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-bottom:6px}
+    input[type=text],input[type=tel],input[type=email],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+    textarea{min-height:96px;resize:vertical;line-height:1.45;margin-top:10px}
+    input:focus,textarea:focus{outline:none;border-color:var(--teal)}
+    .send{height:54px;border:0;border-radius:999px;background:var(--action);color:var(--on-action);font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+    .send:disabled{opacity:.6;cursor:default}
+    .send:focus-visible,a:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
+    .err{background:var(--bad-bg);color:var(--bad);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45}
+    .fine{font-size:12px;color:var(--faint);text-align:center;line-height:1.5}
+    .done{background:var(--card);border-radius:22px;padding:28px 20px;text-align:center;box-shadow:var(--shadow)}
+    .done .tick{width:56px;height:56px;border-radius:50%;background:var(--teal-soft);display:grid;place-items:center;margin:0 auto 12px}
+    .done .tick svg{width:28px;height:28px;stroke:var(--teal-deep)}
+    .done h2{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+    .done p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:8px 0 0}
+    .app{background:var(--pale2);border-radius:20px;padding:16px 18px;display:grid;gap:6px}
+    .app b{font-size:15px;font-weight:600}
+    .app p{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+    .app a{justify-self:start;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;margin-top:6px;border-radius:999px;background:var(--action);color:var(--on-action);font-size:14.5px;font-weight:600;text-decoration:none}
+    .join{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;margin-top:12px;border-radius:999px;background:var(--card);color:var(--ink);font-size:14.5px;font-weight:600;text-decoration:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+    .join.big{height:54px;margin:0;background:var(--teal-deep);color:#fff;box-shadow:none;font-size:16px}
+    @media (prefers-color-scheme:dark){.join.big{color:#0E0F11}}
+    .again{background:none;border:0;color:var(--teal-deep);font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:8px;justify-self:center}
+    [hidden]{display:none!important}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+    .consent{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+    .consent input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--teal-deep);flex:none}
+    .consent b{display:block;font-size:15px;font-weight:500;line-height:1.35}
+    .give{display:flex;align-items:center;justify-content:center;height:54px;border-radius:999px;background:var(--teal-deep);color:#fff;font-size:16px;font-weight:600;text-decoration:none}
+    @media (prefers-color-scheme:dark){.give{color:#0E0F11}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hd"><img src="/assets/brand/churpay-wordmark.png?v=20260926a" alt="Churpay" /><span>Church check-in</span></header>
 
-        openApp.href = openTarget;
-        if (serviceId) {
-          meta.textContent = "Service: " + serviceId;
-        } else if (churchId) {
-          meta.textContent = campusId ? "Church check-in QR - Campus: " + campusId : "Church check-in QR";
-        } else if (campusId) {
-          meta.textContent = "Campus check-in QR";
-        } else {
-          meta.textContent = "This QR code is missing a church or service reference.";
+  <section class="intro">
+    <div class="eyebrow">Here at church</div>
+    <h1 id="title">Loading…</h1>
+    <p id="meta"></p>
+    <div class="open" id="open" hidden>Check-in is open</div>
+  </section>
+
+  <div class="err" id="error" role="alert" hidden></div>
+
+  <!-- With the app: one tap, and a member of another church checks in as a visitor (phones with the app usually skip
+       this page: the QR opens the app straight away) -->
+  <section class="app" id="useApp" hidden>
+    <b>Have the Churpay app?</b>
+    <p>Check in with it: one tap, no typing. Visiting from another church? You check in as a visitor and choose what to share.</p>
+    <a id="useAppLink" href="#">Check in with the app</a>
+  </section>
+
+  <form id="form" novalidate hidden>
+    <fieldset class="q">
+      <legend id="whoQ">Are you a member here?</legend>
+      <div class="chips">
+        <label><input type="radio" name="who" value="VISITOR" checked /><span>I'm visiting</span></label>
+        <label><input type="radio" name="who" value="MEMBER" /><span id="memberChip">Yes, I'm a member</span></label>
+      </div>
+      <small id="whoHelp"></small>
+    </fieldset>
+
+    <div class="q">
+      <label class="field" id="nameField"><b>Your name</b><input type="text" id="fullName" autocomplete="name" maxlength="120" /></label>
+      <label class="field"><b>Cellphone number</b><input type="tel" id="phone" autocomplete="tel" inputmode="tel" placeholder="082 123 4567" required /></label>
+    </div>
+
+    <!-- the visitor's own yes, in the same words as the door tablet (POPIA s69); off until they tick it -->
+    <div class="q" id="keepBox">
+      <label class="consent"><input type="checkbox" id="keep" /><span><b id="keepQ">May the church stay in touch on WhatsApp?</b><small>A thank-you, service times and events. Reply STOP any time.</small></span></label>
+    </div>
+
+    <button class="send" id="send" type="submit">Check in</button>
+    <p class="fine">Your details go to this church only, kept under POPIA. Churpay never sells or shares them.</p>
+  </form>
+
+  <section class="done" id="done" hidden aria-live="polite">
+    <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="doneTitle">You're checked in</h2>
+    <p id="doneText"></p>
+  </section>
+  <a class="give" id="give" href="#" hidden>Give</a>
+  <section class="app" id="app" hidden>
+    <b>Give and stay close in the Churpay app</b>
+    <p>Give in seconds, see what's on, and check in with one tap next time.</p>
+    <a id="appLink" href="https://churpay.com/app" target="_blank" rel="noopener">Get the app</a>
+  </section>
+  <button class="again" id="again" type="button" hidden>Check in someone who came with you</button>
+</main>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var serviceId=String(q.get('serviceId')||q.get('service')||'').trim();
+  var churchId=String(q.get('churchId')||q.get('organizationId')||'').trim();
+  var campusId=String(q.get('campusId')||'').trim();
+  var $=function(id){ return document.getElementById(id); };
+  var form=$('form'), err=$('error'), send=$('send'), church={name:'the church'}, helping=false;
+  var KEY='churpay.doorCheckin.me';
+  function remembered(){ try{ return JSON.parse(localStorage.getItem(KEY)||'null')||{}; }catch(e){ return {}; } }
+  function remember(v){ try{ localStorage.setItem(KEY,JSON.stringify({who:v.who,fullName:v.fullName,phone:v.phone})); }catch(e){} }
+  function showError(text){ err.textContent=text; err.hidden=!text; }
+  function pick(){ var el=form.querySelector('input[name="who"]:checked'); return el?el.value:'VISITOR'; }
+  function setPick(value){ var el=form.querySelector('input[name="who"][value="'+value+'"]'); if(el) el.checked=true; }
+  function consentText(){ return $('keepQ').textContent+' A thank-you, service times and events. Reply STOP any time.'; }
+  function whoChanged(){
+    var member=pick()==='MEMBER';
+    $('whoHelp').textContent=member?'Use the cellphone number '+church.name+' has for you, and your attendance is added to your record.'
+      :'Welcome. Whether you belong to another church or are here for the first time, '+church.name+' is glad you came.';
+    $('nameField').hidden=member; $('keepBox').hidden=member;
+  }
+  form.addEventListener('change',function(e){ if(e.target.name==='who') whoChanged(); });
+  function appParams(){ var p=new URLSearchParams(); if(serviceId) p.set('serviceId',serviceId); if(churchId) p.set('churchId',churchId); if(campusId) p.set('campusId',campusId); p.set('action','checkin'); p.set('method','QR'); return p.toString(); }
+  function when(s){ var d=s.startsAt?new Date(s.startsAt):null; return d&&!isNaN(d)?d.toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'})+' · '+d.toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'}):''; }
+
+  function load(){
+    if(!serviceId&&!churchId){ $('title').textContent='Church check-in'; showError('This check-in code is not complete. Ask the church team for a fresh one.'); return; }
+    var qs=new URLSearchParams(); if(serviceId) qs.set('serviceId',serviceId); if(churchId) qs.set('churchId',churchId); if(campusId) qs.set('campusId',campusId);
+    fetch('/api/public/church-life/visit-context?'+qs.toString()).then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d&&d.error||'This check-in code could not be read.'); return d; }); })
+      .then(function(d){
+        church=d.church||church; church.name=String(church.name||'the church');
+        $('title').textContent=church.name; document.title=church.name+' · Check-in | Churpay';
+        $('memberChip').textContent='Yes, I belong to '+church.name; $('whoQ').textContent='Are you a member of '+church.name+'?';
+        $('keepQ').textContent='May '+church.name+' stay in touch on WhatsApp?';
+        if(church.appUrl) $('appLink').href=church.appUrl;
+        if(church.giveUrl){ $('give').href=church.giveUrl; $('give').textContent='Give to '+church.name; }
+        if(!d.service){ $('meta').textContent=d.closedReason||'There is no service open for check-in right now.'; if(church.giveUrl) $('give').hidden=false; $('app').hidden=false; return; }
+        $('meta').textContent=[d.service.name,when(d.service)].filter(Boolean).join(' · ');
+        serviceId=serviceId||d.service.id;
+        var me=remembered(); if(me.fullName) $('fullName').value=me.fullName; if(me.phone) $('phone').value=me.phone; if(me.who) setPick(me.who);
+        whoChanged(); $('open').hidden=false; form.hidden=false;
+        if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')){
+          var link='churpaydemo://checkin?'+appParams();
+          if(/Android/i.test(navigator.userAgent||'')) link='intent://checkin?'+appParams()+'#Intent;scheme=churpaydemo;package=com.churgroup.churpaydemo;end';
+          $('useAppLink').href=link; $('useApp').hidden=false;
         }
-        if (!serviceId && !churchId && !campusId) {
-          status.textContent = "This check-in QR code is missing its church or service reference. Please ask the church team for a fresh code.";
-          openApp.setAttribute("aria-disabled", "true");
-          openApp.classList.remove("primary");
-          hint.textContent = "The church team can generate a permanent QR from Admin > Church Life > Services.";
-          return;
-        }
+      })
+      .catch(function(e){ $('title').textContent='Church check-in'; showError(e.message); });
+  }
 
-        copy.addEventListener("click", function () {
-          if (!navigator.clipboard) return;
-          navigator.clipboard.writeText(window.location.href).then(function () {
-            copy.textContent = "Copied";
-            window.setTimeout(function () {
-              copy.textContent = "Copy link";
-            }, 1800);
-          });
-        });
-
-        window.setTimeout(function () {
-          window.location.href = openTarget;
-        }, 450);
-        window.setTimeout(function () {
-          status.textContent = "Still here? Tap Open ChurPay to continue check-in, or install the Android app first.";
-        }, 1800);
-      })();
-    </script>
-  </body>
+  form.addEventListener('submit',function(e){
+    e.preventDefault(); showError('');
+    var v={who:pick(),fullName:$('fullName').value.trim(),phone:$('phone').value.trim()};
+    if(v.phone.replace(/\D/g,'').length<9){ showError('Type your cellphone number.'); $('phone').focus(); return; }
+    if(v.who==='VISITOR'&&v.fullName.length<2){ showError('Type your name.'); $('fullName').focus(); return; }
+    send.disabled=true; send.textContent='Checking in…';
+    var keep=v.who==='VISITOR'&&$('keep').checked;
+    fetch('/api/public/church-life/door-checkin',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({serviceId:serviceId,churchId:churchId,campusId:campusId,attendeeType:v.who,fullName:v.fullName,phone:v.phone,keepInTouch:keep,consentText:keep?consentText():''})})
+      .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d&&d.error||'Check-in did not go through. Try again.'); return d; }); })
+      .then(function(d){
+        if(!helping) remember(v);
+        $('doneTitle').textContent=(d.idempotent?'You were already checked in, ':'You’re checked in, ')+(d.firstName||'friend');
+        $('doneText').textContent=d.kind==='MEMBER'?'Your attendance is on your record at '+church.name+'. Enjoy the service.'
+          :'Welcome to '+church.name+'. Enjoy the service.'+(keep?' Look out for a thank-you on WhatsApp tomorrow.':'');
+        form.hidden=true; $('useApp').hidden=true; $('open').hidden=true; $('done').hidden=false; $('give').hidden=!church.giveUrl; $('app').hidden=false; $('again').hidden=false;
+        window.scrollTo(0,0);
+      })
+      .catch(function(e){ showError(e.message); })
+      .then(function(){ send.disabled=false; send.textContent='Check in'; });
+  });
+  $('again').addEventListener('click',function(){ helping=true;
+    $('fullName').value=''; $('phone').value=''; $('keep').checked=false; setPick('VISITOR'); whoChanged();
+    $('done').hidden=true; $('give').hidden=true; $('app').hidden=true; $('again').hidden=true; form.hidden=false; $('open').hidden=false; $('fullName').focus();
+  });
+  load();
+})();
+</script>
+</body>
 </html>
