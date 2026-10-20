@@ -126,7 +126,8 @@ test("the tablet only says an app link was sent when one was", () => {
   assert.match(kiosk, /saved\?\.appInviteSent && saved\?\.phone \? t\("app link sent to \{phone\}"/);
   assert.doesNotMatch(kiosk, /saved\?\.phone \? `link sent to/);
   assert.match(app, /appInviteSent: response\?\.appInvite\?\.sent === true/);
-  assert.match(app, /visitorAppInvite: kioskMode && registerAppInvite && phone \? true : undefined/);
+  // since 2026-10-19 the link is offered only after the visitor's yes to WhatsApp from the church
+  assert.match(app, /visitorAppInvite: kioskMode && registerKeepInTouch && registerAppInvite && phone \? true : undefined/);
 });
 
 test("a member of another church can be registered at the tablet, without their number on the row", () => {

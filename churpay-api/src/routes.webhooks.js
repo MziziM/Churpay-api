@@ -1,6 +1,7 @@
 import express from "express";
 import twilio from "twilio";
 import { db } from "./db.js";
+import { isStopWord, optOutByPhone } from "./visitor-followups.js";
 import { enqueueWebhookInbox, processWebhookInboxById } from "./payments/webhook-inbox.js";
 import { recordResendWebhookEvent, verifyResendWebhookSignature } from "./email-bounces.js";
 
@@ -82,6 +83,21 @@ router.post("/twilio/messages", async (req, res) => {
     const body = req.body || {};
     const messageSid = String(body.MessageSid || body.SmsSid || "").trim();
     if (!messageSid) return res.status(400).send("missing MessageSid");
+
+    // A message coming in (Twilio's "a message comes in" webhook points here too): STOP ends every church's WhatsApp
+    // messages to that number (founder 2026-10-19, POPIA s69: every message can be stopped). Other replies are ignored.
+    const inboundText = typeof body.Body === "string" ? body.Body : null;
+    const inbound = inboundText !== null && String(body.From || "").trim() && !String(body.MessageStatus || "").trim();
+    if (inbound) {
+      if (isStopWord(inboundText)) {
+        const done = await optOutByPhone({ phone: String(body.From).replace(/^whatsapp:/i, ""), source: "whatsapp_reply_stop" });
+        console.log("[webhooks/twilio] STOP received", { members: done.members });
+        res.type("text/xml");
+        return res.status(200).send("<Response><Message>Done. You will not get more WhatsApp messages from churches on Churpay. To hear from a church again, tell them at their welcome desk or in the Churpay app.</Message></Response>");
+      }
+      res.type("text/xml");
+      return res.status(200).send("<Response></Response>");
+    }
 
     const mappedStatus = mapTwilioMessageStatus(body.MessageStatus || body.SmsStatus || body.Status);
     if (!mappedStatus) return res.status(200).send("IGNORED");

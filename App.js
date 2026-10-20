@@ -16887,6 +16887,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [registerBaptismStatus, setRegisterBaptismStatus] = useState("UNKNOWN");
   const [registerCameWith, setRegisterCameWith] = useState("");
   const [registerAppInvite, setRegisterAppInvite] = useState(false);
+  // the visitor's yes to WhatsApp from the church (founder 2026-10-19); the app link is offered only with it
+  const [registerKeepInTouch, setRegisterKeepInTouch] = useState(false);
   const [registerNewConvert, setRegisterNewConvert] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -17827,7 +17829,12 @@ function AdminCheckInsScreen({ navigation, route }) {
         personType: kioskMode ? "VISITOR" : "MEMBER",
         cameWith: kioskMode ? String(registerCameWith || "").trim() || undefined : undefined,
         // Asked at the desk; only then does the tablet send the app link (and say that it did).
-        visitorAppInvite: kioskMode && registerAppInvite && phone ? true : undefined,
+        visitorAppInvite: kioskMode && registerKeepInTouch && registerAppInvite && phone ? true : undefined,
+        // Stay in touch (founder 2026-10-19): asked on its own, kept with the words the visitor saw (POPIA s69)
+        visitorKeepInTouch: kioskMode && phone ? !!registerKeepInTouch : undefined,
+        visitorConsentText: kioskMode && registerKeepInTouch && phone
+          ? `${t("May {church} stay in touch on WhatsApp?", { church: profile?.churchName || t("the church") })} ${t("A thank-you, service times and events. Reply STOP any time.")}`
+          : undefined,
       });
       const memberLabel =
         String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || t("Member");
@@ -17897,6 +17904,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setRegisterBaptismStatus("UNKNOWN");
       setRegisterCameWith("");
       setRegisterAppInvite(false);
+      setRegisterKeepInTouch(false);
       setRegisterNewConvert(false);
       return { ok: true, memberLabel, warning: kioskCheckInWarning };
     } catch (e) {
@@ -19213,6 +19221,8 @@ function AdminCheckInsScreen({ navigation, route }) {
           setRegisterCameWith={setRegisterCameWith}
           registerAppInvite={registerAppInvite}
           setRegisterAppInvite={setRegisterAppInvite}
+          registerKeepInTouch={registerKeepInTouch}
+          setRegisterKeepInTouch={setRegisterKeepInTouch}
           registerNewConvert={registerNewConvert}
           setRegisterNewConvert={setRegisterNewConvert}
           visitorDetailsExpanded={visitorDetailsExpanded}

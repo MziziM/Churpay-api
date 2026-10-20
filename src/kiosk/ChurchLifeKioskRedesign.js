@@ -1032,7 +1032,8 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
 function VisitorScreen(props) {
   const k = useK();
   const { landscape, selectedService, registerFullName, setRegisterFullName, registerPhone, setRegisterPhone, registerEmail, setRegisterEmail, registerDateOfBirth, setRegisterDateOfBirth, registerAddressLine1, setRegisterAddressLine1, registerCameWith, setRegisterCameWith, registerNewConvert, setRegisterNewConvert, registerSubmitting, onRegister, onSaved } = props;
-  const { registerAppInvite, setRegisterAppInvite } = props;
+  const { registerAppInvite, setRegisterAppInvite, registerKeepInTouch, setRegisterKeepInTouch } = props;
+  const church = props.profile?.churchName || t("the church");
   const hasPhone = String(registerPhone || "").replace(/\D/g, "").length >= 9;
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState("");
@@ -1149,13 +1150,25 @@ function VisitorScreen(props) {
             ) : null}
           </View>
           ) : null}
-          {showForm && hasPhone && setRegisterAppInvite ? (
-            // Off until the usher asks. Ticking it is the visitor's consent to the WhatsApp message as well.
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerAppInvite }} onPress={() => setRegisterAppInvite(!registerAppInvite)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), paddingVertical: k(12), paddingHorizontal: k(16), borderWidth: registerAppInvite ? 2 : 0, borderColor: C.teal }}>
-              <Illo id="ob-qr" width={k(56)} />
+          {showForm && hasPhone && setRegisterKeepInTouch ? (
+            // Stay in touch (founder 2026-10-19): asked on its own, in plain words, off until the visitor says yes. The words
+            // shown here are the words kept with their yes (POPIA s69: a WhatsApp inviting someone back needs their yes).
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerKeepInTouch }} onPress={() => { const on = !registerKeepInTouch; setRegisterKeepInTouch(on); if (!on && setRegisterAppInvite) setRegisterAppInvite(false); }} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), padding: k(14), borderWidth: registerKeepInTouch ? 2 : 1, borderColor: registerKeepInTouch ? C.tealDeep : C.line }}>
+              <Illo id="ob-chat" width={k(56)} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{t("Send them the Churpay app link")}</Text>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("Ask first. It goes to their phone on WhatsApp.")}</Text>
+                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{t("May {church} stay in touch on WhatsApp?", { church })}</Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("A thank-you, service times and events. Reply STOP any time.")}</Text>
+                <Text style={{ color: C.tealDeep, fontFamily: F.regular, fontSize: k(13), marginTop: k(2) }}>{t("Ask the visitor first")}</Text>
+              </View>
+              <Ionicons name={registerKeepInTouch ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerKeepInTouch ? C.tealDeep : C.faint} />
+            </Pressable>
+          ) : null}
+          {showForm && hasPhone && registerKeepInTouch && setRegisterAppInvite ? (
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerAppInvite }} onPress={() => setRegisterAppInvite(!registerAppInvite)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), padding: k(14), marginLeft: k(24), borderWidth: 1, borderColor: C.line }}>
+              <Illo id="ob-qr" width={k(48)} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{t("And send me the Churpay app link")}</Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("To give and check in from your phone")}</Text>
               </View>
               <Ionicons name={registerAppInvite ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerAppInvite ? C.tealDeep : C.faint} />
             </Pressable>
@@ -1178,7 +1191,9 @@ function VisitorScreen(props) {
                 ? { icon: "il-give", title: t("Welcome to the family"), sub: t("Recorded as a first-time decision today") }
                 : { icon: "ob-people", title: t("You're checked in"), sub: serviceLabel(selectedService) || serviceName(selectedService) },
               { icon: "ob-cal", title: t("A call this week"), sub: mode === "decision" ? t("The new-converts team follows up") : t("From the pastor's team") },
-              registerAppInvite && hasPhone ? { icon: "ob-qr", title: t("The Churpay app"), sub: t("We'll send a link to your phone") } : null,
+              registerKeepInTouch && hasPhone && registerAppInvite ? { icon: "ob-qr", title: t("The Churpay app"), sub: t("We'll send a link now, with a thank-you") } : null,
+              registerKeepInTouch && hasPhone && !registerAppInvite ? { icon: "ob-chat", title: t("A thank-you tomorrow"), sub: t("On WhatsApp, from {church}", { church }) } : null,
+              registerKeepInTouch && hasPhone ? { icon: "ob-cal", title: t("An invite before next Sunday"), sub: t("On WhatsApp, on Friday") } : null,
             ].filter(Boolean).map((row) => (
               <View key={row.title} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(12), paddingHorizontal: k(14) }}>
                 <Illo id={row.icon} width={k(48)} />

@@ -111,3 +111,4 @@ export { default as ObCamera, ObCameraRatio } from './ObCamera';
 export { default as ObTools, ObToolsRatio } from './ObTools';
 export { default as ObBank, ObBankRatio } from './ObBank';
 export { default as ObCar, ObCarRatio } from './ObCar';
+export { default as ObChat, ObChatRatio } from './ObChat';

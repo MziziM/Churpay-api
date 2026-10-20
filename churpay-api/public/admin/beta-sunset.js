@@ -839,9 +839,15 @@
     var attended = dt(p.lastCheckInAt || p.lastAttendedAt);
     var journey = [joined ? 'Joined ' + dayShort(joined) + ' ' + joined.getFullYear() : 'Join date not recorded', attended ? 'last attended ' + dayShort(attended) : 'no check-in yet', bapt === 'YES' ? 'baptised' : bapt === 'NO' ? 'not baptised' : '', p.notes ? String(p.notes).slice(0, 90) : ''].filter(Boolean).join(' · ');
     var lastGift = dt(p.lastGiftAt || p.lastGivingAt);
+    // messages: the person's own yes or STOP, and where it was given (founder 2026-10-19: visitors asked at the desk)
+    var said = dt(p.whatsappConsentAt), stopped = dt(p.whatsappOptedOutAt);
+    var whereSaid = p.whatsappConsentSource === 'kiosk_visitor_keep_in_touch' || p.whatsappConsentSource === 'kiosk_visitor_checkin' ? (p.whatsappConsentDevice || 'door tablet') : /member_app/.test(String(p.whatsappConsentSource || '')) ? 'in the app' : p.whatsappConsentSource ? 'recorded by the church' : '';
+    var messages = stopped ? 'Stopped by WhatsApp reply · ' + dayShort(stopped) + ' ' + stopped.getFullYear() + ' · no messages'
+      : p.whatsappOptIn ? 'Agreed to WhatsApp' + (said ? ' · ' + dayShort(said) + ' ' + said.getFullYear() : '') + (whereSaid ? ' · ' + whereSaid : '')
+      : 'No messages · not asked, or said no';
     var giving = [lastGift ? 'Last gift ' + dayShort(lastGift) : 'No gift on record', p.givingFrequency ? String(p.givingFrequency).toLowerCase() : ''].filter(Boolean).join(' · ');
     return '<div class="person-sheet" data-person-sheet="' + esc(key) + '"><div class="ps-head"><span class="av">' + esc(initials(nm)) + '</span><div><b>' + esc(nm) + '</b><span class="sub">' + esc(sub) + '</span></div>' + stw(visitor ? 'new' : 'ok', visitor ? 'Visitor' : 'Member') + '<button type="button" class="ps-x" data-dir-close title="Close"><i class="ti ti-x"></i></button></div>' +
-      '<div class="rows">' + row('ob-people', 'Contact', contact) + row('ob-house', 'Household', household) + row('ob-more', 'Groups and ministries', tags.length ? tags.join(' · ') : 'None yet') + row('ob-cal', 'Journey', journey) + row('ob-gift', 'Giving', giving) + '</div>' +
+      '<div class="rows">' + row('ob-people', 'Contact', contact) + row('ob-house', 'Household', household) + row('ob-more', 'Groups and ministries', tags.length ? tags.join(' · ') : 'None yet') + row('ob-cal', 'Journey', journey) + row('ob-gift', 'Giving', giving) + row('ob-chat', 'Messages', messages) + '</div>' +
       '<div class="row-acts"><button type="button" class="primary" data-person-action="edit" data-person-id="' + esc(key) + '">Edit profile</button>' +
       (visitor ? '<button type="button" data-person-action="mark-member" data-person-id="' + esc(key) + '">Mark as member</button>' : '<button type="button" data-person-action="mark-visitor" data-person-id="' + esc(key) + '">Move to visitors</button>') +
       '<button type="button" data-dir-close>Close</button></div></div>';

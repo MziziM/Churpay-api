@@ -8,6 +8,7 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   event_ticket: "UTILITY",
   visitor_welcome: "MARKETING",
   visitor_welcome_app: "MARKETING",
+  visitor_sunday_invite: "MARKETING",
   visiting_checkin_ask: "UTILITY",
   giving_receipt: "UTILITY",
   prayer_reply: "UTILITY",
@@ -38,6 +39,8 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   event_ticket:
     "Hi {{firstName}}, your registration for {{eventName}} at {{churchName}} is confirmed. Your ticket code is {{ticketCode}}. Please show this code at the door.",
   visitor_welcome: "Hi {{firstName}}, thank you for visiting {{churchName}}. We are glad you joined us.",
+  // the invite before the next Sunday, sent only to visitors who said yes at the desk (founder 2026-10-19); needs Meta's approval
+  visitor_sunday_invite: "Hi {{firstName}}, it was good to have you at {{churchName}}. We would love to see you again this Sunday at {{serviceTime}}. Reply STOP to stop these messages.",
   // The link is last, and SMS drivers cut at 160 characters, so the sender caps firstName and churchName to keep it.
   visitor_welcome_app:
     "Hi {{firstName}}, thanks for visiting {{churchName}}. Get the Churpay app to give and check in: {{link}}",

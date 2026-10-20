@@ -1816,6 +1816,8 @@ export function registerAdminChurchLifeMember({
   personType,
   cameWith,
   visitorAppInvite,
+  visitorKeepInTouch,
+  visitorConsentText,
 } = {}) {
   const body = {
     fullName,
@@ -1841,6 +1843,9 @@ export function registerAdminChurchLifeMember({
     personType: personType || undefined,
     cameWith: cameWith || undefined,
     visitorAppInvite: visitorAppInvite === true ? true : undefined,
+    // the visitor's own yes to WhatsApp from the church, and the words they saw (founder 2026-10-19)
+    visitorKeepInTouch: typeof visitorKeepInTouch === "boolean" ? visitorKeepInTouch : undefined,
+    visitorConsentText: visitorConsentText ? String(visitorConsentText).slice(0, 400) : undefined,
   };
   return request("/admin/church-life/check-ins/register-member", { method: "POST", body });
 }

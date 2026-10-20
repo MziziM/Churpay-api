@@ -1,3 +1,4 @@
+import { recordVisitorKeepInTouch } from "./visitor-followups.js";
 import {
   addFinanceCategory,
   deleteStatementRule,
@@ -30608,6 +30609,8 @@ router.post(
       const visitorAppInvite =
         toBoolean(req.body?.visitorAppInvite) === true || toBoolean(req.body?.visitorWhatsappConsent) === true;
       const visitorWhatsappConsent = toBoolean(req.body?.visitorWhatsappConsent) === true;
+      const visitorKeepInTouch = toBoolean(req.body?.visitorKeepInTouch) === true;
+      const visitorConsentText = String(req.body?.visitorConsentText || "").slice(0, 400);
       const givingCapture = req.body?.givingCapture && typeof req.body.givingCapture === "object" ? req.body.givingCapture : null;
       const givingCaptureMode = String(givingCapture?.mode || "").trim().toUpperCase();
       const requestedCheckInMethod = String(req.body?.checkInMethod || req.body?.method || "USHER").trim().toUpperCase();
@@ -31013,6 +31016,12 @@ router.post(
           member,
           whatsappConsent: visitorWhatsappConsent,
         });
+      }
+      // stay in touch (founder 2026-10-19): the visitor's yes, kept with its words, and the thank-you and invite planned
+      if (visitorMode && visitorKeepInTouch && visitorCreatedNow && !row.idempotent && member?.id && String(member?.phone || "").trim()) {
+        await recordVisitorKeepInTouch({ churchId, memberPk: member.id, consentText: visitorConsentText,
+          device: req.user?.full_name || req.user?.fullName || "Door tablet", appLinkSent: appInvite?.sent === true })
+          .catch((err) => console.error("[church-life/check-ins] keep in touch", err?.message || err));
       }
 
       // The teams they are rostered on for this service, so the kiosk welcome shows what they play today
@@ -31813,7 +31822,11 @@ router.post(
       const heardAbout = normalizeImportText(req.body?.heardAbout, 160) || null;
       const serviceId = String(req.body?.serviceId || "").trim();
       // "Send them the Churpay app link", asked at the welcome desk: the consent record for WhatsApp as well.
-      const visitorAppInvite = registerAsVisitor && toBoolean(req.body?.visitorAppInvite) === true;
+      // Stay in touch (founder 2026-10-19): the visitor's own yes to WhatsApp from the church, with the words they saw.
+      // Newer kiosks ask it on its own; the app link is offered only with it. Older kiosks still send the app-link tick.
+      const visitorKeepInTouch = registerAsVisitor && toBoolean(req.body?.visitorKeepInTouch) === true;
+      const visitorConsentText = String(req.body?.visitorConsentText || "").slice(0, 400);
+      const visitorAppInvite = registerAsVisitor && toBoolean(req.body?.visitorAppInvite) === true && (visitorKeepInTouch || req.body?.visitorKeepInTouch === undefined);
       const hasWhatsappOptInInput = Object.prototype.hasOwnProperty.call(req.body || {}, "whatsappOptIn");
       const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
       const hasConsentDataInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentData");
@@ -32091,8 +32104,15 @@ router.post(
       if (visitorAppInvite && rowPhone) {
         appInvite = await sendVisitorAppInvite({ churchId, member: member || created, whatsappConsent: true });
       }
+      let keepInTouch = null;
+      if (visitorKeepInTouch && rowPhone) {
+        keepInTouch = await recordVisitorKeepInTouch({ churchId, memberPk: (member || created).id, consentText: visitorConsentText,
+          device: req.user?.full_name || req.user?.fullName || "Door tablet", appLinkSent: appInvite?.sent === true })
+          .catch((err) => { console.error("[church-life/register-member] keep in touch", err?.message || err); return null; });
+      }
       return res.status(201).json({
         appInvite,
+        keepInTouch,
         ok: true,
         existing: false,
         personType: registerProfileType,
@@ -35254,6 +35274,9 @@ router.get(
           coalesce(mmc.whatsapp_opt_in, false) as "whatsappOptIn",
           mmc.consent_at as "whatsappConsentAt",
           mmc.consent_source as "whatsappConsentSource",
+          mmc.consent_text as "whatsappConsentText",
+          mmc.consent_device as "whatsappConsentDevice",
+          mmc.opted_out_at as "whatsappOptedOutAt",
           p.occupation,
           p.emergency_contact_name as "emergencyContactName",
           p.emergency_contact_phone as "emergencyContactPhone",
@@ -35914,6 +35937,9 @@ router.put(
           coalesce(mmc.whatsapp_opt_in, false) as "whatsappOptIn",
           mmc.consent_at as "whatsappConsentAt",
           mmc.consent_source as "whatsappConsentSource",
+          mmc.consent_text as "whatsappConsentText",
+          mmc.consent_device as "whatsappConsentDevice",
+          mmc.opted_out_at as "whatsappOptedOutAt",
           p.occupation,
           p.emergency_contact_name as "emergencyContactName",
           p.emergency_contact_phone as "emergencyContactPhone",
