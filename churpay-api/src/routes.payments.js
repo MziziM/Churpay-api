@@ -1,6 +1,8 @@
 import { recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
 import { sendPastorMonth } from "./pastor-month.js";
+import { reportFacts, READ_INSTRUCTIONS, ASK_INSTRUCTIONS, readingScope } from "./pastor-reports-ai.js";
+import { churAiWrite, churAiUsageFor } from "./routes.ai.js";
 import {
   addFinanceCategory,
   deleteStatementRule,
@@ -53592,6 +53594,57 @@ router.get("/admin/reports/pastor", requireStaff, async (req, res) => {
     console.error("[admin/reports/pastor] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Could not build the reports. Try again." });
   }
+});
+// CHUR AI reads the Reports (founder 2026-10-21: "allow ai do report analysis on reports"): from the figures of the
+// sections this person may open, never a name. The reading is kept per period and view; asking a question is not kept.
+async function pastorReportForAi(req) {
+  const { churchId, access } = await pastorReportAccessFor(req);
+  if (!churchId) throw Object.assign(new Error("Join a church first."), { status: 400 });
+  if (!access.sections.length) throw Object.assign(new Error("Reports are for the pastor, the main admin, finance and group leaders."), { status: 403 });
+  const src = req.method === "GET" ? req.query : req.body || {};
+  const period = reportPeriod({ from: src.from, to: src.to, fyStart: src.fyStart });
+  const report = await buildPastorReport(db, { churchId, period, access, leaderPk: req.user?.id || null, sql: PASTOR_REPORT_SQL });
+  const church = await db.oneOrNone("select name from churches where id = $1", [churchId]);
+  return { churchId, access, period, report, churchName: church?.name || "the church" };
+}
+const aiFail = (res, err, label) => {
+  const status = err?.status || 500;
+  if (status >= 500 && status !== 503) console.error(`[admin/reports/pastor/ai] ${label}`, err?.message || err);
+  return res.status(status).json({ error: status === 500 ? "CHUR AI could not read the reports. Try again." : err.message, code: err?.code });
+};
+router.get("/admin/reports/pastor/ai", requireStaff, async (req, res) => {
+  try {
+    const { churchId, access } = await pastorReportAccessFor(req);
+    if (!churchId || !access.sections.length) return res.json({ reading: null });
+    const period = reportPeriod({ from: req.query?.from, to: req.query?.to, fyStart: req.query?.fyStart });
+    const row = await db.oneOrNone(
+      `select r.reading, r.created_at as "createdAt", m.full_name as "createdBy" from church_report_readings r left join members m on m.id = r.created_by
+        where r.church_id = $1 and r.period_from = $2 and r.period_to = $3 and r.scope = $4`, [churchId, period.from, period.to, readingScope(access)]);
+    const usage = await churAiUsageFor(churchId).catch(() => null);
+    return res.json({ reading: row || null, allowance: usage && usage.limit !== null ? { used: usage.used, limit: usage.limit } : null });
+  } catch (err) { return aiFail(res, err, "get"); }
+});
+router.post("/admin/reports/pastor/ai/read", requireStaff, async (req, res) => {
+  try {
+    const { churchId, access, period, report, churchName } = await pastorReportForAi(req);
+    const input = `Church: ${churchName}\n\n${reportFacts(report)}`;
+    const reading = await churAiWrite({ instructions: READ_INSTRUCTIONS, input, maxTokens: 900, safetyId: String(req.user?.id || churchId), surface: "reports_read", churchId, actor: req.user?.id });
+    const row = await db.one(
+      `insert into church_report_readings (church_id, period_from, period_to, scope, reading, created_by) values ($1, $2, $3, $4, $5, $6)
+       on conflict (church_id, period_from, period_to, scope) do update set reading = excluded.reading, created_by = excluded.created_by, created_at = now()
+       returning reading, created_at as "createdAt"`,
+      [churchId, period.from, period.to, readingScope(access), String(reading).slice(0, 8000), req.user?.id || null]);
+    return res.json({ reading: { ...row, createdBy: req.user?.fullName || null } });
+  } catch (err) { return aiFail(res, err, "read"); }
+});
+router.post("/admin/reports/pastor/ai/ask", requireStaff, async (req, res) => {
+  try {
+    const question = String(req.body?.question || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 400);
+    if (question.length < 3) return res.status(400).json({ error: "Type a question about the numbers." });
+    const { churchId, report, churchName } = await pastorReportForAi(req);
+    const answer = await churAiWrite({ instructions: ASK_INSTRUCTIONS, input: `Church: ${churchName}\n\n${reportFacts(report)}\n\nQUESTION: ${question}`, maxTokens: 400, safetyId: String(req.user?.id || churchId), surface: "reports_ask", churchId, actor: req.user?.id });
+    return res.json({ answer: String(answer).slice(0, 2000) });
+  } catch (err) { return aiFail(res, err, "ask"); }
 });
 // the Pastor's month on the 1st: on unless the main admin switches it off
 router.post("/admin/reports/pastor/monthly", requireAdmin, async (req, res) => {

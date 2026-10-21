@@ -110,3 +110,35 @@ test("the portal: a Reports button in the top bar, its own page, gated by role, 
   assert.match(css, /grid-template-rows:subgrid/, "trend cards share rows, so charts in a row line up");
   assert.match(css, /\.rp-grid-3\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/, "equal columns");
 });
+
+test("CHUR AI reads the reports from figures only: the sections the reader may open, and never a name", async () => {
+  const { reportFacts, readingScope, READ_INSTRUCTIONS, ASK_INSTRUCTIONS } = await import("../src/pastor-reports-ai.js");
+  const report = {
+    period: { from: "2026-10-01", to: "2026-10-21", fyFrom: "2026-03-01" },
+    giving: { total: 55700, lastYear: 131600, change: -57.7, financialYear: 1642850, gifts: 107, givers: 105, averageGift: 521, months: [{ month: "2026-10", total: 55700, lastYear: 131600, digitalShare: 80 }] },
+    quietGivers: [{ id: "x", name: "Pieter Baloyi", monthly: 917 }],
+    services: { weeks: ["2026-10-18"], inPerson: [0], firstTimers: [0], average: 189, change: 3.8, onlineAverage: 9, checkingIn: true, missed: [{ id: "y", name: "Nomsa Dube", inGroup: true }], lastSunday: { date: "2026-10-21", inPerson: 0, online: 9, children: 0, firstTimers: 0 } },
+  };
+  const facts = reportFacts(report);
+  assert.doesNotMatch(facts, /Pieter|Baloyi|Nomsa|Dube/, "names never reach CHUR AI");
+  assert.match(facts, /Regular givers .* no gift in the last 60 days: 1, together about R917 a month before\./);
+  assert.match(facts, /missed the last four Sundays: 1 \(1 of them in a group\)/);
+  assert.match(facts, /was an online service only: 9 online/);
+  assert.match(facts, /Giving in the period: R55 700 from 107 gifts by 105 givers/);
+  assert.doesNotMatch(facts, /Bank balance|Budget "/, "finance figures only when the reader may open Finance");
+  assert.equal(readingScope({ sections: ["giving", "overview", "finance"] }), "finance,giving,overview");
+  assert.match(READ_INSTRUCTIONS, /## What the numbers say[\s\S]*## Worth a look[\s\S]*## Next steps/);
+  assert.match(ASK_INSTRUCTIONS, /never name a person/);
+  const routes = await read("../src/routes.payments.js");
+  assert.match(routes, /router\.post\("\/admin\/reports\/pastor\/ai\/read", requireStaff,/);
+  assert.match(routes, /router\.post\("\/admin\/reports\/pastor\/ai\/ask", requireStaff,/);
+  assert.match(routes, /surface: "reports_read", churchId/, "counts against the church's CHUR AI allowance");
+  assert.match(await read("../migrations/20261021_1200__church_report_readings.sql"), /unique \(church_id, period_from, period_to, scope\)/);
+  const js = await read("../public/admin/beta-reports.js");
+  assert.match(js, /card\('CHUR AI reads the numbers'/);
+  assert.match(js, /svg\('ob-ask'\)/, "the Ask AI picture, as in every other CHUR AI window");
+});
+
+test("the Pastor's month WhatsApp waits for Meta's approval of its template", async () => {
+  assert.match(await read("../src/pastor-month.js"), /contentSidFor\("pastor_month"\) && \(await whatsappTemplateApproved\(contentSidFor\("pastor_month"\)\)/);
+});

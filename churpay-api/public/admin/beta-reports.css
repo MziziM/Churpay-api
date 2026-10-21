@@ -48,6 +48,23 @@
 .rp-modal-card{width:min(560px,100%);max-height:80vh;overflow:auto}
 @media (max-width:1100px){.rp-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-grid-2-1,.rp-grid-1-2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.rp-grid-3,.rp-grid-2{grid-template-columns:minmax(0,1fr)}.rp-sp{display:none}}
+/* CHUR AI reads the numbers */
+.rp-ai .rp-ai-empty{display:flex;gap:14px;align-items:center;margin-top:12px}
+.rp-ai .rp-ai-empty svg{width:64px;height:60px;flex:none}
+.rp-ai .rp-ai-empty p{margin:0;font-size:13px;color:var(--muted);max-width:72ch}
+.rp-ai-text{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.rp-ai-part{background:var(--tint);border-radius:12px;padding:12px 14px}
+.rp-ai-part h4{margin:0 0 6px;font-size:13px;font-weight:500}
+.rp-ai-part p,.rp-ai-part li{font-size:13px;line-height:1.5;margin:0 0 6px}
+.rp-ai-part ul{margin:0;padding-left:18px}
+.rp-ai-ask{display:flex;gap:8px;margin-top:14px}
+.rp-ai-ask input{flex:1;min-width:0;height:36px;border-radius:999px;border:1px solid var(--line);padding:0 14px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}
+.rp-ai-answer{display:flex;gap:12px;align-items:flex-start;margin-top:12px;background:var(--tint);border-radius:12px;padding:12px 14px}
+.rp-ai-answer svg{width:40px;height:38px;flex:none}
+.rp-ai-answer p{margin:0;font-size:13px;line-height:1.5}
+.rp-ai-error{color:var(--art-dark);font-size:12.5px;margin:10px 0 0}
+@media (max-width:1100px){.rp-ai-text{grid-template-columns:minmax(0,1fr)}}
+.rp-print .rp-ai-ask,.rp-print .rp-ai .rp-actions,.rp-print .rp-ai-none{display:none}
 /* the printable board pack and annual report: a sheet in the page, drawn off-screen at paper width, shown only in print */
 #rpPrint{display:none}
 #rpPrint[data-drawing]{display:block;position:absolute;left:-10000px;top:0;width:700px}

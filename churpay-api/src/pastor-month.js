@@ -6,6 +6,7 @@ import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { buildPastorReport, reportAccess, reportPeriod, REPORT_SQL } from "./pastor-reports.js";
+import { whatsappTemplateApproved } from "./visitor-followups.js";
 
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const rand = (v) => `R${Math.round(Number(v || 0)).toLocaleString("en-ZA").replace(/[,\s]/g, " ")}`;
@@ -104,7 +105,7 @@ export async function sendPastorMonth({ churchId, onlyMemberId = null, sql = REP
     await sendEmail({ to: person.email, subject: mail.subject, html: mail.html, text: mail.text, idempotencyKey: `pastor-month:${churchId}:${month.key}:${person.id}${force ? `:${Date.now()}` : ""}` });
     sent += 1; to.push(person.email);
     // the short WhatsApp, only once Meta has approved the template (no SID, no message)
-    if (!force && dispatchMessage && contentSidFor && contentSidFor("pastor_month")) {
+    if (!force && dispatchMessage && contentSidFor && contentSidFor("pastor_month") && (await whatsappTemplateApproved(contentSidFor("pastor_month")).catch(() => false))) {
       const g = report.giving || {}, s = report.services || {};
       const first = await db.oneOrNone(
         `insert into pastor_report_sends (church_id, month, member_pk, channel) values ($1, $2, $3, 'WHATSAPP') on conflict do nothing returning id`,

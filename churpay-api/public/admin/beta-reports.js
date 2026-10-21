@@ -178,7 +178,7 @@
       return '';
     }).join('');
     var head = '<div class="sunset-page-head"><div><h3>Pastor\'s view</h3><p>' + esc(periodWords()) + ' · the trends and the people behind them</p></div></div>';
-    return head + '<div class="rp-grid rp-grid-' + Math.max(1, cards.length) + '">' + cards.join('') + '</div>' + (eye ? card("Needs the pastor's eye", 'Worked out from these numbers · tap a line to see the people', '<div class="rows">' + eye + '</div>', 'rp-wide') : '');
+    return head + '<div class="rp-grid rp-grid-' + Math.max(1, cards.length) + '">' + cards.join('') + '</div>' + '<div data-rp-ai-host>' + aiCard() + '</div>' + (eye ? card("Needs the pastor's eye", 'Worked out from these numbers · tap a line to see the people', '<div class="rows">' + eye + '</div>', 'rp-wide') : '');
   }
 
   function givingPage() {
@@ -267,7 +267,7 @@
     }).join('') + '</tbody></table></div>' : empty(['admin', 'super', 'pastor'].indexOf(role()) < 0 ? 'You do not lead a group yet.' : 'No groups yet.');
     var leaderOnly = !mi.connected;
     return '<div class="sunset-page-head"><div><h3>' + (leaderOnly ? 'Your groups' : 'Groups and serving') + '</h3><p>' + (leaderOnly ? 'The groups you lead: who came, and the trend.' : 'How many people are connected beyond Sunday, and whether the volunteers are holding up.') + '</p></div></div>' +
-      (leaderOnly ? card('Groups', 'Attendance at meetings, last 8 weeks', table, 'rp-wide') :
+      (leaderOnly ? card('Groups', 'Attendance at meetings, last 8 weeks', table, 'rp-wide') + '<div data-rp-ai-host>' + aiCard() + '</div>' :
       '<div class="rp-grid rp-grid-1-2">' +
       card('Connected', 'Sunday regulars who are also in a group or serving', lastCon ? '<div class="close-num"><b class="num">' + lastCon.share + '%</b><span>of ' + count(lastCon.regulars) + ' regulars' + (con.length > 1 ? ' <em class="' + (lastCon.share - con[0].share < 0 ? 'dn' : 'up') + '">' + (lastCon.share - con[0].share > 0 ? '+' : '') + (lastCon.share - con[0].share) + ' pts</em> in ' + con.length + ' months' : '') + '</span></div>' + (con.length > 1 ? chart({ title: 'Connected', height: 120, labels: con.map(function (x) { return monthLabel(x.month); }), max: 100, fmt: function (val) { return Math.round(val) + '%'; }, series: [{ name: 'Connected', color: '--chart-data', values: con.map(function (x) { return x.share; }), area: true }] }) : '') : empty('Regulars are people who came three or more times in eight weeks.'), 'rp-flat') +
       card('Groups', groups.length + ' group' + (groups.length === 1 ? '' : 's') + ' · attendance at meetings, last 8 weeks', table, 'rp-flat') + '</div>' +
@@ -286,6 +286,49 @@
         row('ob-people', 'Group leaders', 'Each leader opens Reports and sees only the groups they lead', 'ok', 'Live') + '</div>' +
         '<div class="rp-actions">' + (admin ? '<button type="button" class="btn ' + (on ? 'ghost' : 'primary') + '" data-rp-monthly="' + (on ? 'off' : 'on') + '">' + (on ? "Stop the Pastor's month" : "Send the Pastor's month on the 1st") + '</button>' : '') +
         '<button type="button" class="btn ghost" data-rp-send-me>Email me last month\'s report now</button></div>', 'rp-wide');
+  }
+
+  /* ---------- CHUR AI reads the numbers ---------- */
+  function aiText(text) {
+    return String(text || '').split(/^##\s+/m).map(function (x) { return x.trim(); }).filter(Boolean).map(function (block) {
+      var lines = block.split('\n'), head = lines.shift(), body = lines.map(function (l) { return l.trim(); }).filter(Boolean);
+      var bullets = body.filter(function (l) { return /^[-•]\s+/.test(l); }).map(function (l) { return '<li>' + esc(l.replace(/^[-•]\s+/, '')) + '</li>'; }).join('');
+      var paras = body.filter(function (l) { return !/^[-•]\s+/.test(l); }).map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('');
+      return '<div class="rp-ai-part"><h4>' + esc(head) + '</h4>' + paras + (bullets ? '<ul>' + bullets + '</ul>' : '') + '</div>';
+    }).join('');
+  }
+  function aiCard() {
+    var ai = state.ai || {}, r = ai.reading, when = r && r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    var allowance = ai.allowance ? ai.allowance.used + ' of ' + ai.allowance.limit + ' CHUR AI answers used this month' : '';
+    var body = r ? '<div class="rp-ai-text">' + aiText(r.reading) + '</div>' :
+      '<div class="rp-ai-empty">' + svg('ob-ask') + '<p>CHUR AI reads this period\'s numbers and tells you what changed, what is worth a look and what to do next. It sees only the figures on these pages, never anyone\'s name.</p></div>';
+    var acts = '<div class="rp-actions">' + (ai.busy ? '<button type="button" class="btn primary" disabled>Reading the numbers…</button>' : '<button type="button" class="btn ' + (r ? 'ghost' : 'primary') + '" data-rp-ai-read>' + (r ? 'Read again' : 'Read these numbers') + '</button>') + '</div>';
+    var ask = '<form class="rp-ai-ask" data-rp-ai-ask><input type="text" name="q" maxlength="400" placeholder="Ask about these numbers, e.g. why was giving lower in July?" value="' + esc(ai.question || '') + '" aria-label="Ask CHUR AI about these numbers"' + (ai.asking ? ' disabled' : '') + '><button type="submit" class="btn primary"' + (ai.asking ? ' disabled' : '') + '>' + (ai.asking ? 'Thinking…' : 'Ask') + '</button></form>' +
+      (ai.answer ? '<div class="rp-ai-answer">' + svg('ob-ask') + '<p>' + esc(ai.answer) + '</p></div>' : '') + (ai.error ? '<p class="rp-ai-error">' + esc(ai.error) + '</p>' : '');
+    return card('CHUR AI reads the numbers', (r ? 'Read ' + when + (r.createdBy ? ' · ' + r.createdBy : '') : 'From the figures on these pages only') + (allowance ? ' · ' + allowance : ''), body + acts + ask, 'rp-wide rp-ai' + (r ? '' : ' rp-ai-none'));
+  }
+  function loadAi() {
+    var d = state.data && state.data.period; if (!d) return;
+    var key = d.from + '|' + d.to; if (state.ai && state.ai.key === key) return;
+    state.ai = { key: key };
+    api('/api/admin/reports/pastor/ai?from=' + d.from + '&to=' + d.to + '&fyStart=' + fyStart()).then(function (r) { if (!state.ai || state.ai.key !== key) return; state.ai.reading = r.reading; state.ai.allowance = r.allowance; paintAi(); }).catch(function () {});
+  }
+  function paintAi() { var host = $('[data-rp-ai-host]', state.panel); if (host) host.innerHTML = aiCard(); }
+  function aiPeriod() { var d = state.data.period; return { from: d.from, to: d.to, fyStart: fyStart() }; }
+  function aiRead() {
+    var ai = state.ai || (state.ai = {}); if (ai.busy) return;
+    ai.busy = true; ai.error = ''; paintAi();
+    api('/api/admin/reports/pastor/ai/read', { method: 'POST', body: aiPeriod() })
+      .then(function (r) { ai.busy = false; ai.reading = r.reading; if (ai.allowance) ai.allowance.used += 1; paintAi(); })
+      .catch(function (err) { ai.busy = false; ai.error = err.message; paintAi(); });
+  }
+  function aiAsk(question) {
+    var ai = state.ai || (state.ai = {}); if (ai.asking) return;
+    ai.question = question; ai.asking = true; ai.answer = ''; ai.error = ''; paintAi();
+    var body = aiPeriod(); body.question = question;
+    api('/api/admin/reports/pastor/ai/ask', { method: 'POST', body: body })
+      .then(function (r) { ai.asking = false; ai.answer = r.answer; if (ai.allowance) ai.allowance.used += 1; paintAi(); })
+      .catch(function (err) { ai.asking = false; ai.error = err.message; paintAi(); });
   }
 
   function lockedPage(key) {
@@ -343,7 +386,7 @@
     state.loading = !!state.data; state.error = '';
     if (state.data) renderPage(); else render();
     state.fetching = api('/api/admin/reports/pastor?from=' + encodeURIComponent(r.from) + '&to=' + encodeURIComponent(r.to) + '&fyStart=' + fyStart())
-      .then(function (data) { state.data = data; state.loadedKey = key; state.loading = false; state.fetching = null; render(); })
+      .then(function (data) { state.data = data; state.loadedKey = key; state.loading = false; state.fetching = null; render(); loadAi(); })
       .catch(function (err) { state.loading = false; state.fetching = null; state.error = err.message || 'Could not load the reports.'; if (state.data) { renderPage(); toast(state.error); } else render(); });
     return state.fetching;
   }
@@ -396,6 +439,7 @@
     var pr = t.closest('[data-rp-print]'); if (pr) { printReport(pr.getAttribute('data-rp-print')); return; }
     var mo = t.closest('[data-rp-monthly]'); if (mo) { var on = mo.getAttribute('data-rp-monthly') === 'on'; mo.disabled = true; api('/api/admin/reports/pastor/monthly', { method: 'POST', body: { on: on } }).then(function () { state.data.monthly = { on: on }; toast(on ? "The Pastor's month goes out on the 1st." : "The Pastor's month is off."); renderPage(); }).catch(function (err) { mo.disabled = false; toast(err.message); }); return; }
     var me = t.closest('[data-rp-send-me]'); if (me) { me.disabled = true; me.textContent = 'Sending…'; api('/api/admin/reports/pastor/send-me', { method: 'POST' }).then(function (r) { toast('Sent to ' + r.to.join(', ') + '.'); me.textContent = 'Sent'; }).catch(function (err) { me.disabled = false; me.textContent = "Email me last month's report now"; toast(err.message); }); return; }
+    if (t.closest('[data-rp-ai-read]')) { aiRead(); return; }
     var up = t.closest('[data-rp-upgrade]'); if (up) { var nav = document.querySelector('#nav button[data-tab="admin"]'); if (nav) nav.click(); window.setTimeout(function () { var b = $$('.panel[data-panel="admin"] .section-tabs button').filter(function (x) { return /subscription/i.test(x.textContent); })[0]; if (b) b.click(); }, 300); }
   }
   function onChange(ev) {
@@ -415,6 +459,7 @@
     panel.addEventListener('click', onClick);
     panel.addEventListener('change', onChange);
     panel.addEventListener('keydown', onKey);
+    panel.addEventListener('submit', function (ev) { var f = ev.target.closest('[data-rp-ai-ask]'); if (!f) return; ev.preventDefault(); var q = String((f.elements.q || {}).value || '').trim(); if (q.length >= 3) aiAsk(q); });
     var m = /^#reports\/([a-z]+)/.exec(location.hash || ''); if (m) state.page = m[1];
     var open = function () { if (!panel.classList.contains('active')) return; if (!state.data && !state.fetching) load(); else if (state.data) { window.requestAnimationFrame(function () { $$('[data-rp-chart]', panel).forEach(draw); }); } };
     new MutationObserver(open).observe(panel, { attributes: true, attributeFilter: ['class'] });
