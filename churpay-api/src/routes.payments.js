@@ -19918,7 +19918,8 @@ router.get("/churches/paystack/status", requireAdmin, async (req, res) => {
         card: channelSet.has("card"),
         savedCardSetup: channelSet.has("card") && connected,
         applePay: channelSet.has("apple_pay"),
-        googlePay: channelSet.has("card"),
+        // Paystack has no Google Pay in South Africa (2026-10-21): only a real google_pay channel turns this on
+        googlePay: channelSet.has("google_pay"),
         capitecPay: channelSet.has("capitec_pay"),
         eft: channelSet.has("eft"),
         bankTransfer: channelSet.has("bank_transfer") || channelSet.has("bank"),

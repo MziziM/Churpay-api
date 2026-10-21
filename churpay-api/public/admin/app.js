@@ -15177,7 +15177,7 @@
       const labels = [
         methods.card ? "Card" : null,
         methods.applePay ? "Apple Pay" : null,
-        methods.googlePay ? "Google Pay via card" : null,
+        methods.googlePay ? "Google Pay" : null,
         methods.capitecPay ? "Capitec Pay" : null,
         methods.eft ? "EFT" : null,
         methods.bankTransfer ? "Bank transfer" : null,
