@@ -112,7 +112,8 @@ inp("raise_fee", "Platform and placement fees, share of the raise", 0.05, P, "PL
 inp("raise_legal", "Lawyer, accountant and review before listing", 150000, R, "PLACEHOLDER: financial statements review, MOI change, offer documents. Get quotes.", True)
 inp("premoney", "Value of Churpay before the raise (pre-money)", 22000000, R, "Share raise plan draft 1 example. NOT AGREED: needs a defensible basis before any offer.", True)
 inp("price", "Price of one share", 1000, R, "Share raise plan: R1,000 a share.")
-inp("private", "Private round before the platform (s96(1)(g))", 0, R, "Share raise plan route 1: up to 50 people, at most R1m in total. Same price per share. Not in the cash flow unless you add it to the amount raised.")
+inp("private", "Private round before the platform (s96(1)(g))", 1000000, R, "Share raise plan route 1: up to 50 people, at most R1m in total, same price per share. The bridge that carries cash to the platform raise.", True)
+inp("private_date", "Month the private round arrives", dt.date(2027, 1, 1), D, "Written offers to people who know Churpay, within six months; no adverts.", True)
 
 section("Extra spending the raise pays for (switch each on with 1, off with 0)")
 row_ex_start = row
@@ -313,7 +314,7 @@ def month_sheet(name, wins):
     line("cf_vat", "VAT paid to SARS (a month later)", lambda t, c, p: "=0" if t == 0 else f"=-{p}{rows['vat_net']}")
     line("cf_tax", "Company tax paid", lambda t, c, p: f"=-{c}{rows['tax']}")
     line("cf_capex", "Equipment paid", lambda t, c, p: f"=-{c}{rows['capex']}")
-    line("cf_raise", "Money raised", lambda t, c, p: f"=IF({d(c)}={a['raise_date']},{a['raise']},0)")
+    line("cf_raise", "Money raised", lambda t, c, p: f"=IF({d(c)}={a['raise_date']},{a['raise']},0)+IF({d(c)}={a['private_date']},{a['private']},0)")
     line("cf_rcost", "Costs of raising", lambda t, c, p: f"=IF(AND({a['raise']}>0,{d(c)}={a['raise_date']}),-({a['raise']}*{a['raise_fee']}+{a['raise_legal']}),0)")
     line("cf_net", "Net cash flow", lambda t, c, p: "=SUM(" + f"{c}{rows['cf_in']}:{c}{rows['cf_rcost']})-{c}{rows['vat_net']}", total=True)
     line("cash_open", "Cash at the start of the month", lambda t, c, p: f"={a['open_cash']}" if t == 0 else f"={p}{r[0] + 1}")
@@ -430,8 +431,8 @@ UF.cell(ur, 1, "Costs of raising").font = f_norm
 UF.cell(ur, 2, f"=IF({ref['raise']}>0,{ref['raise']}*{ref['raise_fee']}+{ref['raise_legal']},0)").number_format = R; ur += 1
 UF.cell(ur, 1, "Total planned").font = f_bold
 UF.cell(ur, 2, f"=SUM(B{first_g}:B{ur - 1})").number_format = R; tot = ur; ur += 1
-UF.cell(ur, 1, "Amount raised").font = f_bold
-UF.cell(ur, 2, f"={ref['raise']}").number_format = R; UF.cell(ur, 2).font = f_link; ur += 1
+UF.cell(ur, 1, "Amount raised (private round and platform)").font = f_bold
+UF.cell(ur, 2, f"={ref['raise']}+{ref['private']}").number_format = R; UF.cell(ur, 2).font = f_link; ur += 1
 UF.cell(ur, 1, "Left over as a buffer (negative = the churches' income has to cover it)").font = f_norm
 UF.cell(ur, 2, f"=B{ur - 1}-B{tot}").number_format = R; ur += 1
 for x in range(first_g, tot + 1):
@@ -503,7 +504,8 @@ CV["A2"] = f"Draft 1 · built {dt.date.today():%d %B %Y} · November 2026 to Oct
 head(CV, 4, "Key numbers (selected scenario)", 3)
 keys = [
     ("Scenario: paying churches won per selling rep a month", f"=INDEX(Scenarios!$B$6:$B$9,{ref['scen']})", N),
-    ("Amount raised", f"={ref['raise']}", R), ("Money arrives", f"={ref['raise_date']}", D),
+    ("Private round (bridge)", f"={ref['private']}", R), ("Private round arrives", f"={ref['private_date']}", D),
+    ("Platform raise", f"={ref['raise']}", R), ("Platform money arrives", f"={ref['raise_date']}", D),
     ("Value before the raise (pre-money)", f"={ref['premoney']}", R), ("Founder owns after the raise", "='Cap table'!D12", P),
     ("Paying churches, October 2028", f"=INDEX(Scenarios!$C$6:$C$9,{ref['scen']})", N),
     ("Revenue in 2028", f"=INDEX(Scenarios!$E$6:$E$9,{ref['scen']})", R),
