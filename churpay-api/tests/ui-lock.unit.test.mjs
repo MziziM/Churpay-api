@@ -187,3 +187,16 @@ test("a word that does something is a button in every portal and app; a word tha
   assert.doesNotMatch(app, /<Text style=\{\{ color: art\.artDark, fontFamily: Brand\.fonts\.bodyMedium, fontSize: ui\(12\) \}\}>\{t\("Change"\)\}<\/Text>/, "Change is a pill");
   assert.equal((app.match(/<SmallButton tone="ghost" label=\{t\("Change"\)\}/g) || []).length, 3);
 });
+
+test("Team pay says 'Sales rep' only for a Sales login, never for the owner and never twice (founder 2026-10-21)", async () => {
+  const { readFile: rf } = await import("node:fs/promises");
+  const js = await rf(new URL("../public/super/team-pay.js", import.meta.url), "utf8");
+  const src = js.slice(js.indexOf("function roleLine"), js.indexOf("\n", js.indexOf("function roleLine")));
+  const roleLine = new Function(`${src}; return roleLine;`)();
+  assert.equal(roleLine("CEO", { repEmail: "ceo@churpay.com", repRole: "OWNER" }), "CEO");
+  assert.equal(roleLine("Sales rep", { repEmail: "sine@churpay.com", repRole: "SALES" }), "Sales rep");
+  assert.equal(roleLine("Area manager", { repEmail: "x@churpay.com", repRole: "SALES" }), "Area manager · Sales rep");
+  assert.doesNotMatch(js, /repEmail\?'Sales rep':''/);
+  const routes = await rf(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.equal((routes.match(/as "repRole"/g) || []).length, 2, "the team list and the payslip lines both carry the login type");
+});

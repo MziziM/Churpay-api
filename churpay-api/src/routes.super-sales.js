@@ -3685,13 +3685,13 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   const monthStart = (v) => { const m = /^(\d{4})-(\d{2})/.exec(String(v || "")); if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw failure(400, "Choose a month."); return `${m[1]}-${m[2]}-01`; };
   const prevMonth = (ym) => { const [y, m] = ym.split("-").map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 10); };
   const dateOrNull = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
-  const TEAM_EMPLOYEE_COLUMNS = `id, full_name as "fullName", email, phone, role_title as "roleTitle", lower(rep_email) as "repEmail",
+  const TEAM_EMPLOYEE_COLUMNS = `id, full_name as "fullName", email, phone, role_title as "roleTitle", lower(rep_email) as "repEmail", (select upper(c.super_role) from super_admin_credentials c where lower(c.email) = lower(rep_email) limit 1) as "repRole",
     base_salary_cents as "baseSalaryCents", id_number as "idNumber", date_of_birth as "dateOfBirth", tax_number as "taxNumber",
     medical_dependants as "medicalDependants", bank_name as "bankName", bank_account_holder as "bankAccountHolder",
     bank_account_number as "bankAccountNumber", bank_branch_code as "bankBranchCode", bank_account_type as "bankAccountType",
     start_date as "startDate", end_date as "endDate", status, office_id as "officeId", annual_leave_days::float as "annualLeaveDays", address`;
   const TEAM_ITEM_COLUMNS = `id, run_id as "runId", employee_id as "employeeId", employee_name as "employeeName", role_title as "roleTitle",
-    rep_email as "repEmail", salary_cents as "salaryCents", commission_cents as "commissionCents", commission_churches as "commissionChurches",
+    rep_email as "repEmail", (select upper(c.super_role) from super_admin_credentials c where lower(c.email) = lower(rep_email) limit 1) as "repRole", salary_cents as "salaryCents", commission_cents as "commissionCents", commission_churches as "commissionChurches",
     bonus_cents as "bonusCents", kit_cents as "kitCents", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents",
     gross_cents as "grossCents", paye_cents as "payeCents", uif_employee_cents as "uifEmployeeCents", uif_employer_cents as "uifEmployerCents",
     sdl_cents as "sdlCents", net_cents as "netCents", reimbursement_cents as "reimbursementCents", commission_note as "commissionNote", note,

@@ -4,6 +4,9 @@
    Churpay is registered with SARS; until then they stay at R0 and the screen says so. Uses the CRM's request, forms
    and toast (sales-crm.js), so it looks and behaves like the CRM. */
 (function(){
+  // "Sales rep" only for a Sales login, and never twice (founder 2026-10-21: the CEO, linked to the CRM for his own
+  // churches, was shown as a sales rep; a rep titled "Sales rep" read "Sales rep · Sales rep")
+  function roleLine(title,who){ var t=String(title||'').trim(); var rep=who&&who.repEmail&&String(who.repRole||'').toUpperCase()==='SALES'&&!/sales rep/i.test(t); return [t,rep?'Sales rep':''].filter(Boolean).join(' · '); }
   'use strict';
   var ZONE='Africa/Johannesburg';
   function C(){ return window.SalesCrm; }
@@ -90,7 +93,7 @@
       runCard.appendChild(figs);
       var draft=run.status==='DRAFT';
       var cols=[
-        {label:'Team member',render:function(i){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',i.employeeName)); var subl=[i.roleTitle,i.repEmail?'Sales rep':''].filter(Boolean).join(' · '); if(subl) w.appendChild(make('span','sales-crm-line muted',subl)); return w; }},
+        {label:'Team member',render:function(i){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',i.employeeName)); var subl=roleLine(i.roleTitle,i); if(subl) w.appendChild(make('span','sales-crm-line muted',subl)); return w; }},
         {label:'Salary',align:'right',render:function(i){ return rands(i.salaryCents); }},
         {label:'Commission',align:'right',render:function(i){ if(!i.repEmail) return '–'; var w=make('div','team-pay-cm'); w.appendChild(make('span','',rands(i.commissionCents))); w.appendChild(make('small','',i.commissionNote||(i.commissionChurches+' church'+(i.commissionChurches===1?'':'es')))); return w; }},
         {label:'Bonus and kit',align:'right',render:function(i){ var v=Number(i.bonusCents)+Number(i.kitCents); return v?rands(v):'–'; }},
@@ -163,7 +166,7 @@
           // a regular check-in, and the one step when someone leaves (2026-10-08)
           if(window.ChurpayHr.openReviews&&e.roleTitle!=='CEO') acts.push({label:'Reviews',icon:'messages',onClick:function(){ window.ChurpayHr.openReviews(e); }});
           if(window.ChurpayHr.offboard&&e.status==='ACTIVE'&&e.roleTitle!=='CEO') acts.push({label:'Leaving',icon:'door-exit',cls:'danger',onClick:function(){ window.ChurpayHr.offboard(e, function(){ load(); }); }}); }
-        return {avatar:e.fullName,title:e.fullName,meta:[[e.roleTitle,e.repEmail?'Sales rep':''].filter(Boolean).join(' · ')||'—',o?o.name:'',e.bankName?e.bankName+' ····'+String(e.bankAccountNumber||'').slice(-4):'bank not added'].filter(Boolean).join(' · '),amount:Number(e.baseSalaryCents)>0?rands(e.baseSalaryCents)+' a month':(e.repEmail?'Commission only':'Set salary'),kind:e.status==='ACTIVE'?'ok':'off',word:e.status==='ACTIVE'?'On payroll':'Left',actions:acts}; }, 'Nobody yet. Add your first team member.');
+        return {avatar:e.fullName,title:e.fullName,meta:[roleLine(e.roleTitle,e)||'—',o?o.name:'',e.bankName?e.bankName+' ····'+String(e.bankAccountNumber||'').slice(-4):'bank not added'].filter(Boolean).join(' · '),amount:Number(e.baseSalaryCents)>0?rands(e.baseSalaryCents)+' a month':(e.repEmail?'Commission only':'Set salary'),kind:e.status==='ACTIVE'?'ok':'off',word:e.status==='ACTIVE'?'On payroll':'Left',actions:acts}; }, 'Nobody yet. Add your first team member.');
     }
     function renderPast(){
       clear(pastCard); var runs=state.data?state.data.runs:[];
