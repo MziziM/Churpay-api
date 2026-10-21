@@ -466,8 +466,8 @@
   .ctab .t{font-size:11px; padding-bottom:7px;}
   .ctab .s{border-radius:8px; padding:6px 10px;}
   .page-table-wrap.is-compact{max-height:304px;}
-  table{font-size:12px;}
-  thead th{font-size:11px; padding:9px 0; font-weight:600;}
+  table{font-size:13px;}
+  thead th{font-size:11.5px; padding:9px 0; font-weight:500;}
   tbody td{padding:10px 0;}
   .st{font-size:11.5px; font-weight:700;}
   .donut{gap:18px;}

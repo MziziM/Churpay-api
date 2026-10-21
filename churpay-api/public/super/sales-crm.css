@@ -60,7 +60,7 @@
 .sales-crm-modal .beta-tools .field select{border:0;background:transparent;font:inherit;font-weight:500;font-size:14px;color:var(--ink);padding:0;outline:0;width:100%}
 .sales-crm-modal .beta-tools .btn{align-self:center}
 .sales-crm-modal .tbl{width:100%;border-collapse:collapse;font-size:12px}
-.sales-crm-modal .tbl th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.sales-crm-modal .tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:8px;border-bottom:1px solid var(--line)}
 .sales-crm-modal .tbl td{padding:9px 8px;border-top:1px solid var(--line-2,var(--line))}
 .sales-crm-modal .tbl .r{text-align:right}
 .sales-crm-modal .beta-app-list tbody td{background:transparent!important;border:0!important;border-top:1px solid var(--line-2,var(--line))!important;padding:9px 8px!important;font-size:13px!important;height:auto}
@@ -270,12 +270,12 @@
 .finance .fin-row:first-child{border-top:0}.finance .fin-row b{font-weight:600}.finance .fin-row.muted{color:var(--muted);font-size:13px}
 .finance .fin-pnl-wrap{overflow-x:auto}
 .finance .fin-pnl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;min-width:900px}
-.finance .fin-pnl th{font-size:12px;font-weight:500;color:var(--muted);padding:8px 8px;border-bottom:1px solid var(--line,#E4E7EA);text-align:right;white-space:nowrap}
+.finance .fin-pnl th{font-size:11.5px;font-weight:500;color:var(--muted);padding:8px 8px;border-bottom:1px solid var(--line,#E4E7EA);text-align:right;white-space:nowrap}
 .finance .fin-pnl th:first-child{text-align:left}
 .finance .fin-pnl td{padding:8px;border-top:1px solid var(--line,#E4E7EA);white-space:nowrap}
 .finance .fin-pnl td.num{text-align:right}.finance .fin-pnl td.neg{color:#8A4A33}
 .finance .fin-pnl tr.total td{font-weight:600;background:var(--tint,#EEF1F4)}
-.finance .fin-pnl tr.grand td{font-weight:700;font-size:14px;border-top:2px solid var(--ink,#141B22)}
+.finance .fin-pnl tr.grand td{font-weight:700;font-size:13px;border-top:2px solid var(--ink,#141B22)}
 .finance .fin-plan-pick{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px}
 .finance .fin-plan-pick .field{display:grid;gap:4px;min-width:240px}.finance .fin-plan-pick .field span{font-size:12px;color:var(--muted)}
 .finance .fin-scen{margin-top:12px}

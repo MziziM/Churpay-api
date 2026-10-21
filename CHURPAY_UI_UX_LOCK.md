@@ -98,7 +98,9 @@ The founder asked for the UI/UX to be checked for consistency and then locked "s
 
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
-- Cards have 22px corners. Table cells are 14.5px, headers 12px.
+- Cards have 22px corners.
+- Tables, every portal (locked 2026-10-21, guarded by tests/portal-table-consistency.unit.test.mjs): column heads 11.5px grey (500), cells 13px, the first column (the name) 13px medium. A phone-only size inside @media is the only exception. Change the original rule, never add a second one.
+- A word that does something is a pill button; a word that says how things are stays a status word (2026-10-21, tests/ui-lock).
 
 ### Illustrations
 - One set, `churpay-api/public/admin/illustrations-sunset.svg.html` (64×60 viewBox).
