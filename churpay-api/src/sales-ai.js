@@ -56,6 +56,18 @@ export async function askModel(db, { instructions, input, schema = null, name = 
     const used = await db.one(`select count(*)::int as n from chur_ai_usage where actor = $1 and surface like 'crm_%' and created_at >= date_trunc('day', now() at time zone '${TZ}') at time zone '${TZ}'`, [actor]).catch(() => ({ n: 0 }));
     if (used.n >= DAILY_LIMIT) throw err(429, `You have used the AI ${DAILY_LIMIT} times today. It is back tomorrow.`);
   }
+  // one quiet retry when OpenAI has a passing fault (5xx or a dropped connection); every failure says why in the log
+  // (2026-10-21: two briefs answered 502 with nothing logged)
+  for (let attempt = 1; ; attempt += 1) {
+    try { return await askModelOnce({ instructions, input, schema, name, surface, actor, maxTokens, effort, fetchImpl, env, db }); }
+    catch (e) {
+      console.error(`[sales-ai] ${surface} attempt ${attempt}: ${e?.status || ""} ${e?.message || e}${e?.detail ? ` · ${e.detail}` : ""}`);
+      if (attempt >= 2 || !(e?.status >= 500 || e?.retryable)) throw e;
+      await new Promise((r) => setTimeout(r, 800));
+    }
+  }
+}
+async function askModelOnce({ instructions, input, schema, name, surface, actor, maxTokens, effort, fetchImpl, env, db }) {
   const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 45000);
   try {
     const res = await fetchImpl(RESPONSES_URL, {
@@ -70,14 +82,16 @@ export async function askModel(db, { instructions, input, schema = null, name = 
       signal: controller.signal,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw err(res.status === 429 ? 429 : 502, res.status === 429 ? "The AI is busy. Try again in a minute." : "The AI could not answer right now.");
+    if (!res.ok) throw Object.assign(err(res.status === 429 ? 429 : 502, res.status === 429 ? "The AI is busy. Try again in a minute." : "The AI could not answer right now."),
+      { detail: `OpenAI ${res.status} ${String(data?.error?.type || "")} ${String(data?.error?.message || "").slice(0, 200)}`.trim(), retryable: res.status >= 500 });
     await recordChurAiUsage({ churchId: null, actor, surface, model: data.model, usage: data?.usage }, db).catch(() => {});
     const out = outputText(data);
-    if (!out) throw err(502, "The AI gave no answer. Try again.");
+    if (!out) throw Object.assign(err(502, "The AI gave no answer. Try again."), { detail: `status ${data?.status || "?"} ${JSON.stringify(data?.incomplete_details || "")}`, retryable: true });
     if (!schema) return out;
     try { return JSON.parse(out); } catch { throw err(502, "The AI's answer could not be read. Try again."); }
   } catch (e) {
-    if (e?.name === "AbortError") throw err(504, "The AI took too long. Try again.");
+    if (e?.name === "AbortError") throw Object.assign(err(504, "The AI took too long. Try again."), { detail: "no answer in 45 s" });
+    if (!e?.status) throw Object.assign(err(502, "The AI could not answer right now."), { detail: String(e?.message || e).slice(0, 200), retryable: true });
     throw e;
   } finally { clearTimeout(timer); }
 }

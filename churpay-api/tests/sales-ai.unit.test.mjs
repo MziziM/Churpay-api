@@ -58,3 +58,21 @@ test("the routes keep the CRM's rules: a rep reaches only their churches, the AI
   assert.doesNotMatch(lib, /from members|church_household|transactions/, "members' data never goes to the AI");
   assert.match(lib, /recordChurAiUsage/, "every answer is counted in the owner's AI usage");
 });
+
+test("a passing OpenAI fault is tried once more, the reason is logged, and opening a lead never fails on the AI", async () => {
+  const { askModel } = await import("../src/sales-ai.js");
+  const env = { SALES_AI_ENABLED: "true", OPENAI_API_KEY: "test" };
+  const fakeDb = { one: async () => ({ n: 0 }), none: async () => {} };
+  let calls = 0;
+  const flaky = async () => { calls += 1; return calls === 1
+    ? { ok: false, status: 500, json: async () => ({ error: { type: "server_error", message: "upstream" } }) }
+    : { ok: true, status: 200, json: async () => ({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "Call Pastor Mokoena." }] }] }) }; };
+  const logged = []; const keep = console.error; console.error = (m) => logged.push(String(m));
+  try {
+    const out = await askModel(fakeDb, { instructions: "x", input: "y", surface: "crm_brief", fetchImpl: flaky, env });
+    assert.equal(out, "Call Pastor Mokoena."); assert.equal(calls, 2);
+    assert.match(logged.join("\n"), /\[sales-ai\] crm_brief attempt 1: 502 The AI could not answer right now\. · OpenAI 500 server_error upstream/);
+  } finally { console.error = keep; }
+  const routes = await readFile(new URL("../src/routes.super-sales-ai.js", import.meta.url), "utf8");
+  assert.match(routes, /if \(force\) throw e;\n\s+return \{ brief: row\.ai_brief, at: row\.ai_brief_at, empty: !row\.ai_brief, stale: true/);
+});

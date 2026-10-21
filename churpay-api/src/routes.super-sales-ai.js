@@ -23,7 +23,14 @@ export function mountSalesAi(router, { db, requireSales, wrap, failure, loadLead
     const lead = await loadLead(req, req.params.leadId);
     const row = await db.one(`select ai_brief, ai_brief_at, last_activity_at from sales_leads where id = $1`, [lead.id]);
     const stale = !row.ai_brief || (row.last_activity_at && row.ai_brief_at && new Date(row.last_activity_at) > new Date(row.ai_brief_at));
-    if ((force || stale) && salesAiOn()) return writeBrief(db, { leadId: lead.id, actor: actor(req) });
+    if ((force || stale) && salesAiOn()) {
+      try { return await writeBrief(db, { leadId: lead.id, actor: actor(req) }); }
+      catch (e) {
+        // opening a lead never fails on the AI: the brief it already has, marked as older (the reason is in the log)
+        if (force) throw e;
+        return { brief: row.ai_brief, at: row.ai_brief_at, empty: !row.ai_brief, stale: true, aiError: e?.message || "The AI could not answer right now." };
+      }
+    }
     return { brief: row.ai_brief, at: row.ai_brief_at, empty: !row.ai_brief };
   };
   router.get("/sales/leads/:leadId/ai/brief", requireSales, wrap(async (req, res) => { await loadActor(req); res.json(await briefOf(req, false)); }));
