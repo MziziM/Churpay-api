@@ -3,6 +3,7 @@ import { runServingUnansweredReminders } from "./serving-reminders.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
 import { dispatchMessage, recordMessagingUsage } from "./messaging-router.js";
 import { runVisitorFollowups } from "./visitor-followups.js";
+import { runPastorMonthReports } from "./pastor-month.js";
 import { resolveTwilioContentSid } from "./messaging-twilio.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail, normalizeWebBaseUrl } from "./email-branding.js";
@@ -1455,6 +1456,8 @@ export async function runNotificationJobs({ tz } = {}) {
     results.jobs.onboardingReviewNudge = await runOnboardingReviewNudge({ tz: timezone });
     // visitors who said yes at the desk: the thank-you and the Sunday invite, when due (founder 2026-10-19)
     results.jobs.visitorFollowups = await runVisitorFollowups({ dispatchMessage, contentSidFor: resolveTwilioContentSid }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
+    // the Pastor's month on the 1st from 07:00, a few churches a run (founder 2026-10-21)
+    results.jobs.pastorMonth = await runPastorMonthReports({ dispatchMessage, contentSidFor: resolveTwilioContentSid }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
     results.jobs.reminderExpiry = await runReminderExpiry();
     return results;
   });

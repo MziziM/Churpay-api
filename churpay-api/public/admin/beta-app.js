@@ -2801,7 +2801,7 @@
       forms:function(){ renderLiveForms(); },
       admin:function(){ renderLiveAdmin(); }
     };
-    var tabLabels = { home:'Search home...', giving:'Search finance...', people:'Search people...', life:'Search church life...', forms:'Search forms...', admin:'Search admin...' };
+    var tabLabels = { home:'Search home...', giving:'Search finance...', people:'Search people...', life:'Search church life...', forms:'Search forms...', admin:'Search admin...', reports:'Search reports...' };
     /* New household: choosing the head fills the address from their profile, and the name from their surname. Only
        boxes that are empty (or that this filled earlier) change, so nothing typed is overwritten. */
     function fillHouseholdFromHead(memberPk, form){
@@ -3866,6 +3866,7 @@
       return true;
     }
     function betaSectionAllowed(panelName, sectionKey){
+      if(panelName === 'reports') return true; // Reports gates its own pages from what the server says (beta-reports.js)
       var panelMap = betaSectionAccessMap[panelName] || {};
       var required = panelMap[sectionKey] || [];
       return betaHasPortalAccess(required) && betaSectionTierAllowed(panelName, sectionKey);
@@ -3873,6 +3874,7 @@
     // The Secretary is the church office: Church Life's calendar and the pastors' diaries, nothing else.
     function betaIsSecretary(){ return String((live.profile && live.profile.role) || '').toLowerCase() === 'secretary'; }
     function betaSectionVisible(panelName, sectionKey){
+      if(panelName === 'reports') return true;
       if(betaIsSecretary()) return panelName === 'life' && (sectionKey === 'calendar' || sectionKey === 'pastor-diary');
       if(betaSectionAllowed(panelName, sectionKey)) return true;
       return panelName === 'giving' && sectionKey === 'pledges' && betaHasPortalAccess(['finance','transactions','statements']);
@@ -3885,6 +3887,8 @@
       if(panelName === 'life') return betaHasPortalAccess(['operations','communications']);
       if(panelName === 'forms') return betaHasPortalAccess(['forms']);
       if(panelName === 'admin') return betaHasPortalAccess(['settings','projects','jobs','forms']);
+      // Reports (2026-10-21): the main admin, the pastor, finance and group or team leaders; the server says what each sees
+      if(panelName === 'reports') return ['admin','super','pastor','finance','accountant','connect_group_leader','kids_team','prayer_team_lead','teacher','usher','volunteer','comms'].indexOf(String((live.portalAccess && live.portalAccess.role) || (live.profile && live.profile.role) || 'admin').toLowerCase()) >= 0;
       return false;
     }
     function betaActionAllowed(action){
@@ -8591,7 +8595,7 @@
     }
     function refreshActiveSectionPage(){
       var panel = document.querySelector('.panel.active');
-      if(!panel) return;
+      if(!panel || panel.getAttribute('data-panel') === 'reports') return;
       var activeButton = panel.querySelector('.section-tabs button.active');
       if(activeButton) showSectionPage(panel, activeButton.getAttribute('data-section') || sectionKeyFromLabel(activeButton.textContent), { silent:true });
     }

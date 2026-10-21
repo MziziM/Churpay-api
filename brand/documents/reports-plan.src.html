@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churpay Pastor Reports</title>
+<style>
+{{PORTAL_CSS}}
+/* only what the portal has no piece for yet: line charts with a trend, grouped bars, a funnel, share bars */
+html{scroll-behavior:smooth}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.chart{width:100%;height:auto;display:block;margin-top:12px;overflow:visible}
+.chart text{font-size:11px;fill:var(--muted);font-family:inherit}
+.chart .grid{stroke:var(--line2);stroke-width:1}
+.chart .end{font-size:12px;font-weight:600;fill:var(--ink)}
+.legend{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend i.dash{height:2px;width:14px;border-radius:0;vertical-align:3px;background:none;border-top:2px dashed var(--faint)}
+.share{display:grid;gap:9px;margin-top:12px}
+.share div{display:grid;grid-template-columns:118px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:13px}
+.share b{font-weight:500}
+.share span.t{height:10px;border-radius:999px;background:var(--chart-data-soft);overflow:hidden}
+.share span.t i{display:block;height:100%;border-radius:999px;background:var(--chart-data)}
+.share em{font-style:normal;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.funnel{display:grid;gap:8px;margin-top:12px}
+.funnel div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.funnel span.f{height:30px;border-radius:9px;background:var(--chart-data);color:#fff;display:flex;align-items:center;padding:0 10px;font-weight:600;font-size:12.5px;min-width:44px;box-sizing:border-box}
+.funnel div:nth-child(2) span.f{background:var(--chart-data-mid)}
+.funnel div:nth-child(3) span.f{background:var(--chart-data-dark)}
+.funnel div:nth-child(4) span.f{background:var(--amber)}
+.up{color:#2E7D5B}.dn{color:#B4472F}
+.delta{font-size:12.5px;font-weight:600;margin-left:8px}
+.spark{width:90px;height:26px;vertical-align:middle}
+td.trend{width:100px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 14px}
+@media (max-width:700px){.share div{grid-template-columns:96px minmax(0,1fr) 56px}.funnel div{grid-template-columns:110px minmax(0,1fr)}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+  <button type="button" class="active"><i class="ti ti-chart-line"></i> Reports</button>
+  <button type="button"><i class="ti ti-adjustments"></i> Admin</button>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>October 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Proposal · nothing built yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="reports">
+  <div class="greet sun"><div><h1>Reports</h1><p>Grace Family Church · October 2026 · sample numbers for a church of about 400 on a Sunday</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><div><b>Giving is up 9% on last October; attendance up 6%</b><span>14 regular givers have gone quiet · 19 of 46 first-timers came back · 5 decisions for you</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-growth"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Report sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-layout-dashboard"></i></span><span class="qa-label">Pastor's view</span></button>
+    <button type="button" data-go="giving"><span class="ci"><i class="ti ti-coin"></i></span><span class="qa-label">Giving</span></button>
+    <button type="button" data-go="finance"><span class="ci"><i class="ti ti-wallet"></i></span><span class="qa-label">Finance</span></button>
+    <button type="button" data-go="people"><span class="ci"><i class="ti ti-users"></i></span><span class="qa-label">People</span></button>
+    <button type="button" data-go="services"><span class="ci"><i class="ti ti-building-church"></i></span><span class="qa-label">Services</span></button>
+    <button type="button" data-go="ministry"><span class="ci"><i class="ti ti-heart-handshake"></i></span><span class="qa-label">Groups and serving</span></button>
+    <button type="button" data-go="sent"><span class="ci"><i class="ti ti-send"></i></span><span class="qa-label">Reports sent out</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">5</b></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="What this is for"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><div class="bg-body"><b>Reports: the church's story in numbers, for the pastor and the board</b><p>Pastors are professionals; they should open one page and see whether the church is growing, where the money comes from and goes, and who needs a call. Every chart here uses data Churpay already keeps: gifts, cash counts, expenses, budgets, check-ins, people, groups, serving, children and follow-ups. Nothing needs typing in. This page is the plan; nothing is built.</p></div></section>
+
+  <div class="pick"><button type="button" class="chip on">This month</button><button type="button" class="chip">Quarter</button><button type="button" class="chip">Financial year</button><button type="button" class="chip">Custom</button><span style="flex:1"></span><button type="button" class="chip"><i class="ti ti-building"></i> All branches</button><button type="button" class="chip"><i class="ti ti-arrows-diff"></i> Compare: last year</button><button type="button" class="chip"><i class="ti ti-file-type-pdf"></i> Download PDF</button></div>
+
+  <!-- ===== PASTOR'S VIEW ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Pastor's view</h3><p>Four trends and the people behind them. Every card opens its full report.</p></div><div class="acts"><button type="button" class="chip"><i class="ti ti-sparkles"></i> Ask about these numbers</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Giving</h3><div class="sub">By month, this year against last</div><div class="ic"><span class="ic-go" data-go="giving"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Giving</em></span></div>
+        <div class="close-num"><b class="num">R149k</b><span>October <em class="delta up">+9%</em> · R1.32m this financial year</span></div>
+        <svg class="chart" data-chart="giving-yoy" viewBox="0 0 320 130"></svg>
+        <div class="legend"><span><i style="background:var(--chart-data)"></i>2026</span><span><i class="dash"></i>2025</span></div></section>
+      <section class="card"><h3>Sunday attendance</h3><div class="sub">Average a Sunday, last 12 weeks</div><div class="ic"><span class="ic-go" data-go="services"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Services</em></span></div>
+        <div class="close-num"><b class="num">412</b><span>a Sunday <em class="delta up">+6%</em> · 31 online</span></div>
+        <svg class="chart" data-chart="attendance" viewBox="0 0 320 130"></svg>
+        <div class="legend"><span><i style="background:var(--chart-data)"></i>In person</span><span><i style="background:var(--chart-data-soft)"></i>First-timers</span></div></section>
+      <section class="card"><h3>People</h3><div class="sub">Everyone on the church's list, 12 months</div><div class="ic"><span class="ic-go" data-go="people"><i class="ti ti-arrow-up-right"></i><em class="ic-t">People</em></span></div>
+        <div class="close-num"><b class="num">1 284</b><span>people <em class="delta up">+38</em> this month · 412 households</span></div>
+        <svg class="chart" data-chart="people" viewBox="0 0 320 130"></svg>
+        <div class="legend"><span><i style="background:var(--chart-data)"></i>Everyone</span><span><i style="background:var(--chart-data-mid)"></i>New that month</span></div></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>Needs the pastor's eye</h3><div class="sub">Worked out from this month's numbers · each opens the list of people</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>14 regular givers have gone quiet</b><small>Gave most months last year, nothing in 60 days · R9 800 a month between them</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Call</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>37 people missed the last four Sundays</b><small>Members who came most weeks before · 9 are in a group, so their leader is told too</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Follow up</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-greeter"/></svg><span><b>19 of 46 first-timers came back</b><small>41% · last quarter 33% · the visitor thank-you on WhatsApp started this month</small></span><em class="stw wait"><i class="ti ti-trending-up"></i>Better</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Budget: 71% spent, 10 months in</b><small>On track · Youth is at 96% with two months to go</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>On track</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-shirt"/></svg><span><b>9 volunteers served every Sunday this month</b><small>Worship and kids church · worth a rest before they burn out</small></span><em class="stw wait"><i class="ti ti-clock"></i>Watch</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== GIVING ===== -->
+  <div class="plan-sec" id="giving">
+    <div class="sunset-page-head"><div><h3>Giving</h3><p>Where the money comes from, how people give, and whether giving is healthy, not only how much came in.</p></div><div class="acts"><button type="button" class="chip"><i class="ti ti-download"></i> Excel</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Giving by fund</h3><div class="sub">October · share of R148 600</div>
+        <div class="share">
+          <div><b>Tithe</b><span class="t"><i style="width:58%"></i></span><em>R86 200</em></div>
+          <div><b>Offering</b><span class="t"><i style="width:22%"></i></span><em>R32 700</em></div>
+          <div><b>Building</b><span class="t"><i style="width:11%"></i></span><em>R16 300</em></div>
+          <div><b>Missions</b><span class="t"><i style="width:5%"></i></span><em>R7 400</em></div>
+          <div><b>Feeding scheme</b><span class="t"><i style="width:4%"></i></span><em>R6 000</em></div>
+        </div></section>
+      <section class="card"><h3>How people give</h3><div class="sub">Share given digitally, 12 months</div>
+        <div class="close-num"><b class="num">76%</b><span>digital in October <em class="delta up">+24 pts</em> in a year</span></div>
+        <svg class="chart" data-chart="digital" viewBox="0 0 320 110"></svg>
+        <div class="share">
+          <div><b>App</b><span class="t"><i style="width:46%"></i></span><em>46%</em></div>
+          <div><b>Cash</b><span class="t"><i style="width:24%"></i></span><em>24%</em></div>
+          <div><b>Card on the web</b><span class="t"><i style="width:18%"></i></span><em>18%</em></div>
+          <div><b>EFT</b><span class="t"><i style="width:9%"></i></span><em>9%</em></div>
+          <div><b>QR at the door</b><span class="t"><i style="width:3%"></i></span><em>3%</em></div>
+        </div></section>
+      <section class="card"><h3>Givers</h3><div class="sub">People, not rands · October</div>
+        <div class="kpis two"><div><span>Gave this month</span><b class="num">318</b></div><div><span>Give every month</span><b class="num">96</b></div></div>
+        <div class="kpis two"><div><span>Average gift</span><b class="num">R420</b></div><div><span>Givers per 100 at church</span><b class="num">77</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>23 first-time givers</b><small>8 were visitors this year</small></span><em class="stw new"><i class="ti ti-sparkles"></i>New</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>14 gone quiet</b><small>Nothing in 60 days</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>List</em></div>
+        </div></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>Fund targets and pledges</h3><div class="sub">Progress against what the church set · financial year to date</div>
+      <div class="rails">
+        <div><div class="h"><b>Building fund · R450 000 by June 2027</b><span class="num">R268 000 · 60%</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div><div class="h"><b>Missions · R80 000 this year</b><span class="num">R61 500 · 77%</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div></div>
+        <div><div class="h"><b>Pledges · 64 people pledged R312 000</b><span class="num">R190 300 paid · 61%</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      </div></section>
+  </div>
+
+  <!-- ===== FINANCE ===== -->
+  <div class="plan-sec" id="finance">
+    <div class="sunset-page-head"><div><h3>Finance</h3><p>For the pastor, the treasurer and the board: money in against money out, the budget and how long the reserves last.</p></div><div class="acts"><button type="button" class="chip"><i class="ti ti-file-type-pdf"></i> Board pack</button><button type="button" class="chip"><i class="ti ti-download"></i> Accountant workbook</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card" style="grid-column:span 2"><h3>Money in and money out</h3><div class="sub">Last six months · all funds</div>
+        <svg class="chart" data-chart="inout" viewBox="0 0 640 170"></svg>
+        <div class="legend"><span><i style="background:var(--chart-data)"></i>Income</span><span><i style="background:var(--chart-data-soft)"></i>Expenses</span><span><i style="background:var(--amber)"></i>Surplus</span></div></section>
+      <section class="card"><h3>Reserves</h3><div class="sub">Cash in the bank and how long it lasts</div>
+        <div class="close-num"><b class="num">3.4</b><span>months of costs in the bank · R412 000</span></div>
+        <svg class="chart" data-chart="reserves" viewBox="0 0 320 110"></svg>
+        <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Every bank line matched</b><small>Statement to 18 Oct · 3 waiting in Bank inbox</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Clean</em></div></div></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>Budget against actual</h3><div class="sub">Financial year March 2026 to February 2027 · 10 of 12 months gone (83%)</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Budget against actual">
+        <thead><tr><th>Category</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">Used</th><th>12 months</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Salaries and stipends</td><td class="r">R780 000</td><td class="r">R650 000</td><td class="r">83%</td><td class="trend"><svg class="spark" data-spark="5,5,5,5,5,5,5,5,5,5"></svg></td><td><em class="stw ok"><i class="ti ti-circle-check-filled"></i>On track</em></td></tr>
+          <tr><td>Building and rent</td><td class="r">R264 000</td><td class="r">R198 000</td><td class="r">75%</td><td class="trend"><svg class="spark" data-spark="4,4,4,5,4,4,4,4,4,4"></svg></td><td><em class="stw ok"><i class="ti ti-circle-check-filled"></i>On track</em></td></tr>
+          <tr><td>Youth</td><td class="r">R48 000</td><td class="r">R46 100</td><td class="r">96%</td><td class="trend"><svg class="spark" data-spark="2,3,2,4,3,6,5,7,6,8"></svg></td><td><em class="stw late"><i class="ti ti-alert-circle"></i>Nearly out</em></td></tr>
+          <tr><td>Outreach and feeding</td><td class="r">R60 000</td><td class="r">R31 200</td><td class="r">52%</td><td class="trend"><svg class="spark" data-spark="3,3,2,3,4,3,3,4,3,3"></svg></td><td><em class="stw wait"><i class="ti ti-clock"></i>Underspent</em></td></tr>
+          <tr><td>Media and sound</td><td class="r">R36 000</td><td class="r">R27 900</td><td class="r">78%</td><td class="trend"><svg class="spark" data-spark="1,2,6,2,1,2,1,5,2,2"></svg></td><td><em class="stw ok"><i class="ti ti-circle-check-filled"></i>On track</em></td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">Finance › Reports keeps the finance pack, cashbook, trial balance, fund balances, ledger and 18A summary as they are; this page puts the picture on top of them.</p></section>
+  </div>
+
+  <!-- ===== PEOPLE ===== -->
+  <div class="plan-sec" id="people">
+    <div class="sunset-page-head"><div><h3>People</h3><p>Is the church growing, who is new, who is drifting, and who is in it.</p></div><div class="acts"><button type="button" class="chip"><i class="ti ti-download"></i> Excel</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>From visitor to member</h3><div class="sub">First-timers from July to September, followed to today</div>
+        <div class="funnel">
+          <div><b>Came once</b><span class="f" style="width:100%">146</span></div>
+          <div><b>Came back</b><span class="f" style="width:41%">60</span></div>
+          <div><b>Joined a group</b><span class="f" style="width:19%">28</span></div>
+          <div><b>Became members</b><span class="f" style="width:13%">19</span></div>
+        </div>
+        <p class="plan-fine" style="margin:12px 0 0">Visitors who said yes to WhatsApp came back 1.6 times as often.</p></section>
+      <section class="card"><h3>Who is in the church</h3><div class="sub">Ages, from date of birth · 1 106 with one on record</div>
+        <svg class="chart" data-chart="ages" viewBox="0 0 320 140"></svg>
+        <div class="kpis two"><div><span>Women · men</span><b class="num">58 · 42</b></div><div><span>Families with children</span><b class="num">168</b></div></div></section>
+      <section class="card"><h3>Joined and left</h3><div class="sub">Members by month, 12 months</div>
+        <svg class="chart" data-chart="joinleft" viewBox="0 0 320 130"></svg>
+        <div class="legend"><span><i style="background:var(--chart-data)"></i>Joined</span><span><i style="background:var(--chart-data-soft)"></i>Moved, left or inactive</span></div></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>Moments that matter</h3><div class="sub">This quarter · from Church Life</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-candle"/></svg><span><b>11 decisions for Christ</b><small>After the altar call · 9 have someone following up · 2 waiting</small></span><em class="stw wait"><i class="ti ti-clock"></i>2 waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mic"/></svg><span><b>7 testimonies shared</b><small>4 in a service plan</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Shared</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-pray"/></svg><span><b>132 prayer requests</b><small>118 prayed for by the team · 14 answered testimonies</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Covered</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== SERVICES ===== -->
+  <div class="plan-sec" id="services">
+    <div class="sunset-page-head"><div><h3>Services</h3><p>Every service, in person and online, and the children's church.</p></div><div class="acts"><button type="button" class="chip"><i class="ti ti-download"></i> Excel</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card" style="grid-column:span 2"><h3>Attendance by service</h3><div class="sub">Each Sunday, last 12 weeks</div>
+        <svg class="chart" data-chart="byservice" viewBox="0 0 640 170"></svg>
+        <div class="legend"><span><i style="background:var(--chart-data)"></i>10:30 main</span><span><i style="background:var(--chart-data-mid)"></i>08:00 early</span><span><i style="background:var(--amber)"></i>Online</span><span><i style="background:var(--chart-data-dark)"></i>Children</span></div></section>
+      <section class="card"><h3>Sunday at a glance</h3><div class="sub">Last Sunday, 18 October</div>
+        <div class="kpis two"><div><span>In person</span><b class="num">398</b></div><div><span>Online</span><b class="num">34</b></div></div>
+        <div class="kpis two"><div><span>Children checked in</span><b class="num">86</b></div><div><span>First-timers</span><b class="num">12</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>How people checked in</b><small>App 52% · door tablet 31% · usher 17%</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>83% self</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>23 said they couldn't come</b><small>Work 9 · travel 7 · sick 5 · other 2</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Told us</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== GROUPS AND SERVING ===== -->
+  <div class="plan-sec" id="ministry">
+    <div class="sunset-page-head"><div><h3>Groups and serving</h3><p>How many people are connected beyond Sunday, and whether the volunteers are holding up.</p></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Connected</h3><div class="sub">Sunday regulars who are also in a group or serving</div>
+        <div class="close-num"><b class="num">58%</b><span>of regulars <em class="delta up">+5 pts</em> this quarter</span></div>
+        <svg class="chart" data-chart="connected" viewBox="0 0 320 110"></svg></section>
+      <section class="card" style="grid-column:span 2"><h3>Groups</h3><div class="sub">14 groups · attendance at meetings, last 8 weeks</div>
+        <div class="page-table-wrap beta-app-list"><table aria-label="Groups">
+          <thead><tr><th>Group</th><th class="r">Members</th><th class="r">Came</th><th>8 weeks</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Young adults, Wednesday</td><td class="r">42</td><td class="r">78%</td><td class="trend"><svg class="spark" data-spark="5,6,6,7,6,7,8,8"></svg></td><td><em class="stw ok"><i class="ti ti-trending-up"></i>Growing</em></td></tr>
+            <tr><td>Men's breakfast</td><td class="r">28</td><td class="r">64%</td><td class="trend"><svg class="spark" data-spark="6,6,5,6,6,5,6,6"></svg></td><td><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Steady</em></td></tr>
+            <tr><td>Soweto home group</td><td class="r">17</td><td class="r">41%</td><td class="trend"><svg class="spark" data-spark="7,6,6,5,5,4,4,3"></svg></td><td><em class="stw late"><i class="ti ti-trending-down"></i>Dropping</em></td></tr>
+          </tbody></table></div></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>Volunteers</h3><div class="sub">84 people serving · October</div>
+      <div class="kpis two"><div><span>Said yes when asked</span><b class="num">92%</b></div><div><span>Teams short for Sunday</span><b class="num">1</b></div></div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-child"/></svg><span><b>Kids church needs 2 more for the 10:30</b><small>One leader per 8 children · 31 children at 10:30 last Sunday</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Short</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-guitar"/></svg><span><b>9 people served all four Sundays</b><small>Mostly worship and sound</small></span><em class="stw wait"><i class="ti ti-clock"></i>Rest</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== REPORTS SENT OUT ===== -->
+  <div class="plan-sec" id="sent">
+    <div class="sunset-page-head"><div><h3>Reports sent out</h3><p>The numbers go to the people who need them, without anyone building a spreadsheet.</p></div></div>
+    <section class="card"><h3>Ready-made reports</h3><div class="sub">PDF in the portal look · by email, and a short version on WhatsApp</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Pastor's month</b><small>On the 1st: giving, attendance, people, the five things that need the pastor's eye · 2 pages</small></span><em class="stw new"><i class="ti ti-calendar"></i>Monthly</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Board pack</b><small>Finance with budget against actual, reserves, people and ministry trends · for the board or elders</small></span><em class="stw new"><i class="ti ti-calendar"></i>Quarterly</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Annual report for the AGM</b><small>The year in numbers, with last year beside it · ready for the congregation</small></span><em class="stw new"><i class="ti ti-calendar"></i>Yearly</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Ministry leader reports</b><small>Each group or team leader gets only their own people and trends</small></span><em class="stw new"><i class="ti ti-calendar"></i>Monthly</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>Ask CHUR AI about the numbers</b><small>"Why was giving down in July?" answered from these reports, inside the church's own data</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Any time</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== DECISIONS ===== -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing gets built until these are answered.</p></div></div>
+    <section class="card"><h3>Five questions</h3><div class="sub">Reply in chat</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-window"/></svg><span><b>1 · Where does it live?</b><small>A new Reports pill in the top bar (as drawn), or a Reports page inside each tab (Finance, People, Church Life)</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>2 · Who sees what?</b><small>Suggested: pastor and finance see money; admins see people and services; leaders see their own group</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>3 · Which plans get it?</b><small>Pastor's view on every plan; full reports, board pack and PDFs on Growth and up?</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>4 · Send the Pastor's month on the 1st?</b><small>By email, with the short version on WhatsApp (counts against the church's message allowance)</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>5 · Build order</b><small>Suggested: Pastor's view and Giving first, then Finance, People, Services, Groups, then the reports sent out</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · Pastor reports plan · October 2026 · sample numbers</p>
+<script>
+(function(){
+  var NS="http://www.w3.org/2000/svg", M=["Nov","Dec","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct"];
+  var W=["26 Jul","2 Aug","9","16","23","30","6 Sep","13","20","27","4 Oct","11","18"].slice(1);
+  function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+  function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()||v;}
+  function fmt(v,money){if(money)return v>=1000?"R"+Math.round(v/1000)+"k":"R"+v;return String(v).replace(/\B(?=(\d{3})+(?!\d))/g," ");}
+  // one chart: lines (with an area under the first), or grouped/stacked bars; y from 0, gridlines, x labels, the last value printed
+  function chart(svg,o){
+    var vb=svg.viewBox.baseVal,w=vb.width,h=vb.height,l=o.left||34,r=o.right||40,t=8,b=20,iw=w-l-r,ih=h-t-b;
+    var all=[];o.series.forEach(function(s){all=all.concat(s.values)});
+    var max=o.max||Math.max.apply(null,all)*1.12,min=o.min||0,n=o.labels.length,y=function(v){return t+ih-(v-min)/(max-min)*ih};
+    for(var g=0;g<=3;g++){var v=min+(max-min)*g/3;el("line",{x1:l,x2:w-r,y1:y(v),y2:y(v),"class":"grid"},svg);var tx=el("text",{x:l-6,y:y(v)+4,"text-anchor":"end"},svg);tx.textContent=o.pct?Math.round(v)+"%":fmt(Math.round(v),o.money);}
+    var step=o.bars?iw/n:iw/(n-1),xs=function(i){return o.bars?l+step*i+step/2:l+step*i};
+    o.labels.forEach(function(s,i){if(o.every&&(n-1-i)%o.every)return;var tx=el("text",{x:xs(i),y:h-4,"text-anchor":"middle"},svg);tx.textContent=s;});
+    if(o.bars){
+      var k=o.series.length,bw=Math.min(22,(step*0.7)/(o.stack?1:k));
+      o.labels.forEach(function(_,i){var base=0;o.series.forEach(function(s,si){var v=s.values[i],x=o.stack?xs(i)-bw/2:xs(i)-(bw*k)/2+si*bw,y0=o.stack?y(base+v):y(v),y1=o.stack?y(base):y(0);el("rect",{x:x+1,y:y0,width:bw-2,height:Math.max(1,y1-y0),rx:3,fill:css(s.color)},svg);if(o.stack)base+=v;});});
+    }else{
+      o.series.forEach(function(s,si){
+        var pts=s.values.map(function(v,i){return xs(i)+","+y(v)}).join(" ");
+        if(si===0&&!o.noArea)el("polygon",{points:xs(0)+","+y(min)+" "+pts+" "+xs(n-1)+","+y(min),fill:css("--chart-data-soft"),opacity:.55},svg);
+        el("polyline",{points:pts,fill:"none",stroke:css(s.color),"stroke-width":s.dash?1.6:2.4,"stroke-dasharray":s.dash?"4 4":"","stroke-linecap":"round","stroke-linejoin":"round"},svg);
+        if(!s.dash){var lv=s.values[n-1];el("circle",{cx:xs(n-1),cy:y(lv),r:3.6,fill:css(s.color)},svg);if(!s.quiet){var tx=el("text",{x:xs(n-1)+6,y:y(lv)+4,"class":"end"},svg);tx.textContent=o.pct?lv+"%":fmt(lv,o.money);}}
+      });
+      if(o.overlayBars){var ob=o.overlayBars,bmax=Math.max.apply(null,ob)*3;ob.forEach(function(v,i){var bh=v/bmax*ih;el("rect",{x:xs(i)-5,y:t+ih-bh,width:10,height:bh,rx:2,fill:css("--chart-data-mid"),opacity:.75},svg);});}
+    }
+  }
+  function spark(svg){var v=svg.getAttribute("data-spark").split(",").map(Number),mx=Math.max.apply(null,v),mn=Math.min.apply(null,v);svg.setAttribute("viewBox","0 0 90 26");var pts=v.map(function(x,i){return (2+i*86/(v.length-1))+","+(23-(x-mn)/((mx-mn)||1)*20)}).join(" ");var up=v[v.length-1]>=v[0];el("polyline",{points:pts,fill:"none",stroke:css(up?"--chart-data":"--chart-data-dark"),"stroke-width":2,"stroke-linecap":"round","stroke-linejoin":"round"},svg);}
+  var C={
+    "giving-yoy":{labels:M,every:2,money:true,series:[{color:"--chart-data",values:[121,168,98,112,129,118,124,131,109,138,141,149].map(function(x){return x*1000})},{color:"--faint",dash:true,values:[110,151,92,101,117,112,113,120,104,124,128,136].map(function(x){return x*1000})}]},
+    "attendance":{labels:W,every:3,min:0,series:[{color:"--chart-data",values:[371,382,377,390,402,396,388,405,411,398,421,432]}],overlayBars:[9,11,7,14,12,10,8,13,15,11,16,12]},
+    "people":{labels:M,every:2,min:900,series:[{color:"--chart-data",values:[1084,1101,1098,1117,1140,1159,1163,1190,1214,1230,1246,1284]}],overlayBars:[22,25,14,27,31,28,19,33,35,29,30,38]},
+    "digital":{labels:M,every:3,pct:true,max:100,series:[{color:"--chart-data",values:[52,55,54,57,60,62,63,66,68,71,73,76]}]},
+    "inout":{labels:["May","Jun","Jul","Aug","Sep","Oct"],money:true,bars:true,left:44,series:[{color:"--chart-data",values:[124000,131000,109000,138000,141000,149000]},{color:"--chart-data-soft",values:[112000,118000,106000,119000,122000,124000]},{color:"--amber",values:[12000,13000,3000,19000,19000,25000]}]},
+    "reserves":{labels:M,every:3,money:true,left:40,series:[{color:"--chart-data",values:[298000,322000,301000,309000,318000,326000,338000,351000,339000,362000,384000,412000]}]},
+    "ages":{labels:["0–12","13–18","19–35","36–59","60+"],bars:true,series:[{color:"--chart-data",values:[214,118,341,302,131]}]},
+    "joinleft":{labels:M,every:2,bars:true,series:[{color:"--chart-data",values:[12,8,10,14,15,11,16,13,18,14,17,21]},{color:"--chart-data-soft",values:[4,6,5,3,4,7,5,4,6,5,4,6]}]},
+    "byservice":{labels:W,every:2,stack:true,bars:true,series:[{color:"--chart-data",values:[232,238,236,244,250,247,241,252,256,248,262,268]},{color:"--chart-data-mid",values:[112,116,113,118,122,119,117,123,124,120,127,130]},{color:"--amber",values:[27,28,28,28,30,30,30,30,31,30,32,34]},{color:"--chart-data-dark",values:[71,74,72,78,80,77,75,81,83,79,84,86]}]},
+    "connected":{labels:["Q4","Q1","Q2","Q3","Oct"],pct:true,max:100,series:[{color:"--chart-data",values:[44,47,51,53,58]}]}
+  };
+  document.querySelectorAll("svg[data-chart]").forEach(function(s){var o=C[s.getAttribute("data-chart")];if(o)chart(s,o);});
+  document.querySelectorAll("svg[data-spark]").forEach(spark);
+})();
+document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go)});});
+</script>
+</div></main>
+</div>
+</body>
+</html>

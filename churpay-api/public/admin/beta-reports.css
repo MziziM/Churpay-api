@@ -1,0 +1,65 @@
+/* Reports (2026-10-21): only what the portal had no piece for: charts drawn to the card's width, share bars, the
+   visitor-to-member funnel, the period strip. Cards, rows, kpis, close-num, rails, tables are the portal's own. */
+.panel[data-panel="reports"] .rp-grid{display:grid;gap:14px;margin:0 0 14px}
+.rp-grid-1{grid-template-columns:minmax(0,1fr)}
+.rp-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rp-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rp-grid-2-1{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.rp-grid-1-2{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.rp-grid > *{min-width:0}
+/* trend cards share their rows (title, figure, chart, legend), so the charts in a row start and end on one line */
+@supports (grid-template-rows:subgrid){.rp-grid > .rp-trend{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;align-content:start}}
+.rp-card .rp-head h3{margin:0}
+.rp-card .close-num span{line-height:1.45}
+.rp-chart{width:100%;margin-top:14px;position:relative}
+.rp-svg{display:block;overflow:visible}
+.rp-svg .rp-gl{stroke:var(--line2,var(--line));stroke-width:1}
+.rp-svg .rp-tick{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.rp-svg .rp-end{font-size:12px;font-weight:600;fill:var(--ink);font-variant-numeric:tabular-nums}
+.rp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.rp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.rp-legend i.dash{width:14px;height:0;border-top:2px dashed var(--faint);border-radius:0;vertical-align:3px}
+.rp-share{display:grid;gap:9px;margin-top:14px}
+.rp-share > div{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) 72px;gap:10px;align-items:center;font-size:13px}
+.rp-share b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-share .t{height:10px;border-radius:999px;background:var(--chart-data-soft);overflow:hidden}
+.rp-share .t i{display:block;height:100%;border-radius:999px;background:var(--chart-data)}
+.rp-share em{font-style:normal;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.rp-funnel{display:grid;gap:8px;margin-top:14px}
+.rp-funnel > div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.rp-funnel b{font-weight:500}
+.rp-funnel .f{height:30px;border-radius:9px;color:#fff;display:flex;align-items:center;padding:0 10px;font-weight:600;font-size:12.5px;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.rp-funnel .f0{background:var(--chart-data)}.rp-funnel .f1{background:var(--chart-data-mid)}.rp-funnel .f2{background:var(--chart-data-dark)}.rp-funnel .f3{background:var(--amber)}
+.rp-period{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.rp-period .chip{display:inline-flex}
+.rp-period .chip.on{background:var(--action);color:var(--on-action);border-color:var(--action);font-weight:500}
+.rp-sp{flex:1}
+.rp-date{font-size:12px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.rp-date input{height:32px;border-radius:999px;border:1px solid var(--line);padding:0 12px;background:var(--card);color:var(--ink);font:inherit;font-size:12px}
+.panel[data-panel="reports"] .rp-wide{margin:0 0 14px}
+.rp-empty{color:var(--muted);font-size:13px;margin:14px 0 4px}
+.rp-fine{font-size:12px;color:var(--muted);margin:2px 4px 14px;max-width:90ch}
+.rp-subhead{font-size:12px;color:var(--muted);margin-top:16px}
+.rp-spark{width:90px;height:26px;vertical-align:middle;display:block}
+.rp-trendcell{width:100px}
+.rp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.rows > [data-rp-list],.rows > [data-rp-print],.rp-list > [data-person-action]{cursor:pointer}
+.rp-modal{position:fixed;inset:0;background:rgba(20,27,34,.35);display:grid;place-items:center;z-index:1200;padding:16px}
+.rp-modal-card{width:min(560px,100%);max-height:80vh;overflow:auto}
+@media (max-width:1100px){.rp-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-grid-2-1,.rp-grid-1-2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.rp-grid-3,.rp-grid-2{grid-template-columns:minmax(0,1fr)}.rp-sp{display:none}}
+/* the printable board pack and annual report: a sheet in the page, drawn off-screen at paper width, shown only in print */
+#rpPrint{display:none}
+#rpPrint[data-drawing]{display:block;position:absolute;left:-10000px;top:0;width:700px}
+.rp-print .rp-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rp-print .rp-grid-2-1,.rp-print .rp-grid-1-2{grid-template-columns:minmax(0,1fr)}
+.rp-print .rp-grid{display:grid;gap:10px;margin:0 0 10px}
+.rp-print .rp-print-page{margin-bottom:16px}
+.rp-print .sunset-page-head .acts,.rp-print .greet-art{display:none}
+@media print{@page{size:A4;margin:12mm}
+  html.rp-printing body > *:not(#rpPrint){display:none!important}
+  html.rp-printing #rpPrint{display:block;width:700px}
+  html.rp-printing body{background:#fff}
+  .rp-print .card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}
+  .rp-print .rp-print-page + .rp-print-page{break-before:page}
+  .rp-print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

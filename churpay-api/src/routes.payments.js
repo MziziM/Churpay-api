@@ -1,4 +1,6 @@
 import { recordVisitorKeepInTouch } from "./visitor-followups.js";
+import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
+import { sendPastorMonth } from "./pastor-month.js";
 import {
   addFinanceCategory,
   deleteStatementRule,
@@ -53560,6 +53562,68 @@ router.get(
     }
   }
 );
+
+// Reports (founder 2026-10-21): the pastor's and the board's picture of the church: giving, finance, people, services,
+// groups and serving, with trends. pastor-reports.js decides what each role on each plan may see and gathers it.
+const PASTOR_REPORT_SQL = Object.freeze({
+  TX_BASE_STATUS_EXPR,
+  TX_EFFECTIVE_DATE_SQL,
+  PI_SOURCE_UPPER_SQL,
+  CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL,
+  VISITOR_TAG_SQL: (alias) => VISITOR_PROFILE_TAG_FILTER_SQL.replace(/%PROFILE_ALIAS%/g, alias),
+});
+async function pastorReportAccessFor(req) {
+  const churchId = req.user?.church_id || req.user?.churchId || null;
+  const platformFee = churchId ? await resolveChurchPlatformFeeConfig(db, churchId).catch(() => null) : null;
+  return { churchId, access: reportAccess(normalizeChurchStaffRole(req.user?.role), normalizePlatformFeeTierCode(platformFee?.tierCode)) };
+}
+router.get("/admin/reports/pastor", requireStaff, async (req, res) => {
+  try {
+    const { churchId, access } = await pastorReportAccessFor(req);
+    if (!churchId) return res.status(400).json({ error: "Join a church first." });
+    if (!access.sections.length) return res.status(403).json({ error: "Reports are for the pastor, the main admin, finance and group leaders.", code: "REPORTS_ROLE" });
+    const period = reportPeriod({ from: req.query?.from, to: req.query?.to, fyStart: req.query?.fyStart });
+    const report = await buildPastorReport(db, { churchId, period, access, campusId: req.query?.campusId || null, leaderPk: req.user?.id || null, sql: PASTOR_REPORT_SQL });
+    const settings = await loadAdminPortalSettingsForChurch(churchId);
+    report.monthly = { on: settings?.pastorMonthEmail !== false };
+    report.churchName = (await db.oneOrNone("select name from churches where id = $1", [churchId]))?.name || "";
+    return res.json(report);
+  } catch (err) {
+    console.error("[admin/reports/pastor] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not build the reports. Try again." });
+  }
+});
+// the Pastor's month on the 1st: on unless the main admin switches it off
+router.post("/admin/reports/pastor/monthly", requireAdmin, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const on = req.body?.on !== false && req.body?.on !== "false";
+    await db.none(
+      `update churches set admin_portal_settings = coalesce(admin_portal_settings, '{}'::jsonb) || jsonb_build_object('pastorMonthEmail', $2::boolean) where id = $1`,
+      [churchId, on]
+    );
+    clearAdminPortalAccessCache(churchId);
+    return res.json({ ok: true, on });
+  } catch (err) {
+    console.error("[admin/reports/pastor/monthly] error", err?.message || err);
+    return res.status(500).json({ error: "Could not save that. Try again." });
+  }
+});
+// "Email me last month's report now": the same email the 1st sends, to the person asking only
+router.post("/admin/reports/pastor/send-me", requireStaff, async (req, res) => {
+  try {
+    const { churchId, access } = await pastorReportAccessFor(req);
+    if (!churchId) return res.status(400).json({ error: "Join a church first." });
+    if (!access.money && !access.people) return res.status(403).json({ error: "The Pastor's month is for the pastor, the main admin and finance." });
+    const result = await sendPastorMonth({ churchId, onlyMemberId: req.user?.id, sql: PASTOR_REPORT_SQL, force: true });
+    if (!result.sent) return res.status(400).json({ error: result.reason || "There is no email address on your account." });
+    return res.json({ ok: true, to: result.to });
+  } catch (err) {
+    console.error("[admin/reports/pastor/send-me] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not send the report. Try again." });
+  }
+});
 
 router.get(
   "/admin/expense-audit-logs",

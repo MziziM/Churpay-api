@@ -274,6 +274,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/beta-sunset.css?v=20260923betafirst14" />
+<link rel="stylesheet" href="/admin/beta-reports.css?v=20261021rp1" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <script src="/admin/passkeys.js?v=20261009pk1"></script>
 <script src="/admin/beta-guide.js?v=20261010guide1"></script>
@@ -545,6 +546,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script>window.BETA_SUNSET={portal:"admin"};</script>
 <script src="/admin/beta-sunset.js?v=20260923betafirst14" defer></script>
 <script src="/admin/beta-calendar.js?v=20260921cal8" defer></script>
+<script src="/admin/beta-reports.js?v=20261021rp1" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -569,6 +571,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button" data-tab="giving"><i class="ti ti-wallet" aria-hidden="true"></i> Finance</button>
       <button type="button" data-tab="people"><i class="ti ti-users" aria-hidden="true"></i> People</button>
       <button type="button" data-tab="life"><i class="ti ti-building-church" aria-hidden="true"></i> Church Life</button>
+      <button type="button" data-tab="reports"><i class="ti ti-chart-line" aria-hidden="true"></i> Reports</button>
       <button type="button" data-tab="forms" data-in-admin><i class="ti ti-forms" aria-hidden="true"></i> Forms</button>
       <button type="button" data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
     </nav>
@@ -835,6 +838,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   </section>
 
   <!-- FORMS -->
+  <section class="panel has-sunset" data-panel="reports" aria-label="Reports"></section>
+
   <section class="panel" data-panel="forms">
     <div class="section-tabs is-grouped" aria-label="Forms sections">
       <div class="section-tab-group">
