@@ -48,6 +48,16 @@
 .rp-modal-card{width:min(560px,100%);max-height:80vh;overflow:auto}
 @media (max-width:1100px){.rp-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-grid-2-1,.rp-grid-1-2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.rp-grid-3,.rp-grid-2{grid-template-columns:minmax(0,1fr)}.rp-sp{display:none}}
+/* the values behind a month or week (point, tap, or arrow keys) */
+.rp-svg:focus{outline:none}.rp-svg:focus-visible{outline:2px solid var(--action);outline-offset:4px;border-radius:6px}
+.rp-svg .rp-guide{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;opacity:.35}
+.rp-tip{position:absolute;top:0;transform:translate(-50%,-6px);z-index:3;pointer-events:none;background:var(--action);color:var(--on-action);border-radius:12px;padding:8px 11px;font-size:12px;display:grid;gap:3px;min-width:140px;box-shadow:0 6px 18px rgba(16,24,40,.18)}
+.rp-tip[hidden]{display:none}
+.rp-tip b{font-weight:500;margin-bottom:2px}
+.rp-tip span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rp-tip span i{width:8px;height:8px;border-radius:2px;flex:none}
+.rp-tip span em{font-style:normal;margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums;font-weight:500}
+.rp-chart{cursor:crosshair}
 /* CHUR AI reads the numbers */
 .rp-ai .rp-ai-empty{display:flex;gap:14px;align-items:center;margin-top:12px}
 .rp-ai .rp-ai-empty svg{width:64px;height:60px;flex:none}

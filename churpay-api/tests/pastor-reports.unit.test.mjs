@@ -142,3 +142,15 @@ test("CHUR AI reads the reports from figures only: the sections the reader may o
 test("the Pastor's month WhatsApp waits for Meta's approval of its template", async () => {
   assert.match(await read("../src/pastor-month.js"), /contentSidFor\("pastor_month"\) && \(await whatsappTemplateApproved\(contentSidFor\("pastor_month"\)\)/);
 });
+
+test("every chart shows the values behind a month or week: point, tap or arrow keys, never hover-only", async () => {
+  const js = await read("../public/admin/beta-reports.js");
+  assert.match(js, /root\.addEventListener\('pointermove', function \(ev\) \{ if \(ev\.pointerType === 'mouse'\) show\(at\(ev\)\); \}\);/);
+  assert.match(js, /root\.addEventListener\('pointerdown'/, "a tap opens it on a phone or tablet");
+  assert.match(js, /ev\.key === 'ArrowLeft' \|\| ev\.key === 'ArrowRight'/, "and the keyboard steps through it");
+  assert.match(js, /if \(!host\.closest\('#rpPrint'\)\) hitLayer\(host, root, tipInfo\);/);
+  assert.match(js, /tipFmt: money/, "full rands in the tooltip, short ones on the axis");
+  assert.match(js, /if \(isOpen === wasOpen\) return;/, "the portal touching the panel's classes no longer redraws (and wipes) the charts");
+  assert.match(js, /if \(Math\.floor\(h\.clientWidth\) !== h\.__w\) draw\(h\);/);
+  assert.match(await read("../public/admin/beta-reports.css"), /\.rp-tip\{position:absolute;/);
+});

@@ -32,6 +32,7 @@
   function pctText(v) { return (v > 0 ? '+' : '') + String(v).replace('.', ',') + '%'; }
   function delta(v, suffix) { if (v == null || !isFinite(v)) return ''; return '<em class="' + (v < 0 ? 'dn' : 'up') + '">' + pctText(v) + '</em>' + (suffix ? ' ' + esc(suffix) : ''); }
   function monthLabel(ym) { var m = Number(String(ym).slice(5, 7)); return MONTHS[m - 1] || ym; }
+  function monthTitle(ym) { var m = Number(String(ym).slice(5, 7)); return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1] + ' ' + String(ym).slice(0, 4); }
   function dayLabel(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? '' : x.getDate() + ' ' + MONTHS[x.getMonth()]; }
   function longDay(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function card(title, sub, body, extra) { return '<section class="card rp-card' + (extra ? ' ' + extra : '') + '"><div class="rp-head"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div></div>' + body + '</section>'; }
@@ -65,6 +66,7 @@
     var spec = host.__spec; if (!spec) return;
     host.innerHTML = '';
     var W = Math.max(220, Math.floor(host.clientWidth || host.getBoundingClientRect().width || 320)), H = spec.height || 150;
+    host.__w = Math.floor(host.clientWidth); // redrawn only when the card's width really changes (an open tooltip stays)
     var fmt = spec.fmt || count, labels = spec.labels || [], N = labels.length; if (!N) return;
     var all = []; spec.series.forEach(function (s) { all = all.concat(s.values.filter(function (v) { return v != null; }).map(n)); });
     if (spec.stack) { all = labels.map(function (_, i) { return spec.series.reduce(function (a, s) { return a + n(s.values[i]); }, 0); }); }
@@ -90,6 +92,13 @@
       var half = textWidth(l) / 2, cx = Math.min(Math.max(x(i), half + 1), W - half - 1);
       node('text', { x: cx, y: H - 6, 'text-anchor': 'middle', class: 'rp-tick' }, root, l);
     });
+    var tipRows = labels.map(function (_, i) {
+      var rows = spec.series.filter(function (sv) { return sv.values[i] != null; }).map(function (sv) { return { name: sv.name, color: sv.color, text: (spec.tipFmt || fmt)(n(sv.values[i])) }; });
+      if (spec.stack && rows.length > 1) rows.push({ name: 'Total', color: '--ink', text: (spec.tipFmt || fmt)(spec.series.reduce(function (a, sv) { return a + n(sv.values[i]); }, 0)) });
+      if (spec.overlay && spec.overlay.values[i] != null) rows.push({ name: spec.overlay.name, color: spec.overlay.color, text: count(spec.overlay.values[i]) });
+      return rows;
+    });
+    var tipInfo = { top: top, ih: ih, left: left, band: band, N: N, bars: !!spec.bars, x: x, rows: tipRows, titles: spec.titles || labels };
     if (spec.bars) {
       var k = spec.stack ? 1 : spec.series.length, gap = Math.max(2, Math.min(6, band * 0.08));
       var groupW = Math.min(band * 0.72, k * 26), bw = (groupW - gap * (k - 1)) / k;
@@ -122,6 +131,32 @@
       });
       if (endSeries && lastIdx(endSeries.values) >= 0) { var li = lastIdx(endSeries.values), lv = n(endSeries.values[li]); node('text', { x: x(li) + 8, y: y(Math.max(lv, sc.min)) + 4, class: 'rp-end' }, root, fmt(lv)); }
     }
+    if (!host.closest('#rpPrint')) hitLayer(host, root, tipInfo);
+  }
+  // the values behind any month or week: point at it, tap it, or step with the arrow keys (founder 2026-10-21: "i cant
+  // hover over the report graphs to see past numbers"; never hover-only)
+  function hitLayer(host, root, g) {
+    var guide = node('line', { x1: 0, x2: 0, y1: g.top, y2: g.top + g.ih, class: 'rp-guide', visibility: 'hidden' }, root);
+    root.setAttribute('tabindex', '0'); root.setAttribute('focusable', 'true');
+    var tip = document.createElement('div'); tip.className = 'rp-tip'; tip.hidden = true; host.appendChild(tip);
+    var current = -1;
+    var show = function (i) {
+      if (i < 0 || i >= g.N) return; current = i;
+      var rows = g.rows[i], gx = g.x(i);
+      tip.innerHTML = '<b>' + esc(g.titles[i]) + '</b>' + (rows.length ? rows.map(function (r) { return '<span><i style="background:var(' + r.color + ')"></i>' + esc(r.name) + '<em>' + esc(r.text) + '</em></span>'; }).join('') : '<span>Nothing recorded</span>');
+      tip.hidden = false;
+      var half = tip.offsetWidth / 2, w = host.clientWidth;
+      tip.style.left = Math.max(half, Math.min(w - half, gx)) + 'px';
+      guide.setAttribute('x1', gx); guide.setAttribute('x2', gx); guide.setAttribute('visibility', 'visible');
+    };
+    var hide = function () { tip.hidden = true; guide.setAttribute('visibility', 'hidden'); current = -1; };
+    var at = function (ev) { var r = root.getBoundingClientRect(), px = ev.clientX - r.left; var i = g.bars ? Math.floor((px - g.left) / g.band) : Math.round((px - g.left) / g.band); return Math.max(0, Math.min(g.N - 1, i)); };
+    root.addEventListener('pointermove', function (ev) { if (ev.pointerType === 'mouse') show(at(ev)); });
+    root.addEventListener('pointerdown', function (ev) { var i = at(ev); if (ev.pointerType !== 'mouse' && i === current) hide(); else show(i); });
+    root.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') hide(); });
+    root.addEventListener('focus', function () { show(current >= 0 ? current : g.N - 1); });
+    root.addEventListener('blur', hide);
+    root.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); show(Math.max(0, Math.min(g.N - 1, (current < 0 ? g.N - 1 : current) + (ev.key === 'ArrowLeft' ? -1 : 1)))); } if (ev.key === 'Escape') hide(); });
   }
   function chart(spec) { var id = 'rpc' + Math.random().toString(36).slice(2, 9); chart.queue[id] = spec; return '<div class="rp-chart" data-rp-chart="' + id + '" style="height:' + (spec.height || 150) + 'px"></div>'; }
   chart.queue = {};
@@ -157,17 +192,17 @@
     if (g) {
       var months = g.months || [];
       cards.push(card('Giving', 'By month, this year against last', '<div class="close-num"><b class="num">' + short(g.total) + '</b><span>' + esc(periodWords()) + ' ' + delta(g.change, 'on last year') + '<br>' + short(g.financialYear) + ' this financial year</span></div>' +
-        (months.length ? chart({ title: 'Giving by month', labels: months.map(function (x) { return monthLabel(x.month); }), fmt: short, series: [{ name: 'This year', color: '--chart-data', values: months.map(function (x) { return x.total; }), area: true }, { name: 'Last year', color: '--faint', dash: true, values: months.map(function (x) { return x.lastYear; }) }] }) + legend([{ name: 'This year', color: '--chart-data' }, { name: 'Last year', dash: true }]) : empty('No gifts yet.')), 'rp-trend'));
+        (months.length ? chart({ title: 'Giving by month', labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, series: [{ name: 'This year', color: '--chart-data', values: months.map(function (x) { return x.total; }), area: true }, { name: 'Last year', color: '--faint', dash: true, values: months.map(function (x) { return x.lastYear; }) }] }) + legend([{ name: 'This year', color: '--chart-data' }, { name: 'Last year', dash: true }]) : empty('No gifts yet.')), 'rp-trend'));
     }
     if (s) {
       var weeks = s.weeks || [];
       cards.push(card('Sunday attendance', 'In person each week, last 12 weeks', '<div class="close-num"><b class="num">' + count(s.average) + '</b><span>a Sunday ' + delta(s.change, 'on the 12 weeks before') + (s.onlineAverage ? '<br>' + count(s.onlineAverage) + ' online' : '') + '</span></div>' +
-        (s.inPerson && s.inPerson.some(Boolean) ? chart({ title: 'Attendance', labels: weeks.map(dayLabel), series: [{ name: 'In person', color: '--chart-data', values: s.inPerson.map(function (v) { return v > 0 ? v : null; }), area: true }], overlay: { name: 'First-timers', color: '--chart-data-mid', values: s.firstTimers || [] } }) + legend([{ name: 'In person', color: '--chart-data' }, { name: 'First-timers', color: '--chart-data-mid' }]) : empty('No check-ins or headcounts in the last 12 weeks.')), 'rp-trend'));
+        (s.inPerson && s.inPerson.some(Boolean) ? chart({ title: 'Attendance', labels: weeks.map(dayLabel), titles: weeks.map(function (w) { return 'Week of ' + dayLabel(w); }), series: [{ name: 'In person', color: '--chart-data', values: s.inPerson.map(function (v) { return v > 0 ? v : null; }), area: true }], overlay: { name: 'First-timers', color: '--chart-data-mid', values: s.firstTimers || [] } }) + legend([{ name: 'In person', color: '--chart-data' }, { name: 'First-timers', color: '--chart-data-mid' }]) : empty('No check-ins or headcounts in the last 12 weeks.')), 'rp-trend'));
     }
     if (p) {
       var pm = p.months || [];
       cards.push(card('People', "Everyone on the church's list, 12 months", '<div class="close-num"><b class="num">' + count(p.everyone) + '</b><span>people' + (p.new ? ' <em class="up">+' + count(p.new) + '</em> ' + esc(periodWords()) : '') + '<br>' + count(p.households) + ' households</span></div>' +
-        (pm.length ? chart({ title: 'People', zoom: true, labels: pm.map(function (x) { return monthLabel(x.month); }), series: [{ name: 'Everyone', color: '--chart-data', values: pm.map(function (x) { return x.everyone; }), area: true }], overlay: { name: 'Joined that month', color: '--chart-data-mid', values: pm.map(function (x) { return x.joined; }) } }) + legend([{ name: 'Everyone', color: '--chart-data' }, { name: 'Joined that month', color: '--chart-data-mid' }]) : empty('No one on the list yet.')), 'rp-trend'));
+        (pm.length ? chart({ title: 'People', zoom: true, labels: pm.map(function (x) { return monthLabel(x.month); }), titles: pm.map(function (x) { return monthTitle(x.month); }), series: [{ name: 'Everyone', color: '--chart-data', values: pm.map(function (x) { return x.everyone; }), area: true }], overlay: { name: 'Joined that month', color: '--chart-data-mid', values: pm.map(function (x) { return x.joined; }) } }) + legend([{ name: 'Everyone', color: '--chart-data' }, { name: 'Joined that month', color: '--chart-data-mid' }]) : empty('No one on the list yet.')), 'rp-trend'));
     }
     var eye = (d.attention || []).map(function (a) {
       if (a.key === 'quiet') return row('ob-coins', a.count ? a.count + ' regular giver' + (a.count === 1 ? ' has' : 's have') + ' gone quiet' : 'No regular giver has gone quiet', a.count ? 'Gave in three or more months last year, nothing in 60 days · about ' + money(a.monthly) + ' a month between them' : 'Everyone who gives regularly gave in the last 60 days', a.count ? 'late' : 'ok', a.count ? 'See who' : 'All well', a.count ? ' data-rp-list="quiet"' : '');
@@ -190,7 +225,7 @@
     var top = [
       card('Giving by fund', periodWords() + ' · ' + money(g.total), byFund.length ? shares(byFund, money) : empty('No gifts in this period.'), 'rp-flat'),
       card('How people give', 'Share given digitally, 12 months', (last != null ? '<div class="close-num"><b class="num">' + last + '%</b><span>digital' + (first != null && digital.length > 1 ? ' <em class="' + (last - first < 0 ? 'dn' : 'up') + '">' + (last - first > 0 ? '+' : '') + (last - first) + ' pts</em> in ' + digital.length + ' months' : '') + '</span></div>' : '') +
-        (digital.length > 1 ? chart({ title: 'Digital share', height: 120, labels: digital.map(function (x) { return monthLabel(x.month); }), max: 100, fmt: function (v) { return Math.round(v) + '%'; }, series: [{ name: 'Digital', color: '--chart-data', values: digital.map(function (x) { return x.digitalShare; }), area: true }] }) : '') +
+        (digital.length > 1 ? chart({ title: 'Digital share', height: 120, labels: digital.map(function (x) { return monthLabel(x.month); }), titles: digital.map(function (x) { return monthTitle(x.month); }), max: 100, fmt: function (v) { return Math.round(v) + '%'; }, series: [{ name: 'Digital', color: '--chart-data', values: digital.map(function (x) { return x.digitalShare; }), area: true }] }) : '') +
         (byMethod.length ? shares(byMethod) : empty('No gifts in this period.')), 'rp-flat'),
       card('Givers', 'People, not rands · ' + periodWords(), '<div class="kpis two"><div><span>Gave</span><b class="num">' + count(g.givers) + '</b></div><div><span>Give every month</span><b class="num">' + count(g.recurringGivers) + '</b></div></div>' +
         '<div class="kpis two"><div><span>Average gift</span><b class="num">' + money(g.averageGift) + '</b></div><div><span>Gifts</span><b class="num">' + count(g.gifts) + '</b></div></div>' +
@@ -204,7 +239,7 @@
     var railHtml = rails.map(function (r) { var p = r.target ? Math.min(100, Math.round((n(r.have) / r.target) * 100)) : 0, on = Math.round(p / 100 * 12), b = ''; for (var i = 0; i < 12; i++) b += '<i' + (i < on ? ' class="on"' : '') + '></i>'; return '<div><div class="h"><b>' + esc(r.name) + '</b><span class="num">' + money(r.have) + (r.paid ? ' paid' : '') + ' · ' + p + '%</span></div><div class="bricks sm">' + b + '</div></div>'; }).join('');
     return '<div class="sunset-page-head"><div><h3>Giving</h3><p>Where the money comes from, how people give, and whether giving is healthy.</p></div></div>' +
       '<div class="rp-grid rp-grid-3">' + top.join('') + '</div>' +
-      card('Giving by month', 'This year against last, 12 months', months.length ? chart({ title: 'Giving by month', height: 190, labels: months.map(function (x) { return monthLabel(x.month); }), fmt: short, bars: true, series: [{ name: 'Last year', color: '--chart-data-soft', values: months.map(function (x) { return x.lastYear; }) }, { name: 'This year', color: '--chart-data', values: months.map(function (x) { return x.total; }) }] }) + legend([{ name: 'This year', color: '--chart-data' }, { name: 'Last year', color: '--chart-data-soft' }]) : empty('No gifts yet.'), 'rp-wide') +
+      card('Giving by month', 'This year against last, 12 months', months.length ? chart({ title: 'Giving by month', height: 190, labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, bars: true, series: [{ name: 'Last year', color: '--chart-data-soft', values: months.map(function (x) { return x.lastYear; }) }, { name: 'This year', color: '--chart-data', values: months.map(function (x) { return x.total; }) }] }) + legend([{ name: 'This year', color: '--chart-data' }, { name: 'Last year', color: '--chart-data-soft' }]) : empty('No gifts yet.'), 'rp-wide') +
       (rails.length ? card('Targets and pledges', 'Progress against what the church set', '<div class="rails">' + railHtml + '</div>', 'rp-wide') : '');
   }
 
@@ -220,8 +255,8 @@
     var fy = new Date(b.from + 'T12:00:00'), fyEnd = new Date(b.to + 'T12:00:00');
     return '<div class="sunset-page-head"><div><h3>Finance</h3><p>Money in against money out, how long the reserves last, and the budget.</p></div><div class="acts"><button type="button" class="chip" data-rp-print="board"><i class="ti ti-file-type-pdf"></i> Board pack</button></div></div>' +
       '<div class="rp-grid rp-grid-2-1">' +
-      card('Money in and money out', 'Last six months · giving, other income and expenses', months.length ? chart({ title: 'Money in and out', height: 190, labels: months.map(function (x) { return monthLabel(x.month); }), fmt: short, bars: true, series: [{ name: 'Income', color: '--chart-data', values: months.map(function (x) { return x.income; }) }, { name: 'Expenses', color: '--chart-data-soft', values: months.map(function (x) { return x.expenses; }) }, { name: 'Surplus', color: '--amber', values: months.map(function (x) { return Math.max(0, x.surplus); }) }] }) + legend([{ name: 'Income', color: '--chart-data' }, { name: 'Expenses', color: '--chart-data-soft' }, { name: 'Surplus', color: '--amber' }]) : empty('Nothing recorded yet.'), 'rp-flat') +
-      card('Reserves', 'Cash in the bank and how long it lasts', r ? '<div class="close-num"><b class="num">' + (r.months != null ? String(r.months).replace('.', ',') : '—') + '</b><span>months of costs · ' + money(r.balance) + '<br>bank statement of ' + dayLabel(r.asOf) + '</span></div>' + (bal.length > 1 ? chart({ title: 'Bank balance', height: 120, labels: bal.map(function (x) { return monthLabel(x.month); }), fmt: short, series: [{ name: 'Balance', color: '--chart-data', values: bal.map(function (x) { return x.balance; }), area: true }] }) : '') +
+      card('Money in and money out', 'Last six months · giving, other income and expenses', months.length ? chart({ title: 'Money in and out', height: 190, labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, bars: true, series: [{ name: 'Income', color: '--chart-data', values: months.map(function (x) { return x.income; }) }, { name: 'Expenses', color: '--chart-data-soft', values: months.map(function (x) { return x.expenses; }) }, { name: 'Surplus', color: '--amber', values: months.map(function (x) { return Math.max(0, x.surplus); }) }] }) + legend([{ name: 'Income', color: '--chart-data' }, { name: 'Expenses', color: '--chart-data-soft' }, { name: 'Surplus', color: '--amber' }]) : empty('Nothing recorded yet.'), 'rp-flat') +
+      card('Reserves', 'Cash in the bank and how long it lasts', r ? '<div class="close-num"><b class="num">' + (r.months != null ? String(r.months).replace('.', ',') : '—') + '</b><span>months of costs · ' + money(r.balance) + '<br>bank statement of ' + dayLabel(r.asOf) + '</span></div>' + (bal.length > 1 ? chart({ title: 'Bank balance', height: 120, labels: bal.map(function (x) { return monthLabel(x.month); }), titles: bal.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, series: [{ name: 'Balance', color: '--chart-data', values: bal.map(function (x) { return x.balance; }), area: true }] }) : '') +
         '<div class="rows">' + row('ob-bank', f.bankInbox ? f.bankInbox + ' bank line' + (f.bankInbox === 1 ? '' : 's') + ' waiting' : 'Every bank line matched', 'Finance › Bank inbox', f.bankInbox ? 'wait' : 'ok', f.bankInbox ? 'Match' : 'Clean') + '</div>'
         : empty('Import a bank statement in Finance and the balance and reserves show here.'), 'rp-flat') + '</div>' +
       card('Budget against actual', 'Financial year ' + MONTHS[fy.getMonth()] + ' ' + fy.getFullYear() + ' to ' + MONTHS[fyEnd.getMonth()] + ' ' + fyEnd.getFullYear() + ' · spending in the budgeted months so far, against their budget', budgetRows ? '<div class="page-table-wrap beta-app-list"><table aria-label="Budget against actual"><thead><tr><th>Category</th><th class="r">Year budget</th><th class="r">Budget to date</th><th class="r">Spent</th><th class="r">Used</th><th>By month</th><th></th></tr></thead><tbody>' + budgetRows + '</tbody></table></div>' : empty('Set a budget in Finance › Budget and it is measured here.'), 'rp-wide') +
@@ -238,7 +273,7 @@
       card('From visitor to member', 'First visits from ' + dayLabel(fu.from) + ' to ' + dayLabel(fu.to) + ', followed to today', funnel, 'rp-flat') +
       card('Who is in the church', 'Ages, from date of birth · ' + count(p.withBirthday) + ' with one on record', (p.ages && p.withBirthday ? chart({ title: 'Ages', height: 150, bars: true, labels: p.ages.map(function (a) { return a.label; }), series: [{ name: 'People', color: '--chart-data', values: p.ages.map(function (a) { return a.count; }) }] }) : empty('Add dates of birth in People and the ages show here.')) +
         '<div class="kpis two"><div><span>Women · men</span><b class="num">' + (n(p.women) + n(p.men) ? Math.round(n(p.women) / (n(p.women) + n(p.men)) * 100) + ' · ' + Math.round(n(p.men) / (n(p.women) + n(p.men)) * 100) : '—') + '</b></div><div><span>Families with children</span><b class="num">' + count(p.families) + '</b></div></div>', 'rp-flat') +
-      card('Joined and left', 'People by month, 12 months', months.length ? chart({ title: 'Joined and left', height: 150, bars: true, labels: months.map(function (x) { return monthLabel(x.month); }), series: [{ name: 'Joined', color: '--chart-data', values: months.map(function (x) { return x.joined; }) }, { name: 'Left or removed', color: '--chart-data-soft', values: months.map(function (x) { return x.left; }) }] }) + legend([{ name: 'Joined', color: '--chart-data' }, { name: 'Left or removed', color: '--chart-data-soft' }]) : empty('No one yet.'), 'rp-flat') + '</div>' +
+      card('Joined and left', 'People by month, 12 months', months.length ? chart({ title: 'Joined and left', height: 150, bars: true, labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), series: [{ name: 'Joined', color: '--chart-data', values: months.map(function (x) { return x.joined; }) }, { name: 'Left or removed', color: '--chart-data-soft', values: months.map(function (x) { return x.left; }) }] }) + legend([{ name: 'Joined', color: '--chart-data' }, { name: 'Left or removed', color: '--chart-data-soft' }]) : empty('No one yet.'), 'rp-flat') + '</div>' +
       card('Moments that matter', periodWords() + ' · from Church Life', '<div class="rows">' +
         row('ob-candle', count(m.decisions) + ' decision' + (m.decisions === 1 ? '' : 's') + ' for Christ', m.decisions ? (m.decisions - m.decisionsOpen) + ' followed up · ' + m.decisionsOpen + ' waiting' : 'Recorded after the altar call', m.decisionsOpen ? 'wait' : m.decisions ? 'ok' : 'off', m.decisionsOpen ? m.decisionsOpen + ' waiting' : m.decisions ? 'Followed up' : 'None') +
         row('ob-mic', count(m.testimonies) + ' testimon' + (m.testimonies === 1 ? 'y' : 'ies'), m.testimoniesShared + ' in a service', m.testimonies ? 'ok' : 'off', m.testimonies ? 'Shared' : 'None') +
@@ -252,7 +287,7 @@
     var methods = ls ? (ls.methods || []).map(function (m) { return { label: CHECKIN[m.method] || m.method, value: m.count }; }) : [];
     return '<div class="sunset-page-head"><div><h3>Services</h3><p>Every service, in person and online, and the children\'s church.</p></div></div>' +
       '<div class="rp-grid rp-grid-2-1">' +
-      card('Attendance by service', 'Each week, last 12 weeks', byService.length ? chart({ title: 'Attendance by service', height: 200, bars: true, stack: true, labels: weeks.map(dayLabel), series: byService }) + legend(byService) : empty('No services with attendance in the last 12 weeks.'), 'rp-flat') +
+      card('Attendance by service', 'Each week, last 12 weeks', byService.length ? chart({ title: 'Attendance by service', height: 200, bars: true, stack: true, labels: weeks.map(dayLabel), titles: weeks.map(function (w) { return 'Week of ' + dayLabel(w); }), series: byService }) + legend(byService) : empty('No services with attendance in the last 12 weeks.'), 'rp-flat') +
       card('The last service day', ls ? longDay(ls.date) : 'Nothing yet', ls ? '<div class="kpis two"><div><span>In person</span><b class="num">' + count(ls.inPerson) + '</b></div><div><span>Online</span><b class="num">' + count(ls.online) + '</b></div></div><div class="kpis two"><div><span>Children</span><b class="num">' + count(ls.children) + '</b></div><div><span>First-timers</span><b class="num">' + count(ls.firstTimers) + '</b></div></div>' +
         (methods.length ? '<div class="rp-subhead">How people checked in</div>' + shares(methods) : '') : empty('Check-ins and headcounts show here.'), 'rp-flat') + '</div>' +
       card("Couldn't come", periodWords() + ' · what people told the church', (s.apologies || []).length ? shares(s.apologies.map(function (a) { return { label: a.reason, value: a.count }; }), count) : empty('No one sent an apology in this period.'), 'rp-wide');
@@ -269,7 +304,7 @@
     return '<div class="sunset-page-head"><div><h3>' + (leaderOnly ? 'Your groups' : 'Groups and serving') + '</h3><p>' + (leaderOnly ? 'The groups you lead: who came, and the trend.' : 'How many people are connected beyond Sunday, and whether the volunteers are holding up.') + '</p></div></div>' +
       (leaderOnly ? card('Groups', 'Attendance at meetings, last 8 weeks', table, 'rp-wide') + '<div data-rp-ai-host>' + aiCard() + '</div>' :
       '<div class="rp-grid rp-grid-1-2">' +
-      card('Connected', 'Sunday regulars who are also in a group or serving', lastCon ? '<div class="close-num"><b class="num">' + lastCon.share + '%</b><span>of ' + count(lastCon.regulars) + ' regulars' + (con.length > 1 ? ' <em class="' + (lastCon.share - con[0].share < 0 ? 'dn' : 'up') + '">' + (lastCon.share - con[0].share > 0 ? '+' : '') + (lastCon.share - con[0].share) + ' pts</em> in ' + con.length + ' months' : '') + '</span></div>' + (con.length > 1 ? chart({ title: 'Connected', height: 120, labels: con.map(function (x) { return monthLabel(x.month); }), max: 100, fmt: function (val) { return Math.round(val) + '%'; }, series: [{ name: 'Connected', color: '--chart-data', values: con.map(function (x) { return x.share; }), area: true }] }) : '') : empty('Regulars are people who came three or more times in eight weeks.'), 'rp-flat') +
+      card('Connected', 'Sunday regulars who are also in a group or serving', lastCon ? '<div class="close-num"><b class="num">' + lastCon.share + '%</b><span>of ' + count(lastCon.regulars) + ' regulars' + (con.length > 1 ? ' <em class="' + (lastCon.share - con[0].share < 0 ? 'dn' : 'up') + '">' + (lastCon.share - con[0].share > 0 ? '+' : '') + (lastCon.share - con[0].share) + ' pts</em> in ' + con.length + ' months' : '') + '</span></div>' + (con.length > 1 ? chart({ title: 'Connected', height: 120, labels: con.map(function (x) { return monthLabel(x.month); }), titles: con.map(function (x) { return monthTitle(x.month); }), max: 100, fmt: function (val) { return Math.round(val) + '%'; }, series: [{ name: 'Connected', color: '--chart-data', values: con.map(function (x) { return x.share; }), area: true }] }) : '') : empty('Regulars are people who came three or more times in eight weeks.'), 'rp-flat') +
       card('Groups', groups.length + ' group' + (groups.length === 1 ? '' : 's') + ' · attendance at meetings, last 8 weeks', table, 'rp-flat') + '</div>' +
       (v ? card('Volunteers', count(v.serving) + ' people serving · ' + periodWords(), '<div class="kpis two"><div><span>Said yes when asked</span><b class="num">' + (v.yesRate == null ? '—' : v.yesRate + '%') + '</b></div><div><span>Asked to serve</span><b class="num">' + count(v.asked) + '</b></div></div><div class="rows">' +
         row('ob-shirt', count(v.everyWeek) + ' served every service day', v.days ? v.days + ' service day' + (v.days === 1 ? '' : 's') + ' with a roster in this period' : 'No rosters in this period', v.everyWeek ? 'wait' : 'ok', v.everyWeek ? 'Rest' : 'Shared out') +
@@ -451,7 +486,7 @@
   function onKey(ev) { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest('[data-rp-print],[data-rp-list]')) { ev.preventDefault(); onClick(ev); } }
 
   var resizeTimer = 0;
-  window.addEventListener('resize', function () { window.clearTimeout(resizeTimer); resizeTimer = window.setTimeout(function () { if (state.panel && state.panel.classList.contains('active')) $$('[data-rp-chart]', state.panel).forEach(draw); }, 150); });
+  window.addEventListener('resize', function () { window.clearTimeout(resizeTimer); resizeTimer = window.setTimeout(function () { if (state.panel && state.panel.classList.contains('active')) $$('[data-rp-chart]', state.panel).forEach(function (h) { if (Math.floor(h.clientWidth) !== h.__w) draw(h); }); }, 150); });
 
   function start() {
     var panel = document.querySelector('.panel[data-panel="reports"]'); if (!panel) return;
@@ -461,7 +496,12 @@
     panel.addEventListener('keydown', onKey);
     panel.addEventListener('submit', function (ev) { var f = ev.target.closest('[data-rp-ai-ask]'); if (!f) return; ev.preventDefault(); var q = String((f.elements.q || {}).value || '').trim(); if (q.length >= 3) aiAsk(q); });
     var m = /^#reports\/([a-z]+)/.exec(location.hash || ''); if (m) state.page = m[1];
-    var open = function () { if (!panel.classList.contains('active')) return; if (!state.data && !state.fetching) load(); else if (state.data) { window.requestAnimationFrame(function () { $$('[data-rp-chart]', panel).forEach(draw); }); } };
+    // only when the panel opens (other portal code touches its classes as the mouse moves, which wiped an open tooltip)
+    var wasOpen = false;
+    var open = function () {
+      var isOpen = panel.classList.contains('active'); if (isOpen === wasOpen) return; wasOpen = isOpen; if (!isOpen) return;
+      if (!state.data && !state.fetching) load(); else if (state.data) { window.requestAnimationFrame(function () { $$('[data-rp-chart]', panel).forEach(function (h) { if (Math.floor(h.clientWidth) !== h.__w) draw(h); }); }); }
+    };
     new MutationObserver(open).observe(panel, { attributes: true, attributeFilter: ['class'] });
     open();
   }
