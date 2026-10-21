@@ -9,7 +9,7 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   visitor_welcome: "MARKETING",
   visitor_welcome_app: "MARKETING",
   visitor_sunday_invite: "MARKETING",
-  pastor_month: "UTILITY",
+  pastor_month: "MARKETING", // Meta approved it as MARKETING (2026-10-21), so it is counted and charged as one
   visiting_checkin_ask: "UTILITY",
   giving_receipt: "UTILITY",
   prayer_reply: "UTILITY",

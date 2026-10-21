@@ -70,7 +70,7 @@ test("the Pastor's month: last month, once a person, the 1st from 07:00, off whe
   assert.match(src, /on conflict do nothing returning id/);
   assert.match(await read("../migrations/20261021_0900__pastor_report_sends.sql"), /create unique index if not exists pastor_report_sends_once/);
   assert.match(await read("../src/notification-jobs.js"), /results\.jobs\.pastorMonth = await runPastorMonthReports\(/);
-  assert.match(await read("../src/messaging-twilio.js"), /pastor_month: "UTILITY"/);
+  assert.match(await read("../src/messaging-twilio.js"), /pastor_month: "MARKETING"/);
 });
 
 test("the email: four figures, a giving strip in table cells (mail apps drop SVG), what needs the pastor's eye", () => {
@@ -153,4 +153,9 @@ test("every chart shows the values behind a month or week: point, tap or arrow k
   assert.match(js, /if \(isOpen === wasOpen\) return;/, "the portal touching the panel's classes no longer redraws (and wipes) the charts");
   assert.match(js, /if \(Math\.floor\(h\.clientWidth\) !== h\.__w\) draw\(h\);/);
   assert.match(await read("../public/admin/beta-reports.css"), /\.rp-tip\{position:absolute;/);
+});
+
+test("the Pastor's month WhatsApp is counted as MARKETING, the category Meta approved it in (2026-10-21)", async () => {
+  const { TEMPLATE_CONVERSATION_TYPES } = await import("../src/messaging-twilio.js");
+  assert.equal(TEMPLATE_CONVERSATION_TYPES.pastor_month, "MARKETING");
 });
