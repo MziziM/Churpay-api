@@ -81,3 +81,15 @@ test("a picture added by mistake can be removed from Found (founder 2026-10-18)"
   const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
   assert.match(ui, /if\(f\.canRemove\)\{ var rm=make\('button','sales-crm-text-action','Remove'\)/);
 });
+
+test("Given to reps shows each church's screenshot, opens it over the CRM, and lets the owner fix or remove it while the rep has not acted", async () => {
+  const { readFile: rf } = await import("node:fs/promises");
+  const crm = await rf(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  const given = crm.slice(crm.indexOf("function renderGivenInto"), crm.indexOf("function renderFoundInto"));
+  assert.match(given, /foundThumb\(row, f\);/, "the picture on every given row");
+  assert.match(given, /editFound\(f, again\)/, "Edit while waiting");
+  assert.match(given, /request\('\/found\/'\+f\.id,\{method:'DELETE'\}\)/, "Remove while waiting");
+  const thumb = crm.slice(crm.indexOf("function foundThumb"), crm.indexOf("function renderGivenInto"));
+  assert.match(thumb, /openPhoto\(img\.src,img\.alt\)/, "opens over the CRM, not in a new tab");
+  assert.doesNotMatch(crm, /window\.open\(img\.src/);
+});

@@ -652,6 +652,20 @@
       si.addEventListener('input',function(){ ctx.qs[k]=si.value; run(); }); run(); }};
   }
   function foundQ(f){ return [f.churchName,f.contactName,f.phone,f.email,f.area,f.link,f.ownerName].filter(Boolean).join(' ').toLowerCase(); }
+  // the screenshot a church was read from, as the row's picture; it opens over the CRM (founder 2026-10-21: 'on given
+  // to rep i need to be able to preview as there are pictures that wrong')
+  function foundThumb(row, f){
+    if(!f.hasScreenshot) return;
+    var old=row.querySelector('svg'); var img=make('img','found-shot'); img.alt='Screenshot of '+(f.churchName||'the church'); img.title='Open the screenshot';
+    // the row's first column is the illustration's 40px; a screenshot gets 48px so it never runs into the text
+    img.style.cssText='width:48px;height:48px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:zoom-in';
+    img.tabIndex=0; img.setAttribute('role','button');
+    row.style.gridTemplateColumns='48px minmax(0,1fr) auto';
+    fileBlob('/found/'+f.id+'/screenshot').then(function(b){ img.src=URL.createObjectURL(b); }).catch(function(){});
+    var show=function(ev){ ev.stopPropagation(); ev.preventDefault(); if(img.src) openPhoto(img.src,img.alt); };
+    img.addEventListener('click',show); img.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' ') show(ev); });
+    if(old) old.replaceWith(img);
+  }
   function renderGivenInto(host, ctx){
     function again(){ return renderFoundInto(host, ctx); }
     return request('/found?status=GIVEN'+(ctx.rep?'&rep='+encodeURIComponent(ctx.rep):'')).then(function(d){
@@ -693,8 +707,18 @@
           :'Cleared '+whenLabel(f.doneAt).replace(/ \d\d:\d\d$/,'')+(f.dismissedReason?' · '+f.dismissedReason:'');
         var bits=['Given to '+who+' '+whenLabel(f.givenAt).replace(/ \d\d:\d\d$/,''),f.area,what].filter(Boolean).join(' · ');
         var tag=make('em','stw '+(waiting?(days>=7?'late':'wait'):f.status==='MOVED'?'ok':'off'),waiting?'Waiting':f.status==='MOVED'?'In pipeline':'Cleared');
-        var row=illoRow('ob-church',f.churchName||'A picture',bits,tag);
+        var right=tag;
+        if(waiting&&f.status!=='READING'){ right=make('span','sales-crm-row-actions');
+          var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); right.appendChild(ed);
+          var rm=make('button','sales-crm-text-action','Remove'); rm.type='button';
+          rm.addEventListener('click',function(ev){ ev.stopPropagation();
+            formPanel({title:'Remove '+(f.churchName||'this picture')+'?',detail:'It is taken from '+(who||'the rep')+' and deleted from Found with its picture, for good. Use this for a picture added by mistake.',mode:'Found',danger:true,submitText:'Remove',fields:[]})
+              .then(function(v){ if(!v) return; return request('/found/'+f.id,{method:'DELETE'}).then(function(){ toast('Removed'); return again(); }); })
+              .catch(function(err){ toast(err.message||'Could not remove it'); }); });
+          right.appendChild(rm); right.appendChild(tag); }
+        var row=illoRow('ob-church',f.churchName||'A picture',bits,right);
         row.setAttribute('data-q',foundQ(f));
+        foundThumb(row, f);
         if(f.status==='MOVED'&&f.leadId&&window.SalesCrm&&window.SalesCrm.openLead){ row.setAttribute('role','button'); row.tabIndex=0; row.style.cursor='pointer'; row.title='Open the church';
           var go=function(){ window.SalesCrm.openLead(f.leadId); };
           row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } }); }
@@ -760,13 +784,7 @@
         right.appendChild(tag);
         var row=illoRow('ob-church',title,bits+(warn?' · '+warn:''),right);
         row.setAttribute('data-q',foundQ(f));
-        if(f.hasScreenshot){ var old=row.querySelector('svg'); var img=make('img','found-shot'); img.alt='Screenshot'; img.title='Open the screenshot';
-          // the row's first column is the illustration's 40px; a screenshot gets 48px so it never runs into the text
-          img.style.cssText='width:48px;height:48px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:zoom-in';
-          row.style.gridTemplateColumns='48px minmax(0,1fr) auto';
-          fileBlob('/found/'+f.id+'/screenshot').then(function(b){ img.src=URL.createObjectURL(b); }).catch(function(){});
-          img.addEventListener('click',function(ev){ ev.stopPropagation(); if(img.src) window.open(img.src,'_blank','noopener'); });
-          if(old) old.replaceWith(img); }
+        foundThumb(row, f);
         if(!reading&&!f.inCrm){ row.setAttribute('role','button'); row.tabIndex=0; row.style.cursor='pointer';
           var toggle=function(){ if(foundPicked[f.id]){ delete foundPicked[f.id]; tag.className='stw new'; tag.textContent='Choose'; row.classList.remove('on'); } else { foundPicked[f.id]=f; tag.className='stw ok'; tag.textContent='Chosen'; row.classList.add('on'); } picked(); };
           row.addEventListener('click',toggle); row.addEventListener('keydown',function(ev){ if(ev.target===row&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); toggle(); } }); }
