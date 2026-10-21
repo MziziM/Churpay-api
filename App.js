@@ -6548,9 +6548,7 @@ function RegisterScreen({ navigation, route }) {
           <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy} />
           <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(4), paddingVertical: ui(4) }}>
             <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Already have an account?")}</Text>
-            <Pressable accessibilityRole="button" onPress={goSignIn} hitSlop={ui(8)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Sign in")}</Text>
-            </Pressable>
+            <SmallButton tone="ghost" label={t("Sign in")} onPress={goSignIn} />
           </View>
         </>
       ) : null}
@@ -7213,9 +7211,7 @@ function IosGivingLinkScreen({ navigation }) {
           <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
           <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
         </View>
-        <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={() => switchGivingMode(navigation, "EXTERNAL", {})}>
-          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
-        </Pressable>
+        <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", {})} />
       </View>
 
       <Pressable
@@ -7305,8 +7301,8 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
           </View>
           {line(state.whatsapp, tr("WhatsApp from your church"), tr("Reminders, receipts and news on WhatsApp. You can stop any time in Profile."), tr("Yes, WhatsApp me"), "whatsapp")}
           {line(state.push, tr("Phone notifications"), tr("A gentle buzz for your receipt, Sunday reminders and family check-in."), state.pushBlocked ? tr("Open phone settings") : tr("Turn on notifications"), "push")}
-          <Pressable accessibilityRole="button" onPress={onLater} disabled={!!busy} hitSlop={ui(8)} style={{ alignSelf: "center", paddingVertical: ui(6) }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{tr("Not now")}</Text>
+          <Pressable accessibilityRole="button" onPress={onLater} disabled={!!busy} hitSlop={ui(4)} style={({ pressed }) => ({ alignSelf: "center", height: ui(32), paddingHorizontal: ui(14), borderRadius: 999, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{tr("Not now")}</Text>
           </Pressable>
         </View>
       </View>
@@ -8167,9 +8163,7 @@ function GiveScreen({ navigation, route }) {
           <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
         </View>
-        <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })}>
-          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
-        </Pressable>
+        <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
       </View>
 
       {givenThisYearCard}
@@ -8324,9 +8318,7 @@ function GiveScreen({ navigation, route }) {
               <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{money(titheAmount)}</Text>
             </View>
           </View>
-          <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={applyTitheAmount} disabled={!titheAmount}>
-            <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), opacity: titheAmount ? 1 : 0.5 }}>{t("Use")}</Text>
-          </Pressable>
+          <SmallButton tone="ghost" label={t("Use")} onPress={applyTitheAmount} disabled={!titheAmount} />
         </View>
       ) : null}
 
@@ -8675,9 +8667,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
           <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Giving to")}</Text>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{externalContext?.church?.name || t("Church")}</Text>
         </View>
-        <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={resetChurch}>
-          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
-        </Pressable>
+        <SmallButton tone="ghost" label={t("Change")} onPress={resetChurch} />
       </View>
       {isOwnChurchTarget ? <SunsetBanner icon="home-outline" title={t("This is your own church")} text={t("Give to it from Home.")} actionLabel={t("Home")} onAction={goHome} /> : null}
       {loading ? <LoadingCards count={2} /> : null}
@@ -8773,9 +8763,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
                   <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{money(titheAmount)}</Text>
                 </View>
               </View>
-              <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={applyTitheAmount} disabled={!titheAmount}>
-                <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), opacity: titheAmount ? 1 : 0.5 }}>{t("Use")}</Text>
-              </Pressable>
+              <SmallButton tone="ghost" label={t("Use")} onPress={applyTitheAmount} disabled={!titheAmount} />
             </View>
           ) : null}
           <OptToggle title={t("Give anonymously")} text={t("The church sees the gift, not your name")} value={anonymousGiving} onValueChange={setAnonymousGiving} />

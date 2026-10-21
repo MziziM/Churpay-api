@@ -1411,15 +1411,15 @@ body.beta-form-modal-open{overflow:hidden}
 .table-link:hover{text-decoration-color:currentColor}
 @media (max-width:560px){.help-sheet-facts{grid-template-columns:1fr;gap:2px}.help-sheet-facts dd{margin-bottom:8px}}
 
-/* Lists read like the CRM (founder 2026-10-06): the same text size, room and bold names in every portal table, so a
-   list in Finance, People or the owner portal feels like the CRM's lead list. Columns stay, so amounts still line up. */
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-size:12px!important;font-weight:500!important;color:var(--muted)!important;padding-bottom:10px!important}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{padding:15px 10px!important;font-size:14.5px!important;line-height:1.4;color:var(--ink)}
+/* Lists read like the CRM (founder 2026-10-06), at the portal's own 13px with 11.5px grey headings (founder 2026-10-21:
+   the 14.5px/15.5px bold was bigger than every other line). Columns stay, so amounts still line up. */
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-size:11.5px!important;font-weight:500!important;color:var(--muted)!important;padding-bottom:10px!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{padding:12px 10px!important;font-size:13px!important;line-height:1.4;color:var(--ink)}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child,
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child .name,
-:is(.panel.has-sunset,.beta-full-panel) .beta-person .name{font-size:15.5px!important;font-weight:600!important;color:var(--ink)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-person .name{font-size:13px!important;font-weight:500!important;color:var(--ink)}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:rgba(9,168,149,.04)!important}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .btn{height:32px;min-height:32px;border-radius:999px;padding:0 12px;font-size:13px}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .btn{height:28px;min-height:28px;border-radius:999px;padding:0 11px;font-size:11.5px}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .beta-person .av{width:30px;height:30px;font-size:10.5px}
 
 /* people's pictures in lists: their app photo, or one of our illustrated people */
@@ -1474,3 +1474,19 @@ body.beta-form-modal-open{overflow:hidden}
 .plan-native .page-table-wrap tr.total td{font-weight:600}
 .plan-native .src-list{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}.plan-native .src-list a{color:inherit}
 .plan-jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+
+/* One look for text and buttons in every portal (founder 2026-10-21, "yes built" to the preview UX3hS9KdTMGTyxGdvUz7hp):
+   tables read at the portal's own 13px with 11.5px grey headings (the 14.5px/15.5px of 2026-10-06 was bigger than every
+   other line); a word that does something is a 28px pill button; a word that says how things are stays a status word. */
+.tbl{font-size:13px}
+.tbl th{font-size:11.5px;font-weight:500}
+.tbl td em.stw{font-size:12px}
+.rowbtn{gap:4px;padding:0 9px 0 12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font-size:11.5px;font-weight:500}
+.rowbtn i{font-size:13px;color:var(--muted)}
+.rowbtn.wait,.rowbtn.late,.rowbtn.new,.rowbtn.ok,.rowbtn.off{color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.rowbtn.danger{color:var(--art-dark);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--art-dark) 35%,var(--line))}
+.rows>div.act:hover .rowbtn,.rows>div.act:focus-visible .rowbtn,
+.rows>div.act:hover .rowbtn.wait,.rows>div.act:hover .rowbtn.late,.rows>div.act:focus-visible .rowbtn.wait,.rows>div.act:focus-visible .rowbtn.late{background:var(--action);color:var(--on-action);box-shadow:none}
+.rows>div.act:hover .rowbtn i,.rows>div.act:focus-visible .rowbtn i{color:var(--on-action)}
+.lnk,.tbl .lnk,.sunset-subview .lnk{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer}
+.lnk:hover,.lnk:focus-visible{background:var(--action);color:var(--on-action);border-color:var(--action)}

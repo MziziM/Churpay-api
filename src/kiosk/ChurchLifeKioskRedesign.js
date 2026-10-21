@@ -743,7 +743,7 @@ function KidsScreen(props) {
                     {adultIsParent ? [t("Parent"), parentPhone(parent)].filter(Boolean).join(" · ") : t("Family · dropping off, not the parent")}
                   </Text>
                 </View>
-                <Pressable onPress={resetKioskChildren}><Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(15) }}>{t("Change parent")}</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={resetKioskChildren} style={({ pressed }) => ({ height: k(44), paddingHorizontal: k(18), borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}><Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(15) }}>{t("Change parent")}</Text></Pressable>
               </View>
             ) : (
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(20), paddingHorizontal: k(22) }}>

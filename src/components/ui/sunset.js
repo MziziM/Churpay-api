@@ -438,14 +438,13 @@ export const AltRow = ({ actions = [], style }) => {
   const { palette, fonts } = useTheme();
   const shown = actions.filter(Boolean);
   return (
-    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(6), paddingVertical: ui(4), flexWrap: "wrap" }, style]}>
+    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(8), paddingVertical: ui(4), flexWrap: "wrap" }, style]}>
+      {/* each one a small pill, not a word between dots (founder 2026-10-21: text buttons become buttons) */}
       {shown.map((a, i) => (
-        <React.Fragment key={`${a.label}-${i}`}>
-          {i > 0 ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>·</Text> : null}
-          <Pressable accessibilityRole="button" onPress={a.onPress} hitSlop={ui(8)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-            <Text style={{ color: a.muted ? palette.muted : palette.text, fontFamily: a.muted ? fonts.body : fonts.bodyMedium, fontSize: ui(12) }}>{a.label}</Text>
-          </Pressable>
-        </React.Fragment>
+        <Pressable key={`${a.label}-${i}`} accessibilityRole="button" onPress={a.onPress} hitSlop={ui(4)}
+          style={({ pressed }) => ({ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
+          <Text numberOfLines={1} style={{ color: a.muted ? palette.muted : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{a.label}</Text>
+        </Pressable>
       ))}
     </View>
   );

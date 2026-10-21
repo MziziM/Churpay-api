@@ -36,7 +36,8 @@
   function dayLabel(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? '' : x.getDate() + ' ' + MONTHS[x.getMonth()]; }
   function longDay(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function card(title, sub, body, extra) { return '<section class="card rp-card' + (extra ? ' ' + extra : '') + '"><div class="rp-head"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div></div>' + body + '</section>'; }
-  function row(illo, title, small, kind, word, attrs) { return '<div' + (attrs || '') + '>' + svg(illo) + '<span><b>' + esc(title) + '</b><small>' + esc(small) + '</small></span>' + (word ? stw(kind, word) : '') + '</div>'; }
+  // a line that does something ends in a button (the portal's row pill); a line that only reports keeps its status word
+  function row(illo, title, small, kind, word, attrs) { var acts = !!attrs; return '<div' + (acts ? ' class="act"' : '') + (attrs || '') + '>' + svg(illo) + '<span><b>' + esc(title) + '</b><small>' + esc(small) + '</small></span>' + (word ? (acts ? '<em class="rowbtn">' + esc(word) + '<i class="ti ti-chevron-right"></i></em>' : stw(kind, word)) : '') + '</div>'; }
   function empty(text) { return '<p class="rp-empty">' + esc(text) + '</p>'; }
   function css(name, fallback) { var v = state.panel ? getComputedStyle(state.panel).getPropertyValue(name).trim() : ''; return v || fallback; }
   function api(path, options) {

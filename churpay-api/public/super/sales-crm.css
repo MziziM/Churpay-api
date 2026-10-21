@@ -63,9 +63,9 @@
 .sales-crm-modal .tbl th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:8px;border-bottom:1px solid var(--line)}
 .sales-crm-modal .tbl td{padding:9px 8px;border-top:1px solid var(--line-2,var(--line))}
 .sales-crm-modal .tbl .r{text-align:right}
-.sales-crm-modal .beta-app-list tbody td{background:transparent!important;border:0!important;border-top:1px solid var(--line-2,var(--line))!important;padding:9px 8px!important;font-size:14.5px!important;height:auto}
+.sales-crm-modal .beta-app-list tbody td{background:transparent!important;border:0!important;border-top:1px solid var(--line-2,var(--line))!important;padding:9px 8px!important;font-size:13px!important;height:auto}
 .sales-crm-modal .beta-app-list tbody tr{filter:none;animation:none}
-.sales-crm-modal .beta-app-list thead th{position:static;font-size:12px!important;font-weight:600!important;color:var(--muted)!important;padding:8px!important;background:transparent!important;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important}
+.sales-crm-modal .beta-app-list thead th{position:static;font-size:11.5px!important;font-weight:600!important;color:var(--muted)!important;padding:8px!important;background:transparent!important;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important}
 .sales-crm-modal .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0}
 .sales-crm-modal .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--teal-deep);font-size:12.5px;font-weight:500}
 .sales-crm-modal .beta-app-list .page-table-actions.beta-row-actions .btn i{display:none}
@@ -120,7 +120,13 @@
 /* text actions inside cards (Edit, Subscribe, Copy address): the portal's teal word, no chrome */
 .sales-crm-text-action{border:0;background:transparent;padding:0;font:inherit;font-size:12.5px;font-weight:500;color:var(--teal-deep);cursor:pointer;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
 .sales-crm-text-action:hover,.sales-crm-text-action:focus-visible{text-decoration:underline;text-underline-offset:3px}
-.sales-crm-row-actions{display:inline-flex;align-items:center;gap:12px}
+/* every row action is a 28px pill (founder 2026-10-21: text buttons become buttons); Remove keeps its warm red */
+.sales-crm-text-action{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:500;gap:5px}
+.sales-crm-text-action:hover,.sales-crm-text-action:focus-visible{text-decoration:none;background:var(--action);color:var(--on-action);border-color:var(--action)}
+.sales-crm-text-action.danger{color:var(--art-dark);border-color:color-mix(in srgb,var(--art-dark) 35%,var(--line))}
+.sales-crm-text-action.danger:hover,.sales-crm-text-action.danger:focus-visible{background:var(--art-dark);color:#fff;border-color:var(--art-dark)}
+.sales-crm-text-action[disabled]{opacity:.55;cursor:default}
+.sales-crm-row-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .sales-crm-cal{margin-left:10px}
 /* a template to choose is a whole row to press */
 .sales-crm-choices > div{cursor:pointer}
@@ -212,7 +218,7 @@
 .sales-crm-comment b{font-weight:600}
 .sales-crm-comment small{color:var(--muted,#6B7580)}
 .sales-crm-comment p{margin:2px 0 0;white-space:pre-wrap}
-.sales-crm-comment .sales-crm-text-action{margin-top:2px;margin-right:14px;font-size:12px}
+.sales-crm-comment .sales-crm-text-action{margin-top:6px;margin-right:6px}
 
 /* notifications: unread count on the button, unread rows tinted */
 .sales-crm-notif-btn{position:relative}

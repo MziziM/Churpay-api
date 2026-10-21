@@ -220,9 +220,7 @@ export function GuestGiveScreen({ navigation, route }) {
           <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Giving as a guest")}</Text>
           <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{church?.name || context?.church?.name || joinCode}</Text>
         </View>
-        <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={() => setPicking(true)}>
-          <Text style={{ color: art.artDark, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
-        </Pressable>
+        <SmallButton tone="ghost" label={t("Change")} onPress={() => setPicking(true)} />
       </View>
 
       {/* sign-in bar */}
@@ -526,7 +524,7 @@ export function ScanScreen({ navigation }) {
           <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Give at kiosk")}</Text>
         </Pressable>
       </View>
-      <Pressable accessibilityRole="button" onPress={() => navigation.replace("GuestGive", { pick: true })} style={{ alignItems: "center", paddingVertical: ui(8), marginBottom: ui(4) }}>
+      <Pressable accessibilityRole="button" onPress={() => navigation.replace("GuestGive", { pick: true })} style={({ pressed }) => ({ alignSelf: "center", height: ui(32), paddingHorizontal: ui(14), borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,255,255,0.35)", alignItems: "center", justifyContent: "center", marginTop: ui(4), marginBottom: ui(4), opacity: pressed ? 0.75 : 1 })}>
         <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Enter join code instead")}</Text>
       </Pressable>
     </Screen>

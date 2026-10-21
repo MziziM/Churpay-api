@@ -79,7 +79,7 @@ test("a picture added by mistake can be removed from Found (founder 2026-10-18)"
   assert.match(del, /\["READING", "WAITING", "FAILED"\]\.includes\(f\.status\)/, "only while it is still waiting");
   assert.match(del, /"\/sales\/found\/:id",\s*requireOwner/, "deleting is the owner's, as every delete in the CRM");
   const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
-  assert.match(ui, /if\(f\.canRemove\)\{ var rm=make\('button','sales-crm-text-action','Remove'\)/);
+  assert.match(ui, /if\(f\.canRemove\)\{ var rm=make\('button','sales-crm-text-action danger','Remove'\)/);
 });
 
 test("Given to reps shows each church's screenshot, opens it over the CRM, and lets the owner fix or remove it while the rep has not acted", async () => {

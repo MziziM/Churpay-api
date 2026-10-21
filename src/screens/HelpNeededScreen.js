@@ -178,7 +178,7 @@ export function HelpNeededScreen({ navigation, route }) {
             r.householdName ? { label: t("The family or person"), value: wrapText(r.householdName) } : null,
             where ? { label: t("Street address"), value: wrapText(where) } : null,
             r.directions ? { label: t("How to find it"), value: wrapText(r.directions) } : null,
-            phone ? { label: t("Phone"), value: <Pressable onPress={() => Linking.openURL(`tel:${phone.replace(/[^0-9+]/g, "")}`)} accessibilityRole="link"><Text style={[body, { color: palette.primary }]}>{phone}</Text></Pressable> } : null,
+            phone ? { label: t("Phone"), value: <Pressable onPress={() => Linking.openURL(`tel:${phone.replace(/[^0-9+]/g, "")}`)} accessibilityRole="button" style={({ pressed }) => ({ alignSelf: "flex-start", height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, borderWidth: 1, borderColor: palette.border, flexDirection: "row", alignItems: "center", gap: ui(6), opacity: pressed ? 0.75 : 1 })}><Text style={[body, { color: palette.text, fontSize: ui(12) }]}>{t("Call")} {phone}</Text></Pressable> } : null,
             { label: t("Do they know?"), value: wrapText(r.householdKnows ? t("Yes, they asked") : t("No, I noticed it")) },
             { label: t("Going"), value: r.assignedName || t("Nobody yet") },
           ]}

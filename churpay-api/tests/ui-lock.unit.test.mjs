@@ -168,3 +168,22 @@ test("plans are portal pages, not a copy of the portal in a pop-up: Launch, Shar
   assert.equal(p.title, "Social · 90 days");
   assert.equal((p.content.match(/id="script-\d+"/g) || []).length, 12, "the twelve November scripts");
 });
+
+test("a word that does something is a button in every portal and app; a word that says how things are stays a word (founder 2026-10-21)", async () => {
+  const sunset = await read("../public/admin/beta-sunset.js");
+  assert.match(sunset, /var ROW_ACTION_WORD = \/\^\(Activate\|Add\|[^/]*\bPreview\b[^/]*\bRemove\b[^/]*\)\\b\//, "Preview, Remove and the other verbs are row buttons");
+  for (const fix of ["'Contact' : 'Clear', failing.length ? go('giving', 'Recurring') : ''", "'new', 'Preview', go('giving', 'Recurring')", "'See who', go('life', 'Care')", "'Export', go('forms', 'Submissions')", "'new', 'Open', go('life', 'Events')"]) assert.ok(sunset.includes(fix), `an action word goes somewhere: ${fix}`);
+  const css = await read("../public/admin/beta-sunset.css");
+  assert.match(css, /\.rowbtn\{gap:4px;padding:0 9px 0 12px;background:var\(--card\);box-shadow:inset 0 0 0 1px var\(--line\);color:var\(--ink\);font-size:11\.5px;font-weight:500\}/);
+  assert.match(css, /\.lnk,\.tbl \.lnk,\.sunset-subview \.lnk\{display:inline-flex;align-items:center;gap:5px;height:28px;/);
+  const crm = await read("../public/super/sales-crm.css");
+  assert.match(crm, /\.sales-crm-text-action\{height:28px;padding:0 11px;border-radius:999px;border:1px solid var\(--line\)/);
+  assert.match(await read("../public/admin/beta-reports.js"), /'<em class="rowbtn">' \+ esc\(word\)/);
+  const ui = await read("../../src/components/ui/sunset.js");
+  const altRow = ui.slice(ui.indexOf("export const AltRow"), ui.indexOf("export const WideButton"));
+  assert.match(altRow, /borderRadius: 999, borderWidth: 1, borderColor: palette\.border/, "the links under a screen are pills");
+  assert.doesNotMatch(altRow, />·<\/Text>/, "no dots between words any more");
+  const app = await read("../../App.js");
+  assert.doesNotMatch(app, /<Text style=\{\{ color: art\.artDark, fontFamily: Brand\.fonts\.bodyMedium, fontSize: ui\(12\) \}\}>\{t\("Change"\)\}<\/Text>/, "Change is a pill");
+  assert.equal((app.match(/<SmallButton tone="ghost" label=\{t\("Change"\)\}/g) || []).length, 3);
+});

@@ -721,7 +721,7 @@
         if(waiting&&f.status!=='READING'){ right=make('span','sales-crm-row-actions');
           var ra=readAgainBtn(f, again); if(ra) right.appendChild(ra);
           var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); right.appendChild(ed);
-          var rm=make('button','sales-crm-text-action','Remove'); rm.type='button';
+          var rm=make('button','sales-crm-text-action danger','Remove'); rm.type='button';
           rm.addEventListener('click',function(ev){ ev.stopPropagation();
             formPanel({title:'Remove '+(f.churchName||'this picture')+'?',detail:'It is taken from '+(who||'the rep')+' and deleted from Found with its picture, for good. Use this for a picture added by mistake.',mode:'Found',danger:true,submitText:'Remove',fields:[]})
               .then(function(v){ if(!v) return; return request('/found/'+f.id,{method:'DELETE'}).then(function(){ toast('Removed'); return again(); }); })
@@ -786,7 +786,7 @@
         var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); right.appendChild(ed);
         if(f.link){ var op=make('a','sales-crm-text-action',/facebook\.com/.test(f.link)?'Facebook page':'Website'); op.href=f.link; op.target='_blank'; op.rel='noopener'; op.addEventListener('click',function(ev){ ev.stopPropagation(); }); right.appendChild(op); }
         // added by mistake: deleted with its picture (founder 2026-10-18)
-        if(f.canRemove){ var rm=make('button','sales-crm-text-action','Remove'); rm.type='button';
+        if(f.canRemove){ var rm=make('button','sales-crm-text-action danger','Remove'); rm.type='button';
           rm.addEventListener('click',function(ev){ ev.stopPropagation();
             formPanel({title:'Remove '+(f.churchName||'this picture')+'?',detail:'It is deleted from Found with its picture, for good. Use this for a picture added by mistake; for a real church you will not contact, use Not a church.',mode:'Found',danger:true,submitText:'Remove',fields:[]})
               .then(function(v){ if(!v) return; return request('/found/'+f.id,{method:'DELETE'}).then(function(){ delete foundPicked[f.id]; toast('Removed'); return again(); }); })
@@ -1963,7 +1963,7 @@
             a.comments.forEach(function(c){
               var item=make('div','sales-crm-comment'); var top=make('div','sales-crm-comment-top'); top.appendChild(make('b','',(c.authorName||c.authorEmail||'').split(' ')[0])); top.appendChild(make('small','',' · '+whenLabel(c.createdAt)+(c.editedAt?' · edited':''))); item.appendChild(top); item.appendChild(make('p','',c.body));
               if(state.role==='OWNER'||c.authorEmail===me){ var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(){ editComment(a,c); }); item.appendChild(ed); }
-              if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); item.appendChild(x); }
+              if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action danger','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); item.appendChild(x); }
               var crb=reactionBar({id:c.id,reactions:c.reactions||[]}, me, '/activity-comments/'+c.id+'/reactions'); if(crb) item.appendChild(crb);
               cl.appendChild(item);
             });

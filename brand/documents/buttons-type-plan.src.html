@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buttons and Text Size</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this preview: the before/after frames and the phone */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ba > section{min-width:0}
+.ba.stack{grid-template-columns:minmax(0,1fr)}
+.ba.stack .mini-tbl{min-width:760px}
+.ba.stack > section{overflow-x:auto}
+.ba-tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.ba-tag.now::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.ba-tag.new::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--teal-deep,#087F73)}
+.mini-tbl{width:100%;border-collapse:collapse}
+.mini-tbl th{text-align:left;padding:0 10px 9px 0;border-bottom:1px solid var(--line)}
+.mini-tbl td{padding:11px 10px 11px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.mini-tbl .r{text-align:right}
+.now-tbl th{font-size:12px;font-weight:600;color:var(--ink)}
+.now-tbl td{font-size:12px}
+.new-tbl th{font-size:11.5px;font-weight:500;color:var(--muted)}
+.new-tbl td{font-size:13px}
+.new-tbl td.ref,.new-tbl td.when{font-size:12px;color:var(--muted)}
+.new-tbl td b{font-weight:500}
+.st{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-weight:500}
+.st.ok{color:var(--teal-deep,#087F73)}.st.bad{color:var(--art-dark,#A84B34)}
+.txt-act{border:0;background:transparent;padding:0;font:inherit;font-size:12.5px;font-weight:500;color:var(--teal-deep,#087F73);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.txt-act.red{color:var(--art-dark,#A84B34)}
+.row-btn{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.row-btn.primary{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.row-btn.danger{color:var(--art-dark,#A84B34);border-color:color-mix(in srgb,var(--art-dark,#A84B34) 35%,var(--line))}
+.acts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.rule-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.phone-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.phone{width:290px;max-width:100%;margin:6px auto 0;border-radius:34px;background:#F7F8F7;border:8px solid #141B22;padding:18px 14px 20px;font-family:Figtree,system-ui,sans-serif;color:#141B22}
+.ph-card{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.ph-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ph-faint{font-size:11px;color:#6B7580}
+.ph-name{font-size:13.5px;font-weight:500}
+.ph-link{font-size:12px;font-weight:500;color:#A84B34}
+.ph-alt{display:flex;justify-content:center;gap:6px;font-size:12px;font-weight:500;padding:6px 0}
+.ph-alt span{color:#6B7580;font-weight:400}
+.ph-pill{height:30px;padding:0 12px;border-radius:999px;border:1px solid #E7ECEA;background:transparent;font:inherit;font-size:12px;font-weight:500;color:#141B22;display:inline-flex;align-items:center;gap:6px}
+.ph-pills{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:4px 0}
+.ph-title{font-size:15px;font-weight:500;text-align:center;margin:2px 0 12px}
+.ph-sub{font-size:12px;color:#6B7580;text-align:center;margin:-6px 0 12px}
+.ph-wide{height:46px;border-radius:999px;background:#087F73;color:#fff;font-size:14px;font-weight:500;display:grid;place-items:center;margin:4px 0 10px}
+.ph-center{text-align:center}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+@media (max-width:900px){.ba,.rule-grid,.phone-pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button" class="active"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+  <button type="button"><i class="ti ti-chart-line"></i> Reports</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Preview · nothing changed yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>Buttons and text size</h1><p>One look for every portal and app · before and after · nothing is changed until you say yes</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><div><b>Words that do something become buttons; tables use the same text size as the rest</b><span>Church admin portal · owner portal and CRM · sales-rep portal · member app · admin app · kiosk</span></div></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-clerk"/></svg></div></div>
+
+  <section class="card beta-guide" aria-label="The rule"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><div class="bg-body"><b>The rule, everywhere</b><p>If tapping it does something (Preview, Contact, Edit, Remove, Read again, Change, See who), it is a button: a pill with a border. If it only tells you how things are (Received, Clear, Waiting, On track), it stays a word with its little icon. Table text uses the same 13px as every other line in the portal.</p></div></section>
+
+  <!-- ===== 1 TEXT SIZE ===== -->
+  <div class="plan-sec" id="type">
+    <div class="sunset-page-head"><div><h3>1 · Table text</h3><p>Finance › Transactions, as in your screenshot. Today the table uses 12px bold black headings and 12px cells, while every card around it uses 13px lines with grey labels.</p></div></div>
+    <div class="ba stack">
+      <section class="card"><div class="ba-tag now">Now</div>
+        <table class="mini-tbl now-tbl"><thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th>Reference</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody>
+          <tr><td>Mzwakhe M.</td><td>Tithe</td><td>App</td><td>CP-3D798C649E092F7C</td><td>21 Oct · 07:34</td><td class="r">R2 050,00</td><td class="r"><em class="st ok"><i class="ti ti-circle-check-filled"></i>Received</em></td></tr>
+          <tr><td>Sinemincili M.</td><td>General Offering</td><td>Web</td><td>CP-8FA62FBC87A54C81</td><td>20 Oct · 13:35</td><td class="r">R50,00</td><td class="r"><em class="st bad"><i class="ti ti-alert-circle"></i>Didn't go through</em></td></tr>
+        </tbody></table></section>
+      <section class="card"><div class="ba-tag new">After</div>
+        <table class="mini-tbl new-tbl"><thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th>Reference</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody>
+          <tr><td><b>Mzwakhe M.</b></td><td>Tithe</td><td>App</td><td class="ref">CP-3D798C649E092F7C</td><td class="when">21 Oct · 07:34</td><td class="r"><b>R2 050,00</b></td><td class="r"><em class="st ok"><i class="ti ti-circle-check-filled"></i>Received</em></td></tr>
+          <tr><td><b>Sinemincili M.</b></td><td>General Offering</td><td>Web</td><td class="ref">CP-8FA62FBC87A54C81</td><td class="when">20 Oct · 13:35</td><td class="r"><b>R50,00</b></td><td class="r"><em class="st bad"><i class="ti ti-alert-circle"></i>Didn't go through</em></td></tr>
+        </tbody></table></section>
+    </div>
+    <p class="plan-fine">After: headings 11.5px grey like the card labels ("Active plans", "Monthly value"); the giver and the amount 13px; the reference and date 12px grey. One change in the shared table style, so every table in every portal follows.</p>
+  </div>
+
+  <!-- ===== 2 CHURCH ADMIN PORTAL ===== -->
+  <div class="plan-sec" id="portal">
+    <div class="sunset-page-head"><div><h3>2 · Church admin portal</h3><p>Finance › Recurring plans, Home, Reports and every card with rows. Action words become 28px row buttons; status words stay.</p></div></div>
+    <div class="ba">
+      <section class="card"><div class="ba-tag now">Now</div><h3>Recurring plans</h3><div class="sub">Cards on a repeat, collected monthly</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>2 plans failing</b><small>Card expired or declined · retry due</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Contact</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>0 plans paused</b><small>Member-initiated · reminders sent</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>None</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Next run</b><small>25 debit orders · R22 950 expected</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Preview</em></div>
+        </div></section>
+      <section class="card"><div class="ba-tag new">After</div><h3>Recurring plans</h3><div class="sub">Cards on a repeat, collected monthly</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>2 plans failing</b><small>Card expired or declined · retry due</small></span><button type="button" class="row-btn"><i class="ti ti-phone"></i>Contact</button></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>0 plans paused</b><small>Member-initiated · reminders sent</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>None</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Next run</b><small>25 debit orders · R22 950 expected</small></span><button type="button" class="row-btn"><i class="ti ti-eye"></i>Preview</button></div>
+        </div></section>
+    </div>
+    <p class="plan-fine">"None" stays a word: it tells you how things are. "Contact" and "Preview" do something, so they are buttons. Same for Reports (See who), Bank inbox (Match), Home (Open) and every other card.</p>
+  </div>
+
+  <!-- ===== 3 OWNER PORTAL AND CRM ===== -->
+  <div class="plan-sec" id="crm">
+    <div class="sunset-page-head"><div><h3>3 · Owner portal, CRM and the sales-rep portal</h3><p>Found, the pipeline, templates, team and every row with Edit, Remove or similar.</p></div></div>
+    <div class="ba">
+      <section class="card"><div class="ba-tag now">Now</div><h3>Given to reps</h3><div class="sub">Not acted on yet</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Adonai Tabernacle</b><small>Given to Sinemincili · Limpopo · waiting 1 day</small></span><span class="acts"><button class="txt-act" type="button">Read again</button><button class="txt-act" type="button">Edit</button><button class="txt-act red" type="button">Remove</button><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></span></div>
+        </div></section>
+      <section class="card"><div class="ba-tag new">After</div><h3>Given to reps</h3><div class="sub">Not acted on yet</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Adonai Tabernacle</b><small>Given to Sinemincili · Limpopo · waiting 1 day</small></span><span class="acts"><button class="row-btn" type="button"><i class="ti ti-refresh"></i>Read again</button><button class="row-btn" type="button"><i class="ti ti-pencil"></i>Edit</button><button class="row-btn danger" type="button"><i class="ti ti-trash"></i>Remove</button><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></span></div>
+        </div></section>
+    </div>
+    <p class="plan-fine">Remove keeps its warm red, now as a bordered pill so it is easy to see and hard to tap by mistake. On a phone the buttons wrap under the church's name.</p>
+  </div>
+
+  <!-- ===== 4 APPS ===== -->
+  <div class="plan-sec" id="apps">
+    <div class="sunset-page-head"><div><h3>4 · Member app, admin app and kiosk</h3><p>Text links such as "Change", "Groups and shared resources" and "Someone can't come?" become the app's own small pill (the one already used for "Give now").</p></div></div>
+    <div class="phone-pair">
+      <section class="card"><div class="ba-tag now">Now</div>
+        <div class="phone">
+          <div class="ph-card ph-row"><div><div class="ph-faint">Your church</div><div class="ph-name">Demo Church</div></div><span class="ph-link">Change</span></div>
+          <div class="ph-title">Check in</div><div class="ph-sub">Tuesday 20 Oct · Demo Church</div>
+          <div class="ph-wide">Check in 1 person</div>
+          <div class="ph-center"><span class="ph-name" style="font-size:12px">Someone can't come?</span></div>
+          <div class="ph-alt">Groups and shared resources <span>·</span> Prayer</div>
+        </div></section>
+      <section class="card"><div class="ba-tag new">After</div>
+        <div class="phone">
+          <div class="ph-card ph-row"><div><div class="ph-faint">Your church</div><div class="ph-name">Demo Church</div></div><span class="ph-pill">Change</span></div>
+          <div class="ph-title">Check in</div><div class="ph-sub">Tuesday 20 Oct · Demo Church</div>
+          <div class="ph-wide">Check in 1 person</div>
+          <div class="ph-pills"><span class="ph-pill">Someone can't come?</span></div>
+          <div class="ph-pills"><span class="ph-pill">Groups and shared resources</span><span class="ph-pill">Prayer</span></div>
+        </div></section>
+    </div>
+    <p class="plan-fine">One shared piece (the row of links under a screen) carries most of it, so 42 places change at once; the one-off links are changed by hand. The app goes out as an update to all three app versions.</p>
+  </div>
+
+  <!-- ===== WHERE ===== -->
+  <div class="plan-sec" id="where">
+    <div class="sunset-page-head"><div><h3>What changes where</h3><p>Found by searching the code for every text-only button.</p></div></div>
+    <div class="rule-grid">
+      <section class="card"><h3>Portals</h3><div class="sub">Church admin, owner, CRM, sales-rep</div><div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Action words in rows</b><small>Preview, Contact, Match, See who, Open</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Button</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>CRM row actions · 26</b><small>Edit, Remove, Read again, Facebook page, Website</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Button</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Links styled as text · 5</b><small>The little teal links in cards</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Button</em></div>
+      </div></section>
+      <section class="card"><h3>Apps</h3><div class="sub">Member, admin, kiosk</div><div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Links under a screen · 42</b><small>"Groups and shared resources", "Prayer"</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Button</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>One-off text links</b><small>"Change", "Someone can't come?" and the like, changed by hand</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Button</em></div>
+      </div></section>
+      <section class="card"><h3>Stays as it is</h3><div class="sub">Not buttons</div><div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Status words</b><small>Received, Clear, Waiting, On track, Didn't go through</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Word</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>The corner arrows on cards</b><small>Already a small chip</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>As is</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>Emails and the website</b><small>Website is locked; emails already use buttons</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>As is</em></div>
+      </div></section>
+    </div>
+  </div>
+</section>
+<p class="foot">Churpay · Buttons and text size · preview · 21 October 2026</p>
+</div></main>
+</div>
+</body>
+</html>
