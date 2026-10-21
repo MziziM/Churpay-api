@@ -1575,6 +1575,55 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
   // one screenshot a request: it is read while the rep waits (a few seconds) and comes back as a row to check
+  // what the reader found goes onto the row; a second picture of a church already waiting fills that one in instead
+  async function saveReading(req, row, fields) {
+      // a second picture of a church already waiting (the page's top, then its About section, or a poster) fills in what
+      // the first one did not show, instead of making a second row (founder 2026-10-17: 'can i upload two pictures')
+      if (fields.churchName || fields.phone) {
+        const sp = [row.id, fields.churchName || "", String(fields.phone || "").replace(/\D/g, "").slice(-9)];
+        const same = await db.oneOrNone(
+          `select f.id from sales_found f where f.id <> $1 and f.status in ('WAITING','FAILED') and (
+             ($2 <> '' and lower(f.church_name) = lower($2)) or (length($3) = 9 and right(regexp_replace(coalesce(f.phone, ''), '\\D', '', 'g'), 9) = $3))
+             and ${foundScope(req, sp)} order by f.created_at limit 1`, sp);
+        if (same) {
+          await db.none(
+            `update sales_found set church_name = coalesce(church_name, $2), contact_name = coalesce(contact_name, $3), phone = coalesce(phone, $4), email = coalesce(email, $5),
+               area = coalesce(area, $6), link = coalesce(link, $7), website = coalesce(website, $8), status = 'WAITING', updated_at = now() where id = $1`,
+            [same.id, fields.churchName, fields.contactName, fields.phone, fields.email, fields.area, fields.link, fields.website]);
+          await db.none(`delete from sales_found where id = $1`, [row.id]);
+          return { item: await loadFound(req, same.id), merged: true };
+        }
+      }
+      const twinCrm = fields.churchName || fields.phone ? (await markInCrm([{ name: fields.churchName || "", phone: fields.phone, link: fields.link, website: fields.website, mapsLink: null }]))[0].inCrm : null;
+      const note = [!fields.isChurch ? "This does not look like a church page." : "", fields.note || "", !fields.churchName ? "The name could not be read." : ""].filter(Boolean).join(" ") || null;
+      await db.none(
+        `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, contact_name = $9,
+           city = $10, province = $11, updated_at = now() where id = $1`,
+        [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note, fields.contactName, ...(({ city, province }) => [city, province])(regionFromText(fields.area))]);
+      const item = await loadFound(req, row.id);
+      return { item: Object.assign(item, { inCrm: twinCrm }) };
+  }
+  // Read again: a picture that could not be read (the reader was down, or it read no name) is read once more from the
+  // stored screenshot (founder 2026-10-21: "why some say a picture" — seven failed in an OpenAI outage)
+  router.post(
+    "/sales/found/:id/read",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const f = await loadFound(req, req.params.id);
+      if (!["WAITING", "FAILED"].includes(f.status)) throw failure(409, "That church has already left Found.");
+      const shot = await db.oneOrNone(`select screenshot, screenshot_mime from sales_found where id = $1`, [f.id]);
+      if (!shot?.screenshot) throw failure(404, "There is no screenshot to read.");
+      const dataUrl = `data:${/^image\/(png|jpeg|webp)$/.test(shot.screenshot_mime || "") ? shot.screenshot_mime : "image/jpeg"};base64,${shot.screenshot.toString("base64")}`;
+      let fields;
+      try { fields = await readChurchScreenshot(dataUrl, { identity: `crm:${actor(req)}` }); }
+      catch (err) {
+        await db.none(`update sales_found set status = 'FAILED', read_note = $2, updated_at = now() where id = $1`, [f.id, text(err.message, 300)]);
+        throw failure(err.status === 422 ? 422 : 502, err.message);
+      }
+      res.json(await saveReading(req, { id: f.id }, fields));
+    })
+  );
   router.post(
     "/sales/found/screenshot",
     requireSales,
@@ -1597,31 +1646,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await db.none(`update sales_found set status = 'FAILED', read_note = $2, updated_at = now() where id = $1`, [row.id, text(err.message, 300)]);
         return res.status(201).json({ item: await loadFound(req, row.id), error: err.message });
       }
-      // a second picture of a church already waiting (the page's top, then its About section, or a poster) fills in what
-      // the first one did not show, instead of making a second row (founder 2026-10-17: 'can i upload two pictures')
-      if (fields.churchName || fields.phone) {
-        const sp = [row.id, fields.churchName || "", String(fields.phone || "").replace(/\D/g, "").slice(-9)];
-        const same = await db.oneOrNone(
-          `select f.id from sales_found f where f.id <> $1 and f.status in ('WAITING','FAILED') and (
-             ($2 <> '' and lower(f.church_name) = lower($2)) or (length($3) = 9 and right(regexp_replace(coalesce(f.phone, ''), '\\D', '', 'g'), 9) = $3))
-             and ${foundScope(req, sp)} order by f.created_at limit 1`, sp);
-        if (same) {
-          await db.none(
-            `update sales_found set church_name = coalesce(church_name, $2), contact_name = coalesce(contact_name, $3), phone = coalesce(phone, $4), email = coalesce(email, $5),
-               area = coalesce(area, $6), link = coalesce(link, $7), website = coalesce(website, $8), status = 'WAITING', updated_at = now() where id = $1`,
-            [same.id, fields.churchName, fields.contactName, fields.phone, fields.email, fields.area, fields.link, fields.website]);
-          await db.none(`delete from sales_found where id = $1`, [row.id]);
-          return res.status(201).json({ item: await loadFound(req, same.id), merged: true });
-        }
-      }
-      const twinCrm = fields.churchName || fields.phone ? (await markInCrm([{ name: fields.churchName || "", phone: fields.phone, link: fields.link, website: fields.website, mapsLink: null }]))[0].inCrm : null;
-      const note = [!fields.isChurch ? "This does not look like a church page." : "", fields.note || "", !fields.churchName ? "The name could not be read." : ""].filter(Boolean).join(" ") || null;
-      await db.none(
-        `update sales_found set status = 'WAITING', church_name = $2, phone = $3, email = $4, area = $5, link = $6, website = $7, read_note = $8, contact_name = $9,
-           city = $10, province = $11, updated_at = now() where id = $1`,
-        [row.id, fields.churchName, fields.phone, fields.email, fields.area, fields.link, fields.website, note, fields.contactName, ...(({ city, province }) => [city, province])(regionFromText(fields.area))]);
-      const item = await loadFound(req, row.id);
-      res.status(201).json({ item: Object.assign(item, { inCrm: twinCrm }) });
+      res.status(201).json(await saveReading(req, row, fields));
     })
   );
   router.patch(

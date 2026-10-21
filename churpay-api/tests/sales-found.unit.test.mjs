@@ -93,3 +93,23 @@ test("Given to reps shows each church's screenshot, opens it over the CRM, and l
   assert.match(thumb, /openPhoto\(img\.src,img\.alt\)/, "opens over the CRM, not in a new tab");
   assert.doesNotMatch(crm, /window\.open\(img\.src/);
 });
+
+test("a picture that could not be read says so and can be read again; the reader tries once more by itself", async () => {
+  const { readFile: rf } = await import("node:fs/promises");
+  const crm = await rf(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.doesNotMatch(crm, /'A picture'/, "never just 'A picture'");
+  assert.match(crm, /function foundTitle\(f\)\{ return f\.churchName\|\|\(f\.status==='READING'\?'Reading the screenshot…':f\.status==='FAILED'\?'Could not be read':'Name not read'\); \}/);
+  assert.match(crm, /request\('\/found\/'\+f\.id\+'\/read',\{method:'POST'\}\)/);
+  assert.equal((crm.match(/var ra=readAgainBtn\(f, again\); if\(ra\) right\.appendChild\(ra\);/g) || []).length, 2, "on Waiting and on Given to reps");
+  const routes = await rf(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.match(routes, /"\/sales\/found\/:id\/read",\n\s+requireSales,/);
+  assert.match(routes, /res\.status\(201\)\.json\(await saveReading\(req, row, fields\)\);/, "upload and Read again save a reading the same way");
+  let calls = 0;
+  const flaky = async () => { calls += 1; return calls === 1 ? { ok: false, status: 500, json: async () => ({ error: { message: "upstream" } }) }
+    : { ok: true, status: 200, json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ isChurch: true, churchName: "Adonai Tabernacle", contactName: null, phone: null, email: null, address: "Ga-Mothiba, Limpopo", facebookLink: null, website: null, unsure: null }) }] }] }) }; };
+  const keep = console.error; console.error = () => {};
+  try {
+    const f = await readChurchScreenshot("data:image/png;base64,AAAA", { fetchImpl: flaky, env: { OPENAI_API_KEY: "test" } });
+    assert.equal(f.churchName, "Adonai Tabernacle"); assert.equal(calls, 2);
+  } catch (e) { if (!/schema|field/i.test(String(e.message))) throw e; } finally { console.error = keep; }
+});

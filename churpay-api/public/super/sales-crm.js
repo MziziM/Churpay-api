@@ -666,6 +666,16 @@
     img.addEventListener('click',show); img.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' ') show(ev); });
     if(old) old.replaceWith(img);
   }
+  // a picture that could not be read, or read no name: read once more from the stored screenshot
+  function readAgainBtn(f, after){
+    if(!f.hasScreenshot||f.status==='READING'||(f.status!=='FAILED'&&f.churchName)) return null;
+    var b=make('button','sales-crm-text-action','Read again'); b.type='button';
+    b.addEventListener('click',function(ev){ ev.stopPropagation(); b.disabled=true; b.textContent='Reading…';
+      request('/found/'+f.id+'/read',{method:'POST'}).then(function(r){ var it=r.item||{}; toast(it.churchName?'Read: '+it.churchName+(r.merged?' (added to the same church already waiting)':''):'Read, but no church name in it'); return after(); })
+        .catch(function(err){ b.disabled=false; b.textContent='Read again'; toast(err.message||'Could not read it'); }); });
+    return b;
+  }
+  function foundTitle(f){ return f.churchName||(f.status==='READING'?'Reading the screenshot…':f.status==='FAILED'?'Could not be read':'Name not read'); }
   function renderGivenInto(host, ctx){
     function again(){ return renderFoundInto(host, ctx); }
     return request('/found?status=GIVEN'+(ctx.rep?'&rep='+encodeURIComponent(ctx.rep):'')).then(function(d){
@@ -705,10 +715,11 @@
         var what=waiting?'Not acted on yet'+(days>=1?' · waiting '+days+' day'+(days===1?'':'s'):'')
           :f.status==='MOVED'?'Moved to the pipeline '+whenLabel(f.doneAt).replace(/ \d\d:\d\d$/,'')+(f.leadId?(stage?' · stage '+stage:'')+(f.leadNextStepAt&&f.leadStage!=='WON'&&f.leadStage!=='LOST'?' · next step '+whenLabel(f.leadNextStepAt):''):' · removed from the CRM since')
           :'Cleared '+whenLabel(f.doneAt).replace(/ \d\d:\d\d$/,'')+(f.dismissedReason?' · '+f.dismissedReason:'');
-        var bits=['Given to '+who+' '+whenLabel(f.givenAt).replace(/ \d\d:\d\d$/,''),f.area,what].filter(Boolean).join(' · ');
+        var bits=['Given to '+who+' '+whenLabel(f.givenAt).replace(/ \d\d:\d\d$/,''),f.area,what,!f.churchName&&f.readNote?f.readNote:''].filter(Boolean).join(' · ');
         var tag=make('em','stw '+(waiting?(days>=7?'late':'wait'):f.status==='MOVED'?'ok':'off'),waiting?'Waiting':f.status==='MOVED'?'In pipeline':'Cleared');
         var right=tag;
         if(waiting&&f.status!=='READING'){ right=make('span','sales-crm-row-actions');
+          var ra=readAgainBtn(f, again); if(ra) right.appendChild(ra);
           var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); right.appendChild(ed);
           var rm=make('button','sales-crm-text-action','Remove'); rm.type='button';
           rm.addEventListener('click',function(ev){ ev.stopPropagation();
@@ -716,7 +727,7 @@
               .then(function(v){ if(!v) return; return request('/found/'+f.id,{method:'DELETE'}).then(function(){ toast('Removed'); return again(); }); })
               .catch(function(err){ toast(err.message||'Could not remove it'); }); });
           right.appendChild(rm); right.appendChild(tag); }
-        var row=illoRow('ob-church',f.churchName||'A picture',bits,right);
+        var row=illoRow('ob-church',foundTitle(f),bits,right);
         row.setAttribute('data-q',foundQ(f));
         foundThumb(row, f);
         if(f.status==='MOVED'&&f.leadId&&window.SalesCrm&&window.SalesCrm.openLead){ row.setAttribute('role','button'); row.tabIndex=0; row.style.cursor='pointer'; row.title='Open the church';
@@ -763,7 +774,7 @@
       var list=make('div','rows found-list');
       items.forEach(function(f){
         var reading=f.status==='READING', failed=f.status==='FAILED';
-        var title=f.churchName||(reading?'Reading the screenshot…':failed?'Could not be read':'Name not read');
+        var title=foundTitle(f);
         // how long it has waited since it was found or given, so none sit for weeks
         var days=Math.floor((Date.now()-new Date(f.waitingSince||f.createdAt).getTime())/864e5);
         var bits=[f.contactName,f.phone||'No phone',f.email,f.area,SOURCE_WORD[f.source]||f.source,f.ownerName&&state.role==='OWNER'?'for '+String(f.ownerName).split(' ')[0]:'',days>=2?'waiting '+days+' days':''].filter(Boolean).join(' · ');
@@ -771,6 +782,7 @@
         var tag=make('em','stw '+(f.inCrm?'late':failed?'late':reading?'wait':'new'),f.inCrm?'In the CRM':failed?'Check it':reading?'Reading':'Choose');
         // the right-hand slot holds the row's actions and its tag, as small text actions (the CRM's template list does the same)
         var right=make('span','sales-crm-row-actions');
+        var ra=readAgainBtn(f, again); if(ra) right.appendChild(ra);
         var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(ev){ ev.stopPropagation(); editFound(f, again); }); right.appendChild(ed);
         if(f.link){ var op=make('a','sales-crm-text-action',/facebook\.com/.test(f.link)?'Facebook page':'Website'); op.href=f.link; op.target='_blank'; op.rel='noopener'; op.addEventListener('click',function(ev){ ev.stopPropagation(); }); right.appendChild(op); }
         // added by mistake: deleted with its picture (founder 2026-10-18)

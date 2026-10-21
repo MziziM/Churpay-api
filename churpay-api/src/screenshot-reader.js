@@ -64,7 +64,18 @@ export function fieldsFromReading(r) {
 }
 
 /** A data URL of the screenshot → the church's fields, or an error the rep can read. */
-export async function readChurchScreenshot(dataUrl, { fetchImpl = fetch, env = process.env, identity = "churpay-crm" } = {}) {
+export async function readChurchScreenshot(dataUrl, opts = {}) {
+  // one quiet retry when OpenAI has a passing fault (2026-10-21: seven pictures failed in one minute and read fine later)
+  for (let attempt = 1; ; attempt += 1) {
+    try { return await readOnce(dataUrl, opts); }
+    catch (err) {
+      console.error(`[screenshot-reader] attempt ${attempt}: ${err?.status || ""} ${err?.message || err}${err?.detail ? ` · ${String(err.detail).slice(0, 200)}` : ""}`);
+      if (attempt >= 2 || !(err?.status >= 500)) throw err;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+async function readOnce(dataUrl, { fetchImpl = fetch, env = process.env, identity = "churpay-crm" } = {}) {
   const key = String(env.OPENAI_API_KEY || "").trim();
   if (!key) throw Object.assign(new Error("The screenshot reader is not set up on the server."), { status: 503 });
   const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 60000);
@@ -93,6 +104,7 @@ export async function readChurchScreenshot(dataUrl, { fetchImpl = fetch, env = p
     return fields;
   } catch (err) {
     if (err?.name === "AbortError") throw Object.assign(new Error("Reading the screenshot took too long. Try again."), { status: 504 });
+    if (!err?.status) throw Object.assign(new Error("The screenshot could not be read right now."), { status: 502, detail: String(err?.message || err) });
     throw err;
   } finally { clearTimeout(timer); }
 }
