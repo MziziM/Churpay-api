@@ -82,7 +82,7 @@
   }
   function renderAlt() {
     var pay = $('#payBtn'); if (!pay || $('.sun-alt')) return;
-    pay.parentNode.insertBefore(el('<p class="sun-alt">PayShap · Card · EFT · receipt emailed</p>'), pay.nextSibling);
+    pay.parentNode.insertBefore(el('<p class="sun-alt">Card · receipt emailed</p>'), pay.nextSibling);
     if (pay.textContent.trim() === 'Continue') pay.textContent = 'Continue to pay';
   }
 

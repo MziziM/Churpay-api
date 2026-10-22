@@ -47,3 +47,9 @@ test("the web give page and giving links work the fee out the same way", async (
     assert.doesNotMatch(src, /pricingCfg\.fixed \+ \(?\w+ \* pricingCfg\.pct/, file);
   }
 });
+
+test("the web give page does not claim PayShap or EFT for giving (founder 2026-10-11 and 2026-10-22)", async () => {
+  const js = await readFile(new URL("../public/assets/brand/give-sunset.js", import.meta.url), "utf8");
+  assert.doesNotMatch(js, /sun-alt">[^<]*(PayShap|EFT)/);
+  assert.match(js, /sun-alt">Card · receipt emailed</);
+});
