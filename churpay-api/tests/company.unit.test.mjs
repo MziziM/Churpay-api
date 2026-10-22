@@ -137,3 +137,17 @@ test("Company › Share raise shows the share raise plan to the owner only (foun
   assert.match(page, /qa-label">Share raise</);
   assert.match(page, /shares:\$\('suCoShares'\)/);
 });
+
+test("Company › Strategy shows the strategy for generations to the owner only (founder 2026-10-22)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
+  assert.match(src, /router\.get\("\/company\/strategy-plan", requireOwner/);
+  const html = await readFile(new URL("../src/data/strategy-plan.html", import.meta.url), "utf8");
+  assert.match(html, /Strategy for generations/);
+  assert.doesNotMatch(html, /\{\{/, "built, no template markers left");
+  const page = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
+  assert.match(page, /qa-label">Strategy</);
+  assert.match(page, /strategy:\$\('suCoStrategy'\)/);
+  const company = await readFile(new URL("../public/super/company.js", import.meta.url), "utf8");
+  assert.match(company, /LockUI\.planPage\(host,\{path:'\/company\/strategy-plan'/);
+});

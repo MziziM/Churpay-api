@@ -75,7 +75,8 @@
      raise, launch and social open is not our ui/ux'), not a copy of the portal in a pop-up ---- */
   function renderLaunch(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/launch-plan',title:'Launch 2027'}); }
   function renderShares(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/share-raise-plan',title:'Share raise',sub:'Selling Churpay shares from R1 000 each · draft 1 · general information, not legal or investment advice'}); }
-  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); renderLaunch(hosts.launch); renderShares(hosts.shares); }
+  function renderStrategy(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/strategy-plan',title:'Strategy',sub:'How Churpay lasts for generations serving God\'s people · draft 1 · 6 decisions for you'}); }
+  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); renderLaunch(hosts.launch); renderShares(hosts.shares); renderStrategy(hosts.strategy); }
 
   /* ---- the lock's three blocks at the top of the tab: the record, the policies, the goals ---- */
   function overviewBlocks(){

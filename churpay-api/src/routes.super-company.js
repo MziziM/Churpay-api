@@ -18,6 +18,8 @@ const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.
 const LAUNCH_PLAN = readFileSync(new URL("./data/launch-plan.html", import.meta.url), "utf8");
 // brand/documents/share-raise-plan.src.html, the same way (founder 2026-10-17: 'share raise is not in my company')
 const SHARE_RAISE_PLAN = readFileSync(new URL("./data/share-raise-plan.html", import.meta.url), "utf8");
+// brand/documents/strategy-generations.src.html, the same way (founder 2026-10-22: 'strategy … for generations to generations')
+const STRATEGY_PLAN = readFileSync(new URL("./data/strategy-plan.html", import.meta.url), "utf8");
 // brand/documents/social-plan-90.src.html, shown in Growth › Social (founder 2026-10-19: 'add on growth'), owner only
 const SOCIAL_PLAN = readFileSync(new URL("./data/social-plan.html", import.meta.url), "utf8");
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -215,6 +217,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   // ---- everything for the owner's tab ----
   router.get("/company/launch-plan", requireOwner, (req, res) => res.json(planResponse(LAUNCH_PLAN, req)));
   router.get("/company/share-raise-plan", requireOwner, (req, res) => res.json(planResponse(SHARE_RAISE_PLAN, req)));
+  router.get("/company/strategy-plan", requireOwner, (req, res) => res.json(planResponse(STRATEGY_PLAN, req)));
   router.get("/growth/social-plan", requireOwner, (req, res) => res.json(planResponse(SOCIAL_PLAN, req)));
   router.get("/company", requireOwner, wrap(async (req, res) => {
     const year = Number(req.query.year) >= 2024 && Number(req.query.year) <= 2100 ? Number(req.query.year) : thisYear();
