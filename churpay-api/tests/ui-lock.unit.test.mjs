@@ -200,3 +200,13 @@ test("Team pay says 'Sales rep' only for a Sales login, never for the owner and 
   const routes = await rf(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
   assert.equal((routes.match(/as "repRole"/g) || []).length, 2, "the team list and the payslip lines both carry the login type");
 });
+
+test("list filters (Transactions' All, Received, On its way…) are 32px pills, never underlined words (founder 2026-10-22)", async () => {
+  const sunset = await read("../public/admin/beta-sunset.css");
+  const dash = await read("../public/admin/dashboard.css");
+  assert.match(sunset, /\.tabs span\{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:999px;border:1px solid var\(--line\)/);
+  assert.match(dash, /\.ctab \.t\{display:inline-flex; align-items:center; height:32px; padding:0 13px; border-radius:999px;/);
+  for (const [name, css] of [["beta-sunset.css", sunset], ["dashboard.css", dash]]) {
+    assert.doesNotMatch(css, /\.(tabs span|ctab \.t)[^{]*\{[^}]*border-bottom:2px solid/, `${name}: an underlined tab is back`);
+  }
+});
