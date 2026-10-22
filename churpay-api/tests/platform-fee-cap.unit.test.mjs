@@ -1,0 +1,49 @@
+// Member fee per gift (founder 2026-10-22): R25 cap on every plan, no R2.50 on gifts under R50.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PLATFORM_FEE_TIERS, platformFeeFor, platformFeeFixedFor } from "../src/platform-fees.js";
+
+const growth = PLATFORM_FEE_TIERS.GROWTH;
+
+test("small gifts pay only the percentage", () => {
+  assert.equal(platformFeeFor(10, growth), 0.13);
+  assert.equal(platformFeeFor(49.99, growth), 0.62);
+  assert.equal(platformFeeFixedFor(49.99, growth), 0);
+});
+
+test("from R50 the R2.50 applies as before", () => {
+  assert.equal(platformFeeFor(50, growth), 3.13);
+  assert.equal(platformFeeFor(500, growth), 8.75);
+  assert.equal(platformFeeFor(500, PLATFORM_FEE_TIERS.STARTER), 10);
+});
+
+test("never more than R25 a gift, on every plan", () => {
+  for (const tier of Object.values(PLATFORM_FEE_TIERS)) {
+    assert.equal(platformFeeFor(10000, tier), 25, tier.code);
+    assert.match(tier.display, /at most R25$/);
+  }
+  assert.equal(platformFeeFor(1800, growth), 25);
+  assert.equal(platformFeeFor(1700, growth), 23.75);
+});
+
+test("nothing for nothing", () => {
+  assert.equal(platformFeeFor(0, growth), 0);
+  assert.equal(platformFeeFor("abc", growth), 0);
+});
+
+test("every place that charges the giving fee uses the one rule", async () => {
+  for (const file of ["../src/routes.public.js", "../src/routes.payments.js", "../src/recurring-giving-jobs.js", "../src/payments/apply-payment-event.js"]) {
+    const src = await readFile(new URL(file, import.meta.url), "utf8");
+    assert.match(src, /platformFeeFor\(/, file);
+    assert.doesNotMatch(src, /\.fixed \+ [\w.()| ]+\* *\w+\.pct/, `${file} still adds fixed + pct by hand`);
+  }
+});
+
+test("the web give page and giving links work the fee out the same way", async () => {
+  for (const file of ["../public/give.html", "../public/giving-link.html"]) {
+    const src = await readFile(new URL(file, import.meta.url), "utf8");
+    assert.match(src, /function platformFeeFor\(a\) \{ return a > 0 \? Math\.min\(\(a < 50 \? 0 : pricingCfg\.fixed\) \+ a \* pricingCfg\.pct, 25\) : 0; \}/, file);
+    assert.doesNotMatch(src, /pricingCfg\.fixed \+ \(?\w+ \* pricingCfg\.pct/, file);
+  }
+});

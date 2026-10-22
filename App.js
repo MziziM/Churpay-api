@@ -1442,9 +1442,13 @@ const resolveStaffHomeRoute = (profile) => {
 };
 const formatDateInput = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const roundCurrency = (value) => Number((Math.round(Number(value || 0) * 100) / 100).toFixed(2));
+// the server's rule (churpay-api/src/platform-fees.js platformFeeFor): no R2.50 under R50, never more than R25 a gift
+const PLATFORM_FEE_CAP = 25;
 const estimateCheckoutPricing = (amount) => {
   const donationAmount = roundCurrency(amount);
-  const churpayFee = roundCurrency(PLATFORM_FEE_FIXED + donationAmount * PLATFORM_FEE_PCT);
+  const churpayFee = donationAmount > 0
+    ? roundCurrency(Math.min((donationAmount < 50 ? 0 : PLATFORM_FEE_FIXED) + donationAmount * PLATFORM_FEE_PCT, PLATFORM_FEE_CAP))
+    : 0;
   const totalCharged = roundCurrency(donationAmount + churpayFee);
   return { donationAmount, churpayFee, totalCharged };
 };

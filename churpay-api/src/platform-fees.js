@@ -4,30 +4,45 @@ export const PLATFORM_FEE_TIERS = Object.freeze({
     label: "Starter",
     fixed: 2.5,
     pct: 0.015,
-    display: "R2.50 + 1.5%",
+    display: "R2.50 + 1.5%, at most R25",
   }),
   GROWTH: Object.freeze({
     code: "GROWTH",
     label: "Growth",
     fixed: 2.5,
     pct: 0.0125,
-    display: "R2.50 + 1.25%",
+    display: "R2.50 + 1.25%, at most R25",
   }),
   CHURCH_PLUS: Object.freeze({
     code: "CHURCH_PLUS",
     label: "Church+",
     fixed: 2.5,
     pct: 0.01,
-    display: "R2.50 + 1%",
+    display: "R2.50 + 1%, at most R25",
   }),
   ENTERPRISE: Object.freeze({
     code: "ENTERPRISE",
     label: "Enterprise",
     fixed: 2.5,
     pct: 0.0075,
-    display: "R2.50 + 0.75%",
+    display: "R2.50 + 0.75%, at most R25",
   }),
 });
+
+// The member's fee on one gift (founder 2026-10-22: "R25 cap on every plan plus no R2.50 on gifts under R50"): the
+// tier's R2.50 + percentage, without the R2.50 below R50 so small offerings pay only the percentage, and never more
+// than R25 however much is given. Every place that charges or quotes the fee uses this.
+export const PLATFORM_FEE_CAP = 25;
+export const PLATFORM_FEE_FIXED_FROM = 50;
+export function platformFeeFixedFor(amount, cfg) {
+  return Number(amount) < PLATFORM_FEE_FIXED_FROM ? 0 : Number(cfg?.fixed || 0);
+}
+export function platformFeeFor(amount, cfg) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  const fee = Math.min(platformFeeFixedFor(value, cfg) + value * Number(cfg?.pct || 0), PLATFORM_FEE_CAP);
+  return Math.round(fee * 100) / 100;
+}
 
 export const DEFAULT_PLATFORM_FEE_TIER_CODE = "STARTER";
 export const DEFAULT_PLATFORM_FEE_FIXED = PLATFORM_FEE_TIERS[DEFAULT_PLATFORM_FEE_TIER_CODE].fixed;

@@ -27,7 +27,7 @@ import {
   sendPaymentFailedNotification,
 } from "../payment-notification-email.js";
 import { createReceiptToken } from "../routes.receipts.js";
-import { readPlatformFeeConfig } from "../platform-fees.js";
+import { platformFeeFor, readPlatformFeeConfig } from "../platform-fees.js";
 
 const DEFAULT_SUPERADMIN_CUT_PCT = 1.0;
 const CHURPAY_GROWTH_SUBSCRIPTION_SOURCE = "CHURPAY_GROWTH_SUBSCRIPTION";
@@ -1603,7 +1603,7 @@ export async function applyPaymentEvent(event) {
     const amountBase = Number(intent.amount || 0);
     const feeCfg = readFeeConfig();
     const feeFromIntent = Number(intent.platform_fee_amount);
-    const computedFee = Number.isFinite(feeFromIntent) ? feeFromIntent : feeCfg.fixed + amountBase * feeCfg.pct;
+    const computedFee = Number.isFinite(feeFromIntent) ? feeFromIntent : platformFeeFor(amountBase, feeCfg);
     const expectedGross = Number(intent.amount_gross);
     const expected = Number.isFinite(expectedGross) ? expectedGross : toCurrencyNumber(amountBase + computedFee);
 
@@ -1752,7 +1752,7 @@ export async function applyPaymentEvent(event) {
       const existing = await t.oneOrNone("select id from transactions where payment_intent_id=$1 limit 1", [intent.id]);
       if (!existing) {
         const platformFeeAmount = toCurrencyNumber(
-          intent.platform_fee_amount ?? feeCfg.fixed + Number(intent.amount || 0) * feeCfg.pct
+          intent.platform_fee_amount ?? platformFeeFor(intent.amount, feeCfg)
         );
         const amountGross = toCurrencyNumber(intent.amount_gross ?? Number(intent.amount || 0) + platformFeeAmount);
         const superadminCutPct = Number.isFinite(Number(intent.superadmin_cut_pct))

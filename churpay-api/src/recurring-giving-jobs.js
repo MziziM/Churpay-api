@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { db } from "./db.js";
 import { PaymentGatewayFactory } from "./payments/index.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
-import { resolveChurchPlatformFeeConfig } from "./platform-fees.js";
+import { platformFeeFor, resolveChurchPlatformFeeConfig } from "./platform-fees.js";
 
 import {
   decideRecurringChargeAction,
@@ -139,7 +139,7 @@ export async function runPaystackRecurringGivingJobs({ limit = 25 } = {}) {
     const cycleNo = Math.max(1, Number(row.cycles_completed || 0) + 1);
     const donationAmount = toCurrencyNumber(row.donation_amount || 0);
     const churchFeeCfg = await resolveChurchPlatformFeeConfig(db, row.church_id);
-    const platformFeeAmount = toCurrencyNumber(churchFeeCfg.fixed + donationAmount * churchFeeCfg.pct);
+    const platformFeeAmount = toCurrencyNumber(platformFeeFor(donationAmount, churchFeeCfg));
     const grossAmount = toCurrencyNumber(donationAmount + platformFeeAmount);
     const superadminCutAmount = toCurrencyNumber(platformFeeAmount * feeCfg.superPct);
     const itemName = normalize(`${row.churchName || "Church"} - ${row.fundName || "Recurring giving"} #${cycleNo}`).slice(0, 100);

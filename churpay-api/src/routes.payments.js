@@ -116,6 +116,9 @@ import {
 import {
   DEFAULT_PLATFORM_FEE_PCT,
   normalizePlatformFeeTierCode,
+  PLATFORM_FEE_CAP,
+  platformFeeFixedFor,
+  platformFeeFor,
   readPlatformFeeConfig,
   resolveChurchPlatformFeeConfig,
 } from "./platform-fees.js";
@@ -9924,14 +9927,15 @@ async function sendChurchEventCancellationEmail({
 async function buildFeeBreakdown(amountRaw, churchId = null) {
   const amount = toCurrencyNumber(amountRaw);
   const cfg = churchId ? await readFeeConfigForChurch(churchId) : readFeeConfig();
-  const platformFeeAmount = toCurrencyNumber(cfg.fixed + amount * cfg.pct);
+  const platformFeeAmount = toCurrencyNumber(platformFeeFor(amount, cfg));
   const amountGross = toCurrencyNumber(amount + platformFeeAmount);
   const superadminCutAmount = toCurrencyNumber(platformFeeAmount * cfg.superPct);
   return {
     amount,
     platformFeeAmount,
     platformFeePct: cfg.pct,
-    platformFeeFixed: cfg.fixed,
+    platformFeeFixed: platformFeeFixedFor(amount, cfg),
+    platformFeeCap: PLATFORM_FEE_CAP,
     platformFeeTierCode: cfg.tierCode || null,
     platformFeeTierLabel: cfg.tierLabel || null,
     amountGross,

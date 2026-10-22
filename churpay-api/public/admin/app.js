@@ -6103,7 +6103,7 @@
     }[tierCode] || { fixed: 2.5, pct: 0.015 };
     const fixed = Number.isFinite(Number(platformFee.fixed)) ? Number(platformFee.fixed) : tierDefaults.fixed;
     const pct = Number.isFinite(Number(platformFee.pct)) ? Number(platformFee.pct) : tierDefaults.pct;
-    const fee = Math.round((fixed + base * pct) * 100) / 100;
+    const fee = base > 0 ? Math.round(Math.min((base < 50 ? 0 : fixed) + base * pct, 25) * 100) / 100 : 0;
     return { fee, total: Math.round((base + fee) * 100) / 100 };
   }
 

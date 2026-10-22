@@ -16,7 +16,7 @@ const ps = data.paystack;
       <div><span>Paystack card fee · 2,9% + R1, plus VAT</span><b data-out="ps">R18,16</b></div>
       <div class="big"><span>Church receives in the bank</span><b data-out="net">R481,84</b></div>
     </div>
-    <small>{plans.map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>
+    <small>{plans.map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction, with no R2,50 on gifts under R50 and never more than R25 a gift. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>
   </div>
 </section>
 <script>
@@ -26,7 +26,7 @@ const ps = data.paystack;
     let fee = 0.015, fixed = 2.5;
     const psPct = +box.dataset.psPct, psFixed = +box.dataset.psFixed, psVat = +box.dataset.psVat;
     const money = (n) => 'R' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    const calc = () => { const a = +r.value, f = fixed + a * fee; out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); const total = a + f, up = (n) => Math.ceil(n * 100 - 1e-6) / 100, base = up(total * psPct + psFixed), p = base + up(base * psVat); out('total').textContent = money(total); out('ps').textContent = money(p); out('net').textContent = money(a - p); out('pct').textContent = (fee * 100).toString().replace('.', ',') + '%'; };
+    const calc = () => { const a = +r.value, f = Math.min((a < 50 ? 0 : fixed) + a * fee, 25); out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); const total = a + f, up = (n) => Math.ceil(n * 100 - 1e-6) / 100, base = up(total * psPct + psFixed), p = base + up(base * psVat); out('total').textContent = money(total); out('ps').textContent = money(p); out('net').textContent = money(a - p); out('pct').textContent = (fee * 100).toString().replace('.', ',') + '%'; };
     r.addEventListener('input', calc);
     box.querySelectorAll('.plans button').forEach((b) => b.addEventListener('click', () => { fee = +b.dataset.fee; fixed = +b.dataset.fixed; box.querySelectorAll('.plans button').forEach((o) => o.classList.toggle('on', o === b)); calc(); }));
     calc();

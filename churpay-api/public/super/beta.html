@@ -1196,9 +1196,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       {key:'name',label:'Church name',value:church.name||'',required:true,wide:true},
       {key:'joinCode',label:'Join code',value:church.joinCode||'',placeholder:'Auto-generate if blank'},
       {key:'platformFeeTier',label:'Platform fee tier',type:'select',value:church.platformFeeTier||'STARTER',options:[
-        {value:'STARTER',label:'Starter - R2.50 + 1.5%'},
-        {value:'GROWTH',label:'Growth - R2.50 + 1.25%'},
-        {value:'CHURCH_PLUS',label:'Church+ - R2.50 + 1%'}
+        {value:'STARTER',label:'Starter - R2.50 + 1.5%, at most R25'},
+        {value:'GROWTH',label:'Growth - R2.50 + 1.25%, at most R25'},
+        {value:'CHURCH_PLUS',label:'Church+ - R2.50 + 1%, at most R25'}
       ]},
       {key:'logoUrl',label:'Logo',type:'image',wide:true,value:church.logoUrl||'',help:'PNG, JPG or SVG. It shows on the app, the give page and receipts.'},
       {type:'section',label:'Address and contacts',help:'Used by support and onboarding corrections.'},

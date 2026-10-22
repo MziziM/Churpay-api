@@ -25,6 +25,9 @@ import {
 } from "./payments/index.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import {
+  PLATFORM_FEE_CAP,
+  platformFeeFixedFor,
+  platformFeeFor,
   readPlatformFeeConfig,
   readPlatformFeeConfigForTier,
   resolveChurchPlatformFeeConfig,
@@ -1362,14 +1365,15 @@ function readCashFeeConfig() {
 async function buildFeeBreakdown(amountRaw, churchId = null) {
   const amount = toCurrencyNumber(amountRaw);
   const cfg = churchId ? await readFeeConfigForChurch(churchId) : readFeeConfig();
-  const platformFeeAmount = toCurrencyNumber(cfg.fixed + amount * cfg.pct);
+  const platformFeeAmount = toCurrencyNumber(platformFeeFor(amount, cfg));
   const amountGross = toCurrencyNumber(amount + platformFeeAmount);
   const superadminCutAmount = toCurrencyNumber(platformFeeAmount * cfg.superPct);
   return {
     amount,
     platformFeeAmount,
     platformFeePct: cfg.pct,
-    platformFeeFixed: cfg.fixed,
+    platformFeeFixed: platformFeeFixedFor(amount, cfg),
+    platformFeeCap: PLATFORM_FEE_CAP,
     platformFeeTierCode: cfg.tierCode || null,
     platformFeeTierLabel: cfg.tierLabel || null,
     amountGross,
@@ -2369,7 +2373,7 @@ router.get(["/fundraising-shop/items", "/project-shop/items"], async (req, res) 
     const items = rows.map((row) => {
       const basePrice = Number(row.price || 0);
       const fee = readPlatformFeeConfigForTier(row.platformFeeTier, process.env, { allowEnvOverride: false });
-      const customerPrice = toCurrencyNumber(basePrice + fee.fixed + basePrice * fee.pct);
+      const customerPrice = toCurrencyNumber(basePrice + platformFeeFor(basePrice, fee));
       const { platformFeeTier: _platformFeeTier, ...publicRow } = row;
       return {
         ...publicRow,
@@ -5548,7 +5552,7 @@ router.get("/give/shop-context", async (req, res) => {
         return {
           ...row,
           price,
-          customerPrice: toCurrencyNumber(price + pricing.fixed + price * pricing.pct),
+          customerPrice: toCurrencyNumber(price + platformFeeFor(price, pricing)),
           paxiFee: shopPaxiFee(),
         };
       }),

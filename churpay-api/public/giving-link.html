@@ -494,11 +494,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       }
 
       var pricingCfg = { fixed: 2.5, pct: 0.015 };
+      // the server's rule (src/platform-fees.js platformFeeFor): no R2.50 under R50, never more than R25 a gift
+      function platformFeeFor(a) { return a > 0 ? Math.min((a < 50 ? 0 : pricingCfg.fixed) + a * pricingCfg.pct, 25) : 0; }
 
       function feeBreakdown(amount) {
         var a = Number(amount || 0);
         if (!Number.isFinite(a) || a < 0) a = 0;
-        var fee = pricingCfg.fixed + (a * pricingCfg.pct);
+        var fee = platformFeeFor(a);
         var total = a + fee;
         return {
           amount: Math.round(a * 100) / 100,

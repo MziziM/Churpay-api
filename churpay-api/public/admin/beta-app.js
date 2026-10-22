@@ -7559,7 +7559,7 @@
         {label:'Settlement bank', value:paystack.settlementBank || '-'},
         {label:'Saved cards', value:paystack.capabilities && paystack.capabilities.savedCards ? 'Available' : 'Unavailable'},
         {label:'Recurring giving', value:paystack.capabilities && paystack.capabilities.recurringGiving ? 'Available' : 'Unavailable'},
-        {label:'Platform fee per gift', value:(fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '% · Paystack fees shown separately' : 'Set by your plan'}
+        {label:'Platform fee per gift', value:(fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%, at most R25 · Paystack fees shown separately' : 'Set by your plan'}
       ], 'Paystack status is unavailable.');
       if(candidates.length){
         appendGeneratedTable(card, [
@@ -7642,7 +7642,7 @@
         ['Plan', labelize(plan)],
         ['Status', labelize(sub.status || sub.operationsSubscriptionStatus || data.nextAction || 'Active')],
         ['Price', price ? formatMoney(price) + (/ANNUAL/i.test(String(sub.planCode || '')) ? ' a year' : ' a month') : 'Not on file'],
-        ['Per gift', (fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%' : 'Platform fee']
+        ['Per gift', (fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%, at most R25' : 'Platform fee']
       ]);
       appendGeneratedTable(card, [
         {label:'Setting', render:function(row){ return row.label; }},

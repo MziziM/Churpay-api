@@ -6,13 +6,15 @@ const plans = data.plans;
 const objs = { starter: 'ob-gift', growth: 'ob-church', churchplus: 'ob-globe' };
 const rowObj = { starter: 'ob-qr', growth: 'ob-coins', churchplus: 'ob-coins' };
 const opsObj = { growth: 'ob-people', churchplus: 'ob-cert' };
-const pct = (p) => `R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`;
+const pct = (p) => `R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%, at most R25`;
+// the app's rule (churpay-api/src/platform-fees.js platformFeeFor): no R2,50 under R50, never more than R25 a gift
+const platformFee = (p, gift) => Math.min((gift < 50 ? 0 : p.feeFixed) + gift * p.feePct, 25);
 const money = (n) => 'R' + n.toFixed(2).replace('.', ',');
 const { top = false } = Astro.props; // the pricing page has no other heading, so its title is the h1
 const H = top ? 'h1' : 'h2';
 // the platform fee is added on top of the gift (as the app charges it); Paystack's card fee comes off the church's payout.
 // Paystack rounds its fee, then the VAT on it, up to the cent.
-const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; const up = (n) => Math.ceil(n * 100 - 1e-6) / 100; const base = up((gift + f) * data.paystack.pct + data.paystack.fixed); const ps = base + up(base * data.paystack.vat); return { fee: money(f), total: money(gift + f), net: money(gift - ps) }; };
+const worked = (p, gift = 500) => { const f = platformFee(p, gift); const up = (n) => Math.ceil(n * 100 - 1e-6) / 100; const base = up((gift + f) * data.paystack.pct + data.paystack.fixed); const ps = base + up(base * data.paystack.vat); return { fee: money(f), total: money(gift + f), net: money(gift - ps) }; };
 ---
 <section class="plans-sec" id="plans">
   <H>Three plans. <b>One connected platform.</b></H>
