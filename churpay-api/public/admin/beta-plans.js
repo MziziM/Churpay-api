@@ -172,7 +172,10 @@
     var hasRehearsal = !!(state.plan && state.plan.rehearsal_at);
     var steps = [['Order', state.items.length > 0], ['Team', people > 0], ['Rehearsal', hasRehearsal], ['Publish', published()]];
     var firstOpen = steps.map(function (x) { return x[1]; }).indexOf(false);
-    var stepBar = '<div class="steps" style="grid-template-columns:repeat(4,1fr);margin:0 0 14px">' + steps.map(function (x, i) { return '<div class="' + (x[1] ? 'done' : i === firstOpen ? 'now' : '') + '">' + (i + 1) + '. ' + x[0] + '<i></i></div>'; }).join('') + '</div>';
+    // the four steps are buttons that take you to their part of the plan, not underlined words (founder 2026-10-22: 'even
+    // service plan'); done ones carry a tick, the next one to do is dark
+    var stepKeys = ['order', 'team', 'rehearsal', 'publish'];
+    var stepBar = '<div class="plan-steps" role="group" aria-label="Plan steps">' + steps.map(function (x, i) { return '<button type="button" class="plan-step' + (x[1] ? ' done' : i === firstOpen ? ' now' : '') + '" data-plan-step="' + stepKeys[i] + '">' + (x[1] ? '<i class="ti ti-circle-check-filled"></i>' : '<b>' + (i + 1) + '</b>') + x[0] + '</button>'; }).join('') + '</div>';
 
     var elapsed = 0;
     var itemRows = state.items.map(function (item, i) {
@@ -183,7 +186,7 @@
     });
     var templates = state.catalog ? state.catalog.templates : [];
     if (!itemRows.length) itemRows.push('<div class="quiet">' + svg('ob-cal') + '<span><b>No running order yet</b><small>' + (templates.length ? 'Start from a template, or add the first item' : 'Add the first item · save it as a template to reuse it') + '</small></span>' + stw('off', 'Not yet') + '</div>');
-    var orderCard = '<section class="card sunset"><h3>1 · Running order</h3><div class="sub">' + (total ? plural(state.items.length, 'item', 'items') + ' · ' + Math.round(total / 60) + ' min planned' : 'Nothing planned yet') + '</div>' +
+    var orderCard = '<section class="card sunset" data-plan-card="order"><h3>1 · Running order</h3><div class="sub">' + (total ? plural(state.items.length, 'item', 'items') + ' · ' + Math.round(total / 60) + ' min planned' : 'Nothing planned yet') + '</div>' +
       '<div class="rows">' + (state.loading ? '<div></div><div></div>' : itemRows.join('')) + '</div>' +
       '<div class="plan-foot">' + (templates.length ? '<button type="button" class="chip" data-plan-template-pick><i class="ti ti-copy"></i> ' + (state.items.length ? 'Use a template' : 'Start from a template') + '</button>' : '') +
       '<button type="button" class="chip dark" data-plan-add><i class="ti ti-plus"></i> Add item</button><span class="sp"></span>' +
@@ -201,14 +204,14 @@
         '<button type="button" class="chip" data-plan-person-add="' + esc(t.id) + '"><i class="ti ti-user-plus"></i> Add</button><span class="rw-act"><button type="button" title="Take this team off the service" data-plan-team-remove="' + esc(t.id) + '"><i class="ti ti-x"></i></button></span></div>' + ppl + '</div>';
     }).join('');
     if (!teamRows) teamRows = '<div class="rows"><div class="quiet">' + svg('ob-people') + '<span><b>No team on this service</b><small>' + (state.ministries.length ? 'Add the teams serving, then the people' : 'Set up teams in Church Life › Serving first') + '</small></span>' + stw('off', 'Not yet') + '</div></div>';
-    var teamCard = '<section class="card sunset"><h3>2 · Team</h3><div class="sub">' + (people ? plural(people, 'person', 'people') + ' on ' + plural(state.teams.length, 'team', 'teams') + (published() ? ' · asked in the app' : ' · asked when you publish') : 'Who is serving') + '</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Serving"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Serving</em></span></div>' +
+    var teamCard = '<section class="card sunset" data-plan-card="team"><h3>2 · Team</h3><div class="sub">' + (people ? plural(people, 'person', 'people') + ' on ' + plural(state.teams.length, 'team', 'teams') + (published() ? ' · asked in the app' : ' · asked when you publish') : 'Who is serving') + '</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Serving"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Serving</em></span></div>' +
       '<div class="teams">' + teamRows + '</div>' +
       (addable.length ? '<div class="plan-foot"><label class="fld" style="margin:0;flex:1"><select data-plan-team-pick><option value="">Add a team…</option>' + addable.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('') + '</select></label></div>' : '') + '</section>';
 
-    var rehearsalCard = '<section class="card sunset"><h3>3 · Rehearsal and notes</h3><div class="sub">The team sees these with the order</div>' +
+    var rehearsalCard = '<section class="card sunset" data-plan-card="rehearsal"><h3>3 · Rehearsal and notes</h3><div class="sub">The team sees these with the order</div>' +
       '<div class="plan-meta" style="grid-template-columns:1fr"><label class="fld"><span>Rehearsal</span><input type="datetime-local" data-plan-rehearsal value="' + esc(localInput(state.plan && state.plan.rehearsal_at)) + '"></label><label class="fld"><span>Notes for the team</span><input type="text" maxlength="1000" data-plan-notes placeholder="Sound check 08:00, communion after the message" value="' + esc(state.plan && state.plan.notes || '') + '"></label></div></section>';
 
-    var publishCard = '<section class="card sunset"><h3>4 · Publish</h3><div class="sub">' + (published() ? 'Published ' + dayWord(state.plan.published_at) + ' · changes go out as you save' : 'Nobody sees this plan until you publish') + '</div><div class="rows">' +
+    var publishCard = '<section class="card sunset" data-plan-card="publish"><h3>4 · Publish</h3><div class="sub">' + (published() ? 'Published ' + dayWord(state.plan.published_at) + ' · changes go out as you save' : 'Nobody sees this plan until you publish') + '</div><div class="rows">' +
       '<div>' + svg('ob-church') + '<span><b>Pastors app</b><small>' + (published() ? 'Shows this order under Services' : 'Shows the order once published') + '</small></span>' + stw(published() ? 'ok' : 'off', published() ? 'Showing' : 'Not yet') + '</div>' +
       '<div>' + svg('ob-people') + '<span><b>The team</b><small>' + (people ? (published() ? 'Asked to accept or decline in Serving' : plural(people, 'person', 'people') + ' will be asked in the app') : 'Nobody on the team yet') + '</small></span>' + stw(published() && people ? 'ok' : 'off', published() && people ? 'Asked' : 'Not yet') + '</div>' +
       '</div>' + (s && s.published === false ? '<p class="tiny">This service is a draft on the Services page, so the pastors app cannot open it yet.</p>' : '') + '</section>';
@@ -510,6 +513,7 @@
       if ((b = t.closest('[data-plan-tab]'))) { state.tab = b.getAttribute('data-plan-tab'); render(); return; }
       if ((b = t.closest('[data-plan-open]'))) { openService(b.getAttribute('data-plan-open')); return; }
       if (t.closest('[data-plan-back]')) { backToList(); return; }
+      var stepBtn = t.closest('[data-plan-step]'); if (stepBtn) { var card = host.querySelector('[data-plan-card="' + stepBtn.getAttribute('data-plan-step') + '"]'); if (card) { card.scrollIntoView({ block: 'start' }); var f = card.querySelector('input, select, textarea, button'); if (f) window.setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (_e) {} }, 350); } return; }
       if (t.closest('[data-plan-add]')) { openItemModal(null); return; }
       if (t.closest('[data-plan-print]')) { openPrint(); return; }
       if (t.closest('[data-plan-publish]')) { openPublish(); return; }

@@ -210,3 +210,12 @@ test("list filters (Transactions' All, Received, On its way…) are 32px pills, 
     assert.doesNotMatch(css, /\.(tabs span|ctab \.t)[^{]*\{[^}]*border-bottom:2px solid/, `${name}: an underlined tab is back`);
   }
 });
+
+test("a service plan's steps are buttons that take you to their part of the plan (founder 2026-10-22: 'even service plan')", async () => {
+  const plans = await read("../public/admin/beta-plans.js");
+  assert.match(plans, /'<button type="button" class="plan-step'/);
+  for (const k of ["order", "team", "rehearsal", "publish"]) assert.match(plans, new RegExp(`data-plan-card="${k}"`), `${k} card is a jump target`);
+  assert.match(plans, /var stepBtn = t\.closest\('\[data-plan-step\]'\)/);
+  assert.doesNotMatch(plans, /var stepBar = '<div class="steps"/, "not the underlined progress words any more");
+  assert.match(await read("../public/admin/beta-sunset.css"), /\.plan-step\{display:inline-flex;align-items:center;gap:6px;height:32px;/);
+});

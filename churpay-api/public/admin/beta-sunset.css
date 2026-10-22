@@ -445,6 +445,14 @@ body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--fon
 .plans .plan-head .sp{flex:1}
 .plans .plan-head .stw{margin-left:auto}
 .plans .rows>div{grid-template-columns:40px 1fr auto auto}
+.plan-steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.plan-step{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px 0 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.plan-step b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--tint);color:var(--muted);font-size:11px;font-weight:600}
+.plan-step i{font-size:18px;color:var(--teal-deep)}
+.plan-step.now{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.plan-step.now b{background:rgba(255,255,255,.18);color:var(--on-action)}
+.plan-step:hover{border-color:var(--muted)}
+[data-plan-card]{scroll-margin-top:90px}
 .plans .rw-act{display:inline-flex;gap:4px}
 .plans .rw-act button{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);display:grid;place-items:center;cursor:pointer;font-size:12px;padding:0}
 .plans .rw-act button:hover{color:var(--ink);background:var(--page)}
