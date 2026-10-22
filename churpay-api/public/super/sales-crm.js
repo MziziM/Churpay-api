@@ -74,9 +74,55 @@
         // a sign-in lasts 12 hours: say so and go to the sign-in page, never a bare "Unauthorized" (founder 2026-10-16)
         if(res.status===401){ var out=new Error('Your sign-in has ended (sign-ins last 12 hours). Taking you to sign in again.'); out.status=401; out.body=json||{};
           if(!signInRedirect){ signInRedirect=window.setTimeout(function(){ window.location.href='/super/login/'; },2500); } throw out; }
+        // the calendar refused the time (founder 2026-10-22): offer the free times or "Book anyway", then send it again
+        if(res.status===409&&json&&json.code==='CLASH'&&opts.body&&typeof opts.body==='object'&&!opts.noClash){
+          return clashChoice(json).then(function(choice){
+            if(!choice){ var no=new Error('Not booked. Choose another time when you are ready.'); no.status=409; no.body=json; no.cancelled=true; throw no; }
+            var again={}; Object.keys(opts.body).forEach(function(k){ again[k]=opts.body[k]; });
+            if(choice.at) again.nextStepAt=choice.at; else again.bookAnyway=true;
+            return request(path,{method:opts.method,body:again});
+          });
+        }
         if(!res.ok){ var err=new Error((json&&json.error)||('HTTP '+res.status)); err.status=res.status; err.body=json||{}; throw err; }
+        // a call or message that sat on a demo or a visit was moved to the next free time: say where
+        if(json&&json.moved&&json.moved.message) window.setTimeout(function(){ toast(json.moved.message,6000); },400);
         return json; }); });
   }
+  /* "That time is taken" (founder 2026-10-22, plan CdZ1wmRyQpMNKfy2Fyzi6P): what it runs into, the nearest free times to
+     pick, and Book anyway. Resolves {at} for a free time, {anyway:true}, or null when the rep cancels. */
+  function clashChoice(json){
+    return new Promise(function(resolve){
+      var b=json.booking||{}; var p=openPanel('That time is taken',json.error||'','Calendar'); p.onClose=function(v){ resolve(v||null); };
+      var body=make('div','inline-action-card beta-form-modal__body sales-crm-clash');
+      var rows=make('div','rows'); (json.clashes||[]).slice(0,4).forEach(function(c){
+        var what=c.kind==='DEMO'?(c.online?'Online demo':'Demo'):c.kind==='VISIT'?'Visit':c.kind==='CALL'?'Call':'Step';
+        rows.appendChild(illoRow(c.kind==='VISIT'?'ob-car':c.kind==='DEMO'?'ob-cal':'ob-call',what+' · '+c.churchName,dayTime(c.start)+'–'+hourMin(c.end)+(c.step?' · '+c.step:''),make('em','stw late',c.reason==='DRIVE'?'No time to drive':'Same time'))); });
+      body.appendChild(rows);
+      var chosen=(json.suggestions||[])[0]||null;
+      var bookBtn=make('button','btn primary'); bookBtn.type='button';
+      function paintBook(){ clear(bookBtn); bookBtn.appendChild(icon('calendar-check')); bookBtn.appendChild(document.createTextNode(chosen?' Book '+dayTime(chosen):' No free time found')); bookBtn.disabled=!chosen; }
+      if((json.suggestions||[]).length){
+        body.appendChild(make('p','beta-form-help','Free '+(b.minutes?b.minutes+' minutes ':'')+'from then:'));
+        var slots=make('div','sales-crm-slots'); slots.setAttribute('role','group'); slots.setAttribute('aria-label','Free times');
+        json.suggestions.forEach(function(at){ var s=make('button','sales-crm-slot'+(at===chosen?' on':'')); s.type='button'; s.setAttribute('aria-pressed',at===chosen?'true':'false'); s.appendChild(document.createTextNode(dayTime(at)));
+          s.addEventListener('click',function(){ chosen=at; Array.prototype.forEach.call(slots.children,function(x){ var on=x===s; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on?'true':'false'); }); paintBook(); });
+          slots.appendChild(s); });
+        body.appendChild(slots);
+      } else body.appendChild(make('p','beta-form-help','No free time in the next three weeks around it. Choose a time yourself, or book it anyway.'));
+      paintBook();
+      var acts=make('div','inline-page-actions');
+      var anyway=make('button','btn ghost'); anyway.type='button'; anyway.appendChild(document.createTextNode(b.start?'Book '+hourMin(b.start)+' anyway':'Book anyway'));
+      var cancel=make('button','btn ghost','Cancel'); cancel.type='button';
+      bookBtn.addEventListener('click',function(){ if(chosen) p.close({at:chosen}); });
+      anyway.addEventListener('click',function(){ p.close({anyway:true}); });
+      cancel.addEventListener('click',function(){ p.close(null); });
+      acts.appendChild(cancel); acts.appendChild(anyway); acts.appendChild(bookBtn); body.appendChild(acts);
+      body.appendChild(make('p','sales-crm-fine','Book anyway keeps both, and the calendar marks them with a red edge.'));
+      p.shell.appendChild(body); p.focus();
+    });
+  }
+  function dayTime(iso){ return new Date(iso).toLocaleString('en-ZA',{timeZone:ZONE,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}); }
+  function hourMin(iso){ return new Date(iso).toLocaleTimeString('en-ZA',{timeZone:ZONE,hour:'2-digit',minute:'2-digit',hour12:false}); }
   /* a file the API serves only with the token: fetch it, hand back an object URL */
   var blobUrls={};
   function blobUrl(path){
@@ -158,16 +204,16 @@
     if(flushing||navigator.onLine===false) return Promise.resolve(0); flushing=true; var sent=0;
     return outboxAll().then(function(all){ var items=all.filter(function(i){ return mine(i)&&!i.failed; });
       return items.reduce(function(chain,item){ return chain.then(function(stop){ if(stop) return true;
-        return request(item.path,{method:'POST',body:item.body}).then(function(){ sent++; return outboxRemove(item.id).then(function(){ return false; }); })
+        return request(item.path,{method:'POST',body:item.body,noClash:true}).then(function(){ sent++; return outboxRemove(item.id).then(function(){ return false; }); })
           .catch(function(err){ if(isOfflineError(err)||err.status===401||err.status>=500) return true; /* refused for good (a duplicate, a deleted lead): tell them and let it go */ item.failed=err.message||'Refused'; toast((item.label||'An entry')+' was not saved: '+item.failed+'. It is kept under "need attention".'); return outboxPut(item).then(function(){ return false; }); }); }); }, Promise.resolve(false));
     }).then(function(){ flushing=false; if(sent) toast(sent+' saved entr'+(sent===1?'y':'ies')+' sent'); return sent; },function(){ flushing=false; return sent; });
   }
   window.addEventListener('online',function(){ flushOutbox(); });
 
-  function toast(msg){
+  function toast(msg, ms){
     var t=make('div','',msg); t.setAttribute('role','status');
     t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--on-dark);padding:10px 16px;border-radius:12px;font-size:13px;z-index:9999';
-    document.body.appendChild(t); window.setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); },2800);
+    document.body.appendChild(t); window.setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); },ms||2800);
   }
 
   /* ---- dates: everything a rep reads is church time (SAST) ---- */
@@ -931,7 +977,9 @@
       {key:'sourceDetail',label:'Detail',value:lead.sourceDetail,placeholder:'Referred by Grace Family'},
       {key:'interest',label:'Plan interest',type:'select',options:options(INTERESTS),value:lead.interest||'UNSURE'},
       {key:'nextStep',label:'Next step',value:lead.nextStep,placeholder:'Call to book a demo'},
-      {key:'nextStepAt',label:'When',type:'datetime-local',value:toLocalInput(lead.nextStepAt)}
+      {key:'nextStepAt',label:'When',type:'datetime-local',value:toLocalInput(lead.nextStepAt)},
+      // the calendar keeps driving time between visits (founder 2026-10-22): the usual 30 minutes, or what the rep knows
+      {key:'driveMinutes',label:'Driving time to this church',type:'number',inputmode:'numeric',value:lead.driveMinutes==null?'':lead.driveMinutes,placeholder:'30',help:'Minutes. Empty means the usual: 30 minutes, an hour across the city.'}
     ];
     if(state.role==='OWNER'){
       fields.push({key:'ownerEmail',label:'Rep',type:'select',value:lead.id?(lead.ownerEmail||''):state.me.email,
@@ -1141,10 +1189,12 @@
       w.appendChild(t); return w;
     }
     var EXTRA=function(){ return [['found','Found'],['churches',state.role==='OWNER'?'Churches':'My churches'],['accounts','Denominations']]; };
-    function special(){ return (state.view==='found'||state.view==='churches'||state.view==='accounts')&&!state.search; }
+    function special(){ return (state.view==='found'||state.view==='churches'||state.view==='accounts'||state.view==='calendar')&&!state.search; }
     function renderTabs(){
       clear(tabs);
-      VIEWS.forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); s.appendChild(make('b','',state.counts[v[0]]||0)); tabs.appendChild(s); });
+      VIEWS.forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); s.appendChild(make('b','',state.counts[v[0]]||0)); tabs.appendChild(s);
+        // the calendar sits next to This week and Booked (founder 2026-10-22)
+        if(v[0]==='booked'){ var c=make('button','page-pill'+(state.view==='calendar'&&!state.search?' on':'')); c.type='button'; c.setAttribute('role','tab'); c.setAttribute('aria-selected',state.view==='calendar'?'true':'false'); c.setAttribute('data-view','calendar'); c.appendChild(icon('calendar-week')); c.appendChild(document.createTextNode(' Calendar')); tabs.appendChild(c); } });
       EXTRA().forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); if(state.extraCounts&&state.extraCounts[v[0]]!=null) s.appendChild(make('b','',String(state.extraCounts[v[0]]))); tabs.appendChild(s); });
     }
     function renderTable(){
@@ -1214,11 +1264,109 @@
     }
     // how many churches wait in Found, on the tab, whichever view is open
     function foundCount(){ return request('/found?count=1').then(function(d){ state.extraCounts=state.extraCounts||{}; state.extraCounts.found=d.counts.waiting; renderTabs(); }).catch(function(){}); }
+    /* ---- the calendar (founder 2026-10-22: "yes build all four", plan CdZ1wmRyQpMNKfy2Fyzi6P): a rep's demos and visits
+       as blocks, the driving between stops in person striped, and the calls and messages listed under each day. Day or
+       week; a phone opens on the day. A block that sits on another has a red edge. */
+    var cal={mode:window.innerWidth<720?'day':'week',day:todayIso(),owner:''};
+    function todayIso(){ return new Date().toLocaleDateString('en-CA',{timeZone:ZONE}); }
+    function isoAdd(iso,n){ var d=new Date(iso+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+    function mondayOf(iso){ var d=new Date(iso+'T12:00:00Z'); var dow=(d.getUTCDay()+6)%7; return isoAdd(iso,-dow); }
+    function localIso(iso){ return new Date(iso).toLocaleDateString('en-CA',{timeZone:ZONE}); }
+    function localMin(iso){ var t=hourMin(iso).split(':'); return Number(t[0])*60+Number(t[1]); }
+    function renderCalendar(){
+      renderTabs(); clear(meta); clear(tableHost); tableHost.appendChild(make('p','table-count-note','Loading the calendar'));
+      var start=cal.mode==='week'?mondayOf(cal.day):cal.day;
+      var qs='?from='+start+'&days='+(cal.mode==='week'?7:1)+(cal.owner?'&owner='+encodeURIComponent(cal.owner):'');
+      return request('/calendar'+qs).then(function(d){ cal.owner=d.owner; paintCalendar(d,start); });
+    }
+    function paintCalendar(d,start){
+      clear(tableHost); var wrap=make('div','sales-crm-cal');
+      // the bar: back, today, forward, the day or week, Day and Week, and the rep (owner only)
+      var bar=make('div','sales-crm-cal-bar');
+      var nav=make('div','sales-crm-cal-nav'); var step=cal.mode==='week'?7:1;
+      var prev=make('button','sales-crm-cal-arrow'); prev.type='button'; prev.setAttribute('aria-label',cal.mode==='week'?'The week before':'The day before'); prev.appendChild(icon('chevron-left'));
+      var next=make('button','sales-crm-cal-arrow'); next.type='button'; next.setAttribute('aria-label',cal.mode==='week'?'The next week':'The next day'); next.appendChild(icon('chevron-right'));
+      var today=make('button','sales-crm-text-action','Today'); today.type='button';
+      prev.addEventListener('click',function(){ cal.day=isoAdd(cal.mode==='week'?start:cal.day,-step); renderCalendar(); });
+      next.addEventListener('click',function(){ cal.day=isoAdd(cal.mode==='week'?start:cal.day,step); renderCalendar(); });
+      today.addEventListener('click',function(){ cal.day=todayIso(); renderCalendar(); });
+      var label=new Date(start+'T12:00:00Z').toLocaleDateString('en-ZA',cal.mode==='week'?{day:'numeric',month:'long'}:{weekday:'long',day:'numeric',month:'long'});
+      nav.appendChild(prev); nav.appendChild(today); nav.appendChild(next); nav.appendChild(make('b','sales-crm-cal-title',cal.mode==='week'?'Week of '+label:label));
+      bar.appendChild(nav);
+      var right=make('div','sales-crm-cal-right');
+      var modes=make('div','sales-crm-cal-modes'); modes.setAttribute('role','group'); modes.setAttribute('aria-label','Day or week');
+      [['day','Day'],['week','Week']].forEach(function(m){ var b=make('button','sales-crm-slot'+(cal.mode===m[0]?' on':''),m[1]); b.type='button'; b.setAttribute('aria-pressed',cal.mode===m[0]?'true':'false');
+        b.addEventListener('click',function(){ if(cal.mode===m[0]) return; if(m[0]==='day'&&cal.mode==='week'){ var t=todayIso(); cal.day=(t>=start&&t<isoAdd(start,7))?t:start; } cal.mode=m[0]; renderCalendar(); }); modes.appendChild(b); });
+      right.appendChild(modes);
+      if((d.reps||[]).length){ var who=make('select','sales-crm-cal-rep'); who.setAttribute('aria-label','Whose calendar');
+        d.reps.forEach(function(r){ var o=document.createElement('option'); o.value=r.email; o.textContent=r.name+(r.upcoming?' · '+r.upcoming:''); who.appendChild(o); }); who.value=d.owner;
+        who.addEventListener('change',function(){ cal.owner=who.value; renderCalendar(); }); right.appendChild(who); }
+      bar.appendChild(right); wrap.appendChild(bar);
+      // the days: Monday to Friday, and a weekend day only when something is booked on it
+      var days=[]; for(var i=0;i<(cal.mode==='week'?7:1);i++) days.push(isoAdd(start,i));
+      var events=d.events||[];
+      if(cal.mode==='week') days=days.filter(function(day,i){ return i<5||events.some(function(e){ return localIso(e.start)===day; }); });
+      var appts=events.filter(function(e){ return e.appointment; }), todos=events.filter(function(e){ return !e.appointment; });
+      var clashes=events.filter(function(e){ return e.clash; }).length;
+      meta.textContent=appts.length+' demo'+(appts.length===1?'':'s')+' and visit'+(appts.length===1?'':'s')+' · '+todos.length+' call'+(todos.length===1?'':'s')+' and message'+(todos.length===1?'':'s')+(clashes?' · '+clashes+' on top of another booking':'');
+      // hours: 08:00 to 18:00, wider when a demo or visit is earlier or later
+      var h0=8, h1=18; appts.concat(d.driving||[]).forEach(function(e){ var s=localMin(e.start), en=localMin(e.end); h0=Math.min(h0,Math.floor(s/60)); h1=Math.max(h1,Math.ceil(Math.max(en,s+15)/60)); });
+      var PX=56/60, height=(h1-h0)*56;
+      var grid=make('div','sales-crm-cal-grid'); grid.style.gridTemplateColumns='52px repeat('+days.length+',minmax('+(cal.mode==='week'?'96px':'0')+',1fr))';
+      grid.appendChild(make('div','sales-crm-cal-corner'));
+      var t0=todayIso();
+      days.forEach(function(day){ var h=make('button','sales-crm-cal-head'+(day===t0?' today':'')); h.type='button'; h.setAttribute('aria-label','Open '+new Date(day+'T12:00:00Z').toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'}));
+        h.appendChild(document.createTextNode(new Date(day+'T12:00:00Z').toLocaleDateString('en-ZA',{weekday:'short'}))); h.appendChild(make('b','',String(Number(day.slice(8)))));
+        if(cal.mode==='week') h.addEventListener('click',function(){ cal.mode='day'; cal.day=day; renderCalendar(); }); else h.disabled=true;
+        grid.appendChild(h); });
+      var times=make('div','sales-crm-cal-times'); times.style.height=height+'px';
+      for(var hr=h0;hr<h1;hr++){ var tl=make('span','',String(hr).padStart(2,'0')+':00'); tl.style.top=((hr-h0)*56)+'px'; times.appendChild(tl); }
+      grid.appendChild(times);
+      days.forEach(function(day){
+        var col=make('div','sales-crm-cal-day'); col.style.height=height+'px';
+        (d.driving||[]).filter(function(x){ return localIso(x.start)===day; }).forEach(function(x){
+          var b=make('div','sales-crm-cal-drive'+(x.short?' short':'')); b.style.top=((localMin(x.start)-h0*60)*PX)+'px'; b.style.height=Math.max(18,x.minutes*PX)+'px';
+          b.appendChild(make('b','',(x.short?'Too little time to drive · ':'Driving · ')+x.minutes+' min')); if(x.minutes*PX>=40) b.appendChild(make('span','',x.from+' → '+x.to)); b.title=x.from+' → '+x.to; col.appendChild(b); });
+        // side by side when two sit on one another
+        var list=appts.filter(function(e){ return localIso(e.start)===day; }).sort(function(a,b){ return a.start<b.start?-1:1; });
+        var lanes=[]; list.forEach(function(e){ var lane=0; while(lanes[lane]&&lanes[lane]>e.start) lane++; lanes[lane]=e.end; e._lane=lane; });
+        list.forEach(function(e){
+          var n=1+Math.max.apply(null,list.filter(function(o){ return o.start<e.end&&e.start<o.end; }).map(function(o){ return o._lane; })); var b=make('button','sales-crm-cal-ev '+(e.kind==='VISIT'?'visit':'demo')+(e.clash?' clash':'')); b.type='button';
+          b.style.top=((localMin(e.start)-h0*60)*PX)+'px'; b.style.height=Math.max(24,e.minutes*PX)+'px';
+          if(n>1){ b.style.left='calc('+(e._lane*100/n)+'% + 3px)'; b.style.width='calc('+(100/n)+'% - 6px)'; b.style.right='auto'; }
+          b.appendChild(make('b','',(e.kind==='VISIT'?'Visit':'Demo')+' · '+e.churchName));
+          b.appendChild(make('span','',[hourMin(e.start)+'–'+hourMin(e.end),e.kind==='DEMO'&&e.online?'Online':(e.town||e.area||'')].filter(Boolean).join(' · ')));
+          b.setAttribute('aria-label',(e.kind==='VISIT'?'Visit ':'Demo ')+e.churchName+', '+dayTime(e.start)+(e.clash?', on top of '+e.clashWith.join(' and '):''));
+          b.addEventListener('click',function(){ openLead(e.leadId); }); col.appendChild(b); });
+        grid.appendChild(col); });
+      var gridWrap=make('div','sales-crm-cal-scroll'); gridWrap.appendChild(grid); wrap.appendChild(gridWrap);
+      wrap.appendChild(make('p','sales-crm-fine','Demos dark, visits warm, driving striped. A red edge sits on another booking. Tap a block to open the church.'));
+      // the to-dos of each day, in time order
+      var todoWrap=make('div','sales-crm-cal-todos');
+      days.forEach(function(day){
+        var list=todos.filter(function(e){ return localIso(e.start)===day; }); if(!list.length) return;
+        var c=make('section','sales-crm-cal-todo'); var onTop=list.filter(function(e){ return e.clash; }).length;
+        c.appendChild(make('h3','',new Date(day+'T12:00:00Z').toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'short'})+' · '+list.length+' to-do'+(list.length===1?'':'s')));
+        if(onTop) c.appendChild(make('p','sales-crm-fine',onTop+' sit'+(onTop===1?'s':'')+' on a demo or a visit. Open one to give it another time.'));
+        var rows=make('div','rows'); var limit=cal.mode==='week'?6:999;
+        list.forEach(function(e,i){
+          var r=illoRow(e.kind==='CALL'?'ob-call':e.kind==='MESSAGE'?'ob-chat':'ob-checklist',hourMin(e.start)+' · '+e.churchName,e.step,e.clash?make('em','stw late','On '+(e.clashWith[0]||'a booking')):null);
+          r.className='act'; r.setAttribute('role','button'); r.tabIndex=0; if(i>=limit) r.hidden=true;
+          r.addEventListener('click',function(){ openLead(e.leadId); }); r.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); openLead(e.leadId); } });
+          rows.appendChild(r); });
+        c.appendChild(rows);
+        if(list.length>limit){ var all=make('button','sales-crm-text-action','Show all '+list.length); all.type='button'; all.addEventListener('click',function(){ Array.prototype.forEach.call(rows.children,function(x){ x.hidden=false; }); all.remove(); }); c.appendChild(all); }
+        todoWrap.appendChild(c); });
+      if(todoWrap.children.length) wrap.appendChild(todoWrap);
+      if(!events.length) wrap.appendChild(make('p','table-count-note',cal.mode==='week'?'Nothing booked this week.':'Nothing booked on this day.'));
+      tableHost.appendChild(wrap);
+    }
     function renderFound(){
       clear(meta); clear(tableHost);
       return renderFoundInto(tableHost,{role:state.role,reps:state.reps,onCount:function(n){ state.extraCounts=state.extraCounts||{}; state.extraCounts.found=n; renderTabs(); }});
     }
     function loadSpecial(){
+      if(state.view==='calendar') return renderCalendar();
       if(state.view==='found') return renderFound();
       if(state.view==='churches') return request('/churches').then(function(d){ state.extraCounts=state.extraCounts||{}; state.extraCounts.churches=d.totals.all; renderTabs();
         var t=d.totals; meta.textContent=t.all?t.all+' church'+(t.all===1?'':'es')+' · '+t.healthy+' healthy · '+t.growing+' growing · '+t.stopped+' stopped giving · '+t.notLive+' not live yet':'Churches you bring in land here once they sign up';
@@ -1425,7 +1573,7 @@
         clear(rows); paintNotifCount(d.unread||0);
         if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet',IS_OWNER_PORTAL?'Updates from the team and comments show here':'Comments on your churches and churches given to you show here')); return; }
         d.items.forEach(function(n){
-          var row=illoRow(n.kind==='HOURS'?'ob-clock':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
+          var row=illoRow(n.kind==='CALENDAR'?'ob-cal':n.kind==='HOURS'?'ob-clock':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
           if(!n.readAt) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
           var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
@@ -1435,6 +1583,8 @@
             // churches given to the rep: open their Found tab (the rep's page has a Found tab, the owner's CRM a Found pill)
             // a rep asks for extra hours or a Sunday swap: HR › Hours (founder 2026-10-19)
             if(n.kind==='HOURS'){ p.close(null); if(window.LockUI) LockUI.go('hr','Hours'); return; }
+            // the calendar was tidied: open it (founder 2026-10-22)
+            if(n.kind==='CALENDAR'){ p.close(null); state.view='calendar'; state.search=''; load(); return; }
             if(n.kind==='FOUND_DONE') FOUND_START_VIEW='given';
             if(n.kind==='FOUND'||n.kind==='FOUND_DONE'){ p.close(null); var ft=document.querySelector('nav button[data-tab="found"]')||Array.prototype.filter.call(document.querySelectorAll('.panel[data-panel="crm"] .section-tabs button'),function(b){ return b.textContent.trim()==='Found'; })[0]; if(ft) ft.click(); } };
           row.addEventListener('click',go); row.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } });
@@ -1769,7 +1919,9 @@
         var out=make('div'); body.appendChild(out);
         go.addEventListener('click',function(){ if(!picked.length){ toast('Tick the churches to visit'); return; }
           request('/visits/plan',{method:'POST',body:{leadIds:picked,date:dayI.value,start:ti.value}}).then(function(r){ clear(out);
-            out.appendChild(make('p','sub',r.planned+' visit'+(r.planned===1?'':'s')+' booked, an hour apart. They show in your list on the day.'));
+            // an hour each with the driving between, around the demos already booked (founder 2026-10-22)
+            out.appendChild(make('p','sub',r.planned+' visit'+(r.planned===1?'':'s')+' booked around what you already have, with driving time between them. They show in your list and the calendar on the day.'));
+            if(r.visits&&r.visits.length){ var vr=make('div','rows'); r.visits.forEach(function(v){ vr.appendChild(illoRow('ob-car',dayTime(v.at),v.churchName)); }); out.appendChild(vr); }
             var a=make('a','btn primary'); a.href=r.route; a.target='_blank'; a.rel='noopener'; a.appendChild(icon('map-route')); a.appendChild(document.createTextNode(' Open the route in Google Maps')); out.appendChild(a);
             toast('Visits booked'); picked=[]; renumber(); list.querySelectorAll('input').forEach(function(c){ c.checked=false; }); }).catch(function(err){ toast(err.message||'Could not book the visits'); }); });
       }).catch(function(err){ toast(err.message||'Could not load the areas'); });

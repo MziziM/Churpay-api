@@ -508,3 +508,42 @@
    Commission › Export and Print, Claims and leave › New claim and Ask for leave, Account › Report it); 40px on touch */
 #slCommission .sales-crm-quick .btn,#slHrMe .fin-actions .btn,.panel[data-panel="account"] .card > .btn{height:32px;min-height:32px;padding:0 13px;border-radius:999px;font-size:12.5px;line-height:1;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
 @media (max-width:860px),(pointer:coarse){#slCommission .sales-crm-quick .btn,#slHrMe .fin-actions .btn,.panel[data-panel="account"] .card > .btn{height:40px;min-height:40px}}
+
+/* ---- the calendar (founder 2026-10-22, plan CdZ1wmRyQpMNKfy2Fyzi6P): demos dark, visits warm, driving striped, a red
+   edge on a booking that sits on another; the calls and messages listed under each day ---- */
+.sales-crm-cal{display:grid;gap:12px;min-width:0}
+.sales-crm-cal-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.sales-crm-cal-nav,.sales-crm-cal-right,.sales-crm-cal-modes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sales-crm-cal-title{font-size:15px;font-weight:500;color:var(--ink);margin-left:6px}
+.sales-crm-cal-arrow{width:32px;height:32px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
+.sales-crm-cal-rep{height:32px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit;font-size:13px}
+.sales-crm-slots{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.sales-crm-slot{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.sales-crm-slot.on{background:var(--ink);border-color:var(--ink);color:var(--on-dark,#fff)}
+.sales-crm-clash .rows{margin-bottom:6px}
+.sales-crm-cal-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.sales-crm-cal-grid{display:grid;min-width:0}
+.sales-crm-cal-corner{border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.sales-crm-cal-head{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line-2,var(--line));background:transparent;font:inherit;font-size:11.5px;color:var(--muted);cursor:pointer}
+.sales-crm-cal-head:disabled{cursor:default}
+.sales-crm-cal-head b{font-size:15px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.sales-crm-cal-head.today{background:var(--art-pale2)}
+.sales-crm-cal-head.today b{color:var(--art-dark)}
+.sales-crm-cal-times{position:relative;border-right:1px solid var(--line)}
+.sales-crm-cal-times span{position:absolute;right:6px;transform:translateY(-1px);font-size:11px;color:var(--faint,var(--muted));font-variant-numeric:tabular-nums;padding-top:3px}
+.sales-crm-cal-day{position:relative;border-right:1px solid var(--line-2,var(--line));background-image:repeating-linear-gradient(to bottom,var(--line-2,var(--line)) 0 1px,transparent 1px 56px)}
+.sales-crm-cal-ev{position:absolute;left:3px;right:3px;border:0;border-radius:9px;padding:4px 7px;text-align:left;font:inherit;font-size:11px;line-height:1.25;overflow:hidden;cursor:pointer;z-index:2;display:flex;flex-direction:column;gap:1px}
+.sales-crm-cal-ev b{font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sales-crm-cal-ev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+.sales-crm-cal-ev.demo{background:var(--action);color:var(--on-action)}
+.sales-crm-cal-ev.visit{background:var(--art);color:#fff}
+.sales-crm-cal-ev.clash{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--bad,#D85A30)}
+.sales-crm-cal-drive{position:absolute;left:3px;right:3px;border-radius:9px;padding:3px 7px;font-size:11px;line-height:1.25;overflow:hidden;z-index:1;color:var(--art-dark);border:1px dashed var(--art-pale);background:repeating-linear-gradient(135deg,var(--art-pale2) 0 6px,var(--card) 6px 12px);display:flex;flex-direction:column}
+.sales-crm-cal-drive b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sales-crm-cal-drive span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sales-crm-cal-drive.short{border-color:var(--bad,#D85A30);color:var(--bad,#D85A30)}
+.sales-crm-cal-todos{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;align-items:start}
+.sales-crm-cal-todo{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card);min-width:0;display:grid;gap:8px}
+.sales-crm-cal-todo h3{margin:0;font-size:13px;font-weight:500}
+.sales-crm-cal-todo .rows>div{padding:8px 10px}
+@media (max-width:720px){.sales-crm-cal-title{width:100%;margin:4px 0 0}}

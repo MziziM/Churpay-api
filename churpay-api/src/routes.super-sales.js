@@ -19,6 +19,7 @@ import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
 import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVINCES as PROVINCE_NAMES } from "./sa-regions.js";
 import { buildLeadHealth } from "./sales-lead-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
+import { eventOf, repEvents, guardBooking, forcedNote, planFreeSlots, freeTimes, repsFreeForLead, stepKind, drivingBlocks, clashesFor, isAppointment } from "./sales-calendar.js";
 
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
@@ -40,9 +41,14 @@ const wrap = (fn) => async (req, res) => {
       return res.status(503).json({ error: "Sales CRM upgrade in progress. Run migrations and retry." });
     }
     if (!e.status) console.error("[super/sales]", e?.message || e, e?.stack);
-    res.status(e.status || 500).json({ error: e.status ? e.message : "Could not complete this request. Please retry." });
+    // a refused booking carries what it ran into and the free times to offer (sales-calendar.js)
+    res.status(e.status || 500).json({ error: e.status ? e.message : "Could not complete this request. Please retry.", ...(e.status && e.details ? e.details : {}) });
   }
 };
+// a booking the calendar refused, as an error the CRM shows with its free times
+// the driving time a rep set for a church: whole minutes, 0 to 4 hours; empty means the usual 30
+const driveMinutesOf = (v) => (v === null || v === undefined || String(v).trim() === "" ? null : Math.max(0, Math.min(240, Math.round(Number(v) || 0))));
+const refusedBooking = (refused) => Object.assign(failure(409, refused.error), { details: refused });
 
 export const LEAD_STAGES = ["NEW", "CONTACTED", "DEMO", "ONBOARDING", "TRIAL", "WON", "LOST"];
 const OPEN_STAGES = ["NEW", "CONTACTED", "DEMO", "ONBOARDING", "TRIAL"];
@@ -71,7 +77,7 @@ function cleanChat(raw) {
   }
   return out.length ? out : null;
 }
-const chatSummary = (chat) => { const theirs = (chat || []).filter((m) => m.from === "CHURCH"); const last = theirs[theirs.length - 1] || (chat || [])[chat.length - 1]; return last ? (theirs.length ? "Reply: " : "") + last.text.slice(0, 300) : ""; };
+const chatSummary = (chat) => { const theirs = (chat || []).filter((m) => m.from === "CHURCH"); const all = chat || []; const last = theirs[theirs.length - 1] || all[all.length - 1]; return last ? (theirs.length ? "Reply: " : "") + last.text.slice(0, 300) : ""; };
 const LEAD_VIEWS = ["week", "booked", "followup", "promising", "won", "lost", "all"];
 const SALES_TIMEZONE = "Africa/Johannesburg";
 
@@ -202,6 +208,7 @@ const LEAD_COLUMNS = `
   l.sequence_step as "sequenceStep",
   l.handover,
   l.postponed_count as "postponedCount",
+  l.drive_minutes as "driveMinutes",
   l.promising_at as "promisingAt",
   l.promising_by as "promisingBy",
   l.ai_warmth as "aiWarmth",
@@ -308,14 +315,12 @@ export async function planFirstStepsFor(t, ownerEmail, leadIds = null) {
     [ownerEmail, leadIds && leadIds.length ? leadIds : null]
   );
   if (!leads.length) return 0;
-  const busy = await t.any(
-    `select to_char(next_step_at at time zone '${SALES_TIMEZONE}', 'YYYY-MM-DD') as d, count(*)::int as n from sales_leads
-     where lower(owner_email) = lower($1) and next_step_at >= now() and stage not in ('WON','LOST') group by 1`, [ownerEmail]);
-  const slots = planSlots(leads.length, Object.fromEntries(busy.map((b) => [b.d, b.n])));
+  // ten a day around what is already booked: never on a demo or a visit, nor on another call (sales-calendar.js)
+  const events = await repEvents(t, ownerEmail, new Date(), new Date(Date.now() + 90 * 864e5));
+  const steps = leads.map((l) => (String(l.phone || "").replace(/\D/g, "").length >= 9 ? "First call: introduce Churpay and book a demo" : l.email ? "Email: introduce Churpay and ask for a call" : "Visit the church: introduce Churpay"));
+  const slots = planFreeSlots(steps.map(stepKind), events);
   for (let i = 0; i < leads.length; i += 1) {
-    const l = leads[i];
-    const step = String(l.phone || "").replace(/\D/g, "").length >= 9 ? "First call: introduce Churpay and book a demo" : l.email ? "Email: introduce Churpay and ask for a call" : "Visit the church: introduce Churpay";
-    await t.none(`update sales_leads set next_step = $2, next_step_at = $3, updated_at = now() where id = $1`, [l.id, step, slots[i]]);
+    await t.none(`update sales_leads set next_step = $2, next_step_at = $3, updated_at = now() where id = $1`, [leads[i].id, steps[i], slots[i] || null]);
   }
   return leads.length;
 }
@@ -585,7 +590,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         end,
         case
           when m.source = 'book-demo' and m.preferred_date is not null
-            and upper(coalesce(m.booking_status, 'BOOKED')) in ('BOOKED', 'CONFIRMED') then 'Demo'
+            and upper(coalesce(m.booking_status, 'BOOKED')) in ('BOOKED', 'CONFIRMED')
+            -- an online demo says so, so the calendar adds no driving around it (founder 2026-10-22)
+            then 'Demo' || case when m.meeting_type ~* 'meet|zoom|teams|online|video|whatsapp' then ' online · ' || m.meeting_type else '' end
           else 'First call'
         end,
         case
@@ -869,7 +876,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         order by 5, r.created_at`);
     if (!reps.length) return;
     const leads = await db.any(
-      `select id, church_name as "churchName", source, city, province from sales_leads
+      `select id, church_name as "churchName", source, city, province, next_step as "nextStep", next_step_at as "nextStepAt" from sales_leads
         where owner_email is null and stage not in ('WON','LOST') and source = any($1) and created_at >= now() - interval '30 days'
         order by created_at`, [INBOUND_SOURCES]);
     const given = new Map();
@@ -879,7 +886,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const pool = byCity.length ? byCity : byProvince.length ? byProvince : reps.filter((r) => r.takesInbound);
       if (!pool.length) continue; // outside every region and nobody takes the rest: it waits under Assign leads
       pool.sort((a, b) => a.open - b.open);
-      const rep = pool[0];
+      // a demo booked on the website goes to a rep who is free at that time (founder 2026-10-22)
+      const free = await repsFreeForLead(db, pool.map((r) => r.email), lead).catch(() => pool.map((r) => r.email));
+      const rep = pool.find((r) => free.includes(r.email)) || pool[0];
       const row = await db.oneOrNone(`update sales_leads set owner_email = $2, updated_at = now() where id = $1 and owner_email is null returning id`, [lead.id, rep.email]);
       if (!row) continue;
       rep.open += 1;
@@ -1294,6 +1303,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const twin = await findDuplicate({ churchName, phone: body.phone, email: body.email, area: body.area });
         if (twin) return res.status(409).json({ error: `${twin.churchName} is already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}.`, duplicateOf: { id: twin.id, churchName: twin.churchName, stage: twin.stage, ownerName: twin.ownerName } });
       }
+      // the first step goes through the calendar like any other booking (founder 2026-10-22)
+      const booked = await guardBooking(db, { lead: { id: null, churchName, stage, area: text(body.area, 120), town: text(body.town, 80) || townFromArea(body.area) }, ownerEmail, step: text(body.nextStep, 160), at: parseWhen(body.nextStepAt), bookAnyway: body.bookAnyway === true });
+      if (booked.refused) throw refusedBooking(booked.refused);
       const lead = await db.tx(async (t) => {
         const row = await t.one(
           `insert into sales_leads (
@@ -1316,7 +1328,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             oneOf(body.interest, LEAD_INTERESTS, "UNSURE"),
             stage,
             text(body.nextStep, 160),
-            parseWhen(body.nextStepAt),
+            booked.at,
             ownerEmail,
             actor(req),
             clientRef,
@@ -1331,9 +1343,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await fillRegion(t, row.id, { name: body.churchName, town, area: body.area, city: body.city, province: body.province });
         const link = normalizeLink(body.link);
         if (link) await t.none(`update sales_leads set link = $2 where id = $1`, [row.id, link]);
+        if (driveMinutesOf(body.driveMinutes) != null) await t.none(`update sales_leads set drive_minutes = $2 where id = $1`, [row.id, driveMinutesOf(body.driveMinutes)]);
+        if (booked.forced) await logActivity(t, row.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: actor(req) });
         return row;
       });
-      res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
+      res.status(201).json({ lead: present(await loadLead(req, lead.id)), moved: booked.moved || null });
     })
   );
 
@@ -1854,6 +1868,37 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // ---- the calendar (founder 2026-10-22: "yes build all four"): a rep's demos, visits and to-dos for a day or a week,
+  // the driving between stops in person, and which bookings sit on another. A rep sees their own; the owner picks a rep.
+  router.get(
+    "/sales/calendar",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const reps = isRep(req) ? [] : await db.any(
+        `select lower(r.email) as email, r.full_name as name,
+                (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.next_step_at >= now() and l.stage <> 'LOST') as upcoming
+           from sales_reps r where r.active order by r.full_name`);
+      // the owner opens on the rep with the most booked, unless they chose one
+      const busiest = [...reps].sort((x, y) => y.upcoming - x.upcoming)[0];
+      const ownerEmail = isRep(req) ? actor(req) : email(req.query.owner) || (busiest?.upcoming ? busiest.email : actor(req));
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || "")) ? String(req.query.from) : new Date().toLocaleDateString("en-CA", { timeZone: SALES_TIMEZONE });
+      const days = Math.max(1, Math.min(7, Number.parseInt(String(req.query.days || "7"), 10) || 7));
+      const from = new Date(`${day}T00:00:00+02:00`); const to = new Date(from.getTime() + days * 864e5);
+      const events = await repEvents(db, ownerEmail, from, to);
+      const byDay = new Map();
+      for (const e of events) { const k = new Date(e.start.getTime() + 2 * 3600e3).toISOString().slice(0, 10); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
+      const out = events.sort((a, b) => a.start - b.start).map((e) => {
+        const on = clashesFor(e, events).filter((c) => isAppointment(e.kind) || c.reason === "OVERLAP");
+        return { leadId: e.leadId, churchName: e.churchName, step: e.step, stage: e.stage, kind: e.kind, appointment: isAppointment(e.kind), online: e.online,
+          start: e.start.toISOString(), end: e.end.toISOString(), minutes: e.minutes, area: e.area, town: e.town,
+          clash: on.length > 0, clashWith: on.map((c) => c.churchName).slice(0, 3) };
+      });
+      const driving = [...byDay.values()].flatMap((list) => drivingBlocks(list));
+      res.json({ owner: ownerEmail, from: day, days, events: out, driving, reps });
+    })
+  );
+
   // ---- visit planning (founder 2026-10-08): churches grouped by area, a day's visits booked in one go, with the route ----
   router.get(
     "/sales/visits/areas",
@@ -1888,21 +1933,33 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!ids.length) throw failure(400, "Choose the churches to visit.");
       const date = String(req.body?.date || ""); const start = String(req.body?.start || "09:00");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(start)) throw failure(400, "Choose the day and the time of the first visit.");
-      const minutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
-      const params = [ids]; const leads = await db.any(`select l.id, l.church_name as "churchName", l.area from sales_leads l where l.id = any($1::uuid[]) and ${scope(req, params)}`, params);
+      const params = [ids]; const leads = await db.any(`select l.id, l.church_name as "churchName", l.area, l.town, l.city, l.stage, l.drive_minutes as "driveMinutes", l.owner_email as "ownerEmail" from sales_leads l where l.id = any($1::uuid[]) and ${scope(req, params)}`, params);
       const order = ids.map((id) => leads.find((l) => l.id === id)).filter(Boolean);
       if (!order.length) throw failure(404, "Those churches were not found.");
+      // an hour each, one after the other with the driving between, around what the rep already has that day: a visit
+      // that would land on a demo goes to the next free time (founder 2026-10-22)
+      const first = new Date(`${date}T${start}:00+02:00`);
+      const owner = order[0].ownerEmail || actor(req);
+      const others = (await repEvents(db, owner, new Date(first.getTime() - 864e5), new Date(first.getTime() + 22 * 864e5))).filter((e) => !ids.includes(e.leadId));
+      const placed = [];
+      let from = first;
+      for (const l of order) {
+        const visit = eventOf({ ...l, nextStep: "Visit the church", nextStepAt: from });
+        const [at] = freeTimes(visit, [...others, ...placed], { from, count: 1, now: new Date(Math.min(Date.now(), first.getTime())) });
+        const when = at || from;
+        placed.push(eventOf({ ...l, nextStep: "Visit the church", nextStepAt: when }));
+        from = new Date(when.getTime() + 60 * 60000);
+      }
       await db.tx(async (t) => {
         for (let i = 0; i < order.length; i += 1) {
-          const m = minutes + i * 60; // an hour each: the visit and the drive to the next
-          const at = new Date(`${date}T${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00+02:00`);
-          await t.none(`update sales_leads set next_step = 'Visit the church', next_step_at = $2, updated_at = now() where id = $1`, [order[i].id, at]);
+          await t.none(`update sales_leads set next_step = 'Visit the church', next_step_at = $2, updated_at = now() where id = $1`, [order[i].id, placed[i].start]);
         }
       });
+      const visits = placed.map((v) => ({ leadId: v.leadId, churchName: v.churchName, at: v.start.toISOString() }));
       const place = (l) => encodeURIComponent([l.churchName, l.area].filter(Boolean).join(", "));
       const last = order[order.length - 1];
       const route = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${place(last)}${order.length > 1 ? `&waypoints=${order.slice(0, -1).map(place).join("%7C")}` : ""}`;
-      res.json({ planned: order.length, route });
+      res.json({ planned: order.length, route, visits });
     })
   );
 
@@ -2074,11 +2131,15 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const when = new Date(String(req.body?.nextStepAt || ""));
       if (!Number.isFinite(when.getTime())) throw failure(400, "Choose the new day and time.");
       if (when.getTime() < Date.now() - 5 * 60000) throw failure(400, "The new time is in the past.");
+      // the new time must be free (founder 2026-10-22)
+      const booked = await guardBooking(db, { lead, ownerEmail: lead.ownerEmail, step: lead.nextStep || "Demo", at: when, bookAnyway: req.body?.bookAnyway === true });
+      if (booked.refused) throw refusedBooking(booked.refused);
       const fmt = (d) => new Date(d).toLocaleString("en-ZA", { timeZone: SALES_TIMEZONE, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
       const note = [`Demo postponed: ${lead.nextStepAt ? `${fmt(lead.nextStepAt)} → ` : ""}${fmt(when)}`, POSTPONE_REASONS[reason], text(req.body?.note, 300)].filter(Boolean).join(" · ");
       await db.tx(async (t) => {
         await t.none(`update sales_leads set next_step = coalesce(nullif(next_step, ''), 'Demo'), next_step_at = $2, postponed_count = postponed_count + 1, updated_at = now() where id = $1`, [lead.id, when]);
         await logActivity(t, lead.id, { kind: "STAGE", note, actorEmail: me.email || actor(req) });
+        if (booked.forced) await logActivity(t, lead.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: me.email || actor(req) });
       });
       const updated = present(await loadLead(req, lead.id));
       // the owner sees a cooling church on the CRM; the rep is told here
@@ -2222,6 +2283,16 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         if (twin && twin.ownerEmail && twin.ownerEmail !== actor(req)) throw failure(409, `${twin.churchName} is already in the pipeline with ${twin.ownerName}. Ask the owner to hand it to you.`);
       }
 
+      // a new time, a new step or a new owner goes through the calendar (founder 2026-10-22)
+      let booked = { at: next.nextStepAt };
+      if (has("nextStepAt") || has("nextStep") || (next.ownerEmail || null) !== (lead.ownerEmail || null) || has("driveMinutes")) {
+        const sameTime = next.nextStepAt && lead.nextStepAt && new Date(next.nextStepAt).getTime() === new Date(lead.nextStepAt).getTime() && next.nextStep === lead.nextStep && (next.ownerEmail || null) === (lead.ownerEmail || null);
+        if (!sameTime || body.bookAnyway === true) {
+          booked = await guardBooking(db, { lead: { ...lead, stage: next.stage, area: next.area, driveMinutes: has("driveMinutes") ? driveMinutesOf(body.driveMinutes) : lead.driveMinutes }, ownerEmail: next.ownerEmail, step: next.nextStep, at: next.nextStepAt, bookAnyway: body.bookAnyway === true });
+          if (booked.refused) throw refusedBooking(booked.refused);
+          next.nextStepAt = booked.at;
+        }
+      }
       const stageChanged = next.stage !== lead.stage;
       await db.tx(async (t) => {
         await t.none(
@@ -2273,10 +2344,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await db.none(`update sales_leads set city = $2, province = $3, region_read_at = now() where id = $1`,
           [lead.id, city || read.city || null, province || read.province || null]);
       }
+      if (has("driveMinutes")) await db.none(`update sales_leads set drive_minutes = $2 where id = $1`, [lead.id, driveMinutesOf(body.driveMinutes)]);
+      if (booked.forced) await logActivity(db, lead.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: actor(req) });
       // A rep who hands a lead away can no longer load it; the owner role always can.
       const params = [lead.id];
       const fresh = await db.oneOrNone(`select ${LEAD_COLUMNS} ${LEAD_FROM} where l.id = $1`, params);
-      res.json({ lead: present(fresh) });
+      res.json({ lead: present(fresh), moved: booked.moved || null });
     })
   );
 
@@ -2341,6 +2414,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         else sequence = null;
       } else if (repChoseStep) sequence = null; // the rep took over
 
+      // the next step's time goes through the calendar, the after-demo follow-ups too (founder 2026-10-22)
+      let booked = { at: null };
+      if (has("nextStepAt") && parseWhen(body.nextStepAt)) {
+        booked = await guardBooking(db, { lead, ownerEmail: lead.ownerEmail, step: has("nextStep") ? text(body.nextStep, 160) : lead.nextStep, at: parseWhen(body.nextStepAt), bookAnyway: body.bookAnyway === true });
+        if (booked.refused) throw refusedBooking(booked.refused);
+        body.nextStepAt = booked.at.toISOString();
+      }
+
       await db.tx(async (t) => {
         const activity = await t.one(
           `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place, client_ref, chat) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,''),$9,$10::jsonb) returning id`,
@@ -2382,6 +2463,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             sizeBand,
           ]
         );
+        if (booked.forced) await logActivity(t, lead.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: actor(req) });
         if (body.stage === "DEMO" && ["NEW", "CONTACTED"].includes(String(lead.stage || "").toUpperCase())) {
           await t.none(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1,'STAGE',$2,$3)`, [lead.id, "Moved to Demo: demo booked", actor(req)]);
         }
@@ -2392,7 +2474,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         }
       });
       warmAfterEntry(req, lead.id, note || (Array.isArray(body.chat) ? body.chat.map((m) => m?.text).join(" ") : ""));
-      res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
+      res.status(201).json({ lead: present(await loadLead(req, lead.id)), moved: booked.moved || null });
     })
   );
 

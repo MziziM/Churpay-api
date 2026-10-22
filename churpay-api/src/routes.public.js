@@ -44,6 +44,7 @@ import { normalizeRegistrationNumber, normalizeSaIdNumber, checkChurchBankAccoun
 import { resolveExistingChurchMemberByContact } from "./public-giving-member-link.js";
 import { platformTierSupportsAdvancedFinance } from "./platform-features.js";
 import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
+import { busyDemoSlots } from "./sales-calendar.js";
 
 const router = express.Router();
 
@@ -1868,6 +1869,17 @@ router.get("/book-demo/availability", async (req, res) => {
         count: Number(row?.count || 1),
       }))
       .filter((slot) => slot.date && slot.time && BOOK_DEMO_ACTIVE_STATUSES.has(slot.status));
+    // and the times when nobody who takes demos is free in the CRM calendar (founder 2026-10-22): a website booking
+    // never lands on a rep's demo or visit
+    const crmBusy = await busyDemoSlots(db, { days, slots: BOOK_DEMO_TIME_SLOTS }).catch((err) => {
+      console.error("[public/book-demo/availability] crm calendar", err?.message || err);
+      return [];
+    });
+    const seenSlots = new Set(unavailableSlots.map((slot) => `${slot.date} ${slot.time}`));
+    for (const slot of crmBusy) {
+      if (seenSlots.has(`${slot.date} ${slot.time}`)) continue;
+      unavailableSlots.push({ date: slot.date, time: slot.time, status: "BOOKED", count: 1 });
+    }
 
     const unavailableDateSet = new Set();
     const blockedTimesByDate = new Map();
@@ -1934,7 +1946,11 @@ router.post("/book-demo", async (req, res) => {
       `,
       [preferredDate, preferredTime]
     );
-    if (existingSlot?.id) {
+    // the CRM calendar too: somebody who takes demos must be free then (founder 2026-10-22)
+    const crmBusy = existingSlot?.id
+      ? []
+      : await busyDemoSlots(db, { from: new Date(`${preferredDate}T00:00:00+02:00`), days: 0, slots: [preferredTime], meetingType: meetingType || null }).catch(() => []);
+    if (existingSlot?.id || crmBusy.some((slot) => slot.date === preferredDate && slot.time === preferredTime)) {
       return res.status(409).json({
         error: "This demo slot is unavailable. Please choose another date or time.",
         code: "DEMO_SLOT_UNAVAILABLE",

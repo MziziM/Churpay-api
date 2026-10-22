@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM Calendar Plan</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this plan: the week grid, the clash card, the options table */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.wk{display:grid;grid-template-columns:52px repeat(5,minmax(0,1fr));gap:0;margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.wk .h{font-size:11.5px;color:var(--muted);font-weight:500;padding:8px;border-bottom:1px solid var(--line);text-align:center}
+.wk .h b{display:block;color:var(--ink);font-size:13px;font-weight:500}
+.wk .h.today{background:var(--art-pale2)}
+.wk .t{font-size:11px;color:var(--faint);padding:0 6px;text-align:right;border-right:1px solid var(--line);height:56px;font-variant-numeric:tabular-nums}
+.wk .c{position:relative;border-right:1px solid var(--line-2,var(--line));height:56px;border-top:1px dashed var(--line-2,var(--line))}
+.ev{position:absolute;left:4px;right:4px;border-radius:9px;padding:4px 7px;font-size:11px;line-height:1.25;overflow:hidden;z-index:1}
+.ev b{display:block;font-weight:500;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.demo{background:var(--action);color:var(--on-action)}
+.ev.visit{background:var(--art);color:#fff}
+.ev.drive{background:repeating-linear-gradient(135deg,var(--art-pale2) 0 6px,var(--card) 6px 12px);color:var(--art-dark);border:1px dashed var(--art-pale)}
+.ev.clash{outline:2px solid #C2410C;outline-offset:1px}
+.todo{margin-top:12px}
+.g-a,.g-b{display:grid;gap:14px;align-items:start}.g-a{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.g-b{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:900px){.g-a,.g-b{grid-template-columns:minmax(0,1fr)}}
+.clash-card{border:1px solid color-mix(in srgb,#C2410C 30%,var(--line));background:color-mix(in srgb,#C2410C 6%,var(--card));border-radius:14px;padding:12px 14px;margin-top:12px}
+.clash-card b{display:flex;align-items:center;gap:6px;color:#9A3412;font-weight:500}
+.clash-card p{margin:6px 0 0;font-size:12.5px;color:var(--ink)}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.slot{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:5px}
+.slot.best{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fake-field{border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+.fake-field span{color:var(--muted);font-size:11.5px}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl tr.rec td{background:color-mix(in srgb,var(--teal-deep,#087F73) 6%,transparent)}
+@media (max-width:900px){.wk{grid-template-columns:40px repeat(5,minmax(80px,1fr));overflow-x:auto}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-activity"></i> Pulse</button>
+  <button type="button"><i class="ti ti-coin"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Churches</button>
+  <button type="button" class="active"><i class="ti ti-target-arrow"></i> CRM</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>CRM calendar</h1><p>So a rep never books two churches at once · plan for 22 October 2026 · numbers from the live CRM</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><div><b>Today Sine has 40 steps, and four calls and messages sit on top of her 09:14 Google Meet demo</b><span>138 overlapping pairs in the next 30 days · 14 touch a demo · 11 at the very same minute</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-clerk"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="why"><span class="ci"><i class="ti ti-alert-triangle"></i></span><span class="qa-label">Why it happens</span></button>
+    <button type="button" data-go="calendar"><span class="ci"><i class="ti ti-calendar-week"></i></span><span class="qa-label">The calendar</span></button>
+    <button type="button" data-go="clash"><span class="ci"><i class="ti ti-calendar-x"></i></span><span class="qa-label">The clash check</span></button>
+    <button type="button" data-go="google"><span class="ci"><i class="ti ti-brand-google"></i></span><span class="qa-label">Google Calendar</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">4</b></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="The idea"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><div class="bg-body"><b>Appointments block time; to-dos fit around them</b><p>A demo or a visit takes a block of time that nothing else may share, with driving time between visits. A call or a message is a to-do with a time to do it by, so it is planned into the gaps, never on top of an appointment. One check guards every way a time gets booked, and the rep sees the week at a glance.</p></div></section>
+
+  <!-- WHY -->
+  <div class="plan-sec" id="why">
+    <div class="sunset-page-head"><div><h3>Why Sine double-books today</h3><p>Seven places write a time into a church's next step, and none of them looks at what is already booked.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Sine, next 30 days</h3><div class="sub">From the live CRM this morning</div>
+        <div class="close-num"><b class="num">138</b><span>pairs of bookings that overlap<br>14 of them with a demo</span></div>
+        <div class="kpis two"><div><span>Steps booked</span><b class="num">168</b></div><div><span>Busiest day</span><b class="num">40</b></div></div></section>
+      <section class="card"><h3>Every way a time gets booked</h3><div class="sub">All of them get the same check</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Logging a call, visit or demo, and editing the next step</b><small>The rep types a date and time; nothing compares it</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Blind</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>The first-step planner and the after-demo follow-ups</b><small>Ten a day from 09:00, 30 minutes apart; counts per day only, so it lands on demos</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Blind</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>Plan visits and Postpone</b><small>An hour each from a start time; overwrites what was there</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Blind</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Website demo bookings</b><small>Checked only against other website bookings, never against the rep's own week</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Blind</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div class="plan-sec" id="calendar">
+    <div class="sunset-page-head"><div><h3>1 · The calendar in the CRM</h3><p>A new Calendar pill next to This week and Booked. Day and week; on a phone it opens on the day. Tap a block to open the church.</p></div><div class="acts" style="margin:0"><button type="button" class="chip">Day</button><button type="button" class="chip dark">Week</button><button type="button" class="chip">Sine ▾</button></div></div>
+    <section class="card"><h3>Sine · week of 26 October</h3><div class="sub">Demos dark, visits warm, driving time striped · to-dos listed under each day</div>
+      <div class="wk">
+        <div></div><div class="h">Mon<b>26</b></div><div class="h">Tue<b>27</b></div><div class="h today">Wed<b>28</b></div><div class="h">Thu<b>29</b></div><div class="h">Fri<b>30</b></div>
+        <div class="t">09:00</div><div class="c"><div class="ev demo" style="top:0;height:42px"><b>Demo · Living Waters</b>Online · 09:00–09:45</div></div><div class="c"></div><div class="c"><div class="ev visit" style="top:0;height:56px"><b>Visit · Grace Family</b>Soweto · 09:00–10:00</div></div><div class="c"></div><div class="c"><div class="ev demo" style="top:28px;height:42px"><b>Demo · Zion Tabernacle</b>Online · 09:30–10:15</div></div>
+        <div class="t">10:00</div><div class="c"></div><div class="c"><div class="ev visit" style="top:0;height:56px"><b>Visit · Hope Chapel</b>Tembisa · 10:00–11:00</div></div><div class="c"><div class="ev drive" style="top:0;height:51px"><b>Driving · 55 min</b>Soweto → Waterkloof</div></div><div class="c"></div><div class="c"></div>
+        <div class="t">11:00</div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"><div class="ev demo" style="top:0;height:42px"><b>Demo · Bethel</b>Online · 11:00–11:45</div></div><div class="c"></div>
+        <div class="t">12:00</div><div class="c"></div><div class="c"></div><div class="c"><div class="ev demo" style="top:0;height:42px"><b>Demo · St Pius X</b>Waterkloof · 12:00</div></div><div class="c"></div><div class="c"></div>
+        <div class="t">13:00</div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      </div>
+      <div class="todo rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Wednesday · 9 to-dos fitted into the gaps</b><small>6 calls between 13:00 and 16:00 · 3 messages · none during the visit, the drive or the demo</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Planned</em></div>
+      </div>
+      <p class="plan-fine">Durations: demo 45 min (as the phone calendar already shows), visit 60 min, call 15 min; a message has no block. Driving time between two in-person stops in different areas: 30 min by default (60 min across the city), from the church's area; the rep can change it on the booking.</p></section>
+  </div>
+
+  <!-- CLASH -->
+  <div class="plan-sec" id="clash">
+    <div class="sunset-page-head"><div><h3>2 · The clash check</h3><p>One check on the server, used by every booking above. It warns before saving and offers the nearest free times.</p></div></div>
+    <div class="g-b">
+      <section class="card"><h3>Book a demo · Mighty Fortress</h3><div class="sub">What the rep sees when the time is taken</div>
+        <div class="fake-field"><span>Kind</span>Demo at the church</div>
+        <div class="fake-field"><span>When</span>Wed 28 Oct · 12:00 · 45 min</div>
+        <div class="clash-card"><b><i class="ti ti-calendar-x"></i>That time is taken</b>
+          <p>Wed 28 Oct 12:00–12:45 is your demo at <b style="display:inline;color:inherit">St Pius X, Waterkloof</b>. You also need about 30 minutes to drive from Waterkloof.</p>
+          <div class="slots"><button class="slot best" type="button"><i class="ti ti-check"></i> 13:15</button><button class="slot" type="button">14:00</button><button class="slot" type="button">Thu 09:00</button><button class="slot" type="button">Thu 14:30</button></div></div>
+        <div class="acts"><button type="button" class="btn primary">Book 13:15</button><button type="button" class="btn ghost">Book 12:00 anyway</button><button type="button" class="btn ghost">Cancel</button></div>
+        <p class="plan-fine">"Book anyway" stays (a pastor may really want two churches at one meeting), and the calendar marks it with a red edge. The form never closes on an outside tap.</p></section>
+      <section class="card"><h3>What gets checked</h3><div class="sub">Appointments against appointments</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>Demo or visit on a demo or visit</b><small>Warns and blocks, offers free times</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Clash</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>Not enough time to drive</b><small>Two in-person stops too close together</small></span><em class="stw wait"><i class="ti ti-clock"></i>Warn</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>A call or message during an appointment</b><small>Moved to the next free gap by itself, and the rep is told</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Moves</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Website bookings</b><small>The demo form offers only times when the rep who gets it is free</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Free only</em></div>
+        </div></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>Tidying what is booked now</h3><div class="sub">Once, after you say yes</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Calls and messages on top of Sine's demos move to the next free gap</b><small>The demos and visits stay exactly where they are; Sine gets one note listing what moved</small></span><em class="stw wait"><i class="ti ti-clock"></i>Needs your yes</em></div>
+      </div></section>
+  </div>
+
+  <!-- GOOGLE -->
+  <div class="plan-sec" id="google">
+    <div class="sunset-page-head"><div><h3>3 · Google Calendar</h3><p>Today each rep's phone subscribes to a Churpay calendar feed, so CRM bookings already show on the phone (Google refreshes it every few hours).</p></div></div>
+    <section class="card"><h3>Three ways</h3><div class="sub">Recommended: A now, B next</div>
+      <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Option</th><th>What it does</th><th>Good</th><th>Watch</th></tr></thead><tbody>
+        <tr class="rec"><td><b>A · Inside Churpay</b><br><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Do now</em></td><td>The calendar and the clash check use the CRM's own bookings; the phone feed keeps working</td><td>Fixes the double-booking at the root; no new access; works for any rep</td><td>A personal appointment in Sine's own Google calendar is not seen</td></tr>
+        <tr><td><b>B · A + read Google busy times</b><br><em class="stw new"><i class="ti ti-sparkles"></i>Next</em></td><td>Churpay also reads when each rep is busy in their churpay.com Google calendar (times only, never what the meeting is)</td><td>Her dentist or a team meeting also blocks; one Google Workspace setting, no rep has to connect</td><td>You allow it once in the Google Workspace admin; reads busy times only</td></tr>
+        <tr><td><b>C · Full two-way sync</b><br><em class="stw off"><i class="ti ti-circle"></i>Not needed</em></td><td>Bookings written into Google and Google events copied back</td><td>Everything in one place</td><td>Duplicates and edits in two places; the phone feed already shows CRM bookings</td></tr>
+      </tbody></table></div></section>
+  </div>
+
+  <!-- DECISIONS -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing is built until you answer.</p></div></div>
+    <section class="card"><h3>Four questions</h3><div class="sub">Reply in chat</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>1 · Build option A now (calendar + clash check inside Churpay)?</b><small>Suggested: yes; Google busy times as a second step</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>2 · Driving time between visits</b><small>Suggested: 30 min by default, 60 across the city, editable per booking</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>3 · Move the calls and messages that sit on Sine's demos now?</b><small>Demos and visits stay; she gets one note of what moved</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>4 · Website demo form: offer only the assigned rep's free times?</b><small>With inbound bookings off, it would use your free times until a rep is set</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · CRM calendar plan · 22 October 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>
