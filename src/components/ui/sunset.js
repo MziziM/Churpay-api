@@ -3,7 +3,7 @@
 import React from "react";
 import { BackHandler, Image, Platform, Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Path, Rect, Text as SvgText } from "react-native-svg";
 import { useTheme } from "./theme";
 import { ui } from "./scale";
 import { useI18n } from "../../lib/i18n";
@@ -400,6 +400,65 @@ export const SumRows = ({ rows = [], style }) => {
   );
 };
 
+/** A small card picture for a payment card (founder 2026-10-23, Other options redesign): Visa, Mastercard, any other
+    card, or "new" (a dashed card with a plus). Drawn in the set's palette. */
+export const CardArt = ({ kind = "card", width = ui(46) }) => {
+  const h = (width * 31) / 46;
+  if (kind === "new") {
+    return (
+      <Svg width={width} height={h} viewBox="0 0 46 31">
+        <Rect x="1" y="1" width="44" height="29" rx="5" fill="#FBF0E6" stroke="#E07A5F" strokeWidth="1.4" strokeDasharray="3 2.5" />
+        <Path d="M23 10v11M17.5 15.5h11" stroke="#C25E45" strokeWidth="2" strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={width} height={h} viewBox="0 0 46 31">
+      <Rect x="0.5" y="0.5" width="45" height="30" rx="5" fill="#3D405B" />
+      <Rect x="6" y="9" width="9" height="7" rx="1.5" fill="#F2CC8F" />
+      <Rect x="6" y="21" width="16" height="2.4" rx="1.2" fill="#5B5F7A" />
+      {kind === "visa" ? <SvgText x="40" y="25" textAnchor="end" fontSize="8" fontWeight="700" fontStyle="italic" fill="#FBF0E6">VISA</SvgText> : null}
+      {kind === "mastercard" ? (<><Circle cx="31" cy="21.5" r="5" fill="#E07A5F" /><Circle cx="37" cy="21.5" r="5" fill="#F2CC8F" fillOpacity="0.9" /></>) : null}
+    </Svg>
+  );
+};
+export const cardArtKind = (brand) => { const b = String(brand || "").toLowerCase(); return b.includes("visa") ? "visa" : b.includes("master") ? "mastercard" : "card"; };
+
+/** A payment card to choose (Other options): the card picture, its name and a quiet line, ticked with a teal edge. */
+export const PayCardRow = ({ art = "card", title, meta, selected = false, onPress, trailing, style }) => {
+  const { palette, fonts } = useTheme();
+  const right = trailing !== undefined ? trailing : <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={selected ? palette.primary : palette.faint} />;
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} disabled={!onPress}
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(12), paddingHorizontal: ui(14), borderWidth: 1.5, borderColor: selected ? palette.primary : "transparent", opacity: pressed ? 0.85 : 1 }, style]}>
+      <CardArt kind={art} />
+      <View style={{ flex: 1, minWidth: ui(0) }}>
+        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{title}</Text>
+        {meta ? <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(11.5) }}>{meta}</Text> : null}
+      </View>
+      {right}
+    </Pressable>
+  );
+};
+
+/** One row of choices in a pill (the giving tab's Once / Weekly / Monthly switch). */
+export const SegRow = ({ options = [], value, onChange, style }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View accessibilityRole="tablist" style={[{ flexDirection: "row", backgroundColor: palette.card, borderRadius: 999, padding: ui(4) }, style]}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable key={o.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(o.key)}
+            style={{ flex: 1, alignItems: "center", paddingVertical: ui(8), borderRadius: 999, backgroundColor: on ? palette.primary : "transparent" }}>
+            <Text numberOfLines={1} style={{ color: on ? palette.onPrimary : palette.muted, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(12) }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
 /** Option row (prototype .opt / .opt.two): one or two label+value pairs, chevron when pressable. */
 export const Opt = ({ items = [], onPress, trailing, style }) => {
   const { palette, fonts } = useTheme();
@@ -443,7 +502,7 @@ export const AltRow = ({ actions = [], style }) => {
       {shown.map((a, i) => (
         <Pressable key={`${a.label}-${i}`} accessibilityRole="button" onPress={a.onPress} hitSlop={ui(4)}
           style={({ pressed }) => ({ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
-          <Text numberOfLines={1} style={{ color: a.muted ? palette.muted : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{a.label}</Text>
+          <Text numberOfLines={1} style={{ color: a.danger ? palette.danger || "#C25E45" : a.muted ? palette.muted : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{a.label}</Text>
         </Pressable>
       ))}
     </View>

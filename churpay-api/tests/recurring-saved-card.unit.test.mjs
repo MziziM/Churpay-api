@@ -17,7 +17,7 @@ test("recurring setup charges the saved card instead of opening a checkout", asy
   const app = await readFile(new URL("../../App.js", import.meta.url), "utf8");
   assert.match(app, /useSavedCard: Boolean\(hasSavedCard && !usingNewCard\)/);
   assert.match(app, /else if \(!data\?\.chargedSavedCard\) \{/);
-  assert.match(app, /key=\{`recurring-\$\{methodId/);
+  assert.match(app, /\{savedRows\(\(\) => setRecurringCardsOpen\(false\)\)\}/); // the saved cards offered for a recurring gift
   const api = await readFile(new URL("../../src/api.js", import.meta.url), "utf8");
   assert.match(api, /if \(useSavedCard\) body\.useSavedCard = true;/);
 });

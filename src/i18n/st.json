@@ -2661,5 +2661,17 @@
   "Welcome to {church}. You are on their list for {service} as a visitor.": "Rea o amohela ho {church}. O lenaneng la bona la {service} jwalo ka moeti.",
   "You are checked in at {church}.": "O ngodisitswe ho {church}.",
   "Enter it in Paystack": "E kenye ho Paystack",
-  "Set up with {brand}": "Hlophisa ka {brand}"
+  "Set up with {brand}": "Hlophisa ka {brand}",
+  "Continue to Paystack": "Tswela pele ho Paystack",
+  "Giving link": "Lehokela la ho fana",
+  "How often": "Hangata hakae",
+  "Link": "Lehokela",
+  "Pay {total} with {brand}": "Lefa {total} ka {brand}",
+  "Save it for next time": "E boloke bakeng sa nako e tlang",
+  "Saved": "E bolokilwe",
+  "Set up {frequency} · {total}": "Hlophisa {frequency} · {total}",
+  "The first gift goes off today. Stop it any time in Recurring plans.": "Mpho ya pele e tswa kajeno. E emise neng kapa neng ho Merero e iphetang.",
+  "Type it on Paystack's page": "E thaepe leqepheng la Paystack",
+  "expires {date}": "e fela {date}",
+  "once": "hang"
 }

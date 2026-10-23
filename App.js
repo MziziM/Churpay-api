@@ -3,7 +3,7 @@ import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowH
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider, useI18n, tk, tr } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
-import { Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
+import { CardArt, cardArtKind, PayCardRow, SegRow, Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider, resolvePalette } from "./src/illustrations";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
@@ -12691,6 +12691,9 @@ function ConfirmScreen({ navigation, route }) {
   // "__new": the member chose another card this time (founder 2026-09-28), so the saved one is not charged
   const usingNewCard = selectedSavedMethodId === "__new";
   const [removingCard, setRemovingCard] = useState(false);
+  // Other options › Recurring: the how-often row and the card row open in place (founder 2026-10-23)
+  const [recurringEditOpen, setRecurringEditOpen] = useState(false);
+  const [recurringCardsOpen, setRecurringCardsOpen] = useState(false);
   const selectedSavedMethod = useMemo(
     () =>
       savedPaymentMethodDetails.find((method) => method.id && method.id === selectedSavedMethodId) ||
@@ -13084,105 +13087,127 @@ function ConfirmScreen({ navigation, route }) {
   }
 
   if (otherOptionsOpen) {
+    // Other options in the app's new look (founder 2026-10-23: 'cards options when paying offering the ui/ux is from old'
+    // → 'yes build it', design artifact 3E5Gg3RgrmeorfBEoYUZ8x): one row of choices, cards as cards, the main button at the
+    // bottom like Confirm, and the save switch only under New card.
     const activeOption = optionTabs.find((tab) => tab.key === activeOptionTab) || optionTabs[0] || null;
+    const tabWord = { card: t("Card"), recurring: t("Recurring"), cash: t("Cash"), link: t("Link") };
+    const onRecurringTab = activeOption?.key === "recurring";
+    const optionSub = [fund?.name || t("Giving"), onRecurringTab ? String(recurringFrequencyLabel(recurringFrequency) || "").toLowerCase() : t("once")].filter(Boolean).join(" · ");
+    const totalWord = money(pricing.totalCharged);
+    const savedRows = (onPick) =>
+      hasSavedCard && savedPaymentMethods.length > 0
+        ? savedPaymentMethodDetails.map((method, index) => {
+            const methodId = method.id;
+            const active = !usingNewCard && methodId && methodId === selectedSavedId;
+            return (
+              <PayCardRow
+                key={`${onRecurringTab ? "r" : "c"}-${methodId || `${method.brand}-${method.last4}-${index}`}`}
+                art={cardArtKind(method.brand)}
+                title={`${method.brand}${method.last4 ? ` ····${method.last4}` : ""}`}
+                meta={[t("Saved"), method.expiry ? t("expires {date}", { date: method.expiry }) : ""].filter(Boolean).join(" · ")}
+                selected={!!active}
+                onPress={busy ? undefined : () => { if (methodId) setSelectedSavedMethodId(methodId); if (onPick) onPick(); }}
+              />
+            );
+          })
+        : null;
+    const newCardRow = (onPick) => (
+      <PayCardRow
+        art="new"
+        title={t("New card")}
+        meta={t("Type it on Paystack's page")}
+        selected={usingNewCard || !hasSavedCard}
+        onPress={busy || !hasSavedCard ? undefined : () => { setSelectedSavedMethodId("__new"); if (onPick) onPick(); }}
+      />
+    );
+    const chosenCard = hasSavedCard && !usingNewCard ? selectedSavedMethod : null;
+    const payLabel = (
+      <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12), marginBottom: ui(-4), marginLeft: ui(2) }}>{t("Pay with")}</Text>
+    );
     return (
-      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
         <Ttl title={t("Other options")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setOtherOptionsOpen(false)} />} />
-        <Youre amount={money(Number(amount || 0))} sub={fund?.name || t("Giving")} />
-        <ChipRow
-          options={optionTabs.map((tab) => ({ key: tab.key, label: String(tab.label || "").replace("\n", " ") }))}
-          value={activeOption?.key}
-          onChange={setActiveOptionTab}
-        />
+        <Youre label={t("You're giving")} amount={money(Number(amount || 0))} sub={optionSub} />
+        <SegRow options={optionTabs.map((tab) => ({ key: tab.key, label: tabWord[tab.key] || String(tab.label || "").replace("\n", " ") }))} value={activeOption?.key} onChange={setActiveOptionTab} />
         <ErrorBanner message={error} />
 
         {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
           <>
-            {canSaveCard && !hasSavedCard ? (
-              <OptToggle title={t("Save {savedMethodProviderLabel} method", { savedMethodProviderLabel })} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
+            {payLabel}
+            {savedRows()}
+            {newCardRow()}
+            {/* the switch belongs to the new card: shown only when it is the one chosen */}
+            {canSaveCard && (usingNewCard || !hasSavedCard) ? (
+              <OptToggle title={t("Save it for next time")} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
-            {hasSavedCard && savedPaymentMethods.length > 0
-              ? savedPaymentMethodDetails.map((method, index) => {
-                  const methodId = method.id;
-                  const active = methodId && methodId === selectedSavedId;
-                  return (
-                    <Opt
-                      key={methodId || `${method.brand}-${method.last4}-${index}`}
-                      items={[{ label: method.meta, value: method.label }]}
-                      onPress={() => {
-                        if (methodId) setSelectedSavedMethodId(methodId);
-                      }}
-                      trailing={<Ionicons name={active ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={active ? palette.primary : palette.faint} />}
-                    />
-                  );
-                })
-              : null}
-            {/* Another card: one tap opens Paystack's checkout for it (founder 2026-09-29: tapping it only ticked a choice,
-                and the pay button below it was easy to miss). The switch above it says whether Paystack keeps the new card. */}
-            {hasSavedCard && canSaveCard ? (
-              <OptToggle title={t("Save the new card for next time")} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
-            ) : null}
-            {hasSavedCard ? (
-              <Opt
-                items={[{ label: t("New card"), value: submitting && usingNewCard ? t("Opening Paystack…") : t("Pay with another card this time") }]}
-                onPress={busy ? undefined : () => {
-                  setSelectedSavedMethodId("__new");
-                  createIntent({ useSavedCard: false });
-                }}
-                trailing={<Ionicons name="chevron-forward" size={ui(18)} color={palette.faint} />}
-              />
-            ) : null}
-            {hasSavedCard && !usingNewCard ? (
+            <View style={{ flex: 1 }} />
+            {chosenCard ? (
               <WideButton
-                label={submitting ? t("Charging…") : selectedSavedMethod ? t("Pay with {brand}", { brand: selectedSavedMethod.brand }) : t("Pay with saved method")}
+                icon="lock-closed"
+                label={submitting ? t("Charging…") : t("Pay {total} with {brand}", { total: totalWord, brand: chosenCard.brand })}
                 onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId })}
                 disabled={busy}
               />
-            ) : null}
-            {hasSavedCard && !usingNewCard && selectedSavedMethod?.id ? (
-              <AltRow actions={[{ label: removingCard ? t("Removing…") : t("Remove {card}", { card: selectedSavedMethod.label }), onPress: () => removeCard(selectedSavedMethod), muted: true }]} />
-            ) : null}
+            ) : (
+              <WideButton icon="lock-closed" label={submitting ? t("Opening Paystack…") : t("Continue to Paystack")} onPress={() => createIntent({ useSavedCard: false })} disabled={busy} />
+            )}
+            <AltRow
+              actions={[
+                chosenCard?.id ? { label: removingCard ? t("Removing…") : t("Remove {card}", { card: `${chosenCard.brand} ····${chosenCard.last4}` }), onPress: () => removeCard(chosenCard), danger: true } : null,
+                { label: t("Cancel"), onPress: () => setOtherOptionsOpen(false), muted: true },
+              ]}
+            />
           </>
         ) : null}
 
-        {activeOption?.key === "recurring" && !isExternalGiving ? (
+        {onRecurringTab && !isExternalGiving ? (
           <>
-            <ChipRow
-              options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ key: option.code, label: t(option.label) }))}
-              value={recurringFrequency}
-              onChange={setRecurringFrequency}
+            {/* how often, the start and the cycles on one row; tap it to change them */}
+            <Opt
+              items={[
+                { label: t("How often"), value: recurringFrequencyLabel(recurringFrequency) },
+                { label: t("Start date"), value: formatDateLabel(recurringBillingDate) },
+                { label: t("Cycles"), value: cyclesLabel },
+              ]}
+              onPress={() => setRecurringEditOpen((open) => !open)}
+              trailing={<Ionicons name={recurringEditOpen ? "chevron-up" : "chevron-down"} size={ui(16)} color={palette.faint} />}
             />
-            <SunsetField label={t("Start date")} value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
-            <SunsetField label={t("Cycles \u00b7 0 means ongoing")} value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} keyboardType="number-pad" />
-            {/* the card already saved, so the member does not type it again (founder 2026-10-23) */}
-            {hasSavedCard && savedPaymentMethods.length > 0
-              ? savedPaymentMethodDetails.map((method, index) => {
-                  const methodId = method.id;
-                  const active = !usingNewCard && methodId && methodId === selectedSavedId;
-                  return (
-                    <Opt
-                      key={`recurring-${methodId || `${method.brand}-${method.last4}-${index}`}`}
-                      items={[{ label: method.meta, value: method.label }]}
-                      onPress={() => {
-                        if (methodId) setSelectedSavedMethodId(methodId);
-                      }}
-                      trailing={<Ionicons name={active ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={active ? palette.primary : palette.faint} />}
-                    />
-                  );
-                })
-              : null}
-            {hasSavedCard ? (
-              <Opt
-                items={[{ label: t("New card"), value: t("Enter it in Paystack") }]}
-                onPress={busy ? undefined : () => setSelectedSavedMethodId("__new")}
-                trailing={<Ionicons name={usingNewCard ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={usingNewCard ? palette.primary : palette.faint} />}
-              />
+            {recurringEditOpen ? (
+              <>
+                <ChipRow options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ key: option.code, label: t(option.label) }))} value={recurringFrequency} onChange={setRecurringFrequency} />
+                <SunsetField label={t("Start date")} value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
+                <SunsetField label={t("Cycles \u00b7 0 means ongoing")} value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} keyboardType="number-pad" />
+              </>
             ) : null}
+            {payLabel}
+            {/* the card the gift uses; tap it to choose another or a new card */}
+            {recurringCardsOpen || !hasSavedCard ? (
+              <>
+                {savedRows(() => setRecurringCardsOpen(false))}
+                {newCardRow(() => setRecurringCardsOpen(false))}
+              </>
+            ) : (
+              <PayCardRow
+                art={chosenCard ? cardArtKind(chosenCard.brand) : "new"}
+                title={chosenCard ? `${chosenCard.brand}${chosenCard.last4 ? ` ····${chosenCard.last4}` : ""}` : t("New card")}
+                meta={chosenCard ? [t("Saved"), chosenCard.expiry ? t("expires {date}", { date: chosenCard.expiry }) : ""].filter(Boolean).join(" · ") : t("Type it on Paystack's page")}
+                selected
+                onPress={busy ? undefined : () => setRecurringCardsOpen(true)}
+                trailing={<Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} />}
+              />
+            )}
+            <View style={{ flex: 1 }} />
             <WideButton
-              label={recurringSubmitting ? t("Opening…") : hasSavedCard && !usingNewCard && selectedSavedMethod ? t("Set up with {brand}", { brand: selectedSavedMethod.brand || t("Saved card") }) : t("Set up recurring")}
+              icon="repeat"
+              label={recurringSubmitting ? t("Opening…") : t("Set up {frequency} · {total}", { frequency: String(recurringFrequencyLabel(recurringFrequency) || "").toLowerCase(), total: totalWord })}
               onPress={createRecurring}
               disabled={busy}
             />
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11.5), lineHeight: ui(16), textAlign: "center", marginHorizontal: ui(8) }}>
+              {t("The first gift goes off today. Stop it any time in Recurring plans.")}
+            </Text>
+            <AltRow actions={[{ label: t("Cancel"), onPress: () => setOtherOptionsOpen(false), muted: true }]} />
           </>
         ) : null}
 
@@ -13190,16 +13215,18 @@ function ConfirmScreen({ navigation, route }) {
           <>
             <SunsetField label={t("Service date")} value={serviceDate} onChangeText={setServiceDate} placeholder={currentOrNextSundayIso()} autoCapitalize="none" />
             <SunsetField label={t("Notes \u00b7 optional")} value={notes} onChangeText={setNotes} placeholder={t("Notes")} />
-            <SumRows rows={[{ label: t("Amount"), value: money(Number(amount || 0)), total: true }]} />
+            <View style={{ flex: 1 }} />
             <WideButton label={cashSubmitting ? t("Saving…") : t("Record cash")} onPress={() => saveCash("recorded")} disabled={busy} />
-            <WideButton tone="ghost" label={t("Prepare for service")} onPress={() => saveCash("prepared")} disabled={busy} />
+            <AltRow actions={[{ label: t("Prepare for service"), onPress: () => saveCash("prepared") }, { label: t("Cancel"), onPress: () => setOtherOptionsOpen(false), muted: true }]} />
           </>
         ) : null}
 
         {activeOption?.key === "link" && !isExternalGiving ? (
           <>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("A link someone else can use to give this amount.")}</Text>
+            <Opt items={[{ label: t("Giving link"), value: t("A link someone else can use to give this amount.") }]} />
+            <View style={{ flex: 1 }} />
             <WideButton
+              icon="share-social"
               label={t("Create giving link")}
               onPress={() => {
                 setOtherOptionsOpen(false);
@@ -13207,11 +13234,13 @@ function ConfirmScreen({ navigation, route }) {
               }}
               disabled={busy}
             />
+            <AltRow actions={[{ label: t("Cancel"), onPress: () => setOtherOptionsOpen(false), muted: true }]} />
           </>
         ) : null}
       </Screen>
     );
   }
+
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>

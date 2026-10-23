@@ -4,5 +4,11 @@
     "title": "Monthly giving with a saved card",
     "body": "Members who saved a card can set up weekly or monthly giving in one tap. No need to type the card again.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-10-23T08:00:00+02:00",
+    "title": "A clearer way to choose a card",
+    "body": "In the app, Other options now shows each card with its picture, one row of choices, and the pay button at the bottom.",
+    "audience": "ALL"
   }
 ]

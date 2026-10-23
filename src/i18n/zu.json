@@ -2661,5 +2661,17 @@
   "Welcome to {church}. You are on their list for {service} as a visitor.": "Wamukelekile e-{church}. Usohlwini lwabo lwe-{service} njengesivakashi.",
   "You are checked in at {church}.": "Ubhalisiwe e-{church}.",
   "Enter it in Paystack": "Lifake ku-Paystack",
-  "Set up with {brand}": "Hlela nge-{brand}"
+  "Set up with {brand}": "Hlela nge-{brand}",
+  "Continue to Paystack": "Qhubeka ku-Paystack",
+  "Giving link": "Ilinki yokunikela",
+  "How often": "Kangaki",
+  "Link": "Ilinki",
+  "Pay {total} with {brand}": "Khokha u-{total} nge-{brand}",
+  "Save it for next time": "Liligcine ngesikhathi esizayo",
+  "Saved": "Ligciniwe",
+  "Set up {frequency} · {total}": "Hlela {frequency} · {total}",
+  "The first gift goes off today. Stop it any time in Recurring plans.": "Isipho sokuqala siphuma namuhla. Usimise noma nini kuMahlelo aphindaphindayo.",
+  "Type it on Paystack's page": "Libhale ekhasini le-Paystack",
+  "expires {date}": "liphelelwa {date}",
+  "once": "kanye"
 }

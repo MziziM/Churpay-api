@@ -2661,5 +2661,17 @@
   "Welcome to {church}. You are on their list for {service} as a visitor.": "Welcome to {church}. You are on their list for {service} as a visitor.",
   "You are checked in at {church}.": "You are checked in at {church}.",
   "Enter it in Paystack": "Enter it in Paystack",
-  "Set up with {brand}": "Set up with {brand}"
+  "Set up with {brand}": "Set up with {brand}",
+  "Continue to Paystack": "Continue to Paystack",
+  "Giving link": "Giving link",
+  "How often": "How often",
+  "Link": "Link",
+  "Pay {total} with {brand}": "Pay {total} with {brand}",
+  "Save it for next time": "Save it for next time",
+  "Saved": "Saved",
+  "Set up {frequency} · {total}": "Set up {frequency} · {total}",
+  "The first gift goes off today. Stop it any time in Recurring plans.": "The first gift goes off today. Stop it any time in Recurring plans.",
+  "Type it on Paystack's page": "Type it on Paystack's page",
+  "expires {date}": "expires {date}",
+  "once": "once"
 }
