@@ -2659,5 +2659,7 @@
   "There is no service open for check-in today.": "Kajeno ha ho tshebeletso e bulehileng bakeng sa ho ngodisa.",
   "This check-in code could not be read. Ask the church team.": "Khoutu ena ya ho ngodisa ha e balehe. Botsa sehlopha sa kereke.",
   "Welcome to {church}. You are on their list for {service} as a visitor.": "Rea o amohela ho {church}. O lenaneng la bona la {service} jwalo ka moeti.",
-  "You are checked in at {church}.": "O ngodisitswe ho {church}."
+  "You are checked in at {church}.": "O ngodisitswe ho {church}.",
+  "Enter it in Paystack": "E kenye ho Paystack",
+  "Set up with {brand}": "Hlophisa ka {brand}"
 }

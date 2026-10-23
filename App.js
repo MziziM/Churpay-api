@@ -12923,6 +12923,8 @@ function ConfirmScreen({ navigation, route }) {
         throw new Error(t("Billing date must be YYYY-MM-DD"));
       }
 
+      // the card already saved is used unless the member chose New card (founder 2026-10-23)
+      const recurringSavedId = hasSavedCard && !usingNewCard ? selectedSavedMethod?.id || "" : "";
       const res = await createRecurringGiving({
         fundId: fund.id,
         amount: Number(amount),
@@ -12930,6 +12932,8 @@ function ConfirmScreen({ navigation, route }) {
         billingDate: recurringBillingDate,
         cycles: cyclesValue,
         notes: notes?.trim() ? notes.trim() : undefined,
+        useSavedCard: Boolean(hasSavedCard && !usingNewCard),
+        savedPaymentMethodId: recurringSavedId || undefined,
       });
 
       const data = res?.data || {};
@@ -12954,7 +12958,7 @@ function ConfirmScreen({ navigation, route }) {
 
       if (checkoutUrl) {
         await openIntegratedCheckout(checkoutUrl, { provider: checkoutProvider });
-      } else {
+      } else if (!data?.chargedSavedCard) {
         throw new Error(t("Recurring checkout link missing"));
       }
     } catch (e) {
@@ -13150,7 +13154,35 @@ function ConfirmScreen({ navigation, route }) {
             />
             <SunsetField label={t("Start date")} value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
             <SunsetField label={t("Cycles \u00b7 0 means ongoing")} value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} keyboardType="number-pad" />
-            <WideButton label={recurringSubmitting ? t("Opening…") : t("Set up recurring")} onPress={createRecurring} disabled={busy} />
+            {/* the card already saved, so the member does not type it again (founder 2026-10-23) */}
+            {hasSavedCard && savedPaymentMethods.length > 0
+              ? savedPaymentMethodDetails.map((method, index) => {
+                  const methodId = method.id;
+                  const active = !usingNewCard && methodId && methodId === selectedSavedId;
+                  return (
+                    <Opt
+                      key={`recurring-${methodId || `${method.brand}-${method.last4}-${index}`}`}
+                      items={[{ label: method.meta, value: method.label }]}
+                      onPress={() => {
+                        if (methodId) setSelectedSavedMethodId(methodId);
+                      }}
+                      trailing={<Ionicons name={active ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={active ? palette.primary : palette.faint} />}
+                    />
+                  );
+                })
+              : null}
+            {hasSavedCard ? (
+              <Opt
+                items={[{ label: t("New card"), value: t("Enter it in Paystack") }]}
+                onPress={busy ? undefined : () => setSelectedSavedMethodId("__new")}
+                trailing={<Ionicons name={usingNewCard ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={usingNewCard ? palette.primary : palette.faint} />}
+              />
+            ) : null}
+            <WideButton
+              label={recurringSubmitting ? t("Opening…") : hasSavedCard && !usingNewCard && selectedSavedMethod ? t("Set up with {brand}", { brand: selectedSavedMethod.brand || t("Saved card") }) : t("Set up recurring")}
+              onPress={createRecurring}
+              disabled={busy}
+            />
           </>
         ) : null}
 

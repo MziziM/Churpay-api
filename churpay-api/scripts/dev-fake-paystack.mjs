@@ -25,6 +25,14 @@ http.createServer((req, res) => {
       res.end(JSON.stringify({ status: true, message: "Authorization URL created", data: { authorization_url: pay.toString(), access_code: "local", reference: ref } }));
     }); return;
   }
+  // a saved card charged with no page (recurring and one-tap gifts): it succeeds, as a good card would
+  if (req.method === "POST" && url.pathname === "/transaction/charge_authorization") {
+    let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => {
+      let data = {}; try { data = JSON.parse(body || "{}"); } catch {}
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: true, message: "Charge attempted", data: { status: "success", reference: data.reference, amount: data.amount, currency: data.currency || "ZAR", id: Date.now(), paid_at: new Date().toISOString(), metadata: data.metadata || {}, customer: { email: data.email }, authorization: { authorization_code: data.authorization_code, reusable: true, last4: "4081", brand: "visa", card_type: "visa" } } }));
+    }); return;
+  }
   if (url.pathname === "/pay") {
     const cb = url.searchParams.get("cb") || "";
     const withRef = cb ? `${cb}${cb.includes("?") ? "&" : "?"}reference=${encodeURIComponent(url.searchParams.get("ref") || "")}` : "#";

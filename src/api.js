@@ -977,8 +977,11 @@ export function createExternalCashGiving({
   return request("/external-giving/cash-givings", { method: "POST", body });
 }
 
-export function createRecurringGiving({ fundId, amount, frequency, billingDate, cycles, notes } = {}) {
+export function createRecurringGiving({ fundId, amount, frequency, billingDate, cycles, notes, useSavedCard, savedPaymentMethodId } = {}) {
   const body = { fundId, amount };
+  // the card already saved: charged at once, no Paystack checkout (founder 2026-10-23)
+  if (useSavedCard) body.useSavedCard = true;
+  if (savedPaymentMethodId) body.savedPaymentMethodId = savedPaymentMethodId;
   if (frequency) body.frequency = frequency;
   if (billingDate) body.billingDate = billingDate;
   if (typeof cycles !== "undefined" && cycles !== null && cycles !== "") body.cycles = cycles;

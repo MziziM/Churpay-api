@@ -2659,5 +2659,7 @@
   "There is no service open for check-in today.": "Namuhla ayikho inkonzo evulekile yokubhalisa.",
   "This check-in code could not be read. Ask the church team.": "Le khodi yokubhalisa ayifundeki. Buza ithimba lebandla.",
   "Welcome to {church}. You are on their list for {service} as a visitor.": "Wamukelekile e-{church}. Usohlwini lwabo lwe-{service} njengesivakashi.",
-  "You are checked in at {church}.": "Ubhalisiwe e-{church}."
+  "You are checked in at {church}.": "Ubhalisiwe e-{church}.",
+  "Enter it in Paystack": "Lifake ku-Paystack",
+  "Set up with {brand}": "Hlela nge-{brand}"
 }

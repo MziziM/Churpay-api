@@ -2659,5 +2659,7 @@
   "There is no service open for check-in today.": "There is no service open for check-in today.",
   "This check-in code could not be read. Ask the church team.": "This check-in code could not be read. Ask the church team.",
   "Welcome to {church}. You are on their list for {service} as a visitor.": "Welcome to {church}. You are on their list for {service} as a visitor.",
-  "You are checked in at {church}.": "You are checked in at {church}."
+  "You are checked in at {church}.": "You are checked in at {church}.",
+  "Enter it in Paystack": "Enter it in Paystack",
+  "Set up with {brand}": "Set up with {brand}"
 }

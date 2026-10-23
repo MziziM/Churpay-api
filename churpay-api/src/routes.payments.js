@@ -18894,6 +18894,10 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
     const channel = typeof req.body?.channel === "string" && req.body.channel.trim() ? req.body.channel.trim() : "app";
     const billingDateInput = parseIsoDateOnly(req.body?.billingDate);
     const billingDate = billingDateInput || nextSundayIsoDate();
+    // the card the member already saved (founder 2026-10-23: 'why recurring do i need to put my card again?'): the first
+    // gift is charged to it at once and the later ones use the same card, with no Paystack checkout
+    const wantsUseSavedCard = req.body?.useSavedCard === true || ["1", "true", "yes"].includes(String(req.body?.useSavedCard || "").toLowerCase());
+    const savedPaymentMethodId = typeof req.body?.savedPaymentMethodId === "string" ? req.body.savedPaymentMethodId.trim() : "";
 
     if (!fundId || !UUID_REGEX.test(fundId)) {
       return res.status(400).json({ error: "Valid fundId is required" });
@@ -19026,6 +19030,41 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
     const callbacks = getPaymentCallbackUrls(created.intent.id, created.intent.mPaymentId || mPaymentId, checkoutProvider);
     let checkoutResult = null;
     try {
+      if (wantsUseSavedCard && checkoutProvider === "paystack") {
+        const paystackMethod = await resolveMemberPaystackPaymentMethod(member.id, savedPaymentMethodId);
+        const legacyCode = !member.paystack_authorization_revoked_at ? String(member.paystack_authorization_code || "").trim() : "";
+        const authorizationCode = paystackMethod?.authorizationCode || legacyCode;
+        const authorizationEmail = paystackMethod?.authorizationEmail || member.paystack_authorization_email || member.email;
+        if (!authorizationCode || !authorizationEmail) {
+          await db.none("update recurring_givings set status='FAILED', last_error=$2, updated_at=now() where id=$1", [created.recurring.id, "Saved card not available"]);
+          return res.status(400).json({ error: "That saved card is no longer available. Choose New card to set it up.", code: "SAVED_CARD_NOT_FOUND" });
+        }
+        // the gift keeps its own copy of the card, as one set up through the checkout does
+        await db.none(
+          "update recurring_givings set paystack_authorization_code=$2, paystack_authorization_email=$3, updated_at=now() where id=$1",
+          [created.recurring.id, authorizationCode, authorizationEmail]
+        );
+        const intentRow = await db.one("select * from payment_intents where id=$1", [created.intent.id]);
+        const gateway = checkoutGateway?.provider === "paystack" ? checkoutGateway : PaymentGatewayFactory.getByProvider("paystack");
+        checkoutResult = await gateway.chargeAuthorization({
+          churchId,
+          intent: intentRow,
+          amount: pricing.amountGross,
+          currency: "ZAR",
+          source: "RECURRING",
+          platformFeeAmount: pricing.platformFeeAmount,
+          authorizationCode,
+          payerEmail: authorizationEmail,
+          metadata: { paymentIntentId: created.intent.id, recurringGivingId: created.recurring.id, fundId, useSavedCard: true, savedPaymentMethodId: paystackMethod?.id || null },
+          providerIntentRef: created.intent.mPaymentId || mPaymentId,
+          returnUrl: callbacks.returnUrl,
+          cancelUrl: callbacks.cancelUrl,
+        });
+        if (paystackMethod?.id) {
+          await db.none("update member_payment_methods set last_used_at=now(), updated_at=now() where id=$1", [paystackMethod.id]).catch(() => null);
+        }
+        if (!checkoutResult?.checkoutUrl && checkoutResult?.event) await applyPaymentEvent(checkoutResult.event);
+      } else
       checkoutResult = await createCheckoutWithGateway(
         churchId,
         {
@@ -19054,6 +19093,9 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
         { gateway: checkoutGateway }
       );
     } catch (err) {
+      if (err?.code === "SAVED_CARD_NOT_FOUND") {
+        return res.status(404).json({ error: "That saved card is no longer available. Choose New card to set it up.", code: err.code });
+      }
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         console.error("[recurring-givings] payfast credentials error", err?.message || err, err?.stack);
         return res.status(503).json({
@@ -19075,10 +19117,12 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
       });
     }
     const checkoutUrl = checkoutResult.checkoutUrl;
+    const chargedSavedCard = wantsUseSavedCard && checkoutProvider === "paystack";
 
     return res.status(201).json({
       data: {
         recurringGiving: created.recurring,
+        chargedSavedCard,
         setupPaymentIntentId: created.intent.id,
         mPaymentId: created.intent.mPaymentId || mPaymentId,
         checkoutUrl,
