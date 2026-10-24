@@ -126,3 +126,13 @@ test("every way a time gets booked goes through the check", async () => {
   const mig = await readFile(new URL("../migrations/20261022_1500__sales_calendar.sql", import.meta.url), "utf8");
   assert.match(mig, /add column if not exists drive_minutes integer/);
 });
+
+test("the calendar's styles never touch the lead page's calendar links (founder 2026-10-24: 'below booked ui/ux it is cluttered')", async () => {
+  // .sales-crm-cal is the Add to Google Calendar / Apple or Outlook pill; the calendar view has its own .sales-crm-calview
+  const css = await readFile(new URL("../public/super/sales-crm.css", import.meta.url), "utf8");
+  const rules = css.match(/(^|\})\s*\.sales-crm-cal\s*\{[^}]*\}/g) || [];
+  assert.equal(rules.length, 1);
+  assert.doesNotMatch(rules[0], /display/);
+  const ui = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(ui, /var wrap=make\('div','sales-crm-calview'\);/);
+});

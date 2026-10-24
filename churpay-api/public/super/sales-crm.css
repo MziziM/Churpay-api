@@ -511,7 +511,7 @@
 
 /* ---- the calendar (founder 2026-10-22, plan CdZ1wmRyQpMNKfy2Fyzi6P): demos dark, visits warm, driving striped, a red
    edge on a booking that sits on another; the calls and messages listed under each day ---- */
-.sales-crm-cal{display:grid;gap:12px;min-width:0}
+.sales-crm-calview{display:grid;gap:12px;min-width:0}
 .sales-crm-cal-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .sales-crm-cal-nav,.sales-crm-cal-right,.sales-crm-cal-modes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sales-crm-cal-title{font-size:15px;font-weight:500;color:var(--ink);margin-left:6px}

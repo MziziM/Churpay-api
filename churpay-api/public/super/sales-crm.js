@@ -1280,7 +1280,7 @@
       return request('/calendar'+qs).then(function(d){ cal.owner=d.owner; paintCalendar(d,start); });
     }
     function paintCalendar(d,start){
-      clear(tableHost); var wrap=make('div','sales-crm-cal');
+      clear(tableHost); var wrap=make('div','sales-crm-calview');
       // the bar: back, today, forward, the day or week, Day and Week, and the rep (owner only)
       var bar=make('div','sales-crm-cal-bar');
       var nav=make('div','sales-crm-cal-nav'); var step=cal.mode==='week'?7:1;
