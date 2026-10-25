@@ -1706,8 +1706,15 @@
     }
     // 6 the month's coaching report: objections, what worked, one thing for each rep
     function openCoaching(){
-      var p=openPanel('Coaching',state.role==='OWNER'?'What churches objected to this month, what moved them, and one thing for each rep. Read from the team\u2019s notes.':'What churches objected to, what moved them, and your one thing to work on. Read from your notes.','AI'); p.focus();
-      var body=make('div','sunset-overview'); p.shell.appendChild(body);
+      var p=openPanel('Coaching',state.role==='OWNER'?'Each rep\u2019s numbers with CHUR AI reading them, and what churches objected to. You see every rep and the team; a rep sees only their own.':'Your numbers with CHUR AI reading them, and what churches objected to.','AI'); p.focus();
+      // Review (founder 2026-10-25: 'yes build it'): the numbers and the reading; Notes: the month's objections, as before
+      var tabsRow=make('div','page-pills sales-crm-views'); tabsRow.setAttribute('role','tablist'); tabsRow.style.marginBottom='12px';
+      var reviewHost=make('div','sunset-overview'); var body=make('div','sunset-overview'); body.hidden=true;
+      [['review','Review'],['notes','Notes']].forEach(function(t,i){ var b=make('button','page-pill'+(i===0?' on':''),t[1]); b.type='button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected',i===0?'true':'false');
+        b.addEventListener('click',function(){ Array.prototype.forEach.call(tabsRow.children,function(x){ var on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); }); reviewHost.hidden=t[0]!=='review'; body.hidden=t[0]!=='notes'; });
+        tabsRow.appendChild(b); });
+      p.shell.appendChild(tabsRow); p.shell.appendChild(reviewHost); p.shell.appendChild(body);
+      renderReview(reviewHost);
       var tools=make('div','beta-tools inline-action-card'); tools.style.marginBottom='12px';
       var ml=make('label','field'); ml.appendChild(make('span','','Month')); var month=make('select'); var now=new Date();
       for(var i=0;i<6;i++){ var d=new Date(now.getFullYear(),now.getMonth()-i,1); var op=document.createElement('option'); op.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); op.textContent=d.toLocaleDateString('en-ZA',{month:'long',year:'numeric'}); month.appendChild(op); }
@@ -1729,6 +1736,61 @@
       write.addEventListener('click',function(){ write.disabled=true; clear(out); out.appendChild(make('p','table-count-note','Reading the month\u2019s notes…'));
         request('/ai/coaching',{method:'POST',body:{month:month.value,rep:rep?rep.value:''}}).then(show).catch(function(err){ clear(out); out.appendChild(make('p','table-count-note',err.message||'Could not write it')); }).then(function(){ write.disabled=false; }); });
       month.addEventListener('change',load); if(rep) rep.addEventListener('change',load); load();
+    }
+    /* The rep review (founder 2026-10-25, preview Urm8em3ZLapsUwVfsooPZD): effort, speed and result; where churches stop;
+       which way gets an answer; when churches answer; then CHUR AI's reading with this week's moves. */
+    function renderReview(host){
+      var tools=make('div','beta-tools inline-action-card'); tools.style.marginBottom='12px';
+      var pl=make('label','field'); pl.appendChild(make('span','','Period')); var per=make('select');
+      function wk(offset){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); var dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow-7*offset); return 'week:'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+      var opts=[[thisMonth(),'This month'],[wk(0),'This week'],[wk(1),'Last week']];
+      for(var i=1;i<6;i++){ var d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); var ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); opts.push([ym,monthLabel(ym)]); }
+      opts.forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; per.appendChild(op); }); pl.appendChild(per); tools.appendChild(pl);
+      var rep=null; if(state.role==='OWNER'){ var rl=make('label','field'); rl.appendChild(make('span','','Rep')); rep=make('select'); [{value:'',label:'The whole team'}].concat((state.reps||[]).filter(function(r){ return r.active!==false&&r.canSignIn; }).map(function(r){ return {value:String(r.email||'').toLowerCase(),label:r.fullName}; })).forEach(function(o){ var op=document.createElement('option'); op.value=o.value; op.textContent=o.label; rep.appendChild(op); }); rl.appendChild(rep); tools.appendChild(rl); }
+      host.appendChild(tools); var out=make('div'); host.appendChild(out);
+      function bars(rows){ var w=make('div','sales-crm-rbars'); rows.forEach(function(r){ var row=make('div','sales-crm-rbar'); row.appendChild(make('span','',r[0])); var tr=make('div','track'); var f=make('div','fill'+(r[3]?' low':'')); f.style.width=Math.max(0,Math.min(100,r[1]||0))+'%'; tr.appendChild(f); row.appendChild(tr); row.appendChild(make('em','',r[2])); w.appendChild(row); }); return w; }
+      function pc(x){ return x==null?'—':x+'%'; }
+      function kpiCard(title,sub,big,bigWords,pairs){ var c=make('section','card'); c.appendChild(make('h3','',title)); c.appendChild(make('div','sub',sub)); var cn=make('div','close-num'); cn.appendChild(make('b','num',String(big))); cn.appendChild(make('span','',bigWords)); c.appendChild(cn);
+        var k=make('div','kpis two'); pairs.forEach(function(x){ var d=make('div'); d.appendChild(make('span','',x[0])); d.appendChild(make('b','num',String(x[1]))); k.appendChild(d); }); c.appendChild(k); return c; }
+      function show(d){ clear(out); var n=d.numbers;
+        var head=make('p','table-count-note',d.who+' · '+n.period.label); out.appendChild(head);
+        var g=make('div','sales-crm-rgrid three');
+        g.appendChild(kpiCard('Effort','What was logged',n.effort.entries,'entries on '+n.effort.days+' working days · about '+n.effort.perDay+' a day',[['Visits',n.effort.visits],['Open churches',n.result.open]]));
+        g.appendChild(kpiCard('Speed','Churches added in the period',n.speed.medianDays==null?'—':String(n.speed.medianDays).replace('.',','),'days to the first contact (the middle of those reached)',[['Added',n.speed.added],['Not reached yet',n.speed.notReached]]));
+        g.appendChild(kpiCard('Result',n.result.target?'Against '+n.result.target+' paying churches':'In the period',n.result.signingUp+n.result.won,'signing up or won · '+n.result.inDemo+' churches in Demo now',[['Lost',n.result.lost],['Had a system',n.result.lostHadSystem]]));
+        out.appendChild(g);
+        var g2=make('div','sales-crm-rgrid two');
+        var f=make('section','card'); f.appendChild(make('h3','','Where churches stop')); f.appendChild(make('div','sub','Step by step, in the period'));
+        var top=Math.max(1,n.speed.added,n.demos.booked);
+        f.appendChild(bars([['Added',n.speed.added/top*100,String(n.speed.added)],['Reached',n.speed.reached/top*100,String(n.speed.reached)],['Demo booked',n.demos.booked/top*100,String(n.demos.booked)],['Demo done',n.demos.done/top*100,String(n.demos.done),true],['Signing up',n.result.signingUp/top*100,String(n.result.signingUp),true]]));
+        if(n.demos.moved) f.appendChild(make('p','beta-form-help',n.demos.moved+' demo'+(n.demos.moved===1?' was':'s were')+' moved.'));
+        g2.appendChild(f);
+        var c=make('section','card'); c.appendChild(make('h3','','Which way gets an answer')); c.appendChild(make('div','sub','Share of contacts with a reply'));
+        var ch=n.channels;
+        c.appendChild(bars([['Calls',ch.callRate,pc(ch.callRate)+' · '+ch.callsReached+'/'+ch.calls],['WhatsApp',ch.whatsappRate,pc(ch.whatsappRate)+' · '+ch.whatsappReplies+'/'+ch.whatsapp],['Email',ch.emailRate,pc(ch.emailRate)+' · '+ch.emailReplies+'/'+ch.emails,true],['Notes',ch.noteRate,pc(ch.noteRate)+' written',true]]));
+        g2.appendChild(c); out.appendChild(g2);
+        if((n.hours||[]).length||(n.days||[]).length){ var g3=make('div','sales-crm-rgrid two');
+          var h=make('section','card'); h.appendChild(make('h3','','When churches answer · by hour')); h.appendChild(make('div','sub','Hours with 5 calls or more'));
+          var best=(n.hours||[]).slice().sort(function(a,b){ return b.rate-a.rate; })[0];
+          h.appendChild(bars((n.hours||[]).map(function(x){ return [String(x.h).padStart(2,'0')+':00',x.rate,x.rate+'% · '+x.calls,best&&x.rate<best.rate-15]; })));
+          if(!(n.hours||[]).length) h.appendChild(make('p','beta-form-help','Not enough calls in this period yet to compare hours.'));
+          var dy=make('section','card'); dy.appendChild(make('h3','','By day')); dy.appendChild(make('div','sub','Answered calls'));
+          dy.appendChild(bars((n.days||[]).map(function(x){ return [x.day,x.rate,x.rate+'% · '+x.calls]; })));
+          g3.appendChild(h); g3.appendChild(dy); out.appendChild(g3); }
+        if(d.perRep&&d.perRep.length){ var t=make('section','card'); t.appendChild(make('h3','','Each rep')); t.appendChild(make('div','sub','Only you see this'));
+          var rr=make('div','rows'); d.perRep.forEach(function(r){ rr.appendChild(illoRow('ob-profile',r.name,r.entries+' entries · calls '+pc(r.callRate)+' answered · '+r.demosBooked+' demos booked, '+r.demosDone+' done · '+r.signingUp+' signing up · '+r.won+' won · notes '+pc(r.noteRate))); }); t.appendChild(rr); out.appendChild(t); }
+        // CHUR AI's reading
+        var rd=make('section','card sales-crm-reading'); var hd=make('div','sales-crm-head'); hd.appendChild(make('h3','','CHUR AI reads it')); var wbtn=make('button','btn ghost'); wbtn.type='button'; wbtn.appendChild(icon('sparkles')); wbtn.appendChild(document.createTextNode(d.reading?' Write again':' Write the reading')); if(!d.aiOn) wbtn.hidden=true; hd.appendChild(wbtn); rd.appendChild(hd);
+        if(d.reading){ var r=d.reading; rd.appendChild(make('div','sub','Written '+whenLabel(d.readingAt)+' from the figures above; every point carries its figure.'));
+          rd.appendChild(make('h4','','What the numbers say')); rd.appendChild(make('p','',r.said||''));
+          [['What works',r.works],['Work on',r.workOn],['This week',r.week]].forEach(function(sec){ if(!(sec[1]||[]).length) return; rd.appendChild(make('h4','',sec[0])); var ul=make('ul'); sec[1].forEach(function(x){ ul.appendChild(make('li','',x)); }); rd.appendChild(ul); });
+        } else rd.appendChild(make('p','beta-form-help',d.aiOn?'Press Write the reading: CHUR AI reads the figures above and says what works, what to work on and three moves for this week.':'The CRM\u2019s AI is not switched on.'));
+        wbtn.addEventListener('click',function(){ wbtn.disabled=true; wbtn.lastChild.textContent=' Reading the figures…';
+          request('/ai/review',{method:'POST',body:{period:per.value,rep:rep?rep.value:''}}).then(show).catch(function(err){ toast(err.message||'Could not write it'); wbtn.disabled=false; wbtn.lastChild.textContent=' Write the reading'; }); });
+        out.appendChild(rd);
+      }
+      function load(){ clear(out); out.appendChild(make('p','table-count-note','Loading the numbers…')); request('/ai/review?period='+encodeURIComponent(per.value)+(rep&&rep.value?'&rep='+encodeURIComponent(rep.value):'')).then(show).catch(function(err){ clear(out); out.appendChild(make('p','table-count-note',err.message||'Could not load it')); }); }
+      per.addEventListener('change',load); if(rep) rep.addEventListener('change',load); load();
     }
     function openHealth(){
       var p=openPanel('Lead health','Every open church should have a rep, a next step and a recent try. These are the ones that do not, and where the pipeline needs work.','CRM'); p.focus();

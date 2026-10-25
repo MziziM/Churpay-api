@@ -554,3 +554,18 @@
 .sales-crm-note-mic small{margin:0}
 .sales-crm-signup{margin-top:12px}
 .sales-crm-reminder{margin-top:8px}
+/* the rep review in Coaching (founder 2026-10-25): bars to scale 0–100%, cards in rows of two or three */
+.sales-crm-rgrid{display:grid;gap:12px;margin-bottom:12px;align-items:start}
+.sales-crm-rgrid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sales-crm-rgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:820px){.sales-crm-rgrid.three,.sales-crm-rgrid.two{grid-template-columns:minmax(0,1fr)}}
+.sales-crm-rbars{display:grid;gap:7px;margin-top:10px}
+.sales-crm-rbar{display:grid;grid-template-columns:84px minmax(0,1fr) 104px;gap:10px;align-items:center;font-size:12.5px}
+.sales-crm-rbar span{color:var(--muted)}
+.sales-crm-rbar .track{height:12px;border-radius:999px;background:var(--line-2,var(--line));overflow:hidden}
+.sales-crm-rbar .fill{height:100%;border-radius:999px;background:var(--teal-deep,#087F73)}
+.sales-crm-rbar .fill.low{background:var(--art)}
+.sales-crm-rbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sales-crm-reading h4{margin:14px 0 6px;font-size:13px;font-weight:500}
+.sales-crm-reading p,.sales-crm-reading li{font-size:13px;line-height:1.55;margin:0}
+.sales-crm-reading ul{margin:0;padding-left:18px;display:grid;gap:4px}

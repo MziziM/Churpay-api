@@ -1,5 +1,6 @@
 // The CRM's AI routes (founder 2026-10-19: 'build all'). Mounted inside the sales router so every one uses its rules:
 // a rep reaches only their own churches (loadLead / scope), the owner all of them. The helpers live in sales-ai.js.
+import { repReview } from "./sales-rep-review.js";
 import { salesAiOn, readCallNote, writeBrief, writeMessage, readReply, askPipeline, writeCoaching, rateWarmth, transcribeVoice, PURPOSES, LANGUAGES } from "./sales-ai.js";
 
 const SIGNUP_LINK = /^https:\/\/churpay\.com\/onboarding\?rep=[A-Za-z0-9_-]{2,40}$/;
@@ -65,6 +66,17 @@ export function mountSalesAi(router, { db, requireSales, wrap, failure, loadLead
     await loadActor(req);
     const lead = await loadLead(req, req.params.leadId);
     res.json(await transcribeVoice(db, { audio: req.body?.audio, actor: actor(req), churchNames: [lead.churchName].filter(Boolean) }));
+  }));
+  // the rep review (founder 2026-10-25): the numbers and CHUR AI reading them. A rep sees only their own; the owner any
+  // rep or the whole team, with each rep's main figures side by side
+  const reviewRep = (req) => (isRep(req) ? actor(req) : (String(req.query.rep || req.body?.rep || "").trim().toLowerCase() || null));
+  router.get("/sales/ai/review", requireSales, wrap(async (req, res) => {
+    await loadActor(req);
+    res.json(await repReview(db, { periodKey: String(req.query.period || ""), repEmail: reviewRep(req) }));
+  }));
+  router.post("/sales/ai/review", requireSales, wrap(async (req, res) => {
+    on(); await loadActor(req);
+    res.json(await repReview(db, { periodKey: String(req.body?.period || ""), repEmail: reviewRep(req), write: true, actor: actor(req) }));
   }));
   // 6 coaching: a rep sees their own; the owner the team's or one rep's
   const coachingRep = (req) => (isRep(req) ? actor(req) : (String(req.query.rep || req.body?.rep || "").trim().toLowerCase() || null));

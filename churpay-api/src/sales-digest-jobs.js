@@ -8,6 +8,7 @@ import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messagi
 import { churchHealth } from "./sales-church-health.js";
 import { planFirstStepsForEveryone, leadScore } from "./routes.super-sales.js";
 import { balanceRepWeek, notifyRep, DAY_CAP } from "./sales-rep-tools.js";
+import { repReview, salesReps, lastWeekKey, reviewEmailRows } from "./sales-rep-review.js";
 import { buildLeadHealth, LEAK_KINDS } from "./sales-lead-health.js";
 
 const TZ = "Africa/Johannesburg";
@@ -212,4 +213,52 @@ export async function runLeadHealthWeekly({ force = false } = {}) {
     sent += 1;
   }
   return { ok: true, sent };
+}
+
+// Every Monday 07:15 (founder 2026-10-25: 'yes build it'): each sales rep gets their last week, and the owner the team's,
+// with CHUR AI's reading and three moves for the week. Once a Monday each (claimed in sales_digest_log as review:<email>).
+export async function runRepReviewWeekly({ force = false, now = new Date() } = {}) {
+  const day = now.toLocaleDateString("en-ZA", { timeZone: TZ, weekday: "long" });
+  if (!force && day !== "Monday") return { ok: true, skipped: true, sent: 0 };
+  const period = lastWeekKey(now);
+  const reps = await salesReps(db).catch(() => []);
+  const owners = await db.manyOrNone(
+    `select lower(r.email) as email, r.full_name as "fullName" from sales_reps r
+      where r.active and r.digest_enabled and not exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`).catch(() => []);
+  const people = [...reps.map((r) => ({ email: r.email, fullName: r.name, rep: r.email })), ...owners.map((o) => ({ email: o.email, fullName: o.fullName, rep: null }))];
+  let sent = 0;
+  const written = new Map(); // the team's review is written once and sent to every owner
+  for (const person of people) {
+    const claimed = await db.oneOrNone(
+      `insert into sales_digest_log (recipient_email, digest_date, items) values ($1, (now() at time zone '${TZ}')::date, 0)
+       on conflict (lower(recipient_email), digest_date) do nothing returning id`, [`review:${person.email}`]);
+    if (!claimed) continue;
+    try {
+      const key = person.rep || "";
+      if (!written.has(key)) written.set(key, await repReview(db, { periodKey: period, repEmail: person.rep, write: true, actor: "system" }));
+      const review = written.get(key);
+      const n = review.numbers;
+      const first = String(person.fullName || "").split(" ")[0] || "there";
+      const rows = reviewEmailRows(n);
+      if (!person.rep) for (const r of review.perRep) rows.push([r.name, `${r.entries} entries · calls ${r.callRate ?? "—"}% · ${r.demosBooked} demos booked, ${r.demosDone} done · ${r.signingUp} signing up`]);
+      const reading = review.reading;
+      await sendEmail({ to: person.email, idempotencyKey: `rep-review:${person.email}:${claimed.id}`, ...buildBrandedInfoEmail({
+        subject: person.rep ? `Your week · ${n.period.label}` : `The team's week · ${n.period.label}`,
+        recipientName: first,
+        headline: person.rep ? "Your week in the CRM" : "The team's week in the CRM",
+        intro: reading?.said || `${n.effort.entries} entries, ${n.demos.booked} demos booked and ${n.result.signingUp} churches signing up.`,
+        statusPill: "SALES · MONDAY",
+        details: rows.slice(0, 24),
+        notes: [...(reading?.week || []).map((w) => `This week: ${w}`), ...(reading?.workOn || []).slice(0, 2).map((w) => `Work on: ${w}`)].slice(0, 6),
+        actionLabel: "Open Coaching",
+        actionUrl: `${portalBase()}${person.rep ? "/super/sales" : "/super/portal"}`,
+        webBaseUrl: "https://churpay.com",
+      }) });
+      sent += 1;
+    } catch (err) {
+      await db.none(`delete from sales_digest_log where id = $1`, [claimed.id]).catch(() => {});
+      console.error("[rep-review] failed for", person.email, err?.message || err);
+    }
+  }
+  return { ok: true, sent, period };
 }
