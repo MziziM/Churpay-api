@@ -9,6 +9,8 @@
 html{scroll-behavior:smooth}
 .plan-sec,#overview{scroll-margin-top:16px}
 .plan-sec{margin-top:26px}
+.plan-sec>:is(.card,.nv-grid)+:is(.card,.nv-grid),.sunset-overview>:is(.card,.nv-grid)+:is(.card,.nv-grid){margin-top:14px}
+@media (min-width:761px){.nv-grid.hy:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
 .plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
 .page-table-wrap td.t{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
