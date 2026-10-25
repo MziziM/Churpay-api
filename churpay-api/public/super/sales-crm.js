@@ -496,6 +496,33 @@
     input.addEventListener('change',function(){ var f=input.files&&input.files[0]; name.textContent=f?f.name+' · '+Math.round(f.size/1024)+' KB':'Optional'; });
     wrap.read=function(){ return input.files&&input.files[0]?input.files[0]:null; }; return wrap;
   }
+  /* The note box after a conversation, with Speak it (founder 2026-10-25): the rep talks, the words are written into the
+     box for them to check (the CRM's AI, voice to text); the box can still be typed in. */
+  function noteWithMic(lead, opts){
+    opts=opts||{}; var wrap=make('div','sales-crm-note-mic');
+    var ta=document.createElement('textarea'); ta.rows=3; ta.value=opts.value||''; ta.placeholder=opts.placeholder||''; wrap.appendChild(ta);
+    var row=make('div','sales-crm-quick'); var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('microphone')); var lbl=document.createTextNode(' Speak it'); btn.appendChild(lbl);
+    var status=make('small','beta-form-help',''); row.appendChild(btn); row.appendChild(status); wrap.appendChild(row);
+    var rec=null, chunks=[], started=0, timer=null;
+    if(!window.MediaRecorder||!navigator.mediaDevices){ btn.disabled=true; status.textContent='Speaking is not available in this browser: type it.'; }
+    function mimeChoice(){ var list=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus']; for(var i=0;i<list.length;i++){ if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(list[i])) return list[i]; } return ''; }
+    btn.addEventListener('click',function(){
+      if(rec&&rec.state==='recording'){ rec.stop(); return; }
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){ chunks=[]; var mime=mimeChoice(); rec=mime?new MediaRecorder(st,{mimeType:mime}):new MediaRecorder(st);
+        rec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) chunks.push(ev.data); };
+        rec.onstop=function(){ st.getTracks().forEach(function(t){ t.stop(); }); window.clearInterval(timer); lbl.textContent=' Speak it'; btn.classList.remove('danger');
+          var blob=new Blob(chunks,{type:rec.mimeType||mime||'audio/webm'}); status.textContent='Writing it down…'; btn.disabled=true;
+          readFileDataUrl(blob).then(function(u){ if(fileTooBig(u)) throw new Error('That was too long: keep it under about five minutes'); return request('/leads/'+lead.id+'/ai/transcribe',{method:'POST',body:{audio:u}}); })
+            .then(function(r){ var t=String(r.text||'').trim(); if(t){ ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+t; } status.textContent='Check it, then save.'; ta.focus(); })
+            .catch(function(err){ status.textContent=(err&&err.message)||'Could not write it down: type it instead.'; })
+            .then(function(){ btn.disabled=false; }); };
+        rec.start(); started=Date.now(); lbl.textContent=' Stop'; btn.classList.add('danger'); status.textContent='Listening… 0 s';
+        timer=window.setInterval(function(){ var sec=Math.round((Date.now()-started)/1000); status.textContent='Listening… '+sec+' s'; if(sec>=290) rec.stop(); },1000);
+      }).catch(function(){ status.textContent='Allow the microphone to speak it, or type it.'; });
+    });
+    wrap.read=function(){ return ta.value.trim(); };
+    return wrap;
+  }
   function voiceField(){
     var wrap=make('div','sales-crm-attach-pick sales-crm-recorder'); wrap.appendChild(illoEl('ob-mic')); var rec=null, chunks=[], blob=null, timer=null, started=0, stream=null;
     var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('microphone')); var lbl=document.createTextNode(' Record a voice note'); btn.appendChild(lbl);
@@ -976,6 +1003,9 @@
       {key:'source',label:'Where it came from',type:'select',options:options(SOURCES),value:lead.source||'REFERRAL'},
       {key:'sourceDetail',label:'Detail',value:lead.sourceDetail,placeholder:'Referred by Grace Family'},
       {key:'interest',label:'Plan interest',type:'select',options:options(INTERESTS),value:lead.interest||'UNSURE'},
+      // asked on the first call (founder 2026-10-25)
+      {key:'currentSystem',label:'What they use now',value:lead.currentSystem||'',placeholder:'Nothing yet, paper or Excel, or the app they use'},
+      {key:'decisionMaker',label:'Who decides',value:lead.decisionMaker||'',placeholder:'Senior pastor, the board, the treasurer'},
       {key:'nextStep',label:'Next step',value:lead.nextStep,placeholder:'Call to book a demo'},
       {key:'nextStepAt',label:'When',type:'datetime-local',value:toLocalInput(lead.nextStepAt)},
       // the calendar keeps driving time between visits (founder 2026-10-22): the usual 30 minutes, or what the rep knows
@@ -2019,10 +2049,19 @@
           var pp=make('button','btn ghost'); pp.type='button'; pp.appendChild(icon('calendar-time')); pp.appendChild(document.createTextNode(' Postponed')); pp.addEventListener('click',function(){ postponeDemo(lead,'CHURCH'); }); dmb.appendChild(pp);
           if(passed){ var ns=make('button','btn ghost'); ns.type='button'; ns.appendChild(icon('user-off')); ns.appendChild(document.createTextNode(' No-show')); ns.addEventListener('click',function(){ postponeDemo(lead,'NO_SHOW'); }); dmb.appendChild(ns); }
           dm.appendChild(dmb);
+          // the WhatsApp reminder the day before (founder 2026-10-25) and what the church answered
+          if(lead.demoReminderFor&&new Date(lead.demoReminderFor).getTime()===new Date(lead.nextStepAt).getTime()){
+            var rm=make('p','beta-form-help sales-crm-reminder');
+            rm.appendChild(make('em','stw '+(lead.demoConfirmedAt?'ok':lead.demoMoveAskedAt?'late':'wait'),lead.demoConfirmedAt?'Confirmed on WhatsApp':lead.demoMoveAskedAt?'Asked to move it':'Reminder sent · no answer yet'));
+            dm.appendChild(rm);
+          } else if(!passed) dm.appendChild(make('p','beta-form-help','A WhatsApp reminder goes to '+(lead.contactName||'the church')+' the day before, with Yes and Move buttons.'));
           if(Number(lead.postponedCount||0)>0) dm.appendChild(make('p','beta-form-help',lead.cooling?'Moved '+lead.postponedCount+' times: this church is cooling. Ask what is holding them back before booking again.':'Moved once already.'));
           next.insertBefore(dm, next.children[3]||null);
           if(passed&&typeof done!=='undefined'&&done&&done.parentNode) done.parentNode.removeChild(done); // the question above already offers Demo done
         }
+        // Sign up together (founder 2026-10-25: 14 demos in October, none signing up): the sign-up filled in from this
+        // lead, opened on the rep's phone in the meeting or sent by WhatsApp; the lead shows how far the church got
+        if(['NEW','CONTACTED','DEMO'].indexOf(lead.stage)>=0) next.appendChild(signupBox(lead));
         grid.appendChild(next);
 
         var facts=make('div','card'); facts.appendChild(make('h3','','Lead')); var lst=make('div','rows');
@@ -2030,6 +2069,9 @@
         fact('ob-cert','Stage',labelOf(STAGES,lead.stage)+(lead.stage==='LOST'&&lead.lostReason?' · '+lead.lostReason:''));
         fact('ob-coins','Plan interest',labelOf(INTERESTS,lead.interest));
         fact('ob-people','Size',lead.sizeBand?labelOf(SIZES,lead.sizeBand):'');
+        // asked on the first call (founder 2026-10-25)
+        fact('ob-laptop','Uses now',lead.currentSystem||'');
+        fact('ob-profile','Who decides',lead.decisionMaker||'');
         fact('ob-globe','Source',[labelOf(SOURCES,lead.source),lead.sourceDetail].filter(Boolean).join(' · '));
         fact('ob-profile','Rep',lead.ownerName||'Nobody yet');
         fact('ob-church','On Churpay',lead.churchId?'Church is on Churpay':(lead.onboardingRequestId?'Onboarding started':''));
@@ -2341,12 +2383,23 @@
         // the church's size, asked the first time they are reached: the biggest churches are called first
         var reachedNow=(kind==='CALL'&&outcome==='REACHED')||booked||['WHATSAPP','VISIT','DEMO'].indexOf(kind)>=0;
         var sizeFields=!lead.sizeBand&&reachedNow?[{key:'sizeBand',label:'How big is the church?',type:'select',options:options(SIZES),value:aiFill&&aiFill.sizeBand?aiFill.sizeBand:'',help:'Ask while you have them: the biggest churches are called first.'}]:[];
+        // two more questions the first time they are reached (founder 2026-10-25: 4 of the 7 lost already had a system)
+        if(reachedNow&&!lead.currentSystem) sizeFields=sizeFields.concat([
+          {key:'currentSystem',label:'What do they use now?',type:'select',value:'',options:[{value:'',label:'Not asked yet'},{value:'Nothing yet',label:'Nothing yet'},{value:'Paper or Excel',label:'Paper or Excel'},{value:'Bank app or EFT only',label:'Bank app or EFT only'},{value:'Another church app',label:'Another church app'}]},
+          {key:'systemName',label:'Which app?',placeholder:'Only for another church app'}]);
+        if(reachedNow&&!lead.decisionMaker) sizeFields=sizeFields.concat([{key:'decisionMaker',label:'Who decides?',placeholder:'Senior pastor, the board, the treasurer'}]);
+        // a real conversation gets the "What did they say?" box with Speak it
+        var spoken=(kind==='CALL'&&outcome==='REACHED')||booked||kind==='VISIT'||kind==='DEMO'||(kind==='WHATSAPP'&&label!=='WhatsApp reply received');
         // a WhatsApp is logged as the chat itself: the message sent (from the template) and, for a reply, what they wrote
         var replyLog=label==='WhatsApp reply received';
         var chatFields=kind==='WHATSAPP'?[{key:'chat',label:replyLog?'Their reply, copied from WhatsApp':'The chat, copied from WhatsApp',type:'custom',wide:true,build:function(){ return chatField(lead,replyLog?'CHURCH':'REP',presetNote&&!replyLog?[{from:'REP',name:(state.me&&state.me.fullName)||'',at:'',text:presetNote}]:null,(state.me&&state.me.fullName)||''); }}]:[];
         if(kind==='WHATSAPP'&&!replyLog) presetNote='';
-        return formPanel({title:label,detail:aiFill?lead.churchName+' · read by AI from your words: check it, then save'+(aiFill.unsure?' · '+aiFill.unsure:''):lead.churchName,mode:'Log',submitText:'Log it',fields:chatFields.concat([
-          {key:'note',label:kind==='NOTE'?'Note':kind==='WHATSAPP'?'Your note (optional)':outcome==='REPLIED'?'Their reply, copied from the email':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE'||outcome==='REPLIED',value:presetNote||'',placeholder:noAnswer?'Optional':outcome==='REPLIED'?'Paste what they wrote':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
+        // email last (founder 2026-10-25: 105 emails in October got 1 reply): a church with a phone is better called
+        var emailHint=kind==='EMAIL'&&outcome!=='REPLIED'&&lead.phone?[{type:'help',label:'Churches answer calls and WhatsApp far more often than email. Email when there is no phone number.'}]:[];
+        return formPanel({title:label,detail:aiFill?lead.churchName+' · read by AI from your words: check it, then save'+(aiFill.unsure?' · '+aiFill.unsure:''):lead.churchName,mode:'Log',submitText:'Log it',fields:emailHint.concat(chatFields).concat([
+          // after a real conversation: "What did they say?", typed or spoken (founder 2026-10-25: notes on 38% of contacts)
+          spoken?{key:'note',label:booked?'What was agreed':kind==='WHATSAPP'?'Your note (optional)':'What did they say?',type:'custom',wide:true,build:function(){ return noteWithMic(lead,{value:presetNote||'',placeholder:booked?'Who will be there, where it happens':'Their questions, what they use today, who decides. Or tap Speak it.'}); }}
+          :{key:'note',label:kind==='NOTE'?'Note':kind==='WHATSAPP'?'Your note (optional)':outcome==='REPLIED'?'Their reply, copied from the email':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE'||outcome==='REPLIED',value:presetNote||'',placeholder:noAnswer?'Optional':outcome==='REPLIED'?'Paste what they wrote':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
         ].concat(demoFields,sizeFields,[
           {type:'section',label:booked?'The demo':'Next step'},
           {key:'nextStep',label:booked?'What it is':'What happens next',value:nextValue,placeholder:'Send onboarding link'},
@@ -2359,6 +2412,8 @@
           if(values.location) body.location=values.location;
           if(kind==='DEMO') body.demo={attendees:values.attendees||'',objections:values.objections||'',interest:values.interest||'',decisionAt:values.decisionAt?new Date(values.decisionAt+'T12:00:00').toISOString():null};
           if(values.sizeBand) body.sizeBand=values.sizeBand;
+          if(values.currentSystem) body.currentSystem=values.currentSystem==='Another church app'&&String(values.systemName||'').trim()?'Another app: '+String(values.systemName).trim():values.currentSystem;
+          if(values.decisionMaker) body.decisionMaker=values.decisionMaker;
           if(values.chat) body.chat=values.chat;
           var jobs=[];
           if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));
@@ -2369,6 +2424,33 @@
               if(aiFill&&aiFill.promising&&!lead.promisingAt) return request('/leads/'+lead.id+'/promising',{method:'POST',body:{promising:true}}).catch(function(){}).then(refresh);
               return refresh(); });
         }).catch(function(err){ toast(err.message||'Could not log that'); });
+      }
+      function signupBox(lead){
+        var box=make('div','sales-crm-demo-check sales-crm-signup');
+        box.appendChild(make('b','',lead.stage==='DEMO'?'Ready to sign up?':'Sign them up'));
+        box.appendChild(make('p','beta-form-help','Opens churpay.com’s sign-up filled in with '+lead.churchName+'’s details, credited to '+(lead.ownerName?String(lead.ownerName).split(' ')[0]:'you')+'. Fill it in together, or send it.'));
+        var st=make('p','beta-form-help'); box.appendChild(st);
+        function paint(s){ clear(st); if(!s) return; var words={SENT:'Sign-up link made · not opened yet',OPENED:'Opened · not sent yet',APPLIED:'Applied on churpay.com'}; st.appendChild(make('em','stw '+(s.state==='APPLIED'?'ok':s.state==='OPENED'?'wait':'off'),words[s.state]+' · '+whenLabel(s.state==='APPLIED'?s.appliedAt:s.state==='OPENED'?s.openedAt:s.createdAt))); }
+        request('/leads/'+lead.id+'/signup').then(function(d){ paint(d.status); }).catch(function(){});
+        var acts=make('div','sales-crm-quick');
+        var open=make('button','btn primary'); open.type='button'; open.appendChild(icon('clipboard-check')); open.appendChild(document.createTextNode(' Sign up together'));
+        var send=make('button','btn ghost'); send.type='button'; send.appendChild(icon('brand-whatsapp')); send.appendChild(document.createTextNode(' WhatsApp the link'));
+        function make1(){ return request('/leads/'+lead.id+'/signup-handoff',{method:'POST',body:{}}).then(function(r){ paint(r.status); return r.url; }); }
+        open.addEventListener('click',function(){
+          // the tab opens on the tap (a pop-up opened after a wait is blocked), then goes to the link
+          var w=window.open('about:blank','_blank'); open.disabled=true;
+          make1().then(function(url){ if(w) w.location.href=url; else window.location.href=url; }).catch(function(err){ if(w) w.close(); toast(err.message||'Could not make the link'); }).then(function(){ open.disabled=false; });
+        });
+        send.addEventListener('click',function(){ send.disabled=true;
+          make1().then(function(url){
+            var hi='Hello'+(lead.contactName?' '+String(lead.contactName).split(/\s+/)[0]:'')+',';
+            var me=(state.me&&state.me.fullName)||'';
+            var text=hi+'\n\nHere is '+lead.churchName+'’s Churpay sign-up, already filled in with what we have. It takes about 15 minutes; have the church’s bank letter and the pastor’s ID ready.\n\n'+url+'\n\n'+me;
+            openMessagePicker(state, lead, 'WHATSAPP', function(){ toast('Message ready in WhatsApp'); }, function(){ refresh(); }, {name:'',subject:'Your Churpay sign-up',body:text.trim()});
+          }).catch(function(err){ toast(err.message||'Could not make the link'); }).then(function(){ send.disabled=false; });
+        });
+        acts.appendChild(open); acts.appendChild(send); box.appendChild(acts);
+        return box;
       }
       // 2 brief before the call: written when the church has news since the last one, kept on the lead
       function briefRow(lead){

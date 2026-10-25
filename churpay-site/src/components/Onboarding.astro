@@ -232,6 +232,17 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
         return saved && Date.now() - saved.at < 60 * 864e5 ? String(saved.code || '') : '';
       } catch { return ''; }
     })();
+    // A sign-up started together with a Churpay rep (churpay.com/onboarding?signup=<code>, founder 2026-10-25): the code
+    // fills in what the rep already has, and rides along so the application lands on the right church in the CRM.
+    const SIGNUP_KEY = 'churpay.onboarding.signup';
+    const signupRef = (() => {
+      try {
+        const fromUrl = (new URLSearchParams(location.search).get('signup') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+        if (fromUrl) { localStorage.setItem(SIGNUP_KEY, JSON.stringify({ code: fromUrl, at: Date.now() })); return fromUrl; }
+        const saved = JSON.parse(localStorage.getItem(SIGNUP_KEY) || 'null');
+        return saved && Date.now() - saved.at < 14 * 864e5 ? String(saved.code || '') : '';
+      } catch { return ''; }
+    })();
     const SECRET = new Set(['adminPassword', 'adminPasswordConfirm', 'settlementAccountNumber', 'representativeIdNumber']);
     let step = 1;
     let joinCode = '';
@@ -444,6 +455,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
           representativeAuthorityType: val('representativeAuthorityType'), representativeAuthorityConfirmed: true, representativeAuthorizationDocument: resolution,
           bankProofDocument: bank, bankConfirmationDocument: bank,
           salesRepCode: repCode,
+          salesSignupRef: signupRef,
         };
         const res = await fetch(`${API}/api/public/church-onboarding`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch (_e) { json = null; }
@@ -513,5 +525,16 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
     const linkedRequest = params.get('request') || params.get('requestId');
     if (linkedRequest) { request = { id: linkedRequest, email: (params.get('email') || '').toLowerCase(), expiresAt: '' }; form.hidden = true; after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email || 'your admin email'; checkStatus(); }
     else if (restoreDraft()) { show(1); } else { show(1); }
+    // fill only the empty boxes from the rep's code: what the church typed or saved stays
+    if (signupRef && !linkedRequest) {
+      fetch(`${API}/api/public/church-onboarding/prefill/${encodeURIComponent(signupRef)}`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          const f = json && json.fields; if (!f) return;
+          Object.entries(f).forEach(([k, v]) => { const el = form.elements[k]; if (!el || !v || el instanceof RadioNodeList || String(el.value || '').trim()) return; if (k === 'churchCountry') return; el.value = v; });
+          form.elements.churchName.dispatchEvent(new Event('input')); form.elements.churchSizeCategory.dispatchEvent(new Event('change'));
+        })
+        .catch(() => {});
+    }
   }
 </script>

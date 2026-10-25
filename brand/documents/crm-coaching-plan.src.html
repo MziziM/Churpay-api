@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rep Review Plan</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this plan: bars drawn to scale (0–100%), the funnel and the AI reading card */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.g-2{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.g-3{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+@media (max-width:900px){.g-2,.g-3{grid-template-columns:minmax(0,1fr)}}
+.hbars{display:grid;gap:7px;margin-top:12px}
+.hbar{display:grid;grid-template-columns:62px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:12.5px}
+.hbar span{color:var(--muted);font-variant-numeric:tabular-nums}
+.hbar .track{height:12px;border-radius:999px;background:var(--line-2,var(--line));overflow:hidden}
+.hbar .fill{height:100%;border-radius:999px;background:var(--teal-deep,#087F73)}
+.hbar .fill.low{background:var(--art)}
+.hbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.rfun{display:grid;gap:6px;margin-top:12px}
+.rfun .step{display:grid;grid-template-columns:150px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:12.5px}
+.rfun .step b{font-weight:500}
+.rfun .track{height:22px;border-radius:8px;background:var(--line-2,var(--line));overflow:hidden}
+.rfun .fill{height:100%;background:var(--action);border-radius:8px}
+.rfun .fill.warm{background:var(--art)}
+.rfun em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.reading{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--card)}
+.reading h4{margin:14px 0 6px;font-size:13px;font-weight:500}
+.reading h4:first-child{margin-top:0}
+.reading p,.reading li{font-size:13px;line-height:1.55;margin:0}
+.reading ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.sample{display:inline-block;font-size:11px;color:var(--art-dark);background:var(--art-pale2);border-radius:999px;padding:2px 9px;margin-left:6px;font-weight:500}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-activity"></i> Pulse</button>
+  <button type="button"><i class="ti ti-coin"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Churches</button>
+  <button type="button" class="active"><i class="ti ti-target-arrow"></i> CRM</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>Rep review</h1><p>CRM › Coaching, with the numbers and CHUR AI reading them · preview with Sine's real October so far (1–25 Oct)</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><div><b>Sine works hard: 735 entries in 21 working days. The gap is after the demo: 14 booked, 4 done, none signing up yet</b><span>Target: 10 paying churches a month · today's Coaching reads only notes, and 6 in 10 contacts have none</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-growth"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="numbers"><span class="ci"><i class="ti ti-chart-bar"></i></span><span class="qa-label">The numbers</span></button>
+    <button type="button" data-go="when"><span class="ci"><i class="ti ti-clock"></i></span><span class="qa-label">When churches answer</span></button>
+    <button type="button" data-go="reading"><span class="ci"><i class="ti ti-sparkles"></i></span><span class="qa-label">CHUR AI reads it</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">4</b></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="The idea"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><div class="bg-body"><b>Numbers first, then what to do about them</b><p>Coaching today reads the notes only. The review adds what the CRM already knows: how many calls, WhatsApps and emails get an answer, how fast new churches are reached, where churches stop on the way to signing up, and which hours answer best. CHUR AI then writes what works, what to work on and this week's three moves, each with its figure. The owner sees every rep; a rep sees only their own.</p></div></section>
+
+  <!-- NUMBERS -->
+  <div class="plan-sec" id="numbers">
+    <div class="sunset-page-head"><div><h3>1 · The numbers</h3><p>Sine · 1 to 25 October 2026 · from the live CRM</p></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Effort</h3><div class="sub">What was logged</div>
+        <div class="close-num"><b class="num">735</b><span>entries in 21 working days<br>about 35 a day</span></div>
+        <div class="kpis two"><div><span>Churches owned</span><b class="num">208</b></div><div><span>Visits</span><b class="num">5</b></div></div></section>
+      <section class="card"><h3>Speed</h3><div class="sub">New churches this month</div>
+        <div class="close-num"><b class="num">0,8</b><span>days to the first contact<br>(the middle of the 149 reached)</span></div>
+        <div class="kpis two"><div><span>Added</span><b class="num">205</b></div><div><span>Not reached yet</span><b class="num">56</b></div></div></section>
+      <section class="card"><h3>Result</h3><div class="sub">Against 10 paying a month</div>
+        <div class="close-num"><b class="num">0</b><span>signing up or won<br>16 churches waiting in Demo</span></div>
+        <div class="kpis two"><div><span>Lost</span><b class="num">7</b></div><div><span>Had a system</span><b class="num">4</b></div></div></section>
+    </div>
+    <div class="g-2" style="margin-top:14px">
+      <section class="card"><h3>Where churches stop</h3><div class="sub">October's churches, step by step</div>
+        <div class="rfun">
+          <div class="step"><b>Added</b><div class="track"><div class="fill" style="width:100%"></div></div><em>205</em></div>
+          <div class="step"><b>Reached</b><div class="track"><div class="fill" style="width:72.7%"></div></div><em>149</em></div>
+          <div class="step"><b>Demo booked</b><div class="track"><div class="fill" style="width:6.8%"></div></div><em>14</em></div>
+          <div class="step"><b>Demo done</b><div class="track"><div class="fill warm" style="width:2%"></div></div><em>4</em></div>
+          <div class="step"><b>Signing up</b><div class="track"><div class="fill warm" style="width:0%"></div></div><em>0</em></div>
+        </div>
+        <p class="plan-fine">Bars to scale against the 205 added. 4 demos were moved this month (3 by the church, 1 nobody there).</p></section>
+      <section class="card"><h3>Which way gets an answer</h3><div class="sub">Share of contacts that got a reply</div>
+        <div class="hbars">
+          <div class="hbar"><span>Calls</span><div class="track"><div class="fill" style="width:61.5%"></div></div><em>61% · 118/192</em></div>
+          <div class="hbar"><span>WhatsApp</span><div class="track"><div class="fill" style="width:23.2%"></div></div><em>23% · 76/328</em></div>
+          <div class="hbar"><span>Email</span><div class="track"><div class="fill low" style="width:1%"></div></div><em>1% · 1/105</em></div>
+          <div class="hbar"><span>Notes</span><div class="track"><div class="fill low" style="width:38%"></div></div><em>38% written</em></div>
+        </div>
+        <p class="plan-fine">Notes: share of calls, WhatsApps, emails, visits and demos with a written line (241 of 634). Without them CHUR AI cannot see what churches said.</p></section>
+    </div>
+  </div>
+
+  <!-- WHEN -->
+  <div class="plan-sec" id="when">
+    <div class="sunset-page-head"><div><h3>2 · When churches answer the phone</h3><p>Answered calls, by hour and by day · 192 calls</p></div></div>
+    <div class="g-2">
+      <section class="card"><h3>By hour</h3><div class="sub">Best: 13:00 and 16:00</div>
+        <div class="hbars">
+          <div class="hbar"><span>08:00</span><div class="track"><div class="fill" style="width:61.5%"></div></div><em>62% · 26</em></div>
+          <div class="hbar"><span>09:00</span><div class="track"><div class="fill" style="width:61.5%"></div></div><em>62% · 26</em></div>
+          <div class="hbar"><span>10:00</span><div class="track"><div class="fill" style="width:56.7%"></div></div><em>57% · 30</em></div>
+          <div class="hbar"><span>11:00</span><div class="track"><div class="fill" style="width:58.3%"></div></div><em>58% · 12</em></div>
+          <div class="hbar"><span>12:00</span><div class="track"><div class="fill low" style="width:46.7%"></div></div><em>47% · 15</em></div>
+          <div class="hbar"><span>13:00</span><div class="track"><div class="fill" style="width:73.9%"></div></div><em>74% · 23</em></div>
+          <div class="hbar"><span>14:00</span><div class="track"><div class="fill" style="width:64.3%"></div></div><em>64% · 28</em></div>
+          <div class="hbar"><span>15:00</span><div class="track"><div class="fill low" style="width:50%"></div></div><em>50% · 16</em></div>
+          <div class="hbar"><span>16:00</span><div class="track"><div class="fill" style="width:76.9%"></div></div><em>77% · 13</em></div>
+        </div></section>
+      <section class="card"><h3>By day</h3><div class="sub">Best: Thursday · weakest: Tuesday</div>
+        <div class="hbars">
+          <div class="hbar"><span>Mon</span><div class="track"><div class="fill" style="width:64.4%"></div></div><em>64% · 45</em></div>
+          <div class="hbar"><span>Tue</span><div class="track"><div class="fill low" style="width:46.5%"></div></div><em>47% · 43</em></div>
+          <div class="hbar"><span>Wed</span><div class="track"><div class="fill" style="width:67.4%"></div></div><em>67% · 43</em></div>
+          <div class="hbar"><span>Thu</span><div class="track"><div class="fill" style="width:75%"></div></div><em>75% · 28</em></div>
+          <div class="hbar"><span>Fri</span><div class="track"><div class="fill" style="width:54.5%"></div></div><em>55% · 22</em></div>
+          <div class="hbar"><span>Sat</span><div class="track"><div class="fill" style="width:63.6%"></div></div><em>64% · 11</em></div>
+        </div>
+        <p class="plan-fine">Small hours (fewer than 10 calls) are left out; the number after each bar is how many calls.</p></section>
+    </div>
+  </div>
+
+  <!-- READING -->
+  <div class="plan-sec" id="reading">
+    <div class="sunset-page-head"><div><h3>3 · CHUR AI reads it</h3><p>Written from the figures above and the month's notes. Every point carries its figure. <span class="sample">Sample, written by hand from these figures</span></p></div></div>
+    <div class="reading">
+      <h4>What the numbers say</h4>
+      <p>Sine is busy and fast: 735 entries in 21 working days, and new churches are reached in under a day. Churches answer the phone (61%) far more than WhatsApp (23%) or email (1%). The month stalls after the demo: 14 booked, 4 done and none signing up yet, against a target of 10 paying churches.</p>
+      <h4>What works</h4>
+      <ul><li>Calls straight after lunch: 13:00 answers 74%, and 16:00 answers 77%.</li><li>Booking demos: 14 this month from first calls and WhatsApps.</li><li>Speed: half of the churches reached heard from Sine within 0,8 days of being added.</li></ul>
+      <h4>Work on</h4>
+      <ul><li>Finish at the demo: 0 of 4 demos moved to sign-up. Open the sign-up with the pastor in the demo and book the set-up call before leaving.</li><li>Keep demos: 4 were moved this month. Confirm by WhatsApp the day before.</li><li>Drop first emails: 105 emails got 1 reply. Put that time into calls at 13:00–14:00.</li><li>Write one line after each contact: 38% have notes, so coaching misses what churches said.</li></ul>
+      <h4>This week</h4>
+      <ul><li>Call the 16 churches in Demo, after lunch, and book each one a date to sign up.</li><li>Reach the 56 October churches not contacted yet, by phone first.</li><li>Tuesday answers least (47%): use it for visits and follow-up WhatsApps.</li></ul>
+    </div>
+    <p class="plan-fine">Like the church Reports, CHUR AI gets labelled figures and note text only, never phone numbers or emails, and may only use figures it is given. It runs on Churpay's own AI account, not a church's allowance.</p>
+  </div>
+
+  <!-- DECISIONS -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing is built until you answer.</p></div></div>
+    <section class="card"><h3>Four questions</h3><div class="sub">Reply in chat</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>1 · Build the review into CRM › Coaching (numbers + CHUR AI reading), by month and by rep?</b><small>Suggested: yes. The owner sees every rep and the team; a rep sees only their own</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>2 · Every Monday 07:00, email each rep their week, and you the team's?</b><small>Suggested: yes, with the three moves for the week</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>3 · Should reps see each other's numbers?</b><small>Suggested: no for now; only the owner compares reps</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>4 · Ask for a one-line note on every call, WhatsApp and visit?</b><small>Suggested: a short "What did they say?" box after Called/WhatsApp sent, skippable</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · Rep review plan · 25 October 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>

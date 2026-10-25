@@ -1,6 +1,6 @@
 // The CRM's AI routes (founder 2026-10-19: 'build all'). Mounted inside the sales router so every one uses its rules:
 // a rep reaches only their own churches (loadLead / scope), the owner all of them. The helpers live in sales-ai.js.
-import { salesAiOn, readCallNote, writeBrief, writeMessage, readReply, askPipeline, writeCoaching, rateWarmth, PURPOSES, LANGUAGES } from "./sales-ai.js";
+import { salesAiOn, readCallNote, writeBrief, writeMessage, readReply, askPipeline, writeCoaching, rateWarmth, transcribeVoice, PURPOSES, LANGUAGES } from "./sales-ai.js";
 
 const SIGNUP_LINK = /^https:\/\/churpay\.com\/onboarding\?rep=[A-Za-z0-9_-]{2,40}$/;
 
@@ -60,6 +60,12 @@ export function mountSalesAi(router, { db, requireSales, wrap, failure, loadLead
     res.json(await askPipeline(db, { question: req.body?.question, scopeSql, params, actor: actor(req), isRep: isRep(req) }));
   }));
 
+  // 8 voice to text: the rep speaks after a call, the words go in the note box (founder 2026-10-25)
+  router.post("/sales/leads/:leadId/ai/transcribe", requireSales, wrap(async (req, res) => {
+    await loadActor(req);
+    const lead = await loadLead(req, req.params.leadId);
+    res.json(await transcribeVoice(db, { audio: req.body?.audio, actor: actor(req), churchNames: [lead.churchName].filter(Boolean) }));
+  }));
   // 6 coaching: a rep sees their own; the owner the team's or one rep's
   const coachingRep = (req) => (isRep(req) ? actor(req) : (String(req.query.rep || req.body?.rep || "").trim().toLowerCase() || null));
   router.get("/sales/ai/coaching", requireSales, wrap(async (req, res) => {

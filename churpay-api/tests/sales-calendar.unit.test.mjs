@@ -112,7 +112,7 @@ test("every way a time gets booked goes through the check", async () => {
   assert.match(route('"/sales/leads/:leadId/activities"'), /guardBooking\(db, \{ lead, ownerEmail: lead\.ownerEmail/);
   assert.match(route('"/sales/leads/:leadId/postpone"'), /guardBooking\(db,[\s\S]*bookAnyway/);
   assert.match(route('"/sales/visits/plan"'), /freeTimes\(visit, \[\.\.\.others, \.\.\.placed\]/);
-  assert.match(src, /const slots = planFreeSlots\(steps\.map\(stepKind\), events\);/);
+  assert.match(src, /const slots = planFreeSlots\(steps\.map\(stepKind\), events, \{ hours: /);
   assert.match(src, /const free = await repsFreeForLead\(db, pool\.map/);
   assert.match(src, /e\.details \? e\.details : \{\}/);
   const pub = await readFile(new URL("../src/routes.public.js", import.meta.url), "utf8");

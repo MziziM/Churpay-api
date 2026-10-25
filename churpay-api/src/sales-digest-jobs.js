@@ -6,7 +6,8 @@ import { buildBrandedInfoEmail } from "./email-branding.js";
 import { sendProviderSms, smsEnabled } from "./messaging-router.js";
 import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 import { churchHealth } from "./sales-church-health.js";
-import { planFirstStepsForEveryone } from "./routes.super-sales.js";
+import { planFirstStepsForEveryone, leadScore } from "./routes.super-sales.js";
+import { balanceRepWeek, notifyRep, DAY_CAP } from "./sales-rep-tools.js";
 import { buildLeadHealth, LEAK_KINDS } from "./sales-lead-health.js";
 
 const TZ = "Africa/Johannesburg";
@@ -82,6 +83,21 @@ export async function buildSalesDigest(recipient) {
   };
 }
 
+// every rep's coming days, balanced each morning; the rep is told what moved, in one notification
+async function balanceEveryone() {
+  const reps = await db.any(`select distinct lower(owner_email) as email from sales_leads where owner_email is not null and next_step_at >= now() and stage <> 'LOST'`);
+  let moved = 0;
+  for (const r of reps) {
+    const moves = await balanceRepWeek(db, r.email, { score: (l) => leadScore(l) || 0 });
+    if (!moves.length) continue;
+    moved += moves.length;
+    const days = [...new Set(moves.map((m) => new Date(m.from).toLocaleDateString("en-ZA", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" })))];
+    await notifyRep(db, { to: r.email, kind: "CALENDAR", title: `${moves.length} step${moves.length === 1 ? "" : "s"} moved to keep each day to ${DAY_CAP} calls and messages`,
+      body: `From ${days.join(", ")}. Demos, visits and churches in Demo or marked promising stayed; the rest went to the next day with room.` });
+  }
+  return moved;
+}
+
 export async function runSalesDailyDigest() {
   if (["0", "false", "no", "off"].includes(String(process.env.SALES_DIGEST_ENABLED || "true").toLowerCase())) return { ok: true, skipped: true, sent: 0 };
   let recipients = [];
@@ -97,6 +113,8 @@ export async function runSalesDailyDigest() {
   }
   // churches with nothing planned get a first step before the digest is built, so the digest already lists them
   const planned = await planFirstStepsForEveryone().catch((err) => { console.error("[sales-digest] plan first steps", err?.message || err); return 0; });
+  // a day a rep can do (founder 2026-10-25: days of 40 steps): at most 20 calls and messages a day, the rest moved on
+  const balanced = await balanceEveryone().catch((err) => { console.error("[sales-digest] balance days", err?.message || err); return 0; });
   let sent = 0;
   let smsSent = 0;
   for (const recipient of recipients) {
@@ -136,7 +154,7 @@ export async function runSalesDailyDigest() {
       console.error("[sales-digest] failed for", recipient.email, err?.message || err);
     }
   }
-  return { ok: true, planned, sent, smsSent, recipients: recipients.length };
+  return { ok: true, planned, balanced, sent, smsSent, recipients: recipients.length };
 }
 
 // The owner's Monday Lead health email (founder 2026-10-17: 'can we get reports of where we need to improve'): the

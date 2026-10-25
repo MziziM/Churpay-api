@@ -45,6 +45,7 @@ import { resolveExistingChurchMemberByContact } from "./public-giving-member-lin
 import { platformTierSupportsAdvancedFinance } from "./platform-features.js";
 import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
 import { busyDemoSlots } from "./sales-calendar.js";
+import { openSignupHandoff } from "./sales-rep-tools.js";
 
 const router = express.Router();
 
@@ -2858,6 +2859,20 @@ router.post("/church-onboarding/bank-check", express.json({ limit: "20kb" }), as
   }
 });
 
+// A sign-up started together with a Churpay rep (founder 2026-10-25): the one-time code in the link fills in what the
+// CRM knows about the church. Only church contact details; never passwords, bank details or documents.
+router.get("/church-onboarding/prefill/:token", async (req, res) => {
+  try {
+    const fields = await openSignupHandoff(db, req.params.token);
+    if (!fields) return res.status(404).json({ error: "This sign-up link has expired. Ask your Churpay contact for a new one." });
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ fields });
+  } catch (err) {
+    console.error("[public/church-onboarding/prefill]", err?.message || err);
+    return res.status(500).json({ error: "Could not load the sign-up details." });
+  }
+});
+
 router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
   try {
     const churchName = normalize(req.body?.churchName);
@@ -3295,6 +3310,11 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       const salesRepCode = String(req.body?.salesRepCode || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
       if (salesRepCode && (await hasColumn("church_onboarding_requests", "sales_rep_code").catch(() => false))) {
         await t.none(`update church_onboarding_requests set sales_rep_code = $2 where id = $1`, [inserted.id, salesRepCode]);
+      }
+      // the code of a sign-up started together in the CRM: the CRM ties this application to that church's lead
+      const salesSignupRef = String(req.body?.salesSignupRef || "").trim();
+      if (/^[A-Za-z0-9_-]{16,40}$/.test(salesSignupRef) && (await hasColumn("church_onboarding_requests", "sales_signup_ref").catch(() => false))) {
+        await t.none(`update church_onboarding_requests set sales_signup_ref = $2 where id = $1`, [inserted.id, salesSignupRef]);
       }
 
       try {

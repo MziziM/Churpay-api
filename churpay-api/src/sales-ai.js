@@ -105,7 +105,7 @@ export async function leadContext(db, leadId, { activities = 30 } = {}) {
   const lead = await db.one(
     `select l.id, l.church_name, l.contact_name, l.contact_role, l.phone, l.email, l.area, l.town, l.city, l.province, l.size_band, l.interest, l.stage,
             l.source, l.source_detail, l.next_step, l.next_step_at, l.lost_reason, l.no_answer_count, l.postponed_count, l.promising_at,
-            coalesce(r.full_name, l.owner_email) as rep
+            l.current_system, l.decision_maker, coalesce(r.full_name, l.owner_email) as rep
        from sales_leads l left join sales_reps r on lower(r.email) = lower(l.owner_email) where l.id = $1`, [leadId]);
   const people = await db.any(`select full_name, role from sales_lead_contacts where lead_id = $1 order by created_at limit 8`, [leadId]).catch(() => []);
   const acts = await db.any(
@@ -120,6 +120,8 @@ export async function leadContext(db, leadId, { activities = 30 } = {}) {
     `Where: ${[lead.town || lead.area, lead.city, lead.province].filter(Boolean).join(", ") || "not known"}`,
     `Stage: ${lead.stage}. Size: ${lead.size_band || "not known"}. Plan interest: ${lead.interest || "UNSURE"}. Came in by: ${lead.source}${lead.source_detail ? ` (${clip(lead.source_detail, 80)})` : ""}.`,
     `Rep: ${lead.rep || "nobody yet"}. Next step: ${lead.next_step || "none"}${lead.next_step_at ? ` on ${when(lead.next_step_at)}` : ""}.`,
+    lead.current_system ? `What they use now: ${clip(lead.current_system, 120)}.` : "",
+    lead.decision_maker ? `Who decides: ${clip(lead.decision_maker, 160)}.` : "",
     lead.no_answer_count ? `Unanswered tries in a row: ${lead.no_answer_count}.` : "",
     lead.postponed_count ? `Demo moved ${lead.postponed_count} time(s).` : "",
     lead.lost_reason ? `Lost because: ${clip(lead.lost_reason, 200)}` : "",
@@ -253,6 +255,38 @@ export async function askPipeline(db, { question, scopeSql, params, actor, isRep
     input: `PIPELINE (${rows.length} churches)\n${pipelineLines(rows).join("\n")}\n\nQUESTION\n${q}`,
   });
   return { answer: String(answer).replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000), churches: rows.length };
+}
+
+// ---- 8 voice to text (founder 2026-10-25: notes on 38% of contacts; "a microphone button, a voice note becomes written
+// text by itself"): the rep speaks, the words land in the note box for them to check and save ------------------------
+export const TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions";
+export const TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
+export async function transcribeVoice(db, { audio, actor, churchNames = [], fetchImpl = fetch, env = process.env }) {
+  if (!salesAiOn(env)) throw err(503, "The CRM's AI is not switched on.");
+  const m = /^data:(audio\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,(.+)$/i.exec(String(audio || ""));
+  if (!m) throw err(400, "Record the note first.");
+  const bytes = Buffer.from(m[2], "base64");
+  if (bytes.length < 800) throw err(422, "That recording is too short.");
+  if (bytes.length > 8 * 1024 * 1024) throw err(413, "Keep the voice note under about five minutes.");
+  if (actor) {
+    const used = await db.one(`select count(*)::int as n from chur_ai_usage where actor = $1 and surface like 'crm_%' and created_at >= date_trunc('day', now() at time zone '${TZ}') at time zone '${TZ}'`, [actor]).catch(() => ({ n: 0 }));
+    if (used.n >= DAILY_LIMIT) throw err(429, `You have used the AI ${DAILY_LIMIT} times today. It is back tomorrow.`);
+  }
+  const ext = m[1].includes("mp4") || m[1].includes("m4a") || m[1].includes("aac") ? "m4a" : m[1].includes("ogg") ? "ogg" : m[1].includes("wav") ? "wav" : m[1].includes("mpeg") ? "mp3" : "webm";
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: m[1].split(";")[0] }), `note.${ext}`);
+  form.append("model", TRANSCRIBE_MODEL);
+  form.append("prompt", `A Churpay sales rep's note after speaking to a South African church${churchNames.length ? ` (${churchNames.slice(0, 3).join(", ")})` : ""}. English, isiZulu, Sesotho or Afrikaans.`);
+  const res = await fetchImpl(TRANSCRIBE_URL, { method: "POST", headers: { Authorization: `Bearer ${String(env.OPENAI_API_KEY).trim()}` }, body: form });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.error(`[sales-ai] crm_transcribe: ${res.status} · OpenAI ${clip(data?.error?.message || "", 200)}`);
+    throw err(502, "The voice note could not be read just now. Type it, or try again.");
+  }
+  await recordChurAiUsage({ churchId: null, actor, surface: "crm_transcribe", model: TRANSCRIBE_MODEL, usage: data?.usage }, db).catch(() => {});
+  const text = clip(data?.text, 2000);
+  if (!text) throw err(422, "Nothing could be heard in that recording.");
+  return { text };
 }
 
 // ---- 6 coaching ---------------------------------------------------------------------------------------------------

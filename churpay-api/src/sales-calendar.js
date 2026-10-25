@@ -180,28 +180,37 @@ export const movedMessage = (moved) => `Moved to ${fmt(moved.to)}: ${fmt(moved.f
  * weekdays from tomorrow 09:00, half an hour apart, at most `perDay` a day counting what is already planned, never on
  * an appointment or another call.
  */
-export function planFreeSlots(kinds, events, { perDay = 10, now = new Date() } = {}) {
+export function planFreeSlots(kinds, events, { perDay = 10, now = new Date(), hours = null } = {}) {
   const taken = {};
   for (const ev of events) {
     if (!ev || ev.start.getTime() < now.getTime()) continue;
     const day = new Date(ev.start.getTime() + SAST).toISOString().slice(0, 10);
     taken[day] = (taken[day] || 0) + 1;
   }
+  // the times of day to try, in order: the rep's best-answered hours first when given (founder 2026-10-25: calls go
+  // into the hours that answer best), else every half hour from 09:00
+  const slots = Array.isArray(hours) && hours.length
+    ? hours.flatMap((h) => [h * 60, h * 60 + 30]).filter((m) => m >= DAY_START && m < DAY_END)
+    : Array.from({ length: Math.floor((DAY_END - 9 * 60) / 30) }, (_, i) => 9 * 60 + i * 30);
   const out = []; const placed = [...events];
   const first = atLocal(new Date(now.getTime() + 864e5), 0);
-  let d = 0, m = 9 * 60;
+  let d = 0;
   for (const kind of kinds) {
     let at = null;
     while (!at && d < 120) {
       const day = new Date(first.getTime() + d * 864e5);
       const key = new Date(day.getTime() + SAST).toISOString().slice(0, 10);
       const { dow } = local(day);
-      if (dow === 0 || dow === 6 || (taken[key] || 0) >= perDay || m + STEP_MINUTES[kind] > DAY_END) { d += 1; m = 9 * 60; continue; }
-      const b = { leadId: null, kind, minutes: STEP_MINUTES[kind], start: atLocal(day, m) };
-      b.end = new Date(b.start.getTime() + b.minutes * 60000);
-      m += 30;
-      if (clashesFor(b, placed).length) continue;
-      at = b.start; placed.push(b); taken[key] = (taken[key] || 0) + 1;
+      if (dow === 0 || dow === 6 || (taken[key] || 0) >= perDay) { d += 1; continue; }
+      for (const m of slots) {
+        if (m + STEP_MINUTES[kind] > DAY_END) continue;
+        const b = { leadId: null, kind, minutes: STEP_MINUTES[kind], start: atLocal(day, m) };
+        b.end = new Date(b.start.getTime() + b.minutes * 60000);
+        // one planned step a slot, messages too (they take no time, but a rep still does them one by one)
+        if (placed.some((p) => p.planned && p.start.getTime() === b.start.getTime()) || clashesFor(b, placed).length) continue;
+        b.planned = true; at = b.start; placed.push(b); taken[key] = (taken[key] || 0) + 1; break;
+      }
+      if (!at) d += 1;
     }
     out.push(at);
   }

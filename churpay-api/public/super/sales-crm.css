@@ -547,3 +547,10 @@
 .sales-crm-cal-todo h3{margin:0;font-size:13px;font-weight:500}
 .sales-crm-cal-todo .rows>div{padding:8px 10px}
 @media (max-width:720px){.sales-crm-cal-title{width:100%;margin:4px 0 0}}
+/* the note box with Speak it, the sign-up box and the demo reminder line (founder 2026-10-25) */
+.sales-crm-note-mic{display:grid;gap:6px}
+.sales-crm-note-mic textarea{width:100%;min-height:76px}
+.sales-crm-note-mic .sales-crm-quick{align-items:center}
+.sales-crm-note-mic small{margin:0}
+.sales-crm-signup{margin-top:12px}
+.sales-crm-reminder{margin-top:8px}

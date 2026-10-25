@@ -19,6 +19,7 @@ import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
 import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVINCES as PROVINCE_NAMES } from "./sa-regions.js";
 import { buildLeadHealth } from "./sales-lead-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
+import { createSignupHandoff, signupStatus, settleSignupHandoffs, repBestHours } from "./sales-rep-tools.js";
 import { eventOf, repEvents, guardBooking, forcedNote, planFreeSlots, freeTimes, repsFreeForLead, stepKind, drivingBlocks, clashesFor, isAppointment } from "./sales-calendar.js";
 
 
@@ -209,6 +210,11 @@ const LEAD_COLUMNS = `
   l.handover,
   l.postponed_count as "postponedCount",
   l.drive_minutes as "driveMinutes",
+  l.current_system as "currentSystem",
+  l.decision_maker as "decisionMaker",
+  l.demo_reminder_for as "demoReminderFor",
+  l.demo_confirmed_at as "demoConfirmedAt",
+  l.demo_move_asked_at as "demoMoveAskedAt",
   l.promising_at as "promisingAt",
   l.promising_by as "promisingBy",
   l.ai_warmth as "aiWarmth",
@@ -318,7 +324,8 @@ export async function planFirstStepsFor(t, ownerEmail, leadIds = null) {
   // ten a day around what is already booked: never on a demo or a visit, nor on another call (sales-calendar.js)
   const events = await repEvents(t, ownerEmail, new Date(), new Date(Date.now() + 90 * 864e5));
   const steps = leads.map((l) => (String(l.phone || "").replace(/\D/g, "").length >= 9 ? "First call: introduce Churpay and book a demo" : l.email ? "Email: introduce Churpay and ask for a call" : "Visit the church: introduce Churpay"));
-  const slots = planFreeSlots(steps.map(stepKind), events);
+  // calls go into the hours this rep's churches answer best (founder 2026-10-25)
+  const slots = planFreeSlots(steps.map(stepKind), events, { hours: await repBestHours(t, ownerEmail) });
   for (let i = 0; i < leads.length; i += 1) {
     await t.none(`update sales_leads set next_step = $2, next_step_at = $3, updated_at = now() where id = $1`, [leads[i].id, steps[i], slots[i] || null]);
   }
@@ -568,6 +575,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     }
   }
   async function syncLeadsOnce() {
+    // a sign-up started together in the CRM ties itself to its lead first (founder 2026-10-25)
+    await settleSignupHandoffs(db).catch((err) => { if (err?.code !== "42P01") console.error("[sales] signup handoffs", err?.message || err); });
 
     await db.none(
       `
@@ -1344,6 +1353,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const link = normalizeLink(body.link);
         if (link) await t.none(`update sales_leads set link = $2 where id = $1`, [row.id, link]);
         if (driveMinutesOf(body.driveMinutes) != null) await t.none(`update sales_leads set drive_minutes = $2 where id = $1`, [row.id, driveMinutesOf(body.driveMinutes)]);
+        if (text(body.currentSystem, 120) || text(body.decisionMaker, 160)) await t.none(`update sales_leads set current_system = nullif($2, ''), decision_maker = nullif($3, '') where id = $1`, [row.id, text(body.currentSystem, 120), text(body.decisionMaker, 160)]);
         if (booked.forced) await logActivity(t, row.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: actor(req) });
         return row;
       });
@@ -2117,6 +2127,32 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // ---- Sign up together (founder 2026-10-25: 14 demos booked in October, 4 done, none signing up): a one-time link that
+  // opens churpay.com's sign-up filled in from the lead and credited to the rep; the lead shows how far it got
+  router.post(
+    "/sales/leads/:leadId/signup-handoff",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      if (["WON", "LOST"].includes(String(lead.stage || "").toUpperCase())) throw failure(409, "This church is already won or lost.");
+      const owner = (lead.ownerEmail || me.email || actor(req) || "").toLowerCase();
+      const rep = owner ? await db.oneOrNone(`select referral_code as code from sales_reps where lower(email) = $1 and active`, [owner]) : null;
+      const out = await createSignupHandoff(db, { lead, repEmail: owner, repCode: rep?.code || null });
+      await logActivity(db, lead.id, { kind: "NOTE", note: "Started the sign-up together (a filled-in sign-up link)", actorEmail: actor(req) });
+      res.status(201).json({ url: out.url, status: await signupStatus(db, lead.id) });
+    })
+  );
+  router.get(
+    "/sales/leads/:leadId/signup",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      res.json({ status: await signupStatus(db, lead.id).catch(() => null) });
+    })
+  );
+
   // ---- a booked demo postponed (founder 2026-10-08): the new time, why, a line on the timeline, and the count that
   // marks a church cooling after two moves. The follow-ups after a demo still wait for "Demo done".
   router.post(
@@ -2345,6 +2381,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           [lead.id, city || read.city || null, province || read.province || null]);
       }
       if (has("driveMinutes")) await db.none(`update sales_leads set drive_minutes = $2 where id = $1`, [lead.id, driveMinutesOf(body.driveMinutes)]);
+      // asked on the first call (founder 2026-10-25): the system they use now, and who decides
+      if (has("currentSystem")) await db.none(`update sales_leads set current_system = nullif($2, '') where id = $1`, [lead.id, text(body.currentSystem, 120)]);
+      if (has("decisionMaker")) await db.none(`update sales_leads set decision_maker = nullif($2, '') where id = $1`, [lead.id, text(body.decisionMaker, 160)]);
       if (booked.forced) await logActivity(db, lead.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: actor(req) });
       // A rep who hands a lead away can no longer load it; the owner role always can.
       const params = [lead.id];
@@ -2385,6 +2424,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       }
       // the church's size, asked the first time they are reached (founder 2026-10-12: most leads had none)
       const sizeBand = oneOf(body.sizeBand, SIZE_BANDS, null);
+      // the first call's questions (founder 2026-10-25: 4 of the 7 churches lost already had a system)
+      const currentSystem = text(body.currentSystem, 120) || null;
+      const decisionMaker = text(body.decisionMaker, 160) || null;
       if (clientRef && (await db.oneOrNone(`select 1 from sales_activities where client_ref = $1 and lead_id = $2`, [clientRef, lead.id]))) {
         return res.status(200).json({ lead: present(await loadLead(req, lead.id)), repeated: true });
       }
@@ -2441,6 +2483,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
              no_answer_count = case when $2 then no_answer_count + 1 when $3 then 0 else no_answer_count end,
              interest = coalesce($12, interest),
              size_band = coalesce($13, size_band),
+             current_system = coalesce($14, current_system),
+             decision_maker = coalesce($15, decision_maker),
              stage = case when $9 and stage in ('NEW','CONTACTED') then 'DEMO' when stage = 'NEW' and $4 then 'CONTACTED' else stage end,
              next_step = case when $5 then nullif($6,'') else next_step end,
              next_step_at = case when $7 then $8 else next_step_at end,
@@ -2461,6 +2505,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
             sequenceStep,
             demoInterest,
             sizeBand,
+            currentSystem,
+            decisionMaker,
           ]
         );
         if (booked.forced) await logActivity(t, lead.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: actor(req) });
@@ -2469,7 +2515,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         }
         if (NOT_REACHED.includes(outcome)) {
           await t.none(
-            `update sales_leads set next_step = 'No answer ×' || no_answer_count || ': visit, email or message them on Facebook'
+            `update sales_leads set next_step = 'No answer ×' || no_answer_count || ': WhatsApp them, then visit'
               where id = $1 and no_answer_count >= 3 and (next_step is null or next_step ~* '^(call|whatsapp|try|phone|ring|follow)')`, [lead.id]);
         }
       });

@@ -2,6 +2,7 @@ import express from "express";
 import twilio from "twilio";
 import { db } from "./db.js";
 import { isStopWord, optOutByPhone } from "./visitor-followups.js";
+import { handleDemoReply } from "./sales-rep-tools.js";
 import { enqueueWebhookInbox, processWebhookInboxById } from "./payments/webhook-inbox.js";
 import { recordResendWebhookEvent, verifyResendWebhookSignature } from "./email-bounces.js";
 
@@ -95,8 +96,12 @@ router.post("/twilio/messages", async (req, res) => {
         res.type("text/xml");
         return res.status(200).send("<Response><Message>Done. You will not get more WhatsApp messages from churches on Churpay. To hear from a church again, tell them at their welcome desk or in the Churpay app.</Message></Response>");
       }
+      // an answer to a demo reminder (founder 2026-10-25): YES confirms it, MOVE asks for another time; the rep is told
+      const answer = await handleDemoReply(db, { phone: String(body.From).replace(/^whatsapp:/i, ""), text: inboundText, payload: body.ButtonPayload }).catch((err) => {
+        console.error("[webhooks/twilio] demo reply", err?.message || err); return null; });
+      const xml = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       res.type("text/xml");
-      return res.status(200).send("<Response></Response>");
+      return res.status(200).send(answer ? `<Response><Message>${xml(answer)}</Message></Response>` : "<Response></Response>");
     }
 
     const mappedStatus = mapTwilioMessageStatus(body.MessageStatus || body.SmsStatus || body.Status);
