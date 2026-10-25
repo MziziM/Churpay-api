@@ -20,7 +20,8 @@ const LAUNCH_PLAN = readFileSync(new URL("./data/launch-plan.html", import.meta.
 const SHARE_RAISE_PLAN = readFileSync(new URL("./data/share-raise-plan.html", import.meta.url), "utf8");
 // brand/documents/strategy-generations.src.html, the same way (founder 2026-10-22: 'strategy … for generations to generations')
 const STRATEGY_PLAN = readFileSync(new URL("./data/strategy-plan.html", import.meta.url), "utf8");
-// brand/documents/social-plan-90.src.html, shown in Growth › Social (founder 2026-10-19: 'add on growth'), owner only
+// brand/documents/nevermiss-campaign.src.html, shown in Growth › Social (founder 2026-10-25: 'remove old social and add
+// nevermiss campaign'; it replaced the 90-day social plan), owner only
 const SOCIAL_PLAN = readFileSync(new URL("./data/social-plan.html", import.meta.url), "utf8");
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const ITEM_STATUSES = Object.freeze({ TODO: "Fill in", DONE: "In place", NOT_YET: "Not yet", NOT_NEEDED: "Not needed" });

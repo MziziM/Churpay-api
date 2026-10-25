@@ -165,8 +165,9 @@ test("plans are portal pages, not a copy of the portal in a pop-up: Launch, Shar
   const p = planParts(await read("../src/data/social-plan.html"));
   assert.ok(p.content.startsWith('<section class="card beta-guide"'), "content starts at the guide card");
   assert.doesNotMatch(p.content, /class="rail"|class="nv-top"|<script/, "no copy of the portal's frame and no scripts");
-  assert.equal(p.title, "Social · 90 days");
-  assert.equal((p.content.match(/id="script-\d+"/g) || []).length, 12, "the twelve November scripts");
+  assert.equal(p.title, "#NeverMiss", "Social shows the #NeverMiss campaign (founder 2026-10-25), not the old 90-day plan");
+  assert.match(p.content, /id="launch"/, "the launch video script");
+  assert.match(p.content, /id="kit-texts"/, "the church kit texts");
 });
 
 test("a word that does something is a button in every portal and app; a word that says how things are stays a word (founder 2026-10-21)", async () => {
