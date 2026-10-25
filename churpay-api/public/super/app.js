@@ -316,6 +316,7 @@
     churchComplianceRiskList: $("churchComplianceRiskList"),
     churchComplianceMeta: $("churchComplianceMeta"),
     pauseChurchSettlementBtn: $("pauseChurchSettlementBtn"),
+    pauseNoticeChurchBtn: $("pauseNoticeChurchBtn"),
     reviewChurchBankAccountsBtn: $("reviewChurchBankAccountsBtn"),
     churchDetailFundsBody: $("churchDetailFundsBody"),
     churchDetailAdminsBody: $("churchDetailAdminsBody"),
@@ -3292,6 +3293,10 @@
       el.pauseChurchSettlementBtn.disabled = !isSuperOwner() || (!paystackConnected && !hasSubaccount && !paystackStatus?.lastAttemptStatus);
       el.pauseChurchSettlementBtn.textContent = isPaused ? "Settlement paused" : "Pause settlement";
     }
+    if (el.pauseNoticeChurchBtn) {
+      el.pauseNoticeChurchBtn.hidden = !isPaused;
+      el.pauseNoticeChurchBtn.disabled = !isSuperOwner();
+    }
     if (el.reviewChurchBankAccountsBtn) el.reviewChurchBankAccountsBtn.disabled = !isSuperOwner();
     if (el.churchComplianceMeta) {
       const providerLabel = paystackConnected ? "Paystack connected" : isPaused ? "Settlement paused" : "Provider not connected";
@@ -4689,12 +4694,13 @@
       return;
     }
     const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "this church";
+    // the church is emailed this reason, what still works and how to switch giving back on (founder 2026-10-25)
     const reason = await promptAction({
-      title: "Pause direct settlement",
-      body: `Record why settlement is being paused for ${churchName}.`,
-      label: "Compliance reason",
-      placeholder: "Example: bank proof/account holder mismatch pending correction",
-      value: "Paused pending KYB/bank proof correction.",
+      title: "Pause online giving",
+      body: `${churchName}'s contact, pastor and admins get an email with this reason, what still works, and how to switch giving back on.`,
+      label: "Why (the church reads this)",
+      placeholder: "Example: Paystack could not pay your gifts into the church's bank account because the bank says the account is frozen.",
+      value: "Paystack could not pay your gifts into the church's bank account.",
       okLabel: "Pause settlement",
       okVariant: "danger",
       multiline: true,
@@ -4708,15 +4714,52 @@
     const btn = el.pauseChurchSettlementBtn;
     if (btn) btn.disabled = true;
     try {
-      await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/paystack/disconnect`, {
+      const out = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/paystack/disconnect`, {
         method: "POST",
         body: { reason: cleanReason },
       });
-      toast("Settlement paused", "success");
+      toast(givingNoticeWords("Online giving paused", out?.notice), out?.notice?.failed?.length || out?.notice?.noRecipients ? "error" : "success");
       await loadChurchDetail(churchId);
     } catch (err) {
       toast(err?.message || "Could not pause settlement", "error");
       await loadChurchDetail(churchId).catch(() => null);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // what the church was told: "emailed 3 people", or that nobody could be emailed
+  function givingNoticeWords(lead, notice) {
+    if (!notice) return lead;
+    if (notice.noRecipients) return `${lead}. No email address on the church, its pastor or its admins: tell them yourself.`;
+    const n = notice.sent?.length || 0;
+    const failed = notice.failed?.length || 0;
+    return `${lead}. Emailed ${n} ${n === 1 ? "person" : "people"} at the church${failed ? `; ${failed} could not be emailed` : ""}.`;
+  }
+  async function emailSelectedChurchPauseNotice() {
+    const churchId = String(state.selectedChurchId || "").trim();
+    if (!churchId) return;
+    const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "this church";
+    // the reason on record is often internal ("pending KYB…"): ask for the words the church reads
+    const churchReason = await promptAction({
+      title: "Email the church why",
+      body: `${churchName}'s contact, pastor and admins get an email that online giving is paused, with this reason, what still works and how to switch it back on.`,
+      label: "Why (the church reads this)",
+      placeholder: "Example: Paystack could not pay your gifts into the church's bank account because the bank says the account is frozen.",
+      value: "Paystack could not pay your gifts into the church's bank account.",
+      okLabel: "Send the email",
+      okVariant: "primary",
+      multiline: true,
+    });
+    if (churchReason === null) return;
+    if (!String(churchReason || "").trim()) { toast("Write why giving is paused first.", "error"); return; }
+    const btn = el.pauseNoticeChurchBtn;
+    if (btn) btn.disabled = true;
+    try {
+      const out = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/paystack/pause-notice`, { method: "POST", body: { churchReason: String(churchReason).trim() } });
+      toast(givingNoticeWords("Email sent", out?.notice), out?.notice?.failed?.length || out?.notice?.noRecipients ? "error" : "success");
+    } catch (err) {
+      toast(err?.message || "Could not send the email", "error");
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -7480,6 +7523,9 @@
     });
     el.pauseChurchSettlementBtn?.addEventListener("click", () => {
       void pauseSelectedChurchSettlement();
+    });
+    el.pauseNoticeChurchBtn?.addEventListener("click", () => {
+      void emailSelectedChurchPauseNotice();
     });
     el.reviewChurchBankAccountsBtn?.addEventListener("click", () => {
       openChurchBankDialog();

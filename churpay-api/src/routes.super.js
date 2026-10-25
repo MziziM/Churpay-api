@@ -33,6 +33,7 @@ import { db } from "./db.js";
 import { ensureUniqueJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
+import { buildChurchGivingNotice } from "./church-giving-notice.js";
 import {
   createVerificationChallenge,
   hashVerificationValue,
@@ -3907,7 +3908,8 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
         contact_phone,
         pastor_email,
         pastor_full_name,
-        pastor_phone
+        pastor_phone,
+        paystack_last_connect_status
       from churches
       where id = $1
       limit 1
@@ -3915,6 +3917,7 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
       [churchId]
     );
     if (!church) return res.status(404).json({ error: "Church not found" });
+    const wasPaused = String(church.paystack_last_connect_status || "").toLowerCase() === "paused";
 
     const savedBankAccount = await getPrimaryChurchPaystackBankAccount(churchId);
     const settlementBank = normalize(req.body?.settlementBank || req.body?.bankCode || savedBankAccount?.branchCode || savedBankAccount?.bankName);
@@ -3982,11 +3985,14 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
         accountLast4: paystackStatus?.accountLast4 || null,
       },
     });
+    // a paused church is told giving is back on
+    const notice = wasPaused && paystackStatus?.connected ? await sendChurchGivingNotice(req, { churchId, churchName: church.name, kind: "RESUMED" }).catch(() => null) : null;
     return res.json({
       ok: true,
       churchId,
       subaccountCode: result?.subaccount?.subaccount_code || null,
       paystackStatus,
+      notice,
     });
   } catch (err) {
     const statusCode = Number(err?.statusCode || 500);
@@ -4000,6 +4006,37 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
     return res.status(500).json({ error: "Internal server error" });
   }
 });
+
+// The church is told in writing when online giving is paused, and again when it is back on (founder 2026-10-25:
+// 'paused the church because of this email but no written email'): its contact, its pastor and its admins and pastors.
+async function churchGivingNoticeRecipients(churchId) {
+  const rows = await db.any(
+    `select lower(nullif(trim(c.contact_email), '')) as email from churches c where c.id = $1
+     union select lower(nullif(trim(c.pastor_email), '')) from churches c where c.id = $1
+     union select lower(nullif(trim(m.email), '')) from members m
+      where m.church_id = $1 and m.deleted_at is null and lower(coalesce(m.role, '')) in ('admin', 'pastor')`,
+    [churchId]
+  );
+  return [...new Set(rows.map((r) => r.email).filter((e) => e && /@/.test(e)))].slice(0, 8);
+}
+async function sendChurchGivingNotice(req, { churchId, churchName, kind, reason, at }) {
+  const to = await churchGivingNoticeRecipients(churchId);
+  const mail = buildChurchGivingNotice({ kind, churchName, reason, at: at || new Date(), webBaseUrl: normalizeWebBaseUrl() });
+  const sent = [];
+  const failed = [];
+  for (const email of to) {
+    try {
+      const delivery = await sendEmail({ to: email, ...mail, replyTo: req.superAdmin?.email || null });
+      if (delivery?.provider === "log" && delivery?.detail !== "test address, not sent") throw new Error("email not delivered");
+      sent.push(email);
+    } catch (err) {
+      failed.push(email);
+      console.error("[super/churches/giving-notice] email failed", err?.message || err);
+    }
+  }
+  await recordSuperAudit(req, { action: kind === "RESUMED" ? "CHURCH_GIVING_RESUMED_NOTICE" : "CHURCH_GIVING_PAUSED_NOTICE", targetType: "church", targetId: churchId, churchId, metadata: { churchName, reason: reason || null, sent: sent.length, failed: failed.length } });
+  return { sent, failed, noRecipients: !to.length };
+}
 
 router.post("/churches/:churchId/paystack/disconnect", requireSuperOwner, async (req, res) => {
   try {
@@ -4037,10 +4074,28 @@ router.post("/churches/:churchId/paystack/disconnect", requireSuperOwner, async 
         subaccountCode: paystackStatus?.subaccountCode || null,
       },
     });
+    // the church reads why, what still works and how to switch giving back on
+    const notice = req.body?.notifyChurch === false ? null : await sendChurchGivingNotice(req, { churchId, churchName: church.name, kind: "PAUSED", reason: normalize(req.body?.churchReason) || reason });
 
-    return res.json({ ok: true, churchId, paystackStatus });
+    return res.json({ ok: true, churchId, paystackStatus, notice });
   } catch (err) {
     console.error("[super/churches/paystack/disconnect] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// the written notice again (or for a church paused before the notice existed)
+router.post("/churches/:churchId/paystack/pause-notice", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const church = await db.oneOrNone("select id, name, paystack_last_connect_status as status, paystack_last_connect_error as reason, paystack_last_connect_attempt_at as \"pausedAt\" from churches where id = $1 limit 1", [churchId]);
+    if (!church) return res.status(404).json({ error: "Church not found" });
+    if (String(church.status || "").toLowerCase() !== "paused") return res.status(409).json({ error: "Online giving is not paused for this church." });
+    const notice = await sendChurchGivingNotice(req, { churchId, churchName: church.name, kind: "PAUSED", reason: normalize(req.body?.churchReason) || church.reason, at: church.pausedAt });
+    return res.json({ ok: true, notice });
+  } catch (err) {
+    console.error("[super/churches/paystack/pause-notice] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
