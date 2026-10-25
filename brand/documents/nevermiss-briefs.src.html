@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#NeverMiss Briefs</title>
+<style>
+{{PORTAL_CSS}}
+/* briefs for freelancers: the portal's pieces without the owner's rail and tabs */
+html{scroll-behavior:smooth}
+.brief-wrap{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.plan-sec>:is(.card,.nv-grid)+:is(.card,.nv-grid),.sunset-overview>:is(.card,.nv-grid)+:is(.card,.nv-grid){margin-top:14px}
+@media (min-width:761px){.nv-grid.hy:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.page-table-wrap td.t{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+.brief-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.brief-top img{height:30px;width:auto}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:6px}
+.swatches div{border-radius:14px;padding:14px;min-height:74px;font-size:12px;line-height:1.4;box-shadow:inset 0 0 0 1px rgba(20,27,34,.08)}
+.swatches b{display:block;font-size:13px}
+@media (max-width:760px){.swatches{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<main class="brief-wrap">
+<div class="brief-top"><img src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Briefs · 25 Oct 2026</span></button></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="briefs">
+  <div class="greet sun"><div><h1>#NeverMiss · briefs</h1><p>For a graphic designer and a video creator · Churpay's campaign from 2 November 2026 to 11 March 2027</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><div><b>Never miss a Sunday. Never miss a gift. Never miss a person.</b><span>Read the shared part first, then your brief · send your quote to mzwakhe@churpay.com</span></div></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-growth"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Brief sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-building-church"></i></span><span class="qa-label">Churpay and #NeverMiss</span></button>
+    <button type="button" data-go="brand"><span class="ci"><i class="ti ti-palette"></i></span><span class="qa-label">The brand rules</span></button>
+    <button type="button" data-go="designer"><span class="ci"><i class="ti ti-brush"></i></span><span class="qa-label">Designer brief</span></button>
+    <button type="button" data-go="video"><span class="ci"><i class="ti ti-video"></i></span><span class="qa-label">Video creator brief</span></button>
+    <button type="button" data-go="work"><span class="ci"><i class="ti ti-checklist"></i></span><span class="qa-label">How we work</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="What this is for"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-notes"/></svg><div class="bg-body"><b>Two professionals for one campaign</b><p>Churpay is looking for a freelance graphic designer and a part-time video creator for #NeverMiss. This page says what the campaign is, the brand rules every piece must follow, and exactly what each of you makes and by when. The words are written for you; your job is to make them look and feel like Churpay.</p></div></section>
+
+  <!-- ===== OVERVIEW ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Churpay and #NeverMiss</h3><p>What we do, who the campaign speaks to, and when it runs.</p></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Churpay</h3><div class="sub">A South African company, Johannesburg</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Giving first</b><small>Members give to their church by card, QR or link, once or every month, and every gift goes into the church's own bank account</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>App</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Then the whole Sunday</b><small>Members, visitors, check-in, children's safety and the church's books, for the pastor and the treasurer</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Portal</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>For South African churches of every size</b><small>People of colour, real Sunday life, warm and calm, never flashy</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Who</em></div>
+        </div></section>
+      <section class="card"><h3>#NeverMiss</h3><div class="sub">2 November 2026 to 11 March 2027</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>Pastors and church leaders</b><small>Never miss a visitor, a member who drifts away, a gift, a child at pickup. Ends in "Book a demo"</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Buyers</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Members of our churches</b><small>Never miss your tithe, a Sunday, what is on this week. Reaches them through their own church's posters, pulpit and WhatsApp group</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Members</em></div>
+        </div></section>
+      <section class="card"><h3>Four chapters</h3><div class="sub">Each piece belongs to one</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-greeter"/></svg><span><b>2 – 29 Nov · Never miss a person</b><small>For pastors; opens with the founder's launch video</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>1</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-candle"/></svg><span><b>30 Nov – 10 Jan · Never miss your tithe this December</b><small>For members, through the church kit</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>2</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>11 Jan – 28 Feb · Never miss a Sunday in 2027</b><small>A new year, 18A tax certificates in February</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>3</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mic"/></svg><span><b>1 – 11 Mar · Don't miss the breakfast</b><small>The Pastors' Breakfast in Johannesburg</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>4</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== BRAND ===== -->
+  <div class="plan-sec" id="brand">
+    <div class="sunset-page-head"><div><h3>The brand rules</h3><p>From the Churpay brand book. These are not suggestions: a piece that breaks them goes back. When something is not covered, ask before guessing.</p></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Colour</h3><div class="sub">Each colour has a job</div>
+        <div class="swatches">
+          <div style="background:#09A895;color:#fff"><b>Churpay teal</b>#09A895<br>The logo and brand moments. Not behind small white text</div>
+          <div style="background:#087F73;color:#fff"><b>Action teal</b>#087F73<br>Buttons, links, "done"; white text reads on it</div>
+          <div style="background:#141B22;color:#fff"><b>Ink</b>#141B22<br>Words, dark panels</div>
+          <div style="background:#F4F7F6;color:#141B22"><b>Page</b>#F4F7F6<br>Behind white cards</div>
+          <div style="background:#FBF0E6;color:#141B22"><b>Cream</b>#FBF0E6<br>Warmth</div>
+          <div style="background:#CFE5F2;color:#141B22"><b>Sky</b>#CFE5F2<br>Warmth</div>
+          <div style="background:#E07A5F;color:#141B22"><b>Coral</b>#E07A5F<br>Warmth, never near money</div>
+          <div style="background:#fff;color:#141B22"><b>White</b>#FFFFFF<br>Cards, space</div>
+        </div>
+        <p class="plan-fine">Sunset colours (cream, sky, coral) bring warmth to pictures and marketing only. No gradients, no red, no navy. For print, the printer matches teal on a physical proof that we approve before the run.</p></section>
+      <section class="card"><h3>Type and logo</h3><div class="sub">One typeface, one logo file</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Figtree, and nothing else</b><small>Free from Google Fonts. Bold for headlines, regular for body. Headlines in sentence case, never all capitals. Print body text at least 10 pt</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Type</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>The logo is a file we send you</b><small>Teal mark with black word on white, cream and light backgrounds; teal mark with white word on ink and dark photos. Never redrawn, retyped, recoloured, stretched or given effects. "churpay" is never typed as a logo</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Logo</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>#NeverMiss</b><small>Always written with capital N and M, and next to #Churpay on social posts</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Tag</em></div>
+        </div></section>
+    </div>
+    <section class="card"><h3>Pictures</h3><div class="sub">What can and cannot appear</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Our own illustrations</b><small>South African church life, people of colour, real Sunday jobs, warm sunset colours. We send the full set as files. Teal appears in a picture only as a small detail, such as a phone screen</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Yes</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>Real photos of real South African churches</b><small>Only with the church's written permission, and the written yes of every adult whose face is clear. No children's faces unless a parent has signed</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Yes, with consent</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>App screens</b><small>Only the Demo Church screens we send you. Never a real church's members, names or amounts</small></span><em class="stw wait"><i class="ti ti-clock"></i>Ours only</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Stock photos, AI-generated images, template filler</b><small>None. No "123 Anywhere St", no invented dates or prices, no placeholder websites</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>Never</em></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== DESIGNER ===== -->
+  <div class="plan-sec" id="designer">
+    <div class="sunset-page-head"><div><h3>Designer brief</h3><p>A freelance graphic designer who builds the #NeverMiss look once, in Canva, then makes each church's kit and the weekly post graphics from it.</p></div></div>
+    <section class="card"><h3>What you make</h3><div class="sub">All in Churpay's Canva account, editable, using its brand kit</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Designer deliverables">
+        <thead><tr><th>Piece</th><th>Size</th><th>Words and content</th><th>Due</th></tr></thead>
+        <tbody>
+          <tr><td><b>1 · The #NeverMiss template set</b></td><td>See the pieces below</td><td>One look across every format: the line "Never miss a Sunday. Never miss a gift. Never miss a person.", the logo, an illustration slot, a QR slot. Two directions first, then one</td><td class="t">Directions Fri 6 Nov · set Wed 11 Nov</td></tr>
+          <tr><td>A5 poster for church doors</td><td>148 × 210 mm, 3 mm bleed, print PDF</td><td>Church name · "Away this December? Never miss your tithe." · three steps: "Open the app and tap Give", "Choose Tithe and your amount", "Choose Recurring, then Monthly" · QR · "Scan to open [church] in the Churpay app" · the line</td><td class="t">In the set</td></tr>
+          <tr><td>Square post</td><td>1080 × 1080 px</td><td>The poster's headline, church name and QR, for the church's own page and WhatsApp group</td><td class="t">In the set</td></tr>
+          <tr><td>Portrait post and carousel</td><td>1080 × 1350 px, up to 5 slides</td><td>For Churpay's own Instagram and Facebook; words come in the Friday pack</td><td class="t">In the set</td></tr>
+          <tr><td>Story</td><td>1080 × 1920 px</td><td>A one-line message and a link sticker space</td><td class="t">In the set</td></tr>
+          <tr><td>Video end card</td><td>1080 × 1920 and 1920 × 1080 px</td><td>Logo, the line, #NeverMiss, churpay.com; handed to the video creator</td><td class="t">In the set</td></tr>
+          <tr><td><b>2 · A kit for each live church</b></td><td>Poster PDF + square + story</td><td>From the set, with the church's name and its own QR. We send the list of churches and their QR links (churpay.com/app?church=CODE)</td><td class="t">Wed 18 Nov</td></tr>
+          <tr><td><b>3 · Weekly post graphics</b></td><td>From the set</td><td>One #NeverMiss post every Thursday plus up to two more a week, from the words in the Friday pack</td><td class="t">Each Tuesday, 9 Nov to 11 Mar</td></tr>
+          <tr><td><b>4 · Pastors' Breakfast set</b></td><td>Invitation, square, story, name badge, table card</td><td>"Don't miss the breakfast." Date, venue and speakers come from us when they are confirmed</td><td class="t">Mon 1 Feb</td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">Every QR is tested with two phones before a file is handed in. Print files go to the printer only after we approve a proof. The words are approved: if a line does not fit, tell us; do not rewrite it.</p>
+    </section>
+    <div class="nv-grid hy">
+      <section class="card"><h3>What we give you</h3><div class="sub">On day one</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Access to Churpay's Canva and its brand kit</b><small>Logo files for light and dark backgrounds</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Files</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>The illustration set</b><small>Our South African church-life illustrations as PNG and SVG</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Files</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-notes"/></svg><span><b>The brand book and the campaign plan</b><small>Every word for every piece, and the church list with QR links</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Words</em></div>
+        </div></section>
+      <section class="card"><h3>Who you are</h3><div class="sub">What we look for</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Print and social work you can show</b><small>Posters that were printed, not only mock-ups; a brand you kept consistent over months</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Portfolio</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Fluent in Canva</b><small>Brand kits, templates other people can fill in, print PDF with bleed</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Tools</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-clock"/></svg><span><b>Keeps the Tuesday deadline</b><small>Every week until 11 March, including December</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Reliable</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== VIDEO ===== -->
+  <div class="plan-sec" id="video">
+    <div class="sunset-page-head"><div><h3>Video creator brief</h3><p>A part-time video creator, about two days a week, who films with the founder and at churches, and edits short vertical videos that pastors share.</p></div></div>
+    <section class="card"><h3>What you make</h3><div class="sub">Scripts come from us every Friday for the next week</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Video deliverables">
+        <thead><tr><th>Video</th><th>Length and format</th><th>What it is</th><th>Due</th></tr></thead>
+        <tbody>
+          <tr><td><b>The launch video</b></td><td>50 s · 9:16, plus 4:5</td><td>"Who did your church miss last Sunday?" The founder to camera, with app screens we supply. The script is written second by second</td><td class="t">Filmed Mon 2 Nov · edit by 12:00 the next day</td></tr>
+          <tr><td>Launch cuts</td><td>15 s and 6 s · 9:16</td><td>The advert cut and a one-line cut, from the same takes</td><td class="t">Wed 4 Nov</td></tr>
+          <tr><td><b>Founder videos</b></td><td>30–45 s each · 9:16, plus 4:5 · three a week</td><td>The founder to camera: the founder’s own story, church money made simple, answers to questions</td><td class="t">Filmed Mondays · edits each Tuesday 12:00</td></tr>
+          <tr><td>Church visit clips</td><td>40 s · 9:16</td><td>A few seconds at each church on a visit day, with permission</td><td class="t">As visits happen</td></tr>
+          <tr><td><b>The churches' video</b></td><td>15 s · 9:16 and 1:1</td><td>"Away this December? Never miss your tithe." For each church's own page and WhatsApp group</td><td class="t">Fri 27 Nov</td></tr>
+          <tr><td>#NeverMiss Sunday stories</td><td>10–20 s · 9:16</td><td>Members saying what they never miss at their church, filmed at live churches with consent</td><td class="t">From January</td></tr>
+          <tr><td>Breakfast recap</td><td>60 s · 9:16 and 16:9</td><td>The Pastors' Breakfast on the day</td><td class="t">Within 2 days of 11 March</td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">Most people watch with the sound off: captions are burned in, in Figtree, white or ink, with one teal highlight word at most. Every video ends on the designer's end card. Music only from a library cleared for commercial use; no copyrighted songs, including gospel songs.</p>
+    </section>
+    <div class="nv-grid hy">
+      <section class="card"><h3>What we give you</h3><div class="sub">Kit and material</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>Camera, mics and tripods</b><small>The church's camera and the founder's mics; your own phone for stories and visits</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Kit</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Screen recordings of the app</b><small>Demo Church only, already made; you place them in the edit</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Screens</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Scripts, captions and the consent form</b><small>Every Friday; the form for anyone who appears on camera</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Words</em></div>
+        </div></section>
+      <section class="card"><h3>Who you are</h3><div class="sub">What we look for</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>Short vertical videos you can show</b><small>Reels or TikToks with real people talking, edited tight, captions clean</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Portfolio</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>At ease in churches</b><small>Respectful at a service, quick to ask permission, good with pastors</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>People</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Based in Gauteng, with transport</b><small>Mondays with the founder and some church visits</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Where</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== WORK ===== -->
+  <div class="plan-sec" id="work">
+    <div class="sunset-page-head"><div><h3>How we work</h3><p>The same for both briefs.</p></div></div>
+    <section class="card"><h3>The week</h3><div class="sub">Nothing is posted or printed without the founder's yes</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Friday · the pack arrives</b><small>Next week's scripts, post words and captions</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Churpay</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>Monday · filming</b><small>About two hours with the founder, afternoon</small></span><em class="stw wait"><i class="ti ti-clock"></i>Video</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Tuesday 12:00 · edits and graphics in</b><small>In the shared Google Drive folder, named date_piece_version (2026-11-10_founder-cash_v1)</small></span><em class="stw wait"><i class="ti ti-clock"></i>Both</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Two rounds of changes, then the founder approves</b><small>Notes come within a day; a piece is done when the founder says yes</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Founder</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>Posts are scheduled by Churpay</b><small>You hand in files; you never post on Churpay's accounts or a church's</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Churpay</em></div>
+      </div>
+    </section>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Your quote</h3><div class="sub">Send to mzwakhe@churpay.com by Fri 30 Oct</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-notes"/></svg><span><b>Designer</b><small>A price for the template set (1), a price per church kit (2), and a monthly price for the weekly graphics (3) and the breakfast set (4)</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Three prices</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>Video creator</b><small>A monthly price for about two days a week, and a day rate for the breakfast</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Two prices</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>With your quote</b><small>Three pieces of work like this, when you can start, and your rate for changes beyond two rounds</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Portfolio</em></div>
+        </div></section>
+      <section class="card"><h3>The fine print</h3><div class="sub">Agreed in writing before work starts</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Churpay owns what you make</b><small>All files, footage and Canva designs, once paid; you may show it in your portfolio after it is published</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Rights</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>People's details stay private</b><small>Church lists, members and anything you see in the app are confidential (POPIA)</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>POPIA</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Paid on invoice</b><small>Monthly, within 7 days of the invoice</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Pay</em></div>
+        </div></section>
+    </div>
+  </div>
+<script>document.querySelectorAll(".beta-app-list table").forEach(function(t){var h=[].map.call(t.querySelectorAll("thead th"),function(x){return x.textContent});t.querySelectorAll("tbody tr").forEach(function(r){[].forEach.call(r.children,function(c,i){if(h[i])c.setAttribute("data-label",h[i])})})});</script>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go);x.classList.toggle("sunset-on",x.dataset.go===b.dataset.go)})});</script>
+</section>
+</main>
+</body>
+</html>
