@@ -107,8 +107,9 @@ export function townFromArea(area) {
 // Google Maps wins; otherwise they are read from the town and the address. Marked read either way.
 export async function fillRegion(t, leadId, { town = "", area = "", city = "", province = "", name = "" } = {}) {
   const read = await readRegion({ town, area, name, province });
-  await t.none(`update sales_leads set city = $2, province = $3, region_read_at = now() where id = $1`,
-    [leadId, text(city, 80) || read.city || null, normalizeProvince(province) || read.province || null]);
+  // Google could not answer: leave it unread so the next CRM sync asks again
+  await t.none(`update sales_leads set city = $2, province = $3, region_read_at = case when $4 then null else now() end where id = $1`,
+    [leadId, text(city, 80) || read.city || null, normalizeProvince(province) || read.province || null, Boolean(read.retry)]);
 }
 
 // City and province from the town and address, else the church's name ("Rhema Tembisa", "Zion Pimville"); when the
@@ -122,7 +123,8 @@ export async function readRegion({ town = "", area = "", name = "", province = "
   if (read.province || normalizeProvince(province)) return read;
   // only an address or a town is looked up: a church's name alone could match a church of that name in another province
   const ask = hasPlace ? [area, town].map((x) => String(x || "").trim()).filter(Boolean).join(", ") : "";
-  const g = ask ? await google(ask).catch(() => null) : null;
+  let g = null;
+  try { g = ask ? await google(ask) : null; } catch { return { ...read, retry: true }; }
   return g ? { city: read.city || g.city || null, province: g.province } : read;
 }
 
@@ -862,9 +864,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const noTown = await db.any(`select id, area from sales_leads where town is null and coalesce(trim(area), '') <> '' limit 500`);
     for (const row of noTown) { const town = townFromArea(row.area); if (town) await db.none(`update sales_leads set town = $2 where id = $1 and town is null`, [row.id, town]); }
     // and a city and province for every lead not read yet (founder 2026-10-17)
-    // never read, or read before Google Maps could help (2026-10-26) and still with no province: read once more
+    // never read, or read before Google Maps could help (2026-10-26; billing paid 16:20) and still with no province: read once more
     const unread = await db.any(`select id, church_name as name, town, area, city, province from sales_leads
-      where region_read_at is null or (province is null and region_read_at < '2026-10-26T12:00:00+02:00')
+      where region_read_at is null or (province is null and region_read_at < '2026-10-26T17:00:00+02:00')
       limit 500`).catch(() => []);
     for (const row of unread) await fillRegion(db, row.id, { name: row.name, town: row.town, area: row.area, city: row.city, province: row.province });
 

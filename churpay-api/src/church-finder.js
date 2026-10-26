@@ -49,7 +49,8 @@ export function regionFromGoogle(components) {
 
 // The province and city of an address the town list does not know (founder 2026-10-26: 'in addresses of churches please
 // provinces automatically when uploading them'): one Google Maps look-up in South Africa, address parts only. Null when
-// there is no key, nothing is found or Google is slow; each address is asked once per process.
+// there is no key or nothing is found; each address is asked once per process. When Google refuses or is slow it throws
+// and nothing is remembered, so the church is asked again later (2026-10-26: unpaid billing refused every look-up).
 const regionCache = new Map();
 export async function regionByGoogle(textIn, { fetchImpl = fetch, env = process.env, timeoutMs = 5000 } = {}) {
   const key = String(env.GOOGLE_PLACES_API_KEY || "").trim();
@@ -57,21 +58,20 @@ export async function regionByGoogle(textIn, { fetchImpl = fetch, env = process.
   if (!key || q.length < 3) return null;
   if (regionCache.has(q)) return regionCache.get(q);
   let out = null;
-  try {
-    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    const res = await fetchImpl("https://places.googleapis.com/v1/places:searchText", {
+  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const res = await fetchImpl("https://places.googleapis.com/v1/places:searchText", {
       method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents" },
       body: JSON.stringify({ textQuery: /south africa/i.test(q) ? q : `${q}, South Africa`, regionCode: "ZA", languageCode: "en", pageSize: 1 }),
-    }).finally(() => clearTimeout(timer));
-    const data = await res.json().catch(() => ({}));
-    const place = res.ok ? (data.places || [])[0] : null;
-    const country = (place?.addressComponents || []).find((c) => (c.types || []).includes("country"));
-    if (place && (!country || /^(ZA|South Africa)$/i.test(country.shortText || country.longText || ""))) {
-      const r = regionFromGoogle(place.addressComponents);
-      if (r.province) out = r;
-    }
-  } catch { out = null; }
+  }).finally(() => clearTimeout(timer));
+  if (!res.ok) throw new Error(`Google Maps refused the look-up (${res.status})`);
+  const data = await res.json().catch(() => ({}));
+  const place = (data.places || [])[0] || null;
+  const country = (place?.addressComponents || []).find((c) => (c.types || []).includes("country"));
+  if (place && (!country || /^(ZA|South Africa)$/i.test(country.shortText || country.longText || ""))) {
+    const r = regionFromGoogle(place.addressComponents);
+    if (r.province) out = r;
+  }
   if (regionCache.size > 2000) regionCache.clear();
   regionCache.set(q, out);
   return out;
