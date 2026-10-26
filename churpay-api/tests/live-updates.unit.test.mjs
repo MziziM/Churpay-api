@@ -37,3 +37,11 @@ test("live updates: triggers never break the write, carry ids only, and the stre
   assert.match(live, /Authorization:'Bearer '\+token\(\)/, "the sign-in travels in a header, never in the address");
   assert.doesNotMatch(live, /stream\?token=/);
 });
+
+test("a fixed error or bounce leaves an open owner portal by itself (founder 2026-10-26)", async () => {
+  const sql = await readFile(new URL("../migrations/20261026_1700__live_alerts.sql", import.meta.url), "utf8");
+  assert.match(sql, /\['app_error_events', 'insert or update of resolved_at'\]/);
+  assert.match(sql, /\['email_bounces', 'insert or update of resolved_at'\]/);
+  const html = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
+  assert.match(html, /PORTAL_TABLES=\{[^}]*app_error_events:1,email_bounces:1/);
+});

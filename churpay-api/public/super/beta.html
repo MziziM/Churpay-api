@@ -3372,7 +3372,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         if(document.visibilityState!=='visible'||document.querySelector('.beta-modal-backdrop.open,.beta-full-panel:not([hidden]),form:focus-within')){ livePortal(); return; }
         reloadSuperData();
       },4000,20000);
-      var PORTAL_TABLES={church_onboarding_requests:1,support_tickets:1,app_error_events:1,church_payouts:1,transactions:1,church_subscription_invoices:1};
+      var PORTAL_TABLES={church_onboarding_requests:1,support_tickets:1,app_error_events:1,email_bounces:1,church_payouts:1,transactions:1,church_subscription_invoices:1};
       ChurpayLive.on(function(ev){
         liveToday();
         if(ev.t==='resync'||ev.t==='team_expense_claims'||ev.t==='team_leave') liveHr();
