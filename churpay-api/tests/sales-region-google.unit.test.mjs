@@ -11,7 +11,7 @@ test("readRegion: known towns need no lookup; unknown addresses ask Google; a na
   assert.match(body, /const ask = hasPlace \? \[area, town\]/);
   assert.match(body, /: "";/);
   assert.match(src, /export async function fillRegion[\s\S]*?await readRegion\(\{ town, area, name, province \}\)/);
-  assert.match(src, /province is null and region_read_at < '2026-10-26T12:00:00\+02:00'/);
+  assert.match(src, /province is null and region_read_at < '2026-10-26T12:00:00\+02:00'\)/);
   const finder = await readFile(new URL("../src/church-finder.js", import.meta.url), "utf8");
   assert.match(finder, /export async function regionByGoogle/);
   assert.match(finder, /"X-Goog-FieldMask": "places\.addressComponents"/);

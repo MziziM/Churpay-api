@@ -864,7 +864,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     // and a city and province for every lead not read yet (founder 2026-10-17)
     // never read, or read before Google Maps could help (2026-10-26) and still with no province: read once more
     const unread = await db.any(`select id, church_name as name, town, area, city, province from sales_leads
-      where region_read_at is null or (province is null and region_read_at < '2026-10-26T12:00:00+02:00' and coalesce(nullif(trim(area), ''), nullif(trim(town), '')) is not null)
+      where region_read_at is null or (province is null and region_read_at < '2026-10-26T12:00:00+02:00')
       limit 500`).catch(() => []);
     for (const row of unread) await fillRegion(db, row.id, { name: row.name, town: row.town, area: row.area, city: row.city, province: row.province });
 
