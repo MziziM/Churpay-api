@@ -5299,7 +5299,7 @@ router.post("/giving-links/:token/pay", async (req, res) => {
         // the owner's alert names the church instead of "Answered 503 without logging why" (2026-10-26: a giver on Raise Tabernacle, paused)
         console.error(`[give] a gift could not start: Paystack is not connected for church ${link.churchId} (paused, or never connected)`);
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask your church admin to connect Paystack.",
+          error: err?.paused ? err.message : "Payments are not activated for this church. Ask your church admin to connect Paystack.",
           code: "PAYSTACK_NOT_CONNECTED",
         });
       }
@@ -6134,7 +6134,7 @@ router.post("/give/payment-intents", async (req, res) => {
         // the owner's alert names the church instead of "Answered 503 without logging why" (2026-10-26: a giver on Raise Tabernacle, paused)
         console.error(`[give] a gift could not start: Paystack is not connected for ${church.name} (paused, or never connected)`);
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask your church admin to connect Paystack.",
+          error: err?.paused ? err.message : "Payments are not activated for this church. Ask your church admin to connect Paystack.",
           code: "PAYSTACK_NOT_CONNECTED",
         });
       }

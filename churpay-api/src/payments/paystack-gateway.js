@@ -16,6 +16,20 @@ import { PaymentGateway, makeGatewayError, normalizeGatewayStatus } from "./paym
 
 const CHURPAY_GROWTH_SUBSCRIPTION_SOURCE = "CHURPAY_GROWTH_SUBSCRIPTION";
 
+// A church paused by Churpay (its bank account cannot take money, as Raise Tabernacle's frozen FNB account on 2026-10-25)
+// tells the giver giving is paused; a church never connected keeps the setup message (founder 2026-10-26: 'yes change it').
+export const GIVING_PAUSED_MESSAGE = "Giving to this church is paused for now. Please try again later.";
+async function notConnectedError(churchId) {
+  const row = churchId ? await db.oneOrNone("select paystack_last_connect_status as status from churches where id = $1", [churchId]).catch(() => null) : null;
+  const paused = String(row?.status || "").toLowerCase() === "paused";
+  const err = makeGatewayError(paused ? GIVING_PAUSED_MESSAGE : "Paystack is not connected for this church. Add a church subaccount first.", {
+    code: "PAYSTACK_NOT_CONNECTED",
+    statusCode: 503,
+  });
+  err.paused = paused;
+  return err;
+}
+
 function normalize(value) {
   return String(value || "").trim();
 }
@@ -609,12 +623,7 @@ export class PaystackGateway extends PaymentGateway {
         : (await resolveBranchPaystackSubaccountForIntent(providerIntentRef)) || (await resolveChurchPaystackSubaccount(churchId));
     if (churchSubaccount?.subaccountCode) await recordIntentSettlementAccount(providerIntentRef, churchSubaccount.subaccountCode);
     const allowMainAccountSettlement = Boolean(input.allowMainAccountSettlement || paystackAllowMainAccountSettlement());
-    if (!churchSubaccount?.subaccountCode && !allowMainAccountSettlement) {
-      throw makeGatewayError("Paystack is not connected for this church. Add a church subaccount first.", {
-        code: "PAYSTACK_NOT_CONNECTED",
-        statusCode: 503,
-      });
-    }
+    if (!churchSubaccount?.subaccountCode && !allowMainAccountSettlement) throw await notConnectedError(churchId);
 
     const metadata = {
       ...(input.metadata && typeof input.metadata === "object" ? input.metadata : {}),
@@ -775,12 +784,7 @@ export class PaystackGateway extends PaymentGateway {
         : (await resolveBranchPaystackSubaccountForIntent(providerIntentRef)) || (await resolveChurchPaystackSubaccount(churchId));
     if (churchSubaccount?.subaccountCode) await recordIntentSettlementAccount(providerIntentRef, churchSubaccount.subaccountCode);
     const allowMainAccountSettlement = Boolean(input.allowMainAccountSettlement || paystackAllowMainAccountSettlement());
-    if (!churchSubaccount?.subaccountCode && !allowMainAccountSettlement) {
-      throw makeGatewayError("Paystack is not connected for this church. Add a church subaccount first.", {
-        code: "PAYSTACK_NOT_CONNECTED",
-        statusCode: 503,
-      });
-    }
+    if (!churchSubaccount?.subaccountCode && !allowMainAccountSettlement) throw await notConnectedError(churchId);
 
     const metadata = {
       ...(input.metadata && typeof input.metadata === "object" ? input.metadata : {}),
