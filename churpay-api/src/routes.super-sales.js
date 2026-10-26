@@ -2863,7 +2863,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const from = day(req.query.from) || today;
       const to = day(req.query.to) || from;
       const repFilter = isRep(req) ? me.email : email(req.query.rep) || "";
-      res.json(await loadTeamActivity({ from, to, rep: repFilter }));
+      res.json(await loadTeamActivity({ from, to, rep: repFilter, q: String(req.query.q || "") }));
     })
   );
 

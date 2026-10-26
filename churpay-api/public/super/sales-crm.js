@@ -1630,10 +1630,27 @@
     /* ---- team activity (owner): what each rep did in a day or a week, without opening every church ---- */
     function openActivity(opts){
       opts=opts||{};
-      var p=openPanel('Team activity','What each rep logged: calls, WhatsApps, visits, demos and notes. Open a church from any line.','Owner only'); p.focus();
+      // a rep's own history (founder 2026-10-26: 'add history so that sales rep can go back and see what they were working on')
+      var mine=state.role!=='OWNER';
+      var p=openPanel(mine?'My history':'Team activity',mine?'Everything you logged, day by day: calls, WhatsApps, visits, demos and notes. Go back to any day, or find a church. Open a church from any line.':'What each rep logged: calls, WhatsApps, visits, demos and notes. Open a church from any line.',mine?'You':'Owner only'); p.focus();
       var tools=make('div','beta-tools inline-action-card');
       var rf=make('label','field'); rf.appendChild(make('span','','Who')); var repSel=make('select'); [['','Everyone']].concat(state.reps.map(function(r){ return [r.email,r.fullName]; })).forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; repSel.appendChild(op); }); rf.appendChild(repSel); tools.appendChild(rf);
-      var wf=make('label','field'); wf.appendChild(make('span','','When')); var whenSel=make('select'); [['today','Today'],['yesterday','Yesterday'],['week','This week'],['lastweek','Last week'],['30','Last 30 days']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; whenSel.appendChild(op); }); wf.appendChild(whenSel); tools.appendChild(wf);
+      var wf=make('label','field'); wf.appendChild(make('span','','When')); var whenSel=make('select'); [['today','Today'],['yesterday','Yesterday'],['week','This week'],['lastweek','Last week'],['30','Last 30 days'],['90','Last 90 days'],['day','A day…']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; whenSel.appendChild(op); }); wf.appendChild(whenSel); tools.appendChild(wf);
+      // a chosen day, with the day before and after one tap away
+      var df=make('label','field'); df.appendChild(make('span','','Day')); var dayIn=make('input'); dayIn.type='date'; dayIn.value=new Date(Date.now()+2*3600*1000-86400000).toISOString().slice(0,10); dayIn.max=new Date(Date.now()+2*3600*1000).toISOString().slice(0,10); df.appendChild(dayIn); tools.appendChild(df);
+      var dnav=make('div','inline-page-actions');
+      var dPrev=make('button','btn ghost'); dPrev.type='button'; dPrev.appendChild(icon('chevron-left')); dPrev.appendChild(document.createTextNode(' Day before'));
+      var dNext=make('button','btn ghost'); dNext.type='button'; dNext.appendChild(document.createTextNode('Day after ')); dNext.appendChild(icon('chevron-right'));
+      function shiftDay(n){ var d=new Date(dayIn.value+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); var v=d.toISOString().slice(0,10); if(v>dayIn.max) return; dayIn.value=v; load(); }
+      dPrev.addEventListener('click',function(){ shiftDay(-1); }); dNext.addEventListener('click',function(){ shiftDay(1); });
+      dnav.appendChild(dPrev); dnav.appendChild(dNext); tools.appendChild(dnav);
+      var sf=make('label','field'); sf.appendChild(make('span','','Church')); var qIn=make('input'); qIn.type='search'; qIn.placeholder='Find a church by name'; sf.appendChild(qIn); tools.appendChild(sf);
+      var qTimer=null; qIn.addEventListener('input',function(){ window.clearTimeout(qTimer); qTimer=window.setTimeout(load,350); });
+      // the portal's field style is display:grid !important, so a field is hidden with an !important of its own
+      function showEl(el,on){ if(on) el.style.removeProperty('display'); else el.style.setProperty('display','none','important'); }
+      function paintDay(){ var day=whenSel.value==='day'; showEl(df,day); showEl(dnav,day); }
+      whenSel.addEventListener('change',paintDay); paintDay();
+      if(mine) showEl(rf,false);
       if(opts.rep){ repSel.value=opts.rep; if(repSel.value!==opts.rep){ var extra=document.createElement('option'); extra.value=opts.rep; extra.textContent=opts.rep; repSel.appendChild(extra); repSel.value=opts.rep; } }
       if(opts.when) whenSel.value=opts.when;
       p.shell.appendChild(tools);
@@ -1645,13 +1662,15 @@
         if(whenSel.value==='week') return [ymd(new Date(now.getTime()-dow*dayMs)),ymd(now)];
         if(whenSel.value==='lastweek') return [ymd(new Date(now.getTime()-(dow+7)*dayMs)),ymd(new Date(now.getTime()-(dow+1)*dayMs))];
         if(whenSel.value==='30') return [ymd(new Date(now.getTime()-29*dayMs)),ymd(now)];
+        if(whenSel.value==='90') return [ymd(new Date(now.getTime()-89*dayMs)),ymd(now)];
+        if(whenSel.value==='day'&&/^\d{4}-\d{2}-\d{2}$/.test(dayIn.value)) return [dayIn.value,dayIn.value];
         return [ymd(now),ymd(now)];
       }
       var OUT={REACHED:'answered',NO_ANSWER:'no answer',VOICEMAIL:'voicemail left'};
       function paint(d){
         clear(body);
         function dayName(v){ return new Date(v+'T12:00:00+02:00').toLocaleDateString('en-ZA',{weekday:'short',day:'numeric',month:'short',timeZone:'Africa/Johannesburg'}); }
-        var team=cardEl('Per rep',d.from===d.to?dayName(d.from):dayName(d.from)+' to '+dayName(d.to));
+        var team=cardEl(mine?'Your totals':'Per rep',d.from===d.to?dayName(d.from):dayName(d.from)+' to '+dayName(d.to));
         var rows=make('div','rows');
         d.summary.forEach(function(r){
           var done=r.calls+r.whatsapp+r.emails+(r.emailReplies||0)+r.visits+r.demos+r.notes;
@@ -1680,9 +1699,9 @@
       }
       function load(){
         var r=range(); clear(body); body.appendChild(make('p','table-count-note','Loading'));
-        request('/activity?from='+r[0]+'&to='+r[1]+(repSel.value?'&rep='+encodeURIComponent(repSel.value):'')).then(paint).catch(function(err){ clear(body); body.appendChild(make('p','table-count-note',err.message||'Could not load the activity')); });
+        request('/activity?from='+r[0]+'&to='+r[1]+(repSel.value?'&rep='+encodeURIComponent(repSel.value):'')+(qIn.value.trim()?'&q='+encodeURIComponent(qIn.value.trim()):'')).then(paint).catch(function(err){ clear(body); body.appendChild(make('p','table-count-note',err.message||'Could not load the activity')); });
       }
-      repSel.addEventListener('change',load); whenSel.addEventListener('change',load); load();
+      repSel.addEventListener('change',load); whenSel.addEventListener('change',load); dayIn.addEventListener('change',load); load();
     }
 
     // Lead health (founder 2026-10-17: 'for us not to loose leads … can we get reports of where we need to improve'):
@@ -2731,7 +2750,9 @@
       state.role=data.role; state.me=data.me||{}; state.plan=data.plan||null; outboxWho=String(state.me.email||'').toLowerCase();
       request('/ai/status').then(function(a){ state.ai=!!(a&&a.on); askBtn.hidden=coachBtn.hidden=!state.ai; }).catch(function(){ state.ai=false; });
       if(state.role==='OWNER'){ teamBtn.hidden=false; activityBtn.hidden=false; ownerField.hidden=false; ratingsBtn.hidden=false; }
-      else { headText.querySelector('h3').textContent='Your leads'; sub.textContent='Every church you are speaking to. Demo bookings the owner hands you land here too.'; }
+      // a rep gets the same list for themselves: My history (founder 2026-10-26)
+      else { headText.querySelector('h3').textContent='Your leads'; sub.textContent='Every church you are speaking to. Demo bookings the owner hands you land here too.';
+        activityBtn.hidden=false; clear(activityBtn); activityBtn.appendChild(icon('history')); activityBtn.appendChild(document.createTextNode(' My history')); }
       if(opts.onReady && opts.onReady(state)===false) return;
       outboxChanged(); flushOutbox().then(function(n){ if(n) load(); });
       return loadReps().then(load).then(function(){

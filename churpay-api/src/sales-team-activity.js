@@ -17,7 +17,7 @@ export function todayInJohannesburg(now = new Date()) {
 export const REACTION_EMOJI = ["👍", "🔥", "🙏", "👏", "💪"];
 export const REACTIONS_JSON = `coalesce((select json_agg(json_build_object('emoji', x.emoji, 'email', lower(x.email), 'name', coalesce(xr.full_name, x.email)) order by x.created_at)
     from sales_activity_reactions x left join sales_reps xr on lower(xr.email) = lower(x.email) where x.activity_id = a.id), '[]'::json)`;
-export async function loadTeamActivity({ from, to, rep = "" } = {}) {
+export async function loadTeamActivity({ from, to, rep = "", q = "" } = {}) {
   const repFilter = String(rep || "").toLowerCase();
   const window = `a.created_at >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and a.created_at < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
   const leadWindow = (col) => `${col} >= ($1::date::timestamp at time zone '${SALES_TIMEZONE}') and ${col} < (($2::date + 1)::timestamp at time zone '${SALES_TIMEZONE}')`;
@@ -27,6 +27,11 @@ export async function loadTeamActivity({ from, to, rep = "" } = {}) {
   const who = `(case when lower(a.actor_email) = 'system' then lower(l.owner_email) else lower(a.actor_email) end)`;
   const repWhere = repFilter ? (params.push(repFilter), `${who} = $${params.length}`) : `(lower(a.actor_email) <> 'system' or (a.kind = 'EMAIL' and l.owner_email is not null))`;
   const shown = `${window} and ${repWhere} and a.kind <> 'STAGE' and (lower(a.actor_email) <> 'system' or a.kind = 'EMAIL')`;
+  // a church's name to find in a rep's history (founder 2026-10-26: 'go back and see what they were working on'); only the
+  // list of entries is filtered, with its own parameters (Postgres refuses a parameter a query does not use)
+  const search = String(q || "").trim().slice(0, 80);
+  const itemParams = search ? [...params, `%${search.replace(/[%_\\]/g, (c) => `\\${c}`)}%`] : params;
+  const itemSearch = search ? ` and l.church_name ilike $${itemParams.length}` : "";
   const [items, counts, added, won, reps] = await Promise.all([
     db.any(
       `select a.id, a.kind, a.outcome, a.note, a.place, a.chat, a.created_at as "at", a.edited_at as "editedAt",
@@ -38,8 +43,8 @@ export async function loadTeamActivity({ from, to, rep = "" } = {}) {
               ${REACTIONS_JSON} as reactions
          from sales_activities a join sales_leads l on l.id = a.lead_id
          left join sales_reps r on lower(r.email) = ${who}
-        where ${shown}
-        order by a.created_at desc limit 400`, params),
+        where ${shown}${itemSearch}
+        order by a.created_at desc limit 400`, itemParams),
     db.any(
       `select ${who} as email,
               count(*) filter (where a.kind = 'CALL')::int as calls,
