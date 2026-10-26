@@ -569,3 +569,7 @@
 .sales-crm-reading h4{margin:14px 0 6px;font-size:13px;font-weight:500}
 .sales-crm-reading p,.sales-crm-reading li{font-size:13px;line-height:1.55;margin:0}
 .sales-crm-reading ul{margin:0;padding-left:18px;display:grid;gap:4px}
+/* a to-do that sits on a demo or visit: the note under the step, wrapping, never a squeezing right column (2026-10-26) */
+.sales-crm-cal-todo .rows>div{min-width:0}
+.sales-crm-cal-todo .rows>div>span{min-width:0}
+.sales-crm-cal-on{display:block;margin-top:3px;white-space:normal;font-size:11.5px}

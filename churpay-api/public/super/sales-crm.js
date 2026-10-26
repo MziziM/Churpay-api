@@ -1380,7 +1380,9 @@
         if(onTop) c.appendChild(make('p','sales-crm-fine',onTop+' sit'+(onTop===1?'s':'')+' on a demo or a visit. Open one to give it another time.'));
         var rows=make('div','rows'); var limit=cal.mode==='week'?6:999;
         list.forEach(function(e,i){
-          var r=illoRow(e.kind==='CALL'?'ob-call':e.kind==='MESSAGE'?'ob-chat':'ob-checklist',hourMin(e.start)+' · '+e.churchName,e.step,e.clash?make('em','stw late','On '+(e.clashWith[0]||'a booking')):null);
+          // the clash goes on its own line under the step, so a long church name never squeezes the row (founder 2026-10-26)
+          var r=illoRow(e.kind==='CALL'?'ob-call':e.kind==='MESSAGE'?'ob-chat':'ob-checklist',hourMin(e.start)+' · '+e.churchName,e.step,null);
+          if(e.clash){ var sp=r.querySelector('span'); if(sp) sp.appendChild(make('em','stw late sales-crm-cal-on','On '+(e.clashWith[0]||'a booking'))); }
           r.className='act'; r.setAttribute('role','button'); r.tabIndex=0; if(i>=limit) r.hidden=true;
           r.addEventListener('click',function(){ openLead(e.leadId); }); r.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); openLead(e.leadId); } });
           rows.appendChild(r); });
