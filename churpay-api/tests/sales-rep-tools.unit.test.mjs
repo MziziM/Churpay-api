@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { demoReplyMeaning, keepRank, balanceDays, createSignupHandoff, DEMO_REMINDER_BODY, DAY_CAP } from "../src/sales-rep-tools.js";
+import { demoReplyMeaning, keepRank, balanceDays, createSignupHandoff, DEMO_REMINDER_BODY, DAY_CAP, whatsappNumber, runDemoReminders } from "../src/sales-rep-tools.js";
 import { eventOf, planFreeSlots } from "../src/sales-calendar.js";
 
 const at = (sast) => new Date(`${sast}:00+02:00`);
@@ -16,6 +16,27 @@ test("a reply to the demo reminder: the buttons, and the words people type", () 
   for (const t of ["MOVE", "move please", "No", "can't make it", "Please move it"]) assert.equal(demoReplyMeaning(t), "MOVE", t);
   assert.equal(demoReplyMeaning("Who is this?"), "OTHER");
   assert.match(DEMO_REMINDER_BODY, /Reply YES to confirm, or MOVE/);
+});
+
+test("the demo reminder goes to the WhatsApp number when the phone field holds more than one (2026-10-26)", async () => {
+  assert.equal(whatsappNumber("0113150020;+27787189649WhatsApp"), "+27787189649"); // House Of Faith
+  assert.equal(whatsappNumber("011 315 0020 / 078 718 9649"), "+27787189649"); // a cellphone over a landline
+  assert.equal(whatsappNumber("082 555 1234"), "+27825551234");
+  assert.equal(whatsappNumber("+27 11 315 0020"), "+27113150020");
+  assert.equal(whatsappNumber("WhatsApp 0787189649, office 0113150020"), "+27787189649");
+  assert.equal(whatsappNumber(""), "");
+  assert.equal(whatsappNumber("12345"), "");
+  // a number WhatsApp refuses is not tried every few minutes: the rep is told once to call
+  const sql = [];
+  const lead = { id: "L1", churchName: "House Of Faith", contactName: "Ps T", phone: "0113150020", nextStep: "Demo", nextStepAt: new Date("2026-10-27T13:00:00+02:00"), ownerEmail: "sine@churpay.com", repName: "Sine" };
+  const db = { any: async () => [lead], oneOrNone: async () => ({ id: "L1" }), none: async (q, p) => { sql.push([q, p]); } };
+  const out = await runDemoReminders(db, { contentSid: async () => "HX1", send: async () => ({ ok: false, error: "The 'To' number +27113150020 is not a valid phone number." }), now: new Date("2026-10-26T16:30:00+02:00") });
+  assert.equal(out.failed, 1);
+  assert.ok(!sql.some(([q]) => /demo_reminder_for = null/.test(q)), "not tried again for this demo time");
+  assert.ok(sql.some(([q, p]) => /sales_notifications/.test(q) && /Reminder not sent: House Of Faith/.test(p[3])));
+  const sent = [];
+  await runDemoReminders({ ...db, none: async () => {}, any: async () => [{ ...lead, phone: "0113150020;+27787189649WhatsApp" }] }, { contentSid: async () => "HX1", send: async (m) => { sent.push(m.to); return { ok: true }; }, now: new Date("2026-10-26T16:30:00+02:00") });
+  assert.deepEqual(sent, ["+27787189649"]);
 });
 
 test("a full day keeps the most important and moves the rest to the next day with room", () => {

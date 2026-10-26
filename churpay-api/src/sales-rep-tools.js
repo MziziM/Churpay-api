@@ -15,6 +15,18 @@ const localDay = (d) => new Date(new Date(d).getTime() + SAST).toISOString().sli
 const clip = (v, n) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim().slice(0, n));
 const digits = (v) => String(v || "").replace(/\D/g, "");
 const last9 = (v) => digits(v).slice(-9);
+// The number to WhatsApp from a lead's phone field, which can hold more than one (2026-10-26: House Of Faith's
+// "0113150020;+27787189649WhatsApp" was sent as one number and Twilio refused it): the part marked WhatsApp, else the
+// first cellphone, else the first number. South African numbers only, as +27…; "" when there is none.
+const phoneParts = (v) => String(v || "").split(/[;,/|\n]|\s(?:or|and|&)\s/i).map((part) => {
+  const d = digits(part);
+  const local = /^0[1-9]\d{8}$/.test(d) ? d.slice(1) : /^27[1-9]\d{8}$/.test(d) ? d.slice(2) : /^0027[1-9]\d{8}$/.test(d) ? d.slice(4) : /^[1-9]\d{8}$/.test(d) ? d : "";
+  return local ? { e164: `+27${local}`, mobile: /^[678]/.test(local), marked: /whats\s*app|\bwa\b/i.test(part) } : null;
+}).filter(Boolean);
+export function whatsappNumber(v) {
+  const parts = phoneParts(v);
+  return (parts.find((p) => p.marked) || parts.find((p) => p.mobile) || parts[0] || {}).e164 || "";
+}
 // a line on the church's timeline written by Churpay itself (it counts as a touch on the lead)
 export async function logSystem(db, leadId, { kind = "STAGE", note }) {
   await db.none(`insert into sales_activities (lead_id, kind, note, actor_email) values ($1, $2, $3, 'system')`, [leadId, kind, clip(note, 2000)]);
@@ -130,7 +142,7 @@ export async function demosDueReminder(db, now = new Date()) {
        from sales_leads l left join sales_reps r on lower(r.email) = lower(l.owner_email)
       where l.stage = 'DEMO' and l.next_step_at >= $1::timestamptz and l.next_step_at < $1::timestamptz + interval '1 day'
         and (l.demo_reminder_for is null or l.demo_reminder_for <> l.next_step_at)`, [`${tomorrow}T00:00:00+02:00`]);
-  return rows.filter((l) => stepKind(l.nextStep) === "DEMO" && last9(l.phone).length === 9);
+  return rows.map((l) => ({ ...l, whatsapp: whatsappNumber(l.phone) })).filter((l) => stepKind(l.nextStep) === "DEMO" && l.whatsapp);
 }
 /**
  * The day before each demo, from 10:00: the WhatsApp reminder to the church's contact, once for that demo time (a moved
@@ -149,11 +161,15 @@ export async function runDemoReminders(db, { send, contentSid, approved, now = n
                                              where id = $1 and next_step_at = $2 and (demo_reminder_for is null or demo_reminder_for <> next_step_at) returning id`, [l.id, l.nextStepAt]);
         if (!claimed) continue;
         const vars = { 1: clip(String(l.contactName || "Pastor").split(/\s+/)[0], 20) || "Pastor", 2: clip(l.churchName, 40), 3: hm(l.nextStepAt), 4: clip(String(l.repName || "Churpay").split(/\s+/)[0], 20) };
-        const r = await send({ to: l.phone, contentSid: sid, vars }).catch((e) => ({ ok: false, error: e?.message }));
+        const r = await send({ to: l.whatsapp, contentSid: sid, vars }).catch((e) => ({ ok: false, error: e?.message }));
         if (r && r.ok === false) {
           out.failed += 1;
-          await db.none(`update sales_leads set demo_reminder_for = null, demo_reminder_sent_at = null where id = $1`, [l.id]);
           console.error("[sales] demo reminder not sent", l.id, r.error);
+          if (/not a valid phone number|not a valid whatsapp|not.*whatsapp user|63003|21211|21614/i.test(String(r.error || ""))) {
+            // a number WhatsApp will never take: not tried again for this demo time; the rep is told to call instead
+            await db.none(`update sales_leads set demo_reminder_sent_at = null where id = $1`, [l.id]);
+            await notifyRep(db, { to: l.ownerEmail, leadId: l.id, kind: "DEMO_UNCONFIRMED", title: `Reminder not sent: ${l.churchName} at ${hm(l.nextStepAt)}`, body: `WhatsApp would not take ${l.whatsapp}. Call them to check the demo is still on, and fix the number on the church.` });
+          } else await db.none(`update sales_leads set demo_reminder_for = null, demo_reminder_sent_at = null where id = $1`, [l.id]); // tried again next run
         } else out.sent += 1;
       }
     }
@@ -163,7 +179,7 @@ export async function runDemoReminders(db, { send, contentSid, approved, now = n
     const today = localDay(now);
     const open = await db.any(
       `select l.id, l.church_name as "churchName", l.next_step_at as "nextStepAt", lower(l.owner_email) as "ownerEmail" from sales_leads l
-        where l.stage = 'DEMO' and l.demo_reminder_for = l.next_step_at and l.demo_confirmed_at is null and l.demo_move_asked_at is null
+        where l.stage = 'DEMO' and l.demo_reminder_for = l.next_step_at and l.demo_reminder_sent_at is not null and l.demo_confirmed_at is null and l.demo_move_asked_at is null
           and l.next_step_at >= $1::timestamptz and l.next_step_at < $1::timestamptz + interval '1 day' and l.owner_email is not null
           and not exists (select 1 from sales_notifications n where n.lead_id = l.id and n.kind = 'DEMO_UNCONFIRMED' and n.created_at >= $1::timestamptz)`,
       [`${today}T00:00:00+02:00`]);
@@ -184,7 +200,8 @@ export async function handleDemoReply(db, { phone, text, payload }) {
   if (p9.length !== 9) return null;
   const lead = await db.oneOrNone(
     `select id, church_name as "churchName", next_step_at as "nextStepAt", lower(owner_email) as "ownerEmail" from sales_leads
-      where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = $1 and demo_reminder_sent_at > now() - interval '2 days'
+      where exists (select 1 from regexp_split_to_table(coalesce(phone, ''), '[;,/|\\n]') part where right(regexp_replace(part, '\\D', '', 'g'), 9) = $1)
+        and demo_reminder_sent_at > now() - interval '2 days'
       order by demo_reminder_sent_at desc limit 1`, [p9]);
   if (!lead) return null;
   const meaning = demoReplyMeaning(text, payload);
