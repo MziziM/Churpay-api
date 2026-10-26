@@ -14,7 +14,7 @@ import { buildTeamPayslipsPdf, payslipFileName, taxYearOf } from "./team-payslip
 import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
 import { churchHealth } from "./sales-church-health.js";
 import { normalizeLink, nameFromLink, linksFromText } from "./sales-lead-links.js";
-import { finderConfig, searchGoogle, searchFacebook } from "./church-finder.js";
+import { finderConfig, searchGoogle, searchFacebook, regionByGoogle } from "./church-finder.js";
 import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
 import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVINCES as PROVINCE_NAMES } from "./sa-regions.js";
 import { buildLeadHealth } from "./sales-lead-health.js";
@@ -106,10 +106,24 @@ export function townFromArea(area) {
 // City and province (founder 2026-10-17: 'filter churches in crm with city and provinces'): what was typed or came from
 // Google Maps wins; otherwise they are read from the town and the address. Marked read either way.
 export async function fillRegion(t, leadId, { town = "", area = "", city = "", province = "", name = "" } = {}) {
-  // no town or address: a church's name often carries its place ("Rhema Tembisa", "Zion Pimville")
-  const read = String(town || "").trim() || String(area || "").trim() ? regionFromText(town, area) : regionFromText(name);
+  const read = await readRegion({ town, area, name, province });
   await t.none(`update sales_leads set city = $2, province = $3, region_read_at = now() where id = $1`,
     [leadId, text(city, 80) || read.city || null, normalizeProvince(province) || read.province || null]);
+}
+
+// City and province from the town and address, else the church's name ("Rhema Tembisa", "Zion Pimville"); when the
+// town list does not know the place, Google Maps is asked for the address (founder 2026-10-26: provinces filled in by
+// themselves when churches are uploaded).
+export async function readRegion({ town = "", area = "", name = "", province = "" } = {}, { google = regionByGoogle } = {}) {
+  const hasPlace = String(town || "").trim() || String(area || "").trim();
+  let read = hasPlace ? regionFromText(town, area) : regionFromText(name);
+  // an address the list does not know, on a church whose name carries a known place ("Shalom Tabernacle Orange Farm")
+  if (!read.province && hasPlace && String(name || "").trim()) { const byName = regionFromText(name); if (byName.province) read = byName; }
+  if (read.province || normalizeProvince(province)) return read;
+  // only an address or a town is looked up: a church's name alone could match a church of that name in another province
+  const ask = hasPlace ? [area, town].map((x) => String(x || "").trim()).filter(Boolean).join(", ") : "";
+  const g = ask ? await google(ask).catch(() => null) : null;
+  return g ? { city: read.city || g.city || null, province: g.province } : read;
 }
 
 function parseWhen(value) {
@@ -848,7 +862,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const noTown = await db.any(`select id, area from sales_leads where town is null and coalesce(trim(area), '') <> '' limit 500`);
     for (const row of noTown) { const town = townFromArea(row.area); if (town) await db.none(`update sales_leads set town = $2 where id = $1 and town is null`, [row.id, town]); }
     // and a city and province for every lead not read yet (founder 2026-10-17)
-    const unread = await db.any(`select id, church_name as name, town, area, city, province from sales_leads where region_read_at is null limit 500`).catch(() => []);
+    // never read, or read before Google Maps could help (2026-10-26) and still with no province: read once more
+    const unread = await db.any(`select id, church_name as name, town, area, city, province from sales_leads
+      where region_read_at is null or (province is null and region_read_at < '2026-10-26T12:00:00+02:00' and coalesce(nullif(trim(area), ''), nullif(trim(town), '')) is not null)
+      limit 500`).catch(() => []);
     for (const row of unread) await fillRegion(db, row.id, { name: row.name, town: row.town, area: row.area, city: row.city, province: row.province });
 
     // Onboarding that cannot finish (founder 2026-10-12: two churches sat in Onboarding for three weeks). A sign-up that
@@ -2371,7 +2388,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const placeChanged = has("town") || (has("area") && (next.area || "") !== (lead.area || ""));
       if (has("city") || has("province") || placeChanged) {
         // left empty, or still the old value after the address changed: read again from the town and address
-        const read = regionFromText(has("town") ? text(body.town, 80) : lead.town, next.area);
+        const read = await readRegion({ town: has("town") ? text(body.town, 80) : lead.town, area: next.area, name: next.churchName, province: has("province") ? body.province : "" });
         const sameAsBefore = (v, old) => String(v || "").trim().toLowerCase() === String(old || "").trim().toLowerCase();
         let city = has("city") ? text(body.city, 80) : lead.city || "";
         let province = has("province") ? normalizeProvince(body.province) : lead.province || null;

@@ -47,6 +47,36 @@ export function regionFromGoogle(components) {
   return { city: part("locality")?.longText || null, province };
 }
 
+// The province and city of an address the town list does not know (founder 2026-10-26: 'in addresses of churches please
+// provinces automatically when uploading them'): one Google Maps look-up in South Africa, address parts only. Null when
+// there is no key, nothing is found or Google is slow; each address is asked once per process.
+const regionCache = new Map();
+export async function regionByGoogle(textIn, { fetchImpl = fetch, env = process.env, timeoutMs = 5000 } = {}) {
+  const key = String(env.GOOGLE_PLACES_API_KEY || "").trim();
+  const q = String(textIn || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!key || q.length < 3) return null;
+  if (regionCache.has(q)) return regionCache.get(q);
+  let out = null;
+  try {
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const res = await fetchImpl("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST", signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents" },
+      body: JSON.stringify({ textQuery: /south africa/i.test(q) ? q : `${q}, South Africa`, regionCode: "ZA", languageCode: "en", pageSize: 1 }),
+    }).finally(() => clearTimeout(timer));
+    const data = await res.json().catch(() => ({}));
+    const place = res.ok ? (data.places || [])[0] : null;
+    const country = (place?.addressComponents || []).find((c) => (c.types || []).includes("country"));
+    if (place && (!country || /^(ZA|South Africa)$/i.test(country.shortText || country.longText || ""))) {
+      const r = regionFromGoogle(place.addressComponents);
+      if (r.province) out = r;
+    }
+  } catch { out = null; }
+  if (regionCache.size > 2000) regionCache.clear();
+  regionCache.set(q, out);
+  return out;
+}
+
 export async function searchGoogle(q, { pageToken = null, fetchImpl = fetch, env = process.env } = {}) {
   const key = String(env.GOOGLE_PLACES_API_KEY || "").trim();
   if (!key) throw Object.assign(new Error("Google Maps search is not switched on yet: the Places API key is not on the server."), { status: 503 });

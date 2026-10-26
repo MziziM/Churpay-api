@@ -38,6 +38,7 @@ const CITIES = [
   ["Sterkspruit", EC, "sterkspruit,senqu,lady grey,barkly east,herschel"],
   ["Makhanda", EC, "makhanda,grahamstown,joza,rhini,alicedale"],
   ["Qonce", EC, "qonce,king william's town,king williams town,kwt,zwelitsha,dimbaza,bhisho,bisho,ginsberg"],
+  ["Port Alfred", EC, "port alfred,kenton-on-sea,kenton on sea,bathurst,nemato,ndlambe"],
   ["Butterworth", EC, "butterworth,gcuwa,idutywa,dutywa,centane,ngqamakhwe"],
   ["Jeffreys Bay", EC, "jeffreys bay,jeffrey's bay,humansdorp,kouga,hankey,patensie,st francis bay,kruisfontein"],
   ["Polokwane", LP, "polokwane,pietersburg,seshego,mankweng,turfloop,lebowakgomo,moletjie,ga-mothapo,westenburg,flora park,bendor,nirvana polokwane,ladanna"],
@@ -60,12 +61,14 @@ const CITIES = [
   ["eMkhondo", MP, "emkhondo,piet retief,mkhondo"],
   ["Bushbuckridge", MP, "bushbuckridge,acornhoek,thulamahashe,mkhuhlu,dwarsloop,marite"],
   ["Barberton", MP, "barberton,emjindini,kaapmuiden,malelane,komatipoort,kamaqhekeza"],
+  ["Delmas", MP, "delmas,delmas west,botleng,victor khanye,eloff,sundra"], // added 2026-10-26: churches uploaded with no province
   ["KwaMhlanga", MP, "kwamhlanga,siyabuswa,kwaggafontein,moloto,thembisile hani,dr js moroka,vaalbank"],
   ["Rustenburg", NW, "rustenburg,tlhabane,boitekong,phokeng,mogwase,sun city,marikana,mooinooi,meriting,kroondal,bethanie"],
   ["Mahikeng", NW, "mahikeng,mafikeng,mmabatho,montshiwa,lomanyaneng,zeerust,lehurutshe,itsoseng,lichtenburg,coligny,delareyville,ottosdal"],
   ["Klerksdorp", NW, "klerksdorp,jouberton,stilfontein,orkney,hartbeesfontein,kanana,khuma,matlosana"],
   ["Potchefstroom", NW, "potchefstroom,ikageng,tlokwe,promosa,ventersdorp,tshing"],
   ["Brits", NW, "brits,hartbeespoort,letlhabile,oukasie,madibeng,mothutlung,majakaneng,hebron,schoemansville"],
+  ["Moretele", NW, "moretele,madidi,makapanstad,mathibestad,lebotlwane,mmakaunyane,ga-motla"],
   ["Vryburg", NW, "vryburg,huhudi,taung,pudimoe,reivilo,christiana,bloemhof,schweizer-reneke"],
   ["Bloemfontein", FS, "bloemfontein,mangaung,botshabelo,thaba nchu,thaba 'nchu,heidedal,rocklands,batho,phahameng,bloemanda,kagisanong,grassland,turflaagte,fichardt park,universitas,brandwag,willows bloemfontein"],
   ["Welkom", FS, "welkom,thabong,odendaalsrus,kutlwanong,virginia,meloding,allanridge,hennenman,matjhabeng"],
@@ -152,7 +155,12 @@ export function regionFromText(...texts) {
   for (const t of texts) {
     if (city) break;
     const parts = String(t || "").split(/[,;\n]/).map(clean).filter(Boolean);
-    for (const p of parts) { const hit = PLACE.get(bare(p)) || PLACE.get(p.replace(/\s+\d{4}$/, "")); if (hit) { city = hit.city; province = hit.province; break; } }
+    for (const p of parts) {
+      // the words after a street name are often the suburb: "01621 Sobuza Street Dube" → Dube (2026-10-26)
+      const tail = p.split(/\b(?:street|st|road|rd|avenue|ave|drive|dr|crescent|cres|lane|close|way|boulevard)\b\.?/).pop().trim();
+      const hit = PLACE.get(bare(p)) || PLACE.get(p.replace(/\s+\d{4}$/, "")) || (tail && tail !== p ? PLACE.get(bare(tail)) : null);
+      if (hit) { city = hit.city; province = hit.province; break; }
+    }
     if (city) break;
     const whole = ` ${clean(t)} `;
     for (const p of SEARCHABLE) { if (whole.includes(` ${p} `)) { const hit = PLACE.get(p); city = hit.city; province = hit.province; break; } }
