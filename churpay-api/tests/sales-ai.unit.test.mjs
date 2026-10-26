@@ -67,12 +67,14 @@ test("a passing OpenAI fault is tried once more, the reason is logged, and openi
   const flaky = async () => { calls += 1; return calls === 1
     ? { ok: false, status: 500, json: async () => ({ error: { type: "server_error", message: "upstream" } }) }
     : { ok: true, status: 200, json: async () => ({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "Call Pastor Mokoena." }] }] }) }; };
-  const logged = []; const keep = console.error; console.error = (m) => logged.push(String(m));
+  const logged = []; const errors = []; const keep = console.error; const keepWarn = console.warn;
+  console.error = (m) => errors.push(String(m)); console.warn = (m) => logged.push(String(m));
   try {
     const out = await askModel(fakeDb, { instructions: "x", input: "y", surface: "crm_brief", fetchImpl: flaky, env });
+    assert.equal(errors.length, 0, "a first try the retry fixed is a warning, not an owner alert (2026-10-26)");
     assert.equal(out, "Call Pastor Mokoena."); assert.equal(calls, 2);
     assert.match(logged.join("\n"), /\[sales-ai\] crm_brief attempt 1: 502 The AI could not answer right now\. · OpenAI 500 server_error upstream/);
-  } finally { console.error = keep; }
+  } finally { console.error = keep; console.warn = keepWarn; }
   const routes = await readFile(new URL("../src/routes.super-sales-ai.js", import.meta.url), "utf8");
   assert.match(routes, /if \(force\) throw e;\n\s+return \{ brief: row\.ai_brief, at: row\.ai_brief_at, empty: !row\.ai_brief, stale: true/);
 });

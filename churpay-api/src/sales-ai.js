@@ -61,8 +61,10 @@ export async function askModel(db, { instructions, input, schema = null, name = 
   for (let attempt = 1; ; attempt += 1) {
     try { return await askModelOnce({ instructions, input, schema, name, surface, actor, maxTokens, effort, fetchImpl, env, db }); }
     catch (e) {
-      console.error(`[sales-ai] ${surface} attempt ${attempt}: ${e?.status || ""} ${e?.message || e}${e?.detail ? ` · ${e.detail}` : ""}`);
-      if (attempt >= 2 || !(e?.status >= 500 || e?.retryable)) throw e;
+      const last = attempt >= 2 || !(e?.status >= 500 || e?.retryable);
+      // only a failure that is not tried again reaches the owner's alerts (2026-10-26: Monday's review alerted on a first try that the retry fixed)
+      (last ? console.error : console.warn)(`[sales-ai] ${surface} attempt ${attempt}: ${e?.status || ""} ${e?.message || e}${e?.detail ? ` · ${e.detail}` : ""}`);
+      if (last) throw e;
       await new Promise((r) => setTimeout(r, 800));
     }
   }
