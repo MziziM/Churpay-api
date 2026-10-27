@@ -141,14 +141,20 @@ test("every Ask AI window opens with our picture: CHUR AI in the owner and churc
   assert.match(await read("../public/admin/beta-sunset.css"), /\.chur-ai-welcome\{display:flex;align-items:center;gap:14px\}/);
 });
 
-test("Growth › Social: the pill and its page line up, the plan opens for the owner only", async () => {
+test("Growth › Social and Brand: the pills and their pages line up, the plans open for the owner only", async () => {
   const html = await read("../public/super/beta.html");
-  const growth = html.slice(html.indexOf('<section class="panel" data-panel="growth">'), html.indexOf('</section>', html.indexOf('data-page="social"')));
+  const growth = html.slice(html.indexOf('<section class="panel" data-panel="growth">'), html.indexOf('</section>', html.indexOf('data-page="brand"')));
   const pills = [...growth.matchAll(/<span class="qa-label">([^<]+)<\/span>/g)].map((m) => m[1].toLowerCase());
   const pages = [...growth.matchAll(/class="section-page[^"]*" data-page="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(pages, pills, "pills switch pages by position, so the order must match");
   assert.match(html, /<script src="\/super\/growth-social\.js"><\/script>/);
   assert.match(await read("../src/routes.super-company.js"), /router\.get\("\/growth\/social-plan", requireOwner/);
+  assert.match(await read("../src/routes.super-company.js"), /router\.get\("\/growth\/brand-brief", requireOwner/, "the brief carries the bank vision: owner only");
+  assert.match(await read("../public/super/growth-social.js"), /page\('suGrowthBrand',\{path:'\/growth\/brand-brief'/);
+  const { planParts } = await import("../src/plan-fragment.js");
+  const b = planParts(await read("../src/data/brand-brief.html"));
+  assert.ok(b.content.startsWith('<section class="card beta-guide"'), "the brief starts at its guide card");
+  assert.doesNotMatch(b.content, /<script/, "no scripts in the brief");
 });
 
 test("plans are portal pages, not a copy of the portal in a pop-up: Launch, Share raise and Social", async () => {
@@ -157,7 +163,8 @@ test("plans are portal pages, not a copy of the portal in a pop-up: Launch, Shar
   assert.match(company, /LockUI\.planPage\(host,\{path:'\/company\/share-raise-plan'/);
   assert.doesNotMatch(company, /LockUI\.viewer\('(Launch 2027|Share raise)'/);
   const social = await read("../public/super/growth-social.js");
-  assert.match(social, /LockUI\.planPage\(host,\{path:'\/growth\/social-plan'/);
+  assert.match(social, /LockUI\.planPage\(host,opts\)/);
+  assert.match(social, /page\('suGrowthSocial',\{path:'\/growth\/social-plan'/);
   assert.doesNotMatch(social, /LockUI\.viewer\(/);
   const lock = await read("../public/super/lock-ui.js");
   assert.match(lock, /body\.setAttribute\('data-sunset-replaced','1'\)/, "the record-page tidier leaves the plan's cards alone");

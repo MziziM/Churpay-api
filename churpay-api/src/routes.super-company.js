@@ -23,6 +23,8 @@ const STRATEGY_PLAN = readFileSync(new URL("./data/strategy-plan.html", import.m
 // brand/documents/nevermiss-campaign.src.html, shown in Growth › Social (founder 2026-10-25: 'remove old social and add
 // nevermiss campaign'; it replaced the 90-day social plan), owner only
 const SOCIAL_PLAN = readFileSync(new URL("./data/social-plan.html", import.meta.url), "utf8");
+// brand/documents/brand-identity-brief.src.html, shown in Growth › Brand (founder 2026-10-27); it carries the bank vision, owner only
+const BRAND_BRIEF = readFileSync(new URL("./data/brand-brief.html", import.meta.url), "utf8");
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const ITEM_STATUSES = Object.freeze({ TODO: "Fill in", DONE: "In place", NOT_YET: "Not yet", NOT_NEEDED: "Not needed" });
 export const GOAL_MEASURES = Object.freeze({ PAYING_CHURCHES: "Paying churches", LIVE_CHURCHES: "Live churches (gave online in 30 days)", INCOME: "Churpay income this year (R)", CUSTOM: "Something else (you update it)" });
@@ -220,6 +222,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   router.get("/company/share-raise-plan", requireOwner, (req, res) => res.json(planResponse(SHARE_RAISE_PLAN, req)));
   router.get("/company/strategy-plan", requireOwner, (req, res) => res.json(planResponse(STRATEGY_PLAN, req)));
   router.get("/growth/social-plan", requireOwner, (req, res) => res.json(planResponse(SOCIAL_PLAN, req)));
+  router.get("/growth/brand-brief", requireOwner, (req, res) => res.json(planResponse(BRAND_BRIEF, req)));
   router.get("/company", requireOwner, wrap(async (req, res) => {
     const year = Number(req.query.year) >= 2024 && Number(req.query.year) <= 2100 ? Number(req.query.year) : thisYear();
     const [identity, items, policies, acceptances, people, minutes, members, goals, suggestions] = await Promise.all([
