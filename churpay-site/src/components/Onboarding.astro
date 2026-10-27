@@ -43,6 +43,18 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
     <!-- Step 1 · Church -->
     <fieldset class="site-form ob-step" data-step="1">
       <div class="ob-head"><b>Tell us about your church.</b><span>Just the basics. We make the join code for you.</span></div>
+      <div class="full ob-ready">
+        <b>Have these papers ready</b>
+        <span>You upload them in step 4. A photo or scan is fine: PDF, JPG, PNG or WEBP, up to 10 MB each.</span>
+        <ul>
+          <li><strong>CIPC or NPO registration</strong><small>The certificate, with the registration number on it.</small></li>
+          <li><strong>Representative's ID</strong><small>The person accountable for this application.</small></li>
+          <li><strong>Proof of bank account</strong><small>Bank letter or stamped statement in the church's name, not older than three months.</small></li>
+          <li><strong>Proof of address</strong><small>Recent proof for the church address or the representative.</small></li>
+          <li><strong>Authorisation letter or church resolution</strong><small>Only when the representative is not on the registration papers.</small></li>
+          <li class="opt"><strong>Church logo <em>optional</em></strong><small>Square PNG, JPG or WEBP. You can add it after activation.</small></li>
+        </ul>
+      </div>
       <label class="full">Church name<input name="churchName" type="text" autocomplete="organization" required /></label>
       <p class="hint full" data-joincode>Your join code is made from the church name.</p>
       <label>Country<input name="churchCountry" type="text" value="South Africa" required /></label>
@@ -183,6 +195,16 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
 .ob-services .svc label{font-size:12.5px}
 .ob-services .svc button{height:48px;padding:0 12px;border-radius:14px;border:1px solid var(--line,#E8EBEE);background:#fff;font:inherit;font-size:13px;cursor:pointer;color:var(--muted,#6B7580)}
 .ob-services .svc button[disabled]{opacity:.4;cursor:default}
+.ob-ready{grid-column:1 / -1;background:#fff;border-radius:18px;padding:16px 18px;display:grid;gap:4px;margin-bottom:6px}
+.ob-ready>b{font-size:16px;font-weight:500}
+.ob-ready>span{color:var(--muted,#6B7580);font-size:14px}
+.ob-ready ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 20px}
+.ob-ready li{display:flex;flex-direction:column;gap:2px;align-self:start;padding-left:26px;position:relative;font-size:14.5px;min-width:0}
+.ob-ready li::before{content:"";position:absolute;left:2px;top:4px;width:14px;height:14px;border-radius:5px;border:1.5px solid var(--teal-text,#066B61)}
+.ob-ready li.opt::before{border-color:var(--line,#E8EBEE)}
+.ob-ready strong{font-weight:500;color:var(--ink,#141B22)}
+.ob-ready em{font-style:normal;color:var(--muted,#6B7580);font-weight:400}
+.ob-ready small{font-size:12.5px;color:var(--muted,#6B7580);line-height:1.4}
 .ob-file input[type=file]{height:auto;padding:12px 14px;background:#fff}
 .ob-file small{font-size:12.5px;color:var(--muted,#6B7580);line-height:1.4}
 .ob-file em{font-style:normal;color:var(--muted,#6B7580);font-weight:400}
@@ -210,7 +232,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
 .ob-track dt{color:var(--muted,#6B7580)}.ob-track dd{margin:0;font-weight:500;text-align:right}
 .ob-draft{margin-top:-40px}
 @media (max-width:860px){.ob-tl{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.ob-tl .stop p{display:none}.ob-tl .stop h3{font-size:14px}.ob-tl .stop .t{font-size:12px}.ob-choice,.ob-summary{grid-template-columns:1fr}.ob-services .svc{grid-template-columns:1fr 1fr}}
-@media (max-width:860px){.ob-pills .pill small{font-size:12px}}
+@media (max-width:860px){.ob-pills .pill small{font-size:12px}.ob-ready ul{grid-template-columns:1fr}}
 </style>
 
 <script define:vars={{ API, plans, sizes, days }}>
