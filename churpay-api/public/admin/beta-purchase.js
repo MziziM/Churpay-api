@@ -71,6 +71,7 @@
     var what = row('ob-checklist', 'Ask to buy, quotes and approvals', 'Ministry leaders ask; three quotes from ' + rand(settings().quoteFrom) + '; the treasurer, the pastor and the council approve by amount', 'new', 'Add-on') +
       row('ob-mail', 'Orders, invoices and paying', 'Each order gets a number, the invoice is checked against it, and the payment is matched to the bank', 'new', 'Add-on') +
       row('ob-bank', 'Supplier bank accounts checked by two people', 'A new or changed account counts only when someone else confirms it', 'new', 'Add-on');
+    if (s === 'STOPPED') return card('Purchase', 'You stopped Purchase on ' + day(access.stoppedAt), '<div class="rows">' + row('ob-clock', 'Keep Purchase again any time', 'Everything you entered is kept and opens again as soon as you keep it', 'off', 'Stopped') + what + '</div><div class="fopts" style="margin-top:12px">' + (office() ? keepButtons() : stw('wait', 'The treasurer or an admin keeps it')) + '</div>');
     if (s === 'TRIAL_ENDED') return card('Purchase', 'Your free month ended on ' + day(access.trialEndsAt), '<div class="rows">' + row('ob-clock', 'Keep Purchase to carry on', 'Everything you entered is kept and opens again as soon as you keep it', 'wait', 'Ended') + what + '</div><div class="fopts" style="margin-top:12px">' + (office() ? keepButtons() : stw('wait', 'The treasurer or an admin keeps it')) + '</div>');
     if (s === 'LAPSED') return card('Purchase', 'The Purchase invoice is not paid', '<div class="rows">' + row('ob-statement', access.openInvoice ? 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100) : 'Pay the Purchase invoice', 'Pay it by card now, or by EFT with the invoice number as the reference; Purchase opens again as soon as it is paid', 'late', 'Unpaid') + '</div>' + (office() ? '<div class="fopts" style="margin-top:12px"><button type="button" class="chip dark" data-pu-card=""><i class="ti ti-credit-card"></i> Pay it by card</button></div>' : ''));
     return card('Purchase', 'Try it free for a month · then R199 a month on Growth', '<div class="rows">' + what + '</div><div class="fopts" style="margin-top:12px">' +
@@ -78,13 +79,17 @@
       '<p class="tiny" style="margin:10px 0 0">Nothing is charged for the free month. Before it ends Churpay emails you; keep Purchase for R199 a month or R1 990 a year, or let it close and keep what you entered.</p>');
   }
   // the line at the top of the page while the free month runs, or while a kept add-on waits for its invoice
+  // stopping (founder 2026-10-28): works to the end of the paid time; pressed twice, like Remove
+  function stopButton(access) { return office() && !access.ownerGranted && !access.stoppedAt ? '<button type="button" class="btn ghost sm danger" data-pu-stop>' + (access.state === 'TRIAL' ? 'Stop the free month' : 'Stop Purchase') + '</button>' : ''; }
   function addonLine(access) {
+    if (access.state === 'ADDON' && access.stoppedAt) return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', 'Stopped · works until ' + day(access.paidUntil), 'Nothing more is invoiced or charged. Keep Purchase again to carry on after that.', 'off', 'Stopped') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + '</div>' : '');
     if (access.state === 'TRIAL') {
       var left = Math.max(0, Math.ceil((new Date(access.trialEndsAt).getTime() - Date.now()) / 86400000));
-      return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', 'Free month · ' + left + ' day' + (left === 1 ? '' : 's') + ' left', 'It ends on ' + day(access.trialEndsAt) + '. Keep Purchase for R199 a month or R1 990 a year.', 'new', 'Free') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + '</div>' : '');
+      return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', 'Free month · ' + left + ' day' + (left === 1 ? '' : 's') + ' left', 'It ends on ' + day(access.trialEndsAt) + '. Keep Purchase for R199 a month or R1 990 a year.', 'new', 'Free') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + stopButton(access) + '</div>' : '');
     }
-    if (access.state === 'ADDON' && access.openInvoice) return '<div class="rows" style="margin-bottom:10px">' + row('ob-statement', 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100), 'Due ' + day(access.openInvoice.dueAt) + ' · pay by card, or by EFT with the invoice number as the reference', 'wait', 'To pay') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px"><button type="button" class="chip dark" data-pu-card=""><i class="ti ti-credit-card"></i> Pay it by card</button></div>' : '');
-    if (access.state === 'ADDON' && access.card && !access.ownerGranted) return '<div class="rows" style="margin-bottom:12px">' + row('ob-bank', 'Renews by card · ' + access.card.brand + ' ending ' + access.card.last4, access.paidUntil ? 'Paid up to ' + day(access.paidUntil) + ' · the next payment is taken a week before' : 'The next payment is taken a week before the paid time ends', 'ok', 'Paid') + '</div>';
+    if (access.state === 'ADDON' && access.openInvoice) return '<div class="rows" style="margin-bottom:10px">' + row('ob-statement', 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100), 'Due ' + day(access.openInvoice.dueAt) + ' · pay by card, or by EFT with the invoice number as the reference', 'wait', 'To pay') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px"><button type="button" class="chip dark" data-pu-card=""><i class="ti ti-credit-card"></i> Pay it by card</button>' + stopButton(access) + '</div>' : '');
+    if (access.state === 'ADDON' && access.card && !access.ownerGranted) return '<div class="rows" style="margin-bottom:12px">' + row('ob-bank', 'Renews by card · ' + access.card.brand + ' ending ' + access.card.last4, access.paidUntil ? 'Paid up to ' + day(access.paidUntil) + ' · the next payment is taken a week before' : 'The next payment is taken a week before the paid time ends', 'ok', 'Paid') + '</div>' + (stopButton(access) ? '<div class="fopts" style="margin:-4px 0 12px">' + stopButton(access) + '</div>' : '');
+    if (access.state === 'ADDON' && !access.ownerGranted && access.paidUntil) return '<div class="rows" style="margin-bottom:10px">' + row('ob-statement', 'Paid up to ' + day(access.paidUntil), 'The next invoice comes a week before', 'ok', 'Paid') + '</div>' + (stopButton(access) ? '<div class="fopts" style="margin:0 0 12px">' + stopButton(access) + '</div>' : '');
     return '';
   }
   function card(title, sub, body) { return '<section class="card sunset"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div>' + body + '</section>'; }
@@ -611,6 +616,19 @@
       var tr = e.target.closest('[data-pu-trial]'); if (tr) {
         tr.disabled = true;
         api('/api/admin/purchase/trial', { method: 'POST', body: {} }).then(function (r) { toast('Your free month has started · it ends on ' + day(r.trialEndsAt)); load(); }).catch(function (err) { tr.disabled = false; toast(err.message); });
+        return;
+      }
+      var sp2 = e.target.closest('[data-pu-stop]'); if (sp2) {
+        var acc = (state.data && state.data.access) || {};
+        if (sp2.getAttribute('data-confirm') !== '1') {
+          sp2.setAttribute('data-confirm', '1');
+          sp2.textContent = acc.state === 'TRIAL' ? 'Press again: the free month ends now' : acc.paidUntil ? 'Press again: it works until ' + day(acc.paidUntil) + ', then stops' : 'Press again: Purchase closes now';
+          return;
+        }
+        sp2.disabled = true;
+        api('/api/admin/purchase/stop', { method: 'POST', body: {} })
+          .then(function (r) { toast(r.worksUntil ? 'Stopped · Purchase works until ' + day(r.worksUntil) + '. Nothing more is charged.' : 'Stopped · Purchase is closed. Everything you entered is kept.'); load(); })
+          .catch(function (err) { sp2.disabled = false; toast(err.message); });
         return;
       }
       var cd = e.target.closest('[data-pu-card]'); if (cd) {

@@ -1,5 +1,11 @@
 [
   {
+    "at": "2026-10-28T09:00:00+02:00",
+    "title": "Stop Purchase any time",
+    "body": "On Growth, the treasurer or an admin can stop the Purchase add-on under Money › Purchase. It keeps working to the end of the time you have paid for, nothing more is invoiced or charged, and the saved card is removed. Keep it again whenever you like; everything you entered is still there.",
+    "audience": "PAYING"
+  },
+  {
     "at": "2026-10-28T08:00:00+02:00",
     "title": "Purchase report for the AGM",
     "body": "Money › Purchase › AGM report: what the church bought in the year, by ministry, budget line and supplier, with every exception the members should see (fewer quotes, not the cheapest, emergencies, the council's yes, invoice differences, bank account changes). Print it for the meeting or download the list.",

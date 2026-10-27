@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { resolveChurchPlatformFeeConfig, normalizePlatformFeeTierCode } from "./platform-fees.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
-import { addonState, startPurchaseTrial, keepPurchase, payAddonByCard, verifyAddonCard } from "./purchase-billing.js";
+import { addonState, startPurchaseTrial, keepPurchase, payAddonByCard, verifyAddonCard, stopPurchase } from "./purchase-billing.js";
 import { paystackApi } from "./payments/paystack-gateway.js";
 import {
   PURCHASE_ADDON,
@@ -131,7 +131,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
     r[method](path, requireStaff, wrap(async (req, res) => {
       if (write) {
         const access = await purchaseAccess(db, church(req));
-        if (!canUse(access)) throw fail(403, access.state === "UPGRADE" ? "Purchase is on Church+, or Growth with the Purchase add-on." : access.state === "LAPSED" ? "The Purchase invoice is not paid. Pay it to carry on." : "Purchase is an add-on on Growth. Start the free month, or keep it, under Money › Purchase.", "PURCHASE_NOT_ON");
+        if (!canUse(access)) throw fail(403, access.state === "UPGRADE" ? "Purchase is on Church+, or Growth with the Purchase add-on." : access.state === "LAPSED" ? "The Purchase invoice is not paid. Pay it to carry on." : access.state === "STOPPED" ? "Your church stopped Purchase. Keep it again under Money › Purchase to carry on." : access.state === "TRIAL_ENDED" ? "Your free month of Purchase ended. Keep it under Money › Purchase to carry on." : "Purchase is an add-on on Growth. Start the free month, or keep it, under Money › Purchase.", "PURCHASE_NOT_ON");
       }
       await fn(req, res);
     }));
@@ -305,6 +305,13 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const billing = req.body?.billing === "ANNUAL" ? "ANNUAL" : req.body?.billing === "MONTHLY" ? "MONTHLY" : null;
     const out = await payAddonByCard({ churchId: church(req), billing, payerEmail: me?.email || c?.contact_email, payerName: me?.full_name, actorId: req.user.id, paystack: paystackApi });
     await log(db, req, "CARD_CHECKOUT", { detail: { invoice: out.invoiceNumber, amountCents: out.amountCents } });
+    res.json({ ok: true, ...out });
+  }, { write: false });
+  // the church stops the add-on: works to the end of the paid time, nothing more invoiced or charged (founder 2026-10-28)
+  route("post", "/admin/purchase/stop", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin stops Purchase for the church.");
+    const out = await stopPurchase(church(req), { memberId: req.user.id, reason: clean(req.body?.reason, 500) });
+    await log(db, req, "STOPPED", { detail: { worksUntil: out.worksUntil, voided: out.voided } });
     res.json({ ok: true, ...out });
   }, { write: false });
   route("post", "/admin/purchase/pay-card/verify", async (req, res) => {

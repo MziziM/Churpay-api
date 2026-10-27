@@ -62,7 +62,7 @@ export async function keepPurchase(churchId, { billing = "MONTHLY", memberId = n
     `insert into church_addons (church_id, code, status, billing, grace_until, requested_at, requested_by, updated_at)
      values ($1,'PURCHASE','ACTIVE',$2,$3,now(),$4,now())
      on conflict (church_id, code) do update set status='ACTIVE', billing=excluded.billing, grace_until=greatest(coalesce(church_addons.grace_until, excluded.grace_until), excluded.grace_until),
-       requested_at=now(), requested_by=excluded.requested_by, ended_at=null, updated_at=now()`,
+       requested_at=now(), requested_by=excluded.requested_by, ended_at=null, stopped_at=null, stopped_by=null, stop_reason=null, updated_at=now()`,
     [churchId, plan, grace, memberId]
   );
   if (!reused && emailInvoice) await sendSubscriptionInvoiceEmail({ invoiceId: invoice.id, actor: "Purchase add-on" }).catch((e) => console.error("[purchase-billing] invoice email failed", e?.message || e));
@@ -76,7 +76,7 @@ export async function applyAddonInvoicePaid(invoiceRow, client = db) {
     `insert into church_addons (church_id, code, status, billing, paid_until, started_at, updated_at) values ($1,'PURCHASE','ACTIVE',$2,$3,now(),now())
      on conflict (church_id, code) do update set status='ACTIVE', billing=excluded.billing,
        paid_until=greatest(coalesce(church_addons.paid_until, excluded.paid_until), excluded.paid_until), grace_until=null,
-       started_at=coalesce(church_addons.started_at, now()), ended_at=null, updated_at=now()`,
+       started_at=coalesce(church_addons.started_at, now()), ended_at=null, stopped_at=null, stopped_by=null, stop_reason=null, updated_at=now()`,
     [invoiceRow.church_id, billing, invoiceRow.period_end]
   );
 }
@@ -87,9 +87,11 @@ export function addonState(addon, now = new Date()) {
   const t = now.getTime();
   const at = (v) => (v ? new Date(v).getTime() : 0);
   const trialUsed = !!addon.trial_started_at;
-  if (addon.status === "ACTIVE" && (addon.owner_granted || at(addon.paid_until) > t || at(addon.grace_until) > t)) {
-    return { state: "ADDON", billing: addon.billing, paidUntil: addon.paid_until, graceUntil: addon.paid_until && at(addon.paid_until) > t ? null : addon.grace_until, ownerGranted: !!addon.owner_granted, trialUsed };
+  const stopped = addon.stopped_at ? { stoppedAt: addon.stopped_at } : {};
+  if (addon.status === "ACTIVE" && (addon.owner_granted || at(addon.paid_until) > t || (!addon.stopped_at && at(addon.grace_until) > t))) {
+    return { state: "ADDON", billing: addon.billing, paidUntil: addon.paid_until, graceUntil: addon.paid_until && at(addon.paid_until) > t ? null : addon.grace_until, ownerGranted: !!addon.owner_granted, trialUsed, ...stopped };
   }
+  if (addon.stopped_at) return { state: "STOPPED", stoppedAt: addon.stopped_at, paidUntil: addon.paid_until, trialUsed };
   if (addon.status === "TRIAL" && at(addon.trial_ends_at) > t) return { state: "TRIAL", trialEndsAt: addon.trial_ends_at, trialUsed: true };
   if (addon.status === "ACTIVE") return { state: "LAPSED", billing: addon.billing, trialUsed };
   if (trialUsed) return { state: "TRIAL_ENDED", trialEndsAt: addon.trial_ends_at, trialUsed: true };
@@ -104,7 +106,7 @@ export async function runPurchaseAddonJobs({ now = new Date(), paystack = null }
   const out = { renewed: 0, trialReminders: 0, errors: 0 };
   const due = await db.any(
     `select a.church_id, a.billing, a.paid_until from church_addons a
-      where a.code='PURCHASE' and a.status='ACTIVE' and not a.owner_granted and a.paid_until is not null and a.paid_until < $1::timestamptz + interval '7 days'
+      where a.code='PURCHASE' and a.status='ACTIVE' and not a.owner_granted and a.stopped_at is null and a.paid_until is not null and a.paid_until < $1::timestamptz + interval '7 days'
         and not exists (select 1 from church_subscription_invoices i where i.church_id=a.church_id and i.kind='ADDON' and i.status='ISSUED')`,
     [now]
   ).catch((e) => (e?.code === "42P01" || e?.code === "42703" ? [] : Promise.reject(e)));
@@ -288,4 +290,45 @@ export async function chargeSavedAddonCard({ churchId, invoiceId, paystack }) {
     return { status: "DECLINED", reason: data.gateway_response || null };
   }
   return { status: "PENDING" }; // the webhook finishes it
+}
+
+/**
+ * The church stops Purchase (founder 2026-10-28). It keeps working to the end of the time already paid for; an open
+ * add-on invoice is cancelled, nothing more is invoiced or charged, and the saved card is removed. A free month ends
+ * now. Keeping Purchase again later clears the stop. Returns until when it still works (null: closed now).
+ */
+export async function stopPurchase(churchId, { memberId = null, reason = "" } = {}) {
+  const a = await db.oneOrNone("select * from church_addons where church_id=$1 and code='PURCHASE'", [churchId]);
+  if (!a || !["ACTIVE", "TRIAL"].includes(a.status) || a.stopped_at) throw fail(409, "Purchase is not running for your church.", "NOT_RUNNING");
+  if (a.owner_granted) throw fail(409, "Churpay switched Purchase on for your church. Ask Churpay to switch it off.", "OWNER_GRANTED");
+  const paidUntil = a.status === "ACTIVE" && a.paid_until && new Date(a.paid_until) > new Date() ? a.paid_until : null;
+  const note = String(reason || "").trim().slice(0, 500) || null;
+  const voided = await db.tx(async (t) => {
+    const v = await t.any(
+      `update church_subscription_invoices set status='VOID', voided_at=now(), void_reason='Purchase stopped by the church', updated_at=now()
+        where church_id=$1 and kind='ADDON' and status='ISSUED' returning invoice_number`,
+      [churchId]
+    );
+    await t.none("update church_addon_card_payments set status='FAILED' where church_id=$1 and status='PENDING'", [churchId]);
+    await t.none(
+      `update church_addons set stopped_at=now(), stopped_by=$2, stop_reason=$3, grace_until=null,
+              card_authorization=null, card_email=null, card_brand=null, card_last4=null, card_exp=null,
+              status=case when $4::timestamptz is null then 'ENDED' else status end, ended_at=case when $4::timestamptz is null then now() else ended_at end,
+              trial_ends_at=case when status='TRIAL' then least(trial_ends_at, now()) else trial_ends_at end, updated_at=now()
+        where church_id=$1 and code='PURCHASE'`,
+      [churchId, memberId, note, paidUntil]
+    );
+    return v.map((r) => r.invoice_number);
+  });
+  const c = await db.oneOrNone("select name from churches where id=$1", [churchId]);
+  const who = memberId ? await db.oneOrNone("select full_name from members where id=$1", [memberId]) : null;
+  const words = paidUntil ? `It works until ${day(paidUntil)}, the end of the time already paid for.` : "It closed straight away.";
+  await sendEmail({
+    to: process.env.SUPER_ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "support@churpay.com",
+    subject: `Purchase stopped: ${c?.name || "a church"}`,
+    text: `${c?.name || "A church"} stopped the Purchase add-on${who?.full_name ? ` (${who.full_name})` : ""}. ${words}${voided.length ? ` Cancelled invoice ${voided.join(", ")}.` : ""}${note ? ` Their reason: ${note}` : ""}`,
+    html: `<p><b>${String(c?.name || "A church").replace(/</g, "&lt;")}</b> stopped the Purchase add-on${who?.full_name ? ` (${String(who.full_name).replace(/</g, "&lt;")})` : ""}.</p><p>${words}${voided.length ? ` Cancelled invoice ${voided.join(", ")}.` : ""}</p>${note ? `<p>Their reason: ${note.replace(/</g, "&lt;")}</p>` : ""}`,
+    idempotencyKey: `purchase-stopped-${churchId}-${Date.now()}`,
+  }).catch((e) => console.error("[purchase-billing] stop email failed", e?.message || e));
+  return { worksUntil: paidUntil, voided };
 }

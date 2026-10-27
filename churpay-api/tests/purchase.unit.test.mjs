@@ -176,3 +176,21 @@ test("the AGM report: what was bought, from whom, against which line, and where 
   assert.match(page, /Print for the AGM/);
   assert.match(page, /Download the purchases \(CSV\)/);
 });
+
+test("a church stops the add-on itself: works to the end of the paid time, nothing more invoiced or charged, the card removed", async () => {
+  const src = await readFile(new URL("../src/purchase-billing.js", import.meta.url), "utf8");
+  const fn = new Function(`${src.slice(src.indexOf("export function addonState"), src.indexOf("/**\n * Daily:")).replace("export function", "function")}; return addonState;`)();
+  const now = new Date("2026-11-10T10:00:00Z");
+  assert.equal(fn({ status: "ACTIVE", paid_until: "2026-11-20", stopped_at: "2026-11-05" }, now).state, "ADDON", "stopped but paid up: still on");
+  assert.equal(fn({ status: "ACTIVE", paid_until: "2026-11-01", stopped_at: "2026-10-25" }, now).state, "STOPPED");
+  assert.equal(fn({ status: "ACTIVE", grace_until: "2026-12-01", stopped_at: "2026-11-05" }, now).state, "STOPPED", "a stop ends the grace of an unpaid invoice");
+  assert.match(src, /void_reason='Purchase stopped by the church'/);
+  assert.match(src, /card_authorization=null, card_email=null/);
+  assert.match(src, /and a\.stopped_at is null and a\.paid_until is not null/, "renewals skip a stopped add-on");
+  assert.match(src, /stopped_at=null, stopped_by=null, stop_reason=null/, "keeping it again clears the stop");
+  const routes = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
+  assert.match(routes, /route\("post", "\/admin\/purchase\/stop"/);
+  const page = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
+  assert.match(page, /data-pu-stop/);
+  assert.match(page, /Press again: it works until /);
+});

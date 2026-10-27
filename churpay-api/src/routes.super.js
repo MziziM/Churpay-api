@@ -4455,7 +4455,8 @@ router.get("/churches/:churchId/addons/purchase", requireSuperOwner, async (req,
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
     const addon = await db.oneOrNone(
       `select status, billing, requested_at as "requestedAt", started_at as "startedAt", ended_at as "endedAt", set_by as "setBy",
-              trial_ends_at as "trialEndsAt", paid_until as "paidUntil", grace_until as "graceUntil", owner_granted as "ownerGranted"
+              trial_ends_at as "trialEndsAt", paid_until as "paidUntil", grace_until as "graceUntil", owner_granted as "ownerGranted",
+              stopped_at as "stoppedAt", stop_reason as "stopReason"
          from church_addons where church_id=$1 and code='PURCHASE'`,
       [churchId]
     ).catch(() => null);

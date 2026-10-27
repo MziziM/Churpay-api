@@ -1348,6 +1348,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var now=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/addons/purchase');
     var a=now&&now.addon, d=function(v){ return v?new Date(v).toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}):''; };
     var where=!a?'Not started. The church can start its free month from Money › Purchase.'
+      :a.stoppedAt?'Stopped by the church on '+d(a.stoppedAt)+(a.status==='ACTIVE'&&a.paidUntil?', works until '+d(a.paidUntil):'')+'.'+(a.stopReason?' Their reason: '+a.stopReason+'.':'')
       :a.ownerGranted&&a.status==='ACTIVE'?'On, given by Churpay (no invoice).'
       :a.status==='TRIAL'?'Free month, ends '+d(a.trialEndsAt)+'.'
       :a.status==='ACTIVE'?(a.paidUntil?'Paid up to '+d(a.paidUntil)+'.':'Kept, waiting for the first invoice to be paid'+(a.graceUntil?' (open until '+d(a.graceUntil)+')':'')+'.')
