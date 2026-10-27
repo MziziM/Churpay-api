@@ -7384,6 +7384,20 @@ function GiveScreen({ navigation, route }) {
     profile?.church?.name ||
     profile?.organization?.name ||
     t("Your church");
+  // the church's own look on Home (founder 2026-10-27): cover photo, welcome line and links set in the portal's Branding
+  const [churchLook, setChurchLook] = useState(null);
+  const churchLookKey = profile?.churchId || profile?.church?.id || profile?.organizationId || "";
+  useEffect(() => {
+    let alive = true;
+    if (!churchLookKey) return undefined;
+    getMyChurchProfile()
+      .then((res) => { if (alive) setChurchLook((res?.church || res?.organization)?.look || null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [churchLookKey]);
+  const homeLogoUri = getChurchLogoUri(profile);
+  const lookLinks = Array.isArray(churchLook?.links) ? churchLook.links : [];
+  const showChurchLook = !!(churchLook?.coverUrl || churchLook?.welcomeLine || lookLinks.length || homeLogoUri);
 
   useEffect(() => {
     if (activeGivingMode !== "OWN") return;
@@ -8178,14 +8192,39 @@ function GiveScreen({ navigation, route }) {
         rightOnlyOnTablet
         left={
           <>
-      {/* church header */}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
-        <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
-          <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
+      {/* church header: the church's own look when it has one (cover photo, big logo, welcome line, links) */}
+      {showChurchLook ? (
+        <View style={{ backgroundColor: memberPalette.card, borderRadius: ui(22), overflow: "hidden" }}>
+          {churchLook?.coverUrl ? <Image source={{ uri: churchLook.coverUrl }} style={{ width: "100%", height: ui(150) }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+          <View style={{ paddingHorizontal: ui(16), paddingTop: churchLook?.coverUrl ? ui(0) : ui(14), paddingBottom: ui(14), gap: ui(6) }}>
+            <View style={{ flexDirection: churchLook?.coverUrl ? "column" : "row", alignItems: churchLook?.coverUrl ? "flex-start" : "center", gap: ui(12) }}>
+              {homeLogoUri ? (
+                <View style={{ marginTop: churchLook?.coverUrl ? ui(-44) : ui(0), width: ui(churchLook?.coverUrl ? 88 : 64), height: ui(churchLook?.coverUrl ? 88 : 64), borderRadius: ui(churchLook?.coverUrl ? 44 : 32), backgroundColor: "#FFFFFF", borderWidth: ui(churchLook?.coverUrl ? 4 : 0), borderColor: memberPalette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                  <Image source={{ uri: homeLogoUri }} style={{ width: ui(churchLook?.coverUrl ? 76 : 56), height: ui(churchLook?.coverUrl ? 76 : 56) }} resizeMode="contain" accessibilityLabel={churchName} />
+                </View>
+              ) : null}
+              <View style={{ flex: churchLook?.coverUrl ? undefined : 1, minWidth: ui(0) }}>
+                <Text numberOfLines={2} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(17) }}>{churchName}</Text>
+                {churchLook?.welcomeLine ? <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), marginTop: ui(2) }}>{churchLook.welcomeLine}</Text> : null}
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8), marginTop: ui(4) }}>
+              {lookLinks.map((link) => (
+                <SmallButton key={link.kind} tone={link.kind === "live" ? "action" : "ghost"} label={t(link.label)} onPress={() => Linking.openURL(link.url).catch(() => {})} />
+              ))}
+              <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
+            </View>
+          </View>
         </View>
-        <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
-      </View>
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
+          <View style={{ flex: 1, minWidth: ui(0) }}>
+            <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
+            <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
+          </View>
+          <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
+        </View>
+      )}
 
       {givenThisYearCard}
 

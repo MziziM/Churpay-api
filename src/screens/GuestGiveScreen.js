@@ -2,7 +2,7 @@
 // GuestGive → GuestDetails → hosted Paystack checkout (PaymentCheckout) → GuestSuccess.
 // Scan: read a Churpay QR (giving link or join code) without an account.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, Share, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Image, Linking, Pressable, Share, Text, TextInput, View, useWindowDimensions } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../components/ui/Screen";
@@ -209,19 +209,33 @@ export function GuestGiveScreen({ navigation, route }) {
     );
   }
 
+  const guestLogo = String(church?.logoUrl || context?.church?.logoUrl || "").trim();
   const shownFunds = showAllFunds ? funds : funds.slice(0, 8);
   const moreCount = funds.length > 8 && !showAllFunds ? funds.length - 7 : 0;
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      {/* church header */}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
-        <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Giving as a guest")}</Text>
-          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{church?.name || context?.church?.name || joinCode}</Text>
+      {/* church header: a visitor sees whose church this is, the logo large (founder 2026-10-27) */}
+      {guestLogo ? (
+        <View style={{ alignItems: "center", gap: ui(6), paddingTop: ui(4) }}>
+          <View style={{ width: ui(112), height: ui(112), borderRadius: ui(56), backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 1, borderColor: palette.card }}>
+            <Image source={{ uri: guestLogo }} style={{ width: ui(98), height: ui(98) }} resizeMode="contain" accessibilityLabel={church?.name || context?.church?.name || joinCode} />
+          </View>
+          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(19), textAlign: "center" }}>{church?.name || context?.church?.name || joinCode}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8) }}>
+            <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Giving as a guest")}</Text>
+            <SmallButton tone="ghost" label={t("Change")} onPress={() => setPicking(true)} />
+          </View>
         </View>
-        <SmallButton tone="ghost" label={t("Change")} onPress={() => setPicking(true)} />
-      </View>
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
+          <View style={{ flex: 1, minWidth: ui(0) }}>
+            <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Giving as a guest")}</Text>
+            <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{church?.name || context?.church?.name || joinCode}</Text>
+          </View>
+          <SmallButton tone="ghost" label={t("Change")} onPress={() => setPicking(true)} />
+        </View>
+      )}
 
       {/* sign-in bar */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>

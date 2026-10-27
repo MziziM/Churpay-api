@@ -26,6 +26,7 @@ import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createPassItOnRouter } from "./routes.pass-it-on.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
+import { createChurchLookRouter, createChurchLookPublicRouter } from "./church-look.js";
 import { createPastorDiaryRouter } from "./pastor-diary.js";
 import { createTestimoniesRouter } from "./testimonies.js";
 import { summaryCache } from "./summary-cache.js";
@@ -60200,6 +60201,9 @@ router.use(createPurchaseRouter({ db, requireStaff }));
 router.use(createPassItOnRouter({ db, requireStaff }));
 // the link a supplier opens to send a quote or an invoice (/s/<token>, public/supplier.html)
 router.use(createPurchasePublicRouter({ db }));
+// the church's own look in the app: cover photo, welcome line, links; calendar photos (founder 2026-10-27)
+router.use(createChurchLookRouter({ db, requireStaff }));
+router.use(createChurchLookPublicRouter({ db }));
 
 router.use(createChurchCalendarRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 

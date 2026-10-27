@@ -5,6 +5,7 @@
 // rows immediately, so rosters, plans, the kiosk and the pastors app see them months ahead.
 import express from "express";
 import { cachedHandler } from "./summary-cache.js";
+import { cleanImageDataUrl } from "./church-look.js";
 
 export const CALENDAR_KINDS = ["SERVICE", "EVENT", "MEETING", "OUTREACH", "CAMP", "CONFERENCE", "HOLIDAY", "OTHER"];
 export const CALENDAR_RECURRENCES = ["NONE", "WEEKLY", "MONTHLY", "YEARLY"];
@@ -66,9 +67,35 @@ function rowToActivity(row) {
     startTime: row.start_time || null, endTime: row.end_time || null, venue: row.venue || null, notes: row.notes || null, recurrence: row.recurrence || "NONE",
     recurrenceUntil: row.recurrence_until || null, createsService: !!row.creates_service, visibleToMembers: row.visible_to_members !== false, status: row.status || "ACTIVE",
     isOnline: row.is_online === true, onlineUrl: row.online_url || null, illo: cleanIllo(row.illo),
+    photoUrl: row.photo_at ? activityPhotoUrl(row.id, row.photo_at) : null,
     createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
+
+// A calendar activity's photo or poster (founder 2026-10-27): kept in church_calendar_activity_photos, served by
+// GET /api/public/church-life/calendar/:id/photo (src/church-look.js), so the year's list never carries pictures.
+const publicBase = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+function activityPhotoUrl(id, at) {
+  return `${publicBase()}/api/public/church-life/calendar/${id}/photo?v=${new Date(at).getTime()}`;
+}
+function eventPosterUrl(id) {
+  return `${publicBase()}/api/public/church-life/events/${id}/poster-image`;
+}
+/** body.photo: a data URL sets the picture, null or "" removes it, absent leaves it as it is. */
+async function savePhoto(db, churchId, activityId, body) {
+  if (!body || !Object.hasOwn(body, "photo")) return;
+  if (body.photo === null || body.photo === "") {
+    await db.none("delete from church_calendar_activity_photos where activity_id = $1 and church_id = $2", [activityId, churchId]);
+    return;
+  }
+  const dataUrl = cleanImageDataUrl(body.photo);
+  await db.none(
+    `insert into church_calendar_activity_photos (activity_id, church_id, data_url, updated_at) values ($1, $2, $3, now())
+     on conflict (activity_id) do update set data_url = excluded.data_url, updated_at = now()`,
+    [activityId, churchId, dataUrl]
+  );
+}
+const PHOTO_AT_SQL = "(select p.updated_at from church_calendar_activity_photos p where p.activity_id = a.id) as photo_at";
 
 /** A join link is only useful if it is a real http(s) address, and it goes in front of members, so anything
  *  else is dropped rather than shown. An online activity with no link is fine: it just says "online". */
@@ -199,7 +226,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     const churchRow = await db.oneOrNone(`select admin_portal_settings from churches where id=$1`, [churchId]);
     const schedule = normalizeSchedule(churchRow?.admin_portal_settings?.serviceSchedule);
     const activities = (await db.manyOrNone(
-      `select * from church_calendar_activities where church_id=$1 and status <> 'DELETED' ${forMembers ? "and visible_to_members=true and status='ACTIVE'" : ""} and starts_on <= $3::date and coalesce(recurrence_until, case when recurrence='NONE' then starts_on else $3::date end) >= $2::date order by starts_on, start_time`,
+      `select a.*, ${PHOTO_AT_SQL} from church_calendar_activities a where a.church_id=$1 and a.status <> 'DELETED' ${forMembers ? "and a.visible_to_members=true and a.status='ACTIVE'" : ""} and a.starts_on <= $3::date and coalesce(a.recurrence_until, case when a.recurrence='NONE' then a.starts_on else $3::date end) >= $2::date order by a.starts_on, a.start_time`,
       [churchId, from, to]
     )).map(rowToActivity);
     const services = await db.manyOrNone(
@@ -214,7 +241,8 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       [churchId, from, to]
     );
     const events = await db.manyOrNone(
-      `select id, title, illo, starts_at as "startsAt", ends_at as "endsAt", venue, status, capacity from church_events where church_id=$1 and starts_at is not null and (starts_at at time zone 'UTC')::date between $2::date and $3::date ${forMembers ? "and upper(coalesce(status,'DRAFT'))='PUBLISHED'" : ""} order by starts_at`,
+      `select id, title, illo, starts_at as "startsAt", ends_at as "endsAt", venue, status, capacity,
+              (coalesce(poster_data_url, '') <> '' or coalesce(poster_url, '') <> '') as "hasPoster" from church_events where church_id=$1 and starts_at is not null and (starts_at at time zone 'UTC')::date between $2::date and $3::date ${forMembers ? "and upper(coalesce(status,'DRAFT'))='PUBLISHED'" : ""} order by starts_at`,
       [churchId, from, to]
     );
     const items = [];
@@ -223,7 +251,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     activities.forEach((a) => {
       activityOccurrences({ starts_on: a.startsOn, recurrence: a.recurrence, recurrence_until: a.recurrenceUntil }, from, to).forEach((date) => {
         const linked = serviceByActivityDate.get(`${a.id}|${date}`) || null;
-        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, illo: (linked && cleanIllo(linked.illo)) || a.illo || null, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
+        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, illo: (linked && cleanIllo(linked.illo)) || a.illo || null, imageUrl: a.photoUrl || null, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
       });
     });
     services.filter((s) => !s.activityId).forEach((s) => {
@@ -232,7 +260,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       items.push({ type: "service", kind: "SERVICE", source, title: s.serviceName, date: String(s.serviceDate).slice(0, 10), time: s.startsAt ? new Date(s.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, venue: s.location, illo: cleanIllo(s.illo), serviceId: s.id, published: s.published !== false, isOnline: s.isOnline === true, onlineUrl: s.onlineUrl || null, hasCheckIns: !!s.hasCheckIns, comingCount: Number(s.comingCount || 0), guestCount: Number(s.guestCount || 0), notComingCount: Number(s.notComingCount || 0) });
     });
     events.forEach((e) => {
-      items.push({ type: "event", kind: "EVENT", title: e.title, date: new Date(e.startsAt).toLocaleDateString("en-CA", { timeZone: DEFAULT_TIMEZONE }), time: new Date(e.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }), venue: e.venue, illo: cleanIllo(e.illo), eventId: e.id, status: e.status, capacity: e.capacity });
+      items.push({ type: "event", kind: "EVENT", title: e.title, date: new Date(e.startsAt).toLocaleDateString("en-CA", { timeZone: DEFAULT_TIMEZONE }), time: new Date(e.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }), venue: e.venue, illo: cleanIllo(e.illo), imageUrl: e.hasPoster && String(e.status || "").toUpperCase() === "PUBLISHED" ? eventPosterUrl(e.id) : null, eventId: e.id, status: e.status, capacity: e.capacity });
     });
     // weekly schedule days that have no service row yet are still "given"
     const haveService = new Set(services.map((s) => `${String(s.serviceDate).slice(0, 10)}|${String(s.serviceName || "").trim().toLowerCase()}`));
@@ -256,6 +284,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
 
   admin("post", "/admin/church-life/calendar/activities", "services.write", async (req, res) => {
     const body = req.body || {};
+    if (body.photo) cleanImageDataUrl(body.photo); // a bad picture is refused before anything is saved
     const title = str(body.title, 120); if (!title) throw fail(400, "Give the activity a name.");
     const kind = str(body.kind, 20).toUpperCase() || "EVENT"; if (!CALENDAR_KINDS.includes(kind)) throw fail(400, "Choose a kind for the activity.");
     const startsOn = isoDate(body.startsOn || body.date); if (!startsOn) throw fail(400, "Pick a date (YYYY-MM-DD).");
@@ -272,6 +301,8 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$18,$19) returning *`,
       [church(req), req.user.organization_id || req.user.organizationId || church(req), campusId, title, kind, startsOn, endsOn, startTime, endTime, str(body.venue, 180) || null, str(body.notes, 1000) || null, recurrence, recurrenceUntil, createsService, body.visibleToMembers !== false && body.visibleToMembers !== "false", req.user.id, asBool(body.isOnline), onlineLink(body.onlineUrl), cleanIllo(body.illo)]
     );
+    await savePhoto(db, church(req), row.id, body);
+    row.photo_at = (await db.oneOrNone("select updated_at from church_calendar_activity_photos where activity_id = $1", [row.id]))?.updated_at || null;
     let servicesCreated = 0;
     if (createsService) {
       const result = await materializeCalendarServices(db, church(req), { from: startsOn, to: capHorizon(recurrenceUntil || startsOn), activityId: row.id, actorId: req.user.id });
@@ -285,6 +316,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     const existing = await db.oneOrNone(`select * from church_calendar_activities where id=$1 and church_id=$2 and status <> 'DELETED'`, [req.params.id, church(req)]);
     if (!existing) throw fail(404, "Activity not found.");
     const body = req.body || {};
+    if (body.photo) cleanImageDataUrl(body.photo);
     const title = Object.hasOwn(body, "title") ? str(body.title, 120) : existing.title; if (!title) throw fail(400, "Give the activity a name.");
     const venue = Object.hasOwn(body, "venue") ? (str(body.venue, 180) || null) : existing.venue;
     const notes = Object.hasOwn(body, "notes") ? (str(body.notes, 1000) || null) : existing.notes;
@@ -307,6 +339,8 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       `update church_calendar_activities set title=$3, venue=$4, notes=$5, start_time=$6, end_time=$7, status=$8, visible_to_members=$9, updated_by=$10, kind=$11, creates_service=$12, is_online=$13, online_url=$14, illo=$15, updated_at=now() where id=$1 and church_id=$2 returning *`,
       [existing.id, church(req), title, venue, notes, startTime, endTime, status, visible, req.user.id, kind, createsService, isOnline, onlineUrl, illo]
     );
+    await savePhoto(db, church(req), existing.id, body);
+    row.photo_at = (await db.oneOrNone("select updated_at from church_calendar_activity_photos where activity_id = $1", [existing.id]))?.updated_at || null;
     const today = todayIso();
     let servicesRemoved = 0;
     if (wasService && !createsService) {
@@ -366,6 +400,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       items: items.map((i) => ({
         type: i.type, kind: i.kind, title: i.title, date: i.date, endsOn: i.endsOn || null, time: i.time || null,
         venue: i.venue || null, isOnline: i.isOnline === true, onlineUrl: i.onlineUrl || null,
+        illo: i.illo || null, imageUrl: i.imageUrl || null,
         serviceId: i.serviceId || null, eventId: i.eventId || null,
         myResponse: i.serviceId && mine.has(String(i.serviceId)) ? mine.get(String(i.serviceId)).response : null,
         myGuests: i.serviceId && mine.has(String(i.serviceId)) ? mine.get(String(i.serviceId)).guests : 0,

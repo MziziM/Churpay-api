@@ -197,7 +197,8 @@ test("a word that does something is a button in every portal and app; a word tha
   assert.doesNotMatch(pAlt, /·/, "no dots between words on the pastor app either");
   const app = await read("../../App.js");
   assert.doesNotMatch(app, /<Text style=\{\{ color: art\.artDark, fontFamily: Brand\.fonts\.bodyMedium, fontSize: ui\(12\) \}\}>\{t\("Change"\)\}<\/Text>/, "Change is a pill");
-  assert.equal((app.match(/<SmallButton tone="ghost" label=\{t\("Change"\)\}/g) || []).length, 3);
+  // 4: member Home has one in the church-look header and one in the plain header (only one shows; 2026-10-27)
+  assert.equal((app.match(/<SmallButton tone="ghost" label=\{t\("Change"\)\}/g) || []).length, 4);
 });
 
 test("Team pay says 'Sales rep' only for a Sales login, never for the owner and never twice (founder 2026-10-21)", async () => {

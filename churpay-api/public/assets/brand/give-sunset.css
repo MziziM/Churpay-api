@@ -35,6 +35,11 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .sun-church-hd .lg{width:36px;height:36px;border-radius:50%;background:var(--cp-pale2);display:grid;place-items:center;overflow:hidden}
 .sun-church-hd .lg svg{width:26px;height:24px;display:block}
 .sun-church-hd .lg img{width:36px;height:36px;object-fit:cover;display:block}
+.sun-church-hd.has-logo{flex-direction:column;align-items:stretch;gap:12px;background:transparent;box-shadow:none;padding:2px 0 0}
+.sun-church-hd.has-logo img.wm{height:18px;align-self:flex-start;opacity:.85}
+.sun-church-hd.has-logo .big{align-self:center;width:112px;height:112px;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;border:1px solid var(--cp-pale2)}
+.sun-church-hd.has-logo .big img{width:98px;height:98px;object-fit:contain;display:block}
+.sun-has-logo:not(.project-mode) .giving-heading{text-align:center}
 .giving-heading{order:-1;display:grid;gap:2px;padding:2px 2px 0}
 .giving-kicker{display:none!important}
 .title,.project-mode .title{margin:0!important;font-size:26px!important;line-height:1.15!important;font-weight:500!important;letter-spacing:-.02em;color:var(--cp-text)!important;text-wrap:balance}

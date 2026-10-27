@@ -152,12 +152,25 @@
       '<label class="fld" data-cal-online-url' + (activity && activity.isOnline ? '' : ' hidden') + '><span>Join link (optional)</span><input name="onlineUrl" maxlength="500" placeholder="meet.google.com/abc-defg-hij" value="' + esc(activity && activity.onlineUrl ? activity.onlineUrl : '') + '"></label>' +
       (isEdit ? '' : '<label class="fld half"><span>Repeats</span><select name="recurrence"><option value="NONE">Once</option><option value="WEEKLY">Every week</option><option value="MONTHLY">Every month</option><option value="YEARLY">Every year</option></select></label><label class="fld half"><span>Until</span><input name="recurrenceUntil" type="date" value="' + state.year + '-12-31"></label>') +
       '<label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="1000" placeholder="Anything the team should know">' + esc(activity && activity.notes ? activity.notes : '') + '</textarea></label>' +
+      // a photo or poster members see on the calendar in the app (founder 2026-10-27)
+      '<div class="fld cal-photo"><span>Photo or poster (optional)</span><div class="cal-photo-row"><div class="cal-photo-prev" data-cal-photo-prev>' + (activity && activity.photoUrl ? '<img src="' + esc(activity.photoUrl) + '" alt="">' : svg('ob-cal')) + '</div><div class="cal-photo-acts"><label class="btn ghost sm">' + (activity && activity.photoUrl ? 'Change photo' : 'Choose a photo') + '<input type="file" accept="image/png,image/jpeg,image/webp" data-cal-photo-file hidden></label><button type="button" class="btn ghost sm" data-cal-photo-remove' + (activity && activity.photoUrl ? '' : ' style="display:none"') + '>Remove</button></div></div><small>Members see it on the calendar in the app. JPG, PNG or WebP.</small></div>' +
       (window.ChurpayIllos ? window.ChurpayIllos.picker({ name: 'illo', value: activity && activity.illo, kind: 'activity', text: activity ? activity.title : '', extra: kind, autoFrom: 'title' }) : '') +
       (isEdit ? '' : '<div class="note-row" data-cal-service-note' + (kind === 'SERVICE' ? '' : ' hidden') + '>' + svg('ob-church') + '<div><b>A service will be created for check-in</b><span>It shows in Services, the pastors app, the kiosk and the plans.</span></div></div>') +
       '<div class="mf">' + (isEdit ? '<button type="button" class="btn ghost sm" data-cal-cancel-activity>' + (activity.status === 'CANCELLED' ? 'Restore' : 'Cancel activity') + '</button><button type="button" class="btn ghost sm" data-cal-delete>Delete</button><span class="sp"></span>' : '') + '<button type="button" class="btn ghost sm" data-cal-close>Close</button><button type="submit" class="btn block" style="width:auto;margin:0;padding:0 16px">' + (isEdit ? 'Save changes' : 'Add to calendar') + '</button></div><div class="cal-error" hidden></div></form>';
     document.body.appendChild(wrap);
     var form = wrap.querySelector('form');
+    var photoChange; // undefined: leave it; a data URL: set it; null: remove it
+    var photoInput = wrap.querySelector('[data-cal-photo-file]');
+    if (photoInput) photoInput.addEventListener('change', function () {
+      var file = photoInput.files && photoInput.files[0]; if (!file) return;
+      shrinkPhoto(file).then(function (dataUrl) {
+        photoChange = dataUrl;
+        var prev = wrap.querySelector('[data-cal-photo-prev]'); if (prev) prev.innerHTML = '<img src="' + dataUrl + '" alt="">';
+        var rm = wrap.querySelector('[data-cal-photo-remove]'); if (rm) rm.style.display = ''; // .btn outranks [hidden]
+      }).catch(showError);
+    });
     wrap.addEventListener('click', function (e) {
+      if (e.target.closest('[data-cal-photo-remove]')) { photoChange = null; var prev = wrap.querySelector('[data-cal-photo-prev]'); if (prev) prev.innerHTML = svg('ob-cal'); e.target.closest('[data-cal-photo-remove]').style.display = 'none'; if (photoInput) photoInput.value = ''; return; }
       if (e.target.closest('[data-cal-close]')) { closeModal(); return; } // outside clicks keep the form (founder 2026-09-27)
       var ob = e.target.closest('[data-cal-online]');
       if (ob) { var urlField = wrap.querySelector('[data-cal-online-url]'); if (urlField) urlField.hidden = !ob.checked; return; }
@@ -174,6 +187,7 @@
       body.onlineUrl = body.isOnline ? String(f.get('onlineUrl') || '').trim() : '';
       var kindBtn = wrap.querySelector('[data-kind].on'); body.kind = kindBtn ? kindBtn.getAttribute('data-kind') : 'EVENT';
       if (wrap.querySelector('.illo-field')) body.illo = String(f.get('illo') || '').trim() || null;
+      if (photoChange !== undefined) body.photo = photoChange;
       save(body);
     });
     function showError(err) { var box = wrap.querySelector('.cal-error'); if (box) { box.hidden = false; box.textContent = err.message || 'Could not save.'; } }
@@ -186,6 +200,31 @@
     var first = form.querySelector('input[name="title"]'); if (first) first.focus();
   }
   function closeModal() { var m = document.getElementById('betaCalendarModal'); if (m) m.remove(); }
+  // A phone photo is several MB: shrink it to at most 1280px and about 900 KB of JPEG before it is sent.
+  function shrinkPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\/(png|jpe?g|webp)$/i.test(String(file.type || ''))) return reject(new Error('Use a JPG, PNG or WebP picture.'));
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('Could not read that picture.')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('Could not open that picture.')); };
+        img.onload = function () {
+          var canvas = document.createElement('canvas'); var ctx = canvas.getContext('2d');
+          var sizes = [1280, 1024, 800], qualities = [0.82, 0.72, 0.62];
+          for (var s = 0; s < sizes.length; s += 1) {
+            var ratio = Math.min(1, sizes[s] / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+            canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * ratio)); canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            for (var q = 0; q < qualities.length; q += 1) { var out = canvas.toDataURL('image/jpeg', qualities[q]); if (out.length <= 1200000) return resolve(out); }
+          }
+          reject(new Error('That picture is too large. Use a smaller one.'));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
   function toast(text) { var t = document.createElement('div'); t.className = 'band cal-toast'; t.textContent = text; document.body.appendChild(t); window.setTimeout(function () { t.remove(); }, 3200); }
 
   document.addEventListener('click', function (e) {

@@ -34,6 +34,7 @@ import {
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { normalizeDeviceUsername } from "./device-credentials.js";
 import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
+import { loadChurchLook } from "./church-look.js";
 
 const router = express.Router();
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
@@ -4214,7 +4215,9 @@ router.get("/church/me", requireAuth, async (req, res) => {
 
     // isDemo lets tooling (the smoke scripts' guard) tell the shared demo church from a real one
     const payload = toOrganizationPayload(church);
-    const organization = { ...payload.church, isDemo: await isDemoChurch(member.church_id) };
+    // look: the church's cover photo, welcome line and links for member Home (founder 2026-10-27)
+    const look = await loadChurchLook(db, member.church_id).catch(() => null);
+    const organization = { ...payload.church, isDemo: await isDemoChurch(member.church_id), look };
     return res.json({ ...payload, church: organization, organization });
   } catch (err) {
     console.error("[church/me]", err?.message || err, err?.stack);

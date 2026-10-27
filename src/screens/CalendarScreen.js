@@ -1,7 +1,7 @@
 // What's on at church (2026-09-15): the year the church published, month by month, with the day-before
 // answer ("I'm coming" / "Can't make it") on anything that is a real service. Locked member-app language.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
@@ -108,6 +108,7 @@ export function CalendarScreen({ navigation, route }) {
     });
     return [...map.entries()].sort((a, b) => a[0] - b[0]);
   }, [shown]);
+  const nextWithPhoto = useMemo(() => shown.find((i) => i.imageUrl && String(i.date || "") >= today) || null, [shown, today]);
 
   const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
   const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(10) };
@@ -209,6 +210,18 @@ export function CalendarScreen({ navigation, route }) {
         />
       ) : null}
 
+      {/* the next activity the church gave a photo or poster shows it large (founder 2026-10-27) */}
+      {!loading && loadedYear === year && nextWithPhoto ? (
+        <View style={[cardStyle, { padding: 0, overflow: "hidden" }]}>
+          <Image source={{ uri: nextWithPhoto.imageUrl }} style={{ width: "100%", height: ui(180) }} resizeMode="cover" accessibilityLabel={nextWithPhoto.title} />
+          <View style={{ paddingHorizontal: ui(14), paddingBottom: ui(14), gap: ui(2) }}>
+            <Text style={label}>{t("Next up")}</Text>
+            <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(17) }}>{nextWithPhoto.title}</Text>
+            <Text style={label}>{`${dayOf(nextWithPhoto.date)} ${t(MONTHS[monthOf(nextWithPhoto.date)])} · ${metaFor(nextWithPhoto)}`}</Text>
+          </View>
+        </View>
+      ) : null}
+
       {!loading && loadedYear === year ? months.map(([m, list]) => (
         <View key={m} style={{ gap: ui(8) }}>
           <SectionLabel>{t(MONTHS[m])}</SectionLabel>
@@ -220,6 +233,7 @@ export function CalendarScreen({ navigation, route }) {
             const head = (
               <Row
                 icon={item.illo || KIND_ICON[item.kind] || "ob-cal"}
+                image={item.imageUrl || undefined}
                 title={`${dayOf(item.date)} · ${item.title}`}
                 meta={metaFor(item)}
                 trailing={item.isOnline ? <StatusWord kind="new">{t("Online")}</StatusWord> : undefined}

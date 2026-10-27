@@ -3464,6 +3464,17 @@
         {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
         {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
       ] },
+      // the church's own look on member Home (founder 2026-10-27): cover photo, welcome line, links
+      saveChurchLook:{ title:'Your church in the app', detail:'A cover photo across the top of member Home, one welcome line and your links. Your logo shows large on the photo.', cta:'Save', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Cover photo (your building or your people)', name:'coverFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'},
+        {label:'Remove the cover photo', name:'removeCover', inputType:'checkbox', value:false},
+        {label:'Welcome line (up to 140 letters)', name:'welcomeLine', placeholder:'Welcome home. Sunday service at 09:00.', value:function(){ return (live.church && live.church.look && live.church.look.welcomeLine) || ''; }},
+        {label:'Watch live link (YouTube or Facebook live)', name:'live', placeholder:'youtube.com/@yourchurch/live', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('live')},
+        {label:'Website', name:'website', placeholder:'yourchurch.co.za', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('website')},
+        {label:'Facebook', name:'facebook', placeholder:'facebook.com/yourchurch', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('facebook')},
+        {label:'Instagram', name:'instagram', placeholder:'instagram.com/yourchurch', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('instagram')},
+        {label:'YouTube', name:'youtube', placeholder:'youtube.com/@yourchurch', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('youtube')}
+      ] },
       saveKioskLanguage:{ title:'Kiosk language', detail:'The language your door and kids tablets show. The tablets change the next time they load; members still choose their own language in the app.', cta:'Save kiosk language', mode:'Live posting', modeClass:'live', fields:[
         {label:'Kiosk language', name:'kioskLanguage', type:'select', options:[{label:'English', value:'en'}, {label:'isiZulu', value:'zu'}, {label:'Sesotho', value:'st'}], value:function(){ return (live.portalSettings && live.portalSettings.kioskLanguage) || 'en'; }}
       ] },
@@ -3770,7 +3781,7 @@
       admin:{
         'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['editServiceTimes','saveChurchProfile','saveCampus'] },
         users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['addChurchLogin','saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
-        branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding'] },
+        branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding', 'saveChurchLook'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
         messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates, usage and extra messages.', render:renderMessagingPage, actions:['buyMessages','saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
         subscription:{ title:'Subscription', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','requestSubscriptionInvoice','cancelSubscription'] },
@@ -12539,6 +12550,14 @@
       saveBranding:function(payload){
         return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'soweto-sunset'), loginShortcuts:String(payload.loginShortcuts || '') } })
           .then(function(){ return refreshLiveResult('Branding saved.'); });
+      },
+      saveChurchLook:function(payload){
+        var body = { welcomeLine:String(payload.welcomeLine || '').trim(), links:{ live:payload.live || '', website:payload.website || '', facebook:payload.facebook || '', instagram:payload.instagram || '', youtube:payload.youtube || '' } };
+        var cover = payload.coverFile ? compressProjectImageFile(payload.coverFile) : Promise.resolve(payload.removeCover ? null : undefined);
+        return cover.then(function(dataUrl){
+          if(dataUrl !== undefined) body.cover = dataUrl;
+          return apiRequest('/api/admin/church-look', { method:'PUT', body:body });
+        }).then(function(){ return refreshLiveResult('Saved. Members see it the next time they open the app.'); });
       },
       saveKioskLanguage:function(payload){
         return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ kioskLanguage:String(payload.kioskLanguage || 'en') } })

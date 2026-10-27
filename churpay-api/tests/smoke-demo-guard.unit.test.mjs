@@ -73,7 +73,7 @@ test("every smoke entry point goes through the guard, and none defaults to Great
     assert.match(src, /await demoJoinCodeFromToken\(\)/, pub);
   }
   const auth = await readFile(new URL("../src/routes.auth.js", import.meta.url), "utf8");
-  assert.match(auth, /const organization = \{ \.\.\.payload\.church, isDemo: await isDemoChurch\(member\.church_id\) \};/);
+  assert.match(auth, /const organization = \{ \.\.\.payload\.church, isDemo: await isDemoChurch\(member\.church_id\), look \};/);
 });
 
 test("the demo runner signs in its own smoke member, files no real church application, and never prints a password", async () => {

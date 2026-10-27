@@ -1,0 +1,151 @@
+// The church's own look in the member app (founder 2026-10-27: "yes build all"): a cover photo across the top of
+// member Home, one welcome line, and the church's links (watch live, website, Facebook, Instagram, YouTube). The
+// logo stays where it is (churches.logo_url). Pictures are data URLs kept out of every list query and served by
+// their own public image routes, so the app loads them like any picture.
+import express from "express";
+
+export const LOOK_LINK_KINDS = Object.freeze(["live", "website", "facebook", "instagram", "youtube"]);
+const LINK_LABELS = { live: "Watch live", website: "Website", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube" };
+export const LOOK_IMAGE_MAX_LENGTH = 1_600_000; // about 1,2 MB of picture; the portal shrinks photos before sending
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+export function cleanLookLink(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) return null;
+    return url.toString().slice(0, 400);
+  } catch {
+    return null;
+  }
+}
+
+export function cleanImageDataUrl(value, max = LOOK_IMAGE_MAX_LENGTH) {
+  const raw = String(value || "").trim();
+  if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(raw)) throw fail(400, "Use a JPG, PNG or WebP picture.");
+  if (raw.length > max) throw fail(413, "That picture is too large. Use one under 1 MB.");
+  return raw;
+}
+
+export function parseImageDataUrl(value) {
+  const m = /^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/is.exec(String(value || ""));
+  if (!m) return null;
+  return { mimeType: m[1].toLowerCase().replace("jpg", "jpeg"), buffer: Buffer.from(m[2].replace(/\s+/g, ""), "base64") };
+}
+
+const publicBase = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+
+export function shapeLook(churchId, row) {
+  const links = row?.links && typeof row.links === "object" ? row.links : {};
+  return {
+    coverUrl: row?.cover_updated_at ? `${publicBase()}/api/public/churches/${churchId}/cover-image?v=${new Date(row.cover_updated_at).getTime()}` : null,
+    welcomeLine: row?.welcome_line || null,
+    links: LOOK_LINK_KINDS.filter((k) => links[k]).map((k) => ({ kind: k, label: LINK_LABELS[k], url: links[k] })),
+  };
+}
+
+export async function loadChurchLook(db, churchId) {
+  const row = await db.oneOrNone("select cover_updated_at, welcome_line, links from church_looks where church_id = $1", [churchId]).catch((err) => {
+    if (err?.code === "42P01") return null;
+    throw err;
+  });
+  return shapeLook(churchId, row);
+}
+
+export function createChurchLookRouter({ db, requireStaff }) {
+  const r = express.Router();
+  const wrap = (fn) => async (req, res) => {
+    try { await fn(req, res); } catch (e) {
+      const status = e.status || 500;
+      if (status === 500) console.error("[church-look]", e?.message || e);
+      res.status(status).json({ error: status === 500 ? "Could not save the church's look. Please retry." : e.message });
+    }
+  };
+  const office = (req) => ["admin", "super", "pastor"].includes(String(req.user?.role || "").toLowerCase());
+
+  r.get("/admin/church-look", requireStaff, wrap(async (req, res) => {
+    res.json({ ok: true, look: await loadChurchLook(db, req.user.church_id) });
+  }));
+
+  // body: cover (data URL to set, null to remove, absent to keep), welcomeLine, links { live, website, ... }
+  r.put("/admin/church-look", requireStaff, wrap(async (req, res) => {
+    if (!office(req)) throw fail(403, "Only the church office or the pastor can change how the app looks.");
+    const churchId = req.user.church_id;
+    const body = req.body || {};
+    const current = await db.oneOrNone("select * from church_looks where church_id = $1", [churchId]);
+    const welcome = Object.hasOwn(body, "welcomeLine") ? (String(body.welcomeLine || "").trim().replace(/\s+/g, " ").slice(0, 140) || null) : (current?.welcome_line || null);
+    const links = { ...(current?.links || {}) };
+    if (body.links && typeof body.links === "object") {
+      for (const kind of LOOK_LINK_KINDS) {
+        if (!Object.hasOwn(body.links, kind)) continue;
+        const raw = String(body.links[kind] || "").trim();
+        const clean = cleanLookLink(raw);
+        if (raw && !clean) throw fail(400, `The ${LINK_LABELS[kind]} link is not a web address.`);
+        if (clean) links[kind] = clean; else delete links[kind];
+      }
+    }
+    let cover = current?.cover_data_url || null;
+    let coverAt = current?.cover_updated_at || null;
+    if (Object.hasOwn(body, "cover")) {
+      if (body.cover === null || body.cover === "") { cover = null; coverAt = null; }
+      else { cover = cleanImageDataUrl(body.cover); coverAt = new Date(); }
+    }
+    const row = await db.one(
+      `insert into church_looks (church_id, cover_data_url, cover_updated_at, welcome_line, links, updated_by, updated_at)
+       values ($1, $2, $3, $4, $5::jsonb, $6, now())
+       on conflict (church_id) do update set cover_data_url = excluded.cover_data_url, cover_updated_at = excluded.cover_updated_at,
+         welcome_line = excluded.welcome_line, links = excluded.links, updated_by = excluded.updated_by, updated_at = now()
+       returning cover_updated_at, welcome_line, links`,
+      [churchId, cover, coverAt, welcome, JSON.stringify(links), req.user.id]
+    );
+    res.json({ ok: true, look: shapeLook(churchId, row) });
+  }));
+
+  return r;
+}
+
+/** Public picture routes: the cover photo and a calendar activity's photo, for an active church. */
+export function createChurchLookPublicRouter({ db }) {
+  const r = express.Router();
+  const uuid = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ""));
+  const send = (res, dataUrl) => {
+    const image = parseImageDataUrl(dataUrl);
+    if (!image?.buffer?.length) return res.status(404).send("Image not found");
+    res.setHeader("Content-Type", image.mimeType);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.status(200).send(image.buffer);
+  };
+  r.get("/public/churches/:churchId/cover-image", async (req, res) => {
+    try {
+      if (!uuid(req.params.churchId)) return res.status(404).send("Image not found");
+      const row = await db.oneOrNone(
+        `select l.cover_data_url from church_looks l join churches c on c.id = l.church_id and coalesce(c.active, true) where l.church_id = $1`,
+        [req.params.churchId]
+      );
+      return send(res, row?.cover_data_url);
+    } catch (err) {
+      console.error("[church-look/cover-image]", err?.message || err);
+      return res.status(500).send("Image unavailable");
+    }
+  });
+  r.get("/public/church-life/calendar/:activityId/photo", async (req, res) => {
+    try {
+      if (!uuid(req.params.activityId)) return res.status(404).send("Image not found");
+      const row = await db.oneOrNone(
+        `select p.data_url from church_calendar_activity_photos p
+           join church_calendar_activities a on a.id = p.activity_id and a.status = 'ACTIVE' and a.visible_to_members
+           join churches c on c.id = a.church_id and coalesce(c.active, true)
+          where p.activity_id = $1`,
+        [req.params.activityId]
+      );
+      return send(res, row?.data_url);
+    } catch (err) {
+      console.error("[church-look/calendar-photo]", err?.message || err);
+      return res.status(500).send("Image unavailable");
+    }
+  });
+  return r;
+}
