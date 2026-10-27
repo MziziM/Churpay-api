@@ -1482,6 +1482,9 @@ const normalizeCheckoutPricing = (payload, amount, fallbackPricing = null) => {
     tierCode: source.tierCode ?? source.platformFeeTierCode ?? fallback.tierCode ?? null,
     tierLabel: source.tierLabel ?? source.platformFeeTierLabel ?? fallback.tierLabel ?? null,
     superadminCutAmount: source.superadminCutAmount ?? fallback.superadminCutAmount,
+    // "Add the card fee": the cover is part of the gift; intendedAmount is what the member typed
+    coverCardFee: roundCurrency(Number(source.coverCardFee || 0)),
+    intendedAmount: roundCurrency(source.intendedAmount ?? donationAmount),
   };
 };
 const estimateCashPricing = (amount) => {
@@ -12695,6 +12698,10 @@ function ConfirmScreen({ navigation, route }) {
   const [serviceDate, setServiceDate] = useState(currentOrNextSundayIso());
   const [notes, setNotes] = useState("");
   const [saveCard, setSaveCard] = useState(false);
+  // "Add the card fee" (founder 2026-10-27): off unless the member turns it on; one-off card gifts in the app only
+  const [coverCardFee, setCoverCardFee] = useState(false);
+  const canCoverCardFee = !isExternalGiving && !useExternalDonationCheckout && !requestedRecurringFrequency;
+  const wantsCover = canCoverCardFee && coverCardFee;
   const [selectedSavedMethodId, setSelectedSavedMethodId] = useState("");
   const [recurringFrequency, setRecurringFrequency] = useState(requestedRecurringFrequency || "monthly");
   const [recurringCycles, setRecurringCycles] = useState("0");
@@ -12811,7 +12818,7 @@ function ConfirmScreen({ navigation, route }) {
         setPricingPreviewLoading(true);
         const response = isExternalGiving
           ? await getExternalGivingPricingPreview({ joinCode, amount: amt })
-          : await getPaymentPricingPreview({ amount: amt });
+          : await getPaymentPricingPreview({ amount: amt, coverCardFee: wantsCover });
         if (!cancelled) {
           setPricingPreview(normalizeCheckoutPricing(response, amt, fallbackPricing));
         }
@@ -12825,12 +12832,13 @@ function ConfirmScreen({ navigation, route }) {
     return () => {
       cancelled = true;
     };
-  }, [amount, externalGiving?.joinCode, fallbackPricing, isExternalGiving]);
+  }, [amount, externalGiving?.joinCode, fallbackPricing, isExternalGiving, wantsCover]);
 
   const getPaymentAttemptKey = useCallback(({ useSavedCard = false, savedPaymentMethodId = "" } = {}) => {
     const signature = [
       fund?.id || "",
       Number(amount || 0).toFixed(2),
+      wantsCover ? "cover" : "",
       useSavedCard ? "saved" : "checkout",
       savedPaymentMethodId || "",
       anonymousGiving ? "anonymous" : "named",
@@ -12839,7 +12847,7 @@ function ConfirmScreen({ navigation, route }) {
       paymentAttemptRef.current = { signature, key: makeClientIdempotencyKey() };
     }
     return paymentAttemptRef.current.key;
-  }, [amount, anonymousGiving, fund?.id]);
+  }, [amount, anonymousGiving, fund?.id, wantsCover]);
 
   const createIntent = async ({ useSavedCard = false, savedPaymentMethodId = "" } = {}) => {
     try {
@@ -12869,6 +12877,7 @@ function ConfirmScreen({ navigation, route }) {
             anonymous: anonymousGiving,
             idempotencyKey: getPaymentAttemptKey({ useSavedCard, savedPaymentMethodId }),
             campusId: givingBranch?.id,
+            coverCardFee: wantsCover,
           });
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
@@ -13033,12 +13042,15 @@ function ConfirmScreen({ navigation, route }) {
   const frequencyWord = isRecurringRequest ? String(recurringFrequencyLabel(recurringFrequency) || recurringFrequency).toLowerCase() : "once";
   const givingSub = [fund?.name, frequencyWord, isExternalGiving ? recipientChurchName : givingBranch?.name || null].filter(Boolean).join(" · ");
   const cyclesLabel = Number(recurringCycles || 0) > 0 ? t("{recurringCycles} cycles", { recurringCycles: Number(recurringCycles) }) : t("Ongoing");
+  const coverAmount = wantsCover ? Number(pricing.coverCardFee || 0) : 0;
+  const giftAmount = coverAmount > 0 ? Number(pricing.intendedAmount || amount || 0) : pricing.donationAmount;
   const summaryRows = [
-    { label: t("Donation amount"), value: money(pricing.donationAmount) },
+    { label: t("Donation amount"), value: money(giftAmount) },
+    coverAmount > 0 ? { label: t("Card fee you add"), value: money(coverAmount) } : null,
     { label: t("Processing fee"), value: processingFeeLabel },
-    { label: t("Church receives"), value: money(pricing.donationAmount) },
+    { label: t("Church receives"), value: money(giftAmount) },
     { label: t("Total charged"), value: totalChargedLabel, total: true },
-  ];
+  ].filter(Boolean);
   const selectedSavedId = usingNewCard ? "" : selectedSavedMethod?.id || selectedSavedMethodId;
   const payWithValue = hasSavedCard && selectedSavedMethod && !usingNewCard
     ? `${selectedSavedMethod.brand || t("Saved card")}${selectedSavedMethod.last4 ? ` ····${selectedSavedMethod.last4}` : ""}`
@@ -13271,8 +13283,11 @@ function ConfirmScreen({ navigation, route }) {
         right={<Circ icon="close" label={t("Cancel")} onPress={() => navigation.navigate("Give")} />}
       />
       <BigObj id="il-give" />
-      <Youre label={t("You're giving")} amount={money(pricing.donationAmount)} sub={givingSub} />
+      <Youre label={t("You're giving")} amount={money(giftAmount)} sub={givingSub} />
       <SumRows rows={summaryRows} />
+      {canCoverCardFee ? (
+        <OptToggle title={t("Add the card fee")} text={t("So the church receives the whole gift")} value={coverCardFee} onValueChange={setCoverCardFee} disabled={busy} />
+      ) : null}
       {visibilityRow}
       {isRecurringRequest ? (
         <Opt

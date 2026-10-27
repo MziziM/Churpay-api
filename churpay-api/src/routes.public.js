@@ -32,6 +32,7 @@ import {
   readPlatformFeeConfigForTier,
   resolveChurchPlatformFeeConfig,
 } from "./platform-fees.js";
+import { cardFeeCoverFor, wantsCardFeeCover } from "./card-fee-cover.js";
 import {
   buildBookDemoAdminEmail,
   buildBookDemoCustomerEmail,
@@ -1362,6 +1363,13 @@ function readCashFeeConfig() {
     enabled,
     rate: Number.isFinite(rate) && rate >= 0 ? rate : DEFAULT_CASH_RECORD_FEE_RATE,
   };
+}
+
+// "Cover the card fee" (founder 2026-10-27): the member adds Paystack's fee to the gift so the church receives the
+// whole amount they meant to give (src/card-fee-cover.js). The cover is part of the gift.
+async function cardFeeCoverForChurch(amount, churchId) {
+  const cfg = churchId ? await readFeeConfigForChurch(churchId) : readFeeConfig();
+  return cardFeeCoverFor(amount, (a) => platformFeeFor(a, cfg));
 }
 
 async function buildFeeBreakdown(amountRaw, churchId = null) {
@@ -5836,9 +5844,10 @@ router.get("/give/pricing-preview", async (req, res) => {
     if (!joinCode || !amount) return res.status(400).json({error:"A church and valid amount are required."});
     const church = await resolvePublicGivingChurchByJoinCode(joinCode);
     if (!church) return res.status(404).json({error:"Church not found."});
-    const pricing = req.query?.method === "cash" ? buildCashFeeBreakdown(amount) : await buildFeeBreakdown(amount, church.id);
+    const cover = req.query?.method !== "cash" && wantsCardFeeCover(req.query?.coverCardFee) ? await cardFeeCoverForChurch(amount, church.id) : 0;
+    const pricing = req.query?.method === "cash" ? buildCashFeeBreakdown(amount) : await buildFeeBreakdown(cover ? amount + cover : amount, church.id);
     res.set("Cache-Control", "no-store");
-    return res.json({data:{donationAmount:pricing.amount,churpayFee:pricing.platformFeeAmount,totalCharged:pricing.amountGross,billingDate:nextPublicRecurringDate()}});
+    return res.json({data:{donationAmount:pricing.amount,churpayFee:pricing.platformFeeAmount,totalCharged:pricing.amountGross,coverCardFee:cover,intendedAmount:amount,billingDate:nextPublicRecurringDate()}});
   } catch (err) {
     console.error("[public/give/pricing-preview]", err?.message);
     return res.status(503).json({error:"Could not confirm the total. Please try again."});
@@ -5966,7 +5975,8 @@ router.post("/give/payment-intents", async (req, res) => {
       return res.status(err?.status || 400).json({ error: err.message || "Project is no longer available for giving" });
     }
 
-    const pricing = await buildFeeBreakdown(amount, church.id);
+    const cardFeeCover = wantsCardFeeCover(req.body?.coverCardFee) ? await cardFeeCoverForChurch(amount, church.id) : 0;
+    const pricing = await buildFeeBreakdown(cardFeeCover ? amount + cardFeeCover : amount, church.id);
     if (publicGivingQuoteChanged(req.body, pricing)) {
       return res.status(409).json({error:"The fee changed. Review the updated total before continuing.",code:"GIVING_QUOTE_CHANGED"});
     }
@@ -6027,6 +6037,7 @@ router.post("/give/payment-intents", async (req, res) => {
         pricing.superadminCutPct,
         JSON.stringify({
           source: "PUBLIC_GIVE",
+          ...(cardFeeCover ? { coverCardFee: cardFeeCover, intendedAmount: amount } : {}),
           churchId: church.id,
           campusId: await publicGiftBranchId(church.id, req.body, linkedMember?.id || null),
           fundId: fund.id,

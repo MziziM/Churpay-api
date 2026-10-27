@@ -124,6 +124,7 @@ import {
   readPlatformFeeConfig,
   resolveChurchPlatformFeeConfig,
 } from "./platform-fees.js";
+import { cardFeeCoverFor, wantsCardFeeCover } from "./card-fee-cover.js";
 import {
   platformTierSupportsAdvancedFinance,
   platformTierSupportsChurchPlusFinance,
@@ -9936,6 +9937,13 @@ async function sendChurchEventCancellationEmail({
   }
 }
 
+// "Cover the card fee" (founder 2026-10-27): the member adds Paystack's fee to the gift so the church receives the
+// whole amount they meant to give (src/card-fee-cover.js). The cover is part of the gift.
+async function cardFeeCoverForChurch(amount, churchId) {
+  const cfg = churchId ? await readFeeConfigForChurch(churchId) : readFeeConfig();
+  return cardFeeCoverFor(amount, (a) => platformFeeFor(a, cfg));
+}
+
 async function buildFeeBreakdown(amountRaw, churchId = null) {
   const amount = toCurrencyNumber(amountRaw);
   const cfg = churchId ? await readFeeConfigForChurch(churchId) : readFeeConfig();
@@ -17827,8 +17835,9 @@ router.get("/payment-intents/pricing-preview", requireAuth, async (req, res) => 
     if (!member.church_id) return res.status(400).json({ error: "Join a church first" });
     if (!(await ensureChurchAcceptsGiving(member.church_id, res))) return;
 
-    const pricing = await buildFeeBreakdown(amount, member.church_id);
-    return res.json({ pricing: serializeFeeBreakdown(pricing) });
+    const cover = wantsCardFeeCover(req.query?.coverCardFee) ? await cardFeeCoverForChurch(amount, member.church_id) : 0;
+    const pricing = await buildFeeBreakdown(cover ? amount + cover : amount, member.church_id);
+    return res.json({ pricing: { ...serializeFeeBreakdown(pricing), coverCardFee: cover, intendedAmount: amount } });
   } catch (err) {
     if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
       return res.status(Number(err.statusCode)).json({
@@ -18012,7 +18021,8 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       }
     }
 
-    const pricing = await buildFeeBreakdown(amt, churchId);
+    const cardFeeCover = wantsCardFeeCover(req.body?.coverCardFee) ? await cardFeeCoverForChurch(amt, churchId) : 0;
+    const pricing = await buildFeeBreakdown(cardFeeCover ? amt + cardFeeCover : amt, churchId);
     const payerFields = buildMemberGivingPayerFields(member, "member", anonymousGiving);
 
     if (wantsSaveCard) {
@@ -18077,6 +18087,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       savedPaymentMethodId: selectedPaymentMethodId || null,
       payerType: payerFields.payerType,
     }, anonymousGiving);
+    if (cardFeeCover) Object.assign(memberGivingMetadata, { coverCardFee: cardFeeCover, intendedAmount: amt });
 
     if (paymentsDisabled) {
       try {

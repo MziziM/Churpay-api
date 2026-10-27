@@ -52,5 +52,11 @@
     "title": "Members give without fees on Growth and Church+",
     "body": "From today members pay no Churpay fee on their gifts when the church is on Growth or Church+: a R500 tithe costs the member R500. Your church keeps the price it has now (R499 or R1 499 a month) until 30 April 2027, then a founding price of R599 or R1 799 until 30 April 2028. Paystack's card fee still comes off each payout, as before. Starter is unchanged.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-10-27T22:00:00+02:00",
+    "title": "Members can add the card fee",
+    "body": "When giving by card, a member can now tick \"Add the card fee\". Paystack's fee is added to the gift, so your church receives the whole amount they meant to give. It is off unless the member chooses it, and the receipt shows the full amount given.",
+    "audience": "ALL"
   }
 ]

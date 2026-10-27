@@ -1782,8 +1782,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             </label>
           </div>
 
+          <label id="coverFeeField" class="checkbox-field">
+            <input id="coverFeeInput" type="checkbox" />
+            <span>Add the card fee (<b id="coverFeeAmount">R 0.00</b>) so the church receives the whole gift</span>
+          </label>
           <ul class="fee-list giving-fee-list" aria-label="Fee breakdown">
             <li><span>Amount</span><strong id="amountLabel">R 0.00</strong></li>
+            <li id="coverFeeRow" class="hidden"><span>Card fee you are adding</span><strong id="coverFeeLabel">R 0.00</strong></li>
             <li><span>Churpay platform fee</span><strong id="feeLabel">R 0.00</strong></li>
             <li class="total"><span>Total charged</span><strong id="totalLabel">R 0.00</strong></li>
           </ul>
@@ -1944,6 +1949,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       var openAppBtn = document.getElementById("openAppBtn");
       var amountLabel = document.getElementById("amountLabel");
       var feeLabel = document.getElementById("feeLabel");
+      var coverFeeField = document.getElementById("coverFeeField");
+      var coverFeeInput = document.getElementById("coverFeeInput");
+      var coverFeeAmount = document.getElementById("coverFeeAmount");
+      var coverFeeRow = document.getElementById("coverFeeRow");
+      var coverFeeLabel = document.getElementById("coverFeeLabel");
       var totalLabel = document.getElementById("totalLabel");
       var statusNode = document.getElementById("status");
       var successNode = document.getElementById("success");
@@ -2267,7 +2277,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         var dialog = document.getElementById("givingReview");
         var selectedFund = fundSelect.options[fundSelect.selectedIndex];
         document.getElementById("givingReviewRecipient").textContent = churchName + " · " + (selectedFund ? selectedFund.text : "Selected fund");
-        document.getElementById("givingReviewAmount").textContent = money(quote.donationAmount);
+        document.getElementById("givingReviewAmount").textContent = Number(quote.coverCardFee) > 0 ? (money(quote.intendedAmount) + " + card fee " + money(quote.coverCardFee)) : money(quote.donationAmount);
         document.getElementById("givingReviewFee").textContent = money(quote.churpayFee);
         document.getElementById("givingReviewTotal").textContent = money(quote.totalCharged);
         document.getElementById("givingReviewSchedule").textContent = givingFrequency === "once" ? "One-time gift" : (money(quote.totalCharged) + " " + givingFrequency + " from " + quote.billingDate + ". Continues until cancelled. Manage scheduled giving in the app.");
@@ -2277,19 +2287,42 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         return new Promise(function(resolve){ dialog.addEventListener("close",function(){resolve(dialog.returnValue === "confirm");},{once:true}); dialog.showModal(); });
       }
 
+      // "Cover the card fee" (founder 2026-10-27), the server's rule in src/card-fee-cover.js: Paystack takes 2,9% + R1
+      // (no R1 under R10) plus 15% VAT, each rounded up; the member may add it so the church receives the whole gift.
+      function paystackCardFeeFor(paid) {
+        var up = function (n) { return Math.ceil(n * 100 - 1e-6) / 100; };
+        if (!(paid > 0)) return 0;
+        var base = up(paid * 0.029 + (paid >= 10 ? 1 : 0));
+        return Math.round((base + up(base * 0.15)) * 100) / 100;
+      }
+      function cardFeeCoverFor(gift) {
+        if (!(gift > 0)) return 0;
+        var cover = paystackCardFeeFor(gift + platformFeeFor(gift));
+        for (var i = 0; i < 50; i += 1) {
+          var t = gift + cover, need = paystackCardFeeFor(t + platformFeeFor(t));
+          if (cover >= need) break;
+          cover = need;
+        }
+        return Math.round(cover * 100) / 100;
+      }
+      function coverAllowed() { return String(methodSelect.value || "paystack") !== "cash" && givingFrequency === "once"; }
+      function wantsCover() { return coverAllowed() && !!coverFeeInput.checked; }
+
       function feeBreakdown(amount) {
         var a = Number(amount || 0);
-        if (!Number.isFinite(a) || a <= 0) return { amount: 0, fee: 0, total: 0 };
+        if (!Number.isFinite(a) || a <= 0) return { amount: 0, cover: 0, fee: 0, total: 0 };
         var method = String(methodSelect.value || "paystack");
+        var cover = wantsCover() ? cardFeeCoverFor(a) : 0;
         var fee = 0;
         if (method === "cash") {
           fee = pricingCfg.cashEnabled ? (a * pricingCfg.cashRate) : 0;
         } else {
-          fee = platformFeeFor(a);
+          fee = platformFeeFor(a + cover);
         }
-        var total = a + fee;
+        var total = a + cover + fee;
         return {
           amount: Math.round(a * 100) / 100,
+          cover: cover,
           fee: Math.round(fee * 100) / 100,
           total: Math.round(total * 100) / 100,
         };
@@ -2342,6 +2375,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       function updateBreakdown() {
         var p = feeBreakdown(amountInput.value);
         amountLabel.textContent = money(p.amount);
+        coverFeeField.classList.toggle("hidden", !coverAllowed());
+        coverFeeAmount.textContent = money(cardFeeCoverFor(p.amount));
+        coverFeeRow.classList.toggle("hidden", !p.cover);
+        coverFeeLabel.textContent = money(p.cover);
         feeLabel.textContent = money(p.fee);
         totalLabel.textContent = money(p.total);
         amountDisplayNode.textContent = amountDisplayText(amountInput.value);
@@ -2816,6 +2853,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         }
 
         methodSelect.addEventListener("change", updateMethodUi);
+        coverFeeInput.addEventListener("change", updateBreakdown);
         anonymousInput.addEventListener("change", updateAnonymousUi);
         savedCardSelect.addEventListener("change", function () {
           if (givingFrequency !== "once") {
@@ -2899,7 +2937,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 
           try {
             setStatus("Confirming your total...");
-            var quoteResponse = await fetch(toApiUrl("/api/public/give/pricing-preview?joinCode=" + encodeURIComponent(context.church.joinCode) + "&amount=" + encodeURIComponent(amount) + "&method=" + encodeURIComponent(method)), {cache:"no-store"});
+            var quoteResponse = await fetch(toApiUrl("/api/public/give/pricing-preview?joinCode=" + encodeURIComponent(context.church.joinCode) + "&amount=" + encodeURIComponent(amount) + "&method=" + encodeURIComponent(method) + (wantsCover() ? "&coverCardFee=1" : "")), {cache:"no-store"});
             var quoteJson = parseJsonSafe(await quoteResponse.text());
             if (!quoteResponse.ok || !quoteJson || !quoteJson.data) throw new Error((quoteJson && quoteJson.error) || "Could not confirm the total. Please try again.");
             var quote = quoteJson.data;
@@ -2925,6 +2963,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
                 projectSlug: currentProject && currentProject.slug ? currentProject.slug : undefined,
                 amount: amount,
                 expectedTotal: quote.totalCharged,
+                coverCardFee: givingFrequency === "once" && method !== "cash" && wantsCover() ? true : undefined,
                 billingDate: givingFrequency !== "once" ? quote.billingDate : undefined,
                 frequency: givingFrequency !== "once" ? givingFrequency : undefined,
                 anonymous: anonymous,

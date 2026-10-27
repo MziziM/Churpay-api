@@ -915,7 +915,7 @@ export function removeSavedPaymentMethod(methodId) {
   return request(`/payment-methods/${encodeURIComponent(String(methodId || ""))}`, { method: "DELETE" });
 }
 
-export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous, paymentMethod, idempotencyKey, campusId } = {}) {
+export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous, paymentMethod, idempotencyKey, campusId, coverCardFee } = {}) {
   if (DEMO_MODE) {
     return request("/simulate-payment", { method: "POST", body: { fundId, amount, channel: "mobile_demo", anonymous: !!anonymous } });
   }
@@ -926,15 +926,18 @@ export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, sa
   if (anonymous) body.anonymous = true;
   if (paymentMethod) body.paymentMethod = paymentMethod;
   if (campusId) body.campusId = campusId;
+  // the member adds Paystack's card fee so the church receives the whole gift (founder 2026-10-27)
+  if (coverCardFee) body.coverCardFee = true;
   const headers = {};
   const normalizedIdempotencyKey = String(idempotencyKey || "").trim();
   if (normalizedIdempotencyKey) headers["Idempotency-Key"] = normalizedIdempotencyKey;
   return request("/payment-intents", { method: "POST", body, headers, timeoutMs: PAYMENT_WRITE_TIMEOUT });
 }
 
-export function getPaymentPricingPreview({ amount } = {}) {
+export function getPaymentPricingPreview({ amount, coverCardFee } = {}) {
   const params = new URLSearchParams();
   params.append("amount", String(amount ?? ""));
+  if (coverCardFee) params.append("coverCardFee", "1");
   return request(`/payment-intents/pricing-preview?${params.toString()}`);
 }
 
