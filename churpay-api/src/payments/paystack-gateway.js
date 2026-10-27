@@ -509,13 +509,19 @@ async function processPaystackRefundEvent({ payload = {}, eventName = "" } = {})
   };
 }
 
+// Paystack drops Google Pay from a checkout whose channel list does not name it (checked 2026-10-27: our list gave
+// card + qr, the same list with "google_pay" gave card + qr + google_pay). It rides on the card, so it goes wherever card does.
+function withGooglePay(channels) {
+  return channels.includes("card") && !channels.includes("google_pay") ? [...channels, "google_pay"] : channels;
+}
+
 function paystackCheckoutChannels() {
   const configured = String(process.env.PAYSTACK_CHECKOUT_CHANNELS || "")
     .split(",")
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
-  if (configured.length) return configured;
-  return [
+  if (configured.length) return withGooglePay(configured);
+  return withGooglePay([
     "card",
     "apple_pay",
     "bank",
@@ -526,7 +532,7 @@ function paystackCheckoutChannels() {
     "mobile_money",
     "ussd",
     "payattitude",
-  ];
+  ]);
 }
 
 function normalizePaystackChannels(value) {
