@@ -4,6 +4,7 @@
 // who gets it and both asset registers update. Sound and camera: packs for churches that are starting, raised for with a
 // fund, approved by the pastor or treasurer and ordered from the dealer. Portal: admin/beta-pass-it-on.js, beta-gear.js.
 import express from "express";
+import { REPORT_SQL } from "./pastor-reports.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import {
@@ -421,7 +422,8 @@ export function createPassItOnRouter({ db, requireStaff }) {
     const packs = await db.any("select * from gear_packs where active order by step");
     const raises = await db.any(
       `select r.*, f.name as fund_name, f.active as fund_active,
-              coalesce((select sum(t.amount) from transactions t where t.fund_id=r.fund_id and t.church_id=r.church_id and upper(coalesce(t.status,'PAID')) in ('PAID','SUCCESS','COMPLETED')), 0)::numeric as raised
+              coalesce((select sum(t.amount) from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+                         where t.fund_id=r.fund_id and t.church_id=r.church_id and upper(${REPORT_SQL.TX_BASE_STATUS_EXPR}) in ('PAID','CONFIRMED')), 0)::numeric as raised
          from church_gear_raises r join funds f on f.id=r.fund_id where r.church_id=$1`,
       [me]
     );
