@@ -3721,7 +3721,9 @@
         'cash-giving':{ title:'Cash giving', detail:'Live cash giving rows, cash confirmations, deposit creation, and deposit reconciliation.', render:renderCashGivingPage, actions:['confirmCashGivings','rejectCashGivings','cashDeposit'] },
         budget:{ title:'Budget', detail:'Board-ready income, expenditure, reserves, assumptions, approval and live variance reporting.', render:renderBudgetPage, actions:['budgetDocument','saveBudget'] },
         funds:{ title:'Funds', detail:'Live funds, QR generation, giving links, and campaign readiness.', render:renderFundsPage, actions:['createFund','generateQr'] },
-        recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' }
+        recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' },
+        // Money › Purchase (founder 2026-10-27): ask to buy, quotes, approval by amount, orders to suppliers (admin/beta-purchase.js)
+        purchase:{ title:'Purchase', detail:'Ask to buy, get quotes, approve by amount and send the order to the supplier.', render:function(card){ if(window.ChurpayPurchase) window.ChurpayPurchase.render(card); } }
       },
       people:{
         migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){(window.ChurpaySunsetMigration||window.ChurpayMigrations).render(card,{request:apiRequest});}},
@@ -3791,7 +3793,8 @@
         payroll:['payroll'],
         budget:['finance','transactions','statements'],
         'bank-imports':['statements'],
-        reports:['finance','transactions','statements']
+        reports:['finance','transactions','statements'],
+        purchase:['finance','transactions','statements','operations']
       },
       people:{
         migration:['settings'],
@@ -3861,7 +3864,7 @@
       if(panelName !== 'giving') return true;
       var tier = betaPlatformTierCode();
       var advanced = ['GROWTH','CHURCH_PLUS','ENTERPRISE'].indexOf(tier) >= 0;
-      if(['cash-giving','expenses','assets','liabilities','reports','budget'].indexOf(sectionKey) >= 0) return advanced;
+      if(['cash-giving','expenses','assets','liabilities','reports','budget','purchase'].indexOf(sectionKey) >= 0) return advanced;
       // Section 18A and pledges are on every plan since 2026-10-01 (churpay.com promised 18A on every plan)
       return true;
     }
@@ -3873,8 +3876,15 @@
     }
     // The Secretary is the church office: Church Life's calendar and the pastors' diaries, nothing else.
     function betaIsSecretary(){ return String((live.profile && live.profile.role) || '').toLowerCase() === 'secretary'; }
+    // Purchase is for the people who ask (ministry leaders) and approve (treasurer, pastor), not every volunteer login
+    var BETA_PURCHASE_ROLES = ['admin','super','finance','accountant','pastor','secretary','kids_team','connect_group_leader','comms','prayer_team_lead'];
+    function betaPurchaseVisible(){
+      var role = String((live.portalAccess && live.portalAccess.role) || (live.profile && live.profile.role) || '').toLowerCase();
+      return BETA_PURCHASE_ROLES.indexOf(role) >= 0 && betaSectionAllowed('giving', 'purchase');
+    }
     function betaSectionVisible(panelName, sectionKey){
       if(panelName === 'reports') return true;
+      if(panelName === 'giving' && sectionKey === 'purchase') return betaPurchaseVisible();
       if(betaIsSecretary()) return panelName === 'life' && (sectionKey === 'calendar' || sectionKey === 'pastor-diary');
       if(betaSectionAllowed(panelName, sectionKey)) return true;
       return panelName === 'giving' && sectionKey === 'pledges' && betaHasPortalAccess(['finance','transactions','statements']);
@@ -3882,7 +3892,7 @@
     function betaMainPanelAllowed(panelName){
       if(betaIsSecretary()) return panelName === 'life';
       if(panelName === 'home') return betaHasPortalAccess(['dashboard']);
-      if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs);
+      if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs) || betaPurchaseVisible(); // a pastor or ministry leader sees Money › Purchase only
       if(panelName === 'people') return betaHasPortalAccess(['members','operations']);
       if(panelName === 'life') return betaHasPortalAccess(['operations','communications']);
       if(panelName === 'forms') return betaHasPortalAccess(['forms']);

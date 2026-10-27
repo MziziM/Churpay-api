@@ -23,6 +23,7 @@ import { createHouseholdChildHandler } from "./household-creation.js";
 import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
+import { createPurchaseRouter } from "./routes.purchase.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
 import { createPastorDiaryRouter } from "./pastor-diary.js";
 import { createTestimoniesRouter } from "./testimonies.js";
@@ -60176,6 +60177,8 @@ router.use(createGroupWorkspaceRouter({ db, requireAuth, growth: requireChurchGr
 router.use(createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone: normalizeImportPhone }));
 
 router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+// Money › Purchase (founder 2026-10-27): ask, quotes, approval by amount, the order to the supplier
+router.use(createPurchaseRouter({ db, requireStaff }));
 
 router.use(createChurchCalendarRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 

@@ -4447,6 +4447,46 @@ router.post("/churches/:churchId/branch-price/apply", requireSuperOwner, async (
   }
 });
 
+// Purchase add-on (founder 2026-10-27: R199 a month or R1 990 a year on Growth; included on Church+). The owner switches it
+// on or off; a church asks for it from Money › Purchase.
+router.get("/churches/:churchId/addons/purchase", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const addon = await db.oneOrNone(
+      `select status, billing, requested_at as "requestedAt", started_at as "startedAt", ended_at as "endedAt", set_by as "setBy" from church_addons where church_id=$1 and code='PURCHASE'`,
+      [churchId]
+    ).catch(() => null);
+    return res.json({ addon: addon || null });
+  } catch (err) {
+    console.error("[super/addons/purchase] read error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not read the add-on." });
+  }
+});
+router.post("/churches/:churchId/addons/purchase", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const on = req.body?.on === true;
+    const billing = req.body?.billing === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+    const row = await db.one(
+      `insert into church_addons (church_id, code, status, billing, started_at, ended_at, set_by, note, updated_at)
+       values ($1, 'PURCHASE', $2, $3, case when $2 = 'ACTIVE' then now() end, case when $2 = 'ENDED' then now() end, $4, $5, now())
+       on conflict (church_id, code) do update set status = excluded.status, billing = excluded.billing,
+         started_at = case when excluded.status = 'ACTIVE' then coalesce(church_addons.started_at, now()) else church_addons.started_at end,
+         ended_at = case when excluded.status = 'ENDED' then now() else null end,
+         set_by = excluded.set_by, note = excluded.note, updated_at = now()
+       returning status, billing`,
+      [churchId, on ? "ACTIVE" : "ENDED", billing, superAdminEmail(req), normalize(req.body?.note).slice(0, 500) || null]
+    );
+    await recordSuperAudit(req, { action: on ? "addon.purchase_on" : "addon.purchase_off", targetType: "church_addon", targetId: churchId, churchId, metadata: row });
+    return res.json({ ok: true, addon: row });
+  } catch (err) {
+    console.error("[super/addons/purchase] save error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not save the add-on." });
+  }
+});
+
 router.post("/churches/:churchId/operations-subscription/discount", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);

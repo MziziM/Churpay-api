@@ -1,0 +1,353 @@
+/* beta-purchase.js — Money › Purchase (founder 2026-10-27: e-procurement, named "Purchase"). Step 1: a ministry
+   leader or the office asks to buy, the office adds quotes from the church's suppliers, the right people approve by
+   amount (treasurer; the pastor from R10 000; the council from R20 000; three quotes from R2 000), and the order goes
+   to the supplier by email. A supplier's bank account counts only once a second person confirms it from the bank
+   letter. Included on Church+; on Growth it is the Purchase add-on (R199 a month). API: /api/admin/purchase
+   (src/routes.purchase.js); rules in src/purchase-rules.js. */
+(function () {
+  var TOKEN_KEY = 'churpay.admin.token';
+  var state = { host: null, data: null, tab: 'waiting', error: '' };
+  var STEP = { TREASURER: 'Treasurer', PASTOR: 'Pastor', COUNCIL: 'Council or committee' };
+  function $(s, r) { return (r || document).querySelector(s); }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function svg(id) { return '<svg viewBox="0 0 64 60" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  function stw(kind, text) { var icon = { ok: 'circle-check-filled', new: 'sparkles', wait: 'clock', late: 'alert-circle', off: 'circle' }[kind] || 'circle'; return '<em class="stw ' + kind + '"><i class="ti ti-' + icon + '"></i>' + esc(text) + '</em>'; }
+  function rand(n) { return 'R' + Math.round(Number(n) || 0).toLocaleString('en-ZA').replace(/[\u00a0\u202f,]/g, ' '); }
+  function day(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function api(path, options) {
+    options = options || {};
+    var headers = { 'Content-Type': 'application/json' };
+    try { var token = localStorage.getItem(TOKEN_KEY); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {}
+    return fetch(path, { method: options.method || 'GET', headers: headers, body: options.body ? JSON.stringify(options.body) : undefined, credentials: 'same-origin' })
+      .then(function (res) { return res.text().then(function (text) { var json; try { json = text ? JSON.parse(text) : {}; } catch (e) { json = {}; } if (!res.ok) { var err = new Error(json.error || ('Could not complete that (' + res.status + ')')); err.code = json.code; throw err; } return json; }); });
+  }
+  function toast(text) { var t = document.createElement('div'); t.className = 'band cal-toast'; t.textContent = text; document.body.appendChild(t); window.setTimeout(function () { t.remove(); }, 3200); }
+  function me() { return (state.data && state.data.me) || {}; }
+  function role() { return String(me().role || '').toLowerCase(); }
+  function office() { return ['admin', 'finance', 'accountant'].indexOf(role()) >= 0; }
+  function requests() { return (state.data && state.data.requests) || []; }
+  function suppliers() { return (state.data && state.data.suppliers) || []; }
+  function settings() { return (state.data && state.data.settings) || { quoteFrom: 2000, pastorFrom: 10000, councilFrom: 20000 }; }
+  function myTurn(x) { return x.status === 'AWAITING_APPROVAL' && (x.waitingRoles || []).indexOf(role()) >= 0; }
+  var STATUS = {
+    QUOTING: ['wait', 'Getting quotes'], AWAITING_APPROVAL: ['wait', 'Waiting'], APPROVED: ['new', 'Approved'],
+    ORDERED: ['ok', 'Ordered'], REJECTED: ['late', 'Declined'], CANCELLED: ['off', 'Cancelled']
+  };
+  var TABS = [
+    ['waiting', 'Waiting for approval', function (x) { return x.status === 'AWAITING_APPROVAL'; }],
+    ['quoting', 'Getting quotes', function (x) { return x.status === 'QUOTING'; }],
+    ['approved', 'Approved', function (x) { return x.status === 'APPROVED'; }],
+    ['ordered', 'Ordered', function (x) { return x.status === 'ORDERED'; }],
+    ['closed', 'Declined or cancelled', function (x) { return x.status === 'REJECTED' || x.status === 'CANCELLED'; }],
+    ['suppliers', 'Suppliers', null],
+    ['rules', 'Rules', null]
+  ];
+  function illoFor(x) { var t = String((x.title || '') + ' ' + (x.category || '')).toLowerCase(); if (/mixer|sound|speaker|mic/.test(t)) return 'ob-mixer'; if (/chair/.test(t)) return 'ob-chair'; if (/food|parcel|grocer/.test(t)) return 'ob-bowl'; if (/laptop|computer|printer/.test(t)) return 'ob-laptop'; if (/project|screen/.test(t)) return 'ob-projector'; if (/bus|car|vehicle|fuel/.test(t)) return 'ob-car'; if (/light/.test(t)) return 'ob-lights'; return 'ob-checklist'; }
+
+  /* ---------- page ---------- */
+  function lockedView(access) {
+    var s = access.state;
+    if (s === 'UPGRADE') return card('Purchase', 'On Church+, or Growth with the Purchase add-on', '<div class="rows">' + row('ob-checklist', 'Ask, compare, approve and order', 'Quotes, approvals by amount and orders to suppliers, all on one trail', 'off', 'Upgrade') + '</div>');
+    var asked = s === 'ADDON_REQUESTED';
+    return card('Purchase', 'An add-on for Growth · included on Church+', '<div class="rows">' +
+      row('ob-checklist', 'Ask to buy, quotes and approvals', 'Ministry leaders ask; three quotes from ' + rand(settings().quoteFrom) + '; the treasurer, the pastor and the council approve by amount', 'new', 'Add-on') +
+      row('ob-mail', 'Orders sent to suppliers', 'Each approved purchase gets an order number the supplier puts on the invoice', 'new', 'Add-on') +
+      row('ob-bank', 'Supplier bank accounts checked by two people', 'A new or changed account counts only when someone else confirms it', 'new', 'Add-on') +
+      '</div><div class="fopts" style="margin-top:12px">' +
+      (asked ? stw('wait', 'Asked · Churpay will switch it on') : '<button type="button" class="chip dark" data-pu-addon="MONTHLY">Add Purchase · R199 a month</button><button type="button" class="chip" data-pu-addon="ANNUAL">R1 990 a year</button>') + '</div>');
+  }
+  function card(title, sub, body) { return '<section class="card sunset"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div>' + body + '</section>'; }
+  function row(icon, title, small, kind, word, attrs) { return '<div' + (attrs || '') + '>' + svg(icon) + '<span><b>' + esc(title) + '</b><small>' + esc(small) + '</small></span>' + stw(kind, word) + '</div>'; }
+
+  function render() {
+    var host = state.host; if (!host) return;
+    if (!state.data) { host.innerHTML = '<div class="sunset-overview plans"><div class="rows skel"><div></div><div></div><div></div></div>' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') + '</div>'; return; }
+    var access = state.data.access || {};
+    if (access.state !== 'INCLUDED' && access.state !== 'ADDON') { host.innerHTML = '<div class="sunset-overview plans">' + lockedView(access) + '</div>'; return; }
+    var list = requests();
+    var counts = {}; TABS.forEach(function (t) { if (t[2]) counts[t[0]] = list.filter(t[2]).length; });
+    counts.suppliers = suppliers().length;
+    var mine = list.filter(myTurn).length;
+    var tabs = TABS.map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
+    var body;
+    if (state.tab === 'suppliers') body = suppliersView();
+    else if (state.tab === 'rules') body = rulesView();
+    else {
+      var test = TABS.filter(function (t) { return t[0] === state.tab; })[0][2];
+      body = list.filter(test).map(function (x) {
+        var st = STATUS[x.status] || ['off', x.status];
+        var word = myTurn(x) ? stw('wait', 'Your turn') : x.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[x.waitingFor] || 'Waiting') : stw(st[0], st[1]);
+        var bits = [x.ref, x.ministryName || x.category, x.quotes.length + ' of ' + x.quotesNeeded + ' quotes', x.neededBy ? 'needed by ' + day(x.neededBy) : '', x.order ? x.order.poNumber : ''].filter(Boolean).join(' · ');
+        return '<div class="act" role="button" tabindex="0" data-pu-open="' + esc(x.id) + '">' + svg(illoFor(x)) + '<span><b>' + esc(x.title) + ' · ' + rand(x.amount) + '</b><small>' + esc(bits) + '</small></span>' + word + '</div>';
+      }).join('') || '<div class="quiet">' + svg('ob-checklist') + '<span><b>Nothing here</b><small>Press Ask to buy to start one</small></span>' + stw('off', 'Quiet') + '</div>';
+      body = '<div class="rows">' + body + '</div>';
+    }
+    host.innerHTML = '<div class="sunset-overview plans">' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') +
+      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
+      '<section class="card sunset"><h3>Purchase</h3><div class="sub">' + (mine ? mine + ' waiting for you · ' : '') + 'Ask, quotes, approval, order</div>' +
+      '<div class="fopts" style="margin:10px 0 4px">' + tabs + '</div>' + body +
+      '<div class="fopts" style="margin-top:12px"><button type="button" class="chip dark" data-pu-ask><i class="ti ti-plus"></i> Ask to buy</button>' + (office() ? '<button type="button" class="chip" data-pu-supplier="">Add a supplier</button>' : '') + '</div></section>' +
+      sideCard() + '</div></div>';
+  }
+  function sideCard() {
+    var s = settings();
+    var budgets = (state.data.budgets || []).slice(0, 6).map(function (b) {
+      var left = b.budget - b.spent - b.held;
+      return row('ob-coins', b.category, rand(b.spent) + ' spent · ' + rand(b.held) + ' held on orders · ' + rand(b.budget) + ' budget', left < 0 ? 'late' : 'ok', left < 0 ? 'Over' : rand(left) + ' left');
+    }).join('');
+    return '<section class="card sunset"><h3>Who says yes</h3><div class="sub">This church’s amounts · change them under Rules</div><div class="rows">' +
+      row('ob-statement', 'Under ' + rand(s.quoteFrom), 'One quote · the treasurer approves', 'ok', 'Treasurer') +
+      row('ob-statement', 'From ' + rand(s.quoteFrom), 'Three quotes, or a reason for fewer', 'wait', '3 quotes') +
+      row('ob-cert', 'From ' + rand(s.pastorFrom), 'The treasurer, then the pastor', 'wait', 'Pastor') +
+      row('ob-people', 'From ' + rand(s.councilFrom), 'Then the council or committee, with the minute', 'wait', 'Council') +
+      '</div>' + (budgets ? '<h3 style="margin-top:14px">This month’s budget</h3><div class="rows">' + budgets + '</div>' : '') + '</section>';
+  }
+  function suppliersView() {
+    var rows = suppliers().map(function (s) {
+      var bank = s.bankChangePending ? stw('wait', 'Bank to confirm') : s.bankConfirmedAt ? stw('ok', 'Bank confirmed') : stw('off', 'No bank account');
+      var bits = [s.category, s.contactName, s.email || s.phone, s.bankName ? s.bankName + ' ···' + s.bankLast4 : ''].filter(Boolean).join(' · ');
+      return '<div class="act" role="button" tabindex="0" data-pu-supplier="' + esc(s.id) + '">' + svg('ob-tools') + '<span><b>' + esc(s.name) + '</b><small>' + esc(bits || 'No details yet') + '</small></span>' + bank + '</div>';
+    }).join('') || '<div class="quiet">' + svg('ob-tools') + '<span><b>No suppliers yet</b><small>Add the shops and companies the church buys from</small></span>' + stw('off', 'Quiet') + '</div>';
+    return '<div class="rows">' + rows + '</div>';
+  }
+  function rulesView() {
+    var s = settings();
+    if (!office()) return '<div class="rows">' + row('ob-statement', 'Quotes from ' + rand(s.quoteFrom), 'Pastor from ' + rand(s.pastorFrom) + ' · council from ' + rand(s.councilFrom), 'ok', 'Rules') + '</div>';
+    return '<form class="pu-rules" style="display:grid;gap:10px;margin-top:10px;max-width:420px">' +
+      '<label class="fld"><span>Three quotes from (R)</span><input name="quoteFrom" inputmode="decimal" value="' + esc(s.quoteFrom) + '"></label>' +
+      '<label class="fld"><span>The pastor approves too from (R)</span><input name="pastorFrom" inputmode="decimal" value="' + esc(s.pastorFrom) + '"></label>' +
+      '<label class="fld"><span>The council or committee too from (R)</span><input name="councilFrom" inputmode="decimal" value="' + esc(s.councilFrom) + '"></label>' +
+      '<div class="cal-error" hidden></div><div><button type="submit" class="chip dark">Save the amounts</button></div></form>';
+  }
+
+  /* ---------- modals (centred, never closed by a tap outside) ---------- */
+  function closeModal() { var m = document.getElementById('betaPuModal'); if (m) m.remove(); }
+  function modal(title, sub, inner) {
+    closeModal();
+    var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaPuModal';
+    wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>' + esc(title) + '</b><span>' + esc(sub || '') + '</span></div><i class="ti ti-x" data-pu-close></i></div>' + inner + '</form>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', function (e) { if (e.target.closest('[data-pu-close]')) closeModal(); });
+    return wrap;
+  }
+  function showError(wrap, err) { var box = $('.cal-error', wrap); if (!box) return; box.hidden = false; box.textContent = (err && err.message) || 'Could not save.'; }
+  function busy(btn, on) { if (btn) btn.disabled = !!on; }
+  function opts(list, value, blank) { return (blank ? '<option value="">' + esc(blank) + '</option>' : '') + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(value || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+
+  function askForm() {
+    var d = state.data;
+    var ministries = (d.ministries || []).map(function (m) { return [m.id, m.name]; });
+    var cats = (d.budgets || []).map(function (b) { return [b.category, b.category]; });
+    var wrap = modal('Ask to buy', 'It goes to the church office for quotes',
+      '<label class="fld"><span>What do you need?</span><input name="title" maxlength="160" required placeholder="Sound mixer, 16 channels"></label>' +
+      '<label class="fld"><span>Why</span><textarea name="reason" rows="2" maxlength="1000" placeholder="Youth Sunday and Friday youth nights"></textarea></label>' +
+      '<label class="fld"><span>About how much (R)</span><input name="estimate" inputmode="decimal" required placeholder="18500"></label>' +
+      '<label class="fld"><span>Needed by</span><input name="neededBy" type="date"></label>' +
+      (ministries.length ? '<label class="fld"><span>Ministry</span><select name="ministryId">' + opts(ministries, '', 'Not for one ministry') + '</select></label>' : '') +
+      '<label class="fld"><span>Budget line</span>' + (cats.length ? '<select name="category">' + opts(cats, '', 'Not on a budget line') + '</select>' : '<input name="category" maxlength="80" placeholder="Equipment">') + '</label>' +
+      '<label class="fld"><span>Details for the supplier (optional)</span><textarea name="details" rows="2" maxlength="2000"></textarea></label>' +
+      '<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 4px"><input type="checkbox" name="emergency" style="width:auto;margin:0"> <span>Emergency: bought first, approved within 7 days</span></label>' +
+      '<div class="cal-error" hidden></div><div class="mf"><button type="button" class="btn ghost sm" data-pu-close>Cancel</button><span class="sp"></span><button type="submit" class="chip dark">Send for quotes</button></div>');
+    var form = $('form', wrap);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); var b = $('button[type="submit"]', wrap); busy(b, true);
+      api('/api/admin/purchase/requests', { method: 'POST', body: { title: form.title.value, reason: form.reason.value, estimate: form.estimate.value, neededBy: form.neededBy.value || null, ministryId: form.ministryId ? form.ministryId.value : null, category: form.category.value, details: form.details.value, emergency: form.emergency.checked } })
+        .then(function (r) { closeModal(); toast('Asked · ' + r.ref); state.tab = 'quoting'; load(); })
+        .catch(function (err) { busy(b, false); showError(wrap, err); });
+    });
+  }
+
+  function openRequest(x) {
+    var s = suppliers();
+    var budget = (state.data.budgets || []).filter(function (b) { return String(b.category).toLowerCase() === String(x.category || '').toLowerCase(); })[0];
+    var budgetHtml = budget ? '<div class="fld"><span>' + esc(budget.category) + ' budget this month · ' + rand(budget.budget) + '</span><p style="margin:4px 0 0">' + rand(budget.spent) + ' spent · ' + rand(budget.held) + ' held on orders · this ' + rand(x.amount) + ' · ' + (budget.budget - budget.spent - budget.held - (x.order ? 0 : x.amount) < 0 ? '<b>over budget</b>' : rand(budget.budget - budget.spent - budget.held - (x.order ? 0 : x.amount)) + ' left after') + '</p></div>' : '';
+    var cheapest = x.quotes.length ? x.quotes[0].amount : 0;
+    var quotes = x.quotes.map(function (q) {
+      var chosen = x.chosenQuoteId ? x.chosenQuoteId === q.id : q.amount === cheapest;
+      var file = q.filename ? ' <button type="button" class="btn ghost sm" data-pu-file="' + esc(q.id) + '"><i class="ti ti-file-text"></i> Open the quote</button>' : '';
+      return '<div>' + svg('ob-statement') + '<span><b>' + esc(q.supplierName) + ' · ' + rand(q.amount) + '</b><small>' + esc([q.deliveryDays != null ? q.deliveryDays + ' days to deliver' : '', q.note].filter(Boolean).join(' · ')) + file + '</small></span>' +
+        (x.status === 'QUOTING' ? '<label class="chip' + (chosen ? ' on' : '') + '" style="cursor:pointer"><input type="radio" name="chosen" value="' + esc(q.id) + '"' + (chosen ? ' checked' : '') + ' style="margin-right:6px">Choose</label>' + (office() || role() === 'pastor' ? '<button type="button" class="btn ghost sm danger" data-pu-unquote="' + esc(q.id) + '">Remove</button>' : '') : (x.chosenQuoteId === q.id ? stw('ok', 'Chosen') : stw('off', 'Not chosen'))) + '</div>';
+    }).join('') || '<div class="quiet">' + svg('ob-statement') + '<span><b>No quotes yet</b><small>' + x.quotesNeeded + ' needed for this amount</small></span>' + stw('wait', 'Quotes') + '</div>';
+    var approvals = x.steps.map(function (step) {
+      var a = (x.approvals || []).filter(function (y) { return y.step === step; }).slice(-1)[0];
+      return a ? row(step === 'COUNCIL' ? 'ob-people' : 'ob-cert', STEP[step], (a.memberName || 'Someone') + ' · ' + day(a.createdAt) + (a.note ? ' · ' + a.note : ''), a.decision === 'APPROVED' ? 'ok' : 'late', a.decision === 'APPROVED' ? 'Approved' : 'Declined')
+        : row(step === 'COUNCIL' ? 'ob-people' : 'ob-cert', STEP[step], x.waitingFor === step ? 'Waiting now' : 'After the step before', x.waitingFor === step ? 'wait' : 'off', x.waitingFor === step ? 'Waiting' : 'Later');
+    }).join('');
+    var parts = [];
+    parts.push('<div class="fld"><span>' + esc([x.ref, x.ministryName, x.category, x.requestedByName ? 'asked by ' + x.requestedByName : '', x.neededBy ? 'needed by ' + day(x.neededBy) : ''].filter(Boolean).join(' · ')) + '</span>' + (x.reason ? '<p style="margin:4px 0 0">' + esc(x.reason) + '</p>' : '') + (x.emergency ? '<p style="margin:4px 0 0">' + stw('late', 'Emergency') + '</p>' : '') + '</div>');
+    if (x.splitNote) parts.push('<div class="fld"><span>Look at this</span><p style="margin:4px 0 0">' + stw('late', 'Split order?') + ' ' + esc(x.splitNote) + '</p></div>');
+    if (x.oneQuoteReason) parts.push('<div class="fld"><span>Fewer quotes, because</span><p style="margin:4px 0 0">' + esc(x.oneQuoteReason) + '</p></div>');
+    if (x.chooseReason) parts.push('<div class="fld"><span>Not the cheapest, because</span><p style="margin:4px 0 0">' + esc(x.chooseReason) + '</p></div>');
+    parts.push(budgetHtml);
+    parts.push('<div class="fld"><span>Quotes · ' + x.quotes.length + ' of ' + x.quotesNeeded + '</span><div class="rows">' + quotes + '</div></div>');
+    if (x.status === 'QUOTING' && (office() || role() === 'pastor')) {
+      parts.push('<div class="fld"><span>Add a quote</span><div style="display:grid;gap:8px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)">' +
+        '<select name="supplierId">' + opts(s.map(function (y) { return [y.id, y.name]; }), '', s.length ? 'Choose the supplier' : 'Add a supplier first') + '</select>' +
+        '<input name="amount" inputmode="decimal" placeholder="Price R">' + '<input name="deliveryDays" inputmode="numeric" placeholder="Days">' + '</div>' +
+        '<input name="qnote" maxlength="500" placeholder="Note (optional)" style="margin-top:8px"><input name="qfile" type="file" accept="application/pdf,image/*" style="margin-top:8px">' +
+        '<div style="margin-top:8px"><button type="button" class="chip" data-pu-addquote>Add the quote</button> <button type="button" class="btn ghost sm" data-pu-supplier="">New supplier</button></div></div>');
+      parts.push('<label class="fld"><span>If there are fewer quotes than needed, why</span><input name="oneQuoteReason" maxlength="500" placeholder="Only one supplier in town"></label>');
+      parts.push('<label class="fld"><span>If the chosen quote is not the cheapest, why</span><input name="chooseReason" maxlength="500" placeholder="Delivers before Youth Sunday"></label>');
+    }
+    if (x.status !== 'QUOTING') parts.push('<div class="fld"><span>Approvals</span><div class="rows">' + approvals + '</div></div>');
+    if (myTurn(x)) {
+      parts.push('<div class="fld"><span>Your step · ' + esc(STEP[x.waitingFor]) + '</span>' +
+        '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:13px"><input type="checkbox" name="notRelated" style="width:auto;margin:2px 0 0"> <span>I am not related to this supplier and gain nothing from this purchase</span></label>' +
+        (x.waitingFor === 'COUNCIL' ? '<input name="councilMinute" maxlength="500" placeholder="Meeting and minute, e.g. Church council 3 Nov, minute 7" style="margin-top:8px"><input name="councilDate" type="date" style="margin-top:8px">' : '') +
+        '<textarea name="note" rows="2" maxlength="1000" placeholder="Note (needed if you decline)" style="margin-top:8px"></textarea></div>');
+    }
+    if (x.status === 'APPROVED' && office()) {
+      var chosen = x.quotes.filter(function (q) { return q.id === x.chosenQuoteId; })[0] || {};
+      var sup = s.filter(function (y) { return y.id === chosen.supplierId; })[0] || {};
+      parts.push('<label class="fld"><span>Send the order to</span><input name="orderEmail" type="email" value="' + esc(sup.email || '') + '" placeholder="orders@supplier.co.za"></label>');
+    }
+    if (x.order) parts.push('<div class="fld"><span>Order</span><div class="rows">' + row('ob-mail', x.order.poNumber + ' · ' + rand(x.order.amount), x.order.supplierName + (x.order.sentTo ? ' · emailed to ' + x.order.sentTo + ' on ' + day(x.order.sentAt) : ' · not emailed'), 'ok', 'Ordered') + '</div></div>');
+    parts.push('<div class="fld"><button type="button" class="btn ghost sm" data-pu-history>Show the history</button><div data-pu-events></div></div>');
+    var actions = '';
+    var canCancel = ['QUOTING', 'AWAITING_APPROVAL', 'APPROVED'].indexOf(x.status) >= 0 && (office() || x.requestedBy === me().id);
+    if (canCancel) actions += '<button type="button" class="btn ghost sm danger" data-pu-cancel>Cancel the ask</button>';
+    actions += '<span class="sp"></span><button type="button" class="btn ghost sm" data-pu-close>Close</button>';
+    if (x.status === 'QUOTING' && (office() || role() === 'pastor')) actions += '<button type="button" class="chip dark" data-pu-submit>Send for approval</button>';
+    if (myTurn(x)) actions += '<button type="button" class="btn ghost sm danger" data-pu-decide="REJECT">Decline</button><button type="button" class="chip dark" data-pu-decide="APPROVE">Approve</button>';
+    if (x.status === 'APPROVED' && office()) actions += '<button type="button" class="chip dark" data-pu-order>Send the order</button>';
+    var wrap = modal(x.title + ' · ' + rand(x.amount), (STATUS[x.status] || [0, x.status])[1], parts.join('') + '<div class="cal-error" hidden></div><div class="mf">' + actions + '</div>');
+    var form = $('form', wrap);
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    wrap.addEventListener('click', function (e) {
+      var t = e.target.closest('button, a'); if (!t) return;
+      function done(msg) { closeModal(); toast(msg); load(); }
+      function fail(err) { busy(t, false); showError(wrap, err); }
+      if (t.hasAttribute('data-pu-file')) {
+        e.preventDefault();
+        var headers = {}; try { var tok = localStorage.getItem(TOKEN_KEY); if (tok) headers.Authorization = 'Bearer ' + tok; } catch (er) {}
+        fetch('/api/admin/purchase/requests/' + x.id + '/quotes/' + t.getAttribute('data-pu-file') + '/file', { headers: headers, credentials: 'same-origin' })
+          .then(function (r) { if (!r.ok) throw new Error('Could not open the quote'); return r.blob(); })
+          .then(function (blob) { var url = URL.createObjectURL(blob); window.open(url, '_blank'); })
+          .catch(function (err) { showError(wrap, err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-supplier')) { supplierForm(null, function () { openRequest(findRequest(x.id) || x); }); return; }
+      if (t.hasAttribute('data-pu-history')) {
+        api('/api/admin/purchase/requests/' + x.id + '/events').then(function (d) {
+          var box = $('[data-pu-events]', wrap); if (!box) return;
+          box.innerHTML = '<div class="rows">' + (d.events || []).map(function (ev) { return row('ob-clock', ev.action.toLowerCase().replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }), (ev.memberName || 'Someone') + ' · ' + new Date(ev.createdAt).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), 'ok', 'Logged'); }).join('') + '</div>';
+          t.remove();
+        }).catch(function (err) { showError(wrap, err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-addquote')) {
+        busy(t, true);
+        var file = form.qfile && form.qfile.files && form.qfile.files[0];
+        var send = function (filePayload) {
+          api('/api/admin/purchase/requests/' + x.id + '/quotes', { method: 'POST', body: { supplierId: form.supplierId.value, amount: form.amount.value, deliveryDays: form.deliveryDays.value, note: form.qnote.value, file: filePayload } })
+            .then(function () { toast('Quote added'); return load().then(function () { var y = findRequest(x.id); if (y) openRequest(y); }); })
+            .catch(fail);
+        };
+        if (!file) return send(null);
+        if (file.size > 4 * 1024 * 1024) return fail(new Error('Attach a PDF or photo under 4 MB.'));
+        var reader = new FileReader();
+        reader.onload = function () { send({ name: file.name, type: file.type, data: String(reader.result || '') }); };
+        reader.onerror = function () { fail(new Error('Could not read that file.')); };
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (t.hasAttribute('data-pu-unquote')) {
+        busy(t, true);
+        api('/api/admin/purchase/requests/' + x.id + '/quotes/' + t.getAttribute('data-pu-unquote'), { method: 'DELETE' })
+          .then(function () { return load().then(function () { var y = findRequest(x.id); if (y) openRequest(y); }); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-submit')) {
+        busy(t, true);
+        var chosen = form.querySelector('input[name="chosen"]:checked');
+        api('/api/admin/purchase/requests/' + x.id + '/submit', { method: 'POST', body: { chosenQuoteId: chosen ? chosen.value : null, oneQuoteReason: form.oneQuoteReason ? form.oneQuoteReason.value : '', chooseReason: form.chooseReason ? form.chooseReason.value : '' } })
+          .then(function (r) { state.tab = 'waiting'; done('Sent for approval · ' + r.steps.map(function (st) { return STEP[st].toLowerCase(); }).join(', then ')); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-decide')) {
+        busy(t, true);
+        var decision = t.getAttribute('data-pu-decide');
+        api('/api/admin/purchase/requests/' + x.id + '/decide', { method: 'POST', body: { decision: decision, notRelated: form.notRelated ? form.notRelated.checked : false, note: form.note ? form.note.value : '', councilMinute: form.councilMinute ? form.councilMinute.value : '', councilDate: form.councilDate ? form.councilDate.value : '' } })
+          .then(function (r) { if (r.status === 'APPROVED') state.tab = 'approved'; done(r.status === 'REJECTED' ? 'Declined' : r.status === 'APPROVED' ? 'Approved · ready to order' : 'Approved · next: ' + STEP[findNext(x, r.step)]); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-order')) {
+        busy(t, true);
+        api('/api/admin/purchase/requests/' + x.id + '/order', { method: 'POST', body: { email: form.orderEmail ? form.orderEmail.value : '' } })
+          .then(function (r) { state.tab = 'ordered'; done(r.poNumber + (r.emailed ? ' emailed to ' + r.sentTo : r.sentTo ? ' saved · the email did not send' : ' saved · not emailed')); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-cancel')) {
+        if (t.getAttribute('data-confirm') !== '1') { t.setAttribute('data-confirm', '1'); t.textContent = 'Press again to cancel it'; return; }
+        busy(t, true);
+        api('/api/admin/purchase/requests/' + x.id + '/cancel', { method: 'POST', body: {} }).then(function () { done('Cancelled'); }).catch(fail);
+      }
+    });
+  }
+  function findRequest(id) { return requests().filter(function (y) { return y.id === id; })[0]; }
+  function findNext(x, step) { var i = x.steps.indexOf(step); return x.steps[i + 1] || step; }
+
+  function supplierForm(sup, after) {
+    var s = sup || {};
+    var bankLine = s.id ? (s.bankChangePending ? 'New account waiting: ' + (s.pendingBankName || '') + ' ···' + (s.pendingBankLast4 || '') : s.bankConfirmedAt ? 'In use: ' + s.bankName + ' ···' + s.bankLast4 + ' · confirmed ' + day(s.bankConfirmedAt) : 'No bank account yet') : '';
+    var canConfirm = s.bankChangePending && (s.pendingBankBy !== me().id || (state.data && state.data.soleApprover));
+    var wrap = modal(s.id ? s.name : 'Add a supplier', s.id ? 'Supplier' : 'Shops and companies the church buys from',
+      '<label class="fld"><span>Name</span><input name="name" maxlength="120" required value="' + esc(s.name || '') + '"></label>' +
+      '<label class="fld"><span>What they supply</span><input name="category" maxlength="80" value="' + esc(s.category || '') + '" placeholder="Sound equipment"></label>' +
+      '<label class="fld"><span>Contact person</span><input name="contactName" maxlength="120" value="' + esc(s.contactName || '') + '"></label>' +
+      '<label class="fld"><span>Email (orders go here)</span><input name="email" type="email" maxlength="160" value="' + esc(s.email || '') + '"></label>' +
+      '<label class="fld"><span>Phone</span><input name="phone" maxlength="40" value="' + esc(s.phone || '') + '"></label>' +
+      '<label class="fld"><span>CIPC registration (optional)</span><input name="cipcNumber" maxlength="40" value="' + esc(s.cipcNumber || '') + '"></label>' +
+      (office() ? '<div class="fld"><span>Bank account, from the supplier’s bank letter' + (bankLine ? ' · ' + esc(bankLine) : '') + '</span>' +
+        '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><input name="bankName" maxlength="80" placeholder="Bank"><input name="accountNumber" inputmode="numeric" maxlength="30" placeholder="Account number"><input name="branchCode" inputmode="numeric" maxlength="12" placeholder="Branch code"><input name="accountHolder" maxlength="120" placeholder="Account holder"></div>' +
+        '<p class="tiny" style="margin:6px 0 0">A new or changed account counts only when someone else confirms it.</p></div>' : '') +
+      '<div class="cal-error" hidden></div><div class="mf">' + (s.id && office() ? '<button type="button" class="btn ghost sm danger" data-pu-remove>Remove</button>' : '') + '<span class="sp"></span><button type="button" class="btn ghost sm" data-pu-close>Cancel</button>' +
+      (canConfirm ? '<button type="button" class="chip" data-pu-confirm>Confirm the new bank account</button>' : '') + '<button type="submit" class="chip dark">Save</button></div>');
+    var form = $('form', wrap);
+    function fin(msg) { closeModal(); toast(msg); load().then(function () { if (after) after(); }); }
+    wrap.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.hasAttribute('data-pu-confirm')) { busy(t, true); api('/api/admin/purchase/suppliers/' + s.id + '/bank/confirm', { method: 'POST', body: {} }).then(function () { fin('Bank account confirmed'); }).catch(function (err) { busy(t, false); showError(wrap, err); }); }
+      if (t.hasAttribute('data-pu-remove')) {
+        if (t.getAttribute('data-confirm') !== '1') { t.setAttribute('data-confirm', '1'); t.textContent = 'Press again to remove'; return; }
+        busy(t, true); api('/api/admin/purchase/suppliers/' + s.id, { method: 'DELETE' }).then(function () { fin('Supplier removed'); }).catch(function (err) { busy(t, false); showError(wrap, err); });
+      }
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); var b = $('button[type="submit"]', wrap); busy(b, true);
+      var body = { name: form.name.value, category: form.category.value, contactName: form.contactName.value, email: form.email.value, phone: form.phone.value, cipcNumber: form.cipcNumber.value };
+      var bank = form.bankName ? { bankName: form.bankName.value, accountNumber: form.accountNumber.value, branchCode: form.branchCode.value, accountHolder: form.accountHolder.value } : null;
+      var hasBank = bank && (bank.bankName || bank.accountNumber);
+      var p = s.id
+        ? api('/api/admin/purchase/suppliers/' + s.id, { method: 'PATCH', body: body }).then(function () { return hasBank ? api('/api/admin/purchase/suppliers/' + s.id + '/bank', { method: 'POST', body: bank }) : null; })
+        : api('/api/admin/purchase/suppliers', { method: 'POST', body: Object.assign(body, hasBank ? bank : {}) });
+      p.then(function () { fin(hasBank ? 'Saved · someone else must confirm the bank account' : 'Supplier saved'); }).catch(function (err) { busy(b, false); showError(wrap, err); });
+    });
+  }
+
+  function load() {
+    return api('/api/admin/purchase').then(function (d) { state.data = d; state.error = ''; render(); })
+      .catch(function (err) { state.error = err.message || 'Could not load Purchase'; if (!state.data) state.data = { access: { state: 'INCLUDED' }, requests: [], suppliers: [] }; render(); });
+  }
+  function bind(host) {
+    if (host.__puBound) return; host.__puBound = true;
+    host.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pu-tab]'); if (b) { state.tab = b.getAttribute('data-pu-tab'); render(); return; }
+      if (e.target.closest('[data-pu-ask]')) { askForm(); return; }
+      var sp = e.target.closest('[data-pu-supplier]'); if (sp) { var id = sp.getAttribute('data-pu-supplier'); supplierForm(id ? suppliers().filter(function (y) { return y.id === id; })[0] : null); return; }
+      var o = e.target.closest('[data-pu-open]'); if (o) { var x = findRequest(o.getAttribute('data-pu-open')); if (x) openRequest(x); return; }
+      var ad = e.target.closest('[data-pu-addon]'); if (ad) {
+        ad.disabled = true;
+        api('/api/admin/purchase/addon-request', { method: 'POST', body: { billing: ad.getAttribute('data-pu-addon') } }).then(function () { toast('Asked · Churpay will switch Purchase on and send the invoice'); load(); }).catch(function (err) { ad.disabled = false; toast(err.message); });
+      }
+    });
+    host.addEventListener('submit', function (e) {
+      var f = e.target.closest('.pu-rules'); if (!f) return; e.preventDefault();
+      var b = $('button[type="submit"]', f); busy(b, true);
+      api('/api/admin/purchase/settings', { method: 'PUT', body: { quoteFrom: f.quoteFrom.value, pastorFrom: f.pastorFrom.value, councilFrom: f.councilFrom.value } })
+        .then(function () { toast('Amounts saved'); load(); }).catch(function (err) { busy(b, false); var box = $('.cal-error', f); box.hidden = false; box.textContent = err.message; });
+    });
+    host.addEventListener('keydown', function (e) { var r = e.target.closest && e.target.closest('[data-pu-open],[data-pu-supplier]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
+  }
+  window.ChurpayPurchase = { render: function (host) { state.host = host; bind(host); render(); load(); } };
+})();

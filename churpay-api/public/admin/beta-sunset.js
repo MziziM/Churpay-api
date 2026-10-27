@@ -2019,6 +2019,7 @@
     ['recurring', 'Recurring', []],
     ['funds', 'Funds', []],
     ['payouts', 'Payouts', []],
+    ['purchase', 'Purchase', []],
     ['books', 'Books', [['expenses', 'Expenses'], ['assets', 'Assets'], ['liabilities', 'Liabilities'], ['budget', 'Budget'], ['payroll', 'Payroll'], ['bank-imports', 'Bank imports']]],
     ['reports', 'Reports', []]
   ];

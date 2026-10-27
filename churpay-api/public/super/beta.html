@@ -510,6 +510,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             <button id="suDetailAnchorTrial" class="btn ghost" type="button"><i class="ti ti-anchor" aria-hidden="true"></i> Free months</button>
             <button id="suDetailIssueInvoice" class="btn ghost" type="button"><i class="ti ti-file-invoice" aria-hidden="true"></i> Issue invoice</button>
             <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
+            <button id="suDetailPurchaseAddon" class="btn ghost" type="button"><i class="ti ti-shopping-cart" aria-hidden="true"></i> Purchase add-on</button>
             <button id="suDetailBranchPrice" class="btn ghost" type="button"><i class="ti ti-building-community" aria-hidden="true"></i> Branch price</button>
             <button id="suDetailGrowthGrace" class="btn ghost" type="button"><i class="ti ti-clock" aria-hidden="true"></i> Grace</button>
             <button id="suDetailGrowthCancel" class="btn ghost" type="button"><i class="ti ti-ban" aria-hidden="true"></i> Cancel Growth</button>
@@ -1338,6 +1339,24 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription/trial',{method:'POST',body:{grantAnchorChurchTrial:true,freeTrialMonths:months}});
     toast(months+' months free granted');
     await reloadSuperData();
+    await openChurchDetail(id);
+  }
+  // Purchase add-on (founder 2026-10-27): R199 a month or R1 990 a year on Growth; Church+ has Purchase included
+  async function setPurchaseAddon(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var now=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/addons/purchase');
+    var a=now&&now.addon, current=a&&a.status==='ACTIVE'?(a.billing==='ANNUAL'?'ANNUAL':'MONTHLY'):'OFF';
+    var asked=a&&a.status==='REQUESTED'?' They asked for it'+(a.requestedAt?' on '+new Date(a.requestedAt).toLocaleDateString('en-ZA',{day:'numeric',month:'short'}):'')+' ('+(a.billing==='ANNUAL'?'yearly':'monthly')+').':'';
+    var payload=await formModal({
+      title:'Purchase add-on',
+      detail:'Ask to buy, quotes, approvals and orders for '+churchName(church)+'. Growth churches pay R199 a month or R1 990 a year; Church+ has it included.'+asked,
+      submitText:'Save',
+      fields:[{key:'choice',label:'Purchase',type:'select',value:a&&a.status==='REQUESTED'?(a.billing==='ANNUAL'?'ANNUAL':'MONTHLY'):current,options:[{value:'MONTHLY',label:'On · R199 a month'},{value:'ANNUAL',label:'On · R1 990 a year'},{value:'OFF',label:'Off'}]},{key:'note',label:'Note',type:'textarea',value:'',wide:true}]
+    });
+    if(!payload) return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/addons/purchase',{method:'POST',body:{on:payload.choice!=='OFF',billing:payload.choice==='ANNUAL'?'ANNUAL':'MONTHLY',note:payload.note||''}});
+    toast(payload.choice==='OFF'?'Purchase add-on off':'Purchase add-on on');
     await openChurchDetail(id);
   }
   async function setChurchPlusDiscount(){
@@ -3472,6 +3491,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var issueInvoice=$('suDetailIssueInvoice'); if(issueInvoice) issueInvoice.addEventListener('click',function(){ issueChurchInvoice().catch(function(err){ toast(err&&err.message?err.message:'Could not issue the invoice'); }); });
     var anchorTrial=$('suDetailAnchorTrial'); if(anchorTrial) anchorTrial.addEventListener('click',function(){ grantAnchorTrial().catch(function(err){ toast(err&&err.message?err.message:'Could not grant Anchor trial'); }); });
     var churchPlusDiscount=$('suDetailChurchPlusDiscount'); if(churchPlusDiscount) churchPlusDiscount.addEventListener('click',function(){ setChurchPlusDiscount().catch(function(err){ toast(err&&err.message?err.message:'Could not save discount'); }); });
+    var purchaseAddon=$('suDetailPurchaseAddon'); if(purchaseAddon) purchaseAddon.addEventListener('click',function(){ setPurchaseAddon().catch(function(err){ toast(err&&err.message?err.message:'Could not save the add-on'); }); });
     var branchPriceBtn=$('suDetailBranchPrice'); if(branchPriceBtn) branchPriceBtn.addEventListener('click',function(){ checkBranchPrice().catch(function(err){ toast(err&&err.message?err.message:'Could not check the branch price'); }); });
     var growthGrace=$('suDetailGrowthGrace'); if(growthGrace) growthGrace.addEventListener('click',function(){ setGrowthState('GRACE').catch(function(err){ toast(err&&err.message?err.message:'Could not start grace'); }); });
     var growthCancel=$('suDetailGrowthCancel'); if(growthCancel) growthCancel.addEventListener('click',function(){ setGrowthState('CANCELLED').catch(function(err){ toast(err&&err.message?err.message:'Could not cancel Growth'); }); });
