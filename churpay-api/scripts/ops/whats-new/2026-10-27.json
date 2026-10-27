@@ -1,5 +1,11 @@
 [
   {
+    "at": "2026-10-27T21:00:00+02:00",
+    "title": "Purchase: from delivery to paid",
+    "body": "After an order, confirm it arrived, add the supplier's invoice (Churpay checks it against the order) and record the payment. It becomes an approved expense with the invoice attached, the supplier gets the proof of payment, and the bank statement line is matched for you.",
+    "audience": "PAYING"
+  },
+  {
     "at": "2026-10-27T20:00:00+02:00",
     "title": "Purchase: ask, compare, approve, order",
     "body": "Money › Purchase: ministry leaders ask to buy, the office adds quotes from your suppliers, the treasurer and pastor approve by amount, and the order goes to the supplier by email. Included on Church+; R199 a month on Growth.",

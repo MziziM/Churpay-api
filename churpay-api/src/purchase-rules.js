@@ -71,3 +71,10 @@ export function splitWarning(amount, recentToSameSupplier = [], settings = PURCH
 export function formatRef(prefix, year, n) {
   return `${prefix}-${year}-${String(n).padStart(4, "0")}`;
 }
+
+/** An invoice that differs from the order by more than 5% stops for a look before it is paid. */
+export function invoiceDiffers(orderAmount, invoiceAmount, tolerance = 0.05) {
+  const o = Number(orderAmount) || 0, i = Number(invoiceAmount) || 0;
+  if (!o || !i) return false;
+  return Math.abs(i - o) / o > tolerance + 1e-9;
+}

@@ -23,7 +23,7 @@ import { createHouseholdChildHandler } from "./household-creation.js";
 import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
-import { createPurchaseRouter } from "./routes.purchase.js";
+import { createPurchaseRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
 import { createPastorDiaryRouter } from "./pastor-diary.js";
 import { createTestimoniesRouter } from "./testimonies.js";
@@ -47997,7 +47997,9 @@ router.post("/admin/statement-inbox", ...bankInboxGuards, async (req, res) => {
     const churchId = bankInboxChurch(req, res);
     if (!churchId) return;
     const result = await stageInboxRows(db, churchId, req.body || {}, req.user?.id || null);
-    return res.status(201).json({ ok: true, ...result });
+    // a supplier payment already recorded through Purchase meets its line here instead of being entered twice
+    const purchaseMatched = await matchPurchaseBankLines(db, churchId).catch((e) => { console.error("[statement-inbox] purchase match failed", e?.message || e); return 0; });
+    return res.status(201).json({ ok: true, ...result, purchaseMatched });
   } catch (err) {
     return bankInboxError(res, "admin/statement-inbox/stage", err);
   }

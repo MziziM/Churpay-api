@@ -68,3 +68,27 @@ test("the portal shows Money › Purchase to askers and approvers, and the owner
   const superRoutes = await readFile(new URL("../src/routes.super.js", import.meta.url), "utf8");
   assert.match(superRoutes, /router\.post\("\/churches\/:churchId\/addons\/purchase", requireSuperOwner/);
 });
+
+test("step 2: an invoice more than 5% off the order stops for the treasurer", async () => {
+  const { invoiceDiffers } = await import("../src/purchase-rules.js");
+  assert.equal(invoiceDiffers(18500, 18500), false);
+  assert.equal(invoiceDiffers(18500, 19425), false, "exactly 5% is fine");
+  assert.equal(invoiceDiffers(18500, 19500), true);
+  assert.equal(invoiceDiffers(18500, 17000), true);
+});
+
+test("step 2: paying needs the delivery, a matching invoice and a confirmed bank account, and becomes an approved expense matched to the bank line", async () => {
+  const src = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
+  assert.match(src, /if \(!o\.received_all\) throw fail\(409, "Confirm it arrived first\."/);
+  assert.match(src, /The treasurer must accept the difference first\./);
+  assert.match(src, /Confirm the supplier's bank account first/);
+  assert.match(src, /values \(\$1,\$2,\$3,null,\$4,\$5,\$6,\$7,'PURCHASE',\$8,\$9,'APPROVED',now\(\),\$10,\$11,\$11\) returning id/);
+  assert.match(src, /is already on \$\{same\.po_number\}/, "the same invoice number twice is refused");
+  assert.match(src, /if \(lines\.length !== 1\) continue;/, "a bank line is matched only when there is exactly one");
+  assert.match(src, /if \(rivals\.n\) continue;/);
+  const payments = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
+  assert.match(payments, /const purchaseMatched = await matchPurchaseBankLines\(db, churchId\)/);
+  const page = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
+  assert.match(page, /Bank account changed after the order/);
+  assert.match(page, /data-pu-pay/);
+});

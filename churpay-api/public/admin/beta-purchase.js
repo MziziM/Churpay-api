@@ -31,13 +31,14 @@
   function myTurn(x) { return x.status === 'AWAITING_APPROVAL' && (x.waitingRoles || []).indexOf(role()) >= 0; }
   var STATUS = {
     QUOTING: ['wait', 'Getting quotes'], AWAITING_APPROVAL: ['wait', 'Waiting'], APPROVED: ['new', 'Approved'],
-    ORDERED: ['ok', 'Ordered'], REJECTED: ['late', 'Declined'], CANCELLED: ['off', 'Cancelled']
+    ORDERED: ['ok', 'Ordered'], PAID: ['ok', 'Paid'], REJECTED: ['late', 'Declined'], CANCELLED: ['off', 'Cancelled']
   };
   var TABS = [
     ['waiting', 'Waiting for approval', function (x) { return x.status === 'AWAITING_APPROVAL'; }],
     ['quoting', 'Getting quotes', function (x) { return x.status === 'QUOTING'; }],
     ['approved', 'Approved', function (x) { return x.status === 'APPROVED'; }],
     ['ordered', 'Ordered', function (x) { return x.status === 'ORDERED'; }],
+    ['paid', 'Paid', function (x) { return x.status === 'PAID'; }],
     ['closed', 'Declined or cancelled', function (x) { return x.status === 'REJECTED' || x.status === 'CANCELLED'; }],
     ['suppliers', 'Suppliers', null],
     ['rules', 'Rules', null]
@@ -76,7 +77,7 @@
       var test = TABS.filter(function (t) { return t[0] === state.tab; })[0][2];
       body = list.filter(test).map(function (x) {
         var st = STATUS[x.status] || ['off', x.status];
-        var word = myTurn(x) ? stw('wait', 'Your turn') : x.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[x.waitingFor] || 'Waiting') : stw(st[0], st[1]);
+        var word = myTurn(x) ? stw('wait', 'Your turn') : x.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[x.waitingFor] || 'Waiting') : x.status === 'ORDERED' && x.order ? orderWord(x.order) : stw(st[0], st[1]);
         var bits = [x.ref, x.ministryName || x.category, x.quotes.length + ' of ' + x.quotesNeeded + ' quotes', x.neededBy ? 'needed by ' + day(x.neededBy) : '', x.order ? x.order.poNumber : ''].filter(Boolean).join(' · ');
         return '<div class="act" role="button" tabindex="0" data-pu-open="' + esc(x.id) + '">' + svg(illoFor(x)) + '<span><b>' + esc(x.title) + ' · ' + rand(x.amount) + '</b><small>' + esc(bits) + '</small></span>' + word + '</div>';
       }).join('') || '<div class="quiet">' + svg('ob-checklist') + '<span><b>Nothing here</b><small>Press Ask to buy to start one</small></span>' + stw('off', 'Quiet') + '</div>';
@@ -201,7 +202,7 @@
       var sup = s.filter(function (y) { return y.id === chosen.supplierId; })[0] || {};
       parts.push('<label class="fld"><span>Send the order to</span><input name="orderEmail" type="email" value="' + esc(sup.email || '') + '" placeholder="orders@supplier.co.za"></label>');
     }
-    if (x.order) parts.push('<div class="fld"><span>Order</span><div class="rows">' + row('ob-mail', x.order.poNumber + ' · ' + rand(x.order.amount), x.order.supplierName + (x.order.sentTo ? ' · emailed to ' + x.order.sentTo + ' on ' + day(x.order.sentAt) : ' · not emailed'), 'ok', 'Ordered') + '</div></div>');
+    if (x.order) parts.push('<div class="fld"><span>Order</span><div class="rows">' + row('ob-mail', x.order.poNumber + ' · ' + rand(x.order.amount), x.order.supplierName + (x.order.sentTo ? ' · emailed to ' + x.order.sentTo + ' on ' + day(x.order.sentAt) : ' · not emailed'), 'ok', 'Ordered') + '</div></div>' + stepTwo(x));
     parts.push('<div class="fld"><button type="button" class="btn ghost sm" data-pu-history>Show the history</button><div data-pu-events></div></div>');
     var actions = '';
     var canCancel = ['QUOTING', 'AWAITING_APPROVAL', 'APPROVED'].indexOf(x.status) >= 0 && (office() || x.requestedBy === me().id);
@@ -224,6 +225,42 @@
           .then(function (r) { if (!r.ok) throw new Error('Could not open the quote'); return r.blob(); })
           .then(function (blob) { var url = URL.createObjectURL(blob); window.open(url, '_blank'); })
           .catch(function (err) { showError(wrap, err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-doc')) {
+        var hd = {}; try { var tk = localStorage.getItem(TOKEN_KEY); if (tk) hd.Authorization = 'Bearer ' + tk; } catch (er) {}
+        fetch('/api/admin/purchase/requests/' + x.id + '/document/' + t.getAttribute('data-pu-doc'), { headers: hd, credentials: 'same-origin' })
+          .then(function (r) { if (!r.ok) throw new Error('Could not open the file'); return r.blob(); })
+          .then(function (blob) { window.open(URL.createObjectURL(blob), '_blank'); })
+          .catch(function (err) { showError(wrap, err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-receive')) {
+        busy(t, true);
+        var all = (form.querySelector('input[name="recvAll"]:checked') || {}).value !== '0';
+        readFileInput(form.recvFile).then(function (f) {
+          return api('/api/admin/purchase/requests/' + x.id + '/receive', { method: 'POST', body: { all: all, note: form.recvNote.value, file: f, addAsset: !!(form.recvAsset && form.recvAsset.checked) } });
+        }).then(function () { return reopen(x.id, all ? 'Marked as arrived' : 'Part delivery noted'); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-invoice')) {
+        busy(t, true);
+        readFileInput(form.invFile).then(function (f) {
+          return api('/api/admin/purchase/requests/' + x.id + '/invoice', { method: 'POST', body: { invoiceNumber: form.invNumber.value, invoiceDate: form.invDate.value || null, amount: form.invAmount.value, vat: form.invVat.value, file: f, notDuplicate: !!(form.notDuplicate && form.notDuplicate.checked) } });
+        }).then(function (r) { return reopen(x.id, r.differs ? 'Invoice added · it differs from the order by more than 5%' : 'Invoice added · it matches the order'); })
+          .catch(function (err) { if (err.code === 'MAYBE_DUPLICATE') { var l = wrap.querySelector('[data-pu-notdup]'); if (l) l.style.display = 'flex'; } fail(err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-accept')) {
+        busy(t, true);
+        api('/api/admin/purchase/requests/' + x.id + '/accept-difference', { method: 'POST', body: { reason: form.diffReason.value } }).then(function () { return reopen(x.id, 'Difference accepted'); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-pay')) {
+        busy(t, true);
+        readFileInput(form.popFile).then(function (f) {
+          return api('/api/admin/purchase/requests/' + x.id + '/pay', { method: 'POST', body: { paidOn: form.paidOn.value, reference: form.payRef.value, file: f } });
+        }).then(function (r) { state.tab = 'paid'; return reopen(x.id, 'Paid · recorded as an expense' + (r.emailed ? ' · the supplier was emailed' : '') + (r.bankMatched ? ' · matched to the bank statement' : '')); }).catch(fail);
         return;
       }
       if (t.hasAttribute('data-pu-supplier')) { supplierForm(null, function () { openRequest(findRequest(x.id) || x); }); return; }
@@ -284,6 +321,73 @@
       }
     });
   }
+  // where an order stands in step 2: ordered, arrived, invoice to check, ready to pay
+  function orderStage(o) {
+    if (!o) return '';
+    if (o.paidAt) return 'PAID';
+    if (!o.receivedAll) return o.receivedAt ? 'PART' : 'ORDERED';
+    if (!o.invoiceNumber) return 'ARRIVED';
+    if (o.invoiceDiffers && !o.differenceAcceptedBy) return 'DIFFERS';
+    return 'READY';
+  }
+  function orderWord(o) {
+    var w = { ORDERED: ['wait', 'Ordered'], PART: ['wait', 'Part here'], ARRIVED: ['wait', 'Invoice next'], DIFFERS: ['late', 'Invoice differs'], READY: ['new', 'Ready to pay'], PAID: ['ok', 'Paid'] }[orderStage(o)] || ['ok', 'Ordered'];
+    return stw(w[0], w[1]);
+  }
+  function docButton(kind, label) { return '<button type="button" class="btn ghost sm" data-pu-doc="' + kind + '"><i class="ti ti-file-text"></i> ' + esc(label) + '</button>'; }
+  function randCents(n) { var v = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.'); return 'R' + Number(v[0]).toLocaleString('en-ZA').replace(/[\u00a0\u202f,]/g, ' ') + ',' + v[1]; }
+  function stepTwo(x) {
+    var o = x.order; if (!o) return '';
+    var stage = orderStage(o), parts = [];
+    var mayReceive = x.requestedBy === me().id || office() || role() === 'pastor';
+    // delivery
+    if (o.receivedAll) parts.push('<div class="fld"><span>Delivery</span><div class="rows">' + row('ob-checklist', 'All here', (o.receivedByName || 'Someone') + ' · ' + day(o.receivedAt) + (o.receivedNote ? ' · ' + o.receivedNote : '') + (o.assetId ? ' · added to the asset register' : ''), 'ok', 'Arrived') + '</div>' + (o.deliveryFilename ? docButton('delivery', 'Open the delivery note') : '') + '</div>');
+    else if (mayReceive) parts.push('<div class="fld"><span>Delivery' + (o.receivedAt ? ' · part here: ' + esc(o.receivedNote || '') : '') + '</span>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="radio" name="recvAll" value="1" checked style="width:auto;margin:0"> All of it is here</label>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:4px"><input type="radio" name="recvAll" value="0" style="width:auto;margin:0"> Only part of it came</label>' +
+      '<input name="recvNote" maxlength="1000" placeholder="Note (say what is missing if only part came)" style="margin-top:8px">' +
+      '<span class="tiny" style="display:block;margin-top:8px">Photo or PDF of the delivery note</span><input name="recvFile" type="file" accept="application/pdf,image/*">' +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" name="recvAsset" style="width:auto;margin:0"> Add it to the asset register</label>' +
+      '<div style="margin-top:8px"><button type="button" class="chip dark" data-pu-receive>Confirm it arrived</button></div></div>');
+    else parts.push('<div class="fld"><span>Delivery</span><div class="rows">' + row('ob-clock', 'Not here yet', 'The person who asked confirms it when it arrives', 'wait', 'Waiting') + '</div></div>');
+    // invoice and the match
+    var inv = o.invoiceNumber ? '<div class="match" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px">' +
+      '<div class="card" style="padding:8px 10px"><small>Order</small><b style="display:block">' + rand(o.amount) + '</b></div>' +
+      '<div class="card" style="padding:8px 10px"><small>Arrived</small><b style="display:block">' + (o.receivedAll ? 'All' : o.receivedAt ? 'Part' : 'Not yet') + '</b></div>' +
+      '<div class="card" style="padding:8px 10px"><small>Invoice ' + esc(o.invoiceNumber) + '</small><b style="display:block">' + randCents(o.invoiceAmount) + '</b></div></div>' +
+      (o.invoiceDiffers ? (o.differenceAcceptedBy ? '<p class="tiny" style="margin:6px 0 0">' + stw('ok', 'Difference accepted') + ' ' + esc(o.differenceReason || '') + '</p>' : '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'More than 5% different') + ' The treasurer must accept it before it is paid.</p>') : '<p class="tiny" style="margin:6px 0 0">' + stw('ok', 'Matches the order') + '</p>') +
+      (o.invoiceFilename ? docButton('invoice', 'Open the invoice') : '') : '';
+    if (stage === 'DIFFERS' && ['finance', 'accountant', 'admin'].indexOf(role()) >= 0) inv += '<input name="diffReason" maxlength="500" placeholder="Why the difference is right, e.g. delivery was added" style="margin-top:8px"><div style="margin-top:8px"><button type="button" class="chip" data-pu-accept>Accept the difference</button></div>';
+    if (!o.paidAt && office()) inv += '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px">' +
+      '<input name="invNumber" maxlength="60" placeholder="Invoice number" value="' + esc(o.invoiceNumber || '') + '"><input name="invDate" type="date" value="' + esc(o.invoiceDate ? String(o.invoiceDate).slice(0, 10) : '') + '">' +
+      '<input name="invAmount" inputmode="decimal" placeholder="Total R" value="' + esc(o.invoiceAmount || '') + '"><input name="invVat" inputmode="decimal" placeholder="VAT R (0 if none)" value="' + esc(o.invoiceVat || '') + '"></div>' +
+      '<span class="tiny" style="display:block;margin-top:8px">The invoice as a PDF or photo</span><input name="invFile" type="file" accept="application/pdf,image/*">' +
+      '<label data-pu-notdup style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" name="notDuplicate" style="width:auto;margin:0"> This is a different invoice</label>' +
+      '<div style="margin-top:8px"><button type="button" class="chip" data-pu-invoice>' + (o.invoiceNumber ? 'Replace the invoice' : 'Add the invoice') + '</button></div>';
+    if (inv) parts.push('<div class="fld"><span>Invoice</span>' + inv + '</div>');
+    // payment
+    if (o.paidAt) parts.push('<div class="fld"><span>Payment</span><div class="rows">' +
+      row('ob-bank', 'Paid ' + randCents(o.invoiceAmount) + ' on ' + day(o.paidOn), [o.paidReference, o.paidByName ? 'by ' + o.paidByName : '', 'recorded as an expense'].filter(Boolean).join(' · '), 'ok', 'Paid') +
+      row('ob-statement', o.bankMatchedAt ? 'On the bank statement' : 'Waiting for the bank statement', o.bankMatchedAt ? 'Matched ' + day(o.bankMatchedAt) + ' · it left the Bank inbox' : 'It is matched when the statement with this payment is uploaded', o.bankMatchedAt ? 'ok' : 'wait', o.bankMatchedAt ? 'Matched' : 'Waiting') +
+      '</div>' + (o.popFilename ? docButton('payment', 'Open the proof of payment') : '') + '</div>');
+    else if (stage === 'READY' && office()) {
+      var to = o.payTo || {};
+      var warn = !o.bankReady ? '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'Bank account not confirmed') + ' A second person confirms it under Suppliers before you pay.</p>'
+        : o.bankChangedSinceOrder ? '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'Bank account changed after the order') + ' Phone the supplier on a number you already had to check it before you pay.</p>' : '';
+      parts.push('<div class="fld"><span>Pay from the church\u2019s bank</span><div class="rows">' + row('ob-bank', (to.bankName || 'Bank') + ' · ' + (to.accountNumber || '') + (to.branchCode ? ' · branch ' + to.branchCode : ''), (to.accountHolder || '') + ' · ' + randCents(o.invoiceAmount) + ' · reference ' + o.poNumber, o.bankReady ? 'ok' : 'late', o.bankReady ? 'Confirmed' : 'Check') + '</div>' + warn +
+        '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px"><input name="paidOn" type="date" value="' + new Date().toISOString().slice(0, 10) + '"><input name="payRef" maxlength="120" placeholder="Reference used" value="' + esc(o.poNumber) + '"></div>' +
+        '<span class="tiny" style="display:block;margin-top:8px">Proof of payment (PDF or photo), sent to the supplier</span><input name="popFile" type="file" accept="application/pdf,image/*">' +
+        '<div style="margin-top:8px"><button type="button" class="chip dark" data-pu-pay' + (o.bankReady ? '' : ' disabled') + '>Record the payment</button></div></div>');
+    }
+    return parts.join('');
+  }
+  function readFileInput(input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return Promise.resolve(null);
+    if (file.size > 4 * 1024 * 1024) return Promise.reject(new Error('Attach a PDF or photo under 4 MB.'));
+    return new Promise(function (resolve, reject) { var r = new FileReader(); r.onload = function () { resolve({ name: file.name, type: file.type, data: String(r.result || '') }); }; r.onerror = function () { reject(new Error('Could not read that file.')); }; r.readAsDataURL(file); });
+  }
+  function reopen(id, msg) { if (msg) toast(msg); return load().then(function () { var y = findRequest(id); if (y) openRequest(y); }); }
   function findRequest(id) { return requests().filter(function (y) { return y.id === id; })[0]; }
   function findNext(x, step) { var i = x.steps.indexOf(step); return x.steps[i + 1] || step; }
 
