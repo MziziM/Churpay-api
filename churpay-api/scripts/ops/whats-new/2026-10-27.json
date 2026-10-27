@@ -58,5 +58,23 @@
     "title": "Members can add the card fee",
     "body": "Members giving by card can tick \"Add the card fee\", so your church receives the whole gift. It is off unless they choose it.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-10-27T23:00:00+02:00",
+    "title": "Your church on the app's Home",
+    "body": "Add a cover photo, a welcome line and your links under Admin › Branding › Your church in the app. Members see them on Home.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-10-27T23:05:00+02:00",
+    "title": "Photos on the calendar",
+    "body": "Add a photo or poster to any calendar activity. Members see it in the app's calendar, the next one shown large.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-10-27T23:10:00+02:00",
+    "title": "Your logo when visitors give",
+    "body": "Visitors giving from your QR code or the app now see your church's logo large at the top of the page.",
+    "audience": "ALL"
   }
 ]
