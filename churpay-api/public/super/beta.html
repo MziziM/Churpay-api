@@ -1370,7 +1370,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var now=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/price');
     var p=now&&now.promise, s=now&&now.subscription, d=function(v){ return v?new Date(v).toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}):''; };
     var r=function(c){ return 'R'+(Number(c||0)/100).toLocaleString('en-ZA',{maximumFractionDigits:0}); };
-    var where=p?('Keeps the old prices ('+(p.source==='EXISTING'?'a church before the change':p.source==='APPLIED_BEFORE'?'applied before the change':'promised by you')+'): R499 or R1 499 a month until '+d(p.oldUntil)+', then the founding price (R599 or R1 799) until '+d(p.foundingUntil)+', then the full price.')
+    var where=p?('Keeps the old prices ('+(p.source==='EXISTING'?'a church before the change':p.source==='APPLIED_BEFORE'?'applied before the change':'promised by you')+'): R499 or R1 499 a month until '+d(p.oldUntil)+', then the new prices.')
       :'New prices: Growth R749 a month, Church+ R2 249 a month. Members pay nothing on either.';
     var pays=s?(' Pays now: '+r(s.priceCents)+(s.priceOverrideActive&&s.priceOverrideEndsAt?' until '+d(s.priceOverrideEndsAt):'')+' (list '+r(s.listPriceCents)+').'):' No paid plan yet.';
     var opts=[{value:'KEEP',label:'Leave it as it is'}];

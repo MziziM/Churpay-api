@@ -1,12 +1,12 @@
-// New prices (founder 2026-10-27): R749 / R2 249, old prices kept six months for churches told them, then the
-// founding price (20% off) for a year.
+// New prices (founder 2026-10-27): R749 / R2 249, old prices kept six months for churches told them, then the new
+// prices (the founding price was dropped the same night).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PLAN_PRICE_CENTS, PLAN_LIST_PRICE_SQL } from "../src/plan-prices.js";
 
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_test";
-const { promisedPriceCents, promiseStage, OLD_PRICE_CENTS, FOUNDING_PRICE_CENTS } = await import("../src/price-promise.js");
+const { promisedPriceCents, promiseStage, OLD_PRICE_CENTS } = await import("../src/price-promise.js");
 
 test("new list prices are the old ones plus half", () => {
   assert.deepEqual(PLAN_PRICE_CENTS, { GROWTH_MONTHLY: 74900, GROWTH_ANNUAL: 749900, CHURCH_PLUS_MONTHLY: 224900, CHURCH_PLUS_ANNUAL: 2249900 });
@@ -14,19 +14,11 @@ test("new list prices are the old ones plus half", () => {
   assert.match(PLAN_LIST_PRICE_SQL, /when 'GROWTH_ANNUAL' then 749900 else 74900 end/);
 });
 
-test("founding price is 20% off the new price, rounded down to the 99", () => {
-  for (const [code, cents] of Object.entries(FOUNDING_PRICE_CENTS)) {
-    assert.ok(Math.abs(PLAN_PRICE_CENTS[code] * 0.8 - cents) <= 100, code);
-  }
-});
-
-test("old price until 30 April 2027, founding until 30 April 2028, then nothing", () => {
+test("old price until 30 April 2027, then the new price", () => {
   assert.equal(promisedPriceCents("GROWTH_MONTHLY", new Date("2026-11-15")).cents, 49900);
   assert.equal(promisedPriceCents("CHURCH_PLUS_ANNUAL", new Date("2027-04-30T12:00:00+02:00")).cents, 1499900);
-  assert.equal(promisedPriceCents("GROWTH_MONTHLY", new Date("2027-05-01T08:00:00+02:00")).cents, 59900);
-  assert.equal(promisedPriceCents("CHURCH_PLUS_MONTHLY", new Date("2028-04-01")).stage, "FOUNDING");
-  assert.equal(promisedPriceCents("GROWTH_MONTHLY", new Date("2028-05-02")), null);
-  assert.equal(promiseStage(new Date("2028-05-02")), null);
+  assert.equal(promisedPriceCents("GROWTH_MONTHLY", new Date("2027-05-01T08:00:00+02:00")), null);
+  assert.equal(promiseStage(new Date("2027-05-02")), null);
 });
 
 test("every bill reads the shared list price, not old numbers typed in", async () => {

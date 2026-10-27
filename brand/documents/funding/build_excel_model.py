@@ -82,8 +82,8 @@ inp("rep_fixed", "Rep base pay and fuel, a month", 13000, R, "From the existing 
 inp("commission", "Rep commission per paying church won", 600, R, "R6,000 commission and bonus at 10 paying churches a month (existing funding model).")
 
 section("Prices and income per church")
-inp("p_growth", "Growth plan, a month", 749, R, "churpay.com/pricing (from 28 Oct 2026; churches before then keep R499 to Apr 2027, then R599 to Apr 2028).")
-inp("p_plus", "Church+ plan, a month", 2249, R, "churpay.com/pricing (from 28 Oct 2026; churches before then keep R1,499 to Apr 2027, then R1,799 to Apr 2028).")
+inp("p_growth", "Growth plan, a month", 749, R, "churpay.com/pricing (from 28 Oct 2026; churches before then keep R499 to Apr 2027).")
+inp("p_plus", "Church+ plan, a month", 2249, R, "churpay.com/pricing (from 28 Oct 2026; churches before then keep R1,499 to Apr 2027).")
 inp("mix_growth", "Share of paying churches on Growth", 0.7, P, "Investor deck: average of 70% Growth and 30% Church+.", True)
 inp("fee_paid", "Giving-fee income per paying church, a month", 0, R, "Members pay no fee on Growth and Church+ since 28 Oct 2026 (was about R480: R30,000 online a month at about 1.6%).", True)
 inp("fee_starter", "Giving-fee income per Starter church, a month", 400, R, "From the existing funding model. CHECK: Starter churches are smaller; lower this if Board shows less.", True)

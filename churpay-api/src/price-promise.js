@@ -1,7 +1,8 @@
 // New prices (founder 2026-10-27: Growth R749, Church+ R2 249, members pay nothing on either). Churches that were
-// told the old prices keep them for six months, then pay a founding price (20% off the new price) for a year, then
-// the full price. A church is promised when it existed before the change, or applied before it and was approved
-// later, or the owner promised it on its page (a lead that was quoted the old price).
+// told the old prices keep them for six months, then pay the new prices (founder 2026-10-27: "they should pay new
+// prices next year after 6 months"; the founding price first proposed was dropped). A church is promised when it
+// existed before the change, or applied before it and was approved later, or the owner promised it on its page (a
+// lead that was quoted the old price).
 //
 // The promise is carried out through the subscription's own price override (price_cents + price_override_ends_at),
 // which every bill, invoice, card plan and report already reads. syncPricePromises writes the right stage's price for
@@ -10,7 +11,6 @@ import { db } from "./db.js";
 
 export const PRICING_CHANGED_AT = new Date("2026-10-28T00:00:00+02:00");
 export const OLD_PRICE_UNTIL = new Date("2027-04-30T23:59:59+02:00");
-export const FOUNDING_PRICE_UNTIL = new Date("2028-04-30T23:59:59+02:00");
 
 export const OLD_PRICE_CENTS = Object.freeze({
   GROWTH_MONTHLY: 49900,
@@ -18,18 +18,11 @@ export const OLD_PRICE_CENTS = Object.freeze({
   CHURCH_PLUS_MONTHLY: 149900,
   CHURCH_PLUS_ANNUAL: 1499900,
 });
-export const FOUNDING_PRICE_CENTS = Object.freeze({
-  GROWTH_MONTHLY: 59900,
-  GROWTH_ANNUAL: 599900,
-  CHURCH_PLUS_MONTHLY: 179900,
-  CHURCH_PLUS_ANNUAL: 1799900,
-});
 
-/** Which part of the promise applies on a date: the old price, the founding price, or none (full price). */
+/** Which part of the promise applies on a date: the old price, or none (the new price). */
 export function promiseStage(now = new Date()) {
   const t = new Date(now).getTime();
   if (t <= OLD_PRICE_UNTIL.getTime()) return { stage: "OLD", until: OLD_PRICE_UNTIL, prices: OLD_PRICE_CENTS };
-  if (t <= FOUNDING_PRICE_UNTIL.getTime()) return { stage: "FOUNDING", until: FOUNDING_PRICE_UNTIL, prices: FOUNDING_PRICE_CENTS };
   return null;
 }
 
@@ -112,6 +105,5 @@ export async function loadPricePromise(churchId, { client = db } = {}) {
     createdAt: row.created_at,
     stage: s?.stage || "ENDED",
     oldUntil: OLD_PRICE_UNTIL.toISOString(),
-    foundingUntil: FOUNDING_PRICE_UNTIL.toISOString(),
   };
 }
