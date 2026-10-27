@@ -2,11 +2,13 @@
 import data from '../data/plans.json';
 const plans = data.plans;
 const ps = data.paystack;
+// opens on the plan most churches choose (Growth: no fee for members), not on Starter
+const start = Math.max(0, plans.findIndex((p) => p.primary));
 ---
 <section class="calc-sec" id="fees">
   <div><h2>See the fee <b>before your treasurer does.</b></h2><p>On Growth and Church+ members pay no fee. On free Starter a small platform fee is added on top of the gift, and the member sees it before paying. Paystack's card fee comes off when the money is paid to your bank. Every card payment in South Africa carries a fee like this, a card machine included. Cash you record in Churpay carries no fee.</p></div>
   <div class="calc-box" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
-    <div class="plans">{plans.map((p, i) => <button type="button" class:list={[{on: i === 0}]} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
+    <div class="plans">{plans.map((p, i) => <button type="button" class:list={[{on: i === start}]} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
     <label for="amt">A member gives</label>
     <div class="amt num"><em>R</em><span data-out="amt">500,00</span></div>
     <input id="amt" type="range" min="20" max="5000" step="10" value="500" aria-label="Gift amount" />
@@ -23,7 +25,8 @@ const ps = data.paystack;
   document.querySelectorAll('[data-calc]').forEach((box) => {
     const r = box.querySelector('input[type=range]');
     const out = (k) => box.querySelector(`[data-out="${k}"]`);
-    let fee = 0.015, fixed = 2.5;
+    const first = box.querySelector('.plans button.on');
+    let fee = first ? +first.dataset.fee : 0.015, fixed = first ? +first.dataset.fixed : 2.5;
     const psPct = +box.dataset.psPct, psFixed = +box.dataset.psFixed, psVat = +box.dataset.psVat;
     const money = (n) => 'R' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const calc = () => { const a = +r.value, f = Math.min((a < 50 ? 0 : fixed) + a * fee, 25); out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); const total = a + f, up = (n) => Math.ceil(n * 100 - 1e-6) / 100, base = up(total * psPct + psFixed), p = base + up(base * psVat); out('total').textContent = money(total); out('ps').textContent = money(p); out('net').textContent = money(a - p); out('rule').textContent = fee ? 'R2,50 + ' + (fee * 100).toString().replace('.', ',') + '%, added on top' : 'none on this plan'; };
