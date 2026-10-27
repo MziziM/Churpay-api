@@ -191,6 +191,10 @@ test("a word that does something is a button in every portal and app; a word tha
   const altRow = ui.slice(ui.indexOf("export const AltRow"), ui.indexOf("export const WideButton"));
   assert.match(altRow, /borderRadius: 999, borderWidth: 1, borderColor: palette\.border/, "the links under a screen are pills");
   assert.doesNotMatch(altRow, />·<\/Text>/, "no dots between words any more");
+  const pastor = await read("../../src/screens/PastorScreens.js");
+  const pAlt = pastor.slice(pastor.indexOf("const PAlt"), pastor.indexOf("const PWideButton"));
+  assert.match(pAlt, /<AltRow actions=/, "the pastor app's links under a screen are the same pills (founder 2026-10-27)");
+  assert.doesNotMatch(pAlt, /·/, "no dots between words on the pastor app either");
   const app = await read("../../App.js");
   assert.doesNotMatch(app, /<Text style=\{\{ color: art\.artDark, fontFamily: Brand\.fonts\.bodyMedium, fontSize: ui\(12\) \}\}>\{t\("Change"\)\}<\/Text>/, "Change is a pill");
   assert.equal((app.match(/<SmallButton tone="ghost" label=\{t\("Change"\)\}/g) || []).length, 3);

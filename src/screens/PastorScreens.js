@@ -28,7 +28,7 @@ import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { TextField } from "../components/ui/TextField";
 import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { AuthContext } from "../context/AuthContext";
-import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, Field, OptToggle, servingIllo } from "../components/ui/sunset";
+import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, AltRow, Field, OptToggle, servingIllo } from "../components/ui/sunset";
 // tr() reads the language in use; every component below also calls useI18n() so it redraws when the language changes.
 import { tr as t, tk, useI18n } from "../lib/i18n";
 import { TeamPeopleCard, VolunteerDetail } from "./VolunteerDetail";
@@ -611,20 +611,10 @@ const PMonthBars = ({ data = [], currentIndex = -1 }) => {
     </View>
   );
 };
-const PAlt = ({ actions = [], style }) => {
-  const { palette, fonts, art } = useTheme();
-  useI18n();
-  return (
-    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(6), marginBottom: ui(14), flexWrap: "wrap" }, style]}>
-      {actions.map((action, index) => (
-        <React.Fragment key={action.label}>
-          {index ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>·</RNText> : null}
-          <Pressable onPress={action.onPress}><RNText style={{ color: action.tone === "danger" ? art.artDark : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{action.label}</RNText></Pressable>
-        </React.Fragment>
-      ))}
-    </View>
-  );
-};
+// Pill buttons, the same AltRow the member app uses: a word between dots looked like a label (founder 2026-10-27).
+const PAlt = ({ actions = [], style }) => (
+  <AltRow actions={actions.map((action) => ({ ...action, danger: action.tone === "danger" }))} style={[{ marginBottom: ui(14) }, style]} />
+);
 const PWideButton = ({ label, icon, onPress, disabled }) => {
   const { fonts } = useTheme();
   useI18n();

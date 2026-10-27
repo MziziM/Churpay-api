@@ -9429,6 +9429,16 @@ async function listPrayerAssignees(churchId, assignedTeam) {
     `,
     [churchId, team]
   );
+  if (assigned.length && team === "PASTORAL") {
+    // Pastors always hear about pastoral items, even when the pastoral team was set to someone else
+    // (founder 2026-10-27: Great Commission's team held only the admin login, so the pastor's app never got apologies).
+    const pastors = await db.manyOrNone(
+      `select m.id, m.full_name as "fullName" from members m where m.church_id=$1 and lower(m.role)='pastor' order by m.created_at asc`,
+      [churchId]
+    );
+    const seen = new Set(assigned.map((r) => String(r.id)));
+    return [...assigned, ...pastors.filter((r) => !seen.has(String(r.id)))];
+  }
   if (assigned.length) return assigned;
 
   return db.manyOrNone(
