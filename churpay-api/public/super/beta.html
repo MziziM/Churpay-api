@@ -510,6 +510,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             <button id="suDetailAnchorTrial" class="btn ghost" type="button"><i class="ti ti-anchor" aria-hidden="true"></i> Free months</button>
             <button id="suDetailIssueInvoice" class="btn ghost" type="button"><i class="ti ti-file-invoice" aria-hidden="true"></i> Issue invoice</button>
             <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
+            <button id="suDetailPrice" class="btn ghost" type="button"><i class="ti ti-receipt-2" aria-hidden="true"></i> Price</button>
             <button id="suDetailPurchaseAddon" class="btn ghost" type="button"><i class="ti ti-shopping-cart" aria-hidden="true"></i> Purchase add-on</button>
             <button id="suDetailLabs" class="btn ghost" type="button"><i class="ti ti-flask" aria-hidden="true"></i> Test features</button>
             <button id="suDetailBranchPrice" class="btn ghost" type="button"><i class="ti ti-building-community" aria-hidden="true"></i> Branch price</button>
@@ -1202,8 +1203,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       {key:'joinCode',label:'Join code',value:church.joinCode||'',placeholder:'Auto-generate if blank'},
       {key:'platformFeeTier',label:'Platform fee tier',type:'select',value:church.platformFeeTier||'STARTER',options:[
         {value:'STARTER',label:'Starter - R2.50 + 1.5%, at most R25'},
-        {value:'GROWTH',label:'Growth - R2.50 + 1.25%, at most R25'},
-        {value:'CHURCH_PLUS',label:'Church+ - R2.50 + 1%, at most R25'}
+        {value:'GROWTH',label:'Growth - no fee for members'},
+        {value:'CHURCH_PLUS',label:'Church+ - no fee for members'}
       ]},
       {key:'logoUrl',label:'Logo',type:'image',wide:true,value:church.logoUrl||'',help:'PNG, JPG or SVG. It shows on the app, the give page and receipts.'},
       {type:'section',label:'Address and contacts',help:'Used by support and onboarding corrections.'},
@@ -1362,6 +1363,29 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var codes=[]; if(payload.pio==='ON') codes.push('PASS_IT_ON'); if(payload.gear==='ON') codes.push('GEAR');
     await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/labs',{method:'POST',body:{codes:codes}});
     toast(codes.length?'Test features on: '+codes.map(function(c){ return c==='GEAR'?'Sound and camera':'Pass it on'; }).join(', '):'Test features off');
+  }
+  async function setChurchPrice(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var now=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/price');
+    var p=now&&now.promise, s=now&&now.subscription, d=function(v){ return v?new Date(v).toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}):''; };
+    var r=function(c){ return 'R'+(Number(c||0)/100).toLocaleString('en-ZA',{maximumFractionDigits:0}); };
+    var where=p?('Keeps the old prices ('+(p.source==='EXISTING'?'a church before the change':p.source==='APPLIED_BEFORE'?'applied before the change':'promised by you')+'): R499 or R1 499 a month until '+d(p.oldUntil)+', then the founding price (R599 or R1 799) until '+d(p.foundingUntil)+', then the full price.')
+      :'New prices: Growth R749 a month, Church+ R2 249 a month. Members pay nothing on either.';
+    var pays=s?(' Pays now: '+r(s.priceCents)+(s.priceOverrideActive&&s.priceOverrideEndsAt?' until '+d(s.priceOverrideEndsAt):'')+' (list '+r(s.listPriceCents)+').'):' No paid plan yet.';
+    var opts=[{value:'KEEP',label:'Leave it as it is'}];
+    if(!p) opts.push({value:'PROMISE',label:'Keep the old prices (they were quoted them)'});
+    opts.push({value:'LARGE',label:'Large church price (1 500+ people, quoted)'});
+    var payload=await formModal({
+      title:'Price',
+      detail:churchName(church)+': '+where+pays,
+      submitText:'Save',
+      fields:[{key:'choice',label:'Change',type:'select',value:'KEEP',options:opts},{key:'priceRand',label:'Large church price a month (R, from 4 999)',type:'number',value:''},{key:'note',label:'Note',type:'textarea',value:'',wide:true}]
+    });
+    if(!payload||payload.choice==='KEEP') return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/price',{method:'POST',body:{action:payload.choice,priceRand:payload.priceRand||null,note:payload.note||''}});
+    toast(payload.choice==='PROMISE'?'The church keeps the old prices':'Large church price saved for 24 months');
+    await openChurchDetail(id);
   }
   async function setPurchaseAddon(){
     var church=detailChurch(), id=live.detailChurchId||church.id;
@@ -3518,6 +3542,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var anchorTrial=$('suDetailAnchorTrial'); if(anchorTrial) anchorTrial.addEventListener('click',function(){ grantAnchorTrial().catch(function(err){ toast(err&&err.message?err.message:'Could not grant Anchor trial'); }); });
     var churchPlusDiscount=$('suDetailChurchPlusDiscount'); if(churchPlusDiscount) churchPlusDiscount.addEventListener('click',function(){ setChurchPlusDiscount().catch(function(err){ toast(err&&err.message?err.message:'Could not save discount'); }); });
     var labsBtn=$('suDetailLabs'); if(labsBtn) labsBtn.addEventListener('click',function(){ setChurchLabs().catch(function(err){ toast(err&&err.message?err.message:'Could not save the test features'); }); });
+    var churchPrice=$('suDetailPrice'); if(churchPrice) churchPrice.addEventListener('click',function(){ setChurchPrice().catch(function(err){ toast(err&&err.message?err.message:'Could not save the price'); }); });
     var purchaseAddon=$('suDetailPurchaseAddon'); if(purchaseAddon) purchaseAddon.addEventListener('click',function(){ setPurchaseAddon().catch(function(err){ toast(err&&err.message?err.message:'Could not save the add-on'); }); });
     var branchPriceBtn=$('suDetailBranchPrice'); if(branchPriceBtn) branchPriceBtn.addEventListener('click',function(){ checkBranchPrice().catch(function(err){ toast(err&&err.message?err.message:'Could not check the branch price'); }); });
     var growthGrace=$('suDetailGrowthGrace'); if(growthGrace) growthGrace.addEventListener('click',function(){ setGrowthState('GRACE').catch(function(err){ toast(err&&err.message?err.message:'Could not start grace'); }); });
@@ -3672,7 +3697,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       title:'Issue an invoice',
       detail:'For '+churchName(church)+' to pay its plan by EFT. The invoice covers the period after their free or paid-up time. An agreed discount price is used when one is set.',
       submitText:'Issue invoice',
-      fields:[{key:'kind',label:'Which invoice',type:'select',value:'UNPAID',options:[{value:'UNPAID',label:'Unpaid · for the church to pay by EFT'},{value:'PAID_CARD_PERIOD',label:'Paid · the current period they already paid by card'}],help:'A paid invoice asks for no money: it is for the church\'s books. The plan below is ignored for it.'},{key:'planCode',label:'Plan',type:'select',value:'CHURCH_PLUS_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth monthly · R499'},{value:'GROWTH_ANNUAL',label:'Growth annual · R4 999'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ monthly · R1 499'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ annual · R14 999'}]}]
+      fields:[{key:'kind',label:'Which invoice',type:'select',value:'UNPAID',options:[{value:'UNPAID',label:'Unpaid · for the church to pay by EFT'},{value:'PAID_CARD_PERIOD',label:'Paid · the current period they already paid by card'}],help:'A paid invoice asks for no money: it is for the church\'s books. The plan below is ignored for it.'},{key:'planCode',label:'Plan',type:'select',value:'CHURCH_PLUS_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth monthly · R749'},{value:'GROWTH_ANNUAL',label:'Growth annual · R7 499'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ monthly · R2 249'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ annual · R22 499'}]}]
     });
     if(!payload) return;
     var res=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/subscription-invoices',{method:'POST',body:payload});

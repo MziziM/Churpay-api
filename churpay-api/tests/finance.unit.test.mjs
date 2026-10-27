@@ -45,7 +45,7 @@ test("Finance: investor measures use each church's current plan, list price when
   const source = await readFile(new URL("../src/routes.super-finance.js", import.meta.url), "utf8");
   const m = source.slice(source.indexOf("const LIVE_CHURCH"), source.indexOf("const settings = () =>"));
   assert.match(m, /distinct on \(church_id\)/);
-  assert.match(m, /GROWTH_MONTHLY: 49900/);
+  assert.match(m, /const LIST = PLAN_PRICE_CENTS;/);
   assert.match(m, /rows\.slice\(0, -1\)/);
   assert.match(m, /coalesce\(c\.active, true\)/);
 });

@@ -4,27 +4,33 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PLATFORM_FEE_TIERS, platformFeeFor, platformFeeFixedFor } from "../src/platform-fees.js";
 
-const growth = PLATFORM_FEE_TIERS.GROWTH;
+// Starter is the only plan where members pay a fee (founder 2026-10-27); Growth, Church+ and Large church: nothing.
+const growth = PLATFORM_FEE_TIERS.STARTER;
 
 test("small gifts pay only the percentage", () => {
-  assert.equal(platformFeeFor(10, growth), 0.13);
-  assert.equal(platformFeeFor(49.99, growth), 0.62);
+  assert.equal(platformFeeFor(10, growth), 0.15);
+  assert.equal(platformFeeFor(49.99, growth), 0.75);
   assert.equal(platformFeeFixedFor(49.99, growth), 0);
 });
 
 test("from R50 the R2.50 applies as before", () => {
-  assert.equal(platformFeeFor(50, growth), 3.13);
-  assert.equal(platformFeeFor(500, growth), 8.75);
+  assert.equal(platformFeeFor(50, growth), 3.25);
   assert.equal(platformFeeFor(500, PLATFORM_FEE_TIERS.STARTER), 10);
 });
 
-test("never more than R25 a gift, on every plan", () => {
-  for (const tier of Object.values(PLATFORM_FEE_TIERS)) {
-    assert.equal(platformFeeFor(10000, tier), 25, tier.code);
-    assert.match(tier.display, /at most R25$/);
+test("never more than R25 a gift on Starter", () => {
+  assert.equal(platformFeeFor(10000, growth), 25);
+  assert.match(growth.display, /at most R25$/);
+  assert.equal(platformFeeFor(1500, growth), 25);
+  assert.equal(platformFeeFor(1400, growth), 23.5);
+});
+
+test("members pay nothing on Growth, Church+ and Large church (founder 2026-10-27)", () => {
+  for (const code of ["GROWTH", "CHURCH_PLUS", "ENTERPRISE"]) {
+    const tier = PLATFORM_FEE_TIERS[code];
+    for (const amount of [10, 50, 500, 10000]) assert.equal(platformFeeFor(amount, tier), 0, `${code} ${amount}`);
+    assert.equal(tier.display, "No fee for members");
   }
-  assert.equal(platformFeeFor(1800, growth), 25);
-  assert.equal(platformFeeFor(1700, growth), 23.75);
 });
 
 test("nothing for nothing", () => {

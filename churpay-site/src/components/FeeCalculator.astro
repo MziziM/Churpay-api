@@ -4,19 +4,19 @@ const plans = data.plans;
 const ps = data.paystack;
 ---
 <section class="calc-sec" id="fees">
-  <div><h2>See the fee <b>before your treasurer does.</b></h2><p>The platform fee is added on top of the gift, and the member sees it before paying. Paystack's card fee comes off when the money is paid to your bank. Every card payment in South Africa carries a fee like this, a card machine included. Cash you record in Churpay carries no fee.</p></div>
+  <div><h2>See the fee <b>before your treasurer does.</b></h2><p>On Growth and Church+ members pay no fee. On free Starter a small platform fee is added on top of the gift, and the member sees it before paying. Paystack's card fee comes off when the money is paid to your bank. Every card payment in South Africa carries a fee like this, a card machine included. Cash you record in Churpay carries no fee.</p></div>
   <div class="calc-box" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
     <div class="plans">{plans.map((p, i) => <button type="button" class:list={[{on: i === 0}]} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
     <label for="amt">A member gives</label>
     <div class="amt num"><em>R</em><span data-out="amt">500,00</span></div>
     <input id="amt" type="range" min="20" max="5000" step="10" value="500" aria-label="Gift amount" />
     <div class="rows num">
-      <div><span>Platform fee · R2,50 + <span data-out="pct">1,5%</span>, added on top</span><b data-out="fee">R10,00</b></div>
+      <div><span>Platform fee · <span data-out="rule">R2,50 + 1,5%, added on top</span></span><b data-out="fee">R10,00</b></div>
       <div><span>Member pays</span><b data-out="total">R510,00</b></div>
       <div><span>Paystack card fee · 2,9% + R1, plus VAT</span><b data-out="ps">R18,16</b></div>
       <div class="big"><span>Church receives in the bank</span><b data-out="net">R481,84</b></div>
     </div>
-    <small>{plans.map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction, with no R2,50 on gifts under R50 and never more than R25 a gift. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>
+    <small>{plans.filter(p => p.feePct).map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction, with no R2,50 on gifts under R50 and never more than R25 a gift. {plans.filter(p => !p.feePct).map(p => p.name).join(' and ')}: no fee for members. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>
   </div>
 </section>
 <script>
@@ -26,7 +26,7 @@ const ps = data.paystack;
     let fee = 0.015, fixed = 2.5;
     const psPct = +box.dataset.psPct, psFixed = +box.dataset.psFixed, psVat = +box.dataset.psVat;
     const money = (n) => 'R' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    const calc = () => { const a = +r.value, f = Math.min((a < 50 ? 0 : fixed) + a * fee, 25); out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); const total = a + f, up = (n) => Math.ceil(n * 100 - 1e-6) / 100, base = up(total * psPct + psFixed), p = base + up(base * psVat); out('total').textContent = money(total); out('ps').textContent = money(p); out('net').textContent = money(a - p); out('pct').textContent = (fee * 100).toString().replace('.', ',') + '%'; };
+    const calc = () => { const a = +r.value, f = Math.min((a < 50 ? 0 : fixed) + a * fee, 25); out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); const total = a + f, up = (n) => Math.ceil(n * 100 - 1e-6) / 100, base = up(total * psPct + psFixed), p = base + up(base * psVat); out('total').textContent = money(total); out('ps').textContent = money(p); out('net').textContent = money(a - p); out('rule').textContent = fee ? 'R2,50 + ' + (fee * 100).toString().replace('.', ',') + '%, added on top' : 'none on this plan'; };
     r.addEventListener('input', calc);
     box.querySelectorAll('.plans button').forEach((b) => b.addEventListener('click', () => { fee = +b.dataset.fee; fixed = +b.dataset.fixed; box.querySelectorAll('.plans button').forEach((o) => o.classList.toggle('on', o === b)); calc(); }));
     calc();

@@ -107,8 +107,8 @@ function paystackPlanCodeFromData(data = {}, metadata = {}) {
   if (planText.includes("church+") || planText.includes("church plus")) {
     return planText.includes("annual") || amountCents >= 1000000 ? "CHURCH_PLUS_ANNUAL" : "CHURCH_PLUS_MONTHLY";
   }
-  if (planText.includes("growth") || amountCents === 49900 || amountCents === 499900) {
-    return planText.includes("annual") || amountCents === 499900 ? "GROWTH_ANNUAL" : "GROWTH_MONTHLY";
+  if (planText.includes("growth") || [49900, 499900, 59900, 599900, 74900, 749900].includes(amountCents)) {
+    return planText.includes("annual") || [499900, 599900, 749900].includes(amountCents) ? "GROWTH_ANNUAL" : "GROWTH_MONTHLY";
   }
   return "";
 }

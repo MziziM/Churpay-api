@@ -231,10 +231,10 @@ function normalizeOnboardingSubscriptionPlanCode(value) {
 function onboardingSubscriptionPlanLabel(value) {
   const code = normalizeOnboardingSubscriptionPlanCode(value);
   if (code === "STARTER_FREE") return "Starter Free";
-  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,999/year";
-  if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R1,499/month";
-  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,999/year";
-  return "Growth trial, then R499/month";
+  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R7,499/year";
+  if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R2,249/month";
+  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R22,499/year";
+  return "Growth trial, then R749/month";
 }
 
 function platformTierForOnboardingChurchSizeCategory(value) {
@@ -4480,6 +4480,53 @@ router.post("/churches/:churchId/labs", requireSuperOwner, async (req, res) => {
 
 // Purchase add-on (founder 2026-10-27: R199 a month or R1 990 a year on Growth; included on Church+). The owner switches it
 // on or off; a church asks for it from Money › Purchase.
+// Prices (founder 2026-10-27): whether the church keeps the old prices, promising them to a church that was quoted
+// them, and a quoted Large church price (1 500+ people, from R4 999 a month) on the subscription's own override.
+router.get("/churches/:churchId/price", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const { loadPricePromise } = await import("./price-promise.js");
+    const [promise, subscription] = await Promise.all([loadPricePromise(churchId), loadChurchSubscription(churchId).catch(() => null)]);
+    const plan = subscription ? churchSubscriptionPlanConfig(subscription.planCode) : null;
+    return res.json({
+      promise,
+      subscription: subscription ? {
+        planCode: subscription.planCode, status: subscription.status, priceCents: subscription.priceCents,
+        listPriceCents: plan?.priceCents || null, priceOverrideEndsAt: subscription.priceOverrideEndsAt || null, priceOverrideActive: !!subscription.priceOverrideActive,
+      } : null,
+    });
+  } catch (err) {
+    console.error("[super/price] read error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not read the church's price." });
+  }
+});
+router.post("/churches/:churchId/price", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const action = String(req.body?.action || "").toUpperCase();
+    const pp = await import("./price-promise.js");
+    if (action === "PROMISE") {
+      await pp.promiseOldPrice(churchId, { source: "OWNER", note: normalize(req.body?.note).slice(0, 500) || "Quoted the old prices", actor: superAdminEmail(req) });
+    } else if (action === "LARGE") {
+      const priceCents = Math.round(Number(req.body?.priceRand) * 100);
+      if (!Number.isFinite(priceCents) || priceCents < 499900) return res.status(400).json({ error: "A Large church price starts at R4 999 a month." });
+      await setChurchSubscriptionPriceOverride({
+        churchId, planCode: "CHURCH_PLUS_MONTHLY", priceCents, months: 24,
+        note: normalize(req.body?.note).slice(0, 500) || `Large church price R${(priceCents / 100).toFixed(2)} a month`,
+        actorType: "SUPER", actorId: null,
+      });
+    } else {
+      return res.status(400).json({ error: "Choose what to change." });
+    }
+    await recordSuperAudit(req, { action: `price.${action.toLowerCase()}`, targetType: "church", targetId: churchId, churchId, metadata: { priceRand: req.body?.priceRand || null } });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("[super/price] save error", err?.message || err, err?.stack);
+    return res.status(err?.statusCode || 500).json({ error: err?.statusCode ? err.message : "Could not save the church's price." });
+  }
+});
 router.get("/churches/:churchId/addons/purchase", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
@@ -6739,6 +6786,12 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           throw err;
         }
       }
+    }
+
+    // a church that applied before the prices changed keeps the old prices (src/price-promise.js)
+    if (result?.church?.id) {
+      await import("./price-promise.js").then((m) => m.promiseOldPriceIfAppliedBefore(result.church.id))
+        .catch((err) => console.error("[super/church-onboarding] price promise", err?.message || err));
     }
 
     // Connect the church to Paystack now, with the verified bank account approval has just copied onto it.

@@ -28,10 +28,10 @@
     {
       "id": "growth",
       "name": "Growth",
-      "price": "R499",
-      "annual": "or R4,999/yr",
-      "feeFixed": 2.5,
-      "feePct": 0.0125,
+      "price": "R749",
+      "annual": "or R7,499/yr",
+      "feeFixed": 0,
+      "feePct": 0,
       "who": "For growing churches with more teams and admin needs.",
       "giving": "Everything in Starter",
       "growth": "Finance, people, attendance, volunteers, events, reporting, a month-end summary for the council",
@@ -46,13 +46,13 @@
     {
       "id": "churchplus",
       "name": "Church+",
-      "price": "R1,499",
-      "annual": "or R14,999/yr",
-      "feeFixed": 2.5,
-      "feePct": 0.01,
+      "price": "R2,249",
+      "annual": "or R22,499/yr",
+      "feeFixed": 0,
+      "feePct": 0,
       "who": "For large churches that need higher capacity and governance.",
       "giving": "Everything in Growth",
-      "growth": "The lowest fee per gift, governance and higher capacity",
+      "growth": "Governance and higher capacity",
       "trial": "30-day Church+ trial",
       "cta": "Book a demo",
       "primary": false,
@@ -62,6 +62,8 @@
       "branches": "4 included · R149 a month each after"
     }
   ],
+  "feeNote": "Prices from 28 October 2026 (founder 2026-10-27): members pay a fee only on Starter; Growth and Church+ members pay nothing. Mirrors churpay-api/src/plan-prices.js and platform-fees.js.",
+  "large": "1 500 people or more? A Large church price is quoted, from R4 999 a month, and members pay no fee.",
   "messagesNote": "WhatsApp messages a month by plan (founder 2026-09-24; SMS is off since 2026-09-29). Top-ups: 100 for R69, 500 for R299. Giving receipts and check-in messages are free and never count.",
   "payrollNote": "Payroll staff included (founder 2026-09-30): Growth 5, Church+ 15, R25 a month per extra active employee. Starter has no payroll."
 }

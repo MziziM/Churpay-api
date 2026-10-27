@@ -7,10 +7,10 @@ import { db } from "./db.js";
 const router = express.Router();
 const PLANS = Object.freeze({
   STARTER: { label: "Starter", cents: 0, per: "month", note: "Free for churches up to 99 people" },
-  GROWTH_MONTHLY: { label: "Growth", cents: 49900, per: "month", note: "For churches of 100 to 499 people" },
-  GROWTH_ANNUAL: { label: "Growth, paid yearly", cents: 499900, per: "year", note: "Two months free compared with monthly" },
-  CHURCH_PLUS_MONTHLY: { label: "Church+", cents: 149900, per: "month", note: "For churches of 500 people and more" },
-  CHURCH_PLUS_ANNUAL: { label: "Church+, paid yearly", cents: 1499900, per: "year", note: "Two months free compared with monthly" },
+  GROWTH_MONTHLY: { label: "Growth", cents: 74900, per: "month", note: "For churches of 100 to 499 people" },
+  GROWTH_ANNUAL: { label: "Growth, paid yearly", cents: 749900, per: "year", note: "Two months free compared with monthly" },
+  CHURCH_PLUS_MONTHLY: { label: "Church+", cents: 224900, per: "month", note: "For churches of 500 people and more" },
+  CHURCH_PLUS_ANNUAL: { label: "Church+, paid yearly", cents: 2249900, per: "year", note: "Two months free compared with monthly" },
 });
 const tokenOk = (t) => /^[A-Za-z0-9_-]{16,64}$/.test(String(t || ""));
 const text = (v, max) => { const s = String(v ?? "").replace(/\s+/g, " ").trim(); return s ? s.slice(0, max) : ""; };

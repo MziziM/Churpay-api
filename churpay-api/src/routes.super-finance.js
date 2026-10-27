@@ -3,6 +3,7 @@
 // for spreadsheets all over"). Income is read from Churpay's own records; team pay from Team pay; every other cost is
 // added once (monthly ones repeat) or imported from the bank statement. Projections are the funding model behind the
 // investor deck (src/data/finance-plan.json, from brand/documents/funding/model.py). Owner only.
+import { PLAN_PRICE_CENTS } from "./plan-prices.js";
 import express from "express";
 import { catchUpLoans, loanSummary, splitPayment, instalmentFor, todayInSa, LOAN_COLUMNS, PAYMENT_COLUMNS } from "./finance-loans.js";
 import { readFileSync } from "node:fs";
@@ -232,7 +233,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     const byMonth = (list) => new Map(list.map((r) => [r.month, Number(r.n ?? r.c ?? 0)]));
     const newPaying = byMonth(firsts), lostPaying = byMonth(lost), repPay = byMonth(salesTeam);
     // a plan with no price of its own pays the list price (church-subscriptions.js PLAN_CONFIG)
-    const LIST = { GROWTH_MONTHLY: 49900, GROWTH_ANNUAL: 499900, CHURCH_PLUS_MONTHLY: 149900, CHURCH_PLUS_ANNUAL: 1499900 };
+    const LIST = PLAN_PRICE_CENTS;
     plans.forEach((p) => { if (!(Number(p.price) > 0)) p.price = LIST[p.plan] || 0; });
     const monthly = (p) => (/ANNUAL/.test(p.plan) ? Math.round(p.price / 12) : Number(p.price));
     const paying = plans.filter((p) => p.status === "ACTIVE" && Number(p.price) > 0);
@@ -415,7 +416,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       const plan = PLAN.plans[`${s?.planPath || "P"}${s?.planRate || "10"}`] || PLAN.plans.P10;
       // what is given away (founder 2026-10-09): paying plans on a cut or zero price, or still in free months, with the
       // rep who gave it; and what was lost: paying churches that stopped in the last 12 months
-      const LIST = { GROWTH_MONTHLY: 49900, GROWTH_ANNUAL: 499900, CHURCH_PLUS_MONTHLY: 149900, CHURCH_PLUS_ANNUAL: 1499900 };
+      const LIST = PLAN_PRICE_CENTS;
       const given = await db.any(
         `select c.name as "churchName", s.plan_code as "planCode", s.price_cents as "priceCents", s.trial_ends_at as "freeUntil", s.price_override_ends_at as "priceUntil",
                 (select lower(l.owner_email) from sales_leads l where l.church_id = c.id and l.owner_email is not null order by (l.stage = 'WON') desc, l.updated_at desc limit 1) as "repEmail"

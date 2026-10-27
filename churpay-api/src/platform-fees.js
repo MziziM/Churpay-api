@@ -6,26 +6,27 @@ export const PLATFORM_FEE_TIERS = Object.freeze({
     pct: 0.015,
     display: "R2.50 + 1.5%, at most R25",
   }),
+  // members pay nothing on the paid plans (founder 2026-10-27); the church's subscription covers Churpay
   GROWTH: Object.freeze({
     code: "GROWTH",
     label: "Growth",
-    fixed: 2.5,
-    pct: 0.0125,
-    display: "R2.50 + 1.25%, at most R25",
+    fixed: 0,
+    pct: 0,
+    display: "No fee for members",
   }),
   CHURCH_PLUS: Object.freeze({
     code: "CHURCH_PLUS",
     label: "Church+",
-    fixed: 2.5,
-    pct: 0.01,
-    display: "R2.50 + 1%, at most R25",
+    fixed: 0,
+    pct: 0,
+    display: "No fee for members",
   }),
   ENTERPRISE: Object.freeze({
     code: "ENTERPRISE",
-    label: "Enterprise",
-    fixed: 2.5,
-    pct: 0.0075,
-    display: "R2.50 + 0.75%, at most R25",
+    label: "Large church",
+    fixed: 0,
+    pct: 0,
+    display: "No fee for members",
   }),
 });
 

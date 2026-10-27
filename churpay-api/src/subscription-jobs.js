@@ -4,6 +4,9 @@ import { sendOverdueInvoiceChasers, sendSubscriptionStageNotices } from "./subsc
 import { runWinBack } from "./subscription-winback.js";
 
 export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit = 250 } = {}) {
+  // churches told the old prices: the right stage's price on the subscription before anything is billed
+  const pricePromises = await import("./price-promise.js").then((m) => m.syncPricePromises())
+    .catch((err) => ({ ok: false, error: err?.message || String(err) }));
   const reconcile = await reconcileSubscriptions({ limit });
   const reminderEmails = await sendSubscriptionLifecycleReminderEmails({ limit: reminderLimit });
   const failureEmails = await sendSubscriptionFailureEmails({ limit: reminderLimit });
@@ -19,6 +22,7 @@ export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit
   return {
     ...reconcile,
     lapsedPricing,
+    pricePromises,
     purchaseAddon,
     reminderEmails,
     failureEmails,

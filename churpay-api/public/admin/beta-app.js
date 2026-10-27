@@ -3440,7 +3440,7 @@
         {label:'Pay', name:'method', type:'select', value:function(){ return live.messagePacks && live.messagePacks.savedCard ? 'SAVED' : 'CARD'; }, options:function(){ var c = live.messagePacks && live.messagePacks.savedCard; return (c ? [{label:'With ' + c.brand + ' ending ' + c.last4 + ' (your subscription card)', value:'SAVED'}] : []).concat([{label:(c ? 'With another card' : 'By card now') + ' (Paystack)', value:'CARD'}, {label:'By EFT (get an invoice)', value:'EFT'}]); }, required:true}
       ] },
       requestSubscriptionInvoice:{ title:'Get an invoice', detail:'For churches that pay by EFT. You get a PDF invoice with Churpay\'s bank details; use the invoice number as the payment reference. The plan is extended when Churpay confirms the money arrived, usually within one working day.', cta:'Create the invoice', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Plan', name:'planCode', type:'select', value:function(){ var s = live.subscription && (live.subscription.subscription || live.subscription) || {}; return String(s.planCode || 'GROWTH_MONTHLY'); }, options:[{label:'Growth monthly · R499', value:'GROWTH_MONTHLY'}, {label:'Growth annual · R4 999', value:'GROWTH_ANNUAL'}, {label:'Church+ monthly · R1 499', value:'CHURCH_PLUS_MONTHLY'}, {label:'Church+ annual · R14 999', value:'CHURCH_PLUS_ANNUAL'}], required:true}
+        {label:'Plan', name:'planCode', type:'select', value:function(){ var s = live.subscription && (live.subscription.subscription || live.subscription) || {}; return String(s.planCode || 'GROWTH_MONTHLY'); }, options:[{label:'Growth monthly · R749', value:'GROWTH_MONTHLY'}, {label:'Growth annual · R7 499', value:'GROWTH_ANNUAL'}, {label:'Church+ monthly · R2 249', value:'CHURCH_PLUS_MONTHLY'}, {label:'Church+ annual · R22 499', value:'CHURCH_PLUS_ANNUAL'}], required:true}
       ] },
       cancelSubscription:{ title:'Cancel Church+', detail:'Cancel the live Church+ renewal for this church.', cta:'Cancel subscription', mode:'Live posting', modeClass:'live', fields:[
         {label:'Confirmation', name:'confirm', type:'select', options:[{label:'Cancel the subscription', value:'yes'}, {label:'Do not cancel', value:'no'}], required:true}
@@ -7584,7 +7584,7 @@
         {label:'Settlement bank', value:paystack.settlementBank || '-'},
         {label:'Saved cards', value:paystack.capabilities && paystack.capabilities.savedCards ? 'Available' : 'Unavailable'},
         {label:'Recurring giving', value:paystack.capabilities && paystack.capabilities.recurringGiving ? 'Available' : 'Unavailable'},
-        {label:'Platform fee per gift', value:(fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%, at most R25 · Paystack fees shown separately' : 'Set by your plan'}
+        {label:'Platform fee per gift', value:(fee.fixed != null || fee.percent != null || fee.pct != null) ? (!Number(fee.fixed || 0) && !Number(fee.percent || fee.pct || 0) ? 'Members pay nothing · Paystack fees shown separately' : formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%, at most R25 · Paystack fees shown separately') : 'Set by your plan'}
       ], 'Paystack status is unavailable.');
       if(candidates.length){
         appendGeneratedTable(card, [
@@ -7695,7 +7695,7 @@
         {label:'Status', render:function(row){ return row.status === 'PAID' ? 'Paid ' + formatDateOnly(row.paidAt) + (row.paidMethod === 'CARD' ? ' · card' : row.paidMethod === 'EFT' ? ' · EFT' : '') : row.overdue ? 'Overdue' : 'Waiting for payment'; }},
         {label:'', render:function(row){ var b = make('button','btn ghost','PDF'); b.type = 'button'; b.addEventListener('click', function(){ downloadAuthenticatedFile('/api/admin/church-operations/subscription/invoices/' + encodeURIComponent(row.id) + '/pdf', 'churpay-invoice-' + row.invoiceNumber + '.pdf').catch(function(err){ showToast(err && err.message || 'Could not open the invoice'); }); }); return b; }}
       ], invoices, invoiceData.invoicingReady ? 'No invoices yet. Each payment for your plan appears here with its invoice. To pay by EFT, choose Get an invoice.' : 'No invoices yet. To pay by EFT, ask Churpay support for an invoice; card payment is open above.');
-      card.appendChild(make('p','sub', churchPlus ? 'You are on Church+: the lowest fee per gift and the full operations workspace.' : 'Church+ adds the lowest fee per gift (1%), expense audit and governance tools, and higher limits. Use “Activate Church+” above to open checkout.'));
+      card.appendChild(make('p','sub', churchPlus ? 'You are on Church+: members pay no fee and you have the full operations workspace.' : 'Church+ adds expense audit and governance tools, and higher limits. Members pay no fee on Growth or Church+. Use “Activate Church+” above to open checkout.'));
     }
     function renderSupportPage(card){
       // support requests and readiness reviews in the lock language (beta-support.js); Classic keeps support-continuity.js

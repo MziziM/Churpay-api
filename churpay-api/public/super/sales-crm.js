@@ -2393,7 +2393,7 @@
       function makeProposal(lead){
         var owner=state.role==='OWNER';
         formPanel({title:'Proposal for '+lead.churchName,detail:'A link the church opens: the plan and price, any free months, the church kit you quoted, and an Accept button. You are told when they open it and when they accept.',mode:'Proposal',submitText:'Make the link',fields:[
-          {key:'planCode',label:'Plan',type:'select',value:lead.interest==='CHURCH_PLUS'?'CHURCH_PLUS_MONTHLY':lead.interest==='STARTER'?'STARTER':'GROWTH_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth · R499 a month'},{value:'GROWTH_ANNUAL',label:'Growth · R4 999 a year'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ · R1 499 a month'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ · R14 999 a year'},{value:'STARTER',label:'Starter · free'}]},
+          {key:'planCode',label:'Plan',type:'select',value:lead.interest==='CHURCH_PLUS'?'CHURCH_PLUS_MONTHLY':lead.interest==='STARTER'?'STARTER':'GROWTH_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth · R749 a month'},{value:'GROWTH_ANNUAL',label:'Growth · R7 499 a year'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ · R2 249 a month'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ · R22 499 a year'},{value:'STARTER',label:'Starter · free'}]},
           {key:'freeMonths',label:'Free months to start',type:'select',value:'0',options:[0,1,2,3].concat(owner?[6,12]:[]).map(function(n){ return {value:String(n),label:n?n+' month'+(n===1?'':'s'):'None'}; })},
           {key:'includeKit',label:'Church kit',type:'select',value:'yes',options:[{value:'yes',label:'Show the kit I quoted'},{value:'no',label:'Leave the kit out'}]},
           {key:'note',label:'A short note to them',type:'textarea',placeholder:'Thank you for your time on Sunday, Pastor.'}

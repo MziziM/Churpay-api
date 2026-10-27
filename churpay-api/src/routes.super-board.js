@@ -13,6 +13,7 @@
 //   PUT  /board/update                { month, narrative, asks, publish }
 //   GET  /board/update/html?month=    the printable one-pager
 //   GET/POST/PATCH/DELETE /board/risks, /board/decisions
+import { PLAN_PRICE_CENTS } from "./plan-prices.js";
 import express from "express";
 import { readFileSync } from "node:fs";
 import { loansOwedCents } from "./finance-loans.js";
@@ -23,7 +24,7 @@ const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.
 // the investor update one-pager in the document template (brand/documents/investor-update.src.html, built by build.py)
 const UPDATE_TEMPLATE = readFileSync(new URL("./data/investor-update.html", import.meta.url), "utf8");
 const LIVE_CHURCH = `coalesce(c.active, true) and coalesce(c.is_demo, false) = false`;
-const LIST = { GROWTH_MONTHLY: 49900, GROWTH_ANNUAL: 499900, CHURCH_PLUS_MONTHLY: 149900, CHURCH_PLUS_ANNUAL: 1499900 };
+const LIST = PLAN_PRICE_CENTS;
 const METRICS = ["payingChurches", "mrrCents", "gpvCents", "newPaying", "churnPct", "nrrPct", "cacCents", "grossMarginPct", "membersGiving"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // what a CHUR AI answer costs Churpay, per thousand tokens, in cents (override in env when the model price changes)

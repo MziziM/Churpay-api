@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { buildSubscriptionFailureEmail, subscriptionFailureEmailKey } from "./subscription-failure-email.js";
+import { PLAN_LIST_PRICE_SQL } from "./plan-prices.js";
 
 // The audit record is the durable delivery receipt. Failed deliveries remain eligible
 // on the next worker run; each recipient and retry attempt has its own receipt.
@@ -16,7 +17,7 @@ export async function sendSubscriptionFailureEmails({ limit = 250, database, del
     )
     select s.*, c.name as church_name, r.email, r.audience,
       coalesce(case when s.price_override_ends_at is null or s.price_override_ends_at >= now() then s.price_cents end,
-        case s.plan_code when 'CHURCH_PLUS_ANNUAL' then 1499900 when 'CHURCH_PLUS_MONTHLY' then 149900 when 'GROWTH_ANNUAL' then 499900 else 49900 end) as amount_cents
+        ${PLAN_LIST_PRICE_SQL}) as amount_cents
     from church_subscriptions s join churches c on c.id=s.church_id join recipients r on r.church_id=s.church_id
     where s.status in ('PAST_DUE','GRACE','SUSPENDED') and s.past_due_at is not null
       and coalesce(s.provider_subscription_id,'') <> ''

@@ -8,6 +8,7 @@ import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { churchSubscriptionPlanConfig } from "./church-subscriptions.js";
+import { PLAN_LIST_PRICE_SQL } from "./plan-prices.js";
 import { billingSettingsReady, issueSubscriptionInvoice, loadBillingSettings, subscriptionInvoicePdfUrl } from "./subscription-invoices.js";
 
 export const TRIAL_NOTICE_STAGES = Object.freeze([30, 14, 7, 2]);
@@ -57,7 +58,7 @@ async function logSent(churchId, action, eventKey, after) {
 
 const PRICE_SQL = `coalesce(
   case when s.price_cents is not null and (s.price_override_ends_at is null or s.price_override_ends_at >= now()) then s.price_cents end,
-  case s.plan_code when 'CHURCH_PLUS_ANNUAL' then 1499900 when 'CHURCH_PLUS_MONTHLY' then 149900 when 'GROWTH_ANNUAL' then 499900 else 49900 end)::int`;
+  ${PLAN_LIST_PRICE_SQL})::int`;
 const ADMIN_SQL = `(select m.email from members m where m.church_id = s.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1)`;
 const ADMIN_NAME_SQL = `(select m.full_name from members m where m.church_id = s.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1)`;
 

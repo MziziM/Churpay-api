@@ -6,7 +6,7 @@ const plans = data.plans;
 const objs = { starter: 'ob-gift', growth: 'ob-church', churchplus: 'ob-globe' };
 const rowObj = { starter: 'ob-qr', growth: 'ob-coins', churchplus: 'ob-coins' };
 const opsObj = { growth: 'ob-people', churchplus: 'ob-cert' };
-const pct = (p) => `R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%, at most R25`;
+const pct = (p) => p.feePct ? `R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%, at most R25` : 'No fee for members';
 // the app's rule (churpay-api/src/platform-fees.js platformFeeFor): no R2,50 under R50, never more than R25 a gift
 const platformFee = (p, gift) => Math.min((gift < 50 ? 0 : p.feeFixed) + gift * p.feePct, 25);
 const money = (n) => 'R' + n.toFixed(2).replace('.', ',');
@@ -34,4 +34,5 @@ const worked = (p, gift = 500) => { const f = platformFee(p, gift); const up = (
       <tr class="cta"><td></td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Button href="/onboarding" kind={p.primary ? 'teal' : 'outl'}>{p.cta}</Button></td>)}</tr>
     </tbody>
   </table>
+  {data.large && <p class="plan-large">{data.large} <a href="/book-demo">Book a demo</a></p>}
 </section>

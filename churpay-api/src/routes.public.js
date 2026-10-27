@@ -523,10 +523,10 @@ function normalizeOnboardingSubscriptionPlanCode(value) {
 function onboardingSubscriptionPlanLabel(planCode) {
   const code = normalizeOnboardingSubscriptionPlanCode(planCode);
   if (code === "STARTER_FREE") return "Starter Free";
-  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,999/year";
-  if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R1,499/month";
-  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,999/year";
-  return "Growth trial, then R499/month";
+  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R7,499/year";
+  if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R2,249/month";
+  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R22,499/year";
+  return "Growth trial, then R749/month";
 }
 
 function onboardingSubscriptionPlanForChurchSize(category, planCode) {

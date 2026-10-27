@@ -2,11 +2,11 @@
   "home": [
     {
       "q": "Which plan should our church choose?",
-      "a": "Starter is for churches of 0–99 people and is free: giving, funds, QR codes, pledges and 18A certificates. Growth is for 100–499 people and adds the church operating side: people, attendance, volunteers, events, finance and reporting, with a one-page month-end summary for the council. Church+ is for 500 people and more, with the lowest fee per gift, governance tools and higher capacity. Each plan keeps everything from the one below it."
+      "a": "Starter is for churches of 0–99 people and is free: giving, funds, QR codes, pledges and 18A certificates. Growth is for 100–499 people and adds the church operating side: people, attendance, volunteers, events, finance and reporting, with a one-page month-end summary for the council. Church+ is for 500 people and more, with governance tools and higher capacity. On Growth and Church+ members pay no fee on their gifts. Each plan keeps everything from the one below it."
     },
     {
       "q": "What does a gift cost?",
-      "a": "The platform fee is R2,50 plus a percentage per successful gift: 1,5% on Starter, 1,25% on Growth, 1% on Church+. Gifts under R50 pay only the percentage, without the R2,50, and the fee is never more than R25 however much is given. It is added on top of the gift and the member sees it before paying, so a R500 tithe on Growth costs the member R508,75. Paystack's card processing fee (2,9% + R1, plus VAT, on the amount paid) comes off at payout: on that tithe it is R18,13, so R481,87 reaches the church's bank. The fee calculator shows every amount, and each payout itemises them."
+      "a": "On Growth and Church+ members pay no fee: a R500 tithe costs the member R500. On free Starter the platform fee is R2,50 + 1,5% per successful gift; gifts under R50 pay only the percentage, without the R2,50, and the fee is never more than R25 however much is given. It is added on top of the gift and the member sees it before paying. Paystack's card processing fee (2,9% + R1, plus VAT, on the amount paid) comes off at payout: on that tithe it is R17,83, so R482,17 reaches the church's bank. The fee calculator shows every amount, and each payout itemises them."
     },
     {
       "q": "Is the money safe?",
@@ -80,7 +80,7 @@
     },
     {
       "q": "What does a gift cost?",
-      "a": "Two fees. The Churpay platform fee is added on top of the gift, paid by the giver and shown before they pay: R2,50 + 1,5% on Starter, R2,50 + 1,25% on Growth, R2,50 + 1% on Church+, with no R2,50 on gifts under R50 and never more than R25 a gift. Paystack's card fee, 2,9% + R1 plus VAT on the amount paid, is what any card machine or payment link charges; it comes off the payout, and each payout lists it. Cash recorded in Churpay costs nothing."
+      "a": "Two fees. The Churpay platform fee applies only on free Starter: R2,50 + 1,5%, added on top of the gift, paid by the giver and shown before they pay, with no R2,50 on gifts under R50 and never more than R25 a gift. On Growth and Church+ members pay no fee. Paystack's card fee, 2,9% + R1 plus VAT on the amount paid, is what any card machine or payment link charges; it comes off the payout, and each payout lists it. Cash recorded in Churpay costs nothing."
     },
     {
       "q": "A member says they gave but we cannot see it",
@@ -126,7 +126,7 @@
     },
     {
       "q": "How do we change our plan?",
-      "a": "Admin › Subscription. Starter is free. Growth and Church+ have a 30-day trial and can be paid by card (renews by itself) or by EFT against an invoice. You can move between plans at any time; the lower platform fee applies from the next gift."
+      "a": "Admin › Subscription. Starter is free. Growth and Church+ have a 30-day trial and can be paid by card (renews by itself) or by EFT against an invoice. You can move between plans at any time; on Growth and Church+ members pay no fee from the next gift."
     },
     {
       "q": "Is our members’ information safe?",

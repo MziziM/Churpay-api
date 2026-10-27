@@ -14327,11 +14327,14 @@ function isoTodayDate() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// The Paystack plans in the server's settings were made at the old prices (R499 / R4 999 / R1 499 / R14 999), so they
+// are used only for a church still paying exactly that (a price promise). Every other amount gets its own plan.
 function hostedPaystackPlanEnvKey(planCode) {
   if (planCode === "CHURCH_PLUS_ANNUAL") return "PAYSTACK_CHURCH_PLUS_ANNUAL_PLAN_CODE";
   if (planCode === "CHURCH_PLUS_MONTHLY") return "PAYSTACK_CHURCH_PLUS_MONTHLY_PLAN_CODE";
   return planCode === "GROWTH_ANNUAL" ? "PAYSTACK_GROWTH_ANNUAL_PLAN_CODE" : "PAYSTACK_GROWTH_MONTHLY_PLAN_CODE";
 }
+const HOSTED_PLAN_ENV_PRICE_CENTS = Object.freeze({ GROWTH_MONTHLY: 49900, GROWTH_ANNUAL: 499900, CHURCH_PLUS_MONTHLY: 149900, CHURCH_PLUS_ANNUAL: 1499900 });
 
 function paystackPlanInterval(planConfig) {
   return planConfig?.interval === "year" ? "annually" : "monthly";
@@ -14352,7 +14355,7 @@ async function resolveHostedPaystackGrowthPlanCode(planConfig, { amountCents = n
     effectiveAmountCents === Math.trunc(Number(planConfig?.priceCents || 0)) && !hasInvoiceLimit;
   const envKey = hostedPaystackPlanEnvKey(planConfig?.code);
   const configured = String(process.env[envKey] || "").trim();
-  if (configured && usesDefaultPlan) return configured;
+  if (configured && !hasInvoiceLimit && effectiveAmountCents === HOSTED_PLAN_ENV_PRICE_CENTS[planConfig?.code]) return configured;
   const cacheKey = [
     planConfig?.code || "GROWTH_MONTHLY",
     effectiveAmountCents || planConfig?.priceCents || 0,

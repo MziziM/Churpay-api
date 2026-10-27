@@ -2,7 +2,7 @@
 // SMS pause until the 1st (members still get the app notification) except the essential messages in messaging-cap.js.
 // Enterprise is not sold for now (founder 2026-09-24), so it gets Church+'s cap rather than unlimited.
 // Sized from Twilio's real bill (Sept 2026: ~$0.026, about R0.46, per WhatsApp) so a full month stays under ~30%
-// of the plan price: 50 ≈ R23 on free Starter, 300 ≈ R140 of R499 Growth, 1,000 ≈ R460 of R1,499 Church+.
+// of the plan price: 50 ≈ R23 on free Starter, 300 ≈ R140 of R749 Growth, 1,000 ≈ R460 of R2 249 Church+.
 export const MESSAGING_TIER_ALLOWANCES = Object.freeze({
   STARTER: 50,
   GROWTH: 300,

@@ -3,6 +3,7 @@ import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { normalizeSubscriptionAuditActorId } from "./subscription-audit-policy.js";
 import { resolveChurchTrialEndAt } from "./subscription-trial-policy.js";
+import { PLAN_LIST_PRICE_SQL, PLAN_PRICE_CENTS } from "./plan-prices.js";
 
 export const CHURCH_SUBSCRIPTION_STATUSES = new Set(["TRIALING", "ACTIVE", "PAST_DUE", "GRACE", "SUSPENDED", "CANCELED"]);
 export const CHURCH_SUBSCRIPTION_ACCESS_LEVELS = new Set(["FULL", "LIMITED", "LOCKED"]);
@@ -22,11 +23,12 @@ export const TRIAL_ENDING_BANNER_DAYS = 3;
 export const GRACE_ENDING_BANNER_DAYS = 2;
 export const DEFAULT_SUBSCRIPTION_EMAIL_NOTICE_DAYS = 2;
 
+// Prices come from src/plan-prices.js. legacyPlan is only the old label column's value and stays as it was.
 const PLAN_CONFIG = Object.freeze({
   GROWTH_MONTHLY: Object.freeze({
     code: "GROWTH_MONTHLY",
     legacyPlan: "churpay_growth_monthly_499",
-    priceCents: 49900,
+    priceCents: PLAN_PRICE_CENTS.GROWTH_MONTHLY,
     currency: "ZAR",
     interval: "month",
     recurringFrequency: 3,
@@ -34,7 +36,7 @@ const PLAN_CONFIG = Object.freeze({
   GROWTH_ANNUAL: Object.freeze({
     code: "GROWTH_ANNUAL",
     legacyPlan: "churpay_growth_annual_4999",
-    priceCents: 499900,
+    priceCents: PLAN_PRICE_CENTS.GROWTH_ANNUAL,
     currency: "ZAR",
     interval: "year",
     recurringFrequency: 6,
@@ -42,7 +44,7 @@ const PLAN_CONFIG = Object.freeze({
   CHURCH_PLUS_MONTHLY: Object.freeze({
     code: "CHURCH_PLUS_MONTHLY",
     legacyPlan: "churpay_church_plus_monthly_1499",
-    priceCents: 149900,
+    priceCents: PLAN_PRICE_CENTS.CHURCH_PLUS_MONTHLY,
     currency: "ZAR",
     interval: "month",
     recurringFrequency: 3,
@@ -50,12 +52,14 @@ const PLAN_CONFIG = Object.freeze({
   CHURCH_PLUS_ANNUAL: Object.freeze({
     code: "CHURCH_PLUS_ANNUAL",
     legacyPlan: "churpay_church_plus_annual_14999",
-    priceCents: 1499900,
+    priceCents: PLAN_PRICE_CENTS.CHURCH_PLUS_ANNUAL,
     currency: "ZAR",
     interval: "year",
     recurringFrequency: 6,
   }),
 });
+
+export { PLAN_LIST_PRICE_SQL };
 
 function subscriptionPlanLabel(planCode) {
   const code = normalizeChurchSubscriptionPlanCode(planCode);
@@ -2162,12 +2166,7 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
               then s.price_cents
               else null
             end,
-            case
-              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499900
-              when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
-              when s.plan_code = 'GROWTH_ANNUAL' then 499900
-              else 49900
-            end
+            ${PLAN_LIST_PRICE_SQL}
           )::int as "amountCents",
           a."recipientEmail",
           a."recipientName"
@@ -2194,12 +2193,7 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
               then s.price_cents
               else null
             end,
-            case
-              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499900
-              when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
-              when s.plan_code = 'GROWTH_ANNUAL' then 499900
-              else 49900
-            end
+            ${PLAN_LIST_PRICE_SQL}
           )::int as "amountCents",
           a."recipientEmail",
           a."recipientName"
