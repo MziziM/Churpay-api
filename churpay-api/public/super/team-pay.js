@@ -127,7 +127,7 @@
       var grid=LockUI.grid();
       var tc=LockUI.card('Your team','Everyone on the payroll',{label:'Pay',onClick:function(){ LockUI.go('hr','Pay'); }});
       tc.appendChild(LockUI.big(String(active.length),active.length===1?'person on the payroll':'people on the payroll'));
-      var reps=active.filter(function(e){ return e.repEmail; }).length; var salaries=active.reduce(function(t,e){ return t+Number(e.baseSalaryCents||0); },0);
+      var owners=state.data.owners||[]; var reps=active.filter(function(e){ return e.repEmail&&owners.indexOf(String(e.repEmail).toLowerCase())<0; }).length; var salaries=active.reduce(function(t,e){ return t+Number(e.baseSalaryCents||0); },0);
       tc.appendChild(LockUI.kpis([{label:'Salaries a month',value:rands(salaries)},{label:'Sales reps',value:String(reps)}],'half'));
       var noBank=active.filter(function(e){ return !(e.bankAccountNumber&&e.bankBranchCode); }), noPay=active.filter(function(e){ return !Number(e.baseSalaryCents)&&!e.repEmail; });
       var tr=LockUI.rows();

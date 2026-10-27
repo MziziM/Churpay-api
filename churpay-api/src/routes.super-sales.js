@@ -3991,7 +3991,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         db.any(`select lower(email) as email, full_name as "fullName" from sales_reps where active order by full_name`),
       ]);
       const offices = await db.any(`select id, name, kind from company_offices where closed_on is null order by (kind = 'HQ') desc, name`).catch(() => []);
-      res.json({ settings, employees, runs, reps, offices });
+      // the owner sells too, under their own login, but is not one of the sales reps (founder 2026-10-27: 'sine is the only sales rep')
+      const owners = (await db.any(`select lower(email) as email from super_admin_credentials where upper(coalesce(super_role, '')) = 'OWNER'`).catch(() => [])).map((r) => r.email);
+      res.json({ settings, employees, runs, reps, offices, owners });
     })
   );
   router.patch(
