@@ -74,6 +74,7 @@ import {
   getToken,
   searchAdminChurchLifeCheckInMembers,
   recordChurchLifeNewConvertDecision,
+  getPurchase,
 } from "../api";
 import { appAlert } from "../components/ui/notice";
 
@@ -615,6 +616,36 @@ const PMonthBars = ({ data = [], currentIndex = -1 }) => {
 const PAlt = ({ actions = [], style }) => (
   <AltRow actions={actions.map((action) => ({ ...action, danger: action.tone === "danger" }))} style={[{ marginBottom: ui(14) }, style]} />
 );
+// Purchase (founder 2026-10-27): on Home only when something waits for the pastor's yes; it loads itself and says
+// nothing on a plan without Purchase or when the request fails
+const PPurchaseWaiting = ({ navigation }) => {
+  const { t } = useI18n();
+  const [waiting, setWaiting] = useState([]);
+  useEffect(() => {
+    let live = true;
+    getPurchase()
+      .then((d) => {
+        if (!live) return;
+        const role = String(d?.me?.role || "").toLowerCase();
+        setWaiting((Array.isArray(d?.requests) ? d.requests : []).filter((x) => x.status === "AWAITING_APPROVAL" && (x.waitingRoles || []).includes(role)));
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!waiting.length) return null;
+  const first = waiting[0];
+  const amount = "R" + Math.round(Number(first.amount) || 0).toLocaleString("en-ZA").replace(/[\u00a0\u202f,]/g, "\u00a0");
+  return (
+    <PRow
+      icon="ob-checklist"
+      title={waiting.length === 1 ? `${first.title} · ${amount}` : t("{n} purchases wait for your yes", { n: waiting.length })}
+      meta={waiting.length === 1 ? t("Purchase · waiting for your yes") : t("Purchase · tap to see them")}
+      status={t("Your turn")}
+      kind="wait"
+      onPress={() => navigation.navigate("Purchase", waiting.length === 1 ? { openId: first.id } : undefined)}
+    />
+  );
+};
 const PWideButton = ({ label, icon, onPress, disabled }) => {
   const { fonts } = useTheme();
   useI18n();
@@ -1483,6 +1514,7 @@ function PastorHomeScreen({ navigation }) {
             readiness={readinessLine}
             onPress={() => navigation.navigate("PastorServices")}
           />
+          <PPurchaseWaiting navigation={navigation} />
           {attentionRows.length ? (
             <View style={{ gap: ui(8) }}>
               {attentionRows.map((item) => (
@@ -2137,6 +2169,7 @@ function PastorMoreScreen({ navigation }) {
           <View style={{ gap: ui(8) }}>
             <PRow icon="ob-cal" title={t("My diary")} meta={t("Your engagements, public or private")} onPress={() => navigation.navigate("PastorDiary")} />
             <PRow icon="ob-mic" title={t("Testimonies")} meta={t("Read and accept or decline")} onPress={() => navigation.navigate("PastorTestimonies")} />
+            <PRow icon="ob-checklist" title={t("Purchase")} meta={String(profile?.role || "").toLowerCase() === "pastor" ? t("Ask to buy, and give your yes") : t("Something your ministry needs")} onPress={() => navigation.navigate("Purchase")} />
             <PRow icon="ob-shirt" title={t("Volunteers")} meta={t("Who is serving, and who has confirmed")} onPress={() => navigation.navigate("PastorVolunteers")} />
             {/* Church details is an admin screen: it sent a pastor straight to the member Home. Only admins see it. */}
             {isAdminRole(profile?.role) ? (

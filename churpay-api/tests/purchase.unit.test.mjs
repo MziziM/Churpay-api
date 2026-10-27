@@ -107,3 +107,19 @@ test("step 3: a supplier sends a quote or the invoice from a link, no account, u
   const portal = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
   assert.match(portal, /data-pu-link="QUOTE" data-email="1">Email the link</);
 });
+
+test("step 3: the apps — leaders ask, the pastor gives their yes, and a leader sees only their own asks", async () => {
+  const screen = await readFile(new URL("../../src/screens/PurchaseScreen.js", import.meta.url), "utf8");
+  assert.match(screen, /askToBuy\(/);
+  assert.match(screen, /decidePurchase\(x\.id, \{ decision, notRelated, note \}\)/);
+  assert.match(screen, /<OptToggle title=\{t\("I am not related to this supplier"\)\}/);
+  const app = await readFile(new URL("../../App.js", import.meta.url), "utf8");
+  assert.match(app, /<Stack\.Screen name="Purchase" component=\{PurchaseScreen\} \/>/);
+  assert.match(app, /if \(key === "purchase"\) return PURCHASE_ASK_ROLES\.has/);
+  const pastor = await readFile(new URL("../../src/screens/PastorScreens.js", import.meta.url), "utf8");
+  assert.match(pastor, /<PPurchaseWaiting navigation=\{navigation\} \/>/);
+  assert.match(pastor, /<PRow icon="ob-checklist" title=\{t\("Purchase"\)\}/);
+  const src = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
+  assert.match(src, /requests\.filter\(\(x\) => seesAll \|\| x\.requestedBy === req\.user\.id\)/);
+  assert.match(src, /suppliers: seesAll \? suppliers : \[\]/);
+});

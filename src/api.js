@@ -1344,6 +1344,20 @@ export function updateChurchHelpRequest(id, body = {}) {
   return request(`/admin/church-life/help-requests/${encodeURIComponent(id)}`, { method: "PATCH", body });
 }
 
+/** Purchase (founder 2026-10-27): ministry leaders ask to buy, pastors give their yes, the asker confirms it arrived. */
+export function getPurchase() {
+  return request("/admin/purchase", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+export function askToBuy(body = {}) {
+  return request("/admin/purchase/requests", { method: "POST", body });
+}
+export function decidePurchase(id, body = {}) {
+  return request(`/admin/purchase/requests/${encodeURIComponent(id)}/decide`, { method: "POST", body });
+}
+export function receivePurchase(id, body = {}) {
+  return request(`/admin/purchase/requests/${encodeURIComponent(id)}/receive`, { method: "POST", body });
+}
+
 /** What is on at church this year: activities, services and events the church made visible to members. */
 // Pastors' diaries. Staff (pastors, secretary) read and edit /admin/church-life/pastor-diary; members read the
 // public engagements only from /church-life/pastor-diary.

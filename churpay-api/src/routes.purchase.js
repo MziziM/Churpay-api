@@ -239,7 +239,9 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const qBy = group(quotes), aBy = group(approvals), lBy = group(links), oBy = Object.fromEntries(orders.map((o) => [o.requestId, o]));
     const churchHasPastor = (pastors?.n || 0) > 0;
     const others = await db.oneOrNone(`select count(*)::int as n from members where church_id=$1 and id <> $2 and lower(role) in ('admin','finance','accountant','pastor') and deleted_at is null`, [churchId, req.user.id]).catch(() => null);
-    const out = requests.map((x) => {
+    // a ministry leader sees only what they asked for; the office and the pastor see the church's purchases
+    const seesAll = OFFICE_ROLES.has(role(req)) || role(req) === "pastor" || role(req) === "super";
+    const out = requests.filter((x) => seesAll || x.requestedBy === req.user.id).map((x) => {
       const amount = x.chosenQuoteId ? (qBy[x.id] || []).find((q) => q.id === x.chosenQuoteId)?.amount || x.estimate : x.estimate;
       const approved = (aBy[x.id] || []).filter((a) => a.decision === "APPROVED").map((a) => a.step);
       const waiting = x.status === "AWAITING_APPROVAL" ? nextStep(amount, approved, settings) : null;
@@ -256,7 +258,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
         waitingRoles: waiting ? rolesForStep(waiting, { churchHasPastor }) : [],
       };
     });
-    res.json({ ...base, settings, suppliers, requests: out, ministries, budgets, churchHasPastor, soleApprover: (others?.n ?? 1) === 0, stepLabels: STEP_LABELS });
+    res.json({ ...base, settings, suppliers: seesAll ? suppliers : [], requests: out, ministries, budgets: seesAll ? budgets : [], churchHasPastor, soleApprover: (others?.n ?? 1) === 0, stepLabels: STEP_LABELS });
   }, { write: false });
 
   // A Growth church asks Churpay to switch the add-on on; the owner sees it on the church and switches it on.

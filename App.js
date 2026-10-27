@@ -12,6 +12,7 @@ import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
 import { HouseholdScreen } from "./src/screens/HouseholdScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { HelpNeededScreen } from "./src/screens/HelpNeededScreen";
+import { PurchaseScreen } from "./src/screens/PurchaseScreen";
 import { ChurpayPassScreen, VisitingCheckedInScreen } from "./src/screens/ChurpayPassScreen";
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
 import { MyTeamScreen } from "./src/screens/MyTeamScreen";
@@ -1880,7 +1881,10 @@ const CHURCH_LIFE_ACTIONS = [
   { key: "calendar", label: tk("What's on") },
   { key: "help", label: tk("Someone needs help") },
   { key: "testimony", label: tk("Testimonies") },
+  { key: "purchase", label: tk("Ask to buy") },
 ];
+// Purchase (founder 2026-10-27): ministry leaders ask to buy from Church Life; the same roles the API lets ask
+const PURCHASE_ASK_ROLES = new Set(["admin", "finance", "accountant", "pastor", "secretary", "kids_team", "connect_group_leader", "comms", "prayer_team_lead"]);
 const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family", "calendar", "help", "testimony"]);
 const CHURCH_LIFE_KIOSK_ACTIONS = Object.freeze({
   DOOR: new Set(["checkin", "events", "apologies"]),
@@ -9065,6 +9069,7 @@ function ChurchLifeScreen({ navigation, route }) {
       return baseActions.filter((action) => {
         const key = String(action?.key || "").trim().toLowerCase();
         if (CHURCH_LIFE_MEMBER_ACTIONS.has(key)) return true;
+        if (key === "purchase") return PURCHASE_ASK_ROLES.has(String(profile?.role || "").toLowerCase());
         if (key === "children") return hasChildrenAccess;
         if (key === "household") return true;
         return false;
@@ -9085,6 +9090,7 @@ function ChurchLifeScreen({ navigation, route }) {
     householdChildren.length,
     kioskDeviceMode,
     kioskMode,
+    profile?.role,
     volunteerAllowedManagedActions,
   ]);
 
@@ -9199,6 +9205,7 @@ function ChurchLifeScreen({ navigation, route }) {
       { key: "calendar", label: "What's on", meta: t("The year at your church") },
       { key: "help", label: "Someone needs help", meta: t("Tell your church about a need") },
       { key: "testimony", label: "Testimonies", meta: t("Share what God has done") },
+      { key: "purchase", label: "Ask to buy", meta: t("Something your ministry needs") },
       { key: "events", label: "Events", meta: t("Register or view tickets") },
       { key: "volunteer", label: "Volunteer", meta: t("Serving availability") },
       { key: "family", label: "My family", meta: t("Everyone in your home") },
@@ -10681,7 +10688,7 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? t("Away") : reason === "Sick" ? t("Not well") : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
-  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate", testimony: "ob-mic" };
+  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate", testimony: "ob-mic", purchase: "ob-checklist" };
   const lifeToolsAcross = tilesAcross(4, viewportWidth);
   const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - ui(9) * (lifeToolsAcross - 1)) / lifeToolsAcross);
   const openLifeTool = (key) => {
@@ -10699,6 +10706,10 @@ function ChurchLifeScreen({ navigation, route }) {
     }
     if (key === "testimony") {
       navigation.navigate("Testimonies");
+      return;
+    }
+    if (key === "purchase") {
+      navigation.navigate("Purchase");
       return;
     }
     setLifeCheckInDone(false);
@@ -23741,6 +23752,7 @@ function RootNavigator() {
           <Stack.Screen name="Household" component={HouseholdScreen} />
           <Stack.Screen name="Calendar" component={CalendarScreen} />
           <Stack.Screen name="HelpNeeded" component={HelpNeededScreen} />
+          <Stack.Screen name="Purchase" component={PurchaseScreen} />
           <Stack.Screen name="ChurpayPass" component={ChurpayPassScreen} />
           <Stack.Screen name="VisitingCheckedIn" component={VisitingCheckedInScreen} />
           <Stack.Screen name="ServingSchedule" component={ServingScheduleScreen} />
