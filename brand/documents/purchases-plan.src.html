@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Church Purchases Plan</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this plan: the seven-step flow, the request card, the rules table */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.g-a,.g-b{display:grid;gap:14px;align-items:start}.g-a{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g-b{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:900px){.g-a,.g-b{grid-template-columns:minmax(0,1fr)}}
+.flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:1100px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.step .n{font-size:11.5px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.step svg{width:44px;height:41px}
+.step b{font-weight:500;font-size:14px}
+.step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.4}
+.step .who{margin-top:auto;display:inline-flex;align-self:flex-start;height:24px;align-items:center;padding:0 9px;border-radius:999px;font-size:11px;font-weight:500;background:var(--art-pale2);color:var(--art-dark)}
+.step.app .who{background:var(--action);color:var(--on-action)}
+.fake-field{border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+.fake-field span{color:var(--muted);font-size:11.5px}
+.budget{margin-top:10px;border-radius:14px;background:var(--art-pale2);padding:10px 12px;font-size:12.5px}
+.budget .bar{height:8px;border-radius:999px;background:var(--card);margin-top:8px;overflow:hidden;display:flex}
+.budget .bar i{display:block;height:100%}
+.budget .bar .spent{background:var(--action)}.budget .bar .held{background:var(--art)}.budget .bar .this{background:repeating-linear-gradient(135deg,var(--art) 0 4px,var(--art-pale) 4px 8px)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:11.5px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle;background:var(--c)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt-tbl tr.rec td{background:color-mix(in srgb,var(--teal-deep,#087F73) 6%,transparent)}
+.match{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.match div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--muted)}
+.match div b{display:block;color:var(--ink);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+@media (max-width:600px){.match{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button" class="active"><i class="ti ti-coin"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>Purchases</h1><p>E-procurement for a church: from "we need a new mixer" to a paid supplier, with quotes, approvals and the bank on one trail · plan for 27 October 2026</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg><div><b>Today a church records the money after it has left; Purchases asks first</b><span>Budgets, expenses, approvals, receipts, the asset register and the bank inbox are already built · Purchases joins them up</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-clerk"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="flow"><span class="ci"><i class="ti ti-route"></i></span><span class="qa-label">The flow</span></button>
+    <button type="button" data-go="screens"><span class="ci"><i class="ti ti-device-mobile"></i></span><span class="qa-label">What people see</span></button>
+    <button type="button" data-go="rules"><span class="ci"><i class="ti ti-scale"></i></span><span class="qa-label">Rules by amount</span></button>
+    <button type="button" data-go="suppliers"><span class="ci"><i class="ti ti-truck"></i></span><span class="qa-label">Suppliers</span></button>
+    <button type="button" data-go="safety"><span class="ci"><i class="ti ti-shield-check"></i></span><span class="qa-label">Fraud guards</span></button>
+    <button type="button" data-go="build"><span class="ci"><i class="ti ti-stack-2"></i></span><span class="qa-label">What we build</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">5</b></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="The idea"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><div class="bg-body"><b>Ask, compare, approve, order, receive, match, pay</b><p>A ministry leader asks to buy something against their ministry's budget. The church gets quotes, the right people approve by the amount, and Churpay sends the supplier an order. When it arrives, the leader confirms it. The supplier's invoice is checked against the order, the treasurer pays from the church's bank, and the payment becomes an expense that the bank inbox matches. Every step is kept for the auditor and the AGM.</p></div></section>
+
+  <!-- FLOW -->
+  <div class="plan-sec" id="flow">
+    <div class="sunset-page-head"><div><h3>The flow, with one real example</h3><p>The youth ministry needs a sound mixer for Youth Sunday · R18 500</p></div></div>
+    <div class="flow">
+      <div class="step app"><span class="n">Step 1</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><b>Ask to buy</b><p>Item, why, needed by 14 Nov, budget line Youth · Equipment. Churpay shows R24 000 left.</p><span class="who">Youth leader · app</span></div>
+      <div class="step"><span class="n">Step 2</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><b>Get quotes</b><p>Three quotes, because it is over R2 000. A supplier can upload their quote from a link, with no account.</p><span class="who">Admin or treasurer</span></div>
+      <div class="step"><span class="n">Step 3</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><b>Approve</b><p>The treasurer, then the pastor, because it is over R10 000. Each says they are not related to the supplier.</p><span class="who">Treasurer + pastor</span></div>
+      <div class="step"><span class="n">Step 4</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><b>Order</b><p>Order PO-2026-0014 goes to Music World by email and WhatsApp. R18 500 is held on the budget.</p><span class="who">Churpay sends it</span></div>
+      <div class="step app"><span class="n">Step 5</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><b>Receive</b><p>The leader confirms it arrived, with a photo of the delivery note. The mixer joins the asset register.</p><span class="who">Youth leader · app</span></div>
+      <div class="step"><span class="n">Step 6</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><b>Match the invoice</b><p>The order, what arrived and the invoice must agree. A difference over 5% stops it for a look.</p><span class="who">Churpay checks</span></div>
+      <div class="step"><span class="n">Step 7</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><b>Pay</b><p>The treasurer pays by EFT from the church bank. It becomes an approved expense, the bank inbox matches it, and the supplier gets proof of payment.</p><span class="who">Treasurer</span></div>
+    </div>
+    <p class="plan-fine">Churpay records the payment and does not move the money itself, the same as expenses today. Paying suppliers from Churpay can come later (decision 4).</p>
+  </div>
+
+  <!-- SCREENS -->
+  <div class="plan-sec" id="screens">
+    <div class="sunset-page-head"><div><h3>What people see</h3><p>Leaders ask in the app. The office works in the portal, under Money › Purchases. Pastors approve from their app's Home.</p></div></div>
+    <div class="g-b">
+      <section class="card"><h3>Ask to buy · Youth</h3><div class="sub">Member app, for anyone who leads a ministry</div>
+        <div class="fake-field"><span>What</span>Sound mixer, 16 channels</div>
+        <div class="fake-field"><span>Why</span>Youth Sunday and Friday youth nights</div>
+        <div class="fake-field"><span>About how much</span>R18 500</div>
+        <div class="fake-field"><span>Needed by</span>Fri 14 Nov</div>
+        <div class="budget"><b style="font-weight:500">Youth · Equipment budget 2026</b> · R40 000
+          <div class="bar"><i class="spent" style="width:32%"></i><i class="held" style="width:8%"></i><i class="this" style="width:46%"></i></div>
+          <div class="legend"><span style="--c:var(--action)">Spent R12 800</span><span style="--c:var(--art)">Held on orders R3 200</span><span style="--c:var(--art-pale)">This ask R18 500</span><span>Left after R5 500</span></div></div>
+        <div class="acts"><button type="button" class="btn primary">Send for quotes</button><button type="button" class="btn ghost">Save for later</button></div>
+        <p class="plan-fine">An ask bigger than what is left in the budget can still be sent, and it is marked "Over budget" for the approvers.</p></section>
+      <section class="card"><h3>Waiting for you</h3><div class="sub">Pastor app · Home</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg><span><b>Sound mixer · Youth · R18 500</b><small>3 quotes · cheapest picked · treasurer approved</small></span><em class="stw wait"><i class="ti ti-clock"></i>Your turn</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chair"/></svg><span><b>40 chairs · Building · R26 000</b><small>Over R20 000 · needs the council's minute</small></span><em class="stw new"><i class="ti ti-users"></i>Council</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bowl"/></svg><span><b>Food parcels · Outreach · R4 800</b><small>Received · invoice matches · ready to pay</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Matched</em></div>
+        </div>
+        <h3 style="margin-top:16px">The quotes</h3><div class="sub">Side by side, in the portal and the app</div>
+        <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Supplier</th><th>Price</th><th>Delivery</th></tr></thead><tbody>
+          <tr class="rec"><td><b>Music World</b><br><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Picked</em></td><td class="num">R18 500</td><td>5 days</td></tr>
+          <tr><td>Sound Africa</td><td class="num">R19 900</td><td>2 days</td></tr>
+          <tr><td>Bothongo Audio</td><td class="num">R21 300</td><td>7 days</td></tr>
+        </tbody></table></div>
+        <p class="plan-fine">Picking a quote that is not the cheapest asks for a reason, and the approvers see it.</p></section>
+    </div>
+  </div>
+
+  <!-- RULES -->
+  <div class="plan-sec" id="rules">
+    <div class="sunset-page-head"><div><h3>Rules by amount</h3><p>Each church sets its own amounts in Admin. These are the starting amounts we suggest.</p></div></div>
+    <section class="card"><h3>Who must say yes</h3><div class="sub">Builds on the approval limits churches already set for expenses</div>
+      <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Amount</th><th>Quotes</th><th>Approves</th><th>Notes</th></tr></thead><tbody>
+        <tr><td class="num"><b>Under R2 000</b></td><td>1</td><td>Treasurer</td><td>Or petty cash, as now</td></tr>
+        <tr><td class="num"><b>R2 000 – R10 000</b></td><td>3</td><td>Treasurer</td><td>One quote allowed with a reason, such as only one supplier in town</td></tr>
+        <tr><td class="num"><b>R10 000 – R20 000</b></td><td>3</td><td>Treasurer, then pastor</td><td></td></tr>
+        <tr><td class="num"><b>Over R20 000</b></td><td>3</td><td>Treasurer, pastor and the council or committee</td><td>The meeting's minute is attached; the committee feature already exists</td></tr>
+        <tr><td><b>Emergency</b></td><td>Later</td><td>Pastor</td><td>Bought first, approved within 7 days, and marked for the AGM report</td></tr>
+      </tbody></table></div>
+      <p class="plan-fine">The person who asks never approves their own ask. A church with only one admin keeps the rule it has for expenses: someone can approve their own when there is no one else, and the record says so.</p></section>
+  </div>
+
+  <!-- SUPPLIERS -->
+  <div class="plan-sec" id="suppliers">
+    <div class="sunset-page-head"><div><h3>Suppliers</h3><p>One list per church, so the same supplier is not typed in five ways and their bank account is checked once.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Music World, Pretoria</h3><div class="sub">A supplier card</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>FNB · account ending 4471</b><small>Checked with the bank through Paystack, like a church's own account at sign-up</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Checked</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>CIPC 2014/112233/07 · bank letter on file</b><small>Tax clearance if the church wants it</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>On file</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>R46 200 this year · 4 orders</b><small>Delivered on time 4 of 4</small></span><em class="stw ok"><i class="ti ti-star"></i>Good</em></div>
+        </div></section>
+      <section class="card"><h3>The supplier link</h3><div class="sub">For suppliers, no account and no app</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Send a quote</b><small>The church sends a link by WhatsApp or email; the supplier uploads a PDF or photo and the price</small></span><em class="stw new"><i class="ti ti-link"></i>Link</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>Get the order, send the invoice</b><small>The same link shows the order and takes the invoice</small></span><em class="stw new"><i class="ti ti-link"></i>Link</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>Told when paid</b><small>Proof of payment by email when the treasurer marks it paid</small></span><em class="stw new"><i class="ti ti-bell"></i>Notice</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- SAFETY -->
+  <div class="plan-sec" id="safety">
+    <div class="sunset-page-head"><div><h3>Fraud guards</h3><p>The ways church money usually goes missing, and what stops each one.</p></div></div>
+    <section class="card"><h3>Built in, not optional</h3><div class="sub">Every step lands in the audit trail, as expenses already do</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>A supplier's bank account is changed</b><small>Needs a second person and a fresh bank check, and the supplier's old contact is told</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Guarded</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>An order split to stay under a limit</b><small>Two asks to the same supplier within 30 days that add up past a limit are flagged to the next approver</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Flagged</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>An approver related to the supplier</b><small>Each approver declares it; a "yes" moves the approval to the next person</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Declared</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Paying for something that never came</b><small>No payment until the leader confirms it arrived and the invoice matches the order</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Matched</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Paying the same invoice twice</b><small>Same supplier and invoice number, or same amount within 14 days, is stopped</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Stopped</em></div>
+      </div></section>
+  </div>
+
+  <!-- BUILD -->
+  <div class="plan-sec" id="build">
+    <div class="sunset-page-head"><div><h3>What we build, and what we reuse</h3><p>About half of it exists already.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Already in Churpay</h3><div class="sub">Purchases plugs into these</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Budgets per category, budget drafts and their approval</b><small>Gains a "held on orders" amount</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Expenses with approvals, limits, receipts and VAT</b><small>A paid order becomes one, already approved</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Bank statements and the bank inbox</b><small>Matches the supplier payment</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Asset register</b><small>Equipment that arrives is added</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Committees</b><small>Carry the council's yes for big buys</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+        </div></section>
+      <section class="card"><h3>New, in three steps</h3><div class="sub">Each step works on its own</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>1 · Suppliers, ask, approve, order</b><small>Supplier list with the bank check, asks in the portal, rules by amount, orders sent to suppliers</small></span><em class="stw new"><i class="ti ti-sparkles"></i>First</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>2 · Receive, match, pay</b><small>Confirm delivery, invoice match, mark paid, bank inbox match, budget held and spent</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Second</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>3 · App and supplier link</b><small>Ask and receive in the member and pastor apps, the supplier link, spend reports for the AGM and auditor</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Third</em></div>
+        </div>
+        <p class="plan-fine">Steps 1 and 2 are portal and server only. Step 3 needs an app update.</p></section>
+    </div>
+  </div>
+
+  <!-- DECISIONS -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing is built until you answer.</p></div></div>
+    <section class="card"><h3>Five questions</h3><div class="sub">Reply in chat</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>1 · The name churches see</b><small>Suggested: "Purchases" in the portal and app; "e-procurement" only in sales material</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>2 · The starting amounts</b><small>Suggested: R2 000 / R10 000 / R20 000, each church can change them</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>3 · Which plans get it</b><small>Suggested: the plans that already have expenses and approvals</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>4 · Should Churpay pay suppliers one day?</b><small>Suggested: not now; the treasurer pays from the bank, and Churpay records and matches it</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>5 · Who can ask to buy</b><small>Suggested: anyone who leads a ministry or department, plus admins</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · Purchases plan · 27 October 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>
