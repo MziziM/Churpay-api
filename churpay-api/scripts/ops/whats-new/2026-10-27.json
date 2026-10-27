@@ -1,5 +1,11 @@
 [
   {
+    "at": "2026-10-27T22:00:00+02:00",
+    "title": "Purchase on the phone, and a link for suppliers",
+    "body": "Ministry leaders can ask to buy from the app and say when it arrived; pastors see what waits for their yes on Home. Suppliers send their quote or invoice from a link the church sends them, with no account.",
+    "audience": "PAYING"
+  },
+  {
     "at": "2026-10-27T21:00:00+02:00",
     "title": "Purchase: from delivery to paid",
     "body": "After an order, confirm it arrived, add the supplier's invoice (Churpay checks it against the order) and record the payment. It becomes an approved expense with the invoice attached, the supplier gets the proof of payment, and the bank statement line is matched for you.",
