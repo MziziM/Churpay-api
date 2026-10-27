@@ -1570,6 +1570,8 @@ export async function applyPaymentEvent(event) {
             customStr3: payloadParams?.custom_str3 || null,
             fallbackMode: true,
           },
+          // the amount paid: without it no paid invoice is made and Finance misses the payment (2026-10-27)
+          amountCents: normalizedStatus === "PAID" ? Math.round(incomingAmount * 100) : null,
           actorType: "SYSTEM",
           actorId: null,
         });
@@ -1666,6 +1668,9 @@ export async function applyPaymentEvent(event) {
             retryCycleAt: intent?.metadata?.retryCycleAt || null,
             providerNextPaymentDate: intent?.metadata?.providerNextPaymentDate || null,
           },
+          // the amount paid makes the PAID invoice, which is how Finance counts plan income (founder 2026-10-27: Great
+          // Commission's R499 of 21 Oct showed as R0 under Subscriptions)
+          amountCents: Math.round(toCurrencyNumber(Number(intent?.amount || 0)) * 100) || null,
           actorType: "SYSTEM",
           actorId: null,
           skipConfirmationEmail: true,
