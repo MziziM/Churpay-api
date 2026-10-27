@@ -1053,6 +1053,16 @@ const CHURPAY_APP_SCHEME = "churpay";
 const CHURPAY_LEGACY_APP_SCHEME = "churpaydemo";
 const CHURPAY_APP_PROTOCOLS = new Set([`${CHURPAY_APP_SCHEME}:`, `${CHURPAY_LEGACY_APP_SCHEME}:`]);
 const isChurpayAppProtocol = (protocol) => CHURPAY_APP_PROTOCOLS.has(String(protocol || "").toLowerCase());
+// Churpay's WhatsApp line (the one churpay.com publishes). The WhatsApp app first, so the chat opens at once; wa.me
+// in the browser only when WhatsApp is not on the phone.
+const CHURPAY_WHATSAPP = "27608706840";
+function openChurpayWhatsApp(text = "") {
+  const query = text ? `&text=${encodeURIComponent(text)}` : "";
+  return Linking.openURL(`whatsapp://send?phone=${CHURPAY_WHATSAPP}${query}`).catch(() =>
+    Linking.openURL(`https://wa.me/${CHURPAY_WHATSAPP}${text ? `?text=${encodeURIComponent(text)}` : ""}`).catch(() => {})
+  );
+}
+
 const isChurpayAppUrl = (value) => {
   try {
     return isChurpayAppProtocol(new URL(String(value || "").trim()).protocol);
@@ -12870,7 +12880,7 @@ function ConfirmScreen({ navigation, route }) {
           },
         };
         if (usesPaymentSheet) {
-          // iPhone: the app's status screen goes underneath and Paystack's page opens over it as Safari's sheet, which
+          // iPhone and Android: the app's status screen goes underneath and Paystack's page opens over it as Safari's (or Chrome's) sheet, which
           // closes itself (or in the Safari app, if the server says so; the return link then brings the giver back).
           navigation.navigate("Pending", { intent });
           const outcome = await openPaymentSheet(checkoutUrl, { tint: palette.primary, background: palette.background });
@@ -13827,9 +13837,8 @@ function PendingScreen({ navigation, route }) {
       )}
       <AltRow
         actions={[
-          failed && String(profile?.churchContactPhone || "").replace(/\D/g, "").length >= 9
-            ? { label: t("Get help on WhatsApp"), onPress: () => Linking.openURL(`https://wa.me/${String(profile.churchContactPhone).replace(/\D/g, "").replace(/^0/, "27")}`).catch(() => {}) }
-            : null,
+          // Churpay's own WhatsApp line, straight into the chat (founder 2026-10-27: it went to the church's phone, often not on WhatsApp)
+          failed ? { label: t("Get help on WhatsApp"), onPress: () => openChurpayWhatsApp(`Hi Churpay, my gift did not go through.${fallbackRef ? ` Reference: ${fallbackRef}` : ""}`) } : null,
           !failed ? { label: checking ? t("Checking…") : t("Check again"), onPress: checkStatus } : null,
           fallbackRef ? { label: t("Copy reference"), onPress: onCopyReference } : null,
           { label: t("Share receipt"), onPress: onShareReference },

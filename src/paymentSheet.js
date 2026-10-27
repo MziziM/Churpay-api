@@ -7,17 +7,20 @@
 //   "safari"           the Safari app itself. The fallback if App Review ever objects to the sheet: the server turns it
 //                      on (GET /public/app-settings, IOS_CHECKOUT_PRESENTATION=safari) and phones follow within a minute,
 //                      without a new build.
+// Android uses the same sheet (Chrome's in-app tab) since 2026-10-27: inside the app's own web page Paystack cannot
+// offer Google Pay, which only shows in a real browser (founder: 'why i dont see google pay on android'). The
+// Safari-app setting stays iPhone-only.
 import { Linking, Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { getAppSettings } from "./api";
 
-export const usesPaymentSheet = Platform.OS === "ios";
+export const usesPaymentSheet = Platform.OS === "ios" || Platform.OS === "android";
 
 let checkoutPresentation = "sheet";
 
 /** Reads the server's choice. A failure keeps the last known answer. */
 export async function loadCheckoutPresentation() {
-  if (!usesPaymentSheet) return checkoutPresentation;
+  if (Platform.OS !== "ios") return checkoutPresentation;
   try {
     const settings = await getAppSettings();
     checkoutPresentation = settings?.iosCheckout === "safari" ? "safari" : "sheet";
@@ -62,6 +65,11 @@ export async function openPaymentSheet(checkoutUrl, { tint = "#087F73", backgrou
       enableBarCollapsing: true,
       readerMode: false,
     });
+  } catch (err) {
+    // An Android phone with no browser that can show the tab: hand the page to whatever opens links.
+    if (Platform.OS !== "android") throw err;
+    await Linking.openURL(url);
+    return "opened";
   } finally {
     subscription.remove();
   }
