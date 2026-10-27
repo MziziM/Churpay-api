@@ -165,3 +165,14 @@ test("the add-on by card: Paystack checkout to Churpay's own account, the webhoo
   assert.match(page, /Keep Purchase · R199 a month by card/);
   assert.match(page, /\/api\/admin\/purchase\/pay-card\/verify/);
 });
+
+test("the AGM report: what was bought, from whom, against which line, and where the rules were bent", async () => {
+  const src = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
+  assert.match(src, /route\("get", "\/admin\/purchase\/report"/);
+  assert.match(src, /The report is for the church office and the pastor\./);
+  for (const k of ["fewerQuotes", "notCheapest", "emergency", "council", "split", "differences", "notOnStatement", "bankChanges"]) assert.ok(src.includes(`${k}:`), k);
+  const page = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
+  assert.match(page, /\['report', 'AGM report', null\]/);
+  assert.match(page, /Print for the AGM/);
+  assert.match(page, /Download the purchases \(CSV\)/);
+});

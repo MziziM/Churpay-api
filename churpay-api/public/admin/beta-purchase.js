@@ -56,7 +56,8 @@
     ['paid', 'Paid', function (x) { return x.status === 'PAID'; }],
     ['closed', 'Declined or cancelled', function (x) { return x.status === 'REJECTED' || x.status === 'CANCELLED'; }],
     ['suppliers', 'Suppliers', null],
-    ['rules', 'Rules', null]
+    ['rules', 'Rules', null],
+    ['report', 'AGM report', null]
   ];
   function illoFor(x) { var t = String((x.title || '') + ' ' + (x.category || '')).toLowerCase(); if (/mixer|sound|speaker|mic/.test(t)) return 'ob-mixer'; if (/chair/.test(t)) return 'ob-chair'; if (/food|parcel|grocer/.test(t)) return 'ob-bowl'; if (/laptop|computer|printer/.test(t)) return 'ob-laptop'; if (/project|screen/.test(t)) return 'ob-projector'; if (/bus|car|vehicle|fuel/.test(t)) return 'ob-car'; if (/light/.test(t)) return 'ob-lights'; return 'ob-checklist'; }
 
@@ -98,10 +99,11 @@
     var counts = {}; TABS.forEach(function (t) { if (t[2]) counts[t[0]] = list.filter(t[2]).length; });
     counts.suppliers = suppliers().length;
     var mine = list.filter(myTurn).length;
-    var tabs = TABS.map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
+    var tabs = TABS.filter(function (t) { return t[0] !== 'report' || office() || role() === 'pastor'; }).map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
     var body;
     if (state.tab === 'suppliers') body = suppliersView();
     else if (state.tab === 'rules') body = rulesView();
+    else if (state.tab === 'report') body = reportView();
     else {
       var test = TABS.filter(function (t) { return t[0] === state.tab; })[0][2];
       body = list.filter(test).map(function (x) {
@@ -148,6 +150,82 @@
       '<label class="fld"><span>The pastor approves too from (R)</span><input name="pastorFrom" inputmode="decimal" value="' + esc(s.pastorFrom) + '"></label>' +
       '<label class="fld"><span>The council or committee too from (R)</span><input name="councilFrom" inputmode="decimal" value="' + esc(s.councilFrom) + '"></label>' +
       '<div class="cal-error" hidden></div><div><button type="submit" class="chip dark">Save the amounts</button></div></form>';
+  }
+
+  /* ---------- the AGM report (founder 2026-10-27: "add the agm report") ---------- */
+  function ymd(d) { return d.toISOString().slice(0, 10); }
+  function periodFor(key) {
+    var now = new Date(), y = now.getFullYear();
+    if (key === 'last') return [y - 1 + '-01-01', y - 1 + '-12-31'];
+    if (key === '12') { var f = new Date(now); f.setFullYear(y - 1); f.setDate(f.getDate() + 1); return [ymd(f), ymd(now)]; }
+    return [y + '-01-01', ymd(now)];
+  }
+  function loadReport(from, to) {
+    state.report = { loading: true, from: from, to: to };
+    render();
+    return api('/api/admin/purchase/report?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to))
+      .then(function (r) { state.report = r; render(); })
+      .catch(function (err) { state.report = { error: err.message, from: from, to: to }; render(); });
+  }
+  function moneyCell(n) { return '<td class="num" style="text-align:right;font-variant-numeric:tabular-nums">' + randCents(n) + '</td>'; }
+  function table(head, rows) {
+    return '<div class="page-table-wrap beta-app-list" style="margin-top:8px;overflow-x:auto"><table class="tbl"><thead><tr>' + head.map(function (h) { return '<th' + (/^(Paid|Amount|Budget for the period)$/.test(h) ? ' style="text-align:right"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (rows.length ? rows.join('') : '<tr><td colspan="' + head.length + '">Nothing in this period.</td></tr>') + '</tbody></table></div>';
+  }
+  function reportView() {
+    var r = state.report;
+    if (!r) { var p = periodFor('year'); window.setTimeout(function () { loadReport(p[0], p[1]); }, 0); return '<div class="rows skel"><div></div><div></div></div>'; }
+    var picker = '<div class="fopts" style="margin:10px 0 4px">' +
+      '<button type="button" class="chip" data-pu-period="year">This year</button><button type="button" class="chip" data-pu-period="last">Last year</button><button type="button" class="chip" data-pu-period="12">Last 12 months</button>' +
+      '<input type="date" name="repFrom" value="' + esc(r.from || '') + '" style="height:32px"><input type="date" name="repTo" value="' + esc(r.to || '') + '" style="height:32px"><button type="button" class="btn ghost sm" data-pu-period="custom">Show</button></div>';
+    if (r.loading) return picker + '<div class="rows skel"><div></div><div></div></div>';
+    if (r.error) return picker + '<p class="tiny">' + esc(r.error) + '</p>';
+    var m = r.summary, x = r.exceptions;
+    var kpis = '<div class="rows">' +
+      row('ob-coins', randCents(m.paidTotal) + ' paid · ' + m.paidCount + ' purchase' + (m.paidCount === 1 ? '' : 's'), day(r.from) + ' to ' + day(r.to) + ' · ' + randCents(m.heldTotal) + ' still on ' + m.heldCount + ' open order' + (m.heldCount === 1 ? '' : 's'), 'ok', 'Paid') +
+      row('ob-statement', m.threeQuotesKept + ' of ' + m.threeQuotesNeeded + ' had three quotes', 'Purchases from ' + rand(r.settings.quoteFrom) + ' need three quotes, or a reason for fewer', m.threeQuotesKept === m.threeQuotesNeeded ? 'ok' : 'wait', m.threeQuotesKept === m.threeQuotesNeeded ? 'Kept' : 'See below') +
+      row('ob-checklist', m.asked + ' asked · ' + m.declined + ' declined · ' + m.cancelled + ' cancelled', 'Every ask in the period, whatever happened to it', 'ok', 'Asks') +
+      row('ob-bank', m.bankMatched + ' of ' + m.paidCount + ' matched to the bank statement', 'The rest are paid but not yet on an uploaded statement', m.bankMatched === m.paidCount ? 'ok' : 'wait', m.bankMatched === m.paidCount ? 'Matched' : 'Waiting') + '</div>';
+    function groupTable(title, list, withBudget) {
+      return '<h3 style="margin-top:16px">' + esc(title) + '</h3>' + table(withBudget ? ['', 'Purchases', 'Paid', 'Budget for the period'] : ['', 'Purchases', 'Paid'], list.map(function (g) {
+        return '<tr><td>' + esc(g.name) + '</td><td>' + g.count + '</td>' + moneyCell(g.total) + (withBudget ? (g.budget == null ? '<td>No budget set</td>' : moneyCell(g.budget)) : '') + '</tr>';
+      }));
+    }
+    function exc(title, word, list, fn) { return list.length ? '<h3 style="margin-top:16px">' + esc(title) + ' · ' + list.length + '</h3><div class="rows">' + list.map(function (e) { var v = fn(e); return row('ob-statement', v[0], v[1], v[2] || 'wait', word); }).join('') + '</div>' : ''; }
+    var exceptions = exc('Fewer than three quotes', 'Reason', x.fewerQuotes, function (e) { return [e.ref + ' · ' + e.title + ' · ' + randCents(e.amount), e.quotes + ' quote' + (e.quotes === 1 ? '' : 's') + ' · ' + (e.reason || 'no reason given'), e.reason ? 'wait' : 'late']; }) +
+      exc('Not the cheapest quote', 'Reason', x.notCheapest, function (e) { return [e.ref + ' · ' + e.title + ' · ' + e.supplier + ' · ' + randCents(e.amount), e.reason]; }) +
+      exc('Emergency purchases', 'Emergency', x.emergency, function (e) { return [e.ref + ' · ' + e.title + ' · ' + randCents(e.amount), e.approvedBy || 'Approved after']; }) +
+      exc('With the council or committee', 'Minute', x.council, function (e) { return [e.ref + ' · ' + e.title + ' · ' + randCents(e.amount), e.minute + (e.date ? ' · ' + day(e.date) : ''), 'ok']; }) +
+      exc('Flagged as a possible split order', 'Flagged', x.split, function (e) { return [e.ref + ' · ' + e.title + ' · ' + randCents(e.amount), e.note, 'late']; }) +
+      exc('Invoice differed from the order', 'Accepted', x.differences, function (e) { return [e.ref + ' · ' + e.title, 'Order ' + randCents(e.order) + ' · invoice ' + randCents(e.invoice) + ' · ' + e.reason]; }) +
+      exc('Supplier bank accounts typed in or changed', 'Bank', x.bankChanges, function (e) { return [e.supplier + ' · ' + e.bank + ' ···' + e.last4, e.what + ' · ' + day(e.at), e.what.indexOf('Confirmed') === 0 ? 'ok' : 'wait']; });
+    var list = '<h3 style="margin-top:16px">Every purchase paid</h3>' + table(['Paid', 'Number', 'What', 'Ministry', 'Supplier', 'Quotes', 'Approved by', 'Amount'], r.purchases.map(function (p) {
+      return '<tr><td>' + esc(day(p.paidOn)) + '</td><td>' + esc(p.ref + ' · ' + p.po) + '</td><td>' + esc(p.title) + '</td><td>' + esc(p.ministry || '–') + '</td><td>' + esc(p.supplier) + '</td><td>' + p.quotes + '</td><td>' + esc(p.approvedBy) + '</td>' + moneyCell(p.amount) + '</tr>';
+    }));
+    return picker + '<div class="fopts" style="margin:6px 0 12px"><button type="button" class="chip dark" data-pu-print><i class="ti ti-printer"></i> Print for the AGM</button><button type="button" class="chip" data-pu-csv><i class="ti ti-download"></i> Download the purchases (CSV)</button></div>' +
+      kpis + groupTable('By ministry', r.byMinistry) + groupTable('By budget line', r.byLine, true) + groupTable('By supplier', r.bySupplier) + exceptions + list;
+  }
+  function printReport() {
+    var r = state.report; if (!r || !r.summary) return;
+    var w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print the report.'); return; }
+    var host = document.createElement('div'); host.innerHTML = reportView();
+    host.querySelectorAll('.fopts').forEach(function (n) { n.remove(); });
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>Purchase report · ' + esc(r.churchName) + '</title><style>' +
+      'body{font-family:Arial,sans-serif;color:#111827;margin:32px;font-size:12px}h1{font-size:22px;margin:0}h2{font-size:13px;color:#4b5563;font-weight:normal;margin:4px 0 18px}h3{font-size:14px;margin:18px 0 6px}' +
+      '.rows>div{display:flex;gap:10px;align-items:center;border-bottom:1px solid #e5e7eb;padding:6px 0}.rows svg{display:none}.rows span{flex:1}.rows b{display:block}.rows small{color:#6b7280}em{font-style:normal;color:#374151}' +
+      'table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border-bottom:1px solid #e5e7eb;padding:5px 6px;text-align:left;vertical-align:top}th{color:#6b7280;font-weight:normal;font-size:11px}.num{text-align:right}' +
+      '@media print{body{margin:12mm}}</style></head><body><h1>Purchases · ' + esc(r.churchName) + '</h1><h2>For the annual general meeting · ' + esc(day(r.from)) + ' to ' + esc(day(r.to)) + ' · from Churpay</h2>' + host.innerHTML +
+      '<p style="margin-top:24px;color:#6b7280">Every ask, quote, approval, order and payment is kept in Churpay with who did it and when.</p></body></html>';
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+    window.setTimeout(function () { try { w.print(); } catch (e) {} }, 300);
+  }
+  function downloadCsv() {
+    var r = state.report; if (!r || !r.purchases) return;
+    var head = ['Paid on', 'Ask', 'Order', 'What', 'Ministry', 'Budget line', 'Supplier', 'Invoice', 'Amount', 'Quotes', 'Approved by', 'Paid by', 'On the bank statement'];
+    var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = [head.join(',')].concat(r.purchases.map(function (p) { return [p.paidOn ? String(p.paidOn).slice(0, 10) : '', p.ref, p.po, p.title, p.ministry, p.line, p.supplier, p.invoice, (Number(p.amount) || 0).toFixed(2), p.quotes, p.approvedBy, p.paidBy, p.onStatement ? 'Yes' : 'No'].map(q).join(','); }));
+    var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'purchases-' + r.from + '-to-' + r.to + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   }
 
   /* ---------- modals (centred, never closed by a tap outside) ---------- */
@@ -519,6 +597,14 @@
     if (host.__puBound) return; host.__puBound = true;
     host.addEventListener('click', function (e) {
       var b = e.target.closest('[data-pu-tab]'); if (b) { state.tab = b.getAttribute('data-pu-tab'); render(); return; }
+      var pp = e.target.closest('[data-pu-period]'); if (pp) {
+        var k = pp.getAttribute('data-pu-period');
+        if (k === 'custom') { var f = host.querySelector('[name="repFrom"]'), t = host.querySelector('[name="repTo"]'); if (f && t && f.value && t.value) loadReport(f.value, t.value); else toast('Choose both dates.'); }
+        else { var per = periodFor(k); loadReport(per[0], per[1]); }
+        return;
+      }
+      if (e.target.closest('[data-pu-print]')) { printReport(); return; }
+      if (e.target.closest('[data-pu-csv]')) { downloadCsv(); return; }
       if (e.target.closest('[data-pu-ask]')) { askForm(); return; }
       var sp = e.target.closest('[data-pu-supplier]'); if (sp) { var id = sp.getAttribute('data-pu-supplier'); supplierForm(id ? suppliers().filter(function (y) { return y.id === id; })[0] : null); return; }
       var o = e.target.closest('[data-pu-open]'); if (o) { var x = findRequest(o.getAttribute('data-pu-open')); if (x) openRequest(x); return; }

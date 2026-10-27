@@ -639,6 +639,94 @@ export function createPurchaseRouter({ db, requireStaff }) {
     res.json({ events });
   }, { write: false });
 
+  // ---- the AGM report (founder 2026-10-27: "add the agm report") ----
+  // What the church bought in a period, from whom and against which budget line, and whether the rules were kept:
+  // quotes, the cheapest, emergencies, the council's yes, split orders, invoice differences and supplier bank changes.
+  route("get", "/admin/purchase/report", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && !["pastor", "super"].includes(role(req))) throw fail(403, "The report is for the church office and the pastor.");
+    const churchId = church(req);
+    const now = new Date();
+    const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+    const from = isDate(req.query.from) ? req.query.from : `${now.getFullYear()}-01-01`;
+    const to = isDate(req.query.to) ? req.query.to : now.toISOString().slice(0, 10);
+    if (from > to) throw fail(422, "The start date must be before the end date.");
+    const settings = await loadSettings(churchId);
+    const P = [churchId, from, to];
+    const [paid, asks, quoteCounts, approvals, bank, budgets, c] = await Promise.all([
+      db.any(
+        `select r.id, r.ref, r.title, r.category, m.name as ministry, r.emergency, r.needed_by as "neededBy", r.choose_reason as "chooseReason",
+                r.one_quote_reason as "oneQuoteReason", r.split_note as "splitNote", r.council_minute as "councilMinute", r.council_date as "councilDate",
+                o.po_number as po, o.amount::float as "orderAmount", o.invoice_amount::float as amount, o.invoice_number as invoice, o.paid_on as "paidOn",
+                o.received_at as "receivedAt", o.received_all as "receivedAll", o.invoice_differs as differs, o.difference_reason as "differenceReason",
+                o.bank_matched_at as "bankMatchedAt", s.name as supplier, p.full_name as "paidBy"
+           from church_purchase_orders o
+           join church_purchase_requests r on r.id = o.request_id
+           join church_suppliers s on s.id = o.supplier_id
+           left join church_ministries m on m.id = r.ministry_id
+           left join members p on p.id = o.paid_by
+          where o.church_id=$1 and o.status='PAID' and o.paid_on between $2::date and $3::date
+          order by o.paid_on, o.po_number`, P),
+      db.any(
+        `select r.status, count(*)::int as n, coalesce(sum(r.estimate),0)::float as total from church_purchase_requests r
+          where r.church_id=$1 and r.created_at::date between $2::date and $3::date group by 1`, P),
+      db.any("select q.request_id as id, count(*)::int as n, min(q.amount)::float as cheapest from church_purchase_quotes q where q.church_id=$1 group by 1", [churchId]),
+      db.any(
+        `select a.request_id as id, a.step, a.decision, p.full_name as name from church_purchase_approvals a left join members p on p.id=a.member_pk
+          where a.church_id=$1 and a.decision='APPROVED' order by a.created_at`, [churchId]),
+      db.any(
+        `select e.action, e.created_at as at, s.name as supplier, e.detail from church_purchase_events e join church_suppliers s on s.id=e.supplier_id
+          where e.church_id=$1 and e.action in ('SUPPLIER_BANK_GIVEN','SUPPLIER_BANK_CONFIRMED') and e.created_at::date between $2::date and $3::date order by e.created_at`, P),
+      db.any(
+        `select category, sum(budget_amount)::float as budget from church_expense_budgets
+          where church_id=$1 and period_month between date_trunc('month', $2::date)::date and date_trunc('month', $3::date)::date group by 1`, P).catch(() => []),
+      db.oneOrNone("select name from churches where id=$1", [churchId]),
+    ]);
+    const qBy = Object.fromEntries(quoteCounts.map((q) => [q.id, q]));
+    const aBy = approvals.reduce((m, a) => ((m[a.id] = m[a.id] || []).push(`${STEP_LABELS[a.step]}: ${a.name || "someone"}`), m), {});
+    const rows = paid.map((x) => ({ ...x, quotes: qBy[x.id]?.n || 0, quotesNeeded: quotesNeeded(x.orderAmount, settings), approvedBy: (aBy[x.id] || []).join("; ") }));
+    const sum = (list) => Math.round(list.reduce((t, x) => t + (Number(x.amount) || 0), 0) * 100) / 100;
+    const group = (key) => {
+      const m = new Map();
+      rows.forEach((x) => { const k = x[key] || (key === "ministry" ? "Not for one ministry" : "No budget line"); const g = m.get(k) || { name: k, count: 0, total: 0 }; g.count += 1; g.total += Number(x.amount) || 0; m.set(k, g); });
+      return [...m.values()].map((g) => ({ ...g, total: Math.round(g.total * 100) / 100 })).sort((a, b) => b.total - a.total);
+    };
+    const budgetBy = Object.fromEntries(budgets.map((b) => [String(b.category).toLowerCase(), b.budget]));
+    const byLine = group("category").map((g) => ({ ...g, budget: budgetBy[String(g.name).toLowerCase()] ?? null }));
+    const needThree = rows.filter((x) => x.quotesNeeded >= 3);
+    const held = await db.oneOrNone("select count(*)::int as n, coalesce(sum(amount),0)::float as total from church_purchase_orders where church_id=$1 and status in ('SENT','RECEIVED','INVOICED')", [churchId]);
+    const askBy = Object.fromEntries(asks.map((a) => [a.status, a]));
+    res.json({
+      churchName: c?.name || "",
+      from, to, settings,
+      summary: {
+        paidCount: rows.length,
+        paidTotal: sum(rows),
+        heldCount: held?.n || 0,
+        heldTotal: held?.total || 0,
+        asked: asks.reduce((t, a) => t + a.n, 0),
+        declined: askBy.REJECTED?.n || 0,
+        cancelled: askBy.CANCELLED?.n || 0,
+        threeQuotesNeeded: needThree.length,
+        threeQuotesKept: needThree.filter((x) => x.quotes >= 3).length,
+        bankMatched: rows.filter((x) => x.bankMatchedAt).length,
+      },
+      byMinistry: group("ministry"),
+      byLine,
+      bySupplier: group("supplier"),
+      exceptions: {
+        fewerQuotes: needThree.filter((x) => x.quotes < 3).map((x) => ({ ref: x.ref, title: x.title, amount: x.amount, quotes: x.quotes, reason: x.oneQuoteReason || "" })),
+        notCheapest: rows.filter((x) => x.chooseReason).map((x) => ({ ref: x.ref, title: x.title, amount: x.amount, supplier: x.supplier, reason: x.chooseReason })),
+        emergency: rows.filter((x) => x.emergency).map((x) => ({ ref: x.ref, title: x.title, amount: x.amount, approvedBy: x.approvedBy })),
+        council: rows.filter((x) => x.councilMinute).map((x) => ({ ref: x.ref, title: x.title, amount: x.amount, minute: x.councilMinute, date: x.councilDate })),
+        split: rows.filter((x) => x.splitNote).map((x) => ({ ref: x.ref, title: x.title, amount: x.amount, note: x.splitNote })),
+        differences: rows.filter((x) => x.differs).map((x) => ({ ref: x.ref, title: x.title, order: x.orderAmount, invoice: x.amount, reason: x.differenceReason || "" })),
+        notOnStatement: rows.filter((x) => !x.bankMatchedAt).map((x) => ({ ref: x.ref, po: x.po, title: x.title, amount: x.amount, paidOn: x.paidOn })),
+        bankChanges: bank.map((b) => ({ at: b.at, supplier: b.supplier, what: b.action === "SUPPLIER_BANK_CONFIRMED" ? "Confirmed by a second person" : "New account typed in", bank: b.detail?.bankName || "", last4: b.detail?.last4 || "" })),
+      },
+      purchases: rows.map((x) => ({ ref: x.ref, po: x.po, paidOn: x.paidOn, title: x.title, ministry: x.ministry || "", line: x.category || "", supplier: x.supplier, invoice: x.invoice, amount: x.amount, quotes: x.quotes, approvedBy: x.approvedBy, paidBy: x.paidBy || "", onStatement: !!x.bankMatchedAt })),
+    });
+  }, { write: false });
+
   // ---- step 3: links a supplier opens to send a quote or the invoice ----
   route("post", "/admin/purchase/requests/:id/links", async (req, res) => {
     if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "Only the church office sends supplier links.");
