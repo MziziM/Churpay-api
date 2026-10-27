@@ -92,3 +92,18 @@ test("step 2: paying needs the delivery, a matching invoice and a confirmed bank
   assert.match(page, /Bank account changed after the order/);
   assert.match(page, /data-pu-pay/);
 });
+
+test("step 3: a supplier sends a quote or the invoice from a link, no account, under /o/ (nginx already passes it)", async () => {
+  const src = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
+  assert.match(src, /return `\$\{PUBLIC_BASE\(\)\}\/o\/s\/\$\{row\.token\}`;/);
+  assert.match(src, /r\.post\("\/public\/purchase-link\/:token"/);
+  assert.match(src, /l\.kind === "QUOTE" \? l\.request_status === "QUOTING"/, "a quote link closes when the ask goes for approval");
+  assert.match(src, /if \(!file\) throw fail\(422, "Attach the invoice as a PDF or a photo\."\);/);
+  assert.match(src, /actionLabel: invoiceUrl \? "Send your invoice" : ""/, "the order email carries the invoice link");
+  const index = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(index, /app\.get\("\/o\/s\/:token"/);
+  const page = await readFile(new URL("../public/supplier.html", import.meta.url), "utf8");
+  assert.match(page, /\/api\/public\/purchase-link\//);
+  const portal = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
+  assert.match(portal, /data-pu-link="QUOTE" data-email="1">Email the link</);
+});

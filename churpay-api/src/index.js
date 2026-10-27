@@ -1360,6 +1360,11 @@ app.get("/g/:joinCode", (req, res) => {
 app.get("/f/:token", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "feedback.html"));
 });
+// A supplier sends a quote or an invoice to a church from the link in its email or WhatsApp (Purchase, routes.purchase.js).
+// Under /o/ because nginx already passes /o/ to the API.
+app.get("/o/s/:token", (_req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "supplier.html"));
+});
 // A proposal a sales rep sent a church (routes.public-proposals.js)
 app.get("/p/:token", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "proposal.html"));

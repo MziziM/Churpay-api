@@ -166,7 +166,7 @@
     var quotes = x.quotes.map(function (q) {
       var chosen = x.chosenQuoteId ? x.chosenQuoteId === q.id : q.amount === cheapest;
       var file = q.filename ? ' <button type="button" class="btn ghost sm" data-pu-file="' + esc(q.id) + '"><i class="ti ti-file-text"></i> Open the quote</button>' : '';
-      return '<div>' + svg('ob-statement') + '<span><b>' + esc(q.supplierName) + ' · ' + rand(q.amount) + '</b><small>' + esc([q.deliveryDays != null ? q.deliveryDays + ' days to deliver' : '', q.note].filter(Boolean).join(' · ')) + file + '</small></span>' +
+      return '<div>' + svg('ob-statement') + '<span><b>' + esc(q.supplierName) + ' · ' + rand(q.amount) + '</b><small>' + esc([q.deliveryDays != null ? q.deliveryDays + ' days to deliver' : '', q.fromSupplier ? 'sent by the supplier' : '', q.note].filter(Boolean).join(' · ')) + file + '</small></span>' +
         (x.status === 'QUOTING' ? '<label class="chip' + (chosen ? ' on' : '') + '" style="cursor:pointer"><input type="radio" name="chosen" value="' + esc(q.id) + '"' + (chosen ? ' checked' : '') + ' style="margin-right:6px">Choose</label>' + (office() || role() === 'pastor' ? '<button type="button" class="btn ghost sm danger" data-pu-unquote="' + esc(q.id) + '">Remove</button>' : '') : (x.chosenQuoteId === q.id ? stw('ok', 'Chosen') : stw('off', 'Not chosen'))) + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-statement') + '<span><b>No quotes yet</b><small>' + x.quotesNeeded + ' needed for this amount</small></span>' + stw('wait', 'Quotes') + '</div>';
     var approvals = x.steps.map(function (step) {
@@ -187,6 +187,7 @@
         '<input name="amount" inputmode="decimal" placeholder="Price R">' + '<input name="deliveryDays" inputmode="numeric" placeholder="Days">' + '</div>' +
         '<input name="qnote" maxlength="500" placeholder="Note (optional)" style="margin-top:8px"><input name="qfile" type="file" accept="application/pdf,image/*" style="margin-top:8px">' +
         '<div style="margin-top:8px"><button type="button" class="chip" data-pu-addquote>Add the quote</button> <button type="button" class="btn ghost sm" data-pu-supplier="">New supplier</button></div></div>');
+      parts.push(linksBlock(x, 'QUOTE'));
       parts.push('<label class="fld"><span>If there are fewer quotes than needed, why</span><input name="oneQuoteReason" maxlength="500" placeholder="Only one supplier in town"></label>');
       parts.push('<label class="fld"><span>If the chosen quote is not the cheapest, why</span><input name="chooseReason" maxlength="500" placeholder="Delivers before Youth Sunday"></label>');
     }
@@ -202,7 +203,7 @@
       var sup = s.filter(function (y) { return y.id === chosen.supplierId; })[0] || {};
       parts.push('<label class="fld"><span>Send the order to</span><input name="orderEmail" type="email" value="' + esc(sup.email || '') + '" placeholder="orders@supplier.co.za"></label>');
     }
-    if (x.order) parts.push('<div class="fld"><span>Order</span><div class="rows">' + row('ob-mail', x.order.poNumber + ' · ' + rand(x.order.amount), x.order.supplierName + (x.order.sentTo ? ' · emailed to ' + x.order.sentTo + ' on ' + day(x.order.sentAt) : ' · not emailed'), 'ok', 'Ordered') + '</div></div>' + stepTwo(x));
+    if (x.order) parts.push('<div class="fld"><span>Order</span><div class="rows">' + row('ob-mail', x.order.poNumber + ' · ' + rand(x.order.amount), x.order.supplierName + (x.order.sentTo ? ' · emailed to ' + x.order.sentTo + ' on ' + day(x.order.sentAt) : ' · not emailed'), 'ok', 'Ordered') + '</div></div>' + (!x.order.paidAt && (office() || role() === 'pastor') ? linksBlock(x, 'INVOICE') : '') + stepTwo(x));
     parts.push('<div class="fld"><button type="button" class="btn ghost sm" data-pu-history>Show the history</button><div data-pu-events></div></div>');
     var actions = '';
     var canCancel = ['QUOTING', 'AWAITING_APPROVAL', 'APPROVED'].indexOf(x.status) >= 0 && (office() || x.requestedBy === me().id);
@@ -225,6 +226,16 @@
           .then(function (r) { if (!r.ok) throw new Error('Could not open the quote'); return r.blob(); })
           .then(function (blob) { var url = URL.createObjectURL(blob); window.open(url, '_blank'); })
           .catch(function (err) { showError(wrap, err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-copy')) { copyText(t.getAttribute('data-pu-copy')); return; }
+      if (t.hasAttribute('data-pu-wa')) { whatsappTo(x, t.getAttribute('data-pu-wa'), t.getAttribute('data-kind')); return; }
+      if (t.hasAttribute('data-pu-link')) {
+        var kind = t.getAttribute('data-pu-link'), sid = kind === 'QUOTE' ? (form.linkSupplier ? form.linkSupplier.value : '') : '';
+        if (kind === 'QUOTE' && !sid) { showError(wrap, new Error('Choose the supplier first.')); return; }
+        busy(t, true);
+        api('/api/admin/purchase/requests/' + x.id + '/links', { method: 'POST', body: { kind: kind, supplierId: sid, email: t.getAttribute('data-email') === '1' } })
+          .then(function (r) { if (!r.emailed && navigator.clipboard) navigator.clipboard.writeText(r.url).catch(function () {}); return reopen(x.id, r.emailed ? 'Link emailed to ' + r.supplierName : 'Link made for ' + r.supplierName + ' · copied'); }).catch(fail);
         return;
       }
       if (t.hasAttribute('data-pu-doc')) {
@@ -380,6 +391,37 @@
         '<div style="margin-top:8px"><button type="button" class="chip dark" data-pu-pay' + (o.bankReady ? '' : ' disabled') + '>Record the payment</button></div></div>');
     }
     return parts.join('');
+  }
+  // the links a supplier opens to send a quote or the invoice, with no account (step 3)
+  function linksBlock(x, kind) {
+    var links = (x.links || []).filter(function (l) { return l.kind === kind; });
+    var rows = links.map(function (l) {
+      var answered = kind === 'QUOTE' ? x.quotes.some(function (q) { return q.supplierId === l.supplierId && q.fromSupplier; }) : !!(x.order && x.order.invoiceNumber);
+      return '<div>' + svg('ob-mail') + '<span><b>' + esc(l.supplierName) + '</b><small>' + (l.usedAt ? 'Sent back ' + esc(day(l.usedAt)) : 'Link made · not answered yet') + '</small></span>' +
+        '<button type="button" class="btn ghost sm" data-pu-copy="' + esc(l.url) + '">Copy the link</button>' +
+        '<button type="button" class="btn ghost sm" data-pu-wa="' + esc(l.supplierId) + '" data-kind="' + kind + '">WhatsApp</button>' +
+        (answered ? stw('ok', kind === 'QUOTE' ? 'Quoted' : 'Invoiced') : stw('wait', 'Waiting')) + '</div>';
+    }).join('');
+    if (kind === 'INVOICE') {
+      if (!links.length) rows = '<div>' + svg('ob-mail') + '<span><b>' + esc(x.order.supplierName) + '</b><small>A link for the supplier to send the invoice</small></span><button type="button" class="btn ghost sm" data-pu-link="INVOICE">Make the link</button></div>';
+      return '<div class="fld"><span>Invoice link for the supplier · in the order email too</span><div class="rows">' + rows + '</div></div>';
+    }
+    var asked = {}; links.forEach(function (l) { asked[l.supplierId] = 1; });
+    var free = suppliers().filter(function (y) { return !asked[y.id]; });
+    return '<div class="fld"><span>Ask suppliers to quote · they send it from a link, no account</span>' + (rows ? '<div class="rows">' + rows + '</div>' : '') +
+      (free.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><select name="linkSupplier" style="flex:1;min-width:160px">' + opts(free.map(function (y) { return [y.id, y.name + (y.email ? '' : ' (no email)')]; }), '', 'Choose a supplier') + '</select>' +
+        '<button type="button" class="chip" data-pu-link="QUOTE" data-email="1">Email the link</button><button type="button" class="btn ghost sm" data-pu-link="QUOTE">Make the link</button></div>' : '') + '</div>';
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { toast('Link copied'); }, function () { window.prompt('Copy the link', text); });
+    window.prompt('Copy the link', text);
+  }
+  function whatsappTo(x, supplierId, kind) {
+    var l = (x.links || []).filter(function (y) { return y.supplierId === supplierId && y.kind === kind; })[0]; if (!l) return;
+    var sup = suppliers().filter(function (y) { return y.id === supplierId; })[0] || {};
+    var text = kind === 'QUOTE' ? 'Good day, please could you quote for: ' + x.title + '. Send your price here (no account needed): ' + l.url : 'Good day, please send your invoice for ' + (x.order ? x.order.poNumber : x.title) + ' here (no account needed): ' + l.url;
+    var phone = String(sup.phone || '').replace(/\D/g, '').replace(/^0/, '27');
+    window.open('https://wa.me/' + (phone.length >= 11 ? phone : '') + '?text=' + encodeURIComponent(text), '_blank');
   }
   function readFileInput(input) {
     var file = input && input.files && input.files[0];

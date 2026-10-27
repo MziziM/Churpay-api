@@ -2,6 +2,7 @@
 // Money › Purchase in the portal (public/admin/beta-purchase.js). Rules in src/purchase-rules.js.
 // Included on Church+; a Growth church needs the Purchase add-on (R199 a month), which the owner switches on.
 import express from "express";
+import crypto from "node:crypto";
 import { resolveChurchPlatformFeeConfig, normalizePlatformFeeTierCode } from "./platform-fees.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
@@ -154,7 +155,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const access = await purchaseAccess(db, churchId);
     const base = { access: { ...access, priceMonthlyCents: PURCHASE_ADDON.monthlyCents, priceAnnualCents: PURCHASE_ADDON.annualCents }, me: { id: req.user.id, role: role(req) } };
     if (!canUse(access)) return res.json({ ...base, settings: await loadSettings(churchId), suppliers: [], requests: [] });
-    const [settings, suppliers, requests, quotes, approvals, orders, ministries, categories, pastors] = await Promise.all([
+    const [settings, suppliers, requests, quotes, approvals, orders, ministries, links, categories, pastors] = await Promise.all([
       loadSettings(churchId),
       db.any(
         `select id, name, cipc_number as "cipcNumber", contact_name as "contactName", phone, email, category, notes,
@@ -180,7 +181,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
       ),
       db.any(
         `select q.id, q.request_id as "requestId", q.supplier_id as "supplierId", s.name as "supplierName", q.amount::float as amount,
-                q.delivery_days as "deliveryDays", q.note, q.filename, q.created_at as "createdAt"
+                q.delivery_days as "deliveryDays", q.note, q.filename, q.from_supplier as "fromSupplier", q.created_at as "createdAt"
            from church_purchase_quotes q join church_suppliers s on s.id = q.supplier_id
           where q.church_id=$1 order by q.amount`,
         [churchId]
@@ -209,6 +210,11 @@ export function createPurchaseRouter({ db, requireStaff }) {
       ),
       db.any("select id, name from church_ministries where church_id=$1 and active order by lower(name)", [churchId]).catch(() => []),
       db.any(
+        `select l.request_id as "requestId", l.supplier_id as "supplierId", s.name as "supplierName", l.kind, l.token, l.used_at as "usedAt", l.created_at as "createdAt"
+           from church_purchase_links l join church_suppliers s on s.id=l.supplier_id where l.church_id=$1 and l.expires_at > now()`,
+        [churchId]
+      ).catch(() => []),
+      db.any(
         `select category, budget_amount::float as budget from church_expense_budgets
           where church_id=$1 and period_month = date_trunc('month', current_date)::date order by lower(category)`,
         [churchId]
@@ -230,7 +236,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const spentBy = byKey(spent), heldBy = byKey(held);
     const budgets = categories.map((b) => ({ category: b.category, budget: b.budget, spent: spentBy[String(b.category).toLowerCase()] || 0, held: heldBy[String(b.category).toLowerCase()] || 0 }));
     const group = (rows) => rows.reduce((m, x) => ((m[x.requestId] = m[x.requestId] || []).push(x), m), {});
-    const qBy = group(quotes), aBy = group(approvals), oBy = Object.fromEntries(orders.map((o) => [o.requestId, o]));
+    const qBy = group(quotes), aBy = group(approvals), lBy = group(links), oBy = Object.fromEntries(orders.map((o) => [o.requestId, o]));
     const churchHasPastor = (pastors?.n || 0) > 0;
     const others = await db.oneOrNone(`select count(*)::int as n from members where church_id=$1 and id <> $2 and lower(role) in ('admin','finance','accountant','pastor') and deleted_at is null`, [churchId, req.user.id]).catch(() => null);
     const out = requests.map((x) => {
@@ -243,6 +249,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
         quotes: qBy[x.id] || [],
         approvals: aBy[x.id] || [],
         order: oBy[x.id] || null,
+        links: (lBy[x.id] || []).map((l) => ({ supplierId: l.supplierId, supplierName: l.supplierName, kind: l.kind, url: `${PUBLIC_BASE()}/o/s/${l.token}`, usedAt: l.usedAt })),
         quotesNeeded: quotesNeeded(amount, settings),
         steps: approvalSteps(amount, settings),
         waitingFor: waiting,
@@ -555,8 +562,11 @@ export function createPurchaseRouter({ db, requireStaff }) {
       return { po };
     });
     let emailed = false;
+    const invoiceUrl = await supplierLink(db, { churchId: church(req), requestId: x.id, supplierId: q.supplier_id, kind: "INVOICE", memberId: req.user.id }).catch(() => "");
     if (to) {
       const mail = buildBrandedInfoEmail({
+        actionLabel: invoiceUrl ? "Send your invoice" : "",
+        actionUrl: invoiceUrl,
         subject: `Purchase order ${order.po} from ${c?.name || "a church"}`,
         recipientName: q.contact_name || q.name,
         headline: `Order ${order.po}`,
@@ -569,13 +579,13 @@ export function createPurchaseRouter({ db, requireStaff }) {
           ["Needed by", x.needed_by ? new Date(x.needed_by).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }) : "As agreed"],
           ["Church", c?.name || ""],
         ],
-        notes: [`Please put ${order.po} on your invoice and delivery note.`, c?.contact_email ? `Questions: ${c.contact_email}` : ""].filter(Boolean),
+        notes: [`Please put ${order.po} on your invoice and delivery note.`, invoiceUrl ? "When you invoice, send it with the button below: no account is needed." : "", c?.contact_email ? `Questions: ${c.contact_email}` : ""].filter(Boolean),
       });
       emailed = await sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, replyTo: c?.contact_email || null, fromName: c?.name || null, idempotencyKey: `purchase-order-${x.id}` })
         .then(() => true)
         .catch((e) => { console.error("[purchase] order email failed", e?.message || e); return false; });
     }
-    res.json({ ok: true, poNumber: order.po, emailed, sentTo: to || null });
+    res.json({ ok: true, poNumber: order.po, emailed, sentTo: to || null, invoiceUrl: invoiceUrl || null });
   });
 
   route("post", "/admin/purchase/requests/:id/cancel", async (req, res) => {
@@ -597,6 +607,43 @@ export function createPurchaseRouter({ db, requireStaff }) {
     );
     res.json({ events });
   }, { write: false });
+
+  // ---- step 3: links a supplier opens to send a quote or the invoice ----
+  route("post", "/admin/purchase/requests/:id/links", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "Only the church office sends supplier links.");
+    const x = await loadRequest(db, req, req.params.id);
+    const kind = req.body?.kind === "INVOICE" ? "INVOICE" : "QUOTE";
+    let supplierId = String(req.body?.supplierId || "");
+    if (kind === "INVOICE") {
+      const o = await db.oneOrNone("select supplier_id, status from church_purchase_orders where request_id=$1", [x.id]);
+      if (!o || ["PAID", "CANCELLED"].includes(o.status)) throw fail(409, "There is no open order for an invoice.");
+      supplierId = o.supplier_id;
+    } else if (x.status !== "QUOTING") throw fail(409, "Quotes can only be asked for before it goes for approval.");
+    if (!UUID.test(supplierId)) throw fail(422, "Choose the supplier.");
+    const sup = await db.oneOrNone("select id, name, email, contact_name from church_suppliers where id=$1 and church_id=$2 and active", [supplierId, church(req)]);
+    if (!sup) throw fail(422, "Choose a supplier from the list.");
+    const url = await supplierLink(db, { churchId: church(req), requestId: x.id, supplierId, kind, memberId: req.user.id });
+    let emailed = false;
+    if (req.body?.email === true) {
+      if (!sup.email) throw fail(422, "This supplier has no email address. Copy the link and send it on WhatsApp.");
+      const c = await db.oneOrNone("select name, contact_email from churches where id=$1", [church(req)]);
+      const mail = buildBrandedInfoEmail({
+        subject: kind === "QUOTE" ? `Quote asked for: ${x.title} (${c?.name || "a church"})` : `Send your invoice for ${x.title} (${c?.name || "a church"})`,
+        recipientName: sup.contact_name || sup.name,
+        headline: kind === "QUOTE" ? "Please quote" : "Send your invoice",
+        intro: kind === "QUOTE" ? `${c?.name || "A church"} would like a quote from ${sup.name}.` : `When you invoice ${c?.name || "the church"}, send it with this link so it reaches the treasurer straight away.`,
+        statusPill: kind === "QUOTE" ? "Quote" : "Invoice",
+        details: [["What", x.title], ...(x.details ? [["Details", x.details]] : []), ["Needed by", x.needed_by ? new Date(x.needed_by).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }) : "As soon as you can"]],
+        notes: ["No account or password is needed. You can attach a PDF or a photo."],
+        actionLabel: kind === "QUOTE" ? "Send the quote" : "Send the invoice",
+        actionUrl: url,
+      });
+      emailed = await sendEmail({ to: sup.email, subject: mail.subject, html: mail.html, text: mail.text, replyTo: c?.contact_email || null, fromName: c?.name || null, idempotencyKey: `purchase-link-${kind}-${x.id}-${supplierId}-${Date.now()}` })
+        .then(() => true).catch((e) => { console.error("[purchase] link email failed", e?.message || e); return false; });
+    }
+    await log(db, req, kind === "QUOTE" ? "QUOTE_LINK_SENT" : "INVOICE_LINK_SENT", { requestId: x.id, supplierId, detail: { emailed } });
+    res.json({ ok: true, url, emailed, supplierName: sup.name });
+  });
 
   // ---- step 2: receive, invoice, pay ----
   const loadOrder = async (t, req, requestId) => {
@@ -775,5 +822,123 @@ export function createPurchaseRouter({ db, requireStaff }) {
     res.send(d.doc);
   }, { write: false });
 
+  return r;
+}
+
+// ---- step 3: the supplier link (/o/s/<token>, public/supplier.html; /o/ already reaches the API through nginx) ----
+const PUBLIC_BASE = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+/** The link for this supplier on this ask: made once, then reused. */
+export async function supplierLink(t, { churchId, requestId, supplierId, kind, memberId = null }) {
+  const row = await t.one(
+    `insert into church_purchase_links (token, church_id, request_id, supplier_id, kind, created_by)
+     values ($1,$2,$3,$4,$5,$6)
+     on conflict (request_id, supplier_id, kind) do update set expires_at = greatest(church_purchase_links.expires_at, now() + interval '60 days')
+     returning token`,
+    [crypto.randomBytes(18).toString("base64url"), churchId, requestId, supplierId, kind, memberId]
+  );
+  return `${PUBLIC_BASE()}/o/s/${row.token}`;
+}
+
+export function createPurchasePublicRouter({ db }) {
+  const r = express.Router();
+  const load = async (token) => {
+    if (!/^[A-Za-z0-9_-]{16,40}$/.test(String(token || ""))) throw fail(404, "This link is not right. Ask the church for a new one.");
+    const l = await db.oneOrNone(
+      `select l.*, c.name as church_name, c.contact_email, s.name as supplier_name, s.email as supplier_email,
+              x.ref, x.title, x.details, x.needed_by, x.status as request_status, x.church_id as x_church,
+              o.id as order_id, o.po_number, o.amount as order_amount, o.status as order_status, o.invoice_number, o.supplier_id as order_supplier,
+              q.id as quote_id, q.amount as quote_amount
+         from church_purchase_links l
+         join churches c on c.id = l.church_id
+         join church_suppliers s on s.id = l.supplier_id
+         join church_purchase_requests x on x.id = l.request_id
+         left join church_purchase_orders o on o.request_id = l.request_id
+         left join church_purchase_quotes q on q.request_id = l.request_id and q.supplier_id = l.supplier_id
+        where l.token = $1`,
+      [token]
+    );
+    if (!l) throw fail(404, "This link is not right. Ask the church for a new one.");
+    if (l.expires_at < new Date()) throw fail(410, "This link has expired. Ask the church for a new one.");
+    return l;
+  };
+  const open = (l) => (l.kind === "QUOTE" ? l.request_status === "QUOTING" : !!l.order_id && l.order_supplier === l.supplier_id && !["PAID", "CANCELLED"].includes(l.order_status));
+  const wrap = (fn) => async (req, res) => {
+    try { await fn(req, res); } catch (e) {
+      const status = e.status || (e.code === "23505" ? 409 : 500);
+      if (status === 500) console.error("[purchase/public]", e.message, e.stack);
+      res.status(status).json({ error: status === 500 ? "Could not send that. Please try again." : e.status ? e.message : "That invoice number is already with this church." });
+    }
+  };
+  r.get("/public/purchase-link/:token", wrap(async (req, res) => {
+    const l = await load(req.params.token);
+    res.json({
+      kind: l.kind,
+      open: open(l),
+      churchName: l.church_name,
+      supplierName: l.supplier_name,
+      ref: l.kind === "INVOICE" ? l.po_number : l.ref,
+      title: l.title,
+      details: l.details,
+      neededBy: l.needed_by,
+      orderAmount: l.kind === "INVOICE" ? Number(l.order_amount) : null,
+      sent: l.kind === "QUOTE" ? (l.quote_amount != null ? Number(l.quote_amount) : null) : l.invoice_number || null,
+      churchEmail: l.contact_email || null,
+    });
+  }));
+  r.post("/public/purchase-link/:token", wrap(async (req, res) => {
+    const l = await load(req.params.token);
+    if (!open(l)) throw fail(409, l.kind === "QUOTE" ? "The church has finished collecting quotes for this." : "This order is closed. Contact the church.");
+    const file = fileFrom(req.body?.file, l.kind === "QUOTE" ? "the quote" : "the invoice");
+    if (l.kind === "QUOTE") {
+      const amount = money(req.body?.amount);
+      if (!(amount > 0)) throw fail(422, "Give your price, in rand.");
+      const days = req.body?.deliveryDays === "" || req.body?.deliveryDays == null ? null : Math.round(Number(req.body.deliveryDays));
+      if (days != null && !(days >= 0 && days <= 365)) throw fail(422, "Delivery days must be between 0 and 365.");
+      await db.tx(async (t) => {
+        // sending again replaces the supplier's earlier quote on this ask
+        await t.none("delete from church_purchase_quotes where request_id=$1 and supplier_id=$2", [l.request_id, l.supplier_id]);
+        await t.none(
+          `insert into church_purchase_quotes (church_id, request_id, supplier_id, amount, delivery_days, note, filename, mime_type, document, from_supplier)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)`,
+          [l.church_id, l.request_id, l.supplier_id, amount, days, clean(req.body?.note, 500) || null, file?.name || null, file?.mime || null, file?.buf || null]
+        );
+        await t.none("update church_purchase_links set used_at=now(), used_count=used_count+1 where token=$1", [l.token]);
+        await t.none(
+          "insert into church_purchase_events (church_id, request_id, supplier_id, action, detail) values ($1,$2,$3,'QUOTE_FROM_SUPPLIER',$4::jsonb)",
+          [l.church_id, l.request_id, l.supplier_id, JSON.stringify({ amount, file: !!file, replaced: l.quote_id != null })]
+        );
+      });
+      return res.json({ ok: true });
+    }
+    const number = clean(req.body?.invoiceNumber, 60);
+    const amount = money(req.body?.amount);
+    const vat = req.body?.vat === "" || req.body?.vat == null ? 0 : money(req.body.vat);
+    if (!number) throw fail(422, "Give your invoice number.");
+    if (!(amount > 0)) throw fail(422, "Give the invoice total, in rand.");
+    if (!(vat >= 0) || vat >= amount) throw fail(422, "The VAT must be less than the total.");
+    if (!file) throw fail(422, "Attach the invoice as a PDF or a photo.");
+    const same = await db.oneOrNone(
+      "select po_number from church_purchase_orders where church_id=$1 and supplier_id=$2 and id<>$3 and status<>'CANCELLED' and lower(invoice_number)=lower($4)",
+      [l.church_id, l.supplier_id, l.order_id, number]
+    );
+    if (same) throw fail(409, `Invoice ${number} is already with this church, on ${same.po_number}.`);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.invoiceDate || "")) ? req.body.invoiceDate : null;
+    const differs = invoiceDiffers(l.order_amount, amount);
+    await db.tx(async (t) => {
+      await t.none(
+        `update church_purchase_orders set invoice_number=$2, invoice_date=$3, invoice_amount=$4, invoice_vat=$5, invoice_filename=$6, invoice_mime=$7, invoice_doc=$8,
+                invoice_by=null, invoice_at=now(), invoice_from_supplier=true, invoice_differs=$9, difference_accepted_by=null, difference_reason=null,
+                status=case when received_all then 'INVOICED' else status end
+          where id=$1`,
+        [l.order_id, number, date, amount, vat || 0, file.name, file.mime, file.buf, differs]
+      );
+      await t.none("update church_purchase_links set used_at=now(), used_count=used_count+1 where token=$1", [l.token]);
+      await t.none(
+        "insert into church_purchase_events (church_id, request_id, supplier_id, action, detail) values ($1,$2,$3,'INVOICE_FROM_SUPPLIER',$4::jsonb)",
+        [l.church_id, l.request_id, l.supplier_id, JSON.stringify({ po: l.po_number, number, amount, differs })]
+      );
+    });
+    res.json({ ok: true });
+  }));
   return r;
 }

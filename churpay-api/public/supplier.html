@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Send to the church | Churpay</title>
+  <meta name="description" content="Send a quote or an invoice to a church that uses Churpay." />
+  <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
+  <style>
+    /* The member app's language (give-sunset.css): Figtree, cream panels, teal for the answer that is chosen. */
+    @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+    :root{
+      --bg:#F4F7F6;--card:#FFFFFF;--line:#E7ECEA;--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;
+      --teal:#09A895;--teal-deep:#087F73;--teal-soft:#E3F5F2;--action:#1B2430;--on-action:#FFFFFF;
+      --pale2:#FBF0E6;--star:#E0A93B;--star-off:#C8D0D4;--bad:#A84B34;--bad-bg:#FBE9E5;--shadow:0 2px 10px rgba(16,24,40,.04);
+      --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    }
+    @media (prefers-color-scheme:dark){:root{color-scheme:dark;
+      --bg:#0E0F11;--card:#17191C;--line:rgba(255,255,255,.1);--ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.6);--faint:rgba(255,255,255,.4);
+      --teal-deep:#5FD3C0;--teal-soft:rgba(9,168,149,.2);--action:#E8ECEF;--on-action:#111827;--pale2:#2A2320;--star-off:rgba(255,255,255,.22);--bad:#F0A98C;--bad-bg:#3A2622;--shadow:none}}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+    .wrap{max-width:460px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));display:grid;gap:12px}
+    .hd{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:18px;padding:12px 16px;box-shadow:var(--shadow)}
+    .hd img{height:22px;width:auto;display:block}
+    @media (prefers-color-scheme:dark){.hd img{filter:invert(1) hue-rotate(180deg) brightness(1.3)}}
+    .hd span{font-size:12px;color:var(--muted)}
+    .intro{background:var(--pale2);border-radius:22px;padding:20px 20px 18px}
+    h1{margin:0;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+    .intro p{margin:8px 0 0;font-size:14.5px;line-height:1.5;color:var(--muted)}
+    form{display:grid;gap:12px}
+    .q{background:var(--card);border-radius:20px;padding:16px 16px 18px;box-shadow:var(--shadow);border:0;margin:0;min-width:0}
+    .q legend,.q .lbl{padding:0;font-size:15.5px;font-weight:500;line-height:1.35;display:block}
+    .q legend{float:left;width:100%}
+    .q legend+*{clear:both}
+    .q small{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .chips label{position:relative}
+    .chips input,.stars input,.scale input{position:absolute;opacity:0;width:1px;height:1px}
+    .chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--bg);font-size:14px;font-weight:500;cursor:pointer;border:1.5px solid transparent}
+    .chips input:checked+span{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-deep)}
+    .chips input:focus-visible+span,.stars input:focus-visible+span,.scale input:focus-visible+span{outline:3px solid var(--teal-deep);outline-offset:2px}
+    .stars{display:flex;gap:6px;margin-top:10px}
+    .stars label{flex:1}
+    .stars span{display:grid;place-items:center;height:52px;border-radius:14px;background:var(--bg);cursor:pointer;font-size:0}
+    .stars svg{width:28px;height:28px;fill:var(--star-off);transition:fill .12s}
+    .stars span.on svg{fill:var(--star)}
+    .word{margin-top:8px;font-size:13px;color:var(--muted);min-height:18px}
+    .scale{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin-top:12px}
+    .scale span{display:grid;place-items:center;height:44px;border-radius:10px;background:var(--bg);font-size:14px;font-weight:500;cursor:pointer;font-variant-numeric:tabular-nums}
+    .scale input:checked+span{background:var(--action);color:var(--on-action)}
+    .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
+    textarea,input[type=text]{width:100%;margin-top:10px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+    textarea{min-height:110px;resize:vertical;line-height:1.45}
+    textarea:focus,input[type=text]:focus{outline:none;border-color:var(--teal)}
+    .send{height:54px;border:0;border-radius:999px;background:var(--action);color:var(--on-action);font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+    .send:disabled{opacity:.6;cursor:default}
+    .send:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
+    .err{background:var(--bad-bg);color:var(--bad);border-radius:14px;padding:12px 14px;font-size:14px}
+    .fine{font-size:12px;color:var(--faint);text-align:center;line-height:1.5}
+    .done{background:var(--card);border-radius:22px;padding:28px 20px;text-align:center;box-shadow:var(--shadow)}
+    .done .tick{width:56px;height:56px;border-radius:50%;background:var(--teal-soft);display:grid;place-items:center;margin:0 auto 12px}
+    .done .tick svg{width:28px;height:28px;stroke:var(--teal-deep)}
+    .done p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:8px 0 0}
+    [hidden]{display:none!important}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+      /* the supplier link (Purchase, founder 2026-10-27): money fields, a file, what the church asked for */
+    input[type=number],input[type=date],input[type=file]{width:100%;margin-top:10px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+    input[type=file]{padding:10px;font-size:14px}
+    .ask{background:var(--card);border-radius:20px;padding:16px;box-shadow:var(--shadow);display:grid;gap:6px}
+    .ask b{font-weight:500;font-size:16px}
+    .ask p{margin:0;font-size:14px;color:var(--muted);line-height:1.45;white-space:pre-wrap}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .two input{margin-top:6px}
+    .lbl2{font-size:13px;color:var(--muted);margin-top:10px;display:block}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hd"><img src="/assets/brand/churpay-wordmark.png?v=20260926a" alt="Churpay" /><span id="kindWord">For suppliers</span></header>
+  <section class="intro">
+    <h1 id="title">Loading…</h1>
+    <p id="lead">One moment.</p>
+  </section>
+  <div class="err" id="error" role="alert" hidden></div>
+  <section class="ask" id="ask" hidden><b id="askTitle"></b><p id="askDetails"></p><p id="askWhen"></p></section>
+  <form id="quoteForm" novalidate hidden>
+    <div class="q">
+      <label class="lbl" for="qAmount">Your price, in rand</label>
+      <small>The total the church will pay, VAT included if you charge it</small>
+      <input type="text" id="qAmount" inputmode="decimal" autocomplete="off" placeholder="18 500,00" />
+      <span class="lbl2">Days to deliver</span>
+      <input type="number" id="qDays" min="0" max="365" inputmode="numeric" placeholder="5" />
+      <span class="lbl2">A note for the church (optional)</span>
+      <textarea id="qNote" maxlength="500" placeholder="Includes cables and delivery to the church"></textarea>
+      <span class="lbl2">Your quote as a PDF or photo (optional)</span>
+      <input type="file" id="qFile" accept="application/pdf,image/*" />
+    </div>
+    <button class="send" type="submit" id="qSend">Send the quote</button>
+  </form>
+  <form id="invoiceForm" novalidate hidden>
+    <div class="q">
+      <label class="lbl" for="iNumber">Your invoice number</label>
+      <input type="text" id="iNumber" maxlength="60" autocomplete="off" placeholder="INV-1042" />
+      <div class="two"><div><span class="lbl2">Invoice date</span><input type="date" id="iDate" /></div><div><span class="lbl2">Total, in rand</span><input type="text" id="iAmount" inputmode="decimal" placeholder="18 500,00" /></div></div>
+      <span class="lbl2">VAT in that total (0 if none)</span>
+      <input type="text" id="iVat" inputmode="decimal" placeholder="0" />
+      <span class="lbl2">The invoice as a PDF or photo</span>
+      <input type="file" id="iFile" accept="application/pdf,image/*" />
+    </div>
+    <button class="send" type="submit" id="iSend">Send the invoice</button>
+  </form>
+  <section class="done" id="done" hidden>
+    <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1 id="doneTitle">Sent</h1>
+    <p id="doneText">The church has it.</p>
+  </section>
+  <p class="fine">Churpay (Pty) Ltd · This link was sent to you by the church. No account is needed.</p>
+</main>
+<script>
+(function () {
+  var token = (location.pathname.match(/\/o\/s\/([A-Za-z0-9_-]+)/) || [])[1] || '';
+  var api = '/api/public/purchase-link/' + encodeURIComponent(token);
+  var $ = function (id) { return document.getElementById(id); };
+  var data = null;
+  function rand(n) { var v = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.'); return 'R' + Number(v[0]).toLocaleString('en-ZA').replace(/[\u00a0\u202f,]/g, ' ') + ',' + v[1]; }
+  function day(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function showError(msg) { var e = $('error'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'center' }); }
+  function readFile(input) {
+    var f = input.files && input.files[0];
+    if (!f) return Promise.resolve(null);
+    if (f.size > 4 * 1024 * 1024) return Promise.reject(new Error('Attach a PDF or photo under 4 MB.'));
+    return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok({ name: f.name, type: f.type, data: String(r.result || '') }); }; r.onerror = function () { no(new Error('Could not read that file.')); }; r.readAsDataURL(f); });
+  }
+  function done(title, text) { $('quoteForm').hidden = true; $('invoiceForm').hidden = true; $('doneTitle').textContent = title; $('doneText').textContent = text; $('done').hidden = false; }
+  function send(body, btn, label) {
+    $('error').hidden = true; btn.disabled = true; btn.textContent = 'Sending…';
+    return fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Could not send that. Please try again.'); return j; }); })
+      .catch(function (err) { btn.disabled = false; btn.textContent = label; showError(err.message); throw err; });
+  }
+  fetch(api).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'This link is not right.'); return j; }); }).then(function (d) {
+    data = d;
+    var quote = d.kind === 'QUOTE';
+    $('kindWord').textContent = quote ? 'A quote for ' + d.churchName : 'An invoice for ' + d.churchName;
+    $('title').textContent = quote ? d.churchName + ' asks ' + d.supplierName + ' for a quote' : 'Send your invoice for ' + d.ref;
+    $('lead').textContent = quote ? 'Give your price and, if you have one, attach your quote. It goes straight to the church office.' : 'The order was for ' + rand(d.orderAmount) + '. Attach the invoice and it goes straight to the treasurer.';
+    $('askTitle').textContent = d.title + (quote ? '' : ' · ' + d.ref);
+    $('askDetails').textContent = d.details || ''; $('askDetails').hidden = !d.details;
+    $('askWhen').textContent = d.neededBy ? 'Needed by ' + day(d.neededBy) : ''; $('askWhen').hidden = !d.neededBy;
+    $('ask').hidden = false;
+    if (!d.open) { done(quote ? 'Quotes are closed' : 'This order is closed', (quote ? 'The church has finished collecting quotes for this.' : 'This order has been paid or cancelled.') + (d.churchEmail ? ' Questions: ' + d.churchEmail : '')); return; }
+    if (d.sent) $('lead').textContent += quote ? ' You already sent ' + rand(d.sent) + '; sending again replaces it.' : ' Invoice ' + d.sent + ' is already with the church; sending again replaces it.';
+    $(quote ? 'quoteForm' : 'invoiceForm').hidden = false;
+  }).catch(function (err) { $('title').textContent = 'This link does not work'; $('lead').textContent = ''; showError(err.message); });
+  $('quoteForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var btn = $('qSend');
+    if (!$('qAmount').value.trim()) { showError('Give your price, in rand.'); return; }
+    readFile($('qFile')).then(function (f) { return send({ amount: $('qAmount').value, deliveryDays: $('qDays').value, note: $('qNote').value, file: f }, btn, 'Send the quote'); })
+      .then(function () { done('Quote sent', data.churchName + ' has your quote. They will contact you if it is chosen.'); }, function (err) { if (err && !$('error').hidden) return; showError(err.message); });
+  });
+  $('invoiceForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var btn = $('iSend');
+    if (!$('iNumber').value.trim() || !$('iAmount').value.trim()) { showError('Give the invoice number and the total.'); return; }
+    if (!($('iFile').files && $('iFile').files[0])) { showError('Attach the invoice as a PDF or a photo.'); return; }
+    readFile($('iFile')).then(function (f) { return send({ invoiceNumber: $('iNumber').value, invoiceDate: $('iDate').value, amount: $('iAmount').value, vat: $('iVat').value, file: f }, btn, 'Send the invoice'); })
+      .then(function () { done('Invoice sent', data.churchName + ' has your invoice. You will get an email when it is paid.'); }, function (err) { if (err && !$('error').hidden) return; showError(err.message); });
+  });
+})();
+</script>
+</body>
+</html>
