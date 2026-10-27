@@ -511,6 +511,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             <button id="suDetailIssueInvoice" class="btn ghost" type="button"><i class="ti ti-file-invoice" aria-hidden="true"></i> Issue invoice</button>
             <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
             <button id="suDetailPurchaseAddon" class="btn ghost" type="button"><i class="ti ti-shopping-cart" aria-hidden="true"></i> Purchase add-on</button>
+            <button id="suDetailLabs" class="btn ghost" type="button"><i class="ti ti-flask" aria-hidden="true"></i> Test features</button>
             <button id="suDetailBranchPrice" class="btn ghost" type="button"><i class="ti ti-building-community" aria-hidden="true"></i> Branch price</button>
             <button id="suDetailGrowthGrace" class="btn ghost" type="button"><i class="ti ti-clock" aria-hidden="true"></i> Grace</button>
             <button id="suDetailGrowthCancel" class="btn ghost" type="button"><i class="ti ti-ban" aria-hidden="true"></i> Cancel Growth</button>
@@ -1342,6 +1343,26 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     await openChurchDetail(id);
   }
   // Purchase add-on (founder 2026-10-27): R199 a month or R1 990 a year on Growth; Church+ has Purchase included
+  // Test features (founder 2026-10-27: "tested by me only"): Pass it on and Sound and camera show only where switched on here
+  async function setChurchLabs(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var now=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/labs');
+    var on=(now&&now.codes)||[];
+    var payload=await formModal({
+      title:'Test features',
+      detail:'Not public. Only churches switched on here see these, and Pass it on only shows items between churches that have it on.',
+      submitText:'Save',
+      fields:[
+        {key:'pio',label:'Pass it on (Church Life)',type:'select',value:on.indexOf('PASS_IT_ON')>=0?'ON':'OFF',options:[{value:'OFF',label:'Off'},{value:'ON',label:'On for '+churchName(church)}]},
+        {key:'gear',label:'Sound and camera (Money)',type:'select',value:on.indexOf('GEAR')>=0?'ON':'OFF',options:[{value:'OFF',label:'Off'},{value:'ON',label:'On for '+churchName(church)}]}
+      ]
+    });
+    if(!payload) return;
+    var codes=[]; if(payload.pio==='ON') codes.push('PASS_IT_ON'); if(payload.gear==='ON') codes.push('GEAR');
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/labs',{method:'POST',body:{codes:codes}});
+    toast(codes.length?'Test features on: '+codes.map(function(c){ return c==='GEAR'?'Sound and camera':'Pass it on'; }).join(', '):'Test features off');
+  }
   async function setPurchaseAddon(){
     var church=detailChurch(), id=live.detailChurchId||church.id;
     if(!id){ toast('Open a church first'); return; }
@@ -3496,6 +3517,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var issueInvoice=$('suDetailIssueInvoice'); if(issueInvoice) issueInvoice.addEventListener('click',function(){ issueChurchInvoice().catch(function(err){ toast(err&&err.message?err.message:'Could not issue the invoice'); }); });
     var anchorTrial=$('suDetailAnchorTrial'); if(anchorTrial) anchorTrial.addEventListener('click',function(){ grantAnchorTrial().catch(function(err){ toast(err&&err.message?err.message:'Could not grant Anchor trial'); }); });
     var churchPlusDiscount=$('suDetailChurchPlusDiscount'); if(churchPlusDiscount) churchPlusDiscount.addEventListener('click',function(){ setChurchPlusDiscount().catch(function(err){ toast(err&&err.message?err.message:'Could not save discount'); }); });
+    var labsBtn=$('suDetailLabs'); if(labsBtn) labsBtn.addEventListener('click',function(){ setChurchLabs().catch(function(err){ toast(err&&err.message?err.message:'Could not save the test features'); }); });
     var purchaseAddon=$('suDetailPurchaseAddon'); if(purchaseAddon) purchaseAddon.addEventListener('click',function(){ setPurchaseAddon().catch(function(err){ toast(err&&err.message?err.message:'Could not save the add-on'); }); });
     var branchPriceBtn=$('suDetailBranchPrice'); if(branchPriceBtn) branchPriceBtn.addEventListener('click',function(){ checkBranchPrice().catch(function(err){ toast(err&&err.message?err.message:'Could not check the branch price'); }); });
     var growthGrace=$('suDetailGrowthGrace'); if(growthGrace) growthGrace.addEventListener('click',function(){ setGrowthState('GRACE').catch(function(err){ toast(err&&err.message?err.message:'Could not start grace'); }); });

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound and Camera Store</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this plan: the flow, the packs, the price table */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.plan-fine a{color:inherit}
+.g-a,.g-b{display:grid;gap:14px;align-items:start}.g-a{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g-b{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:900px){.g-a,.g-b{grid-template-columns:minmax(0,1fr)}}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:1100px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.step .n{font-size:11.5px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.step svg{width:44px;height:41px}
+.step b{font-weight:500;font-size:14px}
+.step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.4}
+.step .who{margin-top:auto;display:inline-flex;align-self:flex-start;height:24px;align-items:center;padding:0 9px;border-radius:999px;font-size:11px;font-weight:500;background:var(--art-pale2);color:var(--art-dark)}
+.step.app .who{background:var(--action);color:var(--on-action)}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+.item{border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--card);min-width:0}
+.item .pic{height:86px;border-radius:14px;background:var(--art-pale2);display:flex;align-items:center;justify-content:center;gap:4px}
+.item .pic svg{width:60px;height:56px}
+.item b{font-weight:500;font-size:14px}
+.item small{font-size:12px;color:var(--muted);line-height:1.4}
+.item ul{margin:2px 0 0;padding-left:18px;font-size:12.5px;line-height:1.5}
+.item .price{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;margin-top:auto;padding-top:6px}
+.item .acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fake-field{border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+.fake-field span{color:var(--muted);font-size:11.5px}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt-tbl tr.rec td{background:color-mix(in srgb,var(--teal-deep,#087F73) 6%,transparent)}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button" class="active"><i class="ti ti-coin"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>Sound and camera</h1><p>For churches that are starting: the first mics, the first mixer and the first camera to stream the service, in small packs a new church can raise for · plan for 27 October 2026</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg><div><b>Free gear from Pass it on first, then small packs raised for by the members</b><span>A plain shop sells a mixer; Churpay also helps a new church choose its first one, raise for it, approve it and record it</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-sunday"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="flow"><span class="ci"><i class="ti ti-route"></i></span><span class="qa-label">The flow</span></button>
+    <button type="button" data-go="packs"><span class="ci"><i class="ti ti-package"></i></span><span class="qa-label">Packs</span></button>
+    <button type="button" data-go="ours"><span class="ci"><i class="ti ti-sparkles"></i></span><span class="qa-label">What makes it ours</span></button>
+    <button type="button" data-go="prices"><span class="ci"><i class="ti ti-receipt"></i></span><span class="qa-label">Prices seen</span></button>
+    <button type="button" data-go="money"><span class="ci"><i class="ti ti-coin"></i></span><span class="qa-label">How we earn</span></button>
+    <button type="button" data-go="build"><span class="ci"><i class="ti ti-stack-2"></i></span><span class="qa-label">What we build</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="The idea"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><div class="bg-body"><b>For a new church: free first, then small packs, raised for by the members</b><p>A church that is starting meets in a school hall or a tent, with 20 to 80 people and almost no money for gear. So the aisle first shows what bigger churches are giving away nearby through Pass it on, free. Then small starting packs that can grow: one good mic before a full PA, one camera before three. The church raises for the pack with a fund its members give to. Churpay does not keep stock: two or three South African dealers deliver at a church price, carry the warranty and pay Churpay a commission. It sits next to the Kit Store as one more aisle of the same Store.</p></div></section>
+
+  <!-- FLOW -->
+  <div class="plan-sec" id="flow">
+    <div class="sunset-page-head"><div><h3>The flow, with one real example</h3><p>Living Waters, Mamelodi started in March, meets in a school hall with 45 people, and borrows a mic every week</p></div></div>
+    <div class="flow">
+      <div class="step"><span class="n">Step 1</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><b>Free first, then what fits</b><p>Five questions: people, room, band, streaming, budget. Churpay shows a free mixer on Pass it on 18 km away, and suggests the First voice pack.</p><span class="who">Admin · portal</span></div>
+      <div class="step app"><span class="n">Step 2</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><b>Raise it</b><p>"Raise for this" makes a fund with a target. Members give to "Our first mics" in the app, and the bar fills.</p><span class="who">Members · app</span></div>
+      <div class="step"><span class="n">Step 3</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><b>Approve</b><p>The pastor or treasurer says yes to the order. A church with Purchase gets a Purchase ask with the dealer's quote already in.</p><span class="who">Pastor or treasurer</span></div>
+      <div class="step"><span class="n">Step 4</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><b>Pay</b><p>By EFT from the church's bank (the dealer's account confirmed once, by Churpay) or by card through Churpay's own Paystack.</p><span class="who">Treasurer</span></div>
+      <div class="step app"><span class="n">Step 5</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><b>Delivered</b><p>The dealer delivers. The church confirms; each item joins the asset register with its serial number and warranty end date.</p><span class="who">Dealer + church</span></div>
+      <div class="step"><span class="n">Step 6</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg><b>Add the next piece</b><p>Six months on, the aisle suggests the next step for its size: a camera to stream. Each pack grows from the last, so nothing bought is wasted.</p><span class="who">Churpay suggests</span></div>
+    </div>
+    <p class="plan-fine">Most starting churches are on Starter (free), without Purchase: then it is a plain order the pastor or treasurer approves, with the dealer's invoice. A church can skip raising and pay straight away.</p>
+  </div>
+
+  <!-- PACKS -->
+  <div class="plan-sec" id="packs">
+    <div class="sunset-page-head"><div><h3>Packs for a church that is starting</h3><p>A new church asks "what do we need first?", not "which mixer?". Three steps that build on each other, each one a tested set with the cables.</p></div></div>
+    <div class="board">
+      <div class="item"><div class="pic"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mic"/></svg><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cable"/></svg></div><b>1 · First voice</b><small>So everyone in the hall hears the preacher and the worship leader</small>
+        <ul><li>Shure BLX24/SM58 wireless mic</li><li>Shure SM58 wired mic</li><li>Stand and cable</li></ul>
+        <div class="price">R11 348 <small>+ stand and cable</small></div><div class="acts"><button type="button" class="btn primary">Raise for this</button><button type="button" class="btn ghost">Buy</button></div></div>
+      <div class="item"><div class="pic"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-speaker"/></svg></div><b>2 · First band</b><small>When a keyboard and singers join; mixed from a phone or tablet</small>
+        <ul><li>Behringer XR18 digital mixer</li><li>Takes the First voice mics</li><li>Set up for the room by the dealer</li></ul>
+        <div class="price">≈ R13 000 <small>estimate, to quote</small></div><div class="acts"><button type="button" class="btn primary">Raise for this</button><button type="button" class="btn ghost">Buy</button></div></div>
+      <div class="item"><div class="pic"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg></div><b>3 · First stream</b><small>One camera to YouTube or Facebook, with sound from the mixer; works with Churpay's online check-in link</small>
+        <ul><li>Blackmagic ATEM Mini Pro</li><li>One PTZ camera with remote</li><li>Room for a second camera later</li></ul>
+        <div class="price">≈ R19 000 <small>estimate, to quote</small></div><div class="acts"><button type="button" class="btn primary">Raise for this</button><button type="button" class="btn ghost">Buy</button></div></div>
+    </div>
+    <p class="plan-fine">Above the packs, the aisle shows free sound and camera items on Pass it on near the church. Bigger set-ups (a full PA, more cameras, lights) come later from the dealers' quotes, for churches that have grown. Prices come from the dealer at the time of the order.</p>
+  </div>
+
+  <!-- OURS -->
+  <div class="plan-sec" id="ours">
+    <div class="sunset-page-head"><div><h3>What makes it ours</h3><p>Any shop sells a mixer. These are things only Churpay can do, because the giving, the approvals and the register are already in it.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Built on what churches already use</h3><div class="sub">All of these exist today</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Raise for it with a fund and a target</b><small>Fund targets and pledges are on every plan; members see the bar fill in the app</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Approve it through Purchase</b><small>The dealer's quote arrives as a supplier quote; the rules by amount stay the church's own</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Into the asset register on arrival</b><small>Serial number, cost and warranty date, from the order</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg><span><b>Free gear first, from Pass it on</b><small>Pass it on, planned today: bigger churches' spare mixers and mics shown before anything new</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Planned</em></div>
+        </div></section>
+      <section class="card"><h3>Raise for this · First voice</h3><div class="sub">What the admin fills in; the fund appears in the members' app</div>
+        <div class="fake-field"><span>Fund name</span>Our first mics</div>
+        <div class="fake-field"><span>Target</span>R11 348 (from the pack)</div>
+        <div class="fake-field"><span>By</span>Sun 7 Feb 2027</div>
+        <div class="fake-field"><span>Tell members</span>"So everyone in the hall can hear the Word"</div>
+        <div class="acts"><button type="button" class="btn primary">Start the fund</button><button type="button" class="btn ghost">Cancel</button></div>
+        <p class="plan-fine">When the fund reaches the target, the admin is told and "Buy" orders the pack, paid from that fund.</p></section>
+    </div>
+  </div>
+
+  <!-- PRICES -->
+  <div class="plan-sec" id="prices">
+    <div class="sunset-page-head"><div><h3>Prices seen</h3><p>Looked up on 27 October 2026. Shop prices only: each needs a dealer's written church price before it goes in the store.</p></div></div>
+    <section class="card"><h3>What a church pays in a shop today</h3><div class="sub">Rand prices where a South African shop lists one; the rest converted at R18 to the dollar, as in the Kit Store plan</div>
+      <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Item</th><th>Price</th><th>Where</th><th>Notes</th></tr></thead><tbody>
+        <tr><td><b>Shure SM58 wired mic</b></td><td class="num">R2 699</td><td>Marshall Music, via PriceCheck</td><td>The mic most churches already know</td></tr>
+        <tr><td><b>Shure BLX24/SM58 wireless mic</b></td><td class="num">R8 649</td><td>Two shops, via PriceCheck</td><td></td></tr>
+        <tr><td><b>Blackmagic ATEM Mini Pro</b></td><td class="num">R6 595</td><td>Outdoor Photo</td><td>Streams straight to YouTube; ISO model R10 995</td></tr>
+        <tr><td><b>PTZ camera, 20× zoom</b></td><td class="num">≈ R6 000 – R19 000</td><td>US shops ($330 – $1 035)</td><td>No rand price found; to quote locally</td></tr>
+        <tr><td><b>Behringer XR18 mixer</b></td><td class="num">≈ R6 600 – R9 200</td><td>Thomann, US shops ($366 – $509)</td><td>No rand price found; landed price will be higher</td></tr>
+        <tr><td><b>Yamaha MG16XU mixer</b></td><td class="num">≈ R11 250</td><td>US shop ($625)</td><td>No rand price found</td></tr>
+        <tr><td><b>Behringer X32 Compact</b></td><td class="num">≈ R44 000</td><td>Audico</td><td>Sold out; worked out from its 12 payments of R3 666</td></tr>
+      </tbody></table></div>
+      <p class="plan-fine">Sources: <a href="https://www.pricecheck.co.za/offers/95685929/Shure+Sm+58+Handheld+Microphone">PriceCheck SM58</a> · <a href="https://www.pricecheck.co.za/offers/252244834/Shure+BLX24+SM58+Wireless+Handheld+Microphone+System">PriceCheck BLX24</a> · <a href="https://www.outdoorphoto.co.za/blackmagic-design">Outdoor Photo</a> · <a href="https://www.adorama.com/lists/ptz-cameras-for-church-live-streaming">Adorama PTZ</a> · <a href="https://www.walmart.com/c/kp/church-streaming-camera">Walmart PTZ</a> · <a href="https://equipboard.com/items/behringer-x-air-xr18">Equipboard XR18</a> · <a href="https://www.pssl.com/collections/yamaha-mixers">PSSL Yamaha</a> · <a href="https://audicoonline.co.za/behringer-digital-mixer-x32-compact">Audico X32</a></p></section>
+  </div>
+
+  <!-- MONEY -->
+  <div class="plan-sec" id="money">
+    <div class="sunset-page-head"><div><h3>How we earn</h3><p>No stock and no money upfront. Every number here waits for the dealers' answers.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Where the money goes</h3><div class="sub">Store money stays apart from giving, as in the Kit Store plan</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>The dealer pays Churpay a commission</b><small>Asked for: 8–10% of each order, paid monthly against a statement of orders</small></span><em class="stw wait"><i class="ti ti-clock"></i>To agree</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>EFT goes to the dealer, card goes through Churpay's own Paystack</b><small>Never through a church's giving payouts; card orders pass the dealer's share on after delivery</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Rule</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>The church pays no more than in the shop</b><small>Asked for: a church price at or below the dealer's own shelf price</small></span><em class="stw wait"><i class="ti ti-clock"></i>To agree</em></div>
+        </div></section>
+      <section class="card"><h3>What it could bring in 2027</h3><div class="sub">Only an example, to size it</div>
+        <div class="kpis two"><div class="kpi"><span>Starting churches that buy</span><b>60</b></div><div class="kpi"><span>Average order</span><b>R12k</b></div><div class="kpi"><span>Sales through us</span><b>R720k</b></div><div class="kpi"><span>Our 8%</span><b>R58k</b></div></div>
+        <p class="plan-fine">Small money. The real gain: a new church joins Churpay (free on Starter) to raise for its first mics, its members learn to give in the app from the start, and it grows into Growth with us.</p></section>
+    </div>
+  </div>
+
+  <!-- BUILD -->
+  <div class="plan-sec" id="build">
+    <div class="sunset-page-head"><div><h3>What we build</h3><p>Dealers first: nothing goes live until two dealers sign.</p></div></div>
+    <section class="card"><h3>In three steps</h3><div class="sub">Each works on its own</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>0 · Dealers</b><small>Founder meets two or three dealers (sound, and camera/streaming); written church prices, commission, delivery areas, warranty and who sets it up</small></span><em class="stw new"><i class="ti ti-user"></i>Founder</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>1 · The aisle and orders</b><small>Owner portal: dealers, items and packs (LockUI rows). Admin portal: Store › Sound and camera, "Which fits us?", order, the dealer gets it by email, delivery into the asset register</small></span><em class="stw new"><i class="ti ti-sparkles"></i>First</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>2 · Raise, Purchase and Pass it on</b><small>"Raise for this" makes the fund; "Buy" opens a Purchase ask with the dealer's quote; the replaced item opens Pass it on; warranty reminders</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Second</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>3 · Apps and commission</b><small>Pastor app browse and approve; the members' fund card shows the pack's picture; monthly commission statement per dealer in the owner Finance tab</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Third</em></div>
+      </div></section>
+  </div>
+
+  <!-- DECISIONS -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Your decisions</h3><p>Nothing is built until these are answered.</p></div></div>
+    <section class="card"><h3>Seven questions</h3><div class="sub">With what we suggest</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-roof"/></svg><span><b>1 · Stock or no stock</b><small>Suggested no stock: dealers hold it, deliver it and carry the warranty</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>2 · Part of the Store or on its own</b><small>Suggested one Store with aisles: Kits, and Sound and camera</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>3 · Which dealers we talk to first</b><small>Suggested one sound dealer and one camera/streaming dealer in Gauteng that deliver nationally; you may already know some</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>4 · How we earn</b><small>Suggested a dealer commission (asked for 8–10%), with no mark-up for the church</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>5 · Setting it up</b><small>Suggested the dealer offers set-up at their own price, shown on the order</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>6 · Which plans</b><small>Suggested every plan, Starter too, since starting churches are mostly on Starter; Purchase approvals only where the church has Purchase</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>7 · Free items shown before new ones</b><small>Suggested yes: a starting church sees nearby Pass it on items first, even though we earn nothing on them</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · Sound and camera store plan · 27 October 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>

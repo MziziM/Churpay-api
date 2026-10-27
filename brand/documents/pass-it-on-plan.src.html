@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pass It On Plan</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this plan: the six-step flow, the listing card, the board */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.g-a,.g-b{display:grid;gap:14px;align-items:start}.g-a{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g-b{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:900px){.g-a,.g-b{grid-template-columns:minmax(0,1fr)}}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:1100px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.step .n{font-size:11.5px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.step svg{width:44px;height:41px}
+.step b{font-weight:500;font-size:14px}
+.step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.4}
+.step .who{margin-top:auto;display:inline-flex;align-self:flex-start;height:24px;align-items:center;padding:0 9px;border-radius:999px;font-size:11px;font-weight:500;background:var(--art-pale2);color:var(--art-dark)}
+.step.app .who{background:var(--action);color:var(--on-action)}
+.fake-field{border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+.fake-field span{color:var(--muted);font-size:11.5px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+.item{border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--card);min-width:0}
+.item .pic{height:86px;border-radius:14px;background:var(--art-pale2);display:flex;align-items:center;justify-content:center}
+.item .pic svg{width:72px;height:68px}
+.item b{font-weight:500;font-size:14px}
+.item small{font-size:12px;color:var(--muted);line-height:1.4}
+.item .acts{margin-top:auto;padding-top:6px}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl tr.rec td{background:color-mix(in srgb,var(--teal-deep,#087F73) 6%,transparent)}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button"><i class="ti ti-coin"></i> Money</button>
+  <button type="button" class="active"><i class="ti ti-building-church"></i> Church Life</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>Pass it on</h1><p>Churches give the equipment they no longer use to churches that need it: the old mixer, the spare chairs, the keyboard in the store room · plan for 27 October 2026</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><div><b>Churpay already moves money between people and churches; this moves things between churches</b><span>The asset register, approvals, committees and church locations are already built · Pass it on joins them up</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-give"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="flow"><span class="ci"><i class="ti ti-route"></i></span><span class="qa-label">The flow</span></button>
+    <button type="button" data-go="screens"><span class="ci"><i class="ti ti-device-mobile"></i></span><span class="qa-label">What people see</span></button>
+    <button type="button" data-go="rules"><span class="ci"><i class="ti ti-scale"></i></span><span class="qa-label">Who may give</span></button>
+    <button type="button" data-go="safety"><span class="ci"><i class="ti ti-shield-check"></i></span><span class="qa-label">Guards</span></button>
+    <button type="button" data-go="why"><span class="ci"><i class="ti ti-heart"></i></span><span class="qa-label">Why it helps us</span></button>
+    <button type="button" data-go="build"><span class="ci"><i class="ti ti-stack-2"></i></span><span class="qa-label">What we build</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="The idea"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><div class="bg-body"><b>List it, approve it, someone asks, you choose, hand it over</b><p>A church picks something from its asset register that it no longer uses, adds photos and says where to collect it. The pastor or treasurer agrees to give it, because it is church property. It then shows to churches nearby. A church that needs it asks and says what it is for. The giving church chooses who gets it (not first come, first served), they agree a day to collect, and the receiving church confirms with a photo. Both asset registers update by themselves and both churches get a letter for their records.</p></div></section>
+
+  <!-- FLOW -->
+  <div class="plan-sec" id="flow">
+    <div class="sunset-page-head"><div><h3>The flow, with one real example</h3><p>Grace Chapel, Pretoria bought a new mixer through Purchase; the old 12-channel one is in the store room</p></div></div>
+    <div class="flow">
+      <div class="step"><span class="n">Step 1</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg><b>List it</b><p>From the asset register: "Give it away". Three photos, condition "Working", collect in Pretoria East by 30 Nov.</p><span class="who">Admin · portal</span></div>
+      <div class="step app"><span class="n">Step 2</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><b>Agree to give</b><p>The pastor says yes from the app. Worth over R5 000 on the register, so the council's minute is attached too.</p><span class="who">Pastor · app</span></div>
+      <div class="step"><span class="n">Step 3</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><b>Shown nearby</b><p>Churches in Gauteng see it first, under Church Life › Pass it on, and pastors get one notice a week of new items.</p><span class="who">Churpay shows it</span></div>
+      <div class="step app"><span class="n">Step 4</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><b>Ask for it</b><p>Three churches ask. Living Waters, Mamelodi: "Our youth band started in July and borrows a mixer every week."</p><span class="who">Other pastors · app</span></div>
+      <div class="step"><span class="n">Step 5</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><b>Choose</b><p>Grace Chapel reads the reasons and picks Living Waters. The others are thanked and told it has gone.</p><span class="who">Giving church</span></div>
+      <div class="step app"><span class="n">Step 6</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><b>Hand over</b><p>Collected Sat 15 Nov. Living Waters confirms with a photo. Both registers update; both churches get a letter.</p><span class="who">Both churches</span></div>
+    </div>
+    <p class="plan-fine">No money changes hands in Churpay: items are free, and the receiving church arranges the transport (decisions 2 and 5).</p>
+  </div>
+
+  <!-- SCREENS -->
+  <div class="plan-sec" id="screens">
+    <div class="sunset-page-head"><div><h3>What people see</h3><p>The office lists in the portal. Pastors approve, browse and ask from their app's Home or Church Life.</p></div></div>
+    <div class="g-b">
+      <section class="card"><h3>Give it away · Behringer mixer, 12 channels</h3><div class="sub">Portal, from the asset register row</div>
+        <div class="fake-field"><span>Condition</span>Working · tested 20 Oct</div>
+        <div class="fake-field"><span>What comes with it</span>Power cable, 2 mic cables</div>
+        <div class="fake-field"><span>Collect from</span>Pretoria East (exact address only to the chosen church)</div>
+        <div class="fake-field"><span>Collect by</span>Sun 30 Nov</div>
+        <div class="fake-field"><span>Photos</span>3 added</div>
+        <div class="fake-field"><span>On the register</span>Bought 2019 · R2 100 left of R9 800</div>
+        <div class="acts"><button type="button" class="btn primary">Send for the pastor's yes</button><button type="button" class="btn ghost">Save for later</button></div>
+        <p class="plan-fine">A thing not on the register can be listed too; it is added to the register first, so nothing leaves the church without a record.</p></section>
+      <section class="card"><h3>Asks for the mixer</h3><div class="sub">Giving church · portal and pastor app</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Living Waters · Mamelodi · 18 km</b><small>"Our youth band started in July and borrows a mixer every week"</small></span><em class="stw new"><i class="ti ti-star"></i>Choose</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>New Hope · Centurion · 26 km</b><small>"For our second service in the hall"</small></span><em class="stw new"><i class="ti ti-star"></i>Choose</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Bethel · Soshanguve · 41 km</b><small>Received 2 items this year · "Ours broke in September"</small></span><em class="stw new"><i class="ti ti-star"></i>Choose</em></div>
+        </div>
+        <p class="plan-fine">Each ask shows how far the church is and what it has already received, so one church does not collect everything.</p></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>Pass it on · near you</h3><div class="sub">What a pastor sees under Church Life · Gauteng first, then the rest of the country</div>
+      <div class="board">
+        <div class="item"><div class="pic"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mixer"/></svg></div><b>Mixer, 12 channels</b><small>Grace Chapel · Pretoria East · working · collect by 30 Nov</small><div class="acts"><button type="button" class="btn primary">Ask for it</button></div></div>
+        <div class="item"><div class="pic"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chair"/></svg></div><b>60 plastic chairs</b><small>Rhema North · Randburg · good · collect by 12 Dec</small><div class="acts"><button type="button" class="btn primary">Ask for it</button></div></div>
+        <div class="item"><div class="pic"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-projector"/></svg></div><b>Projector and screen</b><small>St Mark's · Benoni · bulb needs replacing · collect by 5 Dec</small><div class="acts"><button type="button" class="btn ghost">2 asks · ask too</button></div></div>
+      </div>
+      <p class="plan-fine">Filters: kind of thing (sound, music, seating, kids, kitchen, transport), how far, condition. A church can also post what it needs ("We need a keyboard"); a church with one spare can offer it (decision 6).</p></section>
+  </div>
+
+  <!-- RULES -->
+  <div class="plan-sec" id="rules">
+    <div class="sunset-page-head"><div><h3>Who may give it away</h3><p>Church equipment belongs to the church, not to the person who looks after it. The same yes the church uses for retiring an asset.</p></div></div>
+    <section class="card"><h3>Who must say yes</h3><div class="sub">Each church can change the amounts in Admin; these are the starting ones we suggest</div>
+      <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Value left on the register</th><th>Agrees to give</th><th>Notes</th></tr></thead><tbody>
+        <tr><td><b>Under R5 000</b></td><td>Pastor or treasurer</td><td>Most items: chairs, old cables, a spare keyboard</td></tr>
+        <tr><td><b>R5 000 and over</b></td><td>Pastor and treasurer, with the council's or committee's minute</td><td>The committee feature already exists</td></tr>
+        <tr><td><b>Vehicles</b></td><td>Council's minute always</td><td>The paperwork to change the owner stays outside Churpay; the page reminds both churches</td></tr>
+      </tbody></table></div>
+      <p class="plan-fine">The admin who lists an item cannot be the only person who agrees, unless the church has only one admin, as with expenses today.</p></section>
+  </div>
+
+  <!-- SAFETY -->
+  <div class="plan-sec" id="safety">
+    <div class="sunset-page-head"><div><h3>Guards</h3><p>What could go wrong when things are free, and what stops it.</p></div></div>
+    <section class="card"><h3>Built in</h3><div class="sub">Every step lands in the asset's history, as asset changes already do</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Someone pretends to be a church to get free things</b><small>Only churches that finished Churpay's sign-up checks (CIPC/NPO and the pastor's ID) can ask; Demo Church never shows</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Checked</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Given items are sold on</b><small>The receiving church agrees it is for church use; anything it re-lists within 6 months says where it came from</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Agreed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>One church asks for everything</b><small>At most 5 open asks per church, and the giver sees what each church already received</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Capped</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>A church's address goes to strangers</b><small>The board shows the suburb only; the address and the contact go to the chosen church</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Private</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Broken things passed off as working</b><small>Condition must be picked: Working, Needs a fix (say what), or For parts; the receiver can report a listing and the owner portal can hide it</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Stated</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>The auditor asks where the mixer went</b><small>The register shows "Given to Living Waters, 15 Nov", with the yes, the minute, the photo and the letter</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>On record</em></div>
+      </div></section>
+  </div>
+
+  <!-- WHY -->
+  <div class="plan-sec" id="why">
+    <div class="sunset-page-head"><div><h3>Why it helps Churpay</h3><p>Giving first, church software second: this is giving that is not money.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>For churches</h3><div class="sub">Big churches upgrade; small and new churches start with nothing</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Small churches get what they could not buy</b><small>A mixer, chairs or a projector for a church meeting in a school hall</small></span><em class="stw ok"><i class="ti ti-heart"></i>Help</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-roof"/></svg><span><b>Big churches clear their store rooms properly</b><small>With a record for the auditor instead of "someone took it"</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Tidy</em></div>
+        </div></section>
+      <section class="card"><h3>For us</h3><div class="sub">Reasons a church joins, and stays</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>A church must be on Churpay to ask</b><small>Starter is free, so a small church signs up to receive, then starts giving through the app</small></span><em class="stw new"><i class="ti ti-user-plus"></i>Sign-ups</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>Stories to tell</b><small>"R480k of equipment passed on between 210 churches" on the owner Board and in #NeverMiss posts, with both churches' yes</small></span><em class="stw new"><i class="ti ti-speakerphone"></i>Stories</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- BUILD -->
+  <div class="plan-sec" id="build">
+    <div class="sunset-page-head"><div><h3>What we build, and what we reuse</h3><p>The records side exists already.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Already in Churpay</h3><div class="sub">Pass it on plugs into these</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Asset register, with status Disposed and a history</b><small>Gains "Given to …" and "Received from …"</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Committees and minutes</b><small>Carry the council's yes for bigger items</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Each church's city and province, and the sign-up checks</b><small>Decide who sees an item first, and who may ask</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>Emails, app notices and the pastor app's Home</b><small>Carry the yes, the asks and the weekly "new near you"</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+        </div></section>
+      <section class="card"><h3>New, in three steps</h3><div class="sub">Each step works on its own</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>1 · List, agree, board, ask, choose, hand over</b><small>All in the portal: "Give it away" on the register, the yes by value, Church Life › Pass it on, asks, the choice, the handover, both registers and the letter</small></span><em class="stw new"><i class="ti ti-sparkles"></i>First</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>2 · Pastor app</b><small>Agree, browse, ask and confirm the handover with a photo; the weekly notice</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Second</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>3 · Needs and the owner view</b><small>Churches post what they need; owner portal list, hide a listing, and the "passed on" totals on the Board</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Third</em></div>
+        </div>
+        <p class="plan-fine">Step 1 is portal and server only. Step 2 needs an app update (OTA if no new native parts).</p></section>
+    </div>
+  </div>
+
+  <!-- DECISIONS -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Your decisions</h3><p>Nothing is built until these are answered.</p></div></div>
+    <section class="card"><h3>Six questions</h3><div class="sub">With what we suggest</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>1 · The name churches see</b><small>Suggested "Pass it on". Others: "Church to church", "Give it away"</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>2 · Free only, or a small price allowed</b><small>Suggested free only: no money in Churpay, no fees, no disputes, and it stays giving</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>3 · Who can ask</b><small>Suggested Churpay churches only (it brings sign-ups). Later maybe schools and NPOs</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>4 · Which plans</b><small>Suggested every plan, Starter too: giving and receiving are free</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bus"/></svg><span><b>5 · Getting it there</b><small>Suggested the receiving church collects; Churpay does not arrange transport</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>6 · "We need" posts</b><small>Suggested yes, in step 3, after the giving side has items on it</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · Pass it on plan · 27 October 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>

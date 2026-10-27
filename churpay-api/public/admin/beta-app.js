@@ -3723,7 +3723,9 @@
         funds:{ title:'Funds', detail:'Live funds, QR generation, giving links, and campaign readiness.', render:renderFundsPage, actions:['createFund','generateQr'] },
         recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' },
         // Money › Purchase (founder 2026-10-27): ask to buy, quotes, approval by amount, orders to suppliers (admin/beta-purchase.js)
-        purchase:{ title:'Purchase', detail:'Ask to buy, get quotes, approve by amount and send the order to the supplier.', render:function(card){ if(window.ChurpayPurchase) window.ChurpayPurchase.render(card); } }
+        purchase:{ title:'Purchase', detail:'Ask to buy, get quotes, approve by amount and send the order to the supplier.', render:function(card){ if(window.ChurpayPurchase) window.ChurpayPurchase.render(card); } },
+        // Money › Sound and camera (founder 2026-10-27), under test: only churches the owner switched on (admin/beta-gear.js)
+        gear:{ title:'Sound and camera', detail:'Packs for a church that is starting: raise for them, order, and add them to the register.', render:function(card){ if(window.ChurpayGear) window.ChurpayGear.render(card); } }
       },
       people:{
         migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){(window.ChurpaySunsetMigration||window.ChurpayMigrations).render(card,{request:apiRequest});}},
@@ -3737,6 +3739,8 @@
       life:{
         safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){(window.ChurpaySunsetChildSafety||window.ChurpayChildSafety).render(card,{request:apiRequest,profile:live.profile});}},
         testimonies:{title:'Testimonies',detail:'What members want to share, and on which Sunday.',render:function(card){ if(window.ChurpayTestimonies) window.ChurpayTestimonies.render(card); }},
+        // Church Life › Pass it on (founder 2026-10-27), under test: only churches the owner switched on (admin/beta-pass-it-on.js)
+        'pass-it-on':{title:'Pass it on',detail:'Give equipment you no longer use to churches that need it, and ask for what others give.',render:function(card){ if(window.ChurpayPassItOn) window.ChurpayPassItOn.render(card); }},
         'pastor-diary':{title:'Pastor diaries',detail:'Each pastor\u2019s engagements, public or private.',render:function(card){window.ChurpayPastorDiary.render(card,{request:apiRequest,profile:live.profile});}},
         planning:{title:'Service plans',detail:'The running order for each service, songs and templates.',render:function(card){window.ChurpaySunsetPlans.render(card,{request:apiRequest,profile:live.profile,live:live});}},
         committees:{title:'Committees and boards',detail:'Church board, youth committee, elders: offices, members and terms.',render:function(card){ if(window.ChurpaySunsetServing) window.ChurpaySunsetServing.render(card,{mode:'LEADERSHIP'}); }},
@@ -3870,6 +3874,8 @@
     }
     function betaSectionAllowed(panelName, sectionKey){
       if(panelName === 'reports') return true; // Reports gates its own pages from what the server says (beta-reports.js)
+      if(panelName === 'giving' && sectionKey === 'gear') return betaLabVisible('GEAR');
+      if(panelName === 'life' && sectionKey === 'pass-it-on') return betaLabVisible('PASS_IT_ON');
       var panelMap = betaSectionAccessMap[panelName] || {};
       var required = panelMap[sectionKey] || [];
       return betaHasPortalAccess(required) && betaSectionTierAllowed(panelName, sectionKey);
@@ -3882,8 +3888,17 @@
       var role = String((live.portalAccess && live.portalAccess.role) || (live.profile && live.profile.role) || '').toLowerCase();
       return BETA_PURCHASE_ROLES.indexOf(role) >= 0 && betaSectionAllowed('giving', 'purchase');
     }
+    // Features under test (founder 2026-10-27: "tested by me only"): the owner switches them on per church (admin/beta-labs.js)
+    var BETA_LAB_ROLES = ['admin','super','finance','accountant','pastor'];
+    function betaLabVisible(code){
+      var role = String((live.portalAccess && live.portalAccess.role) || (live.profile && live.profile.role) || '').toLowerCase();
+      return !!(window.ChurpayLabs && window.ChurpayLabs.has(code)) && BETA_LAB_ROLES.indexOf(role) >= 0;
+    }
+    window.addEventListener('churpay:labs', function(){ applyBetaAccessVisibility(); });
     function betaSectionVisible(panelName, sectionKey){
       if(panelName === 'reports') return true;
+      if(panelName === 'giving' && sectionKey === 'gear') return betaLabVisible('GEAR');
+      if(panelName === 'life' && sectionKey === 'pass-it-on') return betaLabVisible('PASS_IT_ON');
       if(panelName === 'giving' && sectionKey === 'purchase') return betaPurchaseVisible();
       if(betaIsSecretary()) return panelName === 'life' && (sectionKey === 'calendar' || sectionKey === 'pastor-diary');
       if(betaSectionAllowed(panelName, sectionKey)) return true;
@@ -3892,9 +3907,9 @@
     function betaMainPanelAllowed(panelName){
       if(betaIsSecretary()) return panelName === 'life';
       if(panelName === 'home') return betaHasPortalAccess(['dashboard']);
-      if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs) || betaPurchaseVisible(); // a pastor or ministry leader sees Money › Purchase only
+      if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs) || betaPurchaseVisible() || betaLabVisible('GEAR'); // a pastor or ministry leader sees Money › Purchase only
       if(panelName === 'people') return betaHasPortalAccess(['members','operations']);
-      if(panelName === 'life') return betaHasPortalAccess(['operations','communications']);
+      if(panelName === 'life') return betaHasPortalAccess(['operations','communications']) || betaLabVisible('PASS_IT_ON');
       if(panelName === 'forms') return betaHasPortalAccess(['forms']);
       if(panelName === 'admin') return betaHasPortalAccess(['settings','projects','jobs','forms']);
       // Reports (2026-10-21): the main admin, the pastor, finance and group or team leaders; the server says what each sees

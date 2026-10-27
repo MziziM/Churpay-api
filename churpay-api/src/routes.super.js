@@ -4447,6 +4447,37 @@ router.post("/churches/:churchId/branch-price/apply", requireSuperOwner, async (
   }
 });
 
+// Test features (founder 2026-10-27: "should not be public let them be tested by me only"): Pass it on and Sound and
+// camera show only for churches the owner switches on here.
+const LAB_CODES = ["PASS_IT_ON", "GEAR"];
+router.get("/churches/:churchId/labs", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const rows = await db.any("select code from church_labs where church_id=$1", [churchId]).catch(() => []);
+    return res.json({ codes: rows.map((r) => r.code) });
+  } catch (err) {
+    console.error("[super/labs] read error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not read the test features." });
+  }
+});
+router.post("/churches/:churchId/labs", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const codes = (Array.isArray(req.body?.codes) ? req.body.codes : []).filter((c) => LAB_CODES.includes(c));
+    await db.tx(async (t) => {
+      await t.none("delete from church_labs where church_id=$1 and not (code = any($2::text[]))", [churchId, codes]);
+      for (const code of codes) await t.none("insert into church_labs (church_id, code, set_by) values ($1,$2,$3) on conflict (church_id, code) do nothing", [churchId, code, superAdminEmail(req)]);
+    });
+    await recordSuperAudit(req, { action: "labs.set", targetType: "church_labs", targetId: churchId, churchId, metadata: { codes } });
+    return res.json({ ok: true, codes });
+  } catch (err) {
+    console.error("[super/labs] save error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not save the test features." });
+  }
+});
+
 // Purchase add-on (founder 2026-10-27: R199 a month or R1 990 a year on Growth; included on Church+). The owner switches it
 // on or off; a church asks for it from Money › Purchase.
 router.get("/churches/:churchId/addons/purchase", requireSuperOwner, async (req, res) => {
