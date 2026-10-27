@@ -1346,17 +1346,21 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var church=detailChurch(), id=live.detailChurchId||church.id;
     if(!id){ toast('Open a church first'); return; }
     var now=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/addons/purchase');
-    var a=now&&now.addon, current=a&&a.status==='ACTIVE'?(a.billing==='ANNUAL'?'ANNUAL':'MONTHLY'):'OFF';
-    var asked=a&&a.status==='REQUESTED'?' They asked for it'+(a.requestedAt?' on '+new Date(a.requestedAt).toLocaleDateString('en-ZA',{day:'numeric',month:'short'}):'')+' ('+(a.billing==='ANNUAL'?'yearly':'monthly')+').':'';
+    var a=now&&now.addon, d=function(v){ return v?new Date(v).toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}):''; };
+    var where=!a?'Not started. The church can start its free month from Money › Purchase.'
+      :a.ownerGranted&&a.status==='ACTIVE'?'On, given by Churpay (no invoice).'
+      :a.status==='TRIAL'?'Free month, ends '+d(a.trialEndsAt)+'.'
+      :a.status==='ACTIVE'?(a.paidUntil?'Paid up to '+d(a.paidUntil)+'.':'Kept, waiting for the first invoice to be paid'+(a.graceUntil?' (open until '+d(a.graceUntil)+')':'')+'.')
+      :a.trialEndsAt?'Free month ended '+d(a.trialEndsAt)+'.':'Off.';
     var payload=await formModal({
       title:'Purchase add-on',
-      detail:'Ask to buy, quotes, approvals and orders for '+churchName(church)+'. Growth churches pay R199 a month or R1 990 a year; Church+ has it included.'+asked,
+      detail:churchName(church)+': '+where+' Growth churches get one free month, then R199 a month or R1 990 a year on a Churpay invoice (marked paid under Finance like any invoice). Church+ has it included. Switching it on here gives it without an invoice.',
       submitText:'Save',
-      fields:[{key:'choice',label:'Purchase',type:'select',value:a&&a.status==='REQUESTED'?(a.billing==='ANNUAL'?'ANNUAL':'MONTHLY'):current,options:[{value:'MONTHLY',label:'On · R199 a month'},{value:'ANNUAL',label:'On · R1 990 a year'},{value:'OFF',label:'Off'}]},{key:'note',label:'Note',type:'textarea',value:'',wide:true}]
+      fields:[{key:'choice',label:'Purchase',type:'select',value:a&&a.ownerGranted&&a.status==='ACTIVE'?'ON':'KEEP',options:[{value:'KEEP',label:'Leave it as it is'},{value:'ON',label:'On, given by Churpay (no invoice)'},{value:'OFF',label:'Off'}]},{key:'note',label:'Note',type:'textarea',value:'',wide:true}]
     });
-    if(!payload) return;
-    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/addons/purchase',{method:'POST',body:{on:payload.choice!=='OFF',billing:payload.choice==='ANNUAL'?'ANNUAL':'MONTHLY',note:payload.note||''}});
-    toast(payload.choice==='OFF'?'Purchase add-on off':'Purchase add-on on');
+    if(!payload||payload.choice==='KEEP') return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/addons/purchase',{method:'POST',body:{on:payload.choice==='ON',billing:'MONTHLY',note:payload.note||''}});
+    toast(payload.choice==='OFF'?'Purchase add-on off':'Purchase given to the church');
     await openChurchDetail(id);
   }
   async function setChurchPlusDiscount(){

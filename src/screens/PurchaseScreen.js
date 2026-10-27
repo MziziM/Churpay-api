@@ -107,7 +107,7 @@ export function PurchaseScreen({ navigation, route }) {
   const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(10) };
   const requests = Array.isArray(data?.requests) ? data.requests : [];
   const access = data?.access?.state || "";
-  const isOn = access === "INCLUDED" || access === "ADDON";
+  const isOn = access === "INCLUDED" || access === "ADDON" || access === "TRIAL"; // TRIAL: the free month on Growth
   const myTurn = (x) => x.status === "AWAITING_APPROVAL" && (x.waitingRoles || []).includes(role);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 

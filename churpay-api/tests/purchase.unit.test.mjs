@@ -41,7 +41,7 @@ test("numbers and the add-on price", () => {
 test("the router guards: plan, second person, declaration, reasons", async () => {
   const src = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
   assert.match(src, /if \(tier === "CHURCH_PLUS" \|\| tier === "ENTERPRISE"\) return \{ state: "INCLUDED", tier \};/);
-  assert.match(src, /if \(addon\?\.status === "ACTIVE"\) return \{ state: "ADDON", tier, billing: addon\.billing \};/);
+  assert.match(src, /return \{ \.\.\.addonState\(addon\), tier, openInvoice: invoice \|\| null \};/);
   assert.match(src, /Someone else must confirm a bank account you typed in\./);
   assert.match(src, /You asked for this, so someone else must approve it\./);
   assert.match(src, /Confirm you are not related to the supplier and gain nothing from this\./);
@@ -61,7 +61,7 @@ test("the portal shows Money › Purchase to askers and approvers, and the owner
   const sunset = await readFile(new URL("../public/admin/beta-sunset.js", import.meta.url), "utf8");
   assert.match(sunset, /\['purchase', 'Purchase', \[\]\]/);
   const page = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
-  assert.match(page, /Add Purchase · R199 a month/);
+  assert.match(page, /Keep Purchase · R199 a month/);
   assert.doesNotMatch(page, /backdrop[^\n]*addEventListener\('click', *closeModal\)/, "forms never close on a tap outside");
   const owner = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
   assert.match(owner, /id="suDetailPurchaseAddon"/);
@@ -122,4 +122,28 @@ test("step 3: the apps — leaders ask, the pastor gives their yes, and a leader
   const src = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
   assert.match(src, /requests\.filter\(\(x\) => seesAll \|\| x\.requestedBy === req\.user\.id\)/);
   assert.match(src, /suppliers: seesAll \? suppliers : \[\]/);
+});
+
+test("the add-on: one free month the church starts itself, then kept on an invoice with grace, owner-given stays on", async () => {
+  const { addonState } = await import("../src/purchase-billing.js").catch(() => ({}));
+  const src = await readFile(new URL("../src/purchase-billing.js", import.meta.url), "utf8");
+  const fn = new Function(`${src.slice(src.indexOf("export function addonState"), src.indexOf("/**\n * Daily:")).replace("export function", "function")}; return addonState;`)();
+  const now = new Date("2026-11-10T10:00:00Z");
+  assert.equal(fn(null, now).state, "ADDON_AVAILABLE");
+  assert.equal(fn({ status: "TRIAL", trial_started_at: "2026-10-27", trial_ends_at: "2026-11-27" }, now).state, "TRIAL");
+  assert.equal(fn({ status: "TRIAL", trial_started_at: "2026-10-01", trial_ends_at: "2026-11-01" }, now).state, "TRIAL_ENDED");
+  assert.equal(fn({ status: "ACTIVE", grace_until: "2026-12-11", trial_started_at: "2026-10-01" }, now).state, "ADDON", "kept: open while the first invoice is within its grace");
+  assert.equal(fn({ status: "ACTIVE", grace_until: "2026-11-01", trial_started_at: "2026-10-01" }, now).state, "LAPSED");
+  assert.equal(fn({ status: "ACTIVE", paid_until: "2026-12-01" }, now).state, "ADDON");
+  assert.equal(fn({ status: "ACTIVE", owner_granted: true }, now).state, "ADDON");
+  assert.match(src, /where church_addons\.trial_started_at is null and church_addons\.status <> 'ACTIVE'/, "one free month per church");
+  const inv = await readFile(new URL("../src/subscription-invoices.js", import.meta.url), "utf8");
+  assert.match(inv, /if \(claimed\.kind === "ADDON"\) \{/);
+  assert.match(inv, /'ADDON'\) returning \*`/);
+  const fin = await readFile(new URL("../src/routes.super-finance.js", import.meta.url), "utf8");
+  assert.match(fin, /coalesce\(i\.kind, 'PLAN'\) in \('PLAN', 'ADDON'\)/, "add-on income counts with subscriptions");
+  const page = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
+  assert.match(page, /Start the free month/);
+  assert.match(page, /Keep Purchase · R199 a month/);
+  void addonState;
 });

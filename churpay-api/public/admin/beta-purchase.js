@@ -46,16 +46,28 @@
   function illoFor(x) { var t = String((x.title || '') + ' ' + (x.category || '')).toLowerCase(); if (/mixer|sound|speaker|mic/.test(t)) return 'ob-mixer'; if (/chair/.test(t)) return 'ob-chair'; if (/food|parcel|grocer/.test(t)) return 'ob-bowl'; if (/laptop|computer|printer/.test(t)) return 'ob-laptop'; if (/project|screen/.test(t)) return 'ob-projector'; if (/bus|car|vehicle|fuel/.test(t)) return 'ob-car'; if (/light/.test(t)) return 'ob-lights'; return 'ob-checklist'; }
 
   /* ---------- page ---------- */
+  // Growth (founder 2026-10-27): a free month the church starts itself, then R199 a month or R1 990 a year
+  function keepButtons() { return '<button type="button" class="chip dark" data-pu-keep="MONTHLY">Keep Purchase · R199 a month</button><button type="button" class="chip" data-pu-keep="ANNUAL">R1 990 a year</button>'; }
   function lockedView(access) {
     var s = access.state;
     if (s === 'UPGRADE') return card('Purchase', 'On Church+, or Growth with the Purchase add-on', '<div class="rows">' + row('ob-checklist', 'Ask, compare, approve and order', 'Quotes, approvals by amount and orders to suppliers, all on one trail', 'off', 'Upgrade') + '</div>');
-    var asked = s === 'ADDON_REQUESTED';
-    return card('Purchase', 'An add-on for Growth · included on Church+', '<div class="rows">' +
-      row('ob-checklist', 'Ask to buy, quotes and approvals', 'Ministry leaders ask; three quotes from ' + rand(settings().quoteFrom) + '; the treasurer, the pastor and the council approve by amount', 'new', 'Add-on') +
-      row('ob-mail', 'Orders sent to suppliers', 'Each approved purchase gets an order number the supplier puts on the invoice', 'new', 'Add-on') +
-      row('ob-bank', 'Supplier bank accounts checked by two people', 'A new or changed account counts only when someone else confirms it', 'new', 'Add-on') +
-      '</div><div class="fopts" style="margin-top:12px">' +
-      (asked ? stw('wait', 'Asked · Churpay will switch it on') : '<button type="button" class="chip dark" data-pu-addon="MONTHLY">Add Purchase · R199 a month</button><button type="button" class="chip" data-pu-addon="ANNUAL">R1 990 a year</button>') + '</div>');
+    var what = row('ob-checklist', 'Ask to buy, quotes and approvals', 'Ministry leaders ask; three quotes from ' + rand(settings().quoteFrom) + '; the treasurer, the pastor and the council approve by amount', 'new', 'Add-on') +
+      row('ob-mail', 'Orders, invoices and paying', 'Each order gets a number, the invoice is checked against it, and the payment is matched to the bank', 'new', 'Add-on') +
+      row('ob-bank', 'Supplier bank accounts checked by two people', 'A new or changed account counts only when someone else confirms it', 'new', 'Add-on');
+    if (s === 'TRIAL_ENDED') return card('Purchase', 'Your free month ended on ' + day(access.trialEndsAt), '<div class="rows">' + row('ob-clock', 'Keep Purchase to carry on', 'Everything you entered is kept and opens again as soon as you keep it', 'wait', 'Ended') + what + '</div><div class="fopts" style="margin-top:12px">' + (office() ? keepButtons() : stw('wait', 'The treasurer or an admin keeps it')) + '</div>');
+    if (s === 'LAPSED') return card('Purchase', 'The Purchase invoice is not paid', '<div class="rows">' + row('ob-statement', access.openInvoice ? 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100) : 'Pay the Purchase invoice', 'Pay it by EFT with the invoice number as the reference; Purchase opens again when Churpay confirms the money', 'late', 'Unpaid') + '</div>');
+    return card('Purchase', 'Try it free for a month · then R199 a month on Growth', '<div class="rows">' + what + '</div><div class="fopts" style="margin-top:12px">' +
+      (office() || role() === 'pastor' ? '<button type="button" class="chip dark" data-pu-trial>Start the free month</button>' : stw('wait', 'The church office starts the free month')) + '</div>' +
+      '<p class="tiny" style="margin:10px 0 0">Nothing is charged for the free month. Before it ends Churpay emails you; keep Purchase for R199 a month or R1 990 a year, or let it close and keep what you entered.</p>');
+  }
+  // the line at the top of the page while the free month runs, or while a kept add-on waits for its invoice
+  function addonLine(access) {
+    if (access.state === 'TRIAL') {
+      var left = Math.max(0, Math.ceil((new Date(access.trialEndsAt).getTime() - Date.now()) / 86400000));
+      return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', 'Free month · ' + left + ' day' + (left === 1 ? '' : 's') + ' left', 'It ends on ' + day(access.trialEndsAt) + '. Keep Purchase for R199 a month or R1 990 a year.', 'new', 'Free') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + '</div>' : '');
+    }
+    if (access.state === 'ADDON' && access.openInvoice) return '<div class="rows" style="margin-bottom:12px">' + row('ob-statement', 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100), 'Due ' + day(access.openInvoice.dueAt) + ' · pay by EFT with the invoice number as the reference', 'wait', 'To pay') + '</div>';
+    return '';
   }
   function card(title, sub, body) { return '<section class="card sunset"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div>' + body + '</section>'; }
   function row(icon, title, small, kind, word, attrs) { return '<div' + (attrs || '') + '>' + svg(icon) + '<span><b>' + esc(title) + '</b><small>' + esc(small) + '</small></span>' + stw(kind, word) + '</div>'; }
@@ -64,7 +76,7 @@
     var host = state.host; if (!host) return;
     if (!state.data) { host.innerHTML = '<div class="sunset-overview plans"><div class="rows skel"><div></div><div></div><div></div></div>' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') + '</div>'; return; }
     var access = state.data.access || {};
-    if (access.state !== 'INCLUDED' && access.state !== 'ADDON') { host.innerHTML = '<div class="sunset-overview plans">' + lockedView(access) + '</div>'; return; }
+    if (access.state !== 'INCLUDED' && access.state !== 'ADDON' && access.state !== 'TRIAL') { host.innerHTML = '<div class="sunset-overview plans">' + lockedView(access) + '</div>'; return; }
     var list = requests();
     var counts = {}; TABS.forEach(function (t) { if (t[2]) counts[t[0]] = list.filter(t[2]).length; });
     counts.suppliers = suppliers().length;
@@ -85,7 +97,7 @@
     }
     host.innerHTML = '<div class="sunset-overview plans">' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') +
       '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
-      '<section class="card sunset"><h3>Purchase</h3><div class="sub">' + (mine ? mine + ' waiting for you · ' : '') + 'Ask, quotes, approval, order</div>' +
+      '<section class="card sunset"><h3>Purchase</h3><div class="sub">' + (mine ? mine + ' waiting for you · ' : '') + 'Ask, quotes, approval, order</div>' + addonLine(access) +
       '<div class="fopts" style="margin:10px 0 4px">' + tabs + '</div>' + body +
       '<div class="fopts" style="margin-top:12px"><button type="button" class="chip dark" data-pu-ask><i class="ti ti-plus"></i> Ask to buy</button>' + (office() ? '<button type="button" class="chip" data-pu-supplier="">Add a supplier</button>' : '') + '</div></section>' +
       sideCard() + '</div></div>';
@@ -482,9 +494,14 @@
       if (e.target.closest('[data-pu-ask]')) { askForm(); return; }
       var sp = e.target.closest('[data-pu-supplier]'); if (sp) { var id = sp.getAttribute('data-pu-supplier'); supplierForm(id ? suppliers().filter(function (y) { return y.id === id; })[0] : null); return; }
       var o = e.target.closest('[data-pu-open]'); if (o) { var x = findRequest(o.getAttribute('data-pu-open')); if (x) openRequest(x); return; }
-      var ad = e.target.closest('[data-pu-addon]'); if (ad) {
-        ad.disabled = true;
-        api('/api/admin/purchase/addon-request', { method: 'POST', body: { billing: ad.getAttribute('data-pu-addon') } }).then(function () { toast('Asked · Churpay will switch Purchase on and send the invoice'); load(); }).catch(function (err) { ad.disabled = false; toast(err.message); });
+      var tr = e.target.closest('[data-pu-trial]'); if (tr) {
+        tr.disabled = true;
+        api('/api/admin/purchase/trial', { method: 'POST', body: {} }).then(function (r) { toast('Your free month has started · it ends on ' + day(r.trialEndsAt)); load(); }).catch(function (err) { tr.disabled = false; toast(err.message); });
+        return;
+      }
+      var kp = e.target.closest('[data-pu-keep]'); if (kp) {
+        kp.disabled = true;
+        api('/api/admin/purchase/keep', { method: 'POST', body: { billing: kp.getAttribute('data-pu-keep') } }).then(function (r) { toast('Kept · invoice ' + r.invoice.number + ' is in your email, due ' + day(r.invoice.dueAt)); load(); }).catch(function (err) { kp.disabled = false; toast(err.message); });
       }
     });
     host.addEventListener('submit', function (e) {

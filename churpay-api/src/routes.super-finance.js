@@ -122,7 +122,7 @@ export function createMoney(db) {
       q(`select ${MONTH_OF("i.paid_at")} as month, sum(i.amount_cents)::bigint as c,
                 sum(i.amount_cents) filter (where i.paid_method = 'CARD')::bigint as card, count(*) filter (where i.paid_method = 'CARD')::int as "cardN"
          from church_subscription_invoices i
-         where i.status = 'PAID' and i.paid_at is not null and coalesce(i.kind, 'PLAN') = 'PLAN' and ${NOT_DEMO("i.church_id")} and i.paid_at >= ($1::date - interval '1 day') group by 1`),
+         where i.status = 'PAID' and i.paid_at is not null and coalesce(i.kind, 'PLAN') in ('PLAN', 'ADDON') and ${NOT_DEMO("i.church_id")} and i.paid_at >= ($1::date - interval '1 day') group by 1`),
       q(`select ${MONTH_OF("p.paid_at")} as month, sum(p.amount_cents)::bigint as c,
                 sum(p.amount_cents) filter (where p.method = 'CARD')::bigint as card, count(*) filter (where p.method = 'CARD')::int as "cardN"
          from church_message_topups p

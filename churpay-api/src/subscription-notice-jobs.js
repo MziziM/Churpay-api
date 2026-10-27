@@ -202,7 +202,7 @@ export async function sendOverdueInvoiceChasers({ limit = 250, now = new Date() 
     try {
       if (await alreadySent(later)) { result.skipped += 1; continue; }
       const pdf = subscriptionInvoicePdfUrl(row);
-      const what = row.kind === "MESSAGE_PACK" ? "message pack" : "subscription";
+      const what = row.kind === "MESSAGE_PACK" ? "message pack" : row.kind === "ADDON" ? "Purchase add-on" : "subscription";
       if (row.adminEmail) {
         const message = buildBrandedInfoEmail({
           subject: `Reminder: Churpay invoice ${row.invoiceNumber} is ${due.daysLate} days late`,

@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import { resolveChurchPlatformFeeConfig, normalizePlatformFeeTierCode } from "./platform-fees.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
+import { addonState, startPurchaseTrial, keepPurchase } from "./purchase-billing.js";
 import {
   PURCHASE_ADDON,
   purchaseSettings,
@@ -87,17 +88,24 @@ export async function matchPurchaseBankLines(db, churchId) {
   return matched;
 }
 
-/** INCLUDED (Church+), ADDON (Growth with the add-on), ADDON_REQUESTED, ADDON_AVAILABLE (Growth), UPGRADE (Starter). */
+/**
+ * INCLUDED (Church+), TRIAL (Growth, the free month), ADDON (Growth, kept and paid or within its grace),
+ * ADDON_AVAILABLE (Growth, free month not used), TRIAL_ENDED, LAPSED (the add-on invoice went unpaid), UPGRADE (Starter).
+ */
 export async function purchaseAccess(db, churchId) {
   const fee = await resolveChurchPlatformFeeConfig(db, churchId).catch(() => null);
   const tier = normalizePlatformFeeTierCode(fee?.tierCode);
   if (tier === "CHURCH_PLUS" || tier === "ENTERPRISE") return { state: "INCLUDED", tier };
   if (tier !== "GROWTH") return { state: "UPGRADE", tier };
-  const addon = await db.oneOrNone("select status, billing from church_addons where church_id=$1 and code='PURCHASE'", [churchId]);
-  if (addon?.status === "ACTIVE") return { state: "ADDON", tier, billing: addon.billing };
-  return { state: addon?.status === "REQUESTED" ? "ADDON_REQUESTED" : "ADDON_AVAILABLE", tier };
+  const addon = await db.oneOrNone("select * from church_addons where church_id=$1 and code='PURCHASE'", [churchId]);
+  const invoice = await db.oneOrNone(
+    `select invoice_number as "invoiceNumber", amount_cents::int as "amountCents", due_at as "dueAt", plan_code as "planCode"
+       from church_subscription_invoices where church_id=$1 and kind='ADDON' and status='ISSUED' order by issued_at desc limit 1`,
+    [churchId]
+  ).catch(() => null);
+  return { ...addonState(addon), tier, openInvoice: invoice || null };
 }
-const canUse = (access) => access.state === "INCLUDED" || access.state === "ADDON";
+const canUse = (access) => access.state === "INCLUDED" || access.state === "ADDON" || access.state === "TRIAL";
 
 export function createPurchaseRouter({ db, requireStaff }) {
   const r = express.Router();
@@ -120,7 +128,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
     r[method](path, requireStaff, wrap(async (req, res) => {
       if (write) {
         const access = await purchaseAccess(db, church(req));
-        if (!canUse(access)) throw fail(403, access.state === "UPGRADE" ? "Purchase is on Church+, or Growth with the Purchase add-on." : "Purchase is an add-on on Growth. Ask Churpay to switch it on.", "PURCHASE_NOT_ON");
+        if (!canUse(access)) throw fail(403, access.state === "UPGRADE" ? "Purchase is on Church+, or Growth with the Purchase add-on." : access.state === "LAPSED" ? "The Purchase invoice is not paid. Pay it to carry on." : "Purchase is an add-on on Growth. Start the free month, or keep it, under Money › Purchase.", "PURCHASE_NOT_ON");
       }
       await fn(req, res);
     }));
@@ -261,26 +269,25 @@ export function createPurchaseRouter({ db, requireStaff }) {
     res.json({ ...base, settings, suppliers: seesAll ? suppliers : [], requests: out, ministries, budgets: seesAll ? budgets : [], churchHasPastor, soleApprover: (others?.n ?? 1) === 0, stepLabels: STEP_LABELS });
   }, { write: false });
 
-  // A Growth church asks Churpay to switch the add-on on; the owner sees it on the church and switches it on.
-  route("post", "/admin/purchase/addon-request", async (req, res) => {
+  // Growth: the church starts its free month, then keeps Purchase on a Churpay invoice (src/purchase-billing.js)
+  route("post", "/admin/purchase/trial", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "Ask the church office or the pastor to start the free month.");
     const access = await purchaseAccess(db, church(req));
-    if (access.state !== "ADDON_AVAILABLE" && access.state !== "ADDON_REQUESTED") throw fail(409, access.state === "UPGRADE" ? "Purchase needs Growth or Church+ first." : "Purchase is already on.");
-    const billing = req.body?.billing === "ANNUAL" ? "ANNUAL" : "MONTHLY";
-    await db.none(
-      `insert into church_addons (church_id, code, status, billing, requested_at, requested_by, updated_at) values ($1,'PURCHASE','REQUESTED',$2,now(),$3,now())
-       on conflict (church_id, code) do update set status='REQUESTED', billing=excluded.billing, requested_at=now(), requested_by=excluded.requested_by, updated_at=now()`,
-      [church(req), billing, req.user.id]
-    );
-    const c = await db.oneOrNone("select name from churches where id=$1", [church(req)]);
-    const price = billing === "ANNUAL" ? "R1 990 a year" : "R199 a month";
-    await sendEmail({
-      to: process.env.SUPER_ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "support@churpay.com",
-      subject: `Purchase add-on asked for: ${c?.name || "a church"}`,
-      text: `${c?.name || "A church"} asked for the Purchase add-on (${price}). Switch it on from the owner portal: Churches › ${c?.name || "the church"} › Purchase add-on.`,
-      html: `<p><b>${(c?.name || "A church").replace(/</g, "&lt;")}</b> asked for the Purchase add-on (${price}).</p><p>Switch it on from the owner portal: Churches › the church › Purchase add-on.</p>`,
-      idempotencyKey: `purchase-addon-${church(req)}-${new Date().toISOString().slice(0, 10)}`,
-    }).catch((e) => console.error("[purchase] add-on email failed", e?.message || e));
-    res.json({ ok: true, state: "ADDON_REQUESTED" });
+    if (access.state === "UPGRADE") throw fail(409, "Purchase needs Growth or Church+ first.");
+    if (access.state !== "ADDON_AVAILABLE" && access.state !== "ADDON_REQUESTED") throw fail(409, access.state === "INCLUDED" || access.state === "ADDON" ? "Purchase is already on." : "Your church has already had its free month of Purchase.", "TRIAL_USED");
+    const out = await startPurchaseTrial(church(req), req.user.id);
+    await log(db, req, "TRIAL_STARTED", { detail: { endsAt: out.trialEndsAt } });
+    res.json({ ok: true, state: "TRIAL", trialEndsAt: out.trialEndsAt });
+  }, { write: false });
+  route("post", "/admin/purchase/keep", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin keeps Purchase for the church.");
+    const access = await purchaseAccess(db, church(req));
+    if (access.state === "UPGRADE") throw fail(409, "Purchase needs Growth or Church+ first.");
+    if (access.state === "INCLUDED") throw fail(409, "Purchase is included on Church+.");
+    if (access.ownerGranted) throw fail(409, "Churpay has switched Purchase on for your church.");
+    const out = await keepPurchase(church(req), { billing: req.body?.billing === "ANNUAL" ? "ANNUAL" : "MONTHLY", memberId: req.user.id });
+    await log(db, req, "KEPT", { detail: { invoice: out.invoice.invoiceNumber, billing: req.body?.billing === "ANNUAL" ? "ANNUAL" : "MONTHLY" } });
+    res.json({ ok: true, invoice: { number: out.invoice.invoiceNumber, amountCents: out.invoice.amountCents, dueAt: out.invoice.dueAt }, reused: out.reused });
   }, { write: false });
 
   route("put", "/admin/purchase/settings", async (req, res) => {

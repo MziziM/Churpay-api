@@ -107,7 +107,7 @@ function shapeInvoice(row) {
     kind: row.kind || "PLAN",
     topupId: row.topup_id || null,
     planCode: row.plan_code,
-    planLabel: row.kind === "MESSAGE_PACK" ? `Churpay ${messagePack(row.plan_code)?.label || "extra messages"}` : PLAN_WORDS[row.plan_code] || row.plan_code,
+    planLabel: row.kind === "MESSAGE_PACK" ? `Churpay ${messagePack(row.plan_code)?.label || "extra messages"}` : row.kind === "ADDON" ? (row.plan_code === "PURCHASE_ANNUAL" ? "Churpay Purchase add-on · a year" : "Churpay Purchase add-on · a month") : PLAN_WORDS[row.plan_code] || row.plan_code,
     periodStart: row.period_start,
     periodEnd: row.period_end,
     amountCents: Number(row.amount_cents),
@@ -242,6 +242,33 @@ export async function issueMessagePackInvoice({ churchId, packCode, actorType = 
   });
 }
 
+/**
+ * The Purchase add-on on Growth (founder 2026-10-27): R199 a month or R1 990 a year, for the period given. One open
+ * add-on invoice per church; asking again returns it.
+ */
+export async function issueAddonInvoice({ churchId, planCode, amountCents, periodStart, periodEnd, actorType = "ADMIN", actor = null } = {}) {
+  const { settings, church, billTo, seller } = await loadInvoiceParties(churchId);
+  if (!settings.ready) throw fail("Paying by invoice is not set up yet. Ask Churpay to switch Purchase on.", "INVOICING_NOT_READY", 409);
+  const vatCents = text(settings.vatNumber) ? Math.round((amountCents * VAT_RATE) / (1 + VAT_RATE)) : 0;
+  const now = new Date();
+  const dueAt = new Date(Math.max(now.getTime(), new Date(periodStart).getTime()) + settings.paymentTermsDays * 86400000);
+  return db.tx(async (t) => {
+    await t.one("select pg_advisory_xact_lock(hashtext($1))", [`addon-invoice:${churchId}`]);
+    const open = await t.oneOrNone("select * from church_subscription_invoices where church_id = $1 and status = 'ISSUED' and kind = 'ADDON' for update", [churchId]);
+    if (open && open.plan_code === planCode) return { invoice: shapeInvoice({ ...open, church_name: church.name }), reused: true };
+    if (open) await t.none("update church_subscription_invoices set status = 'VOID', voided_at = now(), void_reason = 'Replaced by a new invoice', updated_at = now() where id = $1", [open.id]);
+    const seq = await t.one("select nextval('church_subscription_invoice_seq') as n");
+    const number = `CP-${now.getUTCFullYear()}-${String(seq.n).padStart(5, "0")}`;
+    const row = await t.one(
+      `insert into church_subscription_invoices
+         (church_id, invoice_number, plan_code, period_start, period_end, amount_cents, vat_cents, currency, due_at, bill_to, seller, issued_by_type, issued_by, kind)
+       values ($1,$2,$3,$4,$5,$6,$7,'ZAR',$8,$9::jsonb,$10::jsonb,$11,$12,'ADDON') returning *`,
+      [churchId, number, planCode, periodStart, periodEnd, amountCents, vatCents, dueAt, JSON.stringify(billTo), JSON.stringify(seller), text(actorType, 12).toUpperCase() || "ADMIN", text(actor, 160) || null]
+    );
+    return { invoice: shapeInvoice({ ...row, church_name: church.name }), reused: false };
+  });
+}
+
 async function loadInvoiceParties(churchId) {
   const settings = await loadBillingSettings();
   const church = await db.oneOrNone(
@@ -365,13 +392,18 @@ export async function sendSubscriptionInvoiceEmail({ invoiceId, actor = null } =
   if (!recipients.length) throw fail("This church has no admin or contact email on file.", "NO_RECIPIENT", 409);
   const paid = invoice.status === "PAID"; const url = subscriptionInvoicePdfUrl(invoice);
   const pack = invoice.kind === "MESSAGE_PACK";
+  const addon = invoice.kind === "ADDON";
   const period = pack ? "Extra messages, they do not expire" : `${day(invoice.periodStart)} to ${day(invoice.periodEnd)}`;
   for (const person of recipients) {
     const message = buildBrandedInfoEmail({
       subject: paid ? `Your Churpay invoice ${invoice.invoiceNumber} · paid` : `Your Churpay invoice ${invoice.invoiceNumber} · due ${day(invoice.dueAt)}`,
       recipientName: person.name || "Church admin",
       headline: paid ? "Your invoice, paid" : "Your invoice",
-      intro: pack
+      intro: addon
+        ? (paid
+          ? `Here is the invoice for ${invoice.churchName}'s Purchase add-on, ${period}. It is paid: it is for your records.`
+          : `Here is the invoice for ${invoice.churchName}'s Purchase add-on, ${period}. Please pay by EFT with ${invoice.invoiceNumber} as the reference.`)
+        : pack
         ? (paid
           ? `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")}. It is paid and the messages are added.`
           : `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")}. Please pay by EFT with ${invoice.invoiceNumber} as the reference; the messages are added as soon as Churpay confirms the money arrived.`)
@@ -379,8 +411,8 @@ export async function sendSubscriptionInvoiceEmail({ invoiceId, actor = null } =
         ? `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. It is already paid${invoice.paidMethod === "CARD" ? " by card" : ""}, so there is nothing to do: it is for your records.`
         : `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. Please pay by EFT with ${invoice.invoiceNumber} as the reference.`,
       statusPill: paid ? "PAID" : "INVOICE",
-      details: [["Invoice", invoice.invoiceNumber], [pack ? "For" : "Plan", invoice.planLabel.replace("Churpay ", "")], [pack ? "Messages" : "Period", period], ...(invoice.branchAddonCents ? [["Extra branches", `${invoice.extraBranches} · ${rand(invoice.branchAddonCents)}`]] : []), ...(invoice.payrollAddonCents ? [["Extra payroll staff", `${invoice.extraPayrollStaff} · ${rand(invoice.payrollAddonCents)}`]] : []), ["Amount", rand(invoice.amountCents)], paid ? ["Paid", `${day(invoice.paidAt)}${invoice.paidReference ? ` · reference ${invoice.paidReference}` : ""}`] : ["Due", day(invoice.dueAt)]],
-      notes: [paid ? "You will find every invoice in the portal under Admin, Subscription." : pack ? "The messages are added when Churpay confirms the money arrived, usually within one working day." : "Your plan is extended when Churpay confirms the money arrived, usually within one working day."],
+      details: [["Invoice", invoice.invoiceNumber], [pack || addon ? "For" : "Plan", invoice.planLabel.replace("Churpay ", "")], [pack ? "Messages" : "Period", period], ...(invoice.branchAddonCents ? [["Extra branches", `${invoice.extraBranches} · ${rand(invoice.branchAddonCents)}`]] : []), ...(invoice.payrollAddonCents ? [["Extra payroll staff", `${invoice.extraPayrollStaff} · ${rand(invoice.payrollAddonCents)}`]] : []), ["Amount", rand(invoice.amountCents)], paid ? ["Paid", `${day(invoice.paidAt)}${invoice.paidReference ? ` · reference ${invoice.paidReference}` : ""}`] : ["Due", day(invoice.dueAt)]],
+      notes: [paid ? "You will find every invoice in the portal under Admin, Subscription." : addon ? "Purchase stays on while Churpay confirms the money, usually within one working day." : pack ? "The messages are added when Churpay confirms the money arrived, usually within one working day." : "Your plan is extended when Churpay confirms the money arrived, usually within one working day."],
       actionLabel: "Open the invoice (PDF)",
       actionUrl: url,
     });
@@ -443,6 +475,20 @@ export async function markSubscriptionInvoicePaid({ id, amountCents = null, meth
     [id, when, received, paidMethod, text(reference, 120) || null, text(note, 300) || null, text(actor, 160) || null]
   );
   if (!claimed) throw fail("This invoice was just closed by someone else.", "INVOICE_NOT_OPEN", 409);
+  if (claimed.kind === "ADDON") {
+    // the Purchase add-on: paid up to the invoice's period end, the plan is untouched
+    try {
+      const { applyAddonInvoicePaid } = await import("./purchase-billing.js");
+      await applyAddonInvoicePaid(claimed);
+      return { invoice: shapeInvoice(claimed) };
+    } catch (err) {
+      await db.none(
+        "update church_subscription_invoices set status = 'ISSUED', paid_at = null, paid_amount_cents = null, paid_method = null, paid_reference = null, paid_note = null, paid_marked_by = null, updated_at = now() where id = $1",
+        [id]
+      );
+      throw err;
+    }
+  }
   if (claimed.kind === "MESSAGE_PACK") {
     // a message pack: the money adds the messages, the plan is untouched
     try {
@@ -579,6 +625,8 @@ export function buildSubscriptionInvoicePdf(invoice) {
     y += boxH + 14;
     const closing = invoice.status === "PAID"
       ? (byCard ? "This invoice is paid in full. Nothing more is due; please keep it for your records." : `Received ${invoice.paidAt ? day(invoice.paidAt) : ""}${invoice.paidReference ? ` · bank reference ${invoice.paidReference}` : ""}.`)
+      : invoice.kind === "ADDON"
+      ? `Please use ${invoice.invoiceNumber} as the payment reference so the payment is matched to your church. Purchase stays on while Churpay confirms the money, usually within one working day.`
       : invoice.kind === "MESSAGE_PACK"
       ? `Please use ${invoice.invoiceNumber} as the payment reference so the payment is matched to your church. The messages are added as soon as Churpay confirms the money has arrived, usually within one working day. You can also pay by card in the portal under Admin, Messaging.`
       : `Please use ${invoice.invoiceNumber} as the payment reference so the payment is matched to your church. Your plan is extended as soon as Churpay confirms the money has arrived, usually within one working day. You can also pay by card in the portal under Admin, Subscription.`;

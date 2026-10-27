@@ -4454,7 +4454,9 @@ router.get("/churches/:churchId/addons/purchase", requireSuperOwner, async (req,
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
     const addon = await db.oneOrNone(
-      `select status, billing, requested_at as "requestedAt", started_at as "startedAt", ended_at as "endedAt", set_by as "setBy" from church_addons where church_id=$1 and code='PURCHASE'`,
+      `select status, billing, requested_at as "requestedAt", started_at as "startedAt", ended_at as "endedAt", set_by as "setBy",
+              trial_ends_at as "trialEndsAt", paid_until as "paidUntil", grace_until as "graceUntil", owner_granted as "ownerGranted"
+         from church_addons where church_id=$1 and code='PURCHASE'`,
       [churchId]
     ).catch(() => null);
     return res.json({ addon: addon || null });
@@ -4470,9 +4472,9 @@ router.post("/churches/:churchId/addons/purchase", requireSuperOwner, async (req
     const on = req.body?.on === true;
     const billing = req.body?.billing === "ANNUAL" ? "ANNUAL" : "MONTHLY";
     const row = await db.one(
-      `insert into church_addons (church_id, code, status, billing, started_at, ended_at, set_by, note, updated_at)
-       values ($1, 'PURCHASE', $2, $3, case when $2 = 'ACTIVE' then now() end, case when $2 = 'ENDED' then now() end, $4, $5, now())
-       on conflict (church_id, code) do update set status = excluded.status, billing = excluded.billing,
+      `insert into church_addons (church_id, code, status, billing, started_at, ended_at, set_by, note, owner_granted, updated_at)
+       values ($1, 'PURCHASE', $2, $3, case when $2 = 'ACTIVE' then now() end, case when $2 = 'ENDED' then now() end, $4, $5, $2 = 'ACTIVE', now())
+       on conflict (church_id, code) do update set status = excluded.status, billing = excluded.billing, owner_granted = excluded.owner_granted,
          started_at = case when excluded.status = 'ACTIVE' then coalesce(church_addons.started_at, now()) else church_addons.started_at end,
          ended_at = case when excluded.status = 'ENDED' then now() else null end,
          set_by = excluded.set_by, note = excluded.note, updated_at = now()
