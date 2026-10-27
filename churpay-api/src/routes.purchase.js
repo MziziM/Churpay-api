@@ -6,7 +6,8 @@ import crypto from "node:crypto";
 import { resolveChurchPlatformFeeConfig, normalizePlatformFeeTierCode } from "./platform-fees.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
-import { addonState, startPurchaseTrial, keepPurchase } from "./purchase-billing.js";
+import { addonState, startPurchaseTrial, keepPurchase, payAddonByCard, verifyAddonCard } from "./purchase-billing.js";
+import { paystackApi } from "./payments/paystack-gateway.js";
 import {
   PURCHASE_ADDON,
   purchaseSettings,
@@ -103,7 +104,9 @@ export async function purchaseAccess(db, churchId) {
        from church_subscription_invoices where church_id=$1 and kind='ADDON' and status='ISSUED' order by issued_at desc limit 1`,
     [churchId]
   ).catch(() => null);
-  return { ...addonState(addon), tier, openInvoice: invoice || null };
+  const brand = String(addon?.card_brand || "card");
+  const card = addon?.card_last4 ? { brand: brand.charAt(0).toUpperCase() + brand.slice(1), last4: addon.card_last4, exp: addon.card_exp || null } : null;
+  return { ...addonState(addon), tier, openInvoice: invoice || null, card };
 }
 const canUse = (access) => access.state === "INCLUDED" || access.state === "ADDON" || access.state === "TRIAL";
 
@@ -288,6 +291,25 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const out = await keepPurchase(church(req), { billing: req.body?.billing === "ANNUAL" ? "ANNUAL" : "MONTHLY", memberId: req.user.id });
     await log(db, req, "KEPT", { detail: { invoice: out.invoice.invoiceNumber, billing: req.body?.billing === "ANNUAL" ? "ANNUAL" : "MONTHLY" } });
     res.json({ ok: true, invoice: { number: out.invoice.invoiceNumber, amountCents: out.invoice.amountCents, dueAt: out.invoice.dueAt }, reused: out.reused });
+  }, { write: false });
+
+  // by card: a Paystack checkout to Churpay's own account for the open add-on invoice (made now if keeping)
+  route("post", "/admin/purchase/pay-card", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin pays for Purchase.");
+    const access = await purchaseAccess(db, church(req));
+    if (access.state === "UPGRADE") throw fail(409, "Purchase needs Growth or Church+ first.");
+    if (access.state === "INCLUDED") throw fail(409, "Purchase is included on Church+.");
+    if (access.ownerGranted) throw fail(409, "Churpay has switched Purchase on for your church.");
+    const me = await db.oneOrNone("select email, full_name from members where id=$1", [req.user.id]);
+    const c = await db.oneOrNone("select contact_email from churches where id=$1", [church(req)]);
+    const billing = req.body?.billing === "ANNUAL" ? "ANNUAL" : req.body?.billing === "MONTHLY" ? "MONTHLY" : null;
+    const out = await payAddonByCard({ churchId: church(req), billing, payerEmail: me?.email || c?.contact_email, payerName: me?.full_name, actorId: req.user.id, paystack: paystackApi });
+    await log(db, req, "CARD_CHECKOUT", { detail: { invoice: out.invoiceNumber, amountCents: out.amountCents } });
+    res.json({ ok: true, ...out });
+  }, { write: false });
+  route("post", "/admin/purchase/pay-card/verify", async (req, res) => {
+    const out = await verifyAddonCard({ churchId: church(req), reference: req.body?.reference, paystack: paystackApi });
+    res.json({ ok: true, ...out });
   }, { write: false });
 
   route("put", "/admin/purchase/settings", async (req, res) => {

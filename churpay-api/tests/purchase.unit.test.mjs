@@ -41,7 +41,7 @@ test("numbers and the add-on price", () => {
 test("the router guards: plan, second person, declaration, reasons", async () => {
   const src = await readFile(new URL("../src/routes.purchase.js", import.meta.url), "utf8");
   assert.match(src, /if \(tier === "CHURCH_PLUS" \|\| tier === "ENTERPRISE"\) return \{ state: "INCLUDED", tier \};/);
-  assert.match(src, /return \{ \.\.\.addonState\(addon\), tier, openInvoice: invoice \|\| null \};/);
+  assert.match(src, /return \{ \.\.\.addonState\(addon\), tier, openInvoice: invoice \|\| null, card \};/);
   assert.match(src, /Someone else must confirm a bank account you typed in\./);
   assert.match(src, /You asked for this, so someone else must approve it\./);
   assert.match(src, /Confirm you are not related to the supplier and gain nothing from this\./);
@@ -146,4 +146,22 @@ test("the add-on: one free month the church starts itself, then kept on an invoi
   assert.match(page, /Start the free month/);
   assert.match(page, /Keep Purchase · R199 a month/);
   void addonState;
+});
+
+test("the add-on by card: Paystack checkout to Churpay's own account, the webhook pays the invoice, renewals charge the kept card", async () => {
+  const src = await readFile(new URL("../src/purchase-billing.js", import.meta.url), "utf8");
+  assert.match(src, /export const ADDON_CARD_REFERENCE_PREFIX = "CPADD-";/);
+  assert.match(src, /channels: \["card"\],/);
+  assert.match(src, /callback_url: `\$\{portalBase\(\)\}\/admin\/portal\?addonpay=\$\{encodeURIComponent\(reference\)\}`,/, "no #hash for Paystack to append into");
+  assert.match(src, /paid_method='CARD'/);
+  assert.match(src, /if \(authorization\?\.authorization_code && authorization\.reusable !== false\)/, "only a reusable card is kept");
+  assert.match(src, /"\/transaction\/charge_authorization"/);
+  assert.match(src, /emailInvoice: !card\?\.card_authorization/, "a card renewal does not email an EFT invoice first");
+  const gateway = await readFile(new URL("../src/payments/paystack-gateway.js", import.meta.url), "utf8");
+  assert.match(gateway, /if \(reference\.startsWith\(ADDON_CARD_REFERENCE_PREFIX\)\) \{/);
+  const jobs = await readFile(new URL("../src/subscription-jobs.js", import.meta.url), "utf8");
+  assert.match(jobs, /m\.runPurchaseAddonJobs\(\{ paystack: g\.paystackApi \}\)/);
+  const page = await readFile(new URL("../public/admin/beta-purchase.js", import.meta.url), "utf8");
+  assert.match(page, /Keep Purchase · R199 a month by card/);
+  assert.match(page, /\/api\/admin\/purchase\/pay-card\/verify/);
 });

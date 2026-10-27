@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { applyPaystackMessagePackEvent, MESSAGE_PACK_REFERENCE_PREFIX } from "../message-packs.js";
+import { applyPaystackAddonEvent, ADDON_CARD_REFERENCE_PREFIX } from "../purchase-billing.js";
 import { db } from "../db.js";
 import {
   paystackAllowMainAccountSettlement,
@@ -948,6 +949,10 @@ export class PaystackGateway extends PaymentGateway {
       return processPaystackRefundEvent({ payload, eventName });
     }
     const reference = normalize(data.reference || data?.metadata?.providerIntentRef);
+    if (reference.startsWith(ADDON_CARD_REFERENCE_PREFIX)) {
+      // a church paying Churpay for the Purchase add-on by card: never giving, never a payment intent
+      return applyPaystackAddonEvent({ eventName, data });
+    }
     if (reference.startsWith(MESSAGE_PACK_REFERENCE_PREFIX)) {
       // a church buying extra WhatsApp/SMS messages from Churpay: never giving, never a payment intent
       return applyPaystackMessagePackEvent({ eventName, data });

@@ -6,6 +6,21 @@
    (src/routes.purchase.js); rules in src/purchase-rules.js. */
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
+  // back from a card payment the portal opens on Money › Purchase, where the payment is checked
+  if (/[?&]addonpay=/.test(window.location.search)) {
+    // the portal's own route restore runs before Purchase is shown, so open it once its pill appears
+    var tries = 0;
+    var opener = window.setInterval(function () {
+      tries += 1;
+      var pill = document.querySelector('.panel[data-panel="giving"] .section-tabs button[data-section="purchase"]');
+      var money = document.querySelector('#nav button[data-tab="giving"]');
+      if (pill && !pill.hidden && money && !money.hidden) {
+        window.clearInterval(opener);
+        if (!money.classList.contains('active')) money.click();
+        window.setTimeout(function () { pill.click(); }, 150);
+      } else if (tries > 80) window.clearInterval(opener);
+    }, 250);
+  }
   var state = { host: null, data: null, tab: 'waiting', error: '' };
   var STEP = { TREASURER: 'Treasurer', PASTOR: 'Pastor', COUNCIL: 'Council or committee' };
   function $(s, r) { return (r || document).querySelector(s); }
@@ -47,7 +62,8 @@
 
   /* ---------- page ---------- */
   // Growth (founder 2026-10-27): a free month the church starts itself, then R199 a month or R1 990 a year
-  function keepButtons() { return '<button type="button" class="chip dark" data-pu-keep="MONTHLY">Keep Purchase · R199 a month</button><button type="button" class="chip" data-pu-keep="ANNUAL">R1 990 a year</button>'; }
+  // by card first (founder 2026-10-27: "allow card payment"): Paystack checkout, and the card renews it by itself
+  function keepButtons() { return '<button type="button" class="chip dark" data-pu-card="MONTHLY"><i class="ti ti-credit-card"></i> Keep Purchase · R199 a month by card</button><button type="button" class="chip" data-pu-card="ANNUAL">R1 990 a year by card</button><button type="button" class="btn ghost sm" data-pu-keep="MONTHLY">An EFT invoice instead</button>'; }
   function lockedView(access) {
     var s = access.state;
     if (s === 'UPGRADE') return card('Purchase', 'On Church+, or Growth with the Purchase add-on', '<div class="rows">' + row('ob-checklist', 'Ask, compare, approve and order', 'Quotes, approvals by amount and orders to suppliers, all on one trail', 'off', 'Upgrade') + '</div>');
@@ -55,7 +71,7 @@
       row('ob-mail', 'Orders, invoices and paying', 'Each order gets a number, the invoice is checked against it, and the payment is matched to the bank', 'new', 'Add-on') +
       row('ob-bank', 'Supplier bank accounts checked by two people', 'A new or changed account counts only when someone else confirms it', 'new', 'Add-on');
     if (s === 'TRIAL_ENDED') return card('Purchase', 'Your free month ended on ' + day(access.trialEndsAt), '<div class="rows">' + row('ob-clock', 'Keep Purchase to carry on', 'Everything you entered is kept and opens again as soon as you keep it', 'wait', 'Ended') + what + '</div><div class="fopts" style="margin-top:12px">' + (office() ? keepButtons() : stw('wait', 'The treasurer or an admin keeps it')) + '</div>');
-    if (s === 'LAPSED') return card('Purchase', 'The Purchase invoice is not paid', '<div class="rows">' + row('ob-statement', access.openInvoice ? 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100) : 'Pay the Purchase invoice', 'Pay it by EFT with the invoice number as the reference; Purchase opens again when Churpay confirms the money', 'late', 'Unpaid') + '</div>');
+    if (s === 'LAPSED') return card('Purchase', 'The Purchase invoice is not paid', '<div class="rows">' + row('ob-statement', access.openInvoice ? 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100) : 'Pay the Purchase invoice', 'Pay it by card now, or by EFT with the invoice number as the reference; Purchase opens again as soon as it is paid', 'late', 'Unpaid') + '</div>' + (office() ? '<div class="fopts" style="margin-top:12px"><button type="button" class="chip dark" data-pu-card=""><i class="ti ti-credit-card"></i> Pay it by card</button></div>' : ''));
     return card('Purchase', 'Try it free for a month · then R199 a month on Growth', '<div class="rows">' + what + '</div><div class="fopts" style="margin-top:12px">' +
       (office() || role() === 'pastor' ? '<button type="button" class="chip dark" data-pu-trial>Start the free month</button>' : stw('wait', 'The church office starts the free month')) + '</div>' +
       '<p class="tiny" style="margin:10px 0 0">Nothing is charged for the free month. Before it ends Churpay emails you; keep Purchase for R199 a month or R1 990 a year, or let it close and keep what you entered.</p>');
@@ -66,7 +82,8 @@
       var left = Math.max(0, Math.ceil((new Date(access.trialEndsAt).getTime() - Date.now()) / 86400000));
       return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', 'Free month · ' + left + ' day' + (left === 1 ? '' : 's') + ' left', 'It ends on ' + day(access.trialEndsAt) + '. Keep Purchase for R199 a month or R1 990 a year.', 'new', 'Free') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + '</div>' : '');
     }
-    if (access.state === 'ADDON' && access.openInvoice) return '<div class="rows" style="margin-bottom:12px">' + row('ob-statement', 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100), 'Due ' + day(access.openInvoice.dueAt) + ' · pay by EFT with the invoice number as the reference', 'wait', 'To pay') + '</div>';
+    if (access.state === 'ADDON' && access.openInvoice) return '<div class="rows" style="margin-bottom:10px">' + row('ob-statement', 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100), 'Due ' + day(access.openInvoice.dueAt) + ' · pay by card, or by EFT with the invoice number as the reference', 'wait', 'To pay') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px"><button type="button" class="chip dark" data-pu-card=""><i class="ti ti-credit-card"></i> Pay it by card</button></div>' : '');
+    if (access.state === 'ADDON' && access.card && !access.ownerGranted) return '<div class="rows" style="margin-bottom:12px">' + row('ob-bank', 'Renews by card · ' + access.card.brand + ' ending ' + access.card.last4, access.paidUntil ? 'Paid up to ' + day(access.paidUntil) + ' · the next payment is taken a week before' : 'The next payment is taken a week before the paid time ends', 'ok', 'Paid') + '</div>';
     return '';
   }
   function card(title, sub, body) { return '<section class="card sunset"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div>' + body + '</section>'; }
@@ -483,8 +500,19 @@
     });
   }
 
+  // back from Paystack (?addonpay=CPADD-...): check the payment now, then drop the reference from the address
+  var addonReturnChecked = false;
+  function checkAddonReturn() {
+    if (addonReturnChecked) return Promise.resolve(); addonReturnChecked = true;
+    var ref = ''; try { ref = String(new URLSearchParams(window.location.search).get('addonpay') || '').trim(); } catch (e) {}
+    if (!ref) return Promise.resolve();
+    try { var params = new URLSearchParams(window.location.search); params.delete('addonpay'); params.delete('trxref'); params.delete('reference'); var q = params.toString(); window.history.replaceState(null, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash); } catch (e) {}
+    return api('/api/admin/purchase/pay-card/verify', { method: 'POST', body: { reference: ref } })
+      .then(function (r) { toast(r.paid ? 'Paid by card · thank you. Purchase renews by card.' : 'The card payment is not through yet. It shows here as soon as Paystack confirms it.'); })
+      .catch(function (err) { toast(err.message); });
+  }
   function load() {
-    return api('/api/admin/purchase').then(function (d) { state.data = d; state.error = ''; render(); })
+    return checkAddonReturn().then(function () { return api('/api/admin/purchase'); }).then(function (d) { state.data = d; state.error = ''; render(); })
       .catch(function (err) { state.error = err.message || 'Could not load Purchase'; if (!state.data) state.data = { access: { state: 'INCLUDED' }, requests: [], suppliers: [] }; render(); });
   }
   function bind(host) {
@@ -497,6 +525,13 @@
       var tr = e.target.closest('[data-pu-trial]'); if (tr) {
         tr.disabled = true;
         api('/api/admin/purchase/trial', { method: 'POST', body: {} }).then(function (r) { toast('Your free month has started · it ends on ' + day(r.trialEndsAt)); load(); }).catch(function (err) { tr.disabled = false; toast(err.message); });
+        return;
+      }
+      var cd = e.target.closest('[data-pu-card]'); if (cd) {
+        cd.disabled = true;
+        api('/api/admin/purchase/pay-card', { method: 'POST', body: { billing: cd.getAttribute('data-pu-card') || null } })
+          .then(function (r) { toast('Opening the card payment · ' + rand(r.amountCents / 100)); window.location.href = r.checkoutUrl; })
+          .catch(function (err) { cd.disabled = false; toast(err.message); });
         return;
       }
       var kp = e.target.closest('[data-pu-keep]'); if (kp) {

@@ -11,7 +11,9 @@ export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit
   const overdueChasers = await sendOverdueInvoiceChasers({ limit: reminderLimit }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
   const winBack = await runWinBack({ limit: reminderLimit }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
   // Purchase add-on: the next invoice before paid time runs out, a note before a free month ends
-  const purchaseAddon = await import("./purchase-billing.js").then((m) => m.runPurchaseAddonJobs()).catch((err) => ({ ok: false, error: err?.message || String(err) }));
+  const purchaseAddon = await Promise.all([import("./purchase-billing.js"), import("./payments/paystack-gateway.js")])
+    .then(([m, g]) => m.runPurchaseAddonJobs({ paystack: g.paystackApi }))
+    .catch((err) => ({ ok: false, error: err?.message || String(err) }));
   // a plan that lapsed with time alone (grace or trial over) moves to Starter pricing until paid
   const lapsedPricing = await syncLapsedSubscriptionFeeTiers().catch((err) => ({ ok: false, error: err?.message || String(err) }));
   return {
