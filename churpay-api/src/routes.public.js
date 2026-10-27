@@ -33,6 +33,7 @@ import {
   resolveChurchPlatformFeeConfig,
 } from "./platform-fees.js";
 import { cardFeeCoverFor, wantsCardFeeCover } from "./card-fee-cover.js";
+import { loadChurchLook } from "./church-look.js";
 import {
   buildBookDemoAdminEmail,
   buildBookDemoCustomerEmail,
@@ -5040,9 +5041,11 @@ router.get("/give/context", async (req, res) => {
     }
     const webLinkQuery = webLinkParams.toString();
 
+    // the church's own look (cover photo, welcome line) so visitors see the same church header as members (2026-10-27)
+    const look = await loadChurchLook(db, church.id).catch(() => null);
     res.json({
       data: {
-        church,
+        church: { ...church, coverUrl: look?.coverUrl || null, welcomeLine: look?.welcomeLine || null },
         fund: selectedFund,
         funds,
         project: selectedProject,

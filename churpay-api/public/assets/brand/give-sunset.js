@@ -44,14 +44,19 @@
     if (!c.name) { var st = $('#subtitle'); var t = st ? st.textContent.trim() : ''; if (t && !/loading|fetching/i.test(t)) c = { name: t.replace(/^Secure giving for\s+/i, '') }; }
     var logo = c.logoUrl ? '<img src="' + esc(c.logoUrl) + '" alt="' + esc(c.name || '') + '" />' : svg('ob-church');
     // a church with a logo leads with it, large: the visitor sees whose church this is (founder 2026-10-27)
-    var html = c.logoUrl
-      ? '<div class="sun-church-hd has-logo"><img class="wm" src="/assets/brand/churpay-wordmark.png" alt="Churpay" /><span class="big">' + logo + '</span></div>'
+    // the same church header as the app: the cover photo when the church has one, its logo large on it (2026-10-27)
+    var hero = !!(c.logoUrl || c.coverUrl);
+    var html = hero
+      ? '<div class="sun-church-hd has-logo' + (c.coverUrl ? ' has-cover' : '') + '"><img class="wm" src="/assets/brand/churpay-wordmark.png" alt="Churpay" />' + (c.coverUrl ? '<div class="cover" style="background-image:url(\'' + esc(c.coverUrl) + '\')"></div>' : '') + '<span class="big">' + logo + '</span></div>'
       : '<div class="sun-church-hd"><img class="wm" src="/assets/brand/churpay-wordmark.png" alt="Churpay" /><span class="lg">' + logo + '</span></div>';
-    document.body.classList.toggle('sun-has-logo', !!c.logoUrl);
+    document.body.classList.toggle('sun-has-logo', hero);
     if (!hd) card.insertBefore(el(html), card.firstChild); else if (hd.getAttribute('data-html') !== html) hd.replaceWith(el(html));
     $('.sun-church-hd', card).setAttribute('data-html', html);
     var title = $('#title'), sub = $('#subtitle');
-    if (title && c.name && !document.body.classList.contains('project-mode')) { title.textContent = 'Give to ' + c.name; if (sub) sub.classList.add('sun-hide'); }
+    if (title && c.name && !document.body.classList.contains('project-mode')) {
+      title.textContent = 'Give to ' + c.name;
+      if (sub && c.welcomeLine) { sub.textContent = c.welcomeLine; sub.classList.remove('sun-hide'); } else if (sub) sub.classList.add('sun-hide');
+    }
   }
 
   /* ---------- funds as chips ---------- */
