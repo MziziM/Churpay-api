@@ -2,37 +2,37 @@
   {
     "at": "2026-10-28T09:00:00+02:00",
     "title": "Stop Purchase any time",
-    "body": "On Growth, the treasurer or an admin can stop the Purchase add-on under Money › Purchase. It keeps working to the end of the time you have paid for, nothing more is invoiced or charged, and the saved card is removed. Keep it again whenever you like; everything you entered is still there.",
+    "body": "Stop the Purchase add-on under Money › Purchase. It works to the end of the time paid for, and everything you entered is kept.",
     "audience": "PAYING"
   },
   {
     "at": "2026-10-28T08:00:00+02:00",
     "title": "Purchase report for the AGM",
-    "body": "Money › Purchase › AGM report: what the church bought in the year, by ministry, budget line and supplier, with every exception the members should see (fewer quotes, not the cheapest, emergencies, the council's yes, invoice differences, bank account changes). Print it for the meeting or download the list.",
+    "body": "Money › Purchase › AGM report: the year's purchases by ministry, budget and supplier, with every exception. Print it or download it.",
     "audience": "PAYING"
   },
   {
     "at": "2026-10-27T23:00:00+02:00",
     "title": "Try Purchase free for a month",
-    "body": "On Growth, start a free month of Purchase under Money › Purchase. Before it ends we email you; keep it for R199 a month or R1 990 a year by card (it then renews by itself) or by EFT invoice, or let it close and keep everything you entered. Church+ has Purchase included.",
+    "body": "On Growth, start a free month of Purchase under Money › Purchase, then keep it for R199 a month by card or EFT. Church+ has it included.",
     "audience": "PAYING"
   },
   {
     "at": "2026-10-27T22:00:00+02:00",
     "title": "Purchase on the phone, and a link for suppliers",
-    "body": "Ministry leaders can ask to buy from the app and say when it arrived; pastors see what waits for their yes on Home. Suppliers send their quote or invoice from a link the church sends them, with no account.",
+    "body": "Ministry leaders ask to buy from the app, pastors approve from Home, and suppliers send quotes and invoices from a link, with no account.",
     "audience": "PAYING"
   },
   {
     "at": "2026-10-27T21:00:00+02:00",
     "title": "Purchase: from delivery to paid",
-    "body": "After an order, confirm it arrived, add the supplier's invoice (Churpay checks it against the order) and record the payment. It becomes an approved expense with the invoice attached, the supplier gets the proof of payment, and the bank statement line is matched for you.",
+    "body": "Confirm an order arrived, add the invoice and record the payment: it becomes an approved expense and is matched to the bank statement.",
     "audience": "PAYING"
   },
   {
     "at": "2026-10-27T20:00:00+02:00",
     "title": "Purchase: ask, compare, approve, order",
-    "body": "Money › Purchase: ministry leaders ask to buy, the office adds quotes from your suppliers, the treasurer and pastor approve by amount, and the order goes to the supplier by email. Included on Church+; R199 a month on Growth.",
+    "body": "Money › Purchase: leaders ask to buy, the office adds quotes, the treasurer and pastor approve, and the order is emailed to the supplier.",
     "audience": "PAYING"
   },
   {
@@ -50,13 +50,13 @@
   {
     "at": "2026-10-27T21:00:00+02:00",
     "title": "Members give without fees on Growth and Church+",
-    "body": "From today members pay no Churpay fee on their gifts when the church is on Growth or Church+: a R500 tithe costs the member R500. Your church keeps the price it has now (R499 or R1 499 a month) until 30 April 2027, then a founding price of R599 or R1 799 until 30 April 2028. Paystack's card fee still comes off each payout, as before. Starter is unchanged.",
-    "audience": "ALL"
+    "body": "Members now pay no Churpay fee on gifts when your church is on Growth or Church+. Your plan price stays the same until 30 April 2027.",
+    "audience": "PAYING"
   },
   {
     "at": "2026-10-27T22:00:00+02:00",
     "title": "Members can add the card fee",
-    "body": "When giving by card, a member can now tick \"Add the card fee\". Paystack's fee is added to the gift, so your church receives the whole amount they meant to give. It is off unless the member chooses it, and the receipt shows the full amount given.",
+    "body": "Members giving by card can tick \"Add the card fee\", so your church receives the whole gift. It is off unless they choose it.",
     "audience": "ALL"
   }
 ]
