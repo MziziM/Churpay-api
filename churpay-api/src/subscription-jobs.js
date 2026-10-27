@@ -7,6 +7,9 @@ export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit
   // churches told the old prices: the right stage's price on the subscription before anything is billed
   const pricePromises = await import("./price-promise.js").then((m) => m.syncPricePromises())
     .catch((err) => ({ ok: false, error: err?.message || String(err) }));
+  // from 1 March 2027: one email each telling them the new price from 1 May 2027 (the terms' 30 days' notice)
+  const priceNotices = await import("./price-promise.js").then((m) => m.sendPriceChangeNotices())
+    .catch((err) => ({ ok: false, error: err?.message || String(err) }));
   const reconcile = await reconcileSubscriptions({ limit });
   const reminderEmails = await sendSubscriptionLifecycleReminderEmails({ limit: reminderLimit });
   const failureEmails = await sendSubscriptionFailureEmails({ limit: reminderLimit });
@@ -23,6 +26,7 @@ export async function runSubscriptionReconcileJobs({ limit = 1000, reminderLimit
     ...reconcile,
     lapsedPricing,
     pricePromises,
+    priceNotices,
     purchaseAddon,
     reminderEmails,
     failureEmails,

@@ -37,3 +37,16 @@ test("approval and the jobs keep the promise", async () => {
   const jobs = await readFile(new URL("../src/subscription-jobs.js", import.meta.url), "utf8");
   assert.ok(jobs.indexOf("syncPricePromises") < jobs.indexOf("reconcileSubscriptions({ limit })"));
 });
+
+test("the price notice goes from 1 March 2027 until the old price ends, once a church", async () => {
+  const { priceNoticeDue } = await import("../src/price-promise.js");
+  assert.equal(priceNoticeDue(new Date("2027-02-28T12:00:00+02:00")), false);
+  assert.equal(priceNoticeDue(new Date("2027-03-01T09:00:00+02:00")), true);
+  assert.equal(priceNoticeDue(new Date("2027-04-30T12:00:00+02:00")), true);
+  assert.equal(priceNoticeDue(new Date("2027-05-01T09:00:00+02:00")), false);
+  const src = await readFile(new URL("../src/price-promise.js", import.meta.url), "utf8");
+  assert.match(src, /p\.notice_sent_at is null/);
+  assert.match(src, /set notice_sent_at = now\(\)/);
+  const jobs = await readFile(new URL("../src/subscription-jobs.js", import.meta.url), "utf8");
+  assert.match(jobs, /sendPriceChangeNotices\(\)/);
+});

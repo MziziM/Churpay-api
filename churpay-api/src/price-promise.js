@@ -107,3 +107,86 @@ export async function loadPricePromise(churchId, { client = db } = {}) {
     oldUntil: OLD_PRICE_UNTIL.toISOString(),
   };
 }
+
+// ── The notice before the old price ends (founder 2026-10-27: "yes schedule the reminder") ─────────────────────────────
+// The terms promise 30 days' notice of a price increase. From 1 March 2027 each church still on the old price gets one
+// email with its own new price from 1 May 2027; Churpay's owner gets one list, with the churches paying by card whose
+// Paystack subscription must be moved to the new amount (it renews at a fixed amount). Sent once (notice_sent_at).
+export const PRICE_NOTICE_FROM = new Date("2027-03-01T08:00:00+02:00");
+const PLAN_WORDS = { GROWTH_MONTHLY: "Growth, monthly", GROWTH_ANNUAL: "Growth, annual", CHURCH_PLUS_MONTHLY: "Church+, monthly", CHURCH_PLUS_ANNUAL: "Church+, annual" };
+const rand = (cents) => { const [whole, dec] = (Math.round(Number(cents)) / 100).toFixed(2).split("."); return `R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${dec}`; };
+
+export function priceNoticeDue(now = new Date()) {
+  const t = new Date(now).getTime();
+  return t >= PRICE_NOTICE_FROM.getTime() && t <= OLD_PRICE_UNTIL.getTime();
+}
+
+export async function sendPriceChangeNotices({ now = new Date(), client = db, limit = 500 } = {}) {
+  if (!priceNoticeDue(now)) return { skipped: true, reason: "not_due" };
+  const [{ sendEmail }, { buildBrandedInfoEmail }, { PLAN_PRICE_CENTS }] = await Promise.all([
+    import("./email-delivery.js"), import("./email-branding.js"), import("./plan-prices.js"),
+  ]);
+  const rows = await client.any(
+    `select p.church_id, c.name as church_name, s.plan_code, s.price_cents, s.provider, s.provider_subscription_id,
+            (select m.email from members m where m.church_id = s.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as admin_email,
+            (select m.full_name from members m where m.church_id = s.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as admin_name
+       from church_price_promises p
+       join church_subscriptions s on s.church_id = p.church_id
+       join churches c on c.id = p.church_id
+      where p.notice_sent_at is null and coalesce(c.is_demo, false) = false
+        and s.status in ('ACTIVE', 'TRIALING', 'PAST_DUE', 'GRACE')
+        and s.price_cents = p.applied_cents
+      order by c.name limit $1`,
+    [limit]
+  );
+  const result = { checked: rows.length, sent: 0, noEmail: 0, failed: 0 };
+  const listed = [];
+  for (const r of rows) {
+    const code = String(r.plan_code || "").toUpperCase();
+    const next = PLAN_PRICE_CENTS[code];
+    if (!next) continue;
+    const per = /ANNUAL/.test(code) ? "a year" : "a month";
+    const card = String(r.provider || "").toLowerCase() === "paystack" && String(r.provider_subscription_id || "").startsWith("SUB_");
+    try {
+      if (r.admin_email) {
+        const message = buildBrandedInfoEmail({
+          subject: "Your Churpay price from 1 May 2027",
+          recipientName: r.admin_name || "Church admin",
+          headline: "Your price from 1 May 2027",
+          intro: `Since October 2026 your members have given without a Churpay fee, and ${r.church_name} has kept the price it had before. That price ends on 30 April 2027. From 1 May 2027 ${PLAN_WORDS[code] || "your plan"} is ${rand(next)} ${per}.`,
+          statusPill: "PRICE NOTICE",
+          details: [["Church", r.church_name], ["Plan", PLAN_WORDS[code] || code], ["Until 30 April 2027", `${rand(r.price_cents)} ${per}`], ["From 1 May 2027", `${rand(next)} ${per}`]],
+          notes: [
+            "Members keep giving without a Churpay fee. Paystack's card fee still comes off each payout, and members can choose to add it.",
+            card ? "You pay by card: the new amount is charged from your first renewal after 30 April 2027." : "Your invoices from 1 May 2027 show the new amount.",
+            "Questions? Reply to this email or WhatsApp us on 060 870 6840.",
+          ],
+        });
+        await sendEmail({ to: r.admin_email, subject: message.subject, text: message.text, html: message.html, idempotencyKey: `EMAIL:PRICE_NOTICE_2027:${r.church_id}` });
+        result.sent += 1;
+      } else {
+        result.noEmail += 1;
+      }
+      await client.none("update church_price_promises set notice_sent_at = now(), updated_at = now() where church_id = $1", [r.church_id]);
+      listed.push(`${r.church_name}: ${rand(r.price_cents)} → ${rand(next)} ${per}${card ? " · CARD: move the Paystack subscription" : ""}${r.admin_email ? "" : " · NO ADMIN EMAIL, not told"}`);
+    } catch (err) {
+      result.failed += 1;
+      console.error("[price-notice] failed", { churchId: r.church_id, error: err?.message || err });
+    }
+  }
+  if (listed.length) {
+    const owners = String(process.env.ONBOARDING_NOTIFICATION_EMAILS || process.env.SUPER_ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "super@churpay.com")
+      .split(/[,;\s]+/).map((v) => v.trim().toLowerCase()).filter(Boolean);
+    const note = buildBrandedInfoEmail({
+      subject: `Price notices sent to ${listed.length} church${listed.length === 1 ? "" : "es"}`,
+      recipientName: "Churpay",
+      headline: "Old prices end on 30 April 2027",
+      intro: "These churches were told their new price from 1 May 2027. Churches paying by card renew at a fixed amount in Paystack: move each one to the new amount from its page in the owner portal before its first renewal in May.",
+      statusPill: "PRICE NOTICE",
+      details: listed.map((line, i) => [`${i + 1}`, line]),
+      notes: [],
+    });
+    for (const owner of owners) await sendEmail({ to: owner, subject: note.subject, text: note.text, html: note.html, idempotencyKey: `EMAIL:PRICE_NOTICE_2027:owner:${owner}:${listed.length}` }).catch(() => {});
+  }
+  return result;
+}
