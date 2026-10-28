@@ -373,18 +373,28 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
 .fld.cal-photo .cal-photo-acts{display:flex;gap:8px;flex-wrap:wrap}
 .fld.cal-photo small{font-size:12px;color:var(--muted)}
 /* Branding › Your church in the app: the cover preview is shaped like the app's header; drag it to choose what shows */
-.look-modal{width:min(600px,100%)}
-.look-cover{position:relative;aspect-ratio:12/5;max-width:100%;border-radius:16px;background:var(--art-pale2,#F6DCC8) center/cover no-repeat;cursor:pointer;touch-action:none;user-select:none}
+.modal.look-modal{width:min(780px,100%)}
+.look-previews{display:grid;grid-template-columns:240px 1fr;gap:14px;align-items:start}
+.look-pv{display:grid;gap:6px;min-width:0}.look-pv>small{font-size:11.5px;color:var(--muted)}
+.look-phone{background:var(--page);border:6px solid var(--ink);border-radius:28px;padding:10px 8px 14px}
+.look-phone .look-cover,.look-portal .look-cover{border-radius:12px}
+.look-phone .look-cover{aspect-ratio:380/150}
+.look-portal{background:var(--page);border-radius:16px;padding:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.look-portal .look-cover{aspect-ratio:11/2}
+.look-portal-lines{display:grid;gap:5px;margin-top:6px}.look-portal-lines i{display:block;height:7px;border-radius:4px;background:var(--line);width:70%}.look-portal-lines i+i{width:45%}
+.look-cover{position:relative;max-width:100%;background:var(--art-pale2,#F6DCC8) center/cover no-repeat;cursor:pointer;touch-action:none;user-select:none}
 .look-cover.has-photo{cursor:grab}.look-cover.dragging{cursor:grabbing}
-.look-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding-bottom:26px}
-.look-empty svg{width:52px;height:48px}.look-empty b{font-size:13.5px;font-weight:500}.look-empty span{font-size:12px;color:var(--muted)}
+.look-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding-bottom:18px}
+.look-empty svg{width:34px;height:31px}.look-empty b{font-size:12px;font-weight:500}.look-empty span{font-size:11px;color:var(--muted)}
+.look-portal .look-empty{flex-direction:row;gap:8px;padding:0 0 0 0}.look-portal .look-empty span{display:none}
 .look-cover.has-photo .look-empty{display:none}
-.look-drag{position:absolute;top:10px;left:10px;display:none;align-items:center;gap:6px;font-style:normal;font-size:11.5px;font-weight:500;color:#fff;background:rgba(20,27,34,.62);border-radius:999px;padding:5px 10px;pointer-events:none}
-.look-cover.has-photo .look-drag{display:inline-flex}
-.look-logo{position:absolute;left:50%;bottom:-42px;transform:translateX(-50%);width:88px;height:88px;border-radius:50%;background:#fff;border:4px solid var(--card);display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
-.look-logo img{width:72px;height:72px;object-fit:contain}
-.look-name{display:grid;gap:2px;text-align:center;margin:50px 0 10px}.look-cover:not(:has(.look-logo))+.look-name{margin-top:12px}
-.look-name b{font-size:16px;font-weight:600}.look-name span{font-size:12.5px;color:var(--muted)}.look-name span:empty{display:none}
+.look-logo{position:absolute;left:50%;bottom:-28px;transform:translateX(-50%);width:58px;height:58px;border-radius:50%;background:#fff;border:3px solid var(--card);display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+.look-logo img{width:48px;height:48px;object-fit:contain}
+.look-portal .look-logo{bottom:-26px;width:54px;height:54px}.look-portal .look-logo img{width:44px;height:44px}
+.look-name{display:grid;gap:1px;text-align:center;margin:32px 0 0}.look-cover:not(:has(.look-logo))+.look-name{margin-top:8px}
+.look-name b{font-size:13px;font-weight:600}.look-name span{font-size:11px;color:var(--muted)}.look-name span:empty{display:none}
+.look-hint{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted);margin:10px 0 6px}
+@media (max-width:640px){.look-previews{grid-template-columns:1fr}.look-phone{width:240px;justify-self:center}}
 .look-acts{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .look-acts small{flex-basis:100%;text-align:center;font-size:12px;color:var(--muted)}
 .look-sub{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:8px 2px 6px}

@@ -3080,6 +3080,7 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
     const hasOnboardingLook = await hasColumn("church_onboarding_requests", "church_cover_data_url").catch(() => false);
+    const hasOnboardingCoverFocus = await hasColumn("church_onboarding_requests", "church_cover_focus_x").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
     const hasOnboardingServiceSchedule = await hasColumn(
       "church_onboarding_requests",
@@ -3482,8 +3483,12 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
 
       if (hasOnboardingLook && (onboardingLook.cover || onboardingLook.welcome)) {
         await t.none(
-          "update church_onboarding_requests set church_cover_data_url = $2, welcome_line = $3, updated_at = now() where id = $1",
-          [inserted.id, onboardingLook.cover, onboardingLook.welcome]
+          hasOnboardingCoverFocus
+            ? "update church_onboarding_requests set church_cover_data_url = $2, welcome_line = $3, church_cover_focus_x = $4, church_cover_focus_y = $5, updated_at = now() where id = $1"
+            : "update church_onboarding_requests set church_cover_data_url = $2, welcome_line = $3, updated_at = now() where id = $1",
+          hasOnboardingCoverFocus
+            ? [inserted.id, onboardingLook.cover, onboardingLook.welcome, onboardingLook.focus?.x ?? null, onboardingLook.focus?.y ?? null]
+            : [inserted.id, onboardingLook.cover, onboardingLook.welcome]
         );
       }
 

@@ -1,7 +1,8 @@
 /* beta-church-look.js — Admin › Branding › "Your church in the app" (founder 2026-10-28: "on cover photo can we be
    allowed to drag it to show what we want and ... the modal is not consistent with our modals ... that tick box too
-   old"). The same sunset modal as the calendar: a cover preview shaped like the app's header with the logo on it,
-   dragged to choose what shows (kept as percent across and down), a welcome line and the church's links. */
+   old"; "drag doesnt show us how it will appear on the app or portal"). The same sunset modal as the calendar: two
+   previews, the app's header (also the give page) and the portal's Home banner, each with the logo on it; dragging
+   either moves both (kept as percent across and down); then a welcome line and the church's links. */
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
   var KINDS = [['live', 'Watch live', 'youtube.com/@yourchurch/live'], ['website', 'Website', 'yourchurch.co.za'], ['facebook', 'Facebook', 'facebook.com/yourchurch'], ['instagram', 'Instagram', 'instagram.com/yourchurch'], ['youtube', 'YouTube', 'youtube.com/@yourchurch']];
@@ -55,11 +56,16 @@
     var links = {}; (look.links || []).forEach(function (l) { links[l.kind] = l.url; });
     var field = function (k) { return '<label class="fld"><span>' + esc(k[1]) + '</span><input name="' + k[0] + '" type="text" inputmode="url" autocomplete="off" placeholder="' + esc(k[2]) + '" value="' + esc(links[k[0]] || '') + '"></label>'; };
 
+    var empty = '<div class="look-empty">' + svg('ob-camera') + '<b>Add a cover photo</b><span>Your building or your people</span></div>';
+    var logoHtml = logo ? '<div class="look-logo"><img alt="" src="' + esc(logo) + '"></div>' : '';
+    var nameHtml = '<div class="look-name"><b>' + esc(church.name || 'Your church') + '</b><span data-look-welcome-prev></span></div>';
+
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaChurchLookModal';
     wrap.innerHTML = '<form class="modal look-modal" novalidate><div class="mh"><div><b>Your church in the app</b><span>What members see at the top of Home, Church Life and when they give.</span></div><i class="ti ti-x" data-look-close role="button" aria-label="Close"></i></div>' +
-      '<div class="look-cover" data-look-cover><div class="look-empty">' + svg('ob-camera') + '<b>Add a cover photo</b><span>Your building or your people</span></div><em class="look-drag"><i class="ti ti-arrows-move"></i>Drag to choose what shows</em>' +
-      (logo ? '<div class="look-logo"><img alt="" src="' + esc(logo) + '"></div>' : '') + '</div>' +
-      '<div class="look-name"><b>' + esc(church.name || 'Your church') + '</b><span data-look-welcome-prev></span></div>' +
+      '<div class="look-previews">' +
+      '<div class="look-pv"><small>In the app and on the give page</small><div class="look-phone"><div class="look-cover" data-look-cover>' + empty + logoHtml + '</div>' + nameHtml + '</div></div>' +
+      '<div class="look-pv look-pv-wide"><small>On the portal\'s Home</small><div class="look-portal"><div class="look-cover" data-look-cover>' + empty + logoHtml + '</div>' + nameHtml + '<div class="look-portal-lines"><i></i><i></i></div></div></div>' +
+      '</div><p class="look-hint" data-look-hint><i class="ti ti-arrows-move"></i>Drag either photo to choose what shows. Both move together.</p>' +
       '<div class="look-acts"><label class="btn ghost sm" data-look-pick><i class="ti ti-photo"></i><span>' + (coverSrc ? 'Change photo' : 'Choose a photo') + '</span><input type="file" accept="image/png,image/jpeg,image/webp" data-look-file hidden></label><button type="button" class="btn ghost sm" data-look-remove' + (coverSrc ? '' : ' style="display:none"') + '><i class="ti ti-trash"></i>Remove</button><small>JPG, PNG or WebP. A wide photo works best.</small></div>' +
       '<label class="fld"><span>Welcome line <i data-look-count></i></span><input name="welcomeLine" type="text" maxlength="140" autocomplete="off" placeholder="Welcome home. Sunday service at 09:00." value="' + esc(look.welcomeLine || '') + '"></label>' +
       '<div class="look-sub">Buttons on Home</div><div class="look-links">' + KINDS.map(function (k) { return field(k); }).join('') + '</div>' +
@@ -68,37 +74,44 @@
     document.body.appendChild(wrap);
     document.addEventListener('keydown', onKey, true);
 
-    var form = wrap.querySelector('form'), box = wrap.querySelector('[data-look-cover]'), err = wrap.querySelector('[data-look-error]');
-    var welcome = form.elements.welcomeLine, count = wrap.querySelector('[data-look-count]'), welcomePrev = wrap.querySelector('[data-look-welcome-prev]');
+    var form = wrap.querySelector('form'), boxes = [].slice.call(wrap.querySelectorAll('[data-look-cover]')), err = wrap.querySelector('[data-look-error]');
+    var welcome = form.elements.welcomeLine, count = wrap.querySelector('[data-look-count]'), welcomePrevs = [].slice.call(wrap.querySelectorAll('[data-look-welcome-prev]'));
+    var hint = wrap.querySelector('[data-look-hint]');
     var natural = null; // the photo's own size, for how far it can move
     function paint() {
       var src = coverChange === undefined ? coverSrc : (coverChange || '');
-      box.classList.toggle('has-photo', !!src);
-      box.style.backgroundImage = src ? 'url("' + src.replace(/"/g, '%22') + '")' : '';
-      box.style.backgroundPosition = focus.x + '% ' + focus.y + '%';
+      boxes.forEach(function (box) {
+        box.classList.toggle('has-photo', !!src);
+        box.style.backgroundImage = src ? 'url("' + src.replace(/"/g, '%22') + '")' : '';
+        box.style.backgroundPosition = focus.x + '% ' + focus.y + '%';
+      });
+      hint.style.visibility = src ? '' : 'hidden';
     }
     function loadNatural(src) { natural = null; if (!src) return; var img = new Image(); img.onload = function () { natural = { w: img.naturalWidth, h: img.naturalHeight }; }; img.src = src; }
-    function words() { var n = welcome.value.length; count.textContent = n ? n + '/140' : ''; welcomePrev.textContent = welcome.value.trim(); }
+    function words() { var n = welcome.value.length; count.textContent = n ? n + '/140' : ''; welcomePrevs.forEach(function (el) { el.textContent = welcome.value.trim(); }); }
     paint(); loadNatural(coverSrc); words();
     welcome.addEventListener('input', words);
 
-    // drag: the photo fills the box (cover), so it only moves along the side it overflows
+    // drag either preview: the photo fills its box (cover), so it only moves along the side it overflows there;
+    // the point is shared, so the other preview shows the same part at its own shape
     var drag = null;
-    box.addEventListener('pointerdown', function (e) {
-      if (!box.classList.contains('has-photo') || !natural) return;
-      e.preventDefault(); box.setPointerCapture(e.pointerId); box.classList.add('dragging');
-      var bw = box.clientWidth, bh = box.clientHeight, scale = Math.max(bw / natural.w, bh / natural.h);
-      drag = { x: e.clientX, y: e.clientY, fx: focus.x, fy: focus.y, ox: natural.w * scale - bw, oy: natural.h * scale - bh };
+    boxes.forEach(function (box) {
+      box.addEventListener('pointerdown', function (e) {
+        if (!box.classList.contains('has-photo') || !natural) return;
+        e.preventDefault(); box.setPointerCapture(e.pointerId); box.classList.add('dragging');
+        var bw = box.clientWidth, bh = box.clientHeight, scale = Math.max(bw / natural.w, bh / natural.h);
+        drag = { box: box, x: e.clientX, y: e.clientY, fx: focus.x, fy: focus.y, ox: natural.w * scale - bw, oy: natural.h * scale - bh };
+      });
+      box.addEventListener('pointermove', function (e) {
+        if (!drag || drag.box !== box) return;
+        if (drag.ox > 1) focus.x = clamp(drag.fx - ((e.clientX - drag.x) / drag.ox) * 100);
+        if (drag.oy > 1) focus.y = clamp(drag.fy - ((e.clientY - drag.y) / drag.oy) * 100);
+        paint();
+      });
+      var endDrag = function () { drag = null; box.classList.remove('dragging'); };
+      box.addEventListener('pointerup', endDrag); box.addEventListener('pointercancel', endDrag);
+      box.addEventListener('click', function () { if (!box.classList.contains('has-photo')) wrap.querySelector('[data-look-file]').click(); });
     });
-    box.addEventListener('pointermove', function (e) {
-      if (!drag) return;
-      if (drag.ox > 1) focus.x = clamp(drag.fx - ((e.clientX - drag.x) / drag.ox) * 100);
-      if (drag.oy > 1) focus.y = clamp(drag.fy - ((e.clientY - drag.y) / drag.oy) * 100);
-      paint();
-    });
-    function endDrag() { drag = null; box.classList.remove('dragging'); }
-    box.addEventListener('pointerup', endDrag); box.addEventListener('pointercancel', endDrag);
-    box.addEventListener('click', function () { if (!box.classList.contains('has-photo')) wrap.querySelector('[data-look-file]').click(); });
 
     wrap.querySelector('[data-look-file]').addEventListener('change', function (e) {
       var file = e.target.files && e.target.files[0]; if (!file) return;

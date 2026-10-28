@@ -41,20 +41,23 @@ export function cleanOnboardingLook(body = {}) {
   const rawCover = String(body.churchCoverPhoto || "").trim();
   const cover = rawCover ? cleanImageDataUrl(rawCover) : null;
   const welcome = String(body.welcomeLine || "").trim().replace(/\s+/g, " ").slice(0, 140) || null;
-  return { cover, welcome };
+  const f = body.churchCoverFocus && typeof body.churchCoverFocus === "object" ? body.churchCoverFocus : {};
+  return { cover, welcome, focus: cover ? { x: focusPct(f.x), y: focusPct(f.y) } : null };
 }
 
 // At approval: the new church starts with what it gave on the form.
-export async function applyOnboardingLook(db, churchId, { cover, welcome } = {}) {
+export async function applyOnboardingLook(db, churchId, { cover, welcome, focus } = {}) {
   if (!cover && !welcome) return false;
   await db.none(
-    `insert into church_looks (church_id, cover_data_url, cover_updated_at, welcome_line, updated_at)
-     values ($1, $2, $3, $4, now())
+    `insert into church_looks (church_id, cover_data_url, cover_updated_at, cover_focus_x, cover_focus_y, welcome_line, updated_at)
+     values ($1, $2, $3, $4, $5, $6, now())
      on conflict (church_id) do update set
        cover_data_url = coalesce(church_looks.cover_data_url, excluded.cover_data_url),
+       cover_focus_x = case when church_looks.cover_data_url is null then excluded.cover_focus_x else church_looks.cover_focus_x end,
+       cover_focus_y = case when church_looks.cover_data_url is null then excluded.cover_focus_y else church_looks.cover_focus_y end,
        cover_updated_at = coalesce(church_looks.cover_updated_at, excluded.cover_updated_at),
        welcome_line = coalesce(church_looks.welcome_line, excluded.welcome_line), updated_at = now()`,
-    [churchId, cover || null, cover ? new Date() : null, welcome || null]
+    [churchId, cover || null, cover ? new Date() : null, focusPct(focus?.x), focusPct(focus?.y), welcome || null]
   );
   return true;
 }

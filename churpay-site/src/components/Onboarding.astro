@@ -123,6 +123,11 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       <label class="full ob-file">Church logo <em>optional</em><input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" /><small>Square PNG, JPG or WEBP for the app, portal and website. You can add it after activation.</small></label>
       <label class="full ob-file">Cover photo <em>optional</em><input name="churchCoverPhoto" type="file" accept="image/jpeg,image/png,image/webp" /><small>A wide photo of your building or your people. It sits across the top of the app, with your logo on it.</small></label>
       <label class="full">Welcome line <em>optional</em><input name="welcomeLine" type="text" maxlength="140" autocomplete="off" placeholder="Welcome home. Sunday service at 09:00." /><small>One line members read under your church's name in the app.</small></label>
+      <div class="full ob-look" data-ob-look hidden>
+        <div class="ob-look-pv"><small>In the app and on the give page</small><div class="ob-look-phone"><div class="ob-look-cover" data-ob-cover><span class="ob-look-logo" data-ob-logo hidden><img alt="" /></span></div><b data-ob-name>Your church</b><span data-ob-welcome></span></div></div>
+        <div class="ob-look-pv"><small>On your portal's Home</small><div class="ob-look-portal"><div class="ob-look-cover wide" data-ob-cover><span class="ob-look-logo" data-ob-logo hidden><img alt="" /></span></div><b data-ob-name>Your church</b><span data-ob-welcome></span></div></div>
+        <p class="ob-look-hint">Drag either photo to choose what shows. Both move together.</p>
+      </div>
       <label class="ob-file">CIPC or NPO registration<input name="cipcDocument" type="file" accept={accept} required /></label>
       <label>Registration number<input name="registrationNumber" type="text" autocomplete="off" required placeholder="2019/123456/08 or 123-456 NPO" /><small>As printed on the CIPC or NPO certificate.</small></label>
       <label class="ob-file">Representative's ID<input name="representativeIdDocument" type="file" accept={accept} required /><small>The person accountable for this application.</small></label>
@@ -210,6 +215,18 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
 .ob-ready small{font-size:12.5px;color:var(--muted,#6B7580);line-height:1.4}
 .ob-file input[type=file]{height:auto;padding:12px 14px;background:#fff}
 .ob-file small{font-size:12.5px;color:var(--muted,#6B7580);line-height:1.4}
+.ob-look{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:12px;align-items:start;background:#fff;border-radius:18px;padding:14px}
+.ob-look[hidden]{display:none}
+.ob-look-pv{display:grid;gap:6px;min-width:0}.ob-look-pv:first-child .ob-look-phone{width:250px;justify-self:center}.ob-look-pv small{font-size:12px;color:var(--muted,#6B7580);text-align:center}
+.ob-look-phone{background:#F4F6F5;border:6px solid #1B2430;border-radius:28px;padding:10px 8px 14px;text-align:center}
+.ob-look-portal{background:#F4F6F5;border-radius:16px;padding:10px;box-shadow:inset 0 0 0 1px #E3E7E5;text-align:center}
+.ob-look-phone b,.ob-look-portal b{display:block;font-size:13px;font-weight:600;margin-top:32px}
+.ob-look-phone span,.ob-look-portal span{display:block;font-size:11px;color:var(--muted,#6B7580)}
+.ob-look-cover{position:relative;aspect-ratio:380/150;border-radius:12px;background:#F6DCC8 center/cover no-repeat;cursor:grab;touch-action:none;user-select:none}
+.ob-look-cover.wide{aspect-ratio:11/2}.ob-look-cover.dragging{cursor:grabbing}
+.ob-look-logo{position:absolute;left:50%;bottom:-28px;transform:translateX(-50%);width:58px;height:58px;border-radius:50%;background:#fff;border:3px solid #F4F6F5;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+.ob-look-logo[hidden]{display:none}.ob-look-logo img{width:48px;height:48px;object-fit:contain}
+.ob-look-hint{grid-column:1/-1;margin:0;text-align:center;font-size:12.5px;color:var(--muted,#6B7580)}
 .ob-file em{font-style:normal;color:var(--muted,#6B7580);font-weight:400}
 .ob-file.has-file input[type=file]{border-color:var(--teal-text,#066B61)}
 .ob-choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -332,6 +349,39 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
     const resolutionField = $('[data-resolution]');
     form.querySelectorAll('[name="representativeAuthorityType"]').forEach((r) => r.addEventListener('change', () => { resolutionField.hidden = val('representativeAuthorityType') !== 'authorized_by_resolution'; }));
     const fileOf = (name) => { const inp = form.elements[name]; return inp && inp.files && inp.files[0] ? inp.files[0] : null; };
+    // the cover photo's previews: the app's header and the portal's Home, the logo on both; drag either to choose what
+    // shows (percent across and down, the same point the portal's Branding window keeps)
+    const look = root.querySelector('[data-ob-look]'); const lookBoxes = [...root.querySelectorAll('[data-ob-cover]')];
+    const coverFocus = { x: 50, y: 50 }; let coverNatural = null; let coverUrl = '';
+    const paintLook = () => lookBoxes.forEach((b) => { b.style.backgroundImage = coverUrl ? `url("${coverUrl}")` : ''; b.style.backgroundPosition = `${coverFocus.x}% ${coverFocus.y}%`; });
+    const lookWords = () => { root.querySelectorAll('[data-ob-name]').forEach((el) => { el.textContent = val('churchName') || 'Your church'; }); root.querySelectorAll('[data-ob-welcome]').forEach((el) => { el.textContent = val('welcomeLine'); }); };
+    form.elements.churchCoverPhoto.addEventListener('change', () => {
+      const file = fileOf('churchCoverPhoto'); if (coverUrl) URL.revokeObjectURL(coverUrl);
+      coverUrl = file ? URL.createObjectURL(file) : ''; coverFocus.x = 50; coverFocus.y = 50; coverNatural = null; look.hidden = !coverUrl;
+      if (coverUrl) { const img = new Image(); img.onload = () => { coverNatural = { w: img.naturalWidth, h: img.naturalHeight }; }; img.src = coverUrl; }
+      lookWords(); paintLook();
+    });
+    form.elements.churchLogoDocument.addEventListener('change', () => {
+      const file = fileOf('churchLogoDocument'); root.querySelectorAll('[data-ob-logo]').forEach((el) => { el.hidden = !file; if (file) el.querySelector('img').src = URL.createObjectURL(file); });
+    });
+    form.elements.welcomeLine.addEventListener('input', lookWords); form.elements.churchName.addEventListener('input', lookWords);
+    lookBoxes.forEach((box) => {
+      let drag = null;
+      box.addEventListener('pointerdown', (e) => {
+        if (!coverNatural) return; e.preventDefault(); box.setPointerCapture(e.pointerId); box.classList.add('dragging');
+        const bw = box.clientWidth, bh = box.clientHeight, scale = Math.max(bw / coverNatural.w, bh / coverNatural.h);
+        drag = { x: e.clientX, y: e.clientY, fx: coverFocus.x, fy: coverFocus.y, ox: coverNatural.w * scale - bw, oy: coverNatural.h * scale - bh };
+      });
+      box.addEventListener('pointermove', (e) => {
+        if (!drag) return; const c = (n) => Math.max(0, Math.min(100, Math.round(n)));
+        if (drag.ox > 1) coverFocus.x = c(drag.fx - ((e.clientX - drag.x) / drag.ox) * 100);
+        if (drag.oy > 1) coverFocus.y = c(drag.fy - ((e.clientY - drag.y) / drag.oy) * 100);
+        paintLook();
+      });
+      const end = () => { drag = null; box.classList.remove('dragging'); };
+      box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+    });
+
     // the cover photo is shrunk here (longest side 1280 px, JPEG) so it is small enough for the app and the upload
     const coverPayload = (file) => new Promise((resolve, reject) => {
       if (!file) return resolve('');
@@ -490,7 +540,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
           activatePayments: true, paymentProvider: 'paystack', paystackConnectRequested: true,
           settlementBankName: val('settlementBankName'), settlementAccountName: val('settlementAccountName'), settlementAccountNumber: val('settlementAccountNumber').replace(/\s+/g, ''), settlementBranchCode: val('settlementBranchCode'), settlementAccountType: val('settlementAccountType'),
           bankProofFreshnessConfirmed: true, launchFunds,
-          churchCoverPhoto: cover, welcomeLine: val('welcomeLine'),
+          churchCoverPhoto: cover, churchCoverFocus: { x: coverFocus.x, y: coverFocus.y }, welcomeLine: val('welcomeLine'),
           cipcDocument: cipc, churchLogoDocument: logo, representativeIdDocument: repId, proofOfAddressDocument: addr,
           registrationNumber: val('registrationNumber'), representativeIdNumber: val('representativeIdNumber').replace(/\D/g, ''),
           representativeAuthorityType: val('representativeAuthorityType'), representativeAuthorityConfirmed: true, representativeAuthorizationDocument: resolution,

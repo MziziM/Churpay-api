@@ -45,8 +45,9 @@ test("calendar: photos are checked before saving, never loaded with the year, an
 });
 
 test("sign-up form: optional cover photo and welcome line, given to the church at approval (2026-10-28)", async () => {
-  assert.deepEqual(cleanOnboardingLook({}), { cover: null, welcome: null });
-  assert.deepEqual(cleanOnboardingLook({ churchCoverPhoto: PNG, welcomeLine: "  Welcome   home. " }), { cover: PNG, welcome: "Welcome home." });
+  assert.deepEqual(cleanOnboardingLook({}), { cover: null, welcome: null, focus: null });
+  assert.deepEqual(cleanOnboardingLook({ churchCoverPhoto: PNG, welcomeLine: "  Welcome   home. " }), { cover: PNG, welcome: "Welcome home.", focus: { x: 50, y: 50 } });
+  assert.deepEqual(cleanOnboardingLook({ churchCoverPhoto: PNG, churchCoverFocus: { x: 10, y: 140 } }).focus, { x: 10, y: 100 }, "the sign-up drag is kept");
   assert.equal(cleanOnboardingLook({ welcomeLine: "x".repeat(200) }).welcome.length, 140);
   assert.throws(() => cleanOnboardingLook({ churchCoverPhoto: "data:image/svg+xml;base64,PHN2Zz4=" }), /JPG, PNG or WebP/);
 
@@ -54,21 +55,23 @@ test("sign-up form: optional cover photo and welcome line, given to the church a
   const db = { none: async (sql, params) => { calls.push({ sql, params }); } };
   assert.equal(await applyOnboardingLook(db, "c1", { cover: null, welcome: null }), false);
   assert.equal(calls.length, 0, "nothing given, nothing written");
-  assert.equal(await applyOnboardingLook(db, "c1", { cover: PNG, welcome: "Welcome home." }), true);
+  assert.equal(await applyOnboardingLook(db, "c1", { cover: PNG, welcome: "Welcome home.", focus: { x: 20, y: 70 } }), true);
   assert.match(calls[0].sql, /insert into church_looks/);
   assert.match(calls[0].sql, /coalesce\(church_looks\.cover_data_url/, "never overwrites a look the church already set");
   assert.equal(calls[0].params[1], PNG);
-  assert.equal(calls[0].params[3], "Welcome home.");
+  assert.deepEqual([calls[0].params[3], calls[0].params[4]], [20, 70]);
+  assert.equal(calls[0].params[5], "Welcome home.");
 
   const pub = await readFile(new URL("../src/routes.public.js", import.meta.url), "utf8");
   assert.match(pub, /cleanOnboardingLook\(req\.body\)/);
   assert.match(pub, /church_cover_data_url = \$2, welcome_line = \$3/);
   const sup = await readFile(new URL("../src/routes.super.js", import.meta.url), "utf8");
-  assert.match(sup, /applyOnboardingLook\(t, churchId, \{ cover: request\.church_cover_data_url, welcome: request\.welcome_line \}\)/);
+  assert.match(sup, /applyOnboardingLook\(t, churchId, \{ cover: request\.church_cover_data_url, welcome: request\.welcome_line, focus: \{ x: request\.church_cover_focus_x, y: request\.church_cover_focus_y \} \}\)/);
   const site = await readFile(new URL("../../churpay-site/src/components/Onboarding.astro", import.meta.url), "utf8");
   assert.match(site, /name="churchCoverPhoto"/);
   assert.match(site, /name="welcomeLine" type="text" maxlength="140"/);
-  assert.match(site, /churchCoverPhoto: cover, welcomeLine: val\('welcomeLine'\)/);
+  assert.match(site, /churchCoverPhoto: cover, churchCoverFocus: \{ x: coverFocus\.x, y: coverFocus\.y \}, welcomeLine: val\('welcomeLine'\)/);
+  assert.match(site, /data-ob-cover/, "the sign-up form shows the app and portal previews to drag");
 });
 
 test("cover photo: dragged to choose what shows, kept as percent and used everywhere (2026-10-28)", async () => {
@@ -82,6 +85,7 @@ test("cover photo: dragged to choose what shows, kept as percent and used everyw
 
   const modal = await readFile(new URL("../public/admin/beta-church-look.js", import.meta.url), "utf8");
   assert.match(modal, /pointerdown/, "the preview is dragged");
+  assert.match(modal, /On the portal\\'s Home/, "a portal preview beside the app one");
   assert.match(modal, /coverFocus: \{ x: focus\.x, y: focus\.y \}/);
   assert.doesNotMatch(modal, /type="checkbox"/, "no tick box: Remove is a button");
   assert.match(modal, /class="modal look-modal"/, "the sunset modal, like the calendar");
