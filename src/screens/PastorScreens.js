@@ -75,8 +75,10 @@ import {
   searchAdminChurchLifeCheckInMembers,
   recordChurchLifeNewConvertDecision,
   getPurchase,
+  getMyChurchProfile,
 } from "../api";
 import { appAlert } from "../components/ui/notice";
+import { ChurchHeader, useChurchLook } from "../components/ui/ChurchHeader";
 
 // ---------------------------------------------------------------------------
 // Inlined dependency stubs
@@ -1393,6 +1395,9 @@ function PastorHomeScreen({ navigation }) {
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const pastorFirstName = useMemo(() => getPastorFirstName(profile), [profile]);
   const pastorGreeting = useMemo(() => getPastorGreeting(), []);
+  const churchLook = useChurchLook(profile, getMyChurchProfile);
+  const pastorLogo = String(profile?.churchLogoUrl || profile?.organizationLogoUrl || profile?.logoUrl || "").trim();
+  const pastorHasLook = !!(churchLook?.coverUrl || pastorLogo);
 
   const loadScreen = useCallback(
     async ({ silent = false } = {}) => {
@@ -1502,18 +1507,30 @@ function PastorHomeScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : (
         <View style={{ gap: ui(12) }}>
-          <PChurchHd eyebrow={formatPastorLongDate()} name={profile?.fullName || profile?.name} title={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} />
+          {churchLook?.coverUrl || pastorLogo ? (
+            <ChurchHeader name={profile?.churchName || profile?.organization?.name} logoUri={pastorLogo} coverUrl={churchLook?.coverUrl} kicker={formatPastorLongDate()} welcomeLine={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} detail={
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("PastorServices")} style={({ pressed }) => ({ alignItems: "center", gap: ui(2), opacity: pressed ? 0.85 : 1 })}>
+                <RNText style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("This week")} · {nextService ? `${pastorServiceDayLabel(nextService.serviceDate)} · ${formatPastorShortDate(nextService.serviceDate)}` : t("This Sunday")}</RNText>
+                <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), textAlign: "center" }}>{nextService ? `${formatPastorTime(nextService)} ${nextService.serviceName || t("Celebration")}` : t("No service scheduled")}</RNText>
+                {!nextService ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Plan the next service under Services.")}</RNText> : null}
+                {nextService ? <Bricks pct={readinessPct} height={ui(9)} style={{ marginTop: ui(8), alignSelf: "stretch" }} /> : null}
+                {nextService && readinessLine ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), marginTop: ui(4) }}>{readinessLine}</RNText> : null}
+              </Pressable>
+            } />
+          ) : (
+            <PChurchHd eyebrow={formatPastorLongDate()} name={profile?.fullName || profile?.name} title={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} />
+          )}
           <TwoColumns
           left={<>
-          <PMon>{t("This week")}</PMon>
-          <PSundayCard
+          {pastorHasLook ? null : <PMon>{t("This week")}</PMon>}
+          {pastorHasLook ? null : <PSundayCard
             eyebrow={nextService ? `${pastorServiceDayLabel(nextService.serviceDate)} · ${formatPastorShortDate(nextService.serviceDate)}` : t("This Sunday")}
             title={nextService ? `${formatPastorTime(nextService)} ${nextService.serviceName || t("Celebration")}` : t("No service scheduled")}
             meta={nextService ? [nextService.location || nextService.campusName || profile?.churchName, nextService.doorsOpenAt ? t("doors {time}", { time: nextService.doorsOpenAt }) : null].filter(Boolean).join(" · ") : t("Plan the next service under Services.")}
             pct={readinessPct}
             readiness={readinessLine}
             onPress={() => navigation.navigate("PastorServices")}
-          />
+          />}
           <PPurchaseWaiting navigation={navigation} />
           {attentionRows.length ? (
             <View style={{ gap: ui(8) }}>

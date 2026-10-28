@@ -75,7 +75,7 @@ export async function setGuestDetails(details) {
   } catch (_err) {}
 }
 
-/* ---------------- Church picker (used when no church is remembered, and by "Change") ---------------- */
+/* ---------------- Church picker (used when no church is remembered, and by "Switch church") ---------------- */
 function ChurchPicker({ onPick, onClose, canClose }) {
   const { palette, fonts } = useTheme();
   const { t } = useI18n();
@@ -219,7 +219,7 @@ export function GuestGiveScreen({ navigation, route }) {
       {/* church header: the same one as member Home and the web give page (ChurchHeader) */}
       {guestLogo || context?.church?.coverUrl ? (
         <ChurchHeader name={church?.name || context?.church?.name || joinCode} logoUri={guestLogo} coverUrl={context?.church?.coverUrl} welcomeLine={context?.church?.welcomeLine} kicker={t("Giving as a guest")}>
-          <SmallButton tone="ghost" label={t("Change")} onPress={() => setPicking(true)} />
+          <SmallButton tone="ghost" label={t("Switch church")} onPress={() => setPicking(true)} />
         </ChurchHeader>
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
@@ -227,7 +227,7 @@ export function GuestGiveScreen({ navigation, route }) {
             <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Giving as a guest")}</Text>
             <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{church?.name || context?.church?.name || joinCode}</Text>
           </View>
-          <SmallButton tone="ghost" label={t("Change")} onPress={() => setPicking(true)} />
+          <SmallButton tone="ghost" label={t("Switch church")} onPress={() => setPicking(true)} />
         </View>
       )}
 

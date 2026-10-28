@@ -3,7 +3,7 @@ import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowH
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider, useI18n, tk, tr } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
-import { ChurchHeader } from "./src/components/ui/ChurchHeader";
+import { ChurchHeader, useChurchLook } from "./src/components/ui/ChurchHeader";
 import { CardArt, cardArtKind, PayCardRow, SegRow, Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider, resolvePalette } from "./src/illustrations";
@@ -7233,7 +7233,7 @@ function IosGivingLinkScreen({ navigation }) {
           <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
           <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
         </View>
-        <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", {})} />
+        <SmallButton tone="ghost" label={t("Switch church")} onPress={() => switchGivingMode(navigation, "EXTERNAL", {})} />
       </View>
 
       <Pressable
@@ -8199,7 +8199,7 @@ function GiveScreen({ navigation, route }) {
           {lookLinks.map((link) => (
             <SmallButton key={link.kind} tone={link.kind === "live" ? "action" : "ghost"} label={t(link.label)} onPress={() => Linking.openURL(link.url).catch(() => {})} />
           ))}
-          <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
+          <SmallButton tone="ghost" label={t("Switch church")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
         </ChurchHeader>
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
@@ -8207,7 +8207,7 @@ function GiveScreen({ navigation, route }) {
             <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
             <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
           </View>
-          <SmallButton tone="ghost" label={t("Change")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
+          <SmallButton tone="ghost" label={t("Switch church")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
         </View>
       )}
 
@@ -8712,7 +8712,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
           <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Giving to")}</Text>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{externalContext?.church?.name || t("Church")}</Text>
         </View>
-        <SmallButton tone="ghost" label={t("Change")} onPress={resetChurch} />
+        <SmallButton tone="ghost" label={t("Switch church")} onPress={resetChurch} />
       </View>
       {isOwnChurchTarget ? <SunsetBanner icon="home-outline" title={t("This is your own church")} text={t("Give to it from Home.")} actionLabel={t("Home")} onAction={goHome} /> : null}
       {loading ? <LoadingCards count={2} /> : null}
@@ -8910,6 +8910,9 @@ function ChurchLifeScreen({ navigation, route }) {
   const viewportHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
   const viewportWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
   const { token, profile, booting } = useContext(AuthContext);
+  // the church's own look at the top of Church Life (founder 2026-10-28: "one tile" with today's service)
+  const lifeLook = useChurchLook(profile, getMyChurchProfile);
+  const lifeLogoUri = getChurchLogoUri(profile);
   const sessionToken = token || getToken();
   const kioskMode = isKioskMode(profile);
   const kioskDeviceMode = normalizeDeviceMode(
@@ -11233,6 +11236,9 @@ function ChurchLifeScreen({ navigation, route }) {
             ) : null
           }
         />
+        {!lifeDoneState && (activeAction === "checkin" || activeAction === "children") && (lifeLook?.coverUrl || lifeLogoUri) ? (
+          <ChurchHeader name={profile?.churchName || profile?.organization?.name || t("Your church")} logoUri={lifeLogoUri} coverUrl={lifeLook?.coverUrl} welcomeLine={lifeLook?.welcomeLine} />
+        ) : null}
 
         {hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
           <SunsetBanner icon="document-text-outline" title={t("Volunteer terms pending")} actionLabel={t("Open volunteer")} onAction={() => openLifeTool("volunteer")} />
@@ -12180,7 +12186,23 @@ function ChurchLifeScreen({ navigation, route }) {
       {!loading && status?.active ? (
         <TwoColumns
           left={<>
-          {selectedService ? (
+          {lifeLook?.coverUrl || lifeLogoUri ? (
+            <ChurchHeader
+              name={profile?.churchName || profile?.organization?.name || t("Your church")}
+              logoUri={lifeLogoUri}
+              coverUrl={lifeLook?.coverUrl}
+              welcomeLine={lifeLook?.welcomeLine}
+              detail={selectedService ? (
+                <View style={{ alignItems: "center", gap: ui(2) }}>
+                  <Text numberOfLines={1} style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase" }}>{lifeServiceEyebrow(selectedService)}</Text>
+                  <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{lifeServiceTitle(selectedService)}</Text>
+                </View>
+              ) : null}
+            >
+              {selectedService && canCheckInFromHome ? <SmallButton label={t(lifeMemberCheckedIn ? t("Checked in") : t("Check in"))} onPress={() => openLifeTool("checkin")} /> : null}
+              {selectedService && lifeHasChildrenTool ? <SmallButton label={t("Kids QR")} tone="ghost" onPress={openKidsQr} /> : null}
+            </ChurchHeader>
+          ) : selectedService ? (
             <View style={{ overflow: "hidden", borderRadius: ui(22), backgroundColor: art.sky, minHeight: ui(132), flexDirection: "row", alignItems: "center" }}>
               <View style={{ flex: 1, minWidth: ui(0), paddingTop: ui(14), paddingBottom: ui(14), paddingLeft: ui(16) }}>
                 <Text numberOfLines={1} style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase", marginBottom: ui(2) }}>

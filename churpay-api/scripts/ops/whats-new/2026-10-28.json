@@ -1,0 +1,26 @@
+[
+  {
+    "at": "2026-10-28T07:00:00+02:00",
+    "title": "Your church on the portal's Home",
+    "body": "The portal's Home now opens with your cover photo, logo and welcome line, the same as members see in the app.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-10-28T07:30:00+02:00",
+    "title": "Your church on Church Life",
+    "body": "Church Life, Check in and Kids check-in open with your cover photo and logo; today's service sits in the same card.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-10-28T07:31:00+02:00",
+    "title": "Your church on the pastor's Home",
+    "body": "The pastor's Home now opens with your cover photo and logo, the greeting and this week's service in one card.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-10-28T07:32:00+02:00",
+    "title": "Switch church",
+    "body": "On the giving screens the button to give to another church now says Switch church instead of Change.",
+    "audience": "ALL"
+  }
+]
