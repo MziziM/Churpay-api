@@ -90,6 +90,15 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .greet.sun{display:grid;grid-template-columns:1fr 220px;gap:20px;align-items:center;background:var(--art-pale2);border-radius:24px;padding:22px 26px;margin:0 0 18px}
 .greet.sun h1{font-size:30px;font-weight:600;letter-spacing:-.02em;margin:0}
 .greet.sun p{color:var(--muted);font-size:14px;margin:4px 0 0}
+.greet.sun.has-look{grid-template-columns:1fr;gap:0;padding:0;background:var(--card);overflow:hidden}
+.greet.sun.has-look>div:not(.church-hd){padding:4px 26px 22px}
+.church-hd{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding-bottom:14px}
+.church-cover{width:100%;height:200px;background-size:cover;background-position:center}
+.church-logo{width:132px;height:132px;border-radius:50%;background:#fff;border:5px solid var(--card);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.church-cover+.church-logo{margin-top:-66px}
+.church-hd>.church-logo:first-child{margin-top:22px}
+.church-logo img{width:112px;height:112px;object-fit:contain}
+.church-hd b{font-size:22px;font-weight:600;margin-top:6px}.church-hd span{color:var(--muted);font-size:14px}
 .greet-art{height:132px}.greet-art svg{width:100%;height:100%;display:block}
 .sun-line{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px;margin-top:14px}
 .sun-line svg{width:44px;height:41px;display:block}
@@ -346,6 +355,7 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
   .nv-top .who-menu{width:auto;align-self:center;margin-left:auto}.nv-top .who-menu .me{display:inline-flex!important}
   .admin-acct{margin-left:auto;align-self:center}.admin-acct-btn{display:grid}
   .greet.sun{grid-template-columns:1fr;padding:16px}.greet.sun h1{font-size:24px}.greet-art{display:none}
+  .greet.sun.has-look{padding:0}.greet.sun.has-look>div:not(.church-hd){padding:4px 16px 16px}.church-cover{height:140px}.church-logo{width:104px;height:104px}.church-cover+.church-logo{margin-top:-52px}.church-logo img{width:88px;height:88px}.church-hd b{font-size:19px}
   .sun-line{grid-template-columns:36px 1fr;gap:10px}.sun-line .chip{grid-column:2}
   .nv-grid,.nv-grid.hy3{grid-template-columns:1fr}.nv-grid > [style*="span 2"]{grid-column:auto!important}.section-tabs{flex-wrap:nowrap}.docs{grid-template-columns:1fr 1fr}
 }

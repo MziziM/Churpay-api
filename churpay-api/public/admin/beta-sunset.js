@@ -329,6 +329,7 @@
     };
     return H[tab];
   }
+  function heroLook() { var c = live().church || {}, look = c.look || {}, logo = c.logoUrl || c.logo_url || ''; return look.coverUrl || logo ? { cover: look.coverUrl || '', logo: logo, welcome: look.welcomeLine || '' } : null; }
   function placeHeroes() {
     $$('.panel[data-panel]').forEach(function (panel) {
       var panelName = panel.getAttribute('data-panel');
@@ -341,9 +342,13 @@
       if (!d) return;
       var hero = $('[data-beta-hero]', panel);
       var html = '<div><h1>' + esc(d.h1) + '</h1><p>' + esc(d.p) + '</p><div class="sun-line">' + svg(d.ob) + '<div><b>' + esc(d.b) + '</b><span>' + esc(d.s) + '</span></div>' + (d.chip ? (d.act ? '<a class="chip" data-hero-act="' + esc(d.act) + '">' : '<a class="chip" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '"' + (d.go[2] ? ' data-go-card="' + esc(d.go[2]) + '"' : '') + '>') + esc(d.chip) + '</a>' : '') + '</div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
+      // Home carries the same church header as the member app (founder 2026-10-28): cover photo, logo centred on it, name, welcome line
+      var ownLook = IS_ADMIN && tab === 'home' ? heroLook() : null;
+      if (ownLook) html = '<div class="church-hd">' + (ownLook.cover ? '<div class="church-cover" style="background-image:url(&quot;' + esc(ownLook.cover) + '&quot;)"></div>' : '') + (ownLook.logo ? '<div class="church-logo"><img alt="" src="' + esc(ownLook.logo) + '"></div>' : '') + '<b>' + esc(churchName() || 'Your church') + '</b>' + (ownLook.welcome ? '<span>' + esc(ownLook.welcome) + '</span>' : '') + '</div>' + html.replace('<div class="greet-art">' + svg(d.il, d.vb) + '</div>', '');
       if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab || panelName); panel.insertBefore(hero, panel.firstChild); }
       // the beta shows blocks per section page; the hero belongs to every section of its tab
       var keys = IS_ADMIN ? sectionKeys(panel) : []; if (keys.length && hero.getAttribute('data-section-page') !== keys.join(' ')) hero.setAttribute('data-section-page', keys.join(' '));
+      hero.classList.toggle('has-look', !!ownLook); hero.classList.toggle('has-cover', !!(ownLook && ownLook.cover));
       hero.hidden = false; hero.style.display = '';
       if (hero.getAttribute('data-html') !== html) { hero.innerHTML = html; hero.setAttribute('data-html', html); }
     });
