@@ -143,9 +143,9 @@ test("every Ask AI window opens with our picture: CHUR AI in the owner and churc
 
 test("Growth › Social and Brand: the pills and their pages line up, the plans open for the owner only", async () => {
   const html = await read("../public/super/beta.html");
-  const growth = html.slice(html.indexOf('<section class="panel" data-panel="growth">'), html.indexOf('</section>', html.indexOf('data-page="brand"')));
-  const pills = [...growth.matchAll(/<span class="qa-label">([^<]+)<\/span>/g)].map((m) => m[1].toLowerCase());
-  const pages = [...growth.matchAll(/class="section-page[^"]*" data-page="([a-z]+)"/g)].map((m) => m[1]);
+  const growth = html.slice(html.indexOf('<section class="panel" data-panel="growth">'), html.indexOf('</section>', html.indexOf('data-page="kid-bands"')));
+  const pills = [...growth.matchAll(/<span class="qa-label">([^<]+)<\/span>/g)].map((m) => m[1].toLowerCase().replace(/^kids bands$/, "kid-bands"));
+  const pages = [...growth.matchAll(/class="section-page[^"]*" data-page="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(pages, pills, "pills switch pages by position, so the order must match");
   assert.match(html, /<script src="\/super\/growth-social\.js"><\/script>/);
   assert.match(await read("../src/routes.super-company.js"), /router\.get\("\/growth\/social-plan", requireOwner/);

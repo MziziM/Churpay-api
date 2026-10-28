@@ -2055,6 +2055,17 @@ export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, c
   return request(`/admin/church-life/children-check-ins/${encodeURIComponent(id)}/pickup`, { method: "POST", body });
 }
 
+// Kids wristbands (2026-10-28): is this church's desk on bands, and the band the desk just put on a checked-in child
+export function getAdminChurchLifeKidBands() {
+  return request("/admin/church-life/kid-bands");
+}
+
+export function attachAdminChurchLifeChildBand(checkInId, code) {
+  const id = String(checkInId || "").trim();
+  if (!id) return Promise.reject(new Error("checkInId is required"));
+  return request(`/admin/church-life/children-check-ins/${encodeURIComponent(id)}/band`, { method: "POST", body: { code: String(code || "").trim() } });
+}
+
 export function verifyAdminChurchLifeChildPickupToken(token) {
   const input = token && typeof token === "object" ? token : { token };
   const value = String(input.token || "").trim();

@@ -2059,3 +2059,16 @@ Watch live,Buka bukhoma,Shebella e phela
 Website,Iwebhusayithi,Websaete
 Next up,Okulandelayo,Se latelang
 Switch church,Shintsha isonto,Fetola kereke
+Could not save the band.,Asikwazanga ukulondoloza ibhande.,Ha re a ka ra boloka lebanta.
+Scan the band,Skena ibhande,Skena lebanta
+Or type the band number,Noma thayipha inombolo yebhande,Kapa thaepa nomoro ya lebanta
+Scan the band on {name},Skena ibhande lika-{name},Skena lebanta la {name}
+the child,ingane,ngwana
+Hold the band's QR code up to the camera.,Bamba ikhodi ye-QR yebhande phambi kwekhamera.,Tshwara khoutu ya QR ya lebanta pela khamera.
+Put a band on the child and scan it. Give the parent the stub.,Faka ibhande enganeni bese uyaliskena. Nika umzali isiqephu.,Kenya lebanta ho ngwana mme o le skene. Nea motswadi karolo e kgaolwang.
+Put a band on each child and scan it ({n} to go). Give the parent the stubs.,Faka ibhande enganeni ngayinye bese uyaliskena (kusele {n}). Nika umzali iziqephu.,Kenya lebanta ho ngwana ka mong mme o le skene (ho sala {n}). Nea motswadi dikarolo tse kgaolwang.
+Every child has a band. Give the parent the stubs.,Zonke izingane zinamabhande. Nika umzali iziqephu.,Bana bohle ba na le mabanta. Nea motswadi dikarolo tse kgaolwang.
+Print labels instead,Phrinta amalebula esikhundleni salokho,Hatisa dileibole ho e na le moo
+A band on each child,Ibhande enganeni ngayinye,Lebanta ho ngwana ka mong
+Or scan the band or the parent's app,Noma skena ibhande noma i-app yomzali,Kapa skena lebanta kapa app ya motswadi
+Band: {bands},Ibhande: {bands},Lebanta: {bands}

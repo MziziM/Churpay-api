@@ -26,7 +26,13 @@
   {
     "at": "2026-10-28T09:00:00+02:00",
     "title": "Move your cover photo",
-    "body": "In Admin \u203a Branding, drag your cover photo to choose what shows. The app, the portal and the give page show that part.",
+    "body": "In Admin › Branding, drag your cover photo to choose what shows. The app, the portal and the give page show that part.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-10-28T12:00:00+02:00",
+    "title": "Kids wristbands",
+    "body": "Ask us for wristbands: the kids desk scans a band onto each child instead of a sticker, and pickup scans it too. Stickers still work.",
+    "audience": "PAYING"
   }
 ]

@@ -834,8 +834,62 @@ function KidsScreen(props) {
 }
 
 /* ---------- 5. Pickup code + label ---------- */
-function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint }) {
+// Kids wristbands (2026-10-28): the desk puts a band on each child and scans it (or types its number). A visiting child
+// keeps the printed label: it carries the code the guardian shows at pickup.
+const BAND_CHARS = /[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g;
+function BandRow({ row, onAttach }) {
   const k = useK();
+  const [scanning, setScanning] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async (code) => {
+    if (busy) return;
+    setBusy(true); setError("");
+    const result = await onAttach(row.id, code);
+    setBusy(false);
+    if (!result?.ok) setError(result?.error || t("Could not save the band."));
+    else setTyped("");
+  };
+  const update = (value) => {
+    const next = String(value || "").toUpperCase().replace(BAND_CHARS, "").slice(0, 6);
+    setTyped(next);
+    if (next.length === 6) void save(next);
+  };
+  return (
+    <View style={{ backgroundColor: C.card, borderRadius: k(16), paddingVertical: k(16), paddingHorizontal: k(18), gap: k(10), borderWidth: 1, borderColor: row.bandCode ? C.tealSoft : C.line }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: k(10) }}>
+        <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontFamily: F.semi, fontSize: k(22) }}>{row.childName || t("Child")}</Text>
+        {row.bandCode ? <Ionicons name="checkmark-circle" size={k(24)} color={C.tealDeep} /> : busy ? <ActivityIndicator color={C.tealDeep} /> : null}
+      </View>
+      {row.bandCode ? (
+        <Text style={{ color: C.tealDeep, fontFamily: F.semi, fontSize: k(30), letterSpacing: k(3) }}>{row.bandCode}</Text>
+      ) : (
+        <>
+          <Big tone="teal" icon="qr-code-outline" label={t("Scan the band")} onPress={() => setScanning(true)} disabled={busy} />
+          <View style={{ backgroundColor: C.page, borderRadius: k(14), paddingVertical: k(10), paddingHorizontal: k(14) }}>
+            <TextInput value={typed} onChangeText={update} placeholder={t("Or type the band number")} placeholderTextColor={C.faint} autoCapitalize="characters" autoCorrect={false} maxLength={7} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(20), letterSpacing: typed ? k(3) : 0, padding: 0 }} />
+          </View>
+        </>
+      )}
+      {error ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{error}</Text> : null}
+      <PassScanner
+        visible={scanning}
+        startFacing="back"
+        title={t("Scan the band on {name}", { name: firstName(row.childName) || t("the child") })}
+        line={t("Hold the band's QR code up to the camera.")}
+        onClose={() => setScanning(false)}
+        onScanned={(data) => { setScanning(false); void save(data); }}
+      />
+    </View>
+  );
+}
+
+function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint, kidBands, onAttachKidBand }) {
+  const k = useK();
+  const bandRows = kidBands?.enabled === true && onAttachKidBand ? (Array.isArray(pickup?.checkIns) ? pickup.checkIns : []).filter((row) => row?.id && row.visitor !== true) : [];
+  const bandsOn = bandRows.length > 0;
+  const bandsLeft = bandRows.filter((row) => !row.bandCode).length;
   const token = String(pickup?.token || "").trim();
   const qr = String(pickup?.qrPayload || pickup?.pickupTokenQrPayload || "").trim();
   const names = Array.isArray(pickup?.children) && pickup.children.length ? pickup.children.map((c) => (typeof c === "string" ? c : childName(c))) : String(pickup?.childName || "").split(/\s*(?:,|&| and )\s*/).filter(Boolean);
@@ -859,18 +913,33 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
             </View>
             {qr ? <View style={{ padding: k(8), borderRadius: k(14), backgroundColor: "#FFFFFF" }}><QRCode value={qr} size={k(104)} /></View> : null}
           </View>
+          {bandsOn ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(10) }}>
+            <Ionicons name={bandsLeft ? "watch-outline" : "checkmark-circle"} size={k(22)} color={C.tealDeep} />
+            <Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(16), flex: 1 }}>{bandsLeft ? t(bandsLeft === 1 ? tk("Put a band on the child and scan it. Give the parent the stub.") : tk("Put a band on each child and scan it ({n} to go). Give the parent the stubs."), { n: bandsLeft }) : t("Every child has a band. Give the parent the stubs.")}</Text>
+          </View>
+          ) : (
           <View style={{ flexDirection: "row", alignItems: "center", gap: k(10) }}>
             <Ionicons name="print-outline" size={k(22)} color={C.tealDeep} />
             <Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(16) }}>{printerConfig ? t((names.length || 1) === 1 ? tk("1 label printing on {printer}") : tk("{n} labels printing on {printer}"), { n: names.length || 1, printer: printerConfig.name || printerConfig.model || t("the label printer") }) : t("No printer set — show the parent this code")}</Text>
           </View>
+          )}
           <View style={{ flex: 1 }} />
           <View style={{ flexDirection: "row", gap: k(10) }}>
             <Big tone="teal" label={t("Next family")} onPress={onNext} style={{ flex: 1 }} />
-            <Big tone="ghost" label={t("Reprint labels")} onPress={onReprint} style={{ flex: 1 }} />
+            {bandsOn ? <Big tone="ghost" label={t("Print labels instead")} onPress={onReprint} style={{ flex: 1 }} /> : <Big tone="ghost" label={t("Reprint labels")} onPress={onReprint} style={{ flex: 1 }} />}
           </View>
         </>
       }
       side={
+        bandsOn ? (
+        <>
+          <Lab>{t("A band on each child")}</Lab>
+          <ScrollView contentContainerStyle={{ gap: k(12) }}>
+            {bandRows.map((row) => <BandRow key={row.id} row={row} onAttach={onAttachKidBand} />)}
+          </ScrollView>
+        </>
+        ) : (
         <>
           <Lab>{t("What prints")}</Lab>
           {(names.length ? names : [t("Child")]).slice(0, 3).map((name, i) => (
@@ -882,20 +951,22 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
             </View>
           ))}
         </>
+        )
       }
     />
   );
 }
 
 /* ---------- 6. Pickup / release ---------- */
-function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease, onChooseCollector, onConfirmGuardian }) {
+function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease, onChooseCollector, onConfirmGuardian, bandsOn = false }) {
   const k = useK();
   const inputRef = useRef(null);
   const LEN = 4;
   const MAX = 5; // older five-character codes stay valid
-  const typed = String(pickupManualCode || "").replace(/\s/g, "").toUpperCase().slice(0, MAX);
+  const TYPED_MAX = bandsOn ? 6 : MAX; // at a church on wristbands the desk can also type a band's six characters
+  const typed = String(pickupManualCode || "").replace(/\s/g, "").toUpperCase().slice(0, TYPED_MAX);
   const lastVerified = useRef("");
-  const code = typed || (pickupResult ? String(pickupResult?.pickupToken || pickupResult?.token || lastVerified.current || "").toUpperCase().slice(0, MAX) : "");
+  const code = typed || (pickupResult ? String(pickupResult?.pickupToken || pickupResult?.token || lastVerified.current || "").toUpperCase().slice(0, TYPED_MAX) : "");
   const boxes = Math.max(LEN, code.length);
   const matches = Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length ? pickupResult.siblings : pickupResult ? [pickupResult] : [];
   // who may collect (2026-09-26): the desk taps the person in front of them; only allowed people can be chosen
@@ -911,12 +982,13 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if ((typed.length === LEN || typed.length === MAX) && lastVerified.current !== typed && !childrenSubmitting) {
+    const ready = bandsOn ? (typed.length === LEN && /^\d+$/.test(typed)) || typed.length === TYPED_MAX : typed.length === LEN || typed.length === MAX;
+    if (ready && lastVerified.current !== typed && !childrenSubmitting) {
       lastVerified.current = typed;
       onVerify && onVerify(typed);
     }
-  }, [typed, childrenSubmitting, onVerify]);
-  const update = (value) => setPickupManualCode(String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, MAX));
+  }, [typed, childrenSubmitting, onVerify, bandsOn]);
+  const update = (value) => setPickupManualCode(String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, TYPED_MAX));
   return (
     <Split
       landscape={landscape}
@@ -925,13 +997,13 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
           <H2>{t("Enter the pickup code")}</H2>
           <Pressable onPress={() => inputRef.current?.focus()} style={{ flexDirection: "row", gap: k(12) }}>
             {Array.from({ length: boxes }, (_, i) => (
-              <View key={i} style={{ width: k(92), height: k(112), borderRadius: k(20), backgroundColor: C.card, alignItems: "center", justifyContent: "center", borderWidth: code[i] ? 2 : 1.5, borderColor: code[i] ? C.action : C.line }}>
-                <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(52) }}>{code[i] || ""}</Text>
+              <View key={i} style={[{ width: k(92), height: k(112), borderRadius: k(20), backgroundColor: C.card, alignItems: "center", justifyContent: "center", borderWidth: code[i] ? 2 : 1.5, borderColor: code[i] ? C.action : C.line }, boxes > 5 ? { width: k(74) } : null]}>
+                <Text style={[{ color: C.ink, fontFamily: F.semi, fontSize: k(52) }, boxes > 5 ? { fontSize: k(44) } : null]}>{code[i] || ""}</Text>
               </View>
             ))}
-            <TextInput ref={inputRef} value={typed} onChangeText={update} autoCapitalize="characters" autoCorrect={false} maxLength={MAX} caretHidden style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
+            <TextInput ref={inputRef} value={typed} onChangeText={update} autoCapitalize="characters" autoCorrect={false} maxLength={TYPED_MAX} caretHidden style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
           </Pressable>
-          <Big tone="ghost" icon="qr-code-outline" label={t("Or scan the label or the parent's app")} onPress={onScan} style={{ marginTop: k(6) }} />
+          <Big tone="ghost" icon="qr-code-outline" label={bandsOn ? t("Or scan the band or the parent's app") : t("Or scan the label or the parent's app")} onPress={onScan} style={{ marginTop: k(6) }} />
           {childrenSubmitting ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Checking the code…")}</Text> : null}
           <View style={{ flex: 1 }} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.artPale2, borderRadius: k(18), paddingVertical: k(14), paddingHorizontal: k(16) }}>
@@ -1248,10 +1320,10 @@ function VisitorOk({ saved, onDone }) {
 // consent), or the usher types their number and Churpay asks them on their own phone. The church sees a name and a
 // home church. Phone, birthday, address and giving stay with the home church unless the member lets this one call.
 
-function PassScanner({ visible, onClose, onScanned }) {
+function PassScanner({ visible, onClose, onScanned, title, line, startFacing = "front" }) {
   const k = useK();
   const [granted, setGranted] = useState(null);
-  const [facing, setFacing] = useState("front"); // a tablet on a stand faces the person holding up their phone
+  const [facing, setFacing] = useState(startFacing); // a tablet on a stand faces the person holding up their phone
   const locked = useRef(false);
   useEffect(() => {
     if (!visible) return undefined;
@@ -1300,8 +1372,8 @@ function PassScanner({ visible, onClose, onScanned }) {
         )}
         <View pointerEvents="none" style={{ position: "absolute", top: k(40), left: 0, right: 0, alignItems: "center" }}>
           <View style={{ backgroundColor: "rgba(27,36,48,0.82)", borderRadius: k(22), paddingVertical: k(16), paddingHorizontal: k(28), alignItems: "center", gap: k(4) }}>
-            <Text style={{ color: "#FFFFFF", fontFamily: F.semi, fontSize: k(28) }}>{t("Scan their Churpay pass")}</Text>
-            <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(16) }}>{t("They open Profile › My Churpay pass and hold it up to the camera.")}</Text>
+            <Text style={{ color: "#FFFFFF", fontFamily: F.semi, fontSize: k(28) }}>{title || t("Scan their Churpay pass")}</Text>
+            <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(16) }}>{line || t("They open Profile › My Churpay pass and hold it up to the camera.")}</Text>
           </View>
         </View>
         <View style={{ position: "absolute", left: k(40), right: k(40), bottom: k(40), flexDirection: "row", gap: k(12), justifyContent: "center" }}>
@@ -1842,10 +1914,10 @@ export function ChurchLifeKioskRedesign(props) {
   else if (visitingDone) body = <VisitingOk done={visitingDone} service={selectedService} churchName={profile?.churchName} onDone={() => setVisitingDone(null)} />;
   else if (visiting?.kind === "pass") body = <VisitingPassScreen landscape={landscape} pass={visiting} service={selectedService} churchName={profile?.churchName} busy={visitingBusy} error={visitingError} onCheckIn={onPassCheckIn} onCancel={() => { setVisiting(null); setVisitingError(""); }} />;
   else if (visiting?.kind === "ask") body = <VisitingAskScreen key={`${visiting.requestId}-${visiting.askedAt?.getTime?.() || 0}`} landscape={landscape} ask={visiting} churchName={profile?.churchName} busy={visitingBusy} error={visitingError} onConfirmed={onAskConfirmed} onAskAgain={onAskAgain} onRegisterInstead={onRegisterInstead} onCancel={() => { setVisiting(null); setVisitingError(""); }} />;
-  else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
+  else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} kidBands={props.kidBands} onAttachKidBand={props.onAttachKidBand} />;
   else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} onScanPass={() => { setVisitingError(""); setPassScannerOpen(true); }} onAskVisiting={onAskVisiting} visitingBusy={visitingBusy} visitingError={visitingError} />;
   else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} onDecisionRecorded={(done) => setVisitorSaved({ ...done, countdown: 6 })} />;
-  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onConfirmGuardian={props.onConfirmPickupGuardian} onRelease={props.onReleaseVerifiedPickup} />;
+  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onConfirmGuardian={props.onConfirmPickupGuardian} onRelease={props.onReleaseVerifiedPickup} bandsOn={props.kidBands?.enabled === true} />;
   else if (activeMode === "children") body = <KidsScreen {...props} landscape={landscape} onPickup={() => setChildrenDeskFlow("PICKUP")} />;
   else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={deviceLabel} envelopes={props.doorEnvelopeTally} onDone={backToIdle} />;
 

@@ -161,6 +161,8 @@ import {
   listAdminChurchLifeChildrenCheckIns,
   pickupAdminChurchLifeChildCheckIn,
   verifyAdminChurchLifeChildPickupToken,
+  getAdminChurchLifeKidBands,
+  attachAdminChurchLifeChildBand,
   createGivingLink,
   createCashGiving,
   getPaymentIntent,
@@ -11339,9 +11341,10 @@ function ChurchLifeScreen({ navigation, route }) {
                 const qrPayload = String(pickup?.qrPayload || item?.pickupTokenQrPayload || item?.qrPayload || "").trim();
                 if (!tokenValue && !qrPayload) return acc;
                 const key = tokenValue || qrPayload;
-                if (!acc[key]) acc[key] = { key, tokenValue, qrPayload, names: [], instructions: pickup?.instructions || "" };
+                if (!acc[key]) acc[key] = { key, tokenValue, qrPayload, names: [], bands: [], instructions: pickup?.instructions || "" };
                 const first = String(item?.childName || "").trim().split(/\s+/)[0];
                 if (first && !acc[key].names.includes(first)) acc[key].names.push(first);
+                if (item?.bandCode) acc[key].bands.push(`${first || t("Child")} ${item.bandCode}`);
                 return acc;
               }, {})
             ).map((group, index) => {
@@ -11349,6 +11352,7 @@ function ChurchLifeScreen({ navigation, route }) {
               const pickup = { instructions: group.instructions };
               const qrPayload = group.qrPayload;
               const tokenValue = group.tokenValue;
+              const bandsLine = group.bands.length ? t("Band: {bands}", { bands: group.bands.join(" \u00b7 ") }) : "";
               return (
                 <View key={String(group.key || `pickup-${index}`)} style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: memberPalette.action, borderRadius: ui(22), padding: ui(16) }}>
                   <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
@@ -11359,6 +11363,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
                       {[item?.childName, t("show this at pickup, or the usher scans it")].filter(Boolean).join(" · ")}
                     </Text>
+                    {bandsLine ? <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13), lineHeight: ui(18) }}>{bandsLine}</Text> : null}
                   </View>
                   {qrPayload ? (
                     <View style={{ padding: ui(6), borderRadius: ui(12), backgroundColor: "#ffffff" }}>
@@ -11757,13 +11762,16 @@ function ChurchLifeScreen({ navigation, route }) {
                 const qrPayload = String(pickup?.qrPayload || item?.pickupTokenQrPayload || item?.qrPayload || "").trim();
                 if (!tokenValue && !qrPayload) return acc;
                 const key = tokenValue || qrPayload;
-                if (!acc[key]) acc[key] = { key, tokenValue, qrPayload, names: [] };
+                if (!acc[key]) acc[key] = { key, tokenValue, qrPayload, names: [], bands: [] };
                 const first = String(item?.childName || "").trim().split(/\s+/)[0];
                 if (first && !acc[key].names.includes(first)) acc[key].names.push(first);
+                if (item?.bandCode) acc[key].bands.push(`${first || t("Child")} ${item.bandCode}`);
                 return acc;
               }, {})
             ).map((group, index) => {
               const names = group.names.length > 1 ? `${group.names.slice(0, -1).join(", ")} ${t("and")} ${group.names[group.names.length - 1]}` : group.names[0] || "";
+              // kids wristbands: the number on each child's band, the same as the stub the desk gave the parent
+              const bandsLine = group.bands.length ? t("Band: {bands}", { bands: group.bands.join(" \u00b7 ") }) : "";
               return (
                 <View key={String(group.key || `pickup-${index}`)} style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: memberPalette.action, borderRadius: ui(20), paddingVertical: ui(14), paddingHorizontal: ui(16) }}>
                   <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
@@ -11774,6 +11782,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
                       {[names, t("show this at pickup, or the usher scans it")].filter(Boolean).join(" \u00b7 ")}
                     </Text>
+                    {bandsLine ? <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13), lineHeight: ui(18) }}>{bandsLine}</Text> : null}
                   </View>
                   {group.qrPayload ? (
                     <View style={{ padding: ui(6), borderRadius: ui(12), backgroundColor: "#ffffff" }}>
@@ -17092,6 +17101,14 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [pickupManualCode, setPickupManualCode] = useState("");
   const [pickupResult, setPickupResult] = useState(null);
   const [pickupCodeModal, setPickupCodeModal] = useState(null);
+  // kids wristbands (2026-10-28): off unless the owner gave this church a pack; off = sticker labels as before
+  const [kidBands, setKidBands] = useState({ enabled: false, left: 0 });
+  useEffect(() => {
+    if (!kioskMode) return undefined;
+    let alive = true;
+    getAdminChurchLifeKidBands().then((res) => { if (alive) setKidBands({ enabled: res?.enabled === true, left: Number(res?.left || 0) }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [kioskMode, profile?.churchId]);
   const [printerConfig, setPrinterConfig] = useState(null);
   const [printerSettingsOpen, setPrinterSettingsOpen] = useState(false);
   const [printerDiscoveryLoading, setPrinterDiscoveryLoading] = useState(false);
@@ -18691,14 +18708,16 @@ function AdminCheckInsScreen({ navigation, route }) {
           token: pickupToken,
           churchName: profile?.churchName || profile?.organizationName || "",
         };
-        if (printerConfig) {
+        // with wristbands the band goes on the child instead of a sticker; a visiting child still gets the label,
+        // because it carries the code the guardian shows at pickup
+        if (printerConfig && !(kidBands.enabled && householdChildId)) {
           const printResult = await printKioskLabel({ template: "KIDS_PICKUP", data: labelData });
           if (!printResult?.ok) {
             childPrinterWarning = t(" Printer not reachable — give the parent the pickup code: {pickupToken}.", { pickupToken });
           }
         }
         if (kioskMode || !printerConfig || childPrinterWarning) {
-          setPickupCodeModal({ token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel, labelData, visitor: !householdChildId });
+          setPickupCodeModal({ token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel, labelData, visitor: !householdChildId, checkIns: res?.checkIn?.id ? [{ id: res.checkIn.id, childName: childLabel, visitor: !householdChildId, bandCode: res.checkIn.bandCode || "" }] : [] });
         }
       }
       setChildrenNotes("");
@@ -18721,7 +18740,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       }
       if (canMemberLive) tasks.push(loadLiveCheckIns(serviceId));
       await Promise.allSettled(tasks);
-      return { ok: true, printerWarning: childPrinterWarning, checkIn: res?.checkIn || null, pickup: { token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel } };
+      return { ok: true, printerWarning: childPrinterWarning, checkIn: res?.checkIn || null, visitor: !householdChildId, pickup: { token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel } };
     } catch (e) {
       if (throttleKey) {
         recentChildCheckInSubmissionsRef.current.delete(throttleKey);
@@ -18758,7 +18777,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     childCheckInBatchInFlight.current = true;
     setChildrenSubmitting(true); setError(""); setFeedback("");
     let sharedPickupToken = "";
-    const checkedInNames = [], unfinished = [], failures = [], printerWarnings = [], existingCheckIns = [];
+    const checkedInNames = [], unfinished = [], failures = [], printerWarnings = [], existingCheckIns = [], bandRows = [];
     try {
       for (const selectionKey of selected) {
         const result = await onChildCheckIn(selectionKey, sharedPickupToken, { batch: true });
@@ -18766,9 +18785,11 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (result.alreadyCheckedIn && result.checkIn) existingCheckIns.push(result.checkIn);
         if (!sharedPickupToken && result?.pickup?.token) sharedPickupToken = result.pickup.token;
         if (result?.pickup?.childName && !result.alreadyCheckedIn) checkedInNames.push(result.pickup.childName);
+        if (!result.alreadyCheckedIn && result.checkIn?.id) bandRows.push({ id: result.checkIn.id, childName: result.pickup?.childName || "", visitor: result.visitor === true, bandCode: result.checkIn.bandCode || "" });
         if (result.printerWarning) printerWarnings.push(result.printerWarning);
       }
       if (checkedInNames.length > 1) setPickupCodeModal(current => current ? { ...current, childName: checkedInNames.join(", ") } : current);
+      if (bandRows.length) setPickupCodeModal(current => current ? { ...current, checkIns: bandRows } : current);
       if (kioskRedesignEnabled && !checkedInNames.length && !unfinished.length && existingCheckIns.length) {
         const existing = existingCheckIns.find((row) => String(row?.pickup?.token || row?.pickupToken || "").trim()) || existingCheckIns[0];
         setPickupCodeModal({
@@ -18779,6 +18800,8 @@ function AdminCheckInsScreen({ navigation, route }) {
           parentPhone: existing?.parentPhone || "",
           alreadyPresent: true,
           labelData: null,
+          // already in but no band yet (or the tablet restarted): the desk can still scan one on
+          checkIns: existingCheckIns.filter((row) => row?.id).map((row) => ({ id: row.id, childName: formatPersonName(row?.childName || t("Child")), visitor: !String(row?.householdChildId || "").trim(), bandCode: row?.bandCode || "" })),
         });
       }
       setSelectedKioskChildIds(unfinished);
@@ -18799,6 +18822,19 @@ function AdminCheckInsScreen({ navigation, route }) {
     }
     const result = await printKioskLabel({ template: "KIDS_PICKUP", data: labelData });
     setPrinterStatusMessage(result?.ok ? t("Pickup label sent.") : result?.error || t("Printer not reachable."));
+  };
+
+  // the desk scans (or types) the band it just put on a child; one band per child, a new one cancels a torn one
+  const onAttachKidBand = async (checkInId, code) => {
+    try {
+      const res = await attachAdminChurchLifeChildBand(checkInId, code);
+      const bandCode = String(res?.bandCode || "").trim();
+      setPickupCodeModal((current) => current ? { ...current, checkIns: (current.checkIns || []).map((row) => (row.id === checkInId ? { ...row, bandCode } : row)) } : current);
+      setKidBands((current) => ({ ...current, left: Math.max(0, Number(current.left || 0) - 1) }));
+      return { ok: true, bandCode };
+    } catch (e) {
+      return { ok: false, error: e?.message || t("Could not save the band.") };
+    }
   };
 
   const pickupReleaseInFlight = useRef(false);
@@ -19462,6 +19498,8 @@ function AdminCheckInsScreen({ navigation, route }) {
           setPickupCodeModal={setPickupCodeModal}
           printerConfig={printerConfig}
           onReprintPickupLabel={() => void onReprintPickupLabel()}
+          kidBands={kidBands}
+          onAttachKidBand={onAttachKidBand}
           pickupManualCode={pickupManualCode}
           setPickupManualCode={setPickupManualCode}
           pickupResult={pickupResult}

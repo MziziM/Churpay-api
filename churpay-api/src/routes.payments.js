@@ -25,6 +25,7 @@ import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createPassItOnRouter } from "./routes.pass-it-on.js";
+import { attachBand, kidBandsFor, pickupTokenForBand, showBandCode } from "./kid-bands.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
 import { createChurchLookRouter, createChurchLookPublicRouter } from "./church-look.js";
 import { createPastorDiaryRouter } from "./pastor-diary.js";
@@ -8242,6 +8243,8 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
           usedAt: row?.pickedUpTokenUsedAt || null,
         }
       : null,
+    // the wristband on the child (kids wristbands, 2026-10-28), shown TKZ-349; null at churches on stickers
+    bandCode: row?.bandCode ? showBandCode(row.bandCode) : null,
     pickedUpTokenUsedAt: row?.pickedUpTokenUsedAt || null,
     pickedUpVerifiedBy: row?.pickedUpVerifiedBy || null,
     status: row?.checkedOutAt ? "CHECKED_OUT" : "CHECKED_IN",
@@ -37351,6 +37354,7 @@ async function listChurchChildCheckIns({
       cc.checkout_notes as "checkoutNotes",
       cc.pickup_token as "pickupToken",
       cc.pickup_token_qr_payload as "pickupTokenQrPayload",
+      cc.band_code as "bandCode",
       cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
       cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
@@ -37456,6 +37460,7 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       cc.checkout_notes as "checkoutNotes",
       cc.pickup_token as "pickupToken",
       cc.pickup_token_qr_payload as "pickupTokenQrPayload",
+      cc.band_code as "bandCode",
       cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
       cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
@@ -37554,6 +37559,7 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       cc.checkout_notes as "checkoutNotes",
       cc.pickup_token as "pickupToken",
       cc.pickup_token_qr_payload as "pickupTokenQrPayload",
+      cc.band_code as "bandCode",
       cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
       cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
@@ -40517,6 +40523,64 @@ router.get(
   }
 );
 
+// Kids wristbands (2026-10-28): whether this church's desk uses bands, and how many unused bands it has left.
+// Off (the default) means the desk prints sticker labels exactly as before.
+router.get(
+  "/admin/church-life/kid-bands",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      return res.json({ ok: true, ...(await kidBandsFor(db, churchId)) });
+    } catch (err) {
+      console.error("[admin/church-life/kid-bands] status error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// the desk scans (or types) the band it just put on a checked-in child
+router.post(
+  [
+    "/admin/church-life/children-check-ins/:checkInId/band",
+    "/admin/church-life/children/check-ins/:checkInId/band",
+  ],
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("children.checkins.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const checkInId = String(req.params.checkInId || "").trim();
+      if (!UUID_REGEX.test(checkInId)) return res.status(400).json({ error: "checkInId is required." });
+      const settings = await kidBandsFor(db, churchId);
+      if (!settings.enabled) return res.status(409).json({ error: "Wristbands are not switched on for this church.", code: "BANDS_OFF" });
+      const result = await attachBand(db, { churchId, checkInId, code: req.body?.code || req.body?.bandCode });
+      const saved = await findChurchChildCheckInRecord(churchId, checkInId);
+      const normalized = saved ? normalizeChurchChildCheckInRow(saved, { includeParentContact: true }) : null;
+      await writeChurchChildSecurityAudit({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || "teacher",
+        action: "CHILD_BAND_ATTACHED",
+        checkIn: normalized,
+        meta: { route: "admin/church-life/children-check-ins:band", band: showBandCode(result.bandCode), replaced: result.replaced ? showBandCode(result.replaced) : null },
+      });
+      return res.json({ ok: true, bandCode: showBandCode(result.bandCode), checkIn: normalized });
+    } catch (err) {
+      if (err?.status) return res.status(err.status).json({ error: err.message, code: err.code });
+      if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Wristbands are not available yet. Try again shortly." });
+      console.error("[admin/church-life/children-check-ins] band error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 router.post(
   "/admin/church-life/children-check-ins/verify-pickup",
   requireChurchLifeStaff,
@@ -40528,7 +40592,14 @@ router.post(
       const churchId = requireChurch(req, res);
       if (!churchId) return;
 
-      const pickupToken = normalizeChurchChildPickupToken(req.body?.token || req.body?.qrPayload || req.body?.value);
+      // a child's wristband scanned or typed instead of the parent's code: it opens that child's family code
+      const bandLookup = await pickupTokenForBand(db, churchId, req.body?.token || req.body?.qrPayload || req.body?.value);
+      if (bandLookup && !bandLookup.pickupToken) {
+        return res.status(409).json({ error: "This band is not on a child today. Ask for the pickup code.", code: "BAND_NOT_ON_CHILD" });
+      }
+      const pickupToken = bandLookup?.pickupToken
+        ? normalizeChurchChildPickupToken(bandLookup.pickupToken)
+        : normalizeChurchChildPickupToken(req.body?.token || req.body?.qrPayload || req.body?.value);
       if (!pickupToken) {
         await writeChurchChildSecurityAudit({
           churchId,
@@ -40552,6 +40623,11 @@ router.post(
           meta: { route: "admin/church-life/children-check-ins:verify-pickup", reason: "NOT_FOUND" },
         });
         return res.status(409).json({ error: "Code not recognised.", code: "NOT_FOUND" });
+      }
+      // a band is printed on the child's wrist for anyone to read, so it never stands in for a visiting guardian's
+      // pickup code: they still show the code they were given at drop-off
+      if (bandLookup?.pickupToken && !String(existing.householdChildId || "").trim()) {
+        return res.status(409).json({ error: "This child is visiting. Ask the guardian for their pickup code.", code: "BAND_VISITOR" });
       }
       if (existing.pickedUpTokenUsedAt) {
         await writeChurchChildSecurityAudit({
@@ -40927,6 +41003,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         cc.checkout_notes as "checkoutNotes",
         cc.pickup_token as "pickupToken",
         cc.pickup_token_qr_payload as "pickupTokenQrPayload",
+        cc.band_code as "bandCode",
         cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
         cc.picked_up_verified_by as "pickedUpVerifiedBy",
         cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
@@ -41008,6 +41085,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
           checkedInAt: normalized.checkedInAt,
           serviceName: normalized.serviceName || null,
           roomName: normalized.campusName || normalized.campusCode || null,
+          bandCode: normalized.bandCode || null,
           pickup: {
             token,
             qrPayload,
