@@ -218,7 +218,7 @@ export function GuestGiveScreen({ navigation, route }) {
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       {/* church header: the same one as member Home and the web give page (ChurchHeader) */}
       {guestLogo || context?.church?.coverUrl ? (
-        <ChurchHeader name={church?.name || context?.church?.name || joinCode} logoUri={guestLogo} coverUrl={context?.church?.coverUrl} welcomeLine={context?.church?.welcomeLine} kicker={t("Giving as a guest")}>
+        <ChurchHeader name={church?.name || context?.church?.name || joinCode} logoUri={guestLogo} coverUrl={context?.church?.coverUrl} coverFocus={context?.church?.coverFocus} welcomeLine={context?.church?.welcomeLine} kicker={t("Giving as a guest")}>
           <SmallButton tone="ghost" label={t("Switch church")} onPress={() => setPicking(true)} />
         </ChurchHeader>
       ) : (

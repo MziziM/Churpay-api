@@ -36,19 +36,49 @@ export function parseImageDataUrl(value) {
   return { mimeType: m[1].toLowerCase().replace("jpg", "jpeg"), buffer: Buffer.from(m[2].replace(/\s+/g, ""), "base64") };
 }
 
+// The sign-up form's optional cover photo and welcome line (2026-10-28). A bad picture is refused like in the portal.
+export function cleanOnboardingLook(body = {}) {
+  const rawCover = String(body.churchCoverPhoto || "").trim();
+  const cover = rawCover ? cleanImageDataUrl(rawCover) : null;
+  const welcome = String(body.welcomeLine || "").trim().replace(/\s+/g, " ").slice(0, 140) || null;
+  return { cover, welcome };
+}
+
+// At approval: the new church starts with what it gave on the form.
+export async function applyOnboardingLook(db, churchId, { cover, welcome } = {}) {
+  if (!cover && !welcome) return false;
+  await db.none(
+    `insert into church_looks (church_id, cover_data_url, cover_updated_at, welcome_line, updated_at)
+     values ($1, $2, $3, $4, now())
+     on conflict (church_id) do update set
+       cover_data_url = coalesce(church_looks.cover_data_url, excluded.cover_data_url),
+       cover_updated_at = coalesce(church_looks.cover_updated_at, excluded.cover_updated_at),
+       welcome_line = coalesce(church_looks.welcome_line, excluded.welcome_line), updated_at = now()`,
+    [churchId, cover || null, cover ? new Date() : null, welcome || null]
+  );
+  return true;
+}
+
 const publicBase = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+
+// where the cover photo is held: percent across and down, 50/50 = the middle
+export function focusPct(value) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && value !== null && value !== "" ? Math.min(100, Math.max(0, n)) : 50;
+}
 
 export function shapeLook(churchId, row) {
   const links = row?.links && typeof row.links === "object" ? row.links : {};
   return {
     coverUrl: row?.cover_updated_at ? `${publicBase()}/api/public/churches/${churchId}/cover-image?v=${new Date(row.cover_updated_at).getTime()}` : null,
     welcomeLine: row?.welcome_line || null,
+    coverFocus: { x: focusPct(row?.cover_focus_x), y: focusPct(row?.cover_focus_y) },
     links: LOOK_LINK_KINDS.filter((k) => links[k]).map((k) => ({ kind: k, label: LINK_LABELS[k], url: links[k] })),
   };
 }
 
 export async function loadChurchLook(db, churchId) {
-  const row = await db.oneOrNone("select cover_updated_at, welcome_line, links from church_looks where church_id = $1", [churchId]).catch((err) => {
+  const row = await db.oneOrNone("select cover_updated_at, cover_focus_x, cover_focus_y, welcome_line, links from church_looks where church_id = $1", [churchId]).catch((err) => {
     if (err?.code === "42P01") return null;
     throw err;
   });
@@ -93,13 +123,18 @@ export function createChurchLookRouter({ db, requireStaff }) {
       if (body.cover === null || body.cover === "") { cover = null; coverAt = null; }
       else { cover = cleanImageDataUrl(body.cover); coverAt = new Date(); }
     }
+    // coverFocus { x, y } in percent: where the photo is held (absent keeps it; a new or removed photo starts in the middle)
+    const focus = body.coverFocus && typeof body.coverFocus === "object"
+      ? { x: focusPct(body.coverFocus.x), y: focusPct(body.coverFocus.y) }
+      : Object.hasOwn(body, "cover") ? { x: 50, y: 50 } : { x: focusPct(current?.cover_focus_x), y: focusPct(current?.cover_focus_y) };
     const row = await db.one(
-      `insert into church_looks (church_id, cover_data_url, cover_updated_at, welcome_line, links, updated_by, updated_at)
-       values ($1, $2, $3, $4, $5::jsonb, $6, now())
+      `insert into church_looks (church_id, cover_data_url, cover_updated_at, cover_focus_x, cover_focus_y, welcome_line, links, updated_by, updated_at)
+       values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, now())
        on conflict (church_id) do update set cover_data_url = excluded.cover_data_url, cover_updated_at = excluded.cover_updated_at,
+         cover_focus_x = excluded.cover_focus_x, cover_focus_y = excluded.cover_focus_y,
          welcome_line = excluded.welcome_line, links = excluded.links, updated_by = excluded.updated_by, updated_at = now()
-       returning cover_updated_at, welcome_line, links`,
-      [churchId, cover, coverAt, welcome, JSON.stringify(links), req.user.id]
+       returning cover_updated_at, cover_focus_x, cover_focus_y, welcome_line, links`,
+      [churchId, cover, coverAt, focus.x, focus.y, welcome, JSON.stringify(links), req.user.id]
     );
     res.json({ ok: true, look: shapeLook(churchId, row) });
   }));

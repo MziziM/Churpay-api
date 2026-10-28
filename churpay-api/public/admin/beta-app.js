@@ -214,6 +214,8 @@
     };
     // Locked admin portal (admin/nexa/*-sunset.html): beta-sunset.js reads the live data to draw the sunset overview cards.
     window.betaLive = live;
+    // the Branding look modal (beta-church-look.js) saves on its own, then asks for the portal's data again
+    window.betaReloadLive = function(message){ if(message) showToast(message); loadLiveData(); };
     document.addEventListener('beta:live-rendered', function(){ window.setTimeout(betaRestoreRoute, 60); });
     // The sunset layer saves per-admin Home preferences through here so data calls stay in one place.
     window.betaSavePortalPreferences = function(prefs){
@@ -7925,6 +7927,8 @@
     }
     function openActionModal(action, options){
       options = options || {};
+      // Your church in the app has its own modal: the cover photo is dragged to choose what shows (2026-10-28)
+      if(action === 'saveChurchLook' && !options.fields && window.ChurpayChurchLook){ window.ChurpayChurchLook.open(); return null; }
       // A row action arrives with its own fields and was already gated by its page; page pills are gated here.
       if(!options.fields && !betaActionAllowed(action)){
         showToast('This action is not available for your role or plan.');
@@ -7980,6 +7984,7 @@
     }, true);
     function openActionPage(action, options){
       options = options || {};
+      if(action === 'saveChurchLook' && window.ChurpayChurchLook){ window.ChurpayChurchLook.open(); return; }
       if(!betaActionAllowed(action)){
         showToast('This action is not available for your role or plan.');
         return;

@@ -8195,7 +8195,7 @@ function GiveScreen({ navigation, route }) {
           <>
       {/* church header: the same one the visitor give screens and the web give page show (ChurchHeader) */}
       {showChurchLook ? (
-        <ChurchHeader name={churchName} logoUri={homeLogoUri} coverUrl={churchLook?.coverUrl} welcomeLine={churchLook?.welcomeLine}>
+        <ChurchHeader name={churchName} logoUri={homeLogoUri} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} welcomeLine={churchLook?.welcomeLine}>
           {lookLinks.map((link) => (
             <SmallButton key={link.kind} tone={link.kind === "live" ? "action" : "ghost"} label={t(link.label)} onPress={() => Linking.openURL(link.url).catch(() => {})} />
           ))}
@@ -11237,7 +11237,7 @@ function ChurchLifeScreen({ navigation, route }) {
           }
         />
         {!lifeDoneState && (activeAction === "checkin" || activeAction === "children") && (lifeLook?.coverUrl || lifeLogoUri) ? (
-          <ChurchHeader name={profile?.churchName || profile?.organization?.name || t("Your church")} logoUri={lifeLogoUri} coverUrl={lifeLook?.coverUrl} welcomeLine={lifeLook?.welcomeLine} />
+          <ChurchHeader name={profile?.churchName || profile?.organization?.name || t("Your church")} logoUri={lifeLogoUri} coverUrl={lifeLook?.coverUrl} coverFocus={lifeLook?.coverFocus} welcomeLine={lifeLook?.welcomeLine} />
         ) : null}
 
         {hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
@@ -12190,7 +12190,7 @@ function ChurchLifeScreen({ navigation, route }) {
             <ChurchHeader
               name={profile?.churchName || profile?.organization?.name || t("Your church")}
               logoUri={lifeLogoUri}
-              coverUrl={lifeLook?.coverUrl}
+              coverUrl={lifeLook?.coverUrl} coverFocus={lifeLook?.coverFocus}
               welcomeLine={lifeLook?.welcomeLine}
               detail={selectedService ? (
                 <View style={{ alignItems: "center", gap: ui(2) }}>

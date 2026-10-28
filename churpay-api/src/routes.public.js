@@ -33,7 +33,7 @@ import {
   resolveChurchPlatformFeeConfig,
 } from "./platform-fees.js";
 import { cardFeeCoverFor, wantsCardFeeCover } from "./card-fee-cover.js";
-import { loadChurchLook } from "./church-look.js";
+import { cleanOnboardingLook, loadChurchLook } from "./church-look.js";
 import {
   buildBookDemoAdminEmail,
   buildBookDemoCustomerEmail,
@@ -3001,6 +3001,12 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       "church-logo"
     );
     const launchFunds = normalizeLaunchFunds(req.body?.launchFunds ?? req.body?.firstFunds);
+    let onboardingLook;
+    try {
+      onboardingLook = cleanOnboardingLook(req.body);
+    } catch (err) {
+      return res.status(400).json({ error: `Cover photo error: ${err.message}` });
+    }
 
     if (!churchName || !adminFullName || !adminPhone || !adminEmail) {
       return res.status(400).json({ error: "churchName, adminFullName, adminPhone, and adminEmail are required" });
@@ -3073,6 +3079,7 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     ).catch(() => false);
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
+    const hasOnboardingLook = await hasColumn("church_onboarding_requests", "church_cover_data_url").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
     const hasOnboardingServiceSchedule = await hasColumn(
       "church_onboarding_requests",
@@ -3470,6 +3477,13 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
           where id = $1
           `,
           [inserted.id, churchLogoDocument.buffer, churchLogoDocument.filename, churchLogoDocument.mime]
+        );
+      }
+
+      if (hasOnboardingLook && (onboardingLook.cover || onboardingLook.welcome)) {
+        await t.none(
+          "update church_onboarding_requests set church_cover_data_url = $2, welcome_line = $3, updated_at = now() where id = $1",
+          [inserted.id, onboardingLook.cover, onboardingLook.welcome]
         );
       }
 
@@ -5045,7 +5059,7 @@ router.get("/give/context", async (req, res) => {
     const look = await loadChurchLook(db, church.id).catch(() => null);
     res.json({
       data: {
-        church: { ...church, coverUrl: look?.coverUrl || null, welcomeLine: look?.welcomeLine || null },
+        church: { ...church, coverUrl: look?.coverUrl || null, coverFocus: look?.coverFocus || null, welcomeLine: look?.welcomeLine || null },
         fund: selectedFund,
         funds,
         project: selectedProject,

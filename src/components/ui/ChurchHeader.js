@@ -8,13 +8,39 @@ import { Image, Text, View } from "react-native";
 import { useTheme } from "./theme";
 import { ui } from "./scale";
 
-export function ChurchHeader({ name, logoUri, coverUrl, welcomeLine, kicker, detail, children }) {
+// The cover fills the header and is held where the church dragged it in the portal (coverFocus: percent across and
+// down, 50/50 = the middle, the same as CSS background-position on the portal and the web give page).
+function CoverPhoto({ uri, focus, height }) {
+  const [box, setBox] = React.useState(0);
+  const [size, setSize] = React.useState(null);
+  React.useEffect(() => {
+    let alive = true;
+    setSize(null);
+    Image.getSize(uri, (w, h) => { if (alive && w && h) setSize({ w, h }); }, () => {});
+    return () => { alive = false; };
+  }, [uri]);
+  const pct = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) / 100 : 0.5; };
+  let frame = { width: "100%", height };
+  if (size && box) {
+    const scale = Math.max(box / size.w, height / size.h);
+    const w = size.w * scale;
+    const h = size.h * scale;
+    frame = { position: "absolute", width: w, height: h, left: -(w - box) * pct(focus?.x), top: -(h - height) * pct(focus?.y) };
+  }
+  return (
+    <View style={{ width: "100%", height, overflow: "hidden" }} onLayout={(e) => setBox(e.nativeEvent.layout.width)}>
+      <Image source={{ uri }} style={frame} resizeMode="cover" accessibilityIgnoresInvertColors />
+    </View>
+  );
+}
+
+export function ChurchHeader({ name, logoUri, coverUrl, coverFocus, welcomeLine, kicker, detail, children }) {
   const { palette, fonts } = useTheme();
   const logo = String(logoUri || "").trim();
   const cover = String(coverUrl || "").trim();
   return (
     <View style={{ backgroundColor: palette.card, borderRadius: ui(22), overflow: "hidden" }}>
-      {cover ? <Image source={{ uri: cover }} style={{ width: "100%", height: ui(150) }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+      {cover ? <CoverPhoto uri={cover} focus={coverFocus} height={ui(150)} /> : null}
       <View style={{ alignItems: "center", paddingHorizontal: ui(16), paddingTop: cover ? ui(0) : ui(16), paddingBottom: ui(14), gap: ui(4) }}>
         {logo ? (
           <View style={{ marginTop: cover ? ui(-52) : ui(0), width: ui(104), height: ui(104), borderRadius: ui(52), backgroundColor: "#FFFFFF", borderWidth: ui(4), borderColor: palette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>

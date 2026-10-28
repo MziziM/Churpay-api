@@ -1,3 +1,4 @@
+import { applyOnboardingLook } from "./church-look.js";
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
 import { applyBranchPriceToCardSubscription, branchPriceCheck } from "./branch-billing.js";
 import { createSalesCrmRouter } from "./routes.super-sales.js";
@@ -6068,6 +6069,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
     const hasChurchBankAccounts = await hasTable("church_bank_accounts");
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
+    const hasOnboardingLook = await hasColumn("church_onboarding_requests", "church_cover_data_url").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
     const hasOnboardingServiceSchedule = await hasColumn(
       "church_onboarding_requests",
@@ -6155,6 +6157,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
               ? "r.church_logo_document, r.church_logo_filename, r.church_logo_mime,"
               : "null::bytea as church_logo_document, null::text as church_logo_filename, null::text as church_logo_mime,"
           }
+          ${hasOnboardingLook ? "r.church_cover_data_url, r.welcome_line," : "null::text as church_cover_data_url, null::text as welcome_line,"}
           ${
             hasOnboardingLaunchFunds
               ? "r.launch_funds,"
@@ -6399,6 +6402,9 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           );
         }
       }
+
+      // the cover photo and welcome line given on the sign-up form (2026-10-28)
+      await applyOnboardingLook(t, churchId, { cover: request.church_cover_data_url, welcome: request.welcome_line });
 
       if (hasChurchProfileDetails && hasOnboardingProfileDetails) {
         await t.none(

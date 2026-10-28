@@ -22,5 +22,11 @@
     "title": "Switch church",
     "body": "On the giving screens the button to give to another church now says Switch church instead of Change.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-10-28T09:00:00+02:00",
+    "title": "Move your cover photo",
+    "body": "In Admin \u203a Branding, drag your cover photo to choose what shows. The app, the portal and the give page show that part.",
+    "audience": "ALL"
   }
 ]

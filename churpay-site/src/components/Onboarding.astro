@@ -53,6 +53,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
           <li><strong>Proof of address</strong><small>Recent proof for the church address or the representative.</small></li>
           <li><strong>Authorisation letter or church resolution</strong><small>Only when the representative is not on the registration papers.</small></li>
           <li class="opt"><strong>Church logo <em>optional</em></strong><small>Square PNG, JPG or WEBP. You can add it after activation.</small></li>
+          <li class="opt"><strong>Cover photo <em>optional</em></strong><small>A wide photo of your building or your people for the top of the app. You can add it after activation.</small></li>
         </ul>
       </div>
       <label class="full">Church name<input name="churchName" type="text" autocomplete="organization" required /></label>
@@ -120,6 +121,8 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
     <fieldset class="site-form ob-step" data-step="4" hidden>
       <div class="ob-head"><b>Prove the church is the church.</b><span>Paystack and our review need the church's papers and a recent bank proof in the church's name. PDF, JPG, PNG or WEBP, up to 10 MB each.</span></div>
       <label class="full ob-file">Church logo <em>optional</em><input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" /><small>Square PNG, JPG or WEBP for the app, portal and website. You can add it after activation.</small></label>
+      <label class="full ob-file">Cover photo <em>optional</em><input name="churchCoverPhoto" type="file" accept="image/jpeg,image/png,image/webp" /><small>A wide photo of your building or your people. It sits across the top of the app, with your logo on it.</small></label>
+      <label class="full">Welcome line <em>optional</em><input name="welcomeLine" type="text" maxlength="140" autocomplete="off" placeholder="Welcome home. Sunday service at 09:00." /><small>One line members read under your church's name in the app.</small></label>
       <label class="ob-file">CIPC or NPO registration<input name="cipcDocument" type="file" accept={accept} required /></label>
       <label>Registration number<input name="registrationNumber" type="text" autocomplete="off" required placeholder="2019/123456/08 or 123-456 NPO" /><small>As printed on the CIPC or NPO certificate.</small></label>
       <label class="ob-file">Representative's ID<input name="representativeIdDocument" type="file" accept={accept} required /><small>The person accountable for this application.</small></label>
@@ -329,6 +332,20 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
     const resolutionField = $('[data-resolution]');
     form.querySelectorAll('[name="representativeAuthorityType"]').forEach((r) => r.addEventListener('change', () => { resolutionField.hidden = val('representativeAuthorityType') !== 'authorized_by_resolution'; }));
     const fileOf = (name) => { const inp = form.elements[name]; return inp && inp.files && inp.files[0] ? inp.files[0] : null; };
+    // the cover photo is shrunk here (longest side 1280 px, JPEG) so it is small enough for the app and the upload
+    const coverPayload = (file) => new Promise((resolve, reject) => {
+      if (!file) return resolve('');
+      if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) return reject(new Error('Cover photo must be a JPG, PNG or WEBP picture.'));
+      const url = URL.createObjectURL(file); const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let q = 0.82, out = c.toDataURL('image/jpeg', q); while (out.length > 1500000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+        resolve(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Cover photo could not be read.')); };
+      img.src = url;
+    });
     const filePayload = (file, label) => new Promise((resolve, reject) => {
       if (!file) return resolve(null);
       if (file.size > 10 * 1024 * 1024) return reject(new Error(`${label} must be 10 MB or smaller.`));
@@ -456,10 +473,11 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
       for (let n = 1; n <= 5; n += 1) { if (!valid(n)) { show(n); return; } }
       const btn = $('[data-submit]'); btn.disabled = true; say(5, 'Sending the application…');
       try {
-        const [cipc, bank, logo, repId, addr, resolution] = await Promise.all([
+        const [cipc, bank, logo, repId, addr, resolution, cover] = await Promise.all([
           filePayload(fileOf('cipcDocument'), 'CIPC document'), filePayload(fileOf('bankProofDocument'), 'Bank proof'), filePayload(fileOf('churchLogoDocument'), 'Church logo'),
           filePayload(fileOf('representativeIdDocument'), "Representative's ID"), filePayload(fileOf('proofOfAddressDocument'), 'Proof of address'),
           val('representativeAuthorityType') === 'authorized_by_resolution' ? filePayload(fileOf('representativeAuthorizationDocument'), 'Authorisation letter') : Promise.resolve(null),
+          coverPayload(fileOf('churchCoverPhoto')),
         ]);
         const launchFunds = [...form.querySelectorAll('[name="launchFunds"]')].filter((c) => c.checked || c.disabled).map((c) => c.value);
         const payload = {
@@ -472,6 +490,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
           activatePayments: true, paymentProvider: 'paystack', paystackConnectRequested: true,
           settlementBankName: val('settlementBankName'), settlementAccountName: val('settlementAccountName'), settlementAccountNumber: val('settlementAccountNumber').replace(/\s+/g, ''), settlementBranchCode: val('settlementBranchCode'), settlementAccountType: val('settlementAccountType'),
           bankProofFreshnessConfirmed: true, launchFunds,
+          churchCoverPhoto: cover, welcomeLine: val('welcomeLine'),
           cipcDocument: cipc, churchLogoDocument: logo, representativeIdDocument: repId, proofOfAddressDocument: addr,
           registrationNumber: val('registrationNumber'), representativeIdNumber: val('representativeIdNumber').replace(/\D/g, ''),
           representativeAuthorityType: val('representativeAuthorityType'), representativeAuthorityConfirmed: true, representativeAuthorizationDocument: resolution,

@@ -1508,7 +1508,7 @@ function PastorHomeScreen({ navigation }) {
       ) : (
         <View style={{ gap: ui(12) }}>
           {churchLook?.coverUrl || pastorLogo ? (
-            <ChurchHeader name={profile?.churchName || profile?.organization?.name} logoUri={pastorLogo} coverUrl={churchLook?.coverUrl} kicker={formatPastorLongDate()} welcomeLine={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} detail={
+            <ChurchHeader name={profile?.churchName || profile?.organization?.name} logoUri={pastorLogo} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} kicker={formatPastorLongDate()} welcomeLine={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} detail={
               <Pressable accessibilityRole="button" onPress={() => navigation.navigate("PastorServices")} style={({ pressed }) => ({ alignItems: "center", gap: ui(2), opacity: pressed ? 0.85 : 1 })}>
                 <RNText style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("This week")} · {nextService ? `${pastorServiceDayLabel(nextService.serviceDate)} · ${formatPastorShortDate(nextService.serviceDate)}` : t("This Sunday")}</RNText>
                 <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), textAlign: "center" }}>{nextService ? `${formatPastorTime(nextService)} ${nextService.serviceName || t("Celebration")}` : t("No service scheduled")}</RNText>
