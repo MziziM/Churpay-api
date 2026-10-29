@@ -91,6 +91,16 @@ body{margin:0;background:var(--page);color:var(--text);font-family:Figtree,syste
 .tg{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--teal-pale);color:var(--teal);margin-bottom:8px}
 .tg.p{background:var(--art-pale);color:var(--art)}
 .fine{font-size:12px;color:var(--muted);margin-top:16px;max-width:95ch;line-height:1.5}
+.way{margin-top:30px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:26px;align-items:start}
+@media (max-width:820px){.way{grid-template-columns:1fr;justify-items:center}}
+.way h2{margin:0 0 4px;font-size:21px;font-weight:600}.way .lead{color:var(--muted);font-size:14px;margin:0 0 12px;max-width:70ch;line-height:1.5}
+.cmp{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.cmp th,.cmp td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top}
+.cmp th{font-size:12px;font-weight:500;color:var(--muted)}.cmp tr:last-child td{border-bottom:0}
+.cmp td.us{background:color-mix(in srgb,var(--teal) 7%,transparent)}
+.risk{margin-top:12px;background:var(--art-pale);border-radius:16px;padding:12px 16px;font-size:13.5px;line-height:1.5}
+.risk b{font-weight:600}
+.bad{color:var(--art)}.good{color:var(--teal)}
 @media (max-width:820px){.diff{grid-template-columns:1fr}.wrap{padding:20px 16px 48px}}
 </style></head>
 <body>
@@ -180,6 +190,33 @@ body{margin:0;background:var(--page);color:var(--text);font-family:Figtree,syste
           <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20h4"/></svg>Notices</div>
           <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</div>
         </div></div></div></div>
+  </div>
+
+  <div class="way">
+    <div class="shot"><h3>Under Churpay · App Store<span>Same app, Churpay is the seller</span></h3>
+      <div class="ph"><div class="sb"><span>9:41</span><span>●●● ▮</span></div><div class="st">
+        <div class="row"><div class="ic"><img src="{{ICON}}" alt=""></div><div><h4>Great Commission</h4><div class="sub">Welcome Home</div><span class="get">GET</span></div></div>
+        <div class="facts"><div><b>New</b>Ratings</div><div><b>4+</b>Age</div><div><b>Lifestyle</b>Category</div></div>
+        <div class="minis">
+          <div class="mini"><div class="c"></div><div class="l"><img src="{{LOGO}}" alt=""></div><div class="t">Give in seconds</div><div class="bars"><i></i><i></i><i></i></div></div>
+          <div class="mini"><div class="c"></div><div class="l"><img src="{{LOGO}}" alt=""></div><div class="t">Check in on Sunday</div><div class="bars"><i></i><i></i><i></i></div></div>
+          <div class="mini"><div class="c"></div><div class="l"><img src="{{LOGO}}" alt=""></div><div class="t">Kids safe at church</div><div class="bars"><i></i><i></i><i></i></div></div>
+        </div>
+        <div class="desc">The official app of The Great Commission Church of Christ in Westonaria. Give your tithes and offerings, check in to Sunday Main Service, check your children in and see what's on.<small><b style="color:#0B7F72;font-weight:600">Seller: Churpay (Pty) Ltd</b> · made for The Great Commission Church of Christ</small></div>
+      </div></div></div>
+    <div>
+      <h2>The simple way: under Churpay</h2>
+      <p class="lead">The member sees exactly the same app: the same icon, opening screen, Home, Church Life and Profile as above. Only one line changes, in the store: the seller is Churpay. The church does nothing except approve its logo and name.</p>
+      <table class="cmp"><thead><tr><th></th><th>Under Churpay</th><th>Under the church</th></tr></thead><tbody>
+        <tr><td><b>Store seller</b></td><td class="us">Churpay (Pty) Ltd</td><td>The Great Commission Church of Christ</td></tr>
+        <tr><td><b>Church needs</b></td><td class="us"><span class="good">Nothing.</span> Logo and name, approved in Branding</td><td>Apple and Google accounts, D-U-N-S number</td></tr>
+        <tr><td><b>Store fees</b></td><td class="us">Our existing accounts, R0 extra</td><td>About R1 900 a year + R460 once, paid by the church</td></tr>
+        <tr><td><b>Time to live</b></td><td class="us">About 1–2 weeks</td><td>3–6 weeks</td></tr>
+        <tr><td><b>If they leave Churpay</b></td><td class="us">We remove it; it's ours</td><td>We remove it from their account</td></tr>
+        <tr><td><b>Apple's answer</b></td><td class="us"><span class="bad">May say no</span> (rule 4.2.6, template apps)</td><td>Allowed</td></tr>
+      </tbody></table>
+      <div class="risk"><b>The catch, and how we'd handle it:</b> Apple's rule says an app made from a template must be published by the organisation it's for. One or two church apps under Churpay may get through; twenty near-copies most likely won't. So: try Great Commission under Churpay first. Google will very likely accept it. If Apple says no, we either move just the iPhone app to the church's account, or iPhone members add the church's icon to the home screen from a link instead of the App Store.</div>
+    </div>
   </div>
 
   <div class="diff">
