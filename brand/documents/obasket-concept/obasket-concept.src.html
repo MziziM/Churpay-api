@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oBasket Concept Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--page:#F6EFE7;--card:#FFFFFF;--text:#1B2430;--muted:#6B6460;--line:#E3D8CC;--ink:#2A2F38;--teal:#0B7F72;--teal2:#09A895;--tealp:#DDF1EE;--body:#F3E6D8;--deck:#FFFFFF;--dark:#1B2430;--art:#D9673F;--artp:#FBE9DF;--dim:#8A7F76}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#1E1A18;--card:#2A2522;--text:#F3ECE4;--muted:#B5AAA1;--line:#3E3631;--ink:#E9E1D8;--tealp:#163A36;--body:#3A302A;--deck:#4A3F38;--dark:#0F1418;--artp:#3A2A22;--dim:#9C9087}}
+:root[data-theme="dark"]{--page:#1E1A18;--card:#2A2522;--text:#F3ECE4;--muted:#B5AAA1;--line:#3E3631;--ink:#E9E1D8;--tealp:#163A36;--body:#3A302A;--deck:#4A3F38;--dark:#0F1418;--artp:#3A2A22;--dim:#9C9087}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font-family:Figtree,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 24px 56px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:12px}
+.hd h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.01em}
+.hd p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.tb{display:grid;grid-template-columns:repeat(4,auto);gap:2px 18px;font-size:12px;color:var(--muted)}
+.tb b{color:var(--text);font-weight:500;display:block;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media (max-width:980px){.grid{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+.v{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px 10px}
+.v h3{margin:0;font-size:14px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
+.v .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Figtree,system-ui,sans-serif}
+.o{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.bd{fill:var(--body);stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}
+.dk{fill:var(--deck);stroke:var(--ink);stroke-width:2.2}
+.hid{fill:none;stroke:var(--dim);stroke-width:1.5;stroke-dasharray:5 4}
+.dimln{stroke:var(--dim);stroke-width:1.2;fill:none}
+.dimt{font-size:12px;fill:var(--dim);font-weight:500}
+.lbl{font-size:12px;fill:var(--text)}
+.n{fill:var(--teal);}
+.nt{font-size:11px;fill:#fff;font-weight:700;text-anchor:middle}
+.scr{fill:var(--dark)}
+.scrt{font-size:13px;fill:#7FE3D4;font-weight:600;text-anchor:middle}
+.ring{fill:none;stroke:var(--teal2);stroke-width:5;opacity:.9}
+.slot{fill:var(--dark)}
+.parts{width:100%;border-collapse:collapse;font-size:13px}
+.parts td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.parts td:first-child{width:30px}
+.parts td.k{color:var(--muted)}
+.dot{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;font-size:11px;font-weight:700;align-items:center;justify-content:center}
+.req{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+@media (max-width:560px){.req{grid-template-columns:1fr}.tb{grid-template-columns:repeat(2,auto)}}
+.req div{background:var(--tealp);border-radius:12px;padding:8px 11px;font-size:12.5px;line-height:1.4}
+.req b{display:block;font-weight:600;font-size:13px}
+.note{margin-top:14px;font-size:12.5px;color:var(--muted);line-height:1.5;max-width:110ch}
+.use{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+@media (max-width:560px){.use{grid-template-columns:1fr}}
+.use div{background:var(--artp);border-radius:14px;padding:10px 12px;font-size:12.5px;line-height:1.4}
+.use b{display:block;font-size:13px;font-weight:600;margin-bottom:2px}
+@media print{body{background:#fff}.wrap{padding:8mm}.v{break-inside:avoid}}
+</style></head>
+<body>
+{{SPRITE}}
+<div class="wrap">
+  <div class="hd">
+    <div><h1>oBasket · concept sheet</h1><p>A passed-around offering basket that reads every banknote and sends the total to Churpay. Concept for the design shop to develop, not a final drawing.</p></div>
+    <div class="tb"><span>Client<b>Churpay (Pty) Ltd</b></span><span>Version<b>Concept A · v0.1</b></span><span>Date<b>29 Oct 2026</b></span><span>Units<b>mm · approximate</b></span></div>
+  </div>
+
+  <div class="grid">
+    <!-- FRONT -->
+    <section class="v"><h3>Front view</h3><div class="s">Giver's side · screen and scanner face the person giving</div>
+      <svg viewBox="0 0 420 360" role="img" aria-label="Front view of the basket">
+        <path class="o" d="M118 112 C118 26 302 26 302 112" style="stroke-width:16;stroke:var(--ink)"/>
+        <path d="M118 112 C118 26 302 26 302 112" fill="none" stroke="var(--body)" stroke-width="9" stroke-linecap="round"/>
+        <path class="bd" d="M60 122 L360 122 L338 298 Q336 304 330 304 L90 304 Q84 304 82 298 Z"/>
+        <rect class="dk" x="52" y="106" width="316" height="20" rx="10"/>
+        <rect class="ring" x="146" y="104" width="128" height="10" rx="5"/>
+        <rect class="slot" x="156" y="106" width="108" height="6" rx="3"/>
+        <rect class="scr" x="160" y="146" width="100" height="44" rx="8"/><text class="scrt" x="210" y="173">R 4 380</text>
+        <rect class="scr" x="278" y="150" width="36" height="36" rx="6"/><rect x="284" y="156" width="24" height="24" rx="3" fill="none" stroke="#7FE3D4" stroke-width="1.5" stroke-dasharray="3 2"/>
+        <rect x="96" y="262" width="228" height="34" rx="8" fill="var(--deck)" stroke="var(--ink)" stroke-width="2"/>
+        <circle cx="210" cy="279" r="7" fill="var(--ink)"/><rect x="208.5" y="279" width="3" height="9" fill="var(--ink)"/>
+        <path class="bd" d="M352 168 L398 168 L392 232 Q391 238 385 238 L362 238 Q356 238 355 232 Z"/>
+        <path class="o" d="M346 176 L356 176"/>
+        <!-- callouts -->
+        <g><circle class="n" cx="210" cy="40" r="11"/><text class="nt" x="210" y="44">1</text></g>
+        <g><circle class="n" cx="210" cy="86" r="11"/><text class="nt" x="210" y="90">2</text></g>
+        <g><circle class="n" cx="136" cy="168" r="11"/><text class="nt" x="136" y="172">4</text></g>
+        <g><circle class="n" cx="296" cy="206" r="11"/><text class="nt" x="296" y="210">5</text></g>
+        <g><circle class="n" cx="376" cy="152" r="11"/><text class="nt" x="376" y="156">6</text></g>
+        <g><circle class="n" cx="72" cy="279" r="11"/><text class="nt" x="72" y="283">9</text></g>
+        <!-- dims -->
+        <path class="dimln" d="M52 322 L368 322 M52 316 L52 328 M368 316 L368 328"/><text class="dimt" x="210" y="342" text-anchor="middle">≈ 300–320</text>
+        <path class="dimln" d="M30 106 L30 304 M24 106 L36 106 M24 304 L36 304"/><text class="dimt" x="22" y="210" text-anchor="middle" transform="rotate(-90 22 210)">≈ 180–200</text>
+        <path class="dimln" d="M404 40 L404 304 M398 40 L410 40"/><text class="dimt" x="412" y="290" transform="rotate(-90 412 290)">≈ 280 with handle</text>
+      </svg></section>
+
+    <!-- SIDE -->
+    <section class="v"><h3>Side view, see-through</h3><div class="s">What sits where inside · dashed = hidden parts</div>
+      <svg viewBox="0 0 400 360" role="img" aria-label="Side section of the basket">
+        <rect x="192" y="30" width="16" height="82" rx="8" fill="var(--body)" stroke="var(--ink)" stroke-width="2.2"/>
+        <path class="bd" d="M60 122 L340 122 L322 298 Q320 304 314 304 L86 304 Q80 304 78 298 Z"/>
+        <rect class="dk" x="52" y="106" width="296" height="20" rx="10"/>
+        <rect class="slot" x="78" y="106" width="34" height="6" rx="3"/>
+        <path d="M95 112 L120 150" stroke="var(--teal2)" stroke-width="3" stroke-dasharray="4 3"/>
+        <rect class="hid" x="96" y="138" width="120" height="110" rx="6" transform="rotate(-12 156 193)"/>
+        <text class="lbl" x="118" y="200">Note reader</text>
+        <rect class="hid" x="240" y="140" width="76" height="46" rx="6"/><text class="lbl" x="248" y="167">Brain + SIM</text>
+        <rect class="hid" x="240" y="196" width="76" height="46" rx="6"/><text class="lbl" x="256" y="223">Battery</text>
+        <rect x="90" y="258" width="222" height="40" rx="6" fill="var(--artp)" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="6 3"/>
+        <text class="lbl" x="104" y="283">Locked cashbox · ≈300 notes</text>
+        <path d="M318 278 L364 278 M352 270 L364 278 L352 286" stroke="var(--art)" stroke-width="2.4" fill="none"/>
+        <text class="lbl" x="330" y="302" style="fill:var(--art)">key, back</text>
+        <circle cx="324" cy="172" r="5" fill="var(--ink)"/><text class="lbl" x="344" y="206">USB-C</text>
+        <g><circle class="n" cx="70" cy="86" r="11"/><text class="nt" x="70" y="90">2</text></g>
+        <g><circle class="n" cx="80" cy="190" r="11"/><text class="nt" x="80" y="194">3</text></g>
+        <g><circle class="n" cx="226" cy="164" r="11"/><text class="nt" x="226" y="168">7</text></g>
+        <g><circle class="n" cx="226" cy="220" r="11"/><text class="nt" x="226" y="224">8</text></g>
+        <g><circle class="n" cx="70" cy="278" r="11"/><text class="nt" x="70" y="282">9</text></g>
+        <g><circle class="n" cx="364" cy="176" r="11"/><text class="nt" x="364" y="180">10</text></g>
+        <path class="dimln" d="M52 326 L348 326 M52 320 L52 332 M348 320 L348 332"/><text class="dimt" x="200" y="346" text-anchor="middle">≈ 240–260 deep</text>
+        <text class="lbl" x="12" y="120" style="fill:var(--muted)">giver</text><text class="lbl" x="354" y="120" style="fill:var(--muted)">usher</text>
+      </svg></section>
+
+    <!-- TOP -->
+    <section class="v"><h3>Top view</h3><div class="s">Note slot on the giver's side, handle across the middle</div>
+      <svg viewBox="0 0 420 340" role="img" aria-label="Top view of the basket">
+        <rect class="dk" x="60" y="40" width="300" height="240" rx="40"/>
+        <rect x="74" y="54" width="272" height="212" rx="30" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+        <rect x="118" y="152" width="184" height="16" rx="8" fill="var(--body)" stroke="var(--ink)" stroke-width="2.2"/>
+        <rect class="ring" x="140" y="208" width="140" height="24" rx="12"/>
+        <rect class="slot" x="152" y="216" width="116" height="8" rx="4"/>
+        <circle cx="210" cy="78" r="9" fill="var(--ink)"/><rect x="208.5" y="78" width="3" height="10" fill="var(--ink)" opacity="0"/>
+        <text class="lbl" x="226" y="82" style="fill:var(--muted)">key · USB-C, back</text>
+        <circle cx="390" cy="160" r="26" class="bd"/><circle cx="390" cy="160" r="17" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+        <g><circle class="n" cx="210" cy="130" r="11"/><text class="nt" x="210" y="134">1</text></g>
+        <g><circle class="n" cx="300" cy="244" r="11"/><text class="nt" x="300" y="248">2</text></g>
+        <g><circle class="n" cx="390" cy="204" r="11"/><text class="nt" x="390" y="208">6</text></g>
+        <path class="dimln" d="M60 304 L360 304 M60 298 L60 310 M360 298 L360 310"/><text class="dimt" x="210" y="324" text-anchor="middle">≈ 300–320</text>
+        <text class="lbl" x="210" y="270" text-anchor="middle" style="fill:var(--muted)">▼ giver's side</text>
+      </svg></section>
+  </div>
+
+  <div class="grid2">
+    <section class="v"><h3>Parts and what each does</h3><div class="s">Numbers match the drawings · parts from the June prototype design</div>
+      <table class="parts"><tbody>
+        <tr><td><span class="dot">1</span></td><td><b>Carry handle</b><br><span class="k">One hand, passed along the row. Soft grip. A motion sensor in the handle tells "being passed" from "being carried off".</span></td></tr>
+        <tr><td><span class="dot">2</span></td><td><b>Note slot with light ring</b><br><span class="k">A note goes in any way up. The ring glows teal when ready, flashes on each note, and turns orange if a note is pushed back.</span></td></tr>
+        <tr><td><span class="dot">3</span></td><td><b>Note reader</b> · ITL NV9 USB+<br><span class="k">Reads R10–R200 and rejects fakes. Its size sets the body size: confirm the dimensions with GVV.</span></td></tr>
+        <tr><td><span class="dot">4</span></td><td><b>Small screen</b><br><span class="k">Shows the fund ("General Offering"), "Thank you, Thandi" after a pass scan, and the running total for the usher.</span></td></tr>
+        <tr><td><span class="dot">5</span></td><td><b>QR scanner window</b><br><span class="k">Reads the member's Churpay app pass or printed card, so the next notes are a named gift with 18A.</span></td></tr>
+        <tr><td><span class="dot">6</span></td><td><b>Coin cup</b><br><span class="k">Plain clip-on cup. Coins aren't read in version 1; they're counted after the service.</span></td></tr>
+        <tr><td><span class="dot">7</span></td><td><b>Brain + SIM pod</b> · ESP32 + LTE modem<br><span class="k">Sealed, away from the cash path. Stores every note before sending.</span></td></tr>
+        <tr><td><span class="dot">8</span></td><td><b>Battery</b> · 12 V<br><span class="k">A full Sunday (4 h or more) without power. Low-battery warning on the screen.</span></td></tr>
+        <tr><td><span class="dot">9</span></td><td><b>Locked cashbox</b><br><span class="k">The reader's own lockable box, ≈300 notes. Slides out the back with a key only. Opening it sends an alert to Churpay.</span></td></tr>
+        <tr><td><span class="dot">10</span></td><td><b>Charging</b><br><span class="k">USB-C at the back for the prototype; a charging dock for several baskets later.</span></td></tr>
+      </tbody></table></section>
+
+    <div style="display:grid;gap:16px;align-content:start">
+      <section class="v"><h3>How it's used</h3><div class="s">The offering moment stays as it is</div>
+        <svg viewBox="0 0 400 150" aria-hidden="true" style="margin-top:6px"><svg x="0" y="0" width="150" height="150" viewBox="0 0 64 60"><use href="#il-usher"/></svg>
+          <g transform="translate(170 18) scale(.42)"><path d="M118 112 C118 26 302 26 302 112" fill="none" stroke="var(--ink)" stroke-width="18" stroke-linecap="round"/><path class="bd" d="M60 122 L360 122 L338 298 L82 298 Z"/><rect class="dk" x="52" y="106" width="316" height="20" rx="10"/><rect class="ring" x="146" y="104" width="128" height="10" rx="5"/><rect class="scr" x="160" y="146" width="100" height="44" rx="8"/><rect x="96" y="262" width="228" height="30" rx="8" fill="var(--deck)" stroke="var(--ink)" stroke-width="2"/></g>
+          
+        </svg>
+        <div class="use"><div><b>1 · Usher carries it</b>Down the row by the handle, as with today's basket.</div><div><b>2 · Scan, then give</b>Optional: hold the app pass to the window, then feed notes. Beep and green light on each one.</div><div><b>3 · Coins in the cup</b>Counted after the service with the drawer.</div></div></section>
+      <section class="v"><h3>Must-haves for the design</h3><div class="s">For the shop to design to</div>
+        <div class="req">
+          <div><b>Weight ≤ 2.5 kg</b>Carried one-handed by older ushers for 10–15 minutes</div>
+          <div><b>Survives knocks</b>Passed hand to hand; a 1 m drop onto a carpeted floor</div>
+          <div><b>Cash path sealed</b>Electronics never touch the cash; cashbox opens only with a key</div>
+          <div><b>Easy to clear a jam</b>Service door to the note path without opening the cashbox</div>
+          <div><b>Looks like a church basket</b>Warm, simple, not a machine: wood-look or soft beige with a teal ring</div>
+          <div><b>Prototype in 3D print</b>Moulded body only after the pilot proves it</div>
+        </div></section>
+    </div>
+  </div>
+
+  <p class="note">Concept only, to start the conversation with the design shop. Sizes are approximate and depend on the note reader's real dimensions (confirm with GVV). The full engineering design (wiring, parts list, program behaviour and test plan) is in "oBasket Prototype Design", 30 June 2026, shared after an NDA. A second body, a fixed giving box at the door using the same insides, comes later. © Churpay (Pty) Ltd · confidential.</p>
+</div>
+</body></html>
