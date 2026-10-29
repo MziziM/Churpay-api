@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Church Own App</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this plan: the three phones, the ladder */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.g-a,.g-b{display:grid;gap:14px;align-items:start}.g-a{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g-b{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:900px){.g-a,.g-b{grid-template-columns:minmax(0,1fr)}}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:1100px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.step .n{font-size:11.5px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.step svg{width:44px;height:41px}
+.step b{font-weight:500;font-size:14px}
+.step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.4}
+.step .who{margin-top:auto;display:inline-flex;align-self:flex-start;height:24px;align-items:center;padding:0 9px;border-radius:999px;font-size:11px;font-weight:500;background:var(--art-pale2);color:var(--art-dark)}
+.step.app .who{background:var(--action);color:var(--on-action)}
+.fake-field{border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+.fake-field span{color:var(--muted);font-size:11.5px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+.item{border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--card);min-width:0}
+.item .pic{height:86px;border-radius:14px;background:var(--art-pale2);display:flex;align-items:center;justify-content:center}
+.item .pic svg{width:72px;height:68px}
+.item b{font-weight:500;font-size:14px}
+.item small{font-size:12px;color:var(--muted);line-height:1.4}
+.item .acts{margin-top:auto;padding-top:6px}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl tr.rec td{background:color-mix(in srgb,var(--teal-deep,#087F73) 6%,transparent)}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}
+@media (max-width:900px){.phones{grid-template-columns:minmax(0,1fr)}}
+.lvl{display:flex;flex-direction:column;gap:10px;min-width:0}
+.lvl .tagline{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.phone{width:210px;max-width:100%;margin:4px auto 0;border:7px solid #1d1a18;border-radius:30px;background:#FBF6F0;overflow:hidden;height:390px;display:flex;flex-direction:column;position:relative}
+.phone .bar{height:20px;font-size:9.5px;display:flex;justify-content:space-between;padding:3px 14px 0;color:#2a2320}
+.ph-cover{height:84px;background:linear-gradient(135deg,#C9653E,#E8A25B 60%,#F3D19C);position:relative}
+.ph-logo{width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid #FBF6F0;position:absolute;left:50%;bottom:-23px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#0B6E63}
+.ph-name{text-align:center;margin-top:28px;font-weight:600;font-size:13px;color:#2a2320}
+.ph-sub{text-align:center;font-size:10px;color:#7a6c62;margin:2px 14px 0}
+.ph-pills{display:flex;gap:5px;justify-content:center;margin-top:8px}
+.ph-pills i{font-style:normal;font-size:9px;border:1px solid #e5d9cc;border-radius:999px;padding:2px 7px;color:#4a3f38}
+.ph-card{margin:10px 12px 0;background:#fff;border-radius:14px;padding:9px 10px;font-size:10px;color:#4a3f38;border:1px solid #efe4d8}
+.ph-card b{display:block;font-size:11px;color:#2a2320;font-weight:600}
+.ph-btn{margin:8px 12px 0;height:28px;border-radius:999px;background:#0B6E63;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:500}
+.ph-tabs{margin-top:auto;display:flex;justify-content:space-around;border-top:1px solid #eadfd3;padding:6px 0 8px;font-size:8.5px;color:#7a6c62}
+.ph-brand{font-size:8.5px;color:#9b8d82;text-align:center;padding:2px 0 0}
+.home{background:linear-gradient(180deg,#3b5875,#7a5a7e 55%,#c7826b);height:100%;padding:26px 14px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;align-content:start}
+.app-ic{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:8.5px;color:#fff;text-align:center}
+.app-ic span{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.28)}
+.app-ic.ch span{background:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#0B6E63;box-shadow:0 0 0 2px #F3D19C}
+.store{padding:12px;display:flex;flex-direction:column;gap:8px;height:100%}
+.store .hd{display:flex;gap:10px;align-items:center}
+.store .ic{width:56px;height:56px;border-radius:14px;background:#fff;border:1px solid #eadfd3;display:flex;align-items:center;justify-content:center;font-weight:700;color:#0B6E63}
+.store .hd b{display:block;font-size:12.5px;color:#2a2320}.store .hd small{font-size:9.5px;color:#7a6c62}
+.store .get{align-self:flex-start;background:#0a84ff;color:#fff;border-radius:999px;font-size:10px;font-weight:600;padding:3px 14px}
+.store .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:1;max-height:180px}
+.store .shots i{border-radius:8px;background:linear-gradient(180deg,#E8A25B,#FBF6F0 45%);border:1px solid #eadfd3}
+.store .meta{display:flex;justify-content:space-between;font-size:9px;color:#7a6c62;border-top:1px solid #eadfd3;padding-top:6px}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button"><i class="ti ti-coin"></i> Money</button>
+  <button type="button" class="active"><i class="ti ti-settings"></i> Admin</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>A church's own app</h1><p>Grace Chapel's name and icon on the member's phone, and in the App Store and Google Play · deep dive for 29 October 2026</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><div><b>Most of the look is already live. Only the store app is new, and that's the expensive part</b><span>Cover photo, logo, welcome line, links and calendar photos already show in Estia for every church · this plan covers the two steps after that</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-builder"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="levels"><span class="ci"><i class="ti ti-stairs"></i></span><span class="qa-label">Three levels</span></button>
+    <button type="button" data-go="who"><span class="ci"><i class="ti ti-building-church"></i></span><span class="qa-label">Who it is for</span></button>
+    <button type="button" data-go="rules"><span class="ci"><i class="ti ti-brand-apple"></i></span><span class="qa-label">Apple and Google</span></button>
+    <button type="button" data-go="church"><span class="ci"><i class="ti ti-checklist"></i></span><span class="qa-label">What the church brings</span></button>
+    <button type="button" data-go="build"><span class="ci"><i class="ti ti-stack-2"></i></span><span class="qa-label">How we build it</span></button>
+    <button type="button" data-go="money"><span class="ci"><i class="ti ti-coin"></i></span><span class="qa-label">Cost and price</span></button>
+    <button type="button" data-go="estia"><span class="ci"><i class="ti ti-heart"></i></span><span class="qa-label">Estia</span></button>
+    <button type="button" data-go="steps"><span class="ci"><i class="ti ti-route"></i></span><span class="qa-label">Steps</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="The idea"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><div class="bg-body"><b>One app, three levels of "ours"</b><p>Large churches ask for "our own app" because they want members to see the church, not a supplier. There are three ways to give them that. Each one costs more than the one before. Level 1 is live for every church. Level 2 is a church icon on the phone's home screen, with no app store involved. Level 3 is the church's own app in both stores. It runs on the same code and the same accounts as Estia, but it carries the church's name and is published under the church's own Apple and Google accounts. We never fork the app: one code base, with one config file per church.</p></div></section>
+
+  <!-- LEVELS -->
+  <div class="plan-sec" id="levels">
+    <div class="sunset-page-head"><div><h3>Three levels, with one example church</h3><p>Grace Chapel, Pretoria · 1 800 members · Large church band</p></div></div>
+    <div class="phones">
+      <section class="card lvl"><div class="tagline"><h3>1 · Your church in Estia</h3><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Live</em></div><div class="sub">Every plan · free · set up in Admin › Branding</div>
+        <div class="phone"><div class="bar"><span>9:41</span><span>Estia</span></div><div class="ph-cover"><div class="ph-logo">GC</div></div><div class="ph-name">Grace Chapel</div><div class="ph-sub">A home for every family in Pretoria East</div><div class="ph-pills"><i>Live</i><i>Website</i><i>YouTube</i><i>Switch church</i></div><div class="ph-card"><b>Sunday 09:00 · Family service</b>Check in · Kids QR</div><div class="ph-btn">Give</div><div class="ph-tabs"><span>Give</span><span>Church Life</span><span>Calendar</span><span>Profile</span></div></div>
+        <p class="plan-fine">Members download Estia and join with the church's code. The church's look fills the Home screen, giving and Church Life.</p></section>
+      <section class="card lvl"><div class="tagline"><h3>2 · Icon on the home screen</h3><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div><div class="sub">A web app at churpay.com/c/GRACE · no store</div>
+        <div class="phone"><div class="home">
+          <div class="app-ic"><span></span>Phone</div><div class="app-ic"><span></span>WhatsApp</div><div class="app-ic ch"><span>GC</span>Grace Chapel</div><div class="app-ic"><span></span>Banking</div>
+          <div class="app-ic"><span></span>Camera</div><div class="app-ic"><span></span>Maps</div><div class="app-ic"><span></span>Estia</div><div class="app-ic"><span></span>Bible</div></div></div>
+        <p class="plan-fine">"Add to Home Screen" puts the church's icon and name on the phone. It opens straight into that church's Home, calendar and giving page. No download and no store review. iPhone notifications only work once it's on the home screen.</p></section>
+      <section class="card lvl"><div class="tagline"><h3>3 · Own app in the stores</h3><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div><div class="sub">"Grace Chapel" in the App Store and Google Play</div>
+        <div class="phone"><div class="bar"><span>9:41</span><span>App Store</span></div><div class="store"><div class="hd"><div class="ic">GC</div><div><b>Grace Chapel</b><small>Grace Chapel Pretoria NPC</small></div></div><span class="get">GET</span><div class="shots"><i></i><i></i><i></i></div><div class="meta"><span>Lifestyle</span><span>Free</span><span>Powered by Churpay</span></div></div></div>
+        <p class="plan-fine">Estia's features, locked to one church: no church search and no Switch church. The church is the seller in both stores. We build it, publish it and keep it updated.</p></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>What changes between the levels</h3><div class="sub">The features are the same in all three. What changes is the name on the phone, who the stores list as the seller, and the work for us</div>
+      <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th></th><th>1 · In Estia</th><th>2 · Home-screen icon</th><th>3 · Own store app</th></tr></thead><tbody>
+        <tr><td><b>Name on the phone</b></td><td>Estia</td><td>Grace Chapel</td><td>Grace Chapel</td></tr>
+        <tr><td><b>Found in the stores</b></td><td>Estia</td><td>No, it's a link</td><td>Yes, "Grace Chapel"</td></tr>
+        <tr><td><b>Giving, check-in, kids, calendar</b></td><td>All</td><td>Giving, calendar, Church Life · kids QR and biometrics stay in Estia</td><td>All</td></tr>
+        <tr><td><b>Notifications</b></td><td>Yes</td><td>Android yes · iPhone only from the home screen</td><td>Yes</td></tr>
+        <tr><td><b>Church's own Apple/Google accounts</b></td><td>No</td><td>No</td><td>Yes, required</td></tr>
+        <tr><td><b>Our work per church</b></td><td>None</td><td>Minutes (an icon)</td><td>Days to set up, then every release</td></tr>
+        <tr><td><b>Time to live</b></td><td>Today</td><td>Same day</td><td>3–6 weeks (accounts, D-U-N-S, store review)</td></tr>
+      </tbody></table></div></section>
+  </div>
+
+  <!-- WHO -->
+  <div class="plan-sec" id="who">
+    <div class="sunset-page-head"><div><h3>Who it's for</h3><p>Level 3 is for big churches with a name people already search for. For a 150-member church, Estia with their look does the job better.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Sell level 3 to</h3><div class="sub">All three must be true</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>1 500+ members, or several branches</b><small>The Large church band (Church+ quoted from R4 999)</small></span><em class="stw ok"><i class="ti ti-check"></i>Size</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-speaker"/></svg><span><b>A name people already know</b><small>A TV or radio ministry, a big conference, a known pastor: people search the store for it</small></span><em class="stw ok"><i class="ti ti-check"></i>Pull</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>Someone in the office who owns it</b><small>Answers store reviews, keeps the cover and calendar fresh, pushes members to download it</small></span><em class="stw ok"><i class="ti ti-check"></i>Owner</em></div>
+        </div></section>
+      <section class="card"><h3>Why it matters to us</h3><div class="sub">It opens doors more than it earns</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Big churches ask for it first</b><small>Overseas competitors sell custom church apps. Tithe.ly lists one at about $89 a month; Subsplash quotes about $99–$599 a month plus set-up. Without one, we lose the biggest churches at the first meeting</small></span><em class="stw new"><i class="ti ti-door-enter"></i>Door</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>One large church is worth about 10 small ones</b><small>R4 999+ a month, plus the giving of 1 500 members</small></span><em class="stw new"><i class="ti ti-trending-up"></i>Value</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>It's hard to leave</b><small>A church that has told 1 500 members "download our app" doesn't switch suppliers lightly</small></span><em class="stw new"><i class="ti ti-lock"></i>Stays</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- RULES -->
+  <div class="plan-sec" id="rules">
+    <div class="sunset-page-head"><div><h3>Apple and Google rules</h3><p>These rules decide how level 3 has to be built. Check them against Apple's current guideline text before the first church.</p></div></div>
+    <section class="card"><h3>What the stores require</h3><div class="sub">Lowest risk first</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Apple 4.2.6: apps made from a template must be submitted by the content owner</b><small>So each church app goes out under the church's own Apple Developer account, with Churpay added as its developer. If we publish 20 near-identical apps under Churpay's account, Apple will reject them</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Planned for</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>An organisation account needs a D-U-N-S number</b><small>Free from Dun &amp; Bradstreet, but it can take a couple of weeks. The church must be a registered NPC or NPO, which we already check at sign-up</small></span><em class="stw wait"><i class="ti ti-clock"></i>Slow</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Giving inside the app is reviewed again for each app</b><small>Apple approved Estia's iPhone giving flow. A new app from a new seller gets a fresh review, and a reviewer could ask for giving to open in Safari instead. Fallback: the giving button opens the church's web give page, which is already built</small></span><em class="stw late"><i class="ti ti-alert-triangle"></i>Main risk</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-window"/></svg><span><b>Apple's fee waiver for nonprofits</b><small>Apple waives the $99 a year for nonprofits in some countries. South Africa wasn't on the lists we found, so plan for the church to pay it</small></span><em class="stw off"><i class="ti ti-minus"></i>Assume no</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Google Play organisation account</b><small>$25 once, plus Google's checks on the organisation. Fewer template rules than Apple</small></span><em class="stw ok"><i class="ti ti-shield-check"></i>Easy</em></div>
+      </div></section>
+  </div>
+
+  <!-- CHURCH -->
+  <div class="plan-sec" id="church">
+    <div class="sunset-page-head"><div><h3>What the church brings for level 3</h3><p>A checklist in Admin › Branding › Own app, with a tick as each item arrives</p></div></div>
+    <section class="card"><h3>Before we start</h3><div class="sub">The church owns the accounts; we're added as developer</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Registered organisation</b><small>CIPC or NPO number, already captured at Churpay sign-up</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Have</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>D-U-N-S number</b><small>We send the steps; the church applies</small></span><em class="stw wait"><i class="ti ti-clock"></i>Church</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Apple Developer and Google Play accounts</b><small>On the church's card: about R1 900 a year (Apple) and about R460 once (Google). They invite Churpay as admin</small></span><em class="stw wait"><i class="ti ti-clock"></i>Church</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>Logo at 1024 px, app name (30 characters max), short description</b><small>We make the icon, splash screen and store screenshots from them</small></span><em class="stw wait"><i class="ti ti-clock"></i>Church</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>Support email and privacy page</b><small>We host the privacy page at churpay.com/c/CODE/privacy, written for the church</small></span><em class="stw new"><i class="ti ti-sparkles"></i>We host</em></div>
+      </div></section>
+  </div>
+
+  <!-- BUILD -->
+  <div class="plan-sec" id="build">
+    <div class="sunset-page-head"><div><h3>How we build it</h3><p>Same app, same API, same member accounts. A member who signs in to Grace Chapel's app is the same person as in Estia.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Already built</h3><div class="sub">What level 2 and level 3 reuse</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Church look: cover, logo, welcome line, links, palette, calendar photos</b><small>One ChurchHeader on Home, giving and Church Life</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Church code and app link</b><small>churpay.com/app?church=CODE and the join step</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Web give page with the church's header</b><small>Level 2's giving, and level 3's fallback if Apple objects</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-keys"/></svg><span><b>Icon generator script</b><small>scripts/generate-app-icons.py already makes every icon size from one picture</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+        </div></section>
+      <section class="card"><h3>New</h3><div class="sub">The hard part is level 3's release work, not its screens</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>A · Web app for level 2</b><small>churpay.com/c/CODE with a manifest (church name and icon), opening on Home, calendar and giving. About 1–2 weeks</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Small</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>B · One-church mode in the app</b><small>A church id from the build skips the join step and hides church search and Switch church. Shows a small "Powered by Churpay" line on Profile</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Small</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>C · One config file per church</b><small>Name, store id, icons, splash, push keys, Apple sign-in, payment return links. Our ios/ and android/ folders are built as they are today, so a script must write these per church before each build</small></span><em class="stw late"><i class="ti ti-alert-triangle"></i>Most work</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>D · Releases for many apps</b><small>The update script publishes to Estia and then to every church app. Each store release goes through review once per church. About 3–4 weeks for C and D together, by a senior developer</small></span><em class="stw late"><i class="ti ti-alert-triangle"></i>Ongoing</em></div>
+        </div></section>
+    </div>
+    <p class="plan-fine">The kiosk and the pastors' and admin apps stay Churpay. Only the members' app gets the church's name.</p>
+  </div>
+
+  <!-- MONEY -->
+  <div class="plan-sec" id="money">
+    <div class="sunset-page-head"><div><h3>Cost and price</h3><p>Estimates from the planned developer salaries. Churpay isn't VAT-registered, so these prices carry no VAT.</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>What one church app costs us</h3><div class="sub">After the tooling (C and D) is built</div>
+        <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Item</th><th>Once</th><th>A month</th></tr></thead><tbody>
+          <tr><td>Set-up: accounts, icon, screenshots, listing, first review (≈4 days)</td><td>R11 500</td><td></td></tr>
+          <tr><td>Store releases: about 6 a year, ≈3 hours each</td><td></td><td>R270</td></tr>
+          <tr><td>Builds, store questions, review replies</td><td></td><td>R330</td></tr>
+          <tr><td><b>Total</b></td><td><b>≈R11 500</b></td><td><b>≈R600</b></td></tr>
+        </tbody></table></div>
+        <p class="plan-fine">Developer day ≈R2 900 (R60 000 a month ÷ 21 days). Apple's and Google's own fees are paid by the church. The tooling itself is ≈R60 000 of developer time, paid once.</p></section>
+      <section class="card"><h3>What we charge</h3><div class="sub">Changes the R15 000 + R1 000 in the growth strategy, because Church+ went up</div>
+        <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Level</th><th>Price</th><th>Who</th></tr></thead><tbody>
+          <tr><td><b>1 · In Estia</b></td><td>Free</td><td>Every plan</td></tr>
+          <tr><td><b>2 · Home-screen icon</b></td><td>Included</td><td>Growth and Church+</td></tr>
+          <tr class="rec"><td><b>3 · Own store app</b></td><td>R15 000 set-up + R1 500 a month</td><td>Church+ only</td></tr>
+          <tr class="rec"><td><b>3 · Large church</b></td><td>Included, with set-up waived on 24 months</td><td>Large church band (R4 999+)</td></tr>
+        </tbody></table></div>
+        <p class="plan-fine">At R1 500 a month we keep about R900 a month per app, and set-up covers our cost. Twenty church apps by the end of 2028 ≈ R360k a year plus R300k in set-up fees. Small next to the subscriptions they bring in.</p></section>
+    </div>
+  </div>
+
+  <!-- ESTIA -->
+  <div class="plan-sec" id="estia">
+    <div class="sunset-page-head"><div><h3>What it means for Estia</h3><p>Estia is the one app for members of every church. Church apps must not split it.</p></div></div>
+    <section class="card"><h3>Rules that keep Estia whole</h3><div class="sub">Built into one-church mode</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Same account in both</b><small>A Grace Chapel member can sign in to Estia with the same details and see the same gifts, family and 18A</small></span><em class="stw ok"><i class="ti ti-link"></i>One record</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Visiting another church still works</b><small>The member's pass QR works at any Churpay church. "Give to another church" opens Estia, or the web give page</small></span><em class="stw ok"><i class="ti ti-check"></i>Kept</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>"Powered by Churpay" stays</b><small>A small line on Profile and in the store listing. It's a free advert in every big church</small></span><em class="stw ok"><i class="ti ti-check"></i>Kept</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>No forks</b><small>A church that wants a feature only for itself gets a setting, not its own code</small></span><em class="stw ok"><i class="ti ti-check"></i>Rule</em></div>
+      </div></section>
+  </div>
+
+  <!-- STEPS -->
+  <div class="plan-sec" id="steps">
+    <div class="sunset-page-head"><div><h3>Steps</h3><p>Fits the strategy's breadth freeze: nothing in level 3 is built before Gate 2</p></div></div>
+    <section class="card"><h3>When</h3><div class="sub">Each step works on its own</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Now · take names</b><small>Reps tick "Wants own app" on a CRM church. Level 1 is the answer until launch</small></span><em class="stw new"><i class="ti ti-sparkles"></i>No build</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>After launch (Apr 2027) · level 2</b><small>The home-screen web app. Small, no store work</small></span><em class="stw wait"><i class="ti ti-clock"></i>A</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>After Gate 2 and the senior developer · tooling</b><small>One-church mode, the config per church, releases for many apps (B, C, D)</small></span><em class="stw wait"><i class="ti ti-clock"></i>B C D</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Pilot · one Large church, 3 months</b><small>Watch store reviews, downloads against members, and how much of our time each release takes. Then open it to Large churches</small></span><em class="stw wait"><i class="ti ti-clock"></i>Pilot</em></div>
+      </div></section>
+  </div>
+
+  <!-- DECISIONS -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Your decisions</h3><p>Nothing is built until these are answered.</p></div></div>
+    <section class="card"><h3>Six questions</h3><div class="sub">With what we suggest</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-clock"/></svg><span><b>1 · When to build level 3</b><small>Suggested after Gate 2 (100 paying) and the senior developer, then one pilot church</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>2 · Price</b><small>R15 000 set-up + R1 500 a month on Church+; included for Large churches on 24 months</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>3 · Store accounts</b><small>The church owns and pays for its Apple and Google accounts (Apple's rule); we're added as developer</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>4 · Level 2 home-screen app</b><small>Build it after launch and include it on Growth and Church+</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>5 · "Powered by Churpay" in every church app</b><small>Suggested yes, small, on Profile and in the store listing; not removable</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>6 · Reps take names now</b><small>A "Wants own app" tick in the CRM, so we know how many big churches ask before we build</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · A church's own app · deep dive 29 October 2026 · store rules from public sources, check Apple's current guidelines before the first church</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>
