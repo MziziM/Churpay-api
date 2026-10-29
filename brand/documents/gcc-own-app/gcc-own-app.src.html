@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Great Commission App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--page:#F6EFE7;--card:#FFFFFF;--text:#1B2430;--muted:#6B6460;--line:#E9DFD4;--teal:#0B7F72;--teal-pale:#DDF1EE;--navy:#1B2430;--art:#D9673F;--art-pale:#FBE9DF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#1E1A18;--card:#2A2522;--text:#F3ECE4;--muted:#B5AAA1;--line:#3A332F;--teal-pale:#163A36;--art-pale:#3A2A22}}
+:root[data-theme="dark"]{--page:#1E1A18;--card:#2A2522;--text:#F3ECE4;--muted:#B5AAA1;--line:#3A332F;--teal-pale:#163A36;--art-pale:#3A2A22}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font-family:Figtree,system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 64px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top img{width:52px;height:52px;border-radius:14px;border:1px solid var(--line)}
+.top h1{margin:0;font-size:26px;font-weight:600;letter-spacing:-.01em}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.note{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px 18px;font-size:14px;color:var(--muted);max-width:90ch;line-height:1.5}
+.note b{color:var(--text);font-weight:500}
+.strip{display:flex;flex-wrap:wrap;gap:28px 22px;padding:22px 2px 10px;justify-content:center}
+.shot{flex:0 0 auto;scroll-snap-align:start;display:flex;flex-direction:column;gap:10px;width:300px}
+.shot h3{margin:0;font-size:15px;font-weight:500}.shot h3 span{color:var(--muted);font-weight:400;font-size:12.5px;display:block;margin-top:2px}
+/* the phone: light app, always (it is a picture of the app) */
+.ph{width:300px;height:640px;border:9px solid #141414;border-radius:44px;background:#F7F1EA;overflow:hidden;position:relative;display:flex;flex-direction:column;color:#1B2430;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+.sb{height:30px;flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:4px 22px 0;font-size:11.5px;font-weight:600;color:#2a2a2a}
+.scr{flex:1;overflow:hidden;padding:0 12px;display:flex;flex-direction:column;gap:9px}
+.hd{background:#fff;border-radius:20px;overflow:hidden;flex:0 0 auto}
+.cov{height:116px;background:url({{COVER}}) center 68%/cover}
+.lg{width:84px;height:84px;border-radius:50%;background:#fff;border:4px solid #fff;margin:-44px auto 0;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.lg img{width:76px;height:76px}
+.nm{text-align:center;font-weight:500;font-size:15.5px;margin:4px 14px 0;line-height:1.25}
+.wl{text-align:center;font-size:11.5px;color:#6B6460;margin-top:2px}
+.pills{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:9px 10px 12px}
+.pill{height:26px;border-radius:999px;border:1px solid #E1D8CE;padding:0 11px;display:inline-flex;align-items:center;font-size:11px;background:#fff;color:#1B2430}
+.pill.dark{background:#1B2430;border-color:#1B2430;color:#fff}.pill.teal{background:#0B7F72;border-color:#0B7F72;color:#fff}
+.det{border-top:1px solid #EFE7DE;margin:9px 14px 0;padding:9px 0 12px;text-align:center}
+.det small{display:block;font-size:9.5px;letter-spacing:.08em;color:#4B5563;font-weight:500}
+.det b{display:block;font-size:14.5px;font-weight:500;margin-top:2px}
+.det .pills{padding:8px 0 0}
+.gty{background:#fff;border-radius:16px;padding:9px 12px;display:flex;gap:10px;align-items:center;font-size:10.5px;color:#6B6460}
+.gty svg{width:26px;height:26px}.gty b{display:block;color:#1B2430;font-size:13px;font-weight:500}
+.funds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.fund{background:#fff;border-radius:14px;padding:7px 3px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font-size:9.5px;line-height:1.2;min-height:78px;justify-content:center}
+.fund svg{width:34px;height:32px}
+.fund.on{background:#DDF1EE;box-shadow:inset 0 0 0 2px #0B7F72}
+.amt{text-align:center;font-size:34px;font-weight:300;color:#3a3a3a;margin-top:2px}.amt i{font-style:normal;color:#0B7F72;font-size:17px;font-weight:500;margin-right:12px;vertical-align:8px}
+.fee{text-align:center;font-size:10px;color:#0B7F72;margin-top:-6px}
+.tabs{margin:auto 10px 10px;background:#fff;border-radius:22px;height:52px;display:flex;align-items:center;justify-content:space-around;box-shadow:0 4px 14px rgba(0,0,0,.08);flex:0 0 auto;padding:0 4px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:8.5px;color:#6B6460;padding:5px 7px;border-radius:16px}
+.tab svg{width:15px;height:15px}
+.tab.on{background:#1B2430;color:#fff;padding:6px 12px}
+.ttl{display:flex;justify-content:space-between;align-items:center;padding:2px 0 0}
+.ttl b{font-size:15px;font-weight:500}.ttl span{width:32px;height:32px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}
+.ttl svg{width:15px;height:15px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tile{background:#fff;border-radius:14px;padding:7px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;text-align:center;line-height:1.2;min-height:74px;justify-content:center}
+.tile svg{width:34px;height:32px}
+/* store */
+.st{padding:6px 16px;display:flex;flex-direction:column;gap:12px;flex:1;background:#fff}
+.st .row{display:flex;gap:12px;align-items:center}
+.st .ic{width:84px;height:84px;border-radius:19px;border:1px solid #eee;overflow:hidden;flex:0 0 auto}.st .ic img{width:100%;height:100%}
+.st h4{margin:0;font-size:17px;font-weight:600;line-height:1.15}.st .sub{font-size:11.5px;color:#8a8a8e;margin-top:2px}
+.get{margin-top:7px;display:inline-block;background:#0A84FF;color:#fff;border-radius:999px;font-size:12px;font-weight:700;padding:4px 18px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #eee;border-bottom:1px solid #eee;padding:8px 0;text-align:center;font-size:9.5px;color:#8a8a8e}
+.facts b{display:block;font-size:13px;color:#3a3a3c;font-weight:600}
+.minis{display:flex;gap:7px}
+.mini{flex:1;height:190px;border-radius:12px;border:1px solid #eee;overflow:hidden;background:#F7F1EA;display:flex;flex-direction:column;align-items:center}
+.mini .c{height:52px;width:100%;background:url({{COVER}}) center 68%/cover}
+.mini .l{width:34px;height:34px;border-radius:50%;background:#fff;margin-top:-17px;display:flex;align-items:center;justify-content:center;overflow:hidden}.mini .l img{width:30px}
+.mini .t{font-size:7px;font-weight:600;margin-top:4px;text-align:center;padding:0 4px}
+.mini .bars{width:80%;display:grid;gap:4px;margin-top:8px}.mini .bars i{height:14px;border-radius:5px;background:#fff}
+.desc{font-size:11.5px;color:#3a3a3c;line-height:1.45}.desc small{display:block;color:#8a8a8e;margin-top:6px}
+/* home screen */
+.hs{flex:1;background:linear-gradient(170deg,#2E4A63 0%,#6A4F6E 50%,#C77B5E 100%);padding:34px 18px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px 10px;align-content:start}
+.ai{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:#fff;text-align:center;white-space:nowrap}
+.ai span{width:52px;height:52px;border-radius:13px;background:rgba(255,255,255,.22);display:block;overflow:hidden}
+.ai.gc span{background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.25)}.ai.gc img{width:100%;height:100%}
+.dock{margin:auto 12px 14px;height:76px;border-radius:26px;background:rgba(255,255,255,.25);display:flex;justify-content:space-around;align-items:center}
+.dock i{width:52px;height:52px;border-radius:13px;background:rgba(255,255,255,.35)}
+/* splash */
+.sp{flex:1;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.sp img{width:190px;height:190px}
+.sp small{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-size:10.5px;color:#8a8a8e}
+/* profile */
+.prof{background:#fff;border-radius:16px;overflow:hidden}
+.prof div{display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid #F0E8DF;font-size:12px}.prof div:last-child{border:0}
+.prof div span{color:#8a8a8e}
+.pow{text-align:center;font-size:10.5px;color:#8a8a8e;margin-top:4px}.pow b{color:#0B7F72;font-weight:600}
+.diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.diff .c{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 18px}
+.diff h4{margin:0 0 6px;font-size:15px;font-weight:500}.diff p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.5}
+.tg{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--teal-pale);color:var(--teal);margin-bottom:8px}
+.tg.p{background:var(--art-pale);color:var(--art)}
+.fine{font-size:12px;color:var(--muted);margin-top:16px;max-width:95ch;line-height:1.5}
+@media (max-width:820px){.diff{grid-template-columns:1fr}.wrap{padding:20px 16px 48px}}
+</style></head>
+<body>
+{{SPRITE}}
+<div class="wrap">
+  <div class="top"><img src="{{ICON}}" alt=""><div><h1>Great Commission's own app</h1><p>The Great Commission Church of Christ, Westonaria · what level 3 would look like on a member's phone · mock-up, 29 October 2026</p></div></div>
+  <div class="note"><b>Everything here is Great Commission's real data, read today from the live give page:</b> the logo, the cover photo with its chosen focus, "Welcome Home", the four funds, Sunday Main Service at 08:00 and "No fee for members" on Growth. The screens copy the live app's Home and Church Life. Only three things change in their own app: the name and icon on the phone, no <b>Switch church</b>, and a "Powered by Churpay" line. Nothing here is built yet.</div>
+
+  <div class="strip">
+    <!-- 1 STORE -->
+    <div class="shot"><h3>1 · Found in the App Store<span>The church is the seller</span></h3>
+      <div class="ph"><div class="sb"><span>9:41</span><span>●●● ▮</span></div><div class="st">
+        <div class="row"><div class="ic"><img src="{{ICON}}" alt=""></div><div><h4>Great Commission</h4><div class="sub">Welcome Home</div><span class="get">GET</span></div></div>
+        <div class="facts"><div><b>New</b>Ratings</div><div><b>4+</b>Age</div><div><b>Lifestyle</b>Category</div></div>
+        <div class="minis">
+          <div class="mini"><div class="c"></div><div class="l"><img src="{{LOGO}}" alt=""></div><div class="t">Give in seconds</div><div class="bars"><i></i><i></i><i></i></div></div>
+          <div class="mini"><div class="c"></div><div class="l"><img src="{{LOGO}}" alt=""></div><div class="t">Check in on Sunday</div><div class="bars"><i></i><i></i><i></i></div></div>
+          <div class="mini"><div class="c"></div><div class="l"><img src="{{LOGO}}" alt=""></div><div class="t">Kids safe at church</div><div class="bars"><i></i><i></i><i></i></div></div>
+        </div>
+        <div class="desc">The official app of The Great Commission Church of Christ in Westonaria. Give your tithes and offerings, check in to Sunday Main Service, check your children in and see what's on.<small>Seller: The Great Commission Church of Christ · Powered by Churpay</small></div>
+      </div></div></div>
+
+    <!-- 2 HOME SCREEN -->
+    <div class="shot"><h3>2 · On the member's phone<span>Their own icon, next to WhatsApp and the bank</span></h3>
+      <div class="ph"><div class="sb" style="background:#2E4A63;color:#fff"><span>9:41</span><span>●●● ▮</span></div><div class="hs">
+        <div class="ai"><span></span>Phone</div><div class="ai"><span></span>WhatsApp</div><div class="ai gc"><span><img src="{{ICON}}" alt=""></span>Great Comm…</div><div class="ai"><span></span>Capitec</div>
+        <div class="ai"><span></span>Camera</div><div class="ai"><span></span>Maps</div><div class="ai"><span></span>Bible</div><div class="ai"><span></span>YouTube</div>
+        <div class="ai"><span></span>Photos</div><div class="ai"><span></span>Clock</div><div class="ai"><span></span>Uber</div><div class="ai"><span></span>Settings</div>
+      </div><div class="dock" style="position:absolute;left:0;right:0;bottom:0"><i></i><i></i><i></i><i></i></div></div>
+      <p class="fine" style="margin:0">iPhone cuts names over about 12 letters. Pick a short name for under the icon, like "GCC" or "Great Comm".</p></div>
+
+    <!-- 3 SPLASH -->
+    <div class="shot"><h3>3 · Opening the app<span>Their logo, not ours</span></h3>
+      <div class="ph"><div class="sb" style="background:#fff"><span>9:41</span><span>●●● ▮</span></div><div class="sp"><img src="{{LOGO}}" alt="The Great Commission Church of Christ"><small>Powered by Churpay</small></div></div></div>
+
+    <!-- 4 HOME -->
+    <div class="shot"><h3>4 · Home · giving<span>The same as today, without Switch church</span></h3>
+      <div class="ph"><div class="sb"><span>9:41</span><span>●●● ▮</span></div><div class="scr">
+        <div class="hd"><div class="cov"></div><div class="lg"><img src="{{LOGO}}" alt=""></div><div class="nm">The Great Commission Church of Christ</div><div class="wl">Welcome Home</div><div class="pills"><span class="pill dark">Watch live</span><span class="pill">Website</span><span class="pill">Facebook</span></div></div>
+        <div class="gty"><svg viewBox="0 0 64 60"><use href="#ob-statement"/></svg><div>Given this year<b>R4 350,00</b></div></div>
+        <div class="funds">
+          <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>General Offering</div>
+          <div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div>
+          <div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building Fund</div>
+          <div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-mic"/></svg>Our first voice</div>
+        </div>
+        <div class="amt"><i>R</i>500</div><div class="fee">No fee for members</div>
+        <div class="tabs">
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M16 7.5C16 5.6 14.2 5 12 5s-4 .9-4 2.8c0 4.4 8 2.4 8 6.8 0 2-1.8 2.9-4 2.9s-4.2-.9-4.2-2.9"/></svg>Home</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-6 8 6v9H4z"/></svg>Church Life</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21h16M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>Projects</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20h4"/></svg>Notices</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</div>
+        </div></div></div></div>
+
+    <!-- 5 CHURCH LIFE -->
+    <div class="shot"><h3>5 · Church Life · Sunday<span>Their next service, from their calendar</span></h3>
+      <div class="ph"><div class="sb"><span>9:41</span><span>●●● ▮</span></div><div class="scr">
+        <div class="ttl"><span><svg viewBox="0 0 24 24" fill="none" stroke="#1B2430" stroke-width="2"><path d="M20 12a8 8 0 11-3-6.2M20 4v4h-4"/></svg></span><b>Church Life</b><span><svg viewBox="0 0 24 24" fill="none" stroke="#1B2430" stroke-width="2"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2z"/></svg></span></div>
+        <div class="hd"><div class="cov" style="height:100px"></div><div class="lg"><img src="{{LOGO}}" alt=""></div><div class="nm">The Great Commission Church of Christ</div><div class="wl">Welcome Home</div>
+          <div class="det"><small>THIS SUNDAY · 1 NOVEMBER</small><b>08:00 Sunday Main Service</b><div class="pills"><span class="pill teal">Check in</span><span class="pill">Kids QR</span></div></div></div>
+        <div class="tiles">
+          <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Check in</div>
+          <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-cal"/></svg>Can't attend</div>
+          <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-pray"/></svg>Prayer</div>
+          <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-child"/></svg>Kids check-in</div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M16 7.5C16 5.6 14.2 5 12 5s-4 .9-4 2.8c0 4.4 8 2.4 8 6.8 0 2-1.8 2.9-4 2.9s-4.2-.9-4.2-2.9"/></svg>Home</div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-6 8 6v9H4z"/></svg>Church Life</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21h16M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>Projects</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20h4"/></svg>Notices</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</div>
+        </div></div></div></div>
+
+    <!-- 6 PROFILE -->
+    <div class="shot"><h3>6 · Profile<span>Same account as Estia · where Churpay shows</span></h3>
+      <div class="ph"><div class="sb"><span>9:41</span><span>●●● ▮</span></div><div class="scr">
+        <div class="ttl"><span style="visibility:hidden"></span><b>Profile</b><span style="visibility:hidden"></span></div>
+        <div class="prof"><div>My church<span>Great Commission</span></div><div>My family<span>3 people</span></div><div>My pledges<span>Building Fund</span></div><div>18A certificates<span>2026</span></div><div>Recurring giving<span>Tithe · monthly</span></div><div>Notifications<span>On</span></div></div>
+        <div class="prof"><div>Give to another church<span>Opens Estia</span></div><div>Help on WhatsApp<span>Churpay</span></div></div>
+        <div class="pow">Powered by <b>Churpay</b> · your account also works in Estia</div>
+        <div class="tabs">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M16 7.5C16 5.6 14.2 5 12 5s-4 .9-4 2.8c0 4.4 8 2.4 8 6.8 0 2-1.8 2.9-4 2.9s-4.2-.9-4.2-2.9"/></svg>Home</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-6 8 6v9H4z"/></svg>Church Life</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21h16M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>Projects</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20h4"/></svg>Notices</div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</div>
+        </div></div></div></div>
+  </div>
+
+  <div class="diff">
+    <div class="c"><span class="tg">Live today</span><h4>In Estia, Great Commission already has this</h4><p>The same cover, logo, "Welcome Home", funds and Sunday card show for its members today. The difference is the Estia name and icon on the phone, and a Switch church button.</p></div>
+    <div class="c"><span class="tg p">Proposed · level 3</span><h4>What their own app adds</h4><p>"Great Commission" in both stores, with their own icon on the phone and their logo when it opens. The app is locked to their church. The church is listed as the seller.</p></div>
+    <div class="c"><span class="tg p">What the church would need</span><h4>Before it could go live</h4><p>Apple Developer (about R1 900 a year) and Google Play (about R460 once) accounts in the church's name, a D-U-N-S number, and a short name for under the icon. Then 3–6 weeks for accounts and store review.</p></div>
+  </div>
+  <p class="fine">The "Given this year" amount, family, pledge and recurring rows on Home and Profile are sample figures for one member, not real ones. The Watch live, Website and Facebook pills show where the church's links would go; the church hasn't added links yet. Store details (ratings "New", age 4+, Lifestyle) are what a new app would show.</p>
+</div>
+</body></html>
