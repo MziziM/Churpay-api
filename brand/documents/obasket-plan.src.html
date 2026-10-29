@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oBasket Plan</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this plan: the flow, the basket drawing */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.g-a,.g-b{display:grid;gap:14px;align-items:start}.g-a{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g-b{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+@media (max-width:900px){.g-a,.g-b{grid-template-columns:minmax(0,1fr)}}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:1100px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.step .n{font-size:11.5px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.step svg{width:44px;height:41px}
+.step b{font-weight:500;font-size:14px}
+.step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.4}
+.step .who{margin-top:auto;display:inline-flex;align-self:flex-start;height:24px;align-items:center;padding:0 9px;border-radius:999px;font-size:11px;font-weight:500;background:var(--art-pale2);color:var(--art-dark)}
+.step.app .who{background:var(--action);color:var(--on-action)}
+.fake-field{border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+.fake-field span{color:var(--muted);font-size:11.5px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+.item{border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--card);min-width:0}
+.item .pic{height:86px;border-radius:14px;background:var(--art-pale2);display:flex;align-items:center;justify-content:center}
+.item .pic svg{width:72px;height:68px}
+.item b{font-weight:500;font-size:14px}
+.item small{font-size:12px;color:var(--muted);line-height:1.4}
+.item .acts{margin-top:auto;padding-top:6px}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl tr.rec td{background:color-mix(in srgb,var(--teal-deep,#087F73) 6%,transparent)}
+.flow.f5{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1100px){.flow.f5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.page-table-wrap table.opt-tbl{min-width:0}
+.opt-tbl td,.opt-tbl th{white-space:normal}
+#basket .g-a{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+@media (max-width:900px){#basket .g-a{grid-template-columns:minmax(0,1fr)}}
+.bk{display:flex;justify-content:center;padding:6px 0}
+.bk svg{width:100%;max-width:420px;height:auto}
+.bk text{font-family:inherit;font-size:11px;fill:var(--muted)}
+.bk .lb{fill:var(--text);font-weight:500}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button" class="active"><i class="ti ti-coin"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>oBasket</h1><p>An offering basket that counts the notes as they go in and sends the total to Churpay before the service ends · plan for 29 October 2026, built on the June oBasket research</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-plate"/></svg><div><b>Most giving in our churches is still cash. Churpay already counts, approves and receipts it; oBasket counts it at the moment it's given</b><span>Cash giving, cash counts, envelopes, the member pass QR and the bank inbox are already live · the basket plugs into them</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-counter"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="sunday"><span class="ci"><i class="ti ti-route"></i></span><span class="qa-label">A Sunday</span></button>
+    <button type="button" data-go="basket"><span class="ci"><i class="ti ti-basket"></i></span><span class="qa-label">The basket</span></button>
+    <button type="button" data-go="app"><span class="ci"><i class="ti ti-device-mobile"></i></span><span class="qa-label">In Churpay</span></button>
+    <button type="button" data-go="names"><span class="ci"><i class="ti ti-id"></i></span><span class="qa-label">Named gifts</span></button>
+    <button type="button" data-go="safety"><span class="ci"><i class="ti ti-shield-check"></i></span><span class="qa-label">Guards</span></button>
+    <button type="button" data-go="money"><span class="ci"><i class="ti ti-coin"></i></span><span class="qa-label">Cost and price</span></button>
+    <button type="button" data-go="partners"><span class="ci"><i class="ti ti-users-group"></i></span><span class="qa-label">Partners</span></button>
+    <button type="button" data-go="steps"><span class="ci"><i class="ti ti-stack-2"></i></span><span class="qa-label">Steps</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="The idea"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><div class="bg-body"><b>Keep the basket. Count the notes as they go in. Make the count the record.</b><p>Today an usher passes the basket, the counting team counts after the service, and Churpay records the count. With oBasket, a note reader in the basket recognises each note as it goes in (R10 to R200). The basket sends the running total to Churpay over a SIM card. By the time the service ends, the portal already shows "Basket 1: R4 380, 61 notes". The counting team still opens the locked drawer and counts. Now they're checking the machine, not starting from nothing, and any difference shows at once. A member who scans their Churpay pass first gets a named gift, with a receipt and their 18A certificate.</p></div></section>
+
+  <!-- SUNDAY -->
+  <div class="plan-sec" id="sunday">
+    <div class="sunset-page-head"><div><h3>A Sunday, with one real church</h3><p>The Great Commission Church of Christ, Westonaria · Sunday Main Service 08:00 · two baskets</p></div></div>
+    <div class="flow f5">
+      <div class="step"><span class="n">Before</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><b>Basket wakes up</b><p>It's charged and switched on. It picks up today's service and the offering fund from Churpay. Its screen shows "General Offering · ready".</p><span class="who">Churpay sends</span></div>
+      <div class="step app"><span class="n">Offering</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-plate"/></svg><b>Notes go in</b><p>Each note is read and pulled in. Beep, green light. A fake or torn note is pushed back out. Coins drop into the coin cup as they do today.</p><span class="who">Members</span></div>
+      <div class="step app"><span class="n">Optional</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><b>Scan to name it</b><p>A member holds their app pass to the basket's small scanner, then gives. That gift is theirs: receipt and 18A.</p><span class="who">Members with the app</span></div>
+      <div class="step"><span class="n">Live</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><b>Portal shows it</b><p>The pastor's app and portal Home show "Offering so far: R6 940" during the service. Totals keep sending even if the signal drops.</p><span class="who">Pastor · treasurer</span></div>
+      <div class="step"><span class="n">After</span><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-counter"/></svg><b>Check and bank</b><p>The counting team unlocks the drawer, counts the notes and adds the coins. Churpay shows "Basket R6 940 · counted R6 940 ✓". Approve, deposit, and the bank inbox matches it.</p><span class="who">Counting team</span></div>
+    </div>
+    <p class="plan-fine">Envelopes keep working as today: an envelope is still matched to a member at the count. The basket adds a machine total; it doesn't replace the count.</p>
+  </div>
+
+  <!-- BASKET -->
+  <div class="plan-sec" id="basket">
+    <div class="sunset-page-head"><div><h3>The basket</h3><p>From the June build guide · off-the-shelf parts · notes first, coins later</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>What's inside</h3><div class="sub">Notes-only version 1</div>
+        <div class="bk"><svg viewBox="0 0 420 250" aria-hidden="true">
+          <rect x="70" y="40" width="280" height="150" rx="26" fill="var(--art-pale2)" stroke="var(--line)" stroke-width="2"/>
+          <rect x="60" y="30" width="300" height="26" rx="13" fill="var(--card)" stroke="var(--line)" stroke-width="2"/>
+          <rect x="120" y="38" width="110" height="10" rx="5" fill="var(--teal-deep,#087F73)"/>
+          <circle cx="300" cy="43" r="9" fill="var(--card)" stroke="var(--teal-deep,#087F73)" stroke-width="3"/>
+          <rect x="250" y="38" width="30" height="10" rx="3" fill="var(--text)" opacity=".8"/>
+          <rect x="95" y="80" width="150" height="60" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="2"/>
+          <rect x="260" y="80" width="70" height="28" rx="6" fill="var(--card)" stroke="var(--line)" stroke-width="2"/>
+          <rect x="260" y="114" width="70" height="26" rx="6" fill="var(--card)" stroke="var(--line)" stroke-width="2"/>
+          <rect x="95" y="150" width="235" height="30" rx="8" fill="var(--card)" stroke="var(--text)" stroke-width="2" stroke-dasharray="5 4"/>
+          <path d="M70 215 h280" stroke="var(--line)"/>
+          <text x="125" y="26" class="lb">Note slot</text><text x="250" y="26" class="lb">Screen</text><text x="292" y="72" class="lb">Scanner</text>
+          <text x="112" y="114">Note reader</text><text x="268" y="98">SIM + brain</text><text x="270" y="131">Battery</text><text x="150" y="170">Locked cash drawer (key)</text>
+          <text x="70" y="236">About 30 cm across · target under 2.5 kg · coin cup clips on the side</text>
+        </svg></div></section>
+      <section class="card"><h3>Parts</h3><div class="sub">Prices from the June research, one unit, rounded</div>
+        <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Part</th><th>Job</th><th>≈ Cost</th></tr></thead><tbody>
+          <tr><td><b>Note reader</b> · ITL NV9 USB+ with locking cashbox</td><td>Reads every SA note and keeps fakes out</td><td>R3 700–6 500</td></tr>
+          <tr><td><b>Small brain</b> · ESP32</td><td>Counts, stores, sends</td><td>R200</td></tr>
+          <tr><td><b>SIM modem</b> + data SIM</td><td>Sends totals with no church Wi-Fi</td><td>R1 400 + ~R50/mo</td></tr>
+          <tr><td><b>QR scanner</b></td><td>Reads the member's app pass</td><td>R400–800</td></tr>
+          <tr><td><b>Screen, beeper, light</b></td><td>Shows the fund and "thank you"</td><td>R200</td></tr>
+          <tr><td><b>Battery</b> 12 V</td><td>A full Sunday; load-shedding proof</td><td>R700–1 200</td></tr>
+          <tr><td><b>Body, drawer, lock, handle</b></td><td>3D-printed first, moulded later</td><td>R1 200–2 500</td></tr>
+          <tr><td><b>Wiring and building</b></td><td></td><td>R1 400</td></tr>
+          <tr class="rec"><td><b>One prototype</b></td><td></td><td><b>≈ R12 000–13 000</b></td></tr>
+        </tbody></table></div>
+        <p class="plan-fine">The June product sheets priced the basket at R3 300–5 500. That figure can't include a note reader, so it's replaced here. Coins: an R5/R2/R1 coin reader adds about R400 but takes one coin at a time and jams more, so version 1 keeps a plain coin cup that's counted after the service.</p></section>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div class="plan-sec" id="app">
+    <div class="sunset-page-head"><div><h3>How it connects to Churpay</h3><p>We are the platform, so the June report's biggest unknown ("Churpay's API") is gone</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Already in Churpay</h3><div class="sub">The basket plugs into these</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-counter"/></svg><span><b>Cash giving and cash counts, with approval before banking</b><small>The basket total becomes the "expected" figure next to the count</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Envelopes matched to members, and "Not found in the count"</b><small>Same rules for named basket gifts</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Member pass QR</b><small>Already scanned at check-in and at visiting churches</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Bank inbox and several counts in one deposit</b><small>Matches the Monday deposit to Sunday's baskets</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Receipts and 18A certificates</b><small>Named basket gifts land in them by themselves</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Built</em></div>
+        </div></section>
+      <section class="card"><h3>New</h3><div class="sub">Small next to the hardware</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Devices in Admin</b><small>Add a basket by its code, name it "Basket 1", see battery, signal and drawer state. Switch a lost one off</small></span><em class="stw new"><i class="ti ti-sparkles"></i>New</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Basket events from the device</b><small>Each note and each scan is sent once, signed, and stored offline until it's sent. A note is never counted twice</small></span><em class="stw new"><i class="ti ti-sparkles"></i>New</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>"Offering so far" on Home and the pastor's app</b><small>Live total per basket and per fund during the service</small></span><em class="stw new"><i class="ti ti-sparkles"></i>New</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-counter"/></svg><span><b>Count against the basket</b><small>The cash count opens with the basket's total by note (R200 × 12, R100 × 20 …) and flags any difference before approval</small></span><em class="stw new"><i class="ti ti-sparkles"></i>New</em></div>
+        </div>
+        <p class="plan-fine">About 3–4 weeks of software, in the portal, the server and the pastor's app. The basket's own small program is a separate job for the hardware partner.</p></section>
+    </div>
+  </div>
+
+  <!-- NAMES -->
+  <div class="plan-sec" id="names">
+    <div class="sunset-page-head"><div><h3>Named gifts and 18A</h3><p>Cash is anonymous unless the member says who they are. The basket never guesses.</p></div></div>
+    <section class="card"><h3>Three ways a gift gets a name</h3><div class="sub">Everything else stays "Basket 1, General Offering"</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Scan the app pass, then give</b><small>The next notes within 30 seconds are that member's. The screen shows their first name so they know it worked</small></span><em class="stw ok"><i class="ti ti-check"></i>Best</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>Envelope with a name</b><small>As today: matched at the count. The basket counts the notes; the envelope says whose they are</small></span><em class="stw ok"><i class="ti ti-check"></i>Today</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>Printed pass card for members without a phone</b><small>The same QR on a card, printed by the church from the member's profile</small></span><em class="stw new"><i class="ti ti-sparkles"></i>New, small</em></div>
+      </div></section>
+  </div>
+
+  <!-- SAFETY -->
+  <div class="plan-sec" id="safety">
+    <div class="sunset-page-head"><div><h3>Guards</h3><p>A basket full of cash that talks to the internet must be harder to steal from than a plain basket, not easier</p></div></div>
+    <section class="card"><h3>Built in</h3><div class="sub">Each one leaves a record in Churpay</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>The cash never touches the electronics</b><small>Notes drop into the reader's own locked cashbox. Only the counting team's key opens it</small></span><em class="stw ok"><i class="ti ti-lock"></i>Locked</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>Drawer opened outside the count</b><small>The treasurer and pastor get an alert with the time and the basket total at that moment</small></span><em class="stw ok"><i class="ti ti-bell"></i>Alert</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Basket leaves the building</b><small>The SIM modem knows roughly where it is; outside the church's area gives an alert</small></span><em class="stw ok"><i class="ti ti-map-pin"></i>Where</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#il-counter"/></svg><span><b>Count doesn't match the basket</b><small>The count can't be approved without a reason, the same as other count differences today</small></span><em class="stw ok"><i class="ti ti-scale"></i>Checked</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>The law</b><small>The June research found a church isn't a FICA "accountable institution" for offerings. 18A and POPIA rules apply as they do now. A lawyer should confirm Churpay's own position before we sell</small></span><em class="stw wait"><i class="ti ti-clock"></i>Confirm</em></div>
+      </div></section>
+  </div>
+
+  <!-- MONEY -->
+  <div class="plan-sec" id="money">
+    <div class="sunset-page-head"><div><h3>Cost and price</h3><p>Churpay isn't VAT-registered; hardware sales count toward the registration limit, so the accountant watches the total</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>Cost to us</h3><div class="sub">Estimates; real quotes come in step 1</div>
+        <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th></th><th>Each</th></tr></thead><tbody>
+          <tr><td>Prototypes (3)</td><td>≈ R12 000–13 000</td></tr>
+          <tr><td>Small batch of 50, with a moulded body</td><td>≈ R8 000–9 500 (target)</td></tr>
+          <tr><td>SIM data</td><td>≈ R50 a month</td></tr>
+          <tr><td>Set-up visit and training</td><td>R950 (the church kit's visit)</td></tr>
+        </tbody></table></div></section>
+      <section class="card"><h3>What churches pay</h3><div class="sub">Proposed · after the pilot proves it</div>
+        <div class="page-table-wrap"><table class="opt-tbl"><thead><tr><th>Option</th><th>Price</th><th>Who</th></tr></thead><tbody>
+          <tr class="rec"><td><b>Rent</b></td><td>R499 a month per basket, 24 months, repairs and SIM included</td><td>Growth and Church+</td></tr>
+          <tr><td><b>Buy</b></td><td>R14 900 + R99 a month (SIM and support)</td><td>Growth and Church+</td></tr>
+          <tr><td><b>Pilot church</b></td><td>Free for 3 months</td><td>Great Commission</td></tr>
+        </tbody></table></div>
+        <p class="plan-fine">Rent pays back a R9 000 basket in about 19 months; after that it's profit. Only rent if a church passes our usual onboarding checks, because we own the basket.</p></section>
+    </div>
+  </div>
+
+  <!-- PARTNERS -->
+  <div class="plan-sec" id="partners">
+    <div class="sunset-page-head"><div><h3>Partners we need</h3><p>We build the software. Hardware needs two partners, both local</p></div></div>
+    <section class="card"><h3>Who</h3><div class="sub">Names from the June supplier research</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Note readers · GVV (Boksburg)</b><small>The local supplier for ITL readers. First question: does it read every current SA note, both the 2023 notes and older ones? This is the biggest risk in the whole plan</small></span><em class="stw late"><i class="ti ti-alert-triangle"></i>Ask first</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Electronics and body · a local product design shop</b><small>Builds 3 prototypes on a fixed quote (wiring, the basket's small program, 3D-printed body), then the 50-unit batch. The RFQ in docs/14_manufacturer_rfq.md is a ready starting brief</small></span><em class="stw wait"><i class="ti ti-clock"></i>To find</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Data SIMs · a multi-network IoT SIM</b><small>Works on Vodacom and MTN, about R30–80 a month</small></span><em class="stw ok"><i class="ti ti-check"></i>Easy</em></div>
+      </div></section>
+  </div>
+
+  <!-- STEPS -->
+  <div class="plan-sec" id="steps">
+    <div class="sunset-page-head"><div><h3>Steps</h3><p>Each step can stop the project cheaply if something fails</p></div></div>
+    <section class="card"><h3>From question to pilot</h3><div class="sub">About 4 months if the note reader checks out</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>1 · Two weeks · ask GVV and get quotes</b><small>The SA note answer, the reader price for 3 and for 50, and a fixed quote from a design shop. If the reader can't do SA notes, stop here</small></span><em class="stw new"><i class="ti ti-sparkles"></i>No build</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>2 · 6–8 weeks · bench prototype</b><small>Reader + brain + SIM on a board: feed 500 real notes, check every rand reaches Churpay. We build the device pages and the count check at the same time</small></span><em class="stw wait"><i class="ti ti-clock"></i>≈ R40k</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-plate"/></svg><span><b>3 · 4 weeks · 3 baskets in a real body</b><small>Weight, handle, how fast people can give, jams, a full Sunday on battery</small></span><em class="stw wait"><i class="ti ti-clock"></i>Body</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>4 · 3 months · pilot at Great Commission</b><small>Every Sunday: basket total against the team's count, jams, ushers' and members' views. Go on only if counts match on at least 9 Sundays in 10</small></span><em class="stw wait"><i class="ti ti-clock"></i>Pilot</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>5 · Batch of 50, into the church kit</b><small>Later: a fixed giving box at the door (oBox) using the same insides</small></span><em class="stw wait"><i class="ti ti-clock"></i>Sell</em></div>
+      </div></section>
+  </div>
+
+  <!-- DECISIONS -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Your decisions</h3><p>Step 1 costs nothing but emails; everything after waits for these</p></div></div>
+    <section class="card"><h3>Six questions</h3><div class="sub">With what we suggest</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>1 · Start step 1 now</b><small>Email GVV about SA notes and ask two design shops for quotes</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>2 · Notes only in version 1</b><small>Coins in a plain cup, counted after the service</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-plate"/></svg><span><b>3 · Basket first, door box later</b><small>A box at the door is simpler (no carrying, mains power) but changes how the church gives. The basket keeps the moment as it is</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>4 · Pilot church</b><small>Great Commission, free for 3 months</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>5 · Rent first</b><small>R499 a month per basket on Growth and Church+; buying as the second option</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>6 · Lawyer's note before selling</b><small>Churpay's FICA position for counting, not holding, cash</small></span><em class="stw wait"><i class="ti ti-clock"></i>Proposed</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · oBasket plan · 29 October 2026 · builds on the oBasket research report and build guide (30 June 2026) and docs/03_obasket_lite.md · costs are estimates until quotes</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>
