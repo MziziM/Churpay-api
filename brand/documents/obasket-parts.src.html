@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oBasket Parts</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this list: totals and the parts table */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+@media (max-width:900px){.tot{grid-template-columns:minmax(0,1fr)}}
+.tot .card b{display:block;font-size:30px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:6px}
+.tot .card small{display:block;font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+.tot .card.rec{border-color:var(--teal-deep,#087F73)}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl td small{display:block;font-size:12px;color:var(--muted);line-height:1.4;margin-top:2px}
+.opt-tbl td.num,.opt-tbl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt-tbl tr.sum td{font-weight:600;border-bottom:0;padding-top:14px}
+.opt-tbl a{color:var(--teal-deep,#087F73);font-weight:500}
+.page-table-wrap table.opt-tbl{min-width:0}
+.opt-tbl td,.opt-tbl th{white-space:normal}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button" class="active"><i class="ti ti-coin"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Shopping list · nothing bought</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>oBasket parts</h1><p>Everything to buy for one prototype basket, with South African prices and where to get them · prices found online on 30 October 2026, VAT included</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><div><b>Parts come to R10 029 – R17 109. Budget R17 100 so nothing surprises you; expect about R13 500</b><span>Plus about R1 400 to wire it up, and a design shop's quote for the basket's program</span></div><button type="button" class="chip" data-go="parts">See the list</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-counter"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Sections">
+    <button type="button" class="active sunset-on" data-go="total"><span class="ci"><i class="ti ti-calculator"></i></span><span class="qa-label">Total</span></button>
+    <button type="button" data-go="parts"><span class="ci"><i class="ti ti-list-check"></i></span><span class="qa-label">Parts</span></button>
+    <button type="button" data-go="order"><span class="ci"><i class="ti ti-stack-2"></i></span><span class="qa-label">Order to buy</span></button>
+    <button type="button" data-go="shops"><span class="ci"><i class="ti ti-building-store"></i></span><span class="qa-label">Shops</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="Buy this first"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><div class="bg-body"><b>Buy the note reader first, on its own.</b><p>Call GVV in Boksburg before you spend anything else. Ask whether the ITL NV9 reads every current South African note, both the 2023 notes and the older ones, and what it costs for 1 and for 3. If it can't read our notes, stop there: the rest of the list is no use without it.</p></div></section>
+
+  <!-- TOTAL -->
+  <div class="plan-sec" id="total">
+    <div class="sunset-page-head"><div><h3>The total</h3><p>Parts for one basket · the range is the cheapest listing found up to the dearest</p></div></div>
+    <div class="tot">
+      <section class="card"><h3>Lowest</h3><b>R10 029</b><small>Cheapest listing for every part, reader at R3 700</small></section>
+      <section class="card rec"><h3>Expect</h3><b>R13 500</b><small>Middle of every range; the reader price from GVV decides most of it</small></section>
+      <section class="card"><h3>Budget</h3><b>R17 100</b><small>Top of every range, reader at R7 400 bought abroad</small></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>On top of the parts</h3><div class="sub">Not things you buy in a shop</div>
+      <div class="page-table-wrap beta-app-list"><table class="opt-tbl">
+        <thead><tr><th>What</th><th class="num">Cost</th></tr></thead>
+        <tbody>
+          <tr><td>Wiring and putting it together<small>June plan figure, if a design shop does it</small></td><td class="num">≈ R1 400</td></tr>
+          <tr><td>The basket's program<small>Reads the notes, shows the screen, sends to Churpay. Ask the design shop for a fixed quote</small></td><td class="num">Quote</td></tr>
+          <tr><td>SIM data after the first bundle runs out<small>Justworx and Webbing bundles last 2–5 years at small use</small></td><td class="num">≈ R50 / month</td></tr>
+        </tbody>
+      </table></div></section>
+  </div>
+
+  <!-- PARTS -->
+  <div class="plan-sec" id="parts">
+    <div class="sunset-page-head"><div><h3>The parts</h3><p>15 parts · "Found" = a South African listing with a price · "Estimate" = no price online, call the shop</p></div></div>
+    <section class="card"><h3>Shopping list</h3><div class="sub">One prototype · tap a shop to open its page</div>
+      <div class="page-table-wrap beta-app-list"><table class="opt-tbl">
+        <thead><tr><th>Part</th><th>Ask for</th><th>Where</th><th class="num">Low</th><th class="num">High</th><th>Price</th></tr></thead>
+        <tbody>
+          <tr><td><b>1 · Note reader</b><small>Reads notes, pushes fakes back, keeps them in a locked box</small></td><td>ITL NV9 USB+ or NV9 Spectral, SA rand notes, 300-note cashbox, 12 V</td><td><a href="https://gvv.co.za/">GVV, Boksburg</a><small>Fallback: <a href="https://shop.compodis.com/NV9SPEC?Product=548267376&amp;Lng=en">Compodis</a> or <a href="https://www.viewpro.eu/en/products/nv9-spectral-banknote-validator.html">Viewpro</a> in Europe (€285–360 + import)</small></td><td class="num">R3 700</td><td class="num">R7 400</td><td><em class="stw wait"><i class="ti ti-phone"></i>Ask GVV</em></td></tr>
+          <tr><td><b>2 · Brain</b><small>Counts, stores and sends</small></td><td>ESP32-S3 DevKitC-1 N8R8, or the Waveshare ESP32-S3</td><td><a href="https://www.bobshop.co.za/waveshare-esp32-s3-microcontroller-2-4-ghz-wi-fi-development-board-dual-core-processor/p/631330591">Bob Shop</a> R403 · <a href="https://www.desertcart.co.za/products/390324202-espressif-esp32-s3-devkitc-1-n8r8-development-board.md">Desertcart</a> R631</td><td class="num">R400</td><td class="num">R630</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>3 · 4G modem</b><small>Sends totals with no church Wi-Fi</small></td><td>SIMCom SIM7600 board (E-H or G-H) with antenna</td><td><a href="https://www.fruugo.co.za/sim7600g-h-4g-dongle-module-an-internet-access-module-compatible-gnss/p-458273339">Fruugo</a> R899 + R66 · <a href="https://www.bobshop.co.za/ws-4g-3g-2g-gsm-gprs-gnss-hat-for-raspberry-pi-lte-cat4/p/621769303">Bob Shop</a> R1 519</td><td class="num">R965</td><td class="num">R1 520</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>4 · Data SIM</b><small>Works on Vodacom and MTN</small></td><td>IoT SIM, once-off with data, no monthly fee</td><td><a href="https://www.bobshop.co.za/justworx-2-0-iot-sim-card-ajax-sim-card/p/597776559">Justworx 2.0, Bob Shop</a> · <a href="https://stemar.co.za/product/webbing-iot-sim-card/">Webbing, Stemar</a></td><td class="num">R449</td><td class="num">R499</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>5 · QR scanner</b><small>Reads the member's app pass</small></td><td>GM65 1D/2D scanner module, TTL/USB</td><td><a href="https://www.fruugo.co.za/gm65-usb-wired-barcode-scanner-1d-2d-bar-code-reader/p-478779934">Fruugo</a> R999 + R308 shipping · <a href="https://www.mouser.co.za/c/sensors/barcode-readers/?m=DFRobot">Mouser</a> (DFRobot DFR0660)</td><td class="num">R950</td><td class="num">R1 310</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>6 · Small screen</b><small>Fund name, "Thank you", usher total</small></td><td>2.4" TFT, 240×320, ILI9341, SPI</td><td>Communica, DIYElectronics, Micro Robotics</td><td class="num">R150</td><td class="num">R250</td><td><em class="stw new"><i class="ti ti-pencil"></i>Estimate</em></td></tr>
+          <tr><td><b>7 · Light ring</b><small>Teal ready, flash per note, orange pushed back</small></td><td>WS2812B addressable LED strip, 1 m, 60 LEDs</td><td><a href="https://www.communica.co.za/products/hkd-led-strip-n-wp-rgb-5v-ws2812">Communica</a> · <a href="https://www.desertcart.co.za/products/374126784">Desertcart</a> R200</td><td class="num">R200</td><td class="num">R200</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>8 · Motion sensor</b><small>Tells "passed along" from "carried off"</small></td><td>MPU-6050 (GY-521) module</td><td><a href="https://www.bobshop.co.za/6dof-mpu-6050-3-axis-gyro-with-accelerometer-sensor-controller-module/p/658764209">Bob Shop</a> R86</td><td class="num">R86</td><td class="num">R95</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>9 · Battery</b><small>A full Sunday; powers the reader directly</small></td><td>12 V 7 Ah LiFePO4 (about 0.9 kg)</td><td><a href="https://tech.co.za/product/gizzu-12v-7ah-lifepo4-replacement-battery">Gizzu, Tech.co.za</a> R469 · <a href="https://stemarshop.co.za/?p=958">Securi-Prod, Stemar</a> R595</td><td class="num">R469</td><td class="num">R595</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>10 · Battery charger</b></td><td>14.6 V LiFePO4 charger, 2–3 A</td><td><a href="https://stemarshop.co.za/?p=3588">Securi-Prod Power Store, Stemar</a></td><td class="num">R645</td><td class="num">R645</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>11 · 12 V to 5 V converter</b><small>For the brain, screen and lights</small></td><td>LM2596 buck module</td><td><a href="https://www.bobshop.co.za/lm2596s-buck-module/p/615309525">Bob Shop</a> R67</td><td class="num">R25</td><td class="num">R95</td><td><em class="stw ok"><i class="ti ti-check"></i>Found</em></td></tr>
+          <tr><td><b>12 · Beeper and drawer switch</b><small>Beep per note; alert when the box opens</small></td><td>5 V active buzzer; micro or reed switch</td><td>Communica, DIYElectronics</td><td class="num">R40</td><td class="num">R70</td><td><em class="stw new"><i class="ti ti-pencil"></i>Estimate</em></td></tr>
+          <tr><td><b>13 · Wiring kit</b></td><td>Jumper wires, JST connectors, inline fuse, perfboard, on/off switch</td><td>Communica, DIYElectronics</td><td class="num">R300</td><td class="num">R500</td><td><em class="stw new"><i class="ti ti-pencil"></i>Estimate</em></td></tr>
+          <tr><td><b>14 · 3D-printed body</b><small>Body, top, front panel, coin cup</small></td><td>PETG, about 1.5–2 kg; send them the model file</td><td><a href="https://www.rs-online.com/designspark/taito-3d-printing">Taito 3D, Braamfontein</a> · <a href="https://createit3d.co.za/3d-printing-and-design-service">Create It 3D</a><small>Filament alone is R220–400 a kg</small></td><td class="num">R1 500</td><td class="num">R3 000</td><td><em class="stw new"><i class="ti ti-pencil"></i>Estimate</em></td></tr>
+          <tr><td><b>15 · Lock, handle, screws</b></td><td>Cam lock with 2 keys, cabinet handle, M3 screws and inserts</td><td>Builders, Leroy Merlin, any hardware store</td><td class="num">R150</td><td class="num">R300</td><td><em class="stw new"><i class="ti ti-pencil"></i>Estimate</em></td></tr>
+          <tr class="sum"><td>Total for one basket</td><td></td><td></td><td class="num">R10 029</td><td class="num">R17 109</td><td></td></tr>
+        </tbody>
+      </table></div></section>
+    <p class="plan-fine">Prices are what the shops' pages showed on 30 October 2026 and change often; marketplace sellers (Fruugo, Desertcart) may ship from abroad, so check delivery time before paying. Churpay isn't VAT-registered, so VAT-inclusive prices are the real cost.</p>
+  </div>
+
+  <!-- ORDER -->
+  <div class="plan-sec" id="order">
+    <div class="sunset-page-head"><div><h3>Order to buy</h3><p>Each step can stop the spending if something fails</p></div></div>
+    <section class="card"><h3>Four rounds</h3><div class="sub">Spend the least until the reader is proven</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>1 · Call GVV, then buy the reader</b><small>Only if it reads every current SA note. R3 700 – 7 400</small></span><em class="stw wait"><i class="ti ti-clock"></i>First</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>2 · The electronics, on one order</b><small>Brain, modem, SIM, scanner, screen, lights, sensor, converter, beeper, wiring (parts 2–8, 11–13). R3 565 – 5 169</small></span><em class="stw wait"><i class="ti ti-clock"></i>Then</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-switch"/></svg><span><b>3 · Power</b><small>Battery and charger (parts 9–10). R1 114 – 1 240</small></span><em class="stw wait"><i class="ti ti-clock"></i>Then</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>4 · Body last</b><small>3D print, lock and handle (parts 14–15), once the insides are measured. R1 650 – 3 300</small></span><em class="stw wait"><i class="ti ti-clock"></i>Last</em></div>
+      </div></section>
+  </div>
+
+  <!-- SHOPS -->
+  <div class="plan-sec" id="shops">
+    <div class="sunset-page-head"><div><h3>Shops</h3><p>Where most of the list comes from</p></div></div>
+    <section class="card"><h3>Who sells what</h3><div class="sub">Local first</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>GVV · Gaming Validator &amp; Vending</b><small>Note readers · 94 Rietfontein Road, Nashua Office Park, Jansen Park, Boksburg · <a href="https://gvv.co.za/">gvv.co.za</a></small></span><em class="stw wait"><i class="ti ti-phone"></i>Call first</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cable"/></svg><span><b>Communica · DIYElectronics · Micro Robotics</b><small>Screen, lights, beeper, switches, wiring; also check them for the brain and modem</small></span><em class="stw ok"><i class="ti ti-check"></i>Local</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>Bob Shop · Tech.co.za · Stemar</b><small>Brain, modem, SIM, sensor, converter, battery, charger</small></span><em class="stw ok"><i class="ti ti-check"></i>Online</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Taito 3D · Create It 3D</b><small>3D printing the body from the design shop's model file</small></span><em class="stw new"><i class="ti ti-pencil"></i>Quote</em></div>
+      </div></section>
+  </div>
+</section>
+<p class="foot">Churpay · oBasket parts list · 30 October 2026 · based on the oBasket plan (29 October 2026) · prices from shop pages on the day, estimates marked</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>
