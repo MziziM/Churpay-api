@@ -19656,7 +19656,10 @@ router.get("/payment-intents/:id", requireAuth, async (req, res) => {
           intentId: pi.id,
           providerIntentRef: pi.provider_intent_ref || pi.m_payment_id,
         });
-        if (["paid", "failed", "cancelled", "canceled"].includes(String(event?.status || "").toLowerCase())) {
+        // Only paid or failed are settled here. Paystack reports "abandoned" (mapped to cancelled) for a checkout that is
+        // open but not finished yet, so taking it as a cancel stopped gifts within a second of the page opening
+        // (2026-10-30: Android checks while Chrome's tab is open). A real cancel comes from /paystack/cancel.
+        if (["paid", "failed"].includes(String(event?.status || "").toLowerCase())) {
           await applyPaymentEvent(event);
           pi = await db.one("select * from payment_intents where id=$1", [req.params.id]);
         }
