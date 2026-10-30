@@ -446,10 +446,19 @@ export async function sendPushForNotification(notification) {
   const pendingReceipts = Math.max(Number(result?.pendingReceiptCount || 0), 0);
   const failed = Math.max(Number(result?.failedCount || 0), 0);
   const retryable = result?.retryable === true;
-  const skipped = sent <= 0 && failed <= 0;
+  // Every failure was a phone that no longer has the app (DeviceNotRegistered): its token is revoked below and
+  // there is nothing to retry, so this is a skip, not a failed delivery (owner Alerts, 2026-10-30).
+  const onlyGoneDevices =
+    sent <= 0 && failed > 0 && invalidTokens.length >= failed && !retryable &&
+    transportFailures.length === 0 && receiptTransportFailures.length === 0;
+  const skipped = (sent <= 0 && failed <= 0) || onlyGoneDevices;
   const partialFailure = sent > 0 && failed > 0;
-  const ok = sent > 0 || failed === 0;
-  const reason = skipped ? String(result?.reason || "NO_DELIVERABLE_PUSH_TOKENS") : null;
+  const ok = sent > 0 || failed === 0 || onlyGoneDevices;
+  const reason = onlyGoneDevices
+    ? "DEVICE_NOT_REGISTERED"
+    : skipped
+      ? String(result?.reason || "NO_DELIVERABLE_PUSH_TOKENS")
+      : null;
 
   if (invalidTokens.length) {
     await db.none("update push_tokens set revoked_at=now() where token = any($1::text[])", [invalidTokens]);
