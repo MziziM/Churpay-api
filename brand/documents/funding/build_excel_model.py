@@ -106,7 +106,7 @@ inp("nsm", "National sales manager base and travel, a month", 41000, R, "Strateg
 inp("nsm_per", "Sales manager bonus per church the team brings live", 100, R, "Strategic Plan 2027.")
 
 section("The raise")
-inp("raise", "Amount raised", 6000000, R, "GoGetta lists raises of R1.5m–R10m. Set to 0 to see the self-funded plan only.", True)
+inp("raise", "Amount raised", 6600000, R, "GoGetta lists raises of R1.5m–R10m. R6.0m for the plan plus R0.6m for oBasket (founder 2026-10-31: 'add to the raise'). Set to 0 to see the self-funded plan only.", True)
 inp("raise_date", "Month the money arrives", dt.date(2027, 6, 1), D, "After the launch in March 2027 and a GoGetta campaign of about two months.", True)
 inp("raise_fee", "Platform and placement fees, share of the raise", 0.05, P, "PLACEHOLDER: GoGetta does not publish its fees. Confirm with GoGetta.", True)
 inp("raise_legal", "Lawyer, accountant and review before listing", 150000, R, "PLACEHOLDER: financial statements review, MOI change, offer documents. Get quotes.", True)
@@ -114,6 +114,20 @@ inp("premoney", "Value of Churpay before the raise (pre-money)", 22000000, R, "S
 inp("price", "Price of one share", 1000, R, "Share raise plan: R1,000 a share.")
 inp("private", "Private round before the platform (s96(1)(g))", 1000000, R, "Share raise plan route 1: up to 50 people, at most R1m in total, same price per share. The bridge that carries cash to the platform raise.", True)
 inp("private_date", "Month the private round arrives", dt.date(2027, 1, 1), D, "Written offers to people who know Churpay, within six months; no adverts.", True)
+
+section("oBasket: the offering basket that counts notes (paid by the raise)")
+inp("ob_on", "oBasket in the plan, on?", 1, "0", "1 = on. Only when there is a raise. Card machines are not in the model: no prices until Paystack answers.", True)
+inp("ob_proto_date", "Month the prototypes are built", dt.date(2027, 2, 1), D, "oBasket plan step 1: after the private round arrives in January 2027.")
+inp("ob_proto", "Three prototype baskets, parts", 40500, R, "oBasket parts list 30 Oct 2026: about R13,500 each, expected.")
+inp("ob_program", "The basket's program, design shop", 25000, R, "PLACEHOLDER: the parts list asks the design shop for a fixed quote.", True)
+inp("ob_legal", "Lawyer's note on Churpay's FICA position", 15000, R, "PLACEHOLDER: oBasket plan, before selling.")
+inp("ob_roll_from", "Earliest month baskets go to churches", dt.date(2027, 7, 1), D, "After the 3-month free pilot at Great Commission and the raise arriving.")
+inp("ob_units", "Baskets in the first batch", 50, N, "oBasket plan: small batch of 50 with a moulded body.", True)
+inp("ob_roll_months", "Months to place the first batch", 6, "0", "About 8 baskets a month.")
+inp("ob_unit", "Cost of one basket in the batch of 50", 9000, R, "oBasket plan target R8,000–9,500.", True)
+inp("ob_setup", "Set-up visit and training per basket", 950, R, "oBasket plan: the church kit's visit.")
+inp("ob_sim", "SIM data per basket, a month", 50, R, "oBasket parts list.")
+inp("ob_rent", "Rent a church pays per basket, a month", 499, R, "PROPOSED in the oBasket plan: R499 a month, 24 months, repairs and SIM included.", True)
 
 section("Extra spending the raise pays for (switch each on with 1, off with 0)")
 row_ex_start = row
@@ -247,10 +261,15 @@ def month_sheet(name, wins):
     line("starter", "Free Starter churches", lambda t, c, p: f"={(a['open_starter']) if t == 0 else p + str(rows['starter'])}*(1-{a['churn']})+{c}{rows['new_starter']}", N)
     line("live", "Live churches", lambda t, c, p: f"={c}{rows['paying']}+{c}{rows['starter']}", N, bold=True)
     line("new_live", "Churches brought live this month", lambda t, c, p: f"={c}{rows['new_paid']}+{c}{rows['new_starter']}", N1)
+    ob_go = f"AND({a['ob_on']}=1,{a['raise']}>0)"
+    ob_st = f"MAX({a['ob_roll_from']},{a['raise_date']})"
+    line("ob_new", "oBaskets placed this month", lambda t, c, p: f"=IF(AND({ob_go},{d(c)}>={ob_st},{d(c)}<EDATE({ob_st},{a['ob_roll_months']})),{a['ob_units']}/{a['ob_roll_months']},0)", N1)
+    line("ob_out", "oBaskets rented to churches", lambda t, c, p: f"={'' if t == 0 else p + str(rows['ob_out']) + '+'}{c}{rows['ob_new']}", N)
     sec("What customers pay (before VAT is taken out)")
     line("sub", "Subscriptions", lambda t, c, p: f"={c}{rows['paying']}*({a['mix_growth']}*{a['p_growth']}+(1-{a['mix_growth']})*{a['p_plus']})")
     line("fees", "Giving fees (paid by the giver)", lambda t, c, p: f"=({c}{rows['paying']}*{a['fee_paid']}+{c}{rows['starter']}*{a['fee_starter']})*(1+{a['give_growth']})^({t}/12)")
-    line("gross", "Total paid by customers", lambda t, c, p: f"={c}{rows['sub']}+{c}{rows['fees']}", bold=True, total=True)
+    line("ob_rentin", "oBasket rent", lambda t, c, p: f"={c}{rows['ob_out']}*{a['ob_rent']}")
+    line("gross", "Total paid by customers", lambda t, c, p: f"={c}{rows['sub']}+{c}{rows['fees']}+{c}{rows['ob_rentin']}", bold=True, total=True)
     sec("VAT")
     def trailing(t, c, p):
         lo = col(max(0, t - 11)); return f"=SUM({lo}{rows['gross']}:{c}{rows['gross']})"
@@ -282,6 +301,7 @@ def month_sheet(name, wins):
     other.append(line("c_servers", "Servers and tools", lambda t, c, p: f"={a['servers']}"))
     other.append(line("c_acc", "Accountant and admin", lambda t, c, p: f"={a['accountant']}"))
     other.append(line("c_mkt", "Marketing", lambda t, c, p: f"={a['mkt_base']}+{a['mkt_city']}*(({d(c)}>={a['cities1_from']})*{a['cities1']}+({d(c)}>={a['cities2_from']})*{a['cities2']}+({d(c)}>={a['cities3_from']})*{a['cities3']})"))
+    other.append(line("c_ob", "oBasket: prototypes, program, lawyer, set-up and SIM (raise)", lambda t, c, p: f"=IF({ob_go},IF({d(c)}={a['ob_proto_date']},{a['ob_proto']}+{a['ob_program']}+{a['ob_legal']},0)+{c}{rows['ob_new']}*{a['ob_setup']}+{c}{rows['ob_out']}*{a['ob_sim']},0)"))
     for key, label, *_rest in EXTRAS:
         if _rest[3] == "other":
             other.append(line(key, label + " (raise)", extra(key)))
@@ -294,7 +314,8 @@ def month_sheet(name, wins):
     line("gm", "Gross margin", lambda t, c, p: f"=IF({c}{rows['pl_rev']}=0,0,{c}{rows['gp']}/{c}{rows['pl_rev']})", P)
     line("pl_opex", "Operating costs (after VAT claimed)", lambda t, c, p: f"={c}{rows['staff']}+{c}{rows['other']}-{c}{rows['invat_o']}-{c}{rows['pl_cos']}")
     line("ebitda", "EBITDA", lambda t, c, p: f"={c}{rows['gp']}-{c}{rows['pl_opex']}", bold=True, total=True)
-    line("capex", "Equipment bought (as paid)", lambda t, c, p: f"=IF(AND({a['fitout_on']}=1,{a['raise']}>0,{d(c)}={a['raise_date']}),{a['fitout']},0)")
+    line("ob_capex", "oBaskets bought (as paid)", lambda t, c, p: f"={c}{rows['ob_new']}*{a['ob_unit']}")
+    line("capex", "Equipment bought (as paid)", lambda t, c, p: f"=IF(AND({a['fitout_on']}=1,{a['raise']}>0,{d(c)}={a['raise_date']}),{a['fitout']},0)+{c}{rows['ob_capex']}")
     line("invat_c", "VAT claimed back on equipment", lambda t, c, p: f"=IF({c}{rows['vatreg']}=1,{c}{rows['capex']}*{a['vat']}/(1+{a['vat']}),0)")
     line("capex_net", "Equipment cost after VAT", lambda t, c, p: f"={c}{rows['capex']}-{c}{rows['invat_c']}")
     def dep(t, c, p):  # equipment bought in the last `life` months, written off evenly
@@ -425,8 +446,11 @@ for group, keys in groups.items():
     UF.cell(ur, 1, group).font = f_norm
     UF.cell(ur, 2, "=" + "+".join(sum24(k) for k in keys)).number_format = R
     ur += 1
+def sum_to24(key): return pick(lambda w: f"SUMIFS({rng(w, key)},{rng(w, 'date')},\"<\"&{win_to})")
+UF.cell(ur, 1, "oBasket: prototypes and the first 50 baskets").font = f_norm
+UF.cell(ur, 2, "=" + sum_to24("c_ob") + "+" + sum_to24("ob_capex")).number_format = R; ur += 1
 UF.cell(ur, 1, "Equipment and fit-out").font = f_norm
-UF.cell(ur, 2, "=" + sum24("capex")).number_format = R; ur += 1
+UF.cell(ur, 2, "=" + sum24("capex") + "-" + sum24("ob_capex")).number_format = R; ur += 1
 UF.cell(ur, 1, "Costs of raising").font = f_norm
 UF.cell(ur, 2, f"=IF({ref['raise']}>0,{ref['raise']}*{ref['raise_fee']}+{ref['raise_legal']},0)").number_format = R; ur += 1
 UF.cell(ur, 1, "Total planned").font = f_bold

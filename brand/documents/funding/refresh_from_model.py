@@ -48,7 +48,7 @@ SC = [(int(g("Scenarios", f"B{r}")), g("Scenarios", f"C{r}"), g("Scenarios", f"E
 me = next(s for s in SC if s[0] == base)
 pi = LBL.index(f"{MON[inp['Month the private round arrives'].month - 1]} {inp['Month the private round arrives'].year % 100}")
 LOW_AFTER = {w: min(series("Cash at the end of the month", w)[pi:]) for w in (2, 4, 7, 10)}
-UF = [(wb["Use of funds"].cell(r, 1).value, g("Use of funds", f"B{r}")) for r in range(5, 18) if wb["Use of funds"].cell(r, 1).value]
+UF = [(wb["Use of funds"].cell(r, 1).value, g("Use of funds", f"B{r}")) for r in range(5, 22) if wb["Use of funds"].cell(r, 1).value]
 uf_total = next(v for k, v in UF if k == "Total planned"); raised = next(v for k, v in UF if k.startswith("Amount raised"))
 uf_lines = [(k, v) for k, v in UF if v and k not in ("Total planned",) and not k.startswith("Amount raised") and not k.startswith("Left over")]
 founder_after = g("Cap table", "D12"); investors_after = 1 - founder_after
