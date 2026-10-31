@@ -114,6 +114,9 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .section-tabs button .ci{display:none}
 /* A pill the role or plan cannot open carries [hidden]; the display rule above used to show it anyway. */
 .section-tabs button[hidden]{display:none!important}
+/* 2026-10-31: when the sub-tabs are wider than the screen (Admin on a tablet) they keep their size and the row slides
+   sideways, instead of squeezing until the words run into each other */
+.section-tabs > button{flex:none}
 .section-tabs button .qa-label{color:inherit;font-size:12px;font-weight:inherit}
 .section-tabs button.active{background:var(--action);color:var(--on-action);font-weight:500}
 .section-tabs button b.sunset-count{margin-left:2px;padding:1px 6px;border-radius:999px;background:var(--tint);font-size:10px;font-weight:500;color:var(--muted)}
@@ -966,6 +969,10 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .role-cell select:disabled{opacity:.6;cursor:not-allowed}
 .role-cell .btn{height:32px;padding:0 12px;border-radius:9px;background:var(--action);color:var(--on-action);border:0;font-size:12px;font-weight:500;cursor:pointer}
 .role-cell .btn[hidden]{display:none}
+/* 2026-10-31: on a tablet the Access rows turn into cards; the role picker and Save stay inside the card (the long
+   role names shorten, Save drops under the picker) instead of running off the right edge */
+.role-cell{max-width:100%;min-width:0;flex-wrap:wrap}
+.role-cell select{max-width:100%;min-width:0;text-overflow:ellipsis}
 @media (max-width:860px),(pointer:coarse){.role-cell select,.role-cell .btn{height:40px}}
 .min-btn .tags span{padding:2px 7px;border-radius:999px;background:var(--tint);font-size:10.5px;color:var(--muted);font-weight:500}
 .min-menu.is-floating{position:fixed;top:0;left:0;z-index:1200}
@@ -1319,6 +1326,9 @@ body.beta-form-modal-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.panel.has-sunset :is(.btn, a.chip, button.chip){transition:none}}
 /* By branch (branches stage 1): money in and out per branch on the Finance overview */
 .br-wrap{overflow-x:auto}
+/* Finance overview Transactions: on a tablet the eight columns are wider than the card, so the table slides
+   sideways inside it instead of pushing the whole page wider (2026-10-31) */
+.tx-wrap{overflow-x:auto}
 .br-card .tbl td{vertical-align:middle}
 .br-sub{display:block;font-size:11px;color:var(--faint)}
 .br-bars{min-width:120px;width:22%}
@@ -1383,6 +1393,14 @@ body.beta-form-modal-open{overflow:hidden}
 .nv-top.is-stuck{box-shadow:0 1px 0 var(--line),0 10px 18px -16px rgba(20,27,34,.35)}
 @media (max-width:760px){.nv-top{padding-top:12px;margin-top:-12px}}
 @media print{.nv-top{position:static;box-shadow:none}}
+/* 2026-10-31 founder: 'tablet admin portal on web is not showing everything'. Between phone and 1280px the tabs,
+   branch picker, week and name did not fit on one line, so Admin, the week and the account ran off the right edge.
+   As on phones, the tabs take their own row under the logo and slide sideways if they still do not fit. */
+@media (min-width:761px) and (max-width:1279px){
+  .nv-top{flex-wrap:wrap;row-gap:8px}
+  .nv-top .nav{order:9;flex:1 0 100%;width:100%;overflow-x:auto}
+  .nv-top .nav button{flex:none}
+}
 
 /* 2026-10-02 founder ("fix them all", portal consistency check). One button system: 28px in a row, 32px for a page's
    actions and filters, 36px in a form sheet and for full-width buttons, and every one a pill. Card corners are 22px
