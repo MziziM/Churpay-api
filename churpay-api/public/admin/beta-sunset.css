@@ -1183,7 +1183,10 @@ body.beta-form-modal-open{overflow:hidden}
   .drawer-close{width:40px!important;height:40px!important}
   .nv-wordmark{min-height:40px;display:inline-flex;align-items:center}
   .card .ic span,.card .ic button{width:40px;height:40px}
-  .card .ic span.ic-go{width:auto;min-width:40px}
+  .card .ic span.ic-go,.card .ic button.ic-go{width:auto;min-width:40px}
+  /* 2026-10-31: the owner portal's card buttons ('Add a risk', 'Open payouts') are labelled pills, not icons; the 40px
+     square above squeezed them to one word a line on phones and touch tablets */
+  .card .ic button.ic-go{white-space:nowrap}
   .chur-ai-close{width:40px!important;height:40px!important}
 }
 
