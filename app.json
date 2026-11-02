@@ -3,7 +3,7 @@
     "name": "Churpay",
     "slug": "churpay-demo",
     "owner": "mzizim",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/generated/icon-ios-1024.png",
