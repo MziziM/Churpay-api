@@ -964,6 +964,9 @@ async function openExternalDonationCheckout(url) {
     await WebBrowser.openBrowserAsync(checkoutUrl, {
       showTitle: true,
       enableBarCollapsing: true,
+      // Android: inside the app's own window, so a giver who leaves to approve in their banking app can come back
+      // to the page (src/paymentSheet.js, 2026-11-02)
+      createTask: false,
     });
   } catch (err) {
     const message = String(err?.message || "").toLowerCase();
@@ -12941,6 +12944,7 @@ function ConfirmScreen({ navigation, route }) {
       if (checkoutUrl) {
         const intent = {
           ...payload,
+          checkoutUrl,
           provider: payload?.provider || payload?.meta?.provider || preferredPaymentProvider || null,
           mode: payload?.mode || payload?.meta?.mode || null,
           credentialSource: payload?.credentialSource || payload?.meta?.credentialSource || null,
@@ -13038,6 +13042,7 @@ function ConfirmScreen({ navigation, route }) {
             paymentIntentId: setupPaymentIntentId,
             mPaymentId,
             provider: checkoutProvider,
+            checkoutUrl: checkoutUrl || null,
             pricing: data?.pricing || pricing,
             amount: Number(amount),
           },
@@ -13864,6 +13869,19 @@ function PendingScreen({ navigation, route }) {
   const totalCharged = Number(intentContext?.pricing?.totalCharged || intent?.pricing?.totalCharged || intent?.totalCharged || intentContext?.amount_gross || intentContext?.amountGross || intent?.amount || intentContext?.amount || 0);
   const startedAt = intentContext?.created_at || intentContext?.createdAt || intent?.createdAt || intent?.created_at || null;
   const failed = status === "FAILED" || status === "CANCELLED";
+  // Back to Paystack's page (founder 2026-11-02: 'yes do both'). On Android, coming back to the app through its icon
+  // closes Chrome's tab, so a giver who went to approve in their banking app lands here; this reopens the same checkout.
+  const checkoutUrl = String(intent?.checkoutUrl || "").trim();
+  const canReopenCheckout = status === "PENDING" && Boolean(checkoutUrl) && usesPaymentSheet;
+  const onReopenCheckout = async () => {
+    try {
+      const outcome = await openPaymentSheet(checkoutUrl, { tint: palette.primary, background: palette.background });
+      if (outcome === "cancel") navigation.navigate("Give");
+      else checkStatus();
+    } catch (e) {
+      setError(e?.message || t("Could not start payment"));
+    }
+  };
   const providerWord = providerName === "paystack" ? t("Paystack") : t("the bank");
   const onShareReference = async () => {
     const message = [
@@ -13912,6 +13930,11 @@ function PendingScreen({ navigation, route }) {
         <>
           <WideButton label={t("Try again")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"))} />
           <WideButton tone="ghost" label={t("Pay another way")} onPress={onCancelAndReturn} />
+        </>
+      ) : canReopenCheckout ? (
+        <>
+          <WideButton label={t("Back to the payment page")} onPress={onReopenCheckout} />
+          <WideButton tone="ghost" label={t("View transactions")} onPress={() => navigation.navigate("MemberTransactions")} />
         </>
       ) : (
         <WideButton label={t("View transactions")} onPress={() => navigation.navigate("MemberTransactions")} />
