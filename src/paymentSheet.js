@@ -64,6 +64,10 @@ export async function openPaymentSheet(checkoutUrl, { tint = "#087F73", backgrou
       toolbarColor: background,
       enableBarCollapsing: true,
       readerMode: false,
+      // Android: Chrome's tab stays inside the app's own window. By default it opened as a separate, hidden task, so a
+      // giver who left for their banking app to approve the card (3D Secure) came back to the app's Pending screen and
+      // never saw Paystack's page again; every such gift ended "not completed" (NewLife, 1 Nov 2026).
+      createTask: false,
     });
   } catch (err) {
     // An Android phone with no browser that can show the tab: hand the page to whatever opens links.
