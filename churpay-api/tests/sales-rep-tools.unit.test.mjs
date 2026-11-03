@@ -84,7 +84,8 @@ test("every piece is wired in", async () => {
   assert.match(pub, /set sales_signup_ref = \$2/);
   const hooks = await read("../src/routes.webhooks.js");
   assert.match(hooks, /handleDemoReply\(db, \{ phone: String\(body\.From\)/);
-  assert.match(await read("../src/notification-jobs.js"), /results\.jobs\.demoReminders = await runDemoReminders\(db/);
+  // the day-before demo reminder is switched off (founder 2026-11-03): reps message churches themselves
+  assert.doesNotMatch(await read("../src/notification-jobs.js"), /runDemoReminders\(/);
   assert.match(await read("../src/sales-digest-jobs.js"), /const balanced = await balanceEveryone\(\)/);
   assert.match(await read("../src/routes.super-sales-ai.js"), /"\/sales\/leads\/:leadId\/ai\/transcribe"/);
   const ui = await read("../public/super/sales-crm.js");
