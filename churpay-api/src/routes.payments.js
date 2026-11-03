@@ -1158,6 +1158,18 @@ function clearAdminPortalAccessCache(churchId = null) {
   if (!churchId) { adminAccessCache.clear(); return; }
   for (const key of adminAccessCache.keys()) if (key.startsWith(`${churchId}|`)) adminAccessCache.delete(key);
 }
+// Pick-up codes and one-time codes never leave the server in the message logs: anyone who sees a child's pick-up code
+// could collect that child (church data walls check, 2026-11-03).
+const SECRET_PAYLOAD_KEY_RE = /^(pickup(Token|Code|QrPayload|Qr)|otp|code|resetCode|verificationCode|passcode|pin|token)$/i;
+function redactMessagePayload(value, depth = 0) {
+  if (depth > 6 || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((v) => redactMessagePayload(v, depth + 1));
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = SECRET_PAYLOAD_KEY_RE.test(k) ? "••••" : redactMessagePayload(v, depth + 1);
+  return out;
+}
+const redactMessageRows = (rows) => (rows || []).map((r) => (r && r.payload ? { ...r, payload: redactMessagePayload(r.payload) } : r));
+
 async function getAdminPortalAccess({ role, churchId }) {
   const normalizedRole = normalizeChurchStaffRole(role);
   const cacheKey = `${churchId}|${normalizedRole}`;
@@ -10776,7 +10788,9 @@ function resolveChurchId(req, res, requestedChurchId) {
     return ownChurchId;
   }
 
-  if (requestedChurchId !== ownChurchId && !isAdminRole(req.user?.role)) {
+  // Only ever the signed-in person's own church. Admins used to pass with any church's id, which let one church's admin
+  // read another church's giving (church data walls check, 2026-11-03). The owner portal has its own /api/super routes.
+  if (requestedChurchId !== ownChurchId) {
     res.status(403).json({ error: "Forbidden" });
     return null;
   }
@@ -25662,10 +25676,11 @@ router.get(
       }
       const limit = parseChurchLifeLimit(req.query?.limit, 80, 400);
 
-      const [summary, rows] = await Promise.all([
+      let [summary, rows] = await Promise.all([
         loadChurchNotificationOutboxSummary(churchId, { channel }),
         loadChurchNotificationOutboxRows(churchId, { channel, status, limit }),
       ]);
+      rows = redactMessageRows(rows);
 
       return res.json({
         ok: true,
@@ -25709,10 +25724,11 @@ router.get(
       }
       const limit = parseChurchLifeLimit(req.query?.limit, 120, 500);
 
-      const [summary, rows] = await Promise.all([
+      let [summary, rows] = await Promise.all([
         loadChurchNotificationDeliverySummary(churchId, { channel }),
         loadChurchNotificationDeliveryRows(churchId, { channel, status, limit }),
       ]);
+      rows = redactMessageRows(rows);
 
       return res.json({
         ok: true,
@@ -38685,6 +38701,9 @@ router.patch("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("p
     const hasAddress = ["addressLine1", "addressLine2", "suburb", "city", "province", "postalCode"].some((k) => Object.prototype.hasOwnProperty.call(body, k));
     const a = hasAddress ? householdAddressFromBody(body) : { addressLine1: existing.address_line1, addressLine2: existing.address_line2, suburb: existing.suburb, city: existing.city, province: existing.province, postalCode: existing.postal_code };
     const headMemberPk = normalizeProjectText(body.headMemberPk, 60) || existing.head_member_pk;
+    if (headMemberPk && headMemberPk !== existing.head_member_pk && !(await db.oneOrNone(`select 1 from members where id::text = $1 and church_id = $2`, [headMemberPk, churchId]))) {
+      return res.status(400).json({ error: "Choose the head from this church's people." });
+    }
     const updated = await db.one(
       `update church_households set name = $2, address_line1 = $3, address_line2 = $4, suburb = $5, city = $6, province = $7, postal_code = $8, address_key = $9, head_member_pk = $10, status = 'CONFIRMED', confirmed_at = coalesce(confirmed_at, now()), updated_at = now() where id = $1 returning *`,
       [id, normalizeProjectText(body.name, 120) || existing.name, a.addressLine1 || null, a.addressLine2 || null, a.suburb || null, a.city || null, a.province || null, a.postalCode || null, householdAddressKey(a), UUID_REGEX.test(String(headMemberPk || "")) ? headMemberPk : null]
@@ -48942,7 +48961,9 @@ router.post(
       const payType = ["MONTHLY", "HOURLY", "STIPEND", "HONORARIUM"].includes(payTypeRaw) ? payTypeRaw : "MONTHLY";
       if (!fullName) return res.status(400).json({ error: "Employee name is required." });
       if (!Number.isFinite(baseSalary) || baseSalary < 0) return res.status(400).json({ error: "Base salary must be zero or more." });
-      const memberId = UUID_REGEX.test(String(req.body?.memberId || "").trim()) ? String(req.body.memberId).trim() : null;
+      const askedMemberId = UUID_REGEX.test(String(req.body?.memberId || "").trim()) ? String(req.body.memberId).trim() : null;
+      // linked only to one of this church's own people (church data walls check, 2026-11-03)
+      const memberId = askedMemberId && (await db.oneOrNone("select id from members where id = $1 and church_id = $2", [askedMemberId, churchId]))?.id || null;
       const idNumber = normalizePayrollText(req.body?.idNumber, 40);
       const dateOfBirth = normalizePayrollDateOfBirth(req.body?.dateOfBirth, idNumber);
       // staff beyond the plan's (5 on Growth, 15 on Church+) cost R25 a month each: ask first

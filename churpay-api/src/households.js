@@ -99,10 +99,13 @@ async function loadHouseholds(db, churchId) {
   return Array.from(byHousehold.values());
 }
 
+// Only a member of the household's own church can join it: another church's member id is ignored (church data walls
+// check, 2026-11-03: a staff member could add another church's member, whose details then showed in their portal).
 async function addMembership(db, { householdId, churchId, memberPk, role, status, reason, addedBy }) {
   await db.none(
     `insert into church_household_members (household_id, church_id, member_pk, role, status, suggested_reason, added_by, confirmed_at)
-     values ($1, $2, $3, $4, $5, $6, $7, case when $5 = 'CONFIRMED' then now() else null end)
+     select $1, $2, $3, $4, $5, $6, $7, case when $5 = 'CONFIRMED' then now() else null end
+      where exists (select 1 from members m where m.id::text = $3::text and m.church_id = $2)
      on conflict (household_id, member_pk) do update set
        status = case when church_household_members.status = 'CONFIRMED' then 'CONFIRMED' else excluded.status end,
        role = case when church_household_members.status = 'CONFIRMED' then church_household_members.role else excluded.role end,
@@ -116,7 +119,9 @@ async function addMembership(db, { householdId, churchId, memberPk, role, status
 async function createHousehold(db, { churchId, name, address = {}, headMemberPk, source = "ADMIN", status = "CONFIRMED", createdBy }) {
   return db.one(
     `insert into church_households (church_id, name, address_line1, address_line2, suburb, city, province, postal_code, address_key, head_member_pk, source, status, confirmed_at, confirmed_by, created_by)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, case when $12 = 'CONFIRMED' then now() else null end, $13, $13)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+             (select m.id from members m where m.id::text = $10::text and m.church_id = $1), -- head only from this church
+             $11, $12, case when $12 = 'CONFIRMED' then now() else null end, $13, $13)
      returning *`,
     [churchId, String(name || "Household").slice(0, 120), address.addressLine1 || null, address.addressLine2 || null, address.suburb || null, address.city || null, address.province || null, address.postalCode || null, addressKey(address), headMemberPk || null, source, status, createdBy || null]
   );

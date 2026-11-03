@@ -81,6 +81,13 @@ function canDownloadAnyReceipt(user) {
   return user?.isStaff || user?.isAdmin || ["admin", "accountant", "finance", "super"].includes(role);
 }
 
+// Finance staff may download receipts for their OWN church only (church data walls check, 2026-11-03: any church's
+// staff could download any church's receipts).
+function canDownloadChurchReceipt(user, churchId) {
+  const own = normalize(user?.church_id || user?.churchId);
+  return canDownloadAnyReceipt(user) && Boolean(own) && own === normalize(churchId);
+}
+
 // ─── Transaction query ───────────────────────────────────────────
 
 async function fetchTransactionForReceipt(transactionId) {
@@ -88,6 +95,7 @@ async function fetchTransactionForReceipt(transactionId) {
     `
     SELECT
       t.id,
+      t.church_id as "churchId",
       t.reference,
       t.amount,
       t.amount_gross as "amountGross",
@@ -190,7 +198,7 @@ router.get("/transactions/:id/receipt", requireAuth, async (req, res) => {
     const txEmail = normalize(tx.payerEmail);
     const isMemberMatch = (userPhone && userPhone === txPhone) || (userEmail && userEmail === txEmail);
 
-    if (!isMemberMatch && !canDownloadAnyReceipt(req.user)) {
+    if (!isMemberMatch && !canDownloadChurchReceipt(req.user, tx.churchId)) {
       return res.status(403).json({ error: "Not authorized to download this receipt" });
     }
 
@@ -224,7 +232,7 @@ router.get("/subscriptions/:id/invoice", requireAuth, async (req, res) => {
     const tx = await db.oneOrNone(
       `
       SELECT
-        t.id, t.reference, t.amount, t.amount_gross as "amountGross",
+        t.id, t.church_id as "churchId", t.reference, t.amount, t.amount_gross as "amountGross",
         t.platform_fee_amount as "platformFee", t.payfast_fee_amount as "processingFee",
         t.church_net_amount as "churchNetAmount", t.provider, t.payer_name as "payerName",
         t.created_at as "createdAt",
@@ -243,10 +251,10 @@ router.get("/subscriptions/:id/invoice", requireAuth, async (req, res) => {
 
     if (!tx) return res.status(404).json({ error: "No transactions found for this subscription" });
 
-    // Auth check
+    // Auth check: the giver (a real phone match, never two blanks) or the church's own finance staff
     const userPhone = normalize(req.user?.phone);
     const txPhone = normalize(tx.memberPhone);
-    if (userPhone !== txPhone && !canDownloadAnyReceipt(req.user)) {
+    if (!(userPhone && userPhone === txPhone) && !canDownloadChurchReceipt(req.user, tx.churchId)) {
       return res.status(403).json({ error: "Not authorized" });
     }
 

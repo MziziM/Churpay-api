@@ -295,7 +295,8 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     const recurrence = str(body.recurrence, 10).toUpperCase() || "NONE"; if (!CALENDAR_RECURRENCES.includes(recurrence)) throw fail(400, "Choose how the activity repeats.");
     const recurrenceUntil = recurrence === "NONE" ? null : (isoDate(body.recurrenceUntil) || `${startsOn.slice(0, 4)}-12-31`);
     const createsService = kind === "SERVICE" ? (body.createsService !== false && body.createsService !== "false") : !!(body.createsService === true || body.createsService === "true");
-    const campusId = uuidLike(body.campusId) ? body.campusId : null;
+    // a branch of this church only (church data walls check, 2026-11-03: any church's branch id was stored)
+    const campusId = uuidLike(body.campusId) ? (await db.oneOrNone("select id from church_campuses where id = $1 and church_id = $2", [body.campusId, church(req)]))?.id || null : null;
     const row = await db.one(
       `insert into church_calendar_activities (church_id, organization_id, campus_id, title, kind, starts_on, ends_on, start_time, end_time, venue, notes, recurrence, recurrence_until, creates_service, visible_to_members, created_by, updated_by, is_online, online_url, illo)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$18,$19) returning *`,
