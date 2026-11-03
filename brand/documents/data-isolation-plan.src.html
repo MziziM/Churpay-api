@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Church Data Walls</title>
+<style>
+{{PORTAL_CSS}}
+/* only what the portal has no piece for: the plan's section spacing and the step timeline */
+html{scroll-behavior:smooth}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.steps .card{display:grid;gap:6px;align-content:start}
+.steps .day{font-size:12px;color:var(--muted);font-weight:500}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+@media (max-width:1100px){.steps{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.steps{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Today</button>
+  <button type="button"><i class="ti ti-building-church"></i> Churches</button>
+  <button type="button"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button" class="active"><i class="ti ti-shield-lock"></i> Security</button>
+  <button type="button"><i class="ti ti-settings"></i> Company</button>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Plan · 3 Nov 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing run yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="security">
+  <div class="greet sun"><div><h1>Church data walls</h1><p>Security check plan · follows the 30 September review and today's scan (c153acce)</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><div><b>Prove that no one can see data that isn't theirs</b><span>One church never sees another · one member never sees another's giving · each role sees only its own · 3 decisions for you</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-keys"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-chart-line"></i></span><span class="qa-label">Overview</span></button>
+    <button type="button" data-go="walls"><span class="ci"><i class="ti ti-wall"></i></span><span class="qa-label">The five walls</span><b class="sunset-count">5</b></button>
+    <button type="button" data-go="method"><span class="ci"><i class="ti ti-list-check"></i></span><span class="qa-label">How we test</span><b class="sunset-count">5</b></button>
+    <button type="button" data-go="risky"><span class="ci"><i class="ti ti-alert-triangle"></i></span><span class="qa-label">Riskiest areas</span><b class="sunset-count">8</b></button>
+    <button type="button" data-go="leak"><span class="ci"><i class="ti ti-file-alert"></i></span><span class="qa-label">If we find a leak</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">3</b></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="What this is for"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><div class="bg-body"><b>Why now</b><p>Today's scan checked the doors (sign-in, packages, leaked keys). This check is about the walls between rooms: once someone is signed in, can they reach records that belong to another church, another member, or another role? The last time this was checked was 30 September, and a lot has been built since.</p></div><div class="bg-actions"><button type="button" class="btn primary" data-go="method">How we test</button><button type="button" class="btn ghost" data-go="risky">Riskiest areas</button></div></section>
+
+  <!-- ===== OVERVIEW ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Plan overview</h3><p>How big the job is, how long it takes and what it touches.</p></div><div class="acts"><button type="button" class="chip" data-go="walls">The walls</button><button type="button" class="chip" data-go="decisions">Decisions</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>What gets checked</h3><div class="sub">The whole API, counted today</div><div class="ic"><span class="ic-go" data-go="method"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Method</em></span></div>
+        <div class="close-num"><b class="num">605</b><span>routes · 158 code files · 128 000 lines</span></div>
+        <div class="kpis two"><div><span>Payments file alone</span><b class="num">409</b></div><div><span>Owner portal routes</span><b class="num">≈ 330</b></div></div></section>
+      <section class="card"><h3>New since 30 September</h3><div class="sub">Never checked for walls</div><div class="ic"><span class="ic-go" data-go="risky"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Risky areas</em></span></div>
+        <div class="close-num"><b class="num">221</b><span>changes to the API</span></div>
+        <div class="kpis two"><div><span>New code files</span><b class="num">63</b></div><div><span>New database changes</span><b class="num">89</b></div></div></section>
+      <section class="card"><h3>Time and cost</h3><div class="sub">My time only</div><div class="ic"><span class="ic-go" data-go="method"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Steps</em></span></div>
+        <div class="close-num"><b class="num">≈ 4 days</b><span>working days, then fixes ship with a normal deploy</span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Runs on the Mac's test database</b><small>No live church data is read or changed</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Safe</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>No outside cost</b><small>No tools to buy, no auditor</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>R0</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== THE FIVE WALLS ===== -->
+  <div class="plan-sec" id="walls">
+    <div class="sunset-page-head"><div><h3>The five walls</h3><p>Each one is tested from both sides: reading and changing.</p></div></div>
+    <section class="card"><h3>What must never cross</h3><div class="sub">If any of these leaks, it is a finding</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>1 · Church ↔ church</b><small>An admin of one church never reaches another church's members, giving, finances, documents or settings. Includes branches: a branch sees only itself unless it is the main church of the organisation, and a visiting member sees only what visiting allows</small></span><em class="stw new">Most important</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>2 · Member ↔ member</b><small>A member never sees another member's gifts, statements, 18A certificates, pledges, prayer requests or household, even in the same church. A parent sees only their own children</small></span><em class="stw new">People</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>3 · Role ↔ role inside a church</b><small>Secretary, pastor, finance, Church Life staff, kids workers and members each get only what their role and portal tabs allow. A pastor's diary and care notes stay with the pastor</small></span><em class="stw new">Roles</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>4 · Inside the Churpay team</b><small>A sales rep sees only their own leads and commission. Payslips, leave and ID numbers stay with HR and the owner. The accountant, standby and support roles see only their tabs</small></span><em class="stw new">Owner portal</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>5 · The side doors</b><small>Live updates, CHUR AI answers, CSV and PDF exports, emails, WhatsApp and push notifications carry only data the receiver may see. These are easy to miss because they are not normal pages</small></span><em class="stw new">Hidden paths</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== METHOD ===== -->
+  <div class="plan-sec" id="method">
+    <div class="sunset-page-head"><div><h3>How we test</h3><p>A machine pass over every route, then human reading where the stakes are highest.</p></div></div>
+    <div class="steps">
+      <section class="card"><span class="day">Day 1</span><h3>1 · Map</h3><div class="sub">A script lists all 605 routes: who may call each one, and whether its database query is limited to the signed-in church or person. Routes that take a record number but don't limit the query go to the top of the list.</div></section>
+      <section class="card"><span class="day">Day 1–2</span><h3>2 · Two-church test world</h3><div class="sub">On the Mac's test database only: Church A and Church B, an organisation with two branches, and one login per role on each side. Plus the Churpay team: owner, two sales reps, HR, accountant, standby and support.</div></section>
+      <section class="card"><span class="day">Day 2–3</span><h3>3 · Swap test</h3><div class="sub">A robot signs in as each person and calls every route with the other church's, member's or rep's record numbers, reading and changing. The right answer is always "not found" or "not allowed". Anything else is a finding, with proof.</div></section>
+      <section class="card"><span class="day">Day 3</span><h3>4 · Read by hand</h3><div class="sub">The eight riskiest areas are read line by line, because a robot can't judge, for example, whether a monthly total quietly includes another branch.</div></section>
+      <section class="card"><span class="day">Day 4</span><h3>5 · Fix and lock in</h3><div class="sub">Each leak is fixed with a test that proves it. The two-church test joins <b>npm test</b> for good, so every future route is checked before any deploy.</div></section>
+    </div>
+    <p class="plan-fine">This is the same method as the 30 September review (planted markers, a crawler over the portals, test rows backed up and restored), widened from two flaws to the whole API.</p>
+  </div>
+
+  <!-- ===== RISKY AREAS ===== -->
+  <div class="plan-sec" id="risky">
+    <div class="sunset-page-head"><div><h3>Riskiest areas, in order</h3><p>Read by hand on day 3. Money and children come first.</p></div></div>
+    <section class="card"><h3>Where a leak would hurt most</h3><div class="sub">New since 30 September marked</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Money</b><small>Payments, refunds, payouts, statements, bank inbox, expenses, cash counts, purchases, recurring cards, ticket refunds</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>First</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-child"/></svg><span><b>Children</b><small>Check-in, collectors, drop-off and pick-up, wristbands (new), medical and allergy notes</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>First</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Private documents</b><small>Sign-up FICA files (CIPC, ID, bank letter), CVs, payslips (new), HR documents, 18A certificates</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>People records</b><small>Members, households, merge and undo, Excel imports, visiting members, church logins (new)</small></span><em class="stw wait"><i class="ti ti-clock"></i>High</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-switch"/></svg><span><b>Live updates</b><small>The owner portal's live feed (new): does a rep receive another rep's lead changes?</small></span><em class="stw wait"><i class="ti ti-clock"></i>New</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>CHUR AI</b><small>Pastor reports, Ask, CRM AI (new): the AI must only be handed the asking church's or rep's data</small></span><em class="stw wait"><i class="ti ti-clock"></i>New</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Exports and reports</b><small>CSV, PDF, Pastor's month (new), investor update: totals that might mix in another branch or church</small></span><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Pass it on and gear aisle</b><small>Built but hidden behind owner Test; checked before it is ever switched on</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Hidden</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== IF WE FIND A LEAK ===== -->
+  <div class="plan-sec" id="leak">
+    <div class="sunset-page-head"><div><h3>If we find a real leak</h3><p>What happens after the fix ships.</p></div></div>
+    <section class="card"><h3>Three steps</h3><div class="sub">For leaks of personal information only</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>1 · Fix and deploy the same day</b><small>Tests must pass with 0 failures, as always</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Me</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>2 · Check whether anyone used it</b><small>A read-only look at the server logs for that route. You run it, because my access to production is blocked</small></span><em class="stw wait"><i class="ti ti-clock"></i>You</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>3 · If someone did, POPIA applies</b><small>Section 22 of POPIA requires telling the Information Regulator and the people affected when personal information was reached by someone who shouldn't have it. The lawyer confirms the wording</small></span><em class="stw wait"><i class="ti ti-clock"></i>Lawyer</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== DECISIONS ===== -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing runs until these are answered.</p></div></div>
+    <section class="card"><h3>Three questions</h3><div class="sub">Reply in chat</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>1 · Start now?</b><small>About 4 working days. Other work waits, apart from urgent bug fixes</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>2 · Money and children first?</b><small>My suggestion. Fixes for those two ship as soon as they are found, not at the end</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-switch"/></svg><span><b>3 · Make the two-church test permanent?</b><small>It adds about a minute to every test run, and a new route that leaks then can't be deployed</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+      </div></section>
+    <p class="plan-fine">Counts taken from the code on 3 November 2026: route definitions in churpay-api/src, changes and new files since 30 September from git, new database changes from churpay-api/migrations. The day estimates assume no large leak; a big one adds time to fix.</p>
+  </div>
+</section>
+<p class="foot">Churpay · Church data walls · November 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go);x.classList.toggle("sunset-on",x.dataset.go===b.dataset.go)})});</script>
+</div></main>
+</div>
+</body>
+</html>
