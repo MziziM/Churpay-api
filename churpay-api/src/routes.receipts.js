@@ -369,7 +369,12 @@ async function buildReceiptPdf(tx) {
   });
 }
 
-// Development preview routes
+// Development preview routes: off in production, where anyone could make the server build PDFs (security scan, founder
+// 2026-11-03: 'yes fix all')
+router.use(["/invoice-preview", "/email-template-preview"], (_req, res, next) => {
+  if (process.env.NODE_ENV === "production") return res.status(404).json({ error: "Not found" });
+  return next();
+});
 router.get("/invoice-preview", async (req, res) => {
   try {
     const pdfBuffer = await generateSubscriptionInvoice({

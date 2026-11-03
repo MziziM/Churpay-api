@@ -4131,18 +4131,29 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
     );
 
     if (!row) return res.status(404).json({ error: "Onboarding request not found" });
-    const { payfastMerchantId, ...safeRow } = row;
 
+    // Anyone holding the link (an emailed ?requestId=…) can open this, so it answers only what the website's status
+    // box shows: no names, phone numbers, emails, addresses or file names (security scan, founder 2026-11-03: 'yes fix all').
+    // The document fields stay as true/false so the page's "N received" count still works.
     return res.json({
       data: {
-        ...safeRow,
+        id: row.id,
+        churchName: row.churchName,
+        verificationStatus: normalizeVerificationStatus(row.verificationStatus),
         subscriptionPlanCode: normalizeOnboardingSubscriptionPlanCode(row?.subscriptionPlanCode),
         subscriptionPlanLabel: onboardingSubscriptionPlanLabel(row?.subscriptionPlanCode),
         churchSizeCategory: normalizeOnboardingChurchSizeCategory(row?.churchSizeCategory),
         churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(row?.churchSizeCategory),
-        payfastMerchantIdMasked: payfastMerchantId ? maskSecret(payfastMerchantId, { prefix: 3, suffix: 2 }) : "",
+        adminEmailVerified: Boolean(row.adminEmailVerified),
+        primaryBankName: row.primaryBankName || "",
+        bankAccountsCount: Number(row?.bankAccountsCount || 0),
         paystackConnectRequested: Number(row?.bankAccountsCount || 0) > 0,
-        verificationStatus: normalizeVerificationStatus(row.verificationStatus),
+        cipcFilename: Boolean(row.cipcFilename),
+        representativeIdFilename: Boolean(row.representativeIdFilename),
+        proofOfAddressFilename: Boolean(row.proofOfAddressFilename),
+        bankConfirmationFilename: Boolean(row.bankConfirmationFilename),
+        createdAt: row.createdAt,
+        verifiedAt: row.verifiedAt,
       },
     });
   } catch (err) {
