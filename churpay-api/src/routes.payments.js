@@ -45427,7 +45427,7 @@ router.post(
   }
 );
 
-router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("dashboard"), summaryCache(), async (req, res) => {
+router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("dashboard"), requireChurchMoneyRole, summaryCache(), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;

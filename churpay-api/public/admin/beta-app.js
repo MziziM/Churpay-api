@@ -2659,6 +2659,7 @@
           return;
         }
         live.profile = profileData.profile || profileData.member || null;
+        if(typeof document !== 'undefined' && document.body) document.body.classList.toggle('no-money', !betaSeesMoney());
         live.church = churchData.church || churchData.organization || null;
         live.totals = Array.isArray(totalsData.totals) ? totalsData.totals : [];
         live.totalsSummary = totalsData.summary || {};
@@ -3895,6 +3896,10 @@
     }
     // The Secretary is the church office: Church Life's calendar and the pastors' diaries, nothing else.
     function betaIsSecretary(){ return String((live.profile && live.profile.role) || '').toLowerCase() === 'secretary'; }
+    // Giving records are for the admin, finance (accountant) and the pastor (founder 2026-11-03); the API refuses the
+    // rest, and Home hides its giving cards for them instead of showing R0.
+    var BETA_MONEY_ROLES = ['admin','super','finance','accountant','pastor'];
+    function betaSeesMoney(){ return BETA_MONEY_ROLES.indexOf(String((live.profile && live.profile.role) || '').toLowerCase()) !== -1; }
     // Purchase is for the people who ask (ministry leaders) and approve (treasurer, pastor), not every volunteer login
     var BETA_PURCHASE_ROLES = ['admin','super','finance','accountant','pastor','secretary','kids_team','connect_group_leader','comms','prayer_team_lead'];
     function betaPurchaseVisible(){

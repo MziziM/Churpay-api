@@ -1572,3 +1572,7 @@ body.beta-form-modal-open{overflow:hidden}
 .rows>div.act:hover .rowbtn i,.rows>div.act:focus-visible .rowbtn i{color:var(--on-action)}
 .lnk,.tbl .lnk,.sunset-subview .lnk{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer}
 .lnk:hover,.lnk:focus-visible{background:var(--action);color:var(--on-action);border-color:var(--action)}
+
+/* Home's giving cards are for the admin, finance and the pastor; other Home roles see Home without money
+   (founder 2026-11-03: 'limit finance to pastor, accountant and admin'). beta-app.js sets .no-money on <body>. */
+body.no-money [data-money]{display:none!important}

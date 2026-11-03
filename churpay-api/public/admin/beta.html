@@ -640,9 +640,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div id="homeSundayMode" class="home-phase-block" hidden></div>
     <div class="grp">
       <div class="grp-row c-4 home-snapshot-row">
-        <div class="card home-snapshot-card"><h3>Giving</h3><div id="betaHomeSnapshotGivingSub" class="sub">This month</div>
+        <div class="card home-snapshot-card" data-money><h3>Giving</h3><div id="betaHomeSnapshotGivingSub" class="sub">This month</div>
           <div class="lead"><b id="betaHomeSnapshotGiving">Loading</b><span id="betaHomeSnapshotGivingTrend" class="up">Live</span></div></div>
-        <div class="card home-snapshot-card"><h3>Cash to verify</h3><div id="betaHomeSnapshotAttendanceSub" class="sub">Pending cash</div>
+        <div class="card home-snapshot-card" data-money><h3>Cash to verify</h3><div id="betaHomeSnapshotAttendanceSub" class="sub">Pending cash</div>
           <div class="lead"><b id="betaHomeSnapshotAttendance">Loading</b><span id="betaHomeSnapshotAttendanceTrend" class="up">Live</span></div></div>
         <div class="card home-snapshot-card"><h3>People</h3><div id="betaHomeSnapshotPeopleSub" class="sub">Members and visitors</div>
           <div class="lead"><b id="betaHomeSnapshotPeople">Loading</b><span id="betaHomeSnapshotPeopleMeta" class="up">Live</span></div></div>
@@ -654,23 +654,23 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         </button>
       </div>
       <div class="grp-row c-3 home-primary-row">
-        <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving trend</h3><div id="betaHomeGivingSub" class="sub">Loading live giving</div>
+        <div class="card" data-money><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving trend</h3><div id="betaHomeGivingSub" class="sub">Loading live giving</div>
           <div class="cw"><canvas id="cpHomeArea" role="img" aria-label="Monthly giving trend">Giving area chart</canvas></div></div>
         <div class="card"><i class="ti ti-refresh exp" aria-hidden="true"></i><h3>Needs attention</h3>
           <div id="homeAttentionList" class="attn">
             <div class="a"><span class="pip" style="background:var(--muted)"></span><div><b>Loading live attention</b><span>connecting to admin data</span></div></div>
           </div></div>
-        <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving by fund</h3>
+        <div class="card" data-money><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving by fund</h3>
           <div class="cw sm"><canvas id="cpHomeFunds" role="img" aria-label="Giving by fund bars">Funds bar chart</canvas></div></div>
       </div>
     </div>
     <div class="row c-2">
-      <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Recent giving</h3>
+      <div class="card" data-money><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Recent giving</h3>
         <div class="ctab"><span class="t on">Today</span><span class="t">This week</span><span class="s"><i class="ti ti-search"></i> Search</span><span class="f"><i class="ti ti-filter"></i> Filters</span></div>
         <div class="page-table-wrap is-compact beta-app-list"><table><thead><tr><th><span class="ck"></span></th><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody id="homeRecentGivingBody">
           <tr><td colspan="6">Loading recent giving...</td></tr>
         </tbody></table></div></div>
-      <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Reconciliation</h3>
+      <div class="card" data-money><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Reconciliation</h3>
         <div class="donut"><div class="ring"><canvas id="cpHomeRecon" role="img" aria-label="Reconciliation status">Reconciliation donut</canvas><div class="mid"><b id="betaHomeReconPct">0%</b><span id="betaHomeReconLabel">loaded</span></div></div>
           <div id="betaHomeReconLegend" class="legend"><span><i style="background:var(--line2)"></i>No live rows yet</span></div></div></div>
     </div>

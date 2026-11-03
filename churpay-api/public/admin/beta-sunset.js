@@ -71,6 +71,8 @@
   function ago(v) { var d = dt(v); if (!d) return ''; var s = Math.max(0, (Date.now() - d.getTime()) / 1000); if (s < 60) return Math.round(s) + 's ago'; if (s < 3600) return Math.round(s / 60) + 'm ago'; if (s < 86400) return Math.round(s / 3600) + 'h ago'; return Math.round(s / 86400) + 'd ago'; }
   function isoWeek(d) { var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); var y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); }
   function weekRange(d) { var s = new Date(d); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); var e = new Date(s); e.setDate(s.getDate() + 6); var sm = s.toLocaleDateString('en-ZA', { month: 'short' }); var em = e.toLocaleDateString('en-ZA', { month: 'short' }); return (sm === em ? s.getDate() + ' – ' + e.getDate() + ' ' + em : s.getDate() + ' ' + sm + ' – ' + e.getDate() + ' ' + em) + ' ' + e.getFullYear(); }
+  // Giving figures are for the admin, finance and the pastor (founder 2026-11-03); beta-app.js marks the rest .no-money
+  function noMoney() { return !!(typeof document !== 'undefined' && document.body && document.body.classList.contains('no-money')); }
   function monthName(d) { return (d || new Date()).toLocaleDateString('en-ZA', { month: 'long' }); }
   // A monthly fund target judged against the month's pace, not the full amount: on the 1st nothing is "behind".
   function targetPace(got, target) {
@@ -320,8 +322,8 @@
     var kids = sunday && (sunday.childrenCheckInOpensAt || sunday.checkInOpensAt) ? ' · kids check-in opens ' + hhmm(sunday.childrenCheckInOpensAt || sunday.checkInOpensAt) : '';
     var people = peopleCounts(), kidsIn = kidsSummary(), care = careCounts(), forms = formsSummary(), setup = setupChecklist();
     var H = {
-      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + homeHeroLine() + (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts) + awaiting + (awaiting === 1 ? ' item needs you · ' : ' items need you · ') + monthName() + ' close ' + close.pct + '% there' + (branchPicked() ? ' (' + branchPicked() + '\'s part)' : ''), ob: 'ob-church', b: 'This Sunday' + (sunday ? ' · ' + dayShort(serviceDate(sunday)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
-      finance: { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: monthName() + ' ' + new Date().getFullYear() + ' · all rails · ' + gifts + ' gifts received · ' + onItsWayCount() + ' on their way', ob: 'ob-coins', b: 'Month close · ' + close.pct + '% there', s: close.next + ' · payout batch ' + payoutDay(), chip: 'Open close', go: ['giving', 'Cash giving'] },
+      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + homeHeroLine() + (noMoney() ? '' : (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts)) + awaiting + (awaiting === 1 ? ' item needs you' : ' items need you') + (noMoney() ? '' : ' · ' + monthName() + ' close ' + close.pct + '% there' + (branchPicked() ? ' (' + branchPicked() + '\'s part)' : '')), ob: 'ob-church', b: 'This Sunday' + (sunday ? ' · ' + dayShort(serviceDate(sunday)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
+      finance: noMoney() ? { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: 'Purchases for your ministry', ob: 'ob-coins', b: 'Purchases', s: 'Ask for what your ministry needs and follow it here.', chip: '', go: ['giving', ''] } : { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: monthName() + ' ' + new Date().getFullYear() + ' · all rails · ' + gifts + ' gifts received · ' + onItsWayCount() + ' on their way', ob: 'ob-coins', b: 'Month close · ' + close.pct + '% there', s: close.next + ' · payout batch ' + payoutDay(), chip: 'Open close', go: ['giving', 'Cash giving'] },
       people: { il: 'il-greeter', vb: '0 0 150 104', h1: 'People', p: people.members + ' members · ' + people.visitorsMonth + ' visitors this month · ' + care.openFollowups + ' follow-ups open', ob: 'ob-people', b: 'Last Sunday · ' + people.visitorsLastSunday + ' visitors, ' + care.newConverts + ' new converts', s: 'Welcome calls queued for this week · ' + people.returned + ' visitors came back a second time', chip: 'Follow-ups', go: ['people', 'Follow-ups'] },
       life: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church Life', p: (lastSunday() ? 'Sunday ' + dayShort(lastSunday().date) + ' · ' + lastSunday().total + ' attended · ' : '') + kidsIn.present + ' children checked in' + (next ? ' · next service in ' + daysUntil(serviceDate(next)) : ''), ob: 'ob-church', b: 'This Sunday' + (sunday ? ' · ' + dayShort(serviceDate(sunday)) : ''), s: svcLine + (sunday && sunday.location ? ' · ' + sunday.location : '') + ' · cash count after', chip: 'Service plan', go: ['life', 'Service plans'] },
       forms: { il: 'il-clerk', vb: '0 0 150 104', h1: 'Forms', p: 'Church forms link to members · organiser forms need KYB before money · payments by Paystack or proof of payment', ob: 'ob-tent', b: forms.lead ? forms.lead.title + ' · ' + forms.lead.count + ' responses' : 'No live form yet', s: forms.lead ? (forms.lead.paid ? money(forms.lead.paid) + ' paid · ' : '') + forms.pendingPayments + ' balances due' : 'Start from a template', chip: 'Responses', go: ['forms', 'Submissions'] },
@@ -561,6 +563,7 @@
       life: card('', 'Church Life this week', 'From the kiosk and the app', '<div class="kpis two"><div><span>Checked in</span><b class="num">' + checkedIn + '</b></div><div><span>Kids in rooms</span><b class="num">' + kids.present + '</b></div><div><span>Apologies</span><b class="num">' + care.apologies + '</b></div><div><span>New converts</span><b class="num">' + care.newConverts + '</b></div></div><div class="rows">' + lifeRows.join('') + '</div>'),
       news: newsCard()
     };
+    if (noMoney()) MONEY_BLOCKS.forEach(function (k) { delete blocks[k]; });
     return homeAssemble(blocks);
   }
   /* ---------- Home layout: the lock's nine blocks by default, per-admin order and visibility on top ---------- */
@@ -578,6 +581,8 @@
     { key: 'life', title: 'Church Life this week', meta: 'Check-ins, kids, apologies' },
     { key: 'news', title: 'What’s new from Churpay', meta: 'Notes from Churpay each time something ships' }
   ];
+  // Home's money blocks: hidden (and left out of Customise Home) for people who don't see giving (founder 2026-11-03)
+  var MONEY_BLOCKS = ['close', 'awaiting', 'performance', 'recon', 'timeline', 'recent', 's18'];
   var homeEditing = false, homeDraft = null;
   /* One Home for the pastor and the admin at the same time: Sunday, what needs a person, and the money side by
      side. The order puts "now" first (this Sunday, waiting items, month close), then people and giving, then the
@@ -679,6 +684,7 @@
     if (!homeEditing) return '<div class="home-custom"><a class="btn ghost" data-home-customise><i class="ti ti-adjustments"></i> Customise Home</a>' + (lay.custom ? '<span class="fine">Your layout · other admins keep the standard one</span>' : '') + '</div>';
     var d = homeDraft || (homeDraft = { order: lay.order.slice(), on: Object.assign({}, lay.on) });
     var rows = d.order.map(function (k, i) {
+      if (noMoney() && MONEY_BLOCKS.indexOf(k) !== -1) return '';
       var b = HOME_BLOCKS.filter(function (x) { return x.key === k; })[0]; var on = d.on[k] !== false;
       return '<div data-home-key="' + k + '"' + (on ? '' : ' class="dim"') + '>' + svg('ob-more') + '<span><b>' + esc(b.title) + '</b><small>' + esc(b.meta) + '</small></span>' +
         '<span class="home-acts"><button type="button" data-home-move="up" title="Move up"' + (i === 0 ? ' disabled' : '') + '><i class="ti ti-chevron-up"></i></button><button type="button" data-home-move="down" title="Move down"' + (i === d.order.length - 1 ? ' disabled' : '') + '><i class="ti ti-chevron-down"></i></button>' +

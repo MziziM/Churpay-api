@@ -4,8 +4,12 @@
 
 const PUBLIC_PATH = /^\/api\/public\/|\.html$|^\/give\b|^\/g\/|^\/t\/|^\/f\/|^\/o\/|^\/p\/|^\/l\/|^\/jobs\/|^\/\.well-known|^\/apple-app/;
 const SKIP_PATH = /^\/api\/super|^\/super|webhook|\/auth\/|\/login|\/logout|refresh|password|\/passkeys/;
-// by design: a visitor's check-in message names their home church to the host church (visiting members)
-const BY_DESIGN = [{ path: /reliability\/notifications\/(outbox|delivery-events)$/, text: /homeChurchName|VISITING_CHECK/ }];
+// by design (visiting members): a visitor's check-in message names their home church to the host church, and a
+// member who checks in as a visitor at another church's service is told which church they checked in at
+const BY_DESIGN = [
+  { path: /reliability\/notifications\/(outbox|delivery-events)$/, text: /homeChurchName|VISITING_CHECK/ },
+  { path: /^\/api\/church-life\/(online-visit|visit-checkin)$/, text: /churchName/ },
+];
 
 const snake = (s) => s.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase();
 

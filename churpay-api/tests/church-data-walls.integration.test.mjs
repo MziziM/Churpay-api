@@ -139,8 +139,10 @@ async function crossChurchRows(client, since) {
       join information_schema.constraint_column_usage ccu on ccu.constraint_name = tc.constraint_name and ccu.table_schema = tc.table_schema
      where tc.constraint_type = 'FOREIGN KEY' and tc.table_schema = 'public'`)).rows;
   const links = new Map();
-  for (const f of fks) if (has[f.t]?.church_id && has[f.rt]?.church_id && f.t !== f.rt) links.set(`${f.t}.${f.c}`, f);
-  for (const t of Object.keys(has)) for (const c of Object.keys(has[t])) {
+  // visiting members and Pass it on link two churches on purpose
+  const byDesign = /^(visiting_|church_giveaway|notification)/;
+  for (const f of fks.filter((x) => !byDesign.test(x.t))) if (has[f.t]?.church_id && has[f.rt]?.church_id && f.t !== f.rt) links.set(`${f.t}.${f.c}`, f);
+  for (const t of Object.keys(has).filter((x) => !byDesign.test(x))) for (const c of Object.keys(has[t])) {
     const rt = guess[c] || (/_member_pk$/.test(c) ? "members" : null);
     if (rt && has[t].church_id && has[rt]?.church_id && t !== rt && !links.has(`${t}.${c}`)) links.set(`${t}.${c}`, { t, c, rt, rc: "id" });
   }
