@@ -81,6 +81,8 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     try {
       await fn(req, res);
     } catch (err) {
+      // a malformed id or number from the request (22P02) is "not found", not a server error
+      if (err.code === "22P02") return res.status(404).json({ error: "Record not found." });
       const status = err.status || (["P0001", "23505", "23514", "23P01"].includes(err.code) ? 409 : 500);
       if (status === 500) console.error("[readiness]", err.message);
       res

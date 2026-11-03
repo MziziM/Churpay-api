@@ -1170,6 +1170,15 @@ function redactMessagePayload(value, depth = 0) {
 }
 const redactMessageRows = (rows) => (rows || []).map((r) => (r && r.payload ? { ...r, payload: redactMessagePayload(r.payload) } : r));
 
+// Giving records (who gave what), payouts and cash deposits are for the admin, finance (the accountant) and the pastor.
+// Other people with the Home tab (kids team, comms, ushers, teachers, group and prayer leaders) keep Home without them
+// (church data walls check; founder 2026-11-03: 'limit finance to pastor, accountant and admin').
+const CHURCH_MONEY_ROLES = new Set(["admin", "super", "finance", "pastor"]);
+function requireChurchMoneyRole(req, res, next) {
+  if (CHURCH_MONEY_ROLES.has(normalizeChurchStaffRole(req.user?.role))) return next();
+  return res.status(403).json({ error: "Giving records are for the admin, finance and the pastor.", code: "MONEY_ROLE" });
+}
+
 async function getAdminPortalAccess({ role, churchId }) {
   const normalizedRole = normalizeChurchStaffRole(role);
   const cacheKey = `${churchId}|${normalizedRole}`;
@@ -19257,6 +19266,7 @@ router.get(
   "/admin/recurring-givings",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions"),
+  requireChurchMoneyRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -25266,6 +25276,7 @@ router.get(
   "/admin/operations/reliability/reconciliation-incidents",
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
+  requireChurchMoneyRole,
   requireChurchOperationsAccess,
   requireChurchLifePermission("ops.reliability.read"),
   async (req, res) => {
@@ -25315,6 +25326,7 @@ router.post(
   "/admin/operations/reliability/reconciliation-incidents/:id/resolve",
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
+  requireChurchMoneyRole,
   requireChurchOperationsAccess,
   requireChurchLifePermission("ops.reliability.write"),
   async (req, res) => {
@@ -45524,6 +45536,7 @@ router.get(
   "/admin/dashboard/payment-alerts",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "operations"),
+  requireChurchMoneyRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -45905,6 +45918,7 @@ router.get(
   "/admin/payouts/next-estimate",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -45995,6 +46009,7 @@ router.get(
   "/admin/payouts/:payoutId",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -46071,6 +46086,7 @@ router.get(
   "/admin/payouts",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -46673,6 +46689,7 @@ router.get(
   "/admin/cash-deposits/count-candidates",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
@@ -46747,6 +46764,7 @@ router.get(
   "/admin/cash-deposits",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
@@ -46844,6 +46862,7 @@ router.post(
   "/admin/cash-deposits",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
@@ -47040,6 +47059,7 @@ router.post(
   "/admin/cash-deposits/:depositId/allocations",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
@@ -47170,6 +47190,7 @@ router.post(
   "/admin/cash-deposits/:depositId/reconcile",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireChurchMoneyRole,
   requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
@@ -54942,6 +54963,7 @@ router.get(
   "/admin/dashboard/transactions/recent",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions"),
+  requireChurchMoneyRole,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -55201,6 +55223,7 @@ router.get(
   "/admin/dashboard/transactions/export",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions"),
+  requireChurchMoneyRole,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -55959,6 +55982,7 @@ async function networkAdminChurch(req, res) {
 
 function networkError(res, err, where) {
   if (err?.status) return res.status(err.status).json({ error: err.message, code: err.code || null });
+  if (err?.code === "22P02") return res.status(404).json({ error: "Network not found." }); // a malformed id from the request
   if (err?.code === "42P01") return res.status(503).json({ error: "Networks are not available yet. Run migrations and retry." });
   console.error(`[admin/networks] ${where} error`, err?.message || err, err?.stack);
   return res.status(500).json({ error: "Internal server error" });
@@ -57250,7 +57274,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
 
 // Member creates a shareable giving link for an external payer (no login) to donate on their behalf.
 // Finance › Giving links in the admin portal: every link this church has made, newest first.
-router.get("/admin/giving-links", requireStaff, async (req, res) => {
+router.get("/admin/giving-links", requireStaff, requireChurchMoneyRole, async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;

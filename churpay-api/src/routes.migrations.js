@@ -48,6 +48,8 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
     try {
       await fn(req, res);
     } catch (e) {
+      // a malformed batch id from the request (22P02) is "not found", not a server error
+      if (e.code === "22P02") return res.status(404).json({ error: "Import batch not found." });
       const status = e.status || 500;
       if (status === 500) console.error("[church-import]", e.message);
       res

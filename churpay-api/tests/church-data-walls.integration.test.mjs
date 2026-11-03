@@ -38,6 +38,12 @@ test("the walls fixes stay in place", () => {
   assert.match(payments, /select id from members where id = \$1 and church_id = \$2", \[askedMemberId, churchId\]/);
   assert.match(read("src/church-calendar.js"), /select id from church_campuses where id = \$1 and church_id = \$2/);
   assert.match(payments, /rows = redactMessageRows\(rows\);[\s\S]*rows = redactMessageRows\(rows\);/, "message logs hide pick-up codes");
+  // giving records only for the admin, finance (accountant) and the pastor (founder 2026-11-03)
+  assert.match(payments, /const CHURCH_MONEY_ROLES = new Set\(\["admin", "super", "finance", "pastor"\]\);/);
+  for (const route of ["/admin/recurring-givings", "/admin/payouts", "/admin/payouts/:payoutId", "/admin/payouts/next-estimate", "/admin/cash-deposits", "/admin/dashboard/transactions/recent", "/admin/dashboard/transactions/export", "/admin/dashboard/payment-alerts"]) {
+    assert.match(payments, new RegExp(`"${route.replace(/[/:]/g, (c) => `\\${c}`)}",\\s*\\n\\s*require\\w+,\\s*\\n\\s*requireAdminPortalTabsAny\\([^)]*\\),\\s*\\n\\s*requireChurchMoneyRole,`), route);
+  }
+  assert.match(payments, /router\.get\("\/admin\/giving-links", requireStaff, requireChurchMoneyRole,/);
 });
 
 const SOURCE_DB = process.env.WALLS_SOURCE_DB || "postgresql://localhost:5432/churpay_test";
@@ -188,6 +194,11 @@ test("one church's people never reach another church's records", { timeout: 2400
     const writes = bodyCalls(routes, idsA, "write");
     answers.push(...(await runCalls(base, reads.calls, tokens, roles, { ...opts, askedIds: reads.askedIds })));
     answers.push(...(await runCalls(base, writes.calls, tokens, roles, { ...opts, askedIds: writes.askedIds })));
+
+    // inside Church B: giving records for the admin, finance and the pastor only
+    const exportAs = async (role) => (tokens[role] ? (await fetch(`${base}/api/admin/dashboard/transactions/export`, { headers: { Authorization: `Bearer ${tokens[role]}` } })).status : null);
+    for (const role of ["kids_team", "secretary", "member"]) if (tokens[role]) assert.equal(await exportAs(role), 403, `${role} must not export giving`);
+    for (const role of ["admin", "finance", "pastor"]) if (tokens[role]) assert.equal(await exportAs(role), 200, `${role} exports giving`);
 
     const found = leaks(answers, { ...opts, askedIds: reads.askedIds });
     assert.deepEqual(found.map((x) => `${x.role} ${x.method} ${x.url} → ${x.status}: ${x.text}`), [], "Church B reached Church A's records");
