@@ -290,6 +290,15 @@ const superRecoveryRateLimiter = createRouteRateLimiter({
   keyPrefix: "super-recovery",
 });
 const requireSuperOwner = requireSuperRole("OWNER");
+// Support looks up one church or one person at a time: giving, people and payout lists need a church (or a search of
+// at least 4 characters) for the Support role. Whole-platform lists and exports stay with the owner (church data walls
+// check; founder 2026-11-03: 'fix popia nd support role').
+const isSupportRole = (req) => String(req.superAdmin?.superRole || "").toUpperCase() === "SUPPORT";
+const supportFocus = (...keys) => (req, res, next) => {
+  if (!isSupportRole(req)) return next();
+  const focused = keys.some((k) => { const v = String(req.query?.[k] || "").trim(); return k === "churchId" ? Boolean(v) : v.length >= (k === "churchSearch" ? 3 : 4); }); // a church name can be 3 letters
+  return focused ? next() : res.status(403).json({ error: "Support opens one church or one person at a time. Pick a church or search for at least 4 characters.", code: "SUPPORT_FOCUS" });
+};
 // money actions a staff member may take within the limit the owner set (src/approvals.js, batch 3 2026-10-09)
 const requireMoneyApprover = requireSuperRole("OWNER", "STANDBY", "ACCOUNTANT", "HR");
 
@@ -7880,7 +7889,7 @@ function superInvoiceError(res, err, where) {
 }
 
 // Who invoices come from and which account churches pay into. Only the owner changes the bank account.
-router.get("/billing-settings", requireSuperAdmin, async (_req, res) => {
+router.get("/billing-settings", requireSuperOwner, async (_req, res) => {
   try {
     return res.json({ ok: true, settings: await loadBillingSettings() });
   } catch (err) {
@@ -7898,7 +7907,7 @@ router.put("/billing-settings", requireSuperOwner, async (req, res) => {
   }
 });
 
-router.get("/subscription-invoices", requireSuperAdmin, async (req, res) => {
+router.get("/subscription-invoices", requireSuperOwner, async (req, res) => {
   try {
     const status = ["ISSUED", "PAID", "VOID"].includes(String(req.query.status || "").toUpperCase()) ? String(req.query.status).toUpperCase() : null;
     const churchId = isUuid(String(req.query.churchId || "")) ? String(req.query.churchId) : null;
@@ -8132,7 +8141,7 @@ router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
   }
 });
 
-router.get("/payouts", requireSuperAdmin, async (req, res) => {
+router.get("/payouts", requireSuperAdmin, supportFocus("churchId", "churchSearch"), async (req, res) => {
   try {
     const status = normalizeSuperPayoutStatus(req.query.status);
     const churchSearch = typeof req.query.churchSearch === "string" ? req.query.churchSearch.trim() : "";
@@ -8231,7 +8240,7 @@ router.get("/payouts", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.get("/transactions", requireSuperAdmin, async (req, res) => {
+router.get("/transactions", requireSuperAdmin, supportFocus("churchId", "search"), async (req, res) => {
   try {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
     const fundId = typeof req.query.fundId === "string" && req.query.fundId.trim() ? req.query.fundId.trim() : null;
@@ -8918,7 +8927,7 @@ router.get("/search/transactions", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
+router.get("/transactions/export", requireSuperOwner, async (req, res) => {
   try {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
     const fundId = typeof req.query.fundId === "string" && req.query.fundId.trim() ? req.query.fundId.trim() : null;
@@ -9047,7 +9056,7 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.get("/funds", requireSuperAdmin, async (req, res) => {
+router.get("/funds", requireSuperOwner, async (req, res) => {
   try {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
@@ -10030,7 +10039,7 @@ router.get("/qr", requireSuperOwner, async (req, res) => {
   }
 });
 
-router.get("/members", requireSuperAdmin, async (req, res) => {
+router.get("/members", requireSuperAdmin, supportFocus("churchId", "search"), async (req, res) => {
   try {
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
     const role = typeof req.query.role === "string" ? req.query.role.trim().toLowerCase() : "";
@@ -10724,7 +10733,7 @@ router.patch("/legal-documents/:docKey", requireSuperOwner, async (req, res) => 
   }
 });
 
-router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
+router.get("/audit-logs", requireSuperOwner, async (req, res) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 300);
     const offset = Math.max(Number(req.query.offset || 0), 0);

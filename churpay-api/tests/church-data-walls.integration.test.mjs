@@ -44,6 +44,9 @@ test("the walls fixes stay in place", () => {
     assert.match(payments, new RegExp(`"${route.replace(/[/:]/g, (c) => `\\${c}`)}",\\s*\\n\\s*require\\w+,\\s*\\n\\s*requireAdminPortalTabsAny\\([^)]*\\),\\s*\\n\\s*requireChurchMoneyRole,`), route);
   }
   assert.match(payments, /router\.get\("\/admin\/giving-links", requireStaff, requireChurchMoneyRole,/);
+  const ownerPortal = read("src/routes.super.js");
+  assert.match(ownerPortal, /router\.get\("\/transactions\/export", requireSuperOwner,/, "Support cannot export every church's giving");
+  assert.match(ownerPortal, /router\.get\("\/members", requireSuperAdmin, supportFocus\("churchId", "search"\),/);
 });
 
 const SOURCE_DB = process.env.WALLS_SOURCE_DB || "postgresql://localhost:5432/churpay_test";
@@ -199,6 +202,17 @@ test("one church's people never reach another church's records", { timeout: 2400
     const exportAs = async (role) => (tokens[role] ? (await fetch(`${base}/api/admin/dashboard/transactions/export`, { headers: { Authorization: `Bearer ${tokens[role]}` } })).status : null);
     for (const role of ["kids_team", "secretary", "member"]) if (tokens[role]) assert.equal(await exportAs(role), 403, `${role} must not export giving`);
     for (const role of ["admin", "finance", "pastor"]) if (tokens[role]) assert.equal(await exportAs(role), 200, `${role} exports giving`);
+
+    // owner portal: Support opens one church or one person at a time; whole-platform lists and exports are the owner's
+    const superToken = (superRole) => jwt.sign({ role: "super", email: `${superRole.toLowerCase()}@walls.test`, superRole }, secret, { expiresIn: "1h" });
+    const asSuper = async (superRole, url) => (await fetch(`${base}${url}`, { headers: { Authorization: `Bearer ${superToken(superRole)}` } })).status;
+    for (const url of ["/api/super/transactions/export", "/api/super/transactions?limit=5", "/api/super/members?limit=5", "/api/super/payouts?limit=5", "/api/super/funds", "/api/super/billing-settings", "/api/super/subscription-invoices", "/api/super/audit-logs"]) {
+      assert.equal(await asSuper("SUPPORT", url), 403, `Support must not open ${url}`);
+    }
+    for (const url of [`/api/super/transactions?limit=5&churchId=${a.id}`, `/api/super/members?limit=5&churchId=${a.id}`, `/api/super/payouts?limit=5&churchSearch=${encodeURIComponent(a.name.slice(0, 4))}`]) {
+      assert.equal(await asSuper("SUPPORT", url), 200, `Support opens ${url}`);
+    }
+    assert.equal(await asSuper("OWNER", "/api/super/transactions/export"), 200, "the owner still exports");
 
     const found = leaks(answers, { ...opts, askedIds: reads.askedIds });
     assert.deepEqual(found.map((x) => `${x.role} ${x.method} ${x.url} → ${x.status}: ${x.text}`), [], "Church B reached Church A's records");
