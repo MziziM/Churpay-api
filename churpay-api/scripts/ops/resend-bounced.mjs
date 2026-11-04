@@ -6,10 +6,12 @@
 //
 //   node --env-file=/etc/churpay/churpay-api.env scripts/ops/resend-bounced.mjs raisetabernacle.org.za
 //   node --env-file=/etc/churpay/churpay-api.env scripts/ops/resend-bounced.mjs raisetabernacle.org.za --send
+//   … --skip="giving is paused"   leaves out emails whose subject holds that text (an old notice that is no longer true)
 import { db } from "../../src/db.js";
 
 const domain = String(process.argv[2] || "").trim().toLowerCase().replace(/^@/, "");
 const send = process.argv.includes("--send");
+const skips = process.argv.filter((a) => a.startsWith("--skip=")).map((a) => a.slice(7).replace(/^"|"$/g, "").toLowerCase()).filter(Boolean);
 const days = Number((process.argv.find((a) => a.startsWith("--days=")) || "--days=60").slice(7)) || 60;
 if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) { console.error("Give the church's email domain, e.g. raisetabernacle.org.za"); process.exit(2); }
 if (!process.env.RESEND_API_KEY) { console.error("RESEND_API_KEY is missing: run with --env-file=/etc/churpay/churpay-api.env"); process.exit(2); }
@@ -49,6 +51,7 @@ console.log(`${failed.length} bounced email(s) to @${domain} in the last ${days}
 const resent = [];
 for (const e of failed) {
   const line = `${e.created_at.slice(0, 16).replace("T", " ")}  ${ours(e.to).join(", ")}  "${e.subject}"`;
+  if (skips.some((k) => String(e.subject || "").toLowerCase().includes(k))) { console.log(`  skip (--skip)  ${line}`); continue; }
   if (EXPIRED.test(e.subject)) { console.log(`  skip (expired code or link)  ${line}`); continue; }
   const full = await api(`/emails/${e.id}`);
   if (Array.isArray(full.attachments) && full.attachments.length) { console.log(`  skip (had a file: send it again from the portal)  ${line}`); continue; }
