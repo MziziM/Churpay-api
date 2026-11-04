@@ -20,6 +20,7 @@ import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVI
 import { buildLeadHealth } from "./sales-lead-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 import { createSignupHandoff, signupStatus, settleSignupHandoffs, repBestHours } from "./sales-rep-tools.js";
+import { IDEA_AREAS, IDEA_STATUSES, IDEA_COLUMNS, IDEA_FROM, ideaInput, insertIdea } from "./sales-ideas.js";
 import { eventOf, repEvents, guardBooking, forcedNote, planFreeSlots, freeTimes, repsFreeForLead, stepKind, drivingBlocks, clashesFor, isAppointment } from "./sales-calendar.js";
 
 
@@ -2298,7 +2299,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const proposals = await db.any(
         `select id, token, plan_code as "planCode", free_months as "freeMonths", created_at as "createdAt", viewed_at as "viewedAt", accepted_at as "acceptedAt", accepted_name as "acceptedName"
          from sales_proposals where lead_id = $1 order by created_at desc limit 5`, [lead.id]).catch(() => []);
-      res.json({ lead: present(lead), contacts: await db.any(`select id, full_name as "fullName", role, phone, email, note from sales_lead_contacts where lead_id = $1 order by created_at`, [lead.id]), activities, hardware, feedback, health, account, firstGivingAt: firstGiving?.at || null, emailBounce: bounce, proposals,
+      const ideas = await db.any(`select ${IDEA_COLUMNS} ${IDEA_FROM} where i.lead_id = $1 order by i.created_at desc`, [lead.id]).catch(() => []);
+      res.json({ lead: present(lead), contacts: await db.any(`select id, full_name as "fullName", role, phone, email, note from sales_lead_contacts where lead_id = $1 order by created_at`, [lead.id]), activities, hardware, feedback, health, account, ideas, firstGivingAt: firstGiving?.at || null, emailBounce: bounce, proposals,
         proposalBase: `${apiBase()}/p/` });
     })
   );
@@ -2446,6 +2448,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       // the first call's questions (founder 2026-10-25: 4 of the 7 churches lost already had a system)
       const currentSystem = text(body.currentSystem, 120) || null;
       const decisionMaker = text(body.decisionMaker, 160) || null;
+      // a pastor's idea for Churpay, told during the demo or a call (founder 2026-11-04): kept in CRM › Ideas, noted here
+      const idea = ideaInput(body.idea);
+      if (idea) note = [note, `Idea for Churpay (${IDEA_AREAS.find(([k]) => k === idea.area)[1]}): ${idea.idea}`].filter(Boolean).join(" · ").slice(0, 2000);
       if (clientRef && (await db.oneOrNone(`select 1 from sales_activities where client_ref = $1 and lead_id = $2`, [clientRef, lead.id]))) {
         return res.status(200).json({ lead: present(await loadLead(req, lead.id)), repeated: true });
       }
@@ -2489,6 +2494,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : "", clientRef, chat ? JSON.stringify(chat) : null]
         );
         await notifyOwnersOfRepActivity(t, lead.id, { id: activity.id, kind, outcome, note: note || chatSummary(chat), actorEmail: actor(req), replied: (chat || []).some((m) => m.from === "CHURCH") }).catch((err) => console.error("[sales] owner notification", err?.message || err));
+        if (idea) await insertIdea(t, { lead, activityId: activity.id, input: idea, repEmail: actor(req) });
         for (const file of files) {
           await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
         }
@@ -3193,7 +3199,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           ["sales_accounts", "owner_email"], ["sales_accounts", "created_by"], ["sales_commissions", "rep_email"], ["sales_commission_statements", "rep_email"],
           ["sales_feedback_links", "rep_email"], ["sales_feedback_links", "created_by"], ["sales_feedback_responses", "rep_email"],
           ["sales_hardware_sales", "rep_email"], ["sales_hardware_sales", "created_by"], ["sales_templates", "owner_email"], ["sales_templates", "created_by"],
-          ["sales_digest_log", "recipient_email"],
+          ["sales_digest_log", "recipient_email"], ["sales_ideas", "rep_email"],
         ];
         await db.tx(async (t) => {
           await t.none(`update super_admin_credentials set email = $2, updated_at = now() where lower(email) = $1 and super_role = 'SALES'`, [rep.email, next]);
@@ -3369,6 +3375,57 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       expectedChurches: expected, notes: pick("notes", (v) => text(v, 2000)),
     };
   }
+
+  // ---- Pastors' ideas for Churpay (founder 2026-11-04): reps log them from a church or a demo, with where in Churpay
+  // the idea is for; everyone in sales sees the list, the owner marks each one Planned, Done or Not now.
+  router.get(
+    "/sales/ideas",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ideas = await db.any(`select ${IDEA_COLUMNS} ${IDEA_FROM} order by i.created_at desc limit 500`);
+      res.json({ ideas, areas: IDEA_AREAS.map(([value, label]) => ({ value, label })) });
+    })
+  );
+
+  router.post(
+    "/sales/ideas",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const body = req.body || {};
+      const input = ideaInput(body);
+      if (!input) throw failure(400, "Choose where in Churpay, then write what they suggested.");
+      const lead = body.leadId ? await loadLead(req, body.leadId) : { id: null, churchName: text(body.churchName, 200) };
+      if (!lead.churchName) throw failure(400, "Write which church suggested it.");
+      const row = await insertIdea(db, { lead, input, repEmail: actor(req) });
+      res.status(201).json({ idea: await db.one(`select ${IDEA_COLUMNS} ${IDEA_FROM} where i.id = $1`, [row.id]) });
+    })
+  );
+
+  router.patch(
+    "/sales/ideas/:ideaId",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const status = oneOf(req.body?.status, IDEA_STATUSES, null);
+      if (!status) throw failure(400, "Choose New, Planned, Done or Not now.");
+      const row = await db.oneOrNone(`update sales_ideas set status = $2, status_by = $3, status_at = now(), updated_at = now() where id = $1 returning id`, [uuid(req.params.ideaId), status, actor(req)]);
+      if (!row) throw failure(404, "That idea was not found.");
+      res.json({ idea: await db.one(`select ${IDEA_COLUMNS} ${IDEA_FROM} where i.id = $1`, [row.id]) });
+    })
+  );
+
+  router.delete(
+    "/sales/ideas/:ideaId",
+    requireOwner, // a rep logs; only the owner removes (the CRM's rule for every delete)
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const row = await db.oneOrNone(`delete from sales_ideas where id = $1 returning id`, [uuid(req.params.ideaId)]);
+      if (!row) throw failure(404, "That idea was not found.");
+      res.json({ ok: true });
+    })
+  );
 
   router.get(
     "/sales/accounts",

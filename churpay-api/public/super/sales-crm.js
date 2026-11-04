@@ -43,6 +43,11 @@
   var SOURCES=[['REP_LINK','Signup link'],['REFERRAL','Referral'],['NETWORK','Pastors’ network'],['CONFERENCE','Conference'],['WALK_IN','Visit'],['WEBSITE','Website'],['BOOK_DEMO','Demo booking'],['APP_STORE','App store'],['RESEARCH','Lead research'],['OTHER','Other']];
   var INTERESTS=[['UNSURE','Not sure yet'],['STARTER','Starter'],['GROWTH','Growth'],['CHURCH_PLUS','Church+']];
   var SIZES=[['','Not known'],['SMALL','Under 100 members'],['MEDIUM','100 – 499 members'],['LARGE','500+ members']];
+  // pastors' ideas for Churpay (founder 2026-11-04): where in Churpay, as the server's src/sales-ideas.js IDEA_AREAS
+  var IDEA_AREAS=[['GIVING','Giving: online, QR and recurring'],['APP',"Members' app"],['PEOPLE','People and families'],['CHURCH_LIFE','Services, check-in and events'],['KIDS',"Children's church"],['GROUPS','Groups, care and prayer'],['MESSAGES','WhatsApp and messages'],['FINANCE','Finance, cash counts and reports'],['KIOSK','Door tablet'],['PORTAL','Admin portal in general'],['SIGNUP','Signing up and getting started'],['PRICING','Pricing and fees'],['SUPPORT','Support and training'],['OTHER','Something else']];
+  var IDEA_WEIGHTS=[['NICE','Nice to have'],['HELPS','Would help them a lot'],['MUST','Must have before they join']];
+  var IDEA_STATUSES=[['NEW','New'],['PLANNED','Planned'],['DONE','Done'],['NOT_NOW','Not for now']];
+  var IDEA_TONE={NEW:'wait',PLANNED:'new',DONE:'ok',NOT_NOW:'off'};
   /* What a rep can say happened, in the words they use: [kind, outcome, label, icon, a planned step it finishes]. */
   var DONE_ACTIONS=[['CALL','REACHED','Called','phone',/\b(call|phone|ring|follow ?up)/i],['CALL','NO_ANSWER','No answer','phone-off',null],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',/whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],['VISIT','','Church visited','map-pin',/visit|\bmeet|go to|pop in/i],['CALL','BOOKED','Demo booked','calendar-plus',/\bbook/i],['DEMO','','Demo done','presentation',/demo|present/i],['NOTE','','Note','note',null],['EMAIL','','Email sent','mail',/e-?mail|\bmail\b/i],['CALL','VOICEMAIL','Left voicemail','phone-pause',null],['WHATSAPP','REACHED','WhatsApp reply received','message-reply',null],['EMAIL','REPLIED','Email reply received','mail-opened',null]];
   // the order a rep reads them in: voicemail sits beside No answer (founder 2026-10-12)
@@ -1218,8 +1223,8 @@
       t.appendChild(make('span','',state.search?'Try the church name, the area or a phone number.':(state.view==='week'?'Add the churches you are speaking to and they will show here when a step is due.':state.view==='promising'?'Churches show here when they score 40 or more (stage, size, how they came in, answering lately), or when a rep marks one promising.':'Leads move here as they progress.')));
       w.appendChild(t); return w;
     }
-    var EXTRA=function(){ return [['found','Found'],['churches',state.role==='OWNER'?'Churches':'My churches'],['accounts','Denominations']]; };
-    function special(){ return (state.view==='found'||state.view==='churches'||state.view==='accounts'||state.view==='calendar')&&!state.search; }
+    var EXTRA=function(){ return [['found','Found'],['churches',state.role==='OWNER'?'Churches':'My churches'],['accounts','Denominations'],['ideas','Ideas']]; };
+    function special(){ return (state.view==='found'||state.view==='churches'||state.view==='accounts'||state.view==='calendar'||state.view==='ideas')&&!state.search; }
     function renderTabs(){
       clear(tabs);
       VIEWS.forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); s.appendChild(make('b','',state.counts[v[0]]||0)); tabs.appendChild(s);
@@ -1400,6 +1405,7 @@
     function loadSpecial(){
       if(state.view==='calendar') return renderCalendar();
       if(state.view==='found') return renderFound();
+      if(state.view==='ideas') return renderIdeas();
       if(state.view==='churches') return request('/churches').then(function(d){ state.extraCounts=state.extraCounts||{}; state.extraCounts.churches=d.totals.all; renderTabs();
         var t=d.totals; meta.textContent=t.all?t.all+' church'+(t.all===1?'':'es')+' · '+t.healthy+' healthy · '+t.growing+' growing · '+t.stopped+' stopped giving · '+t.notLive+' not live yet':'Churches you bring in land here once they sign up';
         if(window.BetaTables) BetaTables.renderInto(tableHost, churchColumns(), d.churches, (function(){ var w=make('div','beta-table-empty'); w.appendChild(icon('building-church')); var x=make('div'); x.appendChild(make('b','','No churches yet')); x.appendChild(make('span','','A lead lands here when its church signs up, with its go-live checklist and givers.')); w.appendChild(x); return w; })(), {ariaLabel:'Churches'}); });
@@ -1417,6 +1423,60 @@
       {key:'email',label:'Email',value:a.email||'',type:'email'},
       {key:'area',label:'Area',value:a.area||''},
       {key:'notes',label:'Notes',type:'textarea',value:a.notes||'',wide:true}]; }
+    /* ---- pastors' ideas for Churpay (founder 2026-11-04: "sometimes pastors have suggestions … i want them to be able
+       to select where they want the improvement on the form"): logged from a church, a demo, or here; the owner marks
+       each one Planned, Done or Not for now ---- */
+    function ideaFields(lead, inDemo){
+      var f=[];
+      if(!lead) f.push({key:'churchName',label:'Church',required:true,wide:true,placeholder:'Which church suggested it'});
+      f.push({key:inDemo?'ideaArea':'area',label:'Where in Churpay',type:'select',required:!inDemo,wide:true,value:'',options:[{value:'',label:inDemo?'No idea this time':'Choose where'}].concat(options(IDEA_AREAS))});
+      f.push({key:inDemo?'ideaText':'idea',label:'Their idea',type:'textarea',required:!inDemo,wide:true,placeholder:'In their words: what they would like Churpay to do, and why'});
+      f.push({key:inDemo?'ideaSaidBy':'saidBy',label:'Who said it',value:lead&&lead.contactName||'',placeholder:'Pastor, treasurer, admin'});
+      f.push({key:inDemo?'ideaWeight':'weight',label:'How much it matters to them',type:'select',value:'NICE',options:options(IDEA_WEIGHTS)});
+      return f;
+    }
+    function ideaForm(lead, after){
+      formPanel({title:'Log an idea for Churpay',detail:lead?lead.churchName+' · what they would like Churpay to do better':'A pastor\u2019s suggestion: it goes to the Ideas list for the team',mode:'Ideas',submitText:'Log it',fields:ideaFields(lead,false)})
+        .then(function(v){ if(!v) return; var b={area:v.area,idea:v.idea,saidBy:v.saidBy,weight:v.weight}; if(lead) b.leadId=lead.id; else b.churchName=v.churchName;
+          return request('/ideas',{method:'POST',body:b}).then(function(){ toast('Idea logged'); if(after) return after(); }); })
+        .catch(function(err){ toast(err.message||'Could not log the idea'); });
+    }
+    function ideaStatusForm(idea, after){
+      formPanel({title:'Where this idea stands',detail:labelOf(IDEA_AREAS,idea.area)+' · '+idea.churchName,mode:'Ideas',submitText:'Save',fields:[{key:'status',label:'Status',type:'select',wide:true,value:idea.status,options:options(IDEA_STATUSES)}]})
+        .then(function(v){ if(!v) return; return request('/ideas/'+idea.id,{method:'PATCH',body:{status:v.status}}).then(function(){ toast('Saved'); return after(); }); })
+        .catch(function(err){ toast(err.message||'Could not save'); });
+    }
+    function ideaChip(idea){ return statusNode({tone:IDEA_TONE[idea.status]||'wait',label:labelOf(IDEA_STATUSES,idea.status)}); }
+    function renderIdeas(){
+      return request('/ideas').then(function(d){
+        var all=d.ideas||[]; state.extraCounts=state.extraCounts||{}; state.extraCounts.ideas=all.filter(function(i){ return i.status==='NEW'; }).length||all.length; renderTabs();
+        clear(meta); clear(tableHost);
+        var add=make('button','btn primary'); add.type='button'; add.appendChild(icon('bulb')); add.appendChild(document.createTextNode(' Log an idea')); add.addEventListener('click',function(){ ideaForm(null,renderIdeas); }); meta.appendChild(add);
+        // one pill per part of Churpay that has ideas, busiest first, so the team sees where pastors ask most
+        var counts={}; all.forEach(function(i){ counts[i.area]=(counts[i.area]||0)+1; });
+        var area=state.ideaArea&&counts[state.ideaArea]?state.ideaArea:'';
+        var pills=make('div','page-pills sales-crm-views'); pills.setAttribute('role','tablist'); pills.setAttribute('aria-label','Where in Churpay'); pills.style.marginBottom='12px';
+        [['','All']].concat(IDEA_AREAS.filter(function(a){ return counts[a[0]]; }).sort(function(x,y){ return counts[y[0]]-counts[x[0]]; })).forEach(function(a){
+          var on=area===a[0]; var b=make('button','page-pill'+(on?' on':'')); b.type='button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected',on?'true':'false');
+          b.appendChild(document.createTextNode(a[1])); b.appendChild(make('b','',String(a[0]?counts[a[0]]:all.length)));
+          b.addEventListener('click',function(){ if(on) return; state.ideaArea=a[0]; renderIdeas(); }); pills.appendChild(b); });
+        if(all.length) tableHost.appendChild(pills);
+        var rows=all.filter(function(i){ return !area||i.area===area; });
+        var me=String(state.me&&state.me.email||'').toLowerCase();
+        var cols=[
+          {label:'Idea',render:function(i){ var w=make('div'); w.appendChild(make('strong','',i.idea)); w.appendChild(make('p','beta-muted-line',[labelOf(IDEA_AREAS,i.area),i.weight!=='NICE'?labelOf(IDEA_WEIGHTS,i.weight):''].filter(Boolean).join(' · '))); return w; }},
+          {label:'Church',render:function(i){ var w=make('div'); var canOpen=i.leadId&&(state.role==='OWNER'||i.leadOwnerEmail===me);
+            if(canOpen){ var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',i.leadId); b.appendChild(make('strong','',i.churchName)); w.appendChild(b); } else w.appendChild(make('strong','',i.churchName||'-'));
+            if(i.saidBy) w.appendChild(make('p','beta-muted-line',i.saidBy)); return w; }},
+          {label:'Logged',render:function(i){ return [String(i.repName||'').split(' ')[0],whenLabel(i.createdAt).replace(/ \d\d:\d\d$/,'')].filter(Boolean).join(' · '); }},
+          {label:'Status',render:function(i){ var w=make('span','sales-crm-row-actions'); w.appendChild(ideaChip(i));
+            if(state.role==='OWNER'){ var e=make('button','sales-crm-text-action','Change'); e.type='button'; e.addEventListener('click',function(ev){ ev.stopPropagation(); ideaStatusForm(i,renderIdeas); }); w.appendChild(e); }
+            return w; }}
+        ];
+        meta.appendChild(document.createTextNode(' '+(all.length?all.length+' idea'+(all.length===1?'':'s')+' from pastors':'')));
+        if(window.BetaTables) BetaTables.renderInto(tableHost.appendChild(make('div')), cols, rows, (function(){ var w=make('div','beta-table-empty'); w.appendChild(icon('bulb')); var x=make('div'); x.appendChild(make('b','','No ideas yet')); x.appendChild(make('span','','When a pastor suggests how Churpay could be better, log it here or on their church, with where in Churpay it is for.')); w.appendChild(x); return w; })(), {ariaLabel:'Ideas'});
+      });
+    }
     function editAccount(a, after){
       formPanel({title:a?'Edit '+a.name:'Add a denomination or network',detail:'One head office or network, with its congregations as leads underneath.',mode:'Denominations',submitText:a?'Save':'Add',fields:accountFields(a)})
         .then(function(v){ if(!v) return; return request(a?'/accounts/'+a.id:'/accounts',{method:a?'PATCH':'POST',body:v}).then(function(){ toast(a?'Saved':'Added'); if(after) after(); else load(); }); })
@@ -2179,6 +2239,13 @@
         if(!(data.contacts||[]).length) plist.appendChild(illoRow('ob-profile','Only '+(lead.contactName||'one contact')+' so far','Add the pastor, the admin and the treasurer so anyone can reach the right person'));
         pc.appendChild(plist); var pAdd=make('button','btn ghost'); pAdd.type='button'; pAdd.appendChild(icon('user-plus')); pAdd.appendChild(document.createTextNode(' Add a person')); pAdd.addEventListener('click',function(){ contactForm(lead,null); }); var pq=make('div','sales-crm-quick'); pq.appendChild(pAdd); pc.appendChild(pq);
         facts.appendChild(pc);
+        // the church's ideas for Churpay (founder 2026-11-04)
+        var ic=make('div','sales-crm-people'); ic.appendChild(make('h3','','Their ideas for Churpay'));
+        var ilist=make('div','rows');
+        (data.ideas||[]).forEach(function(i){ ilist.appendChild(illoRow('ob-ask',i.idea,[labelOf(IDEA_AREAS,i.area),i.saidBy,labelOf(IDEA_WEIGHTS,i.weight),whenLabel(i.createdAt).replace(/ \d\d:\d\d$/,'')].filter(Boolean).join(' · '),ideaChip(i))); });
+        if(!(data.ideas||[]).length) ilist.appendChild(illoRow('ob-ask','No ideas logged yet','When the pastor suggests how Churpay could be better, log it with where in Churpay it is for'));
+        ic.appendChild(ilist); var iAdd=make('button','btn ghost'); iAdd.type='button'; iAdd.appendChild(icon('bulb')); iAdd.appendChild(document.createTextNode(' Log an idea')); iAdd.addEventListener('click',function(){ ideaForm(lead,refresh); }); var iq=make('div','sales-crm-quick'); iq.appendChild(iAdd); ic.appendChild(iq);
+        facts.appendChild(ic);
         var stageRow=make('div','sales-crm-quick');
         if(lead.stage!=='WON'&&lead.stage!=='LOST'){
           var stageBtn=make('button','btn ghost'); stageBtn.type='button'; stageBtn.appendChild(icon('arrows-right')); stageBtn.appendChild(document.createTextNode(' Move stage')); stageBtn.addEventListener('click',function(){ moveStage(lead); }); stageRow.appendChild(stageBtn);
@@ -2462,7 +2529,9 @@
           {key:'attendees',label:'Who was there',placeholder:'Pastor, treasurer, two elders'},
           {key:'interest',label:'Plan they lean to',type:'select',options:options(INTERESTS),value:(aiFill&&aiFill.interest)||lead.interest||'UNSURE'},
           {key:'objections',label:'Their questions and objections',type:'textarea',wide:true,placeholder:'Fees, older members, the board must approve'},
-          {key:'decisionAt',label:'When they decide',type:'date'}]:[];
+          {key:'decisionAt',label:'When they decide',type:'date'},
+          // a pastor's idea for Churpay heard in the demo (founder 2026-11-04): optional, saved to CRM › Ideas
+          {type:'section',label:'Their ideas for Churpay',help:'Did the pastor suggest how Churpay could be better? Choose where in Churpay and write it in their words. Leave it empty if not.'}].concat(ideaFields(lead,true)):[];
         // the church's size, asked the first time they are reached: the biggest churches are called first
         var reachedNow=(kind==='CALL'&&outcome==='REACHED')||booked||['WHATSAPP','VISIT','DEMO'].indexOf(kind)>=0;
         var sizeFields=!lead.sizeBand&&reachedNow?[{key:'sizeBand',label:'How big is the church?',type:'select',options:options(SIZES),value:aiFill&&aiFill.sizeBand?aiFill.sizeBand:'',help:'Ask while you have them: the biggest churches are called first.'}]:[];
@@ -2495,6 +2564,8 @@
           if(values.location) body.location=values.location;
           if(kind==='DEMO') body.demo={attendees:values.attendees||'',objections:values.objections||'',interest:values.interest||'',decisionAt:values.decisionAt?new Date(values.decisionAt+'T12:00:00').toISOString():null};
           if(values.sizeBand) body.sizeBand=values.sizeBand;
+          // the idea goes with the demo log; written without choosing where, it is filed under Something else (never lost)
+          if(String(values.ideaText||'').trim()) body.idea={area:values.ideaArea||'OTHER',idea:values.ideaText,saidBy:values.ideaSaidBy||'',weight:values.ideaWeight||'NICE'};
           if(values.currentSystem) body.currentSystem=values.currentSystem==='Another church app'&&String(values.systemName||'').trim()?'Another app: '+String(values.systemName).trim():values.currentSystem;
           if(values.decisionMaker) body.decisionMaker=values.decisionMaker;
           if(values.chat) body.chat=values.chat;
