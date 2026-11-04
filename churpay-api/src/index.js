@@ -339,6 +339,11 @@ app.use((err, req, res, next) => {
     });
   }
 
+  // A body that isn't valid JSON (or another 4xx from the body parsers) is the caller's mistake, not ours: answer it
+  // without logging an error, so internet scanners posting junk don't raise owner alerts (2026-11-04).
+  if (type === "entity.parse.failed") return res.status(400).json({ error: "The request body isn't valid JSON." });
+  if (status >= 400 && status < 500) return res.status(status).json({ error: "Request failed" });
+
   // Preserve existing error handling for other errors; return a safe message.
   console.error("[api] middleware error:", err?.message || err);
   return res.status(status >= 400 && status < 600 ? status : 500).json({ error: "Request failed" });
