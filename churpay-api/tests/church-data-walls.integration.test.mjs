@@ -32,7 +32,7 @@ test("the walls fixes stay in place", () => {
   assert.match(receipts, /!\(userPhone && userPhone === txPhone\)/, "two blank phone numbers are not a match");
   assert.doesNotMatch(receipts, /!canDownloadAnyReceipt\(req\.user\)\)/, "staff downloads are checked against their own church");
   const households = read("src/households.js");
-  assert.match(households, /where exists \(select 1 from members m where m\.id::text = \$3::text and m\.church_id = \$2\)/);
+  assert.match(households, /from members m where m\.id::text = \$3::text and m\.church_id = \$2::uuid/);
   assert.match(households, /select m\.id from members m where m\.id::text = \$10::text and m\.church_id = \$1/);
   assert.match(payments, /Choose the head from this church's people\./);
   assert.match(payments, /select id from members where id = \$1 and church_id = \$2", \[askedMemberId, churchId\]/);

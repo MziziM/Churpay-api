@@ -101,17 +101,19 @@ async function loadHouseholds(db, churchId) {
 
 // Only a member of the household's own church can join it: another church's member id is ignored (church data walls
 // check, 2026-11-03: a staff member could add another church's member, whose details then showed in their portal).
-async function addMembership(db, { householdId, churchId, memberPk, role, status, reason, addedBy }) {
-  await db.none(
-    `insert into church_household_members (household_id, church_id, member_pk, role, status, suggested_reason, added_by, confirmed_at)
-     select $1, $2, $3, $4, $5, $6, $7, case when $5 = 'CONFIRMED' then now() else null end
-      where exists (select 1 from members m where m.id::text = $3::text and m.church_id = $2)
+// Every parameter is cast: Postgres can't guess types in an insert … select, and $3 once read as both uuid and text
+// ("inconsistent types deduced for parameter $3", 2026-11-04).
+export const ADD_MEMBERSHIP_SQL = `insert into church_household_members (household_id, church_id, member_pk, role, status, suggested_reason, added_by, confirmed_at)
+     select $1::uuid, $2::uuid, m.id, $4::text, $5::text, $6::text, $7::uuid, case when $5::text = 'CONFIRMED' then now() else null end
+       from members m where m.id::text = $3::text and m.church_id = $2::uuid
      on conflict (household_id, member_pk) do update set
        status = case when church_household_members.status = 'CONFIRMED' then 'CONFIRMED' else excluded.status end,
        role = case when church_household_members.status = 'CONFIRMED' then church_household_members.role else excluded.role end,
        suggested_reason = coalesce(church_household_members.suggested_reason, excluded.suggested_reason),
        confirmed_at = coalesce(church_household_members.confirmed_at, excluded.confirmed_at),
-       updated_at = now()`,
+       updated_at = now()`;
+async function addMembership(db, { householdId, churchId, memberPk, role, status, reason, addedBy }) {
+  await db.none(ADD_MEMBERSHIP_SQL,
     [householdId, churchId, memberPk, normalizeHouseholdRole(role), status === "SUGGESTED" ? "SUGGESTED" : "CONFIRMED", reason || null, addedBy || null]
   );
 }
