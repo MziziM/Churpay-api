@@ -69,9 +69,14 @@ async function gmail(path, { method = "GET", body } = {}) {
   const token = await accessToken();
   const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Gmail ${path}: ${data.error?.message || res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`Gmail ${path}: ${data.error?.message || res.status}`), { transient: res.status === 429 || res.status >= 500 });
   return data;
 }
+// Google answers a busy moment with a 429 or 5xx, or the connection drops; the next run (5 minutes later) reads the same
+// unfiled mail again, so one miss loses nothing. Only three in a row (15 minutes) is an error worth an alert (2026-11-05:
+// a single "Gmail messages?q=…" failure emailed the owner).
+let transientFailures = 0;
+const isTransient = (err) => err?.transient === true || err?.name === "TypeError" || /fetch failed|ECONNRESET|ETIMEDOUT|socket hang up/i.test(String(err?.message || ""));
 async function filedLabelId() {
   const list = await gmail("labels");
   const found = (list.labels || []).find((l) => l.name === LABEL);
@@ -122,6 +127,11 @@ export async function runCrmMailInbox({ limit = 25 } = {}) {
         result.filed += 1;
       } catch (err) { result.failed += 1; console.error("[crm-mail] message", m.id, err?.message || err); }
     }
-  } catch (err) { result.error = err?.message || String(err); console.error("[crm-mail]", result.error); }
+    transientFailures = 0;
+  } catch (err) {
+    result.error = err?.message || String(err);
+    if (isTransient(err) && ++transientFailures < 3) console.warn("[crm-mail] Google busy, trying again next run:", result.error);
+    else { console.error("[crm-mail]", result.error); transientFailures = 0; }
+  }
   return result;
 }
