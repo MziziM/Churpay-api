@@ -47,6 +47,7 @@ import { createMemberMergeRouter } from "./member-merge.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
 import express from "express";
+import { isCardMachineEnabled } from "./card-machine.js";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
 import { reconcileHouseholds, listHouseholdsForChurch, householdsForMember, serializeHousehold, householdInternals, normalizeHouseholdRole, householdRoleFromRelationship, dedupeHouseholdChildren, addressKey as householdAddressKey, matchHouseholdInvites, listHouseholdInvites, phoneDigits as householdPhoneDigits } from "./households.js";
@@ -496,11 +497,12 @@ const VOLUNTEER_ALERT_SCOPES = new Set(["ASSIGNED_ONLY", "MINISTRY_ONLY"]);
 const VOLUNTEER_MEMBER_TERMS_STATUSES = new Set(["NOT_REQUIRED", "PENDING", "ACCEPTED", "DECLINED"]);
 const MINISTRY_SCHEDULE_STATUSES = new Set(["DRAFT", "PUBLISHED", "CLOSED"]);
 const MINISTRY_SCHEDULE_ASSIGNMENT_STATUSES = new Set(["ASSIGNED", "CONFIRMED", "DECLINED", "NO_SHOW", "SERVED"]);
-const KIOSK_DEVICE_MODES = new Set(["DOOR", "KIDS", "VISITOR"]);
+const KIOSK_DEVICE_MODES = new Set(["DOOR", "KIDS", "VISITOR", "CARD"]);
 const KIOSK_DEVICE_MODE_ROLE_MAP = Object.freeze({
   DOOR: "usher",
   KIDS: "teacher",
   VISITOR: "usher",
+  CARD: "usher", // card machine (card-machine.js); only while card machines are switched on for the church
 });
 const CHURCH_LIFE_AUDIT_ACTIONS = new Set([
   "PROFILE_CREATED",
@@ -21646,7 +21648,7 @@ router.get(
         from members
         where church_id = $1
           and account_type = 'DEVICE'
-          and device_mode in ('DOOR', 'KIDS', 'VISITOR')
+          and device_mode in ('DOOR', 'KIDS', 'VISITOR', 'CARD')
         order by updated_at desc, created_at desc
         `,
         [churchId]
@@ -21688,6 +21690,9 @@ router.post(
       if (!fullName) return res.status(400).json({ error: "fullName is required." });
       if (!deviceMode || !role) {
         return res.status(400).json({ error: "deviceMode must be DOOR, KIDS, or VISITOR." });
+      }
+      if (deviceMode === "CARD" && !isCardMachineEnabled(churchId)) {
+        return res.status(400).json({ error: "Card machines are not switched on for this church yet.", code: "CARD_MACHINE_OFF" });
       }
       if (!username) return res.status(400).json({ error: DEVICE_USERNAME_HINT });
       if (!pin) return res.status(400).json({ error: DEVICE_PIN_HINT });
@@ -21862,7 +21867,7 @@ router.post(
         where id = $1
           and church_id = $2
           and account_type = 'DEVICE'
-          and device_mode in ('DOOR', 'KIDS', 'VISITOR')
+          and device_mode in ('DOOR', 'KIDS', 'VISITOR', 'CARD')
         returning
           id,
           member_id as "memberId",
@@ -21920,7 +21925,7 @@ router.delete(
         where id = $1
           and church_id = $2
           and account_type = 'DEVICE'
-          and device_mode in ('DOOR', 'KIDS', 'VISITOR')
+          and device_mode in ('DOOR', 'KIDS', 'VISITOR', 'CARD')
         returning
           id
         `,

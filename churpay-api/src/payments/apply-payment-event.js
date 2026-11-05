@@ -1377,10 +1377,11 @@ export async function applyPaymentEvent(event) {
     throw makeApplyError("payment event is required", 400);
   }
   const provider = normalize(event.provider).toLowerCase() || "paystack";
-  if (!["payfast", "paystack"].includes(provider)) {
+  // wappoint = card-machine gifts, only after WAPPoint's signed notice (routes.card-machine.js)
+  if (!["payfast", "paystack", "wappoint"].includes(provider)) {
     throw makeApplyError("unsupported payment provider", 400);
   }
-  const providerDisplayName = provider === "paystack" ? "Paystack" : "Legacy provider";
+  const providerDisplayName = provider === "paystack" ? "Paystack" : provider === "wappoint" ? "Card machine" : "Legacy provider";
 
   const payloadParams =
     (event.payload && typeof event.payload === "object" ? event.payload : null) ||

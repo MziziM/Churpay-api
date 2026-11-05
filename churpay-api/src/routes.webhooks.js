@@ -5,6 +5,7 @@ import { isStopWord, optOutByPhone } from "./visitor-followups.js";
 import { handleDemoReply } from "./sales-rep-tools.js";
 import { enqueueWebhookInbox, processWebhookInboxById } from "./payments/webhook-inbox.js";
 import { recordResendWebhookEvent, verifyResendWebhookSignature } from "./email-bounces.js";
+import { handlePaycloudNotice, paycloudRawParser } from "./routes.card-machine.js";
 
 const router = express.Router();
 const BUILD = "v2026-02-24-payment-gateway";
@@ -135,6 +136,9 @@ export async function handlePayfastItn(req, res) {
 
 router.post("/payfast/itn", payfastItnRawParser, handlePayfastItn);
 router.post("/payfast/subscription", payfastItnRawParser, handlePayfastItn);
+
+// WAPPoint card machines: the signed result of a card-machine gift (routes.card-machine.js)
+router.post("/paycloud", paycloudRawParser, handlePaycloudNotice);
 
 router.post("/paystack", paystackRawParser, async (req, res) => {
   try {

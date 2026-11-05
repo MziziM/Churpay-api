@@ -7,6 +7,7 @@ import compression from "compression";
 import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
 import payments from "./routes.payments.js";
+import cardMachineRoutes from "./routes.card-machine.js";
 import { summaryCacheInvalidator } from "./summary-cache.js";
 import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
@@ -306,6 +307,7 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   if (req.originalUrl.startsWith("/webhooks/paystack")) return next();
   if (req.originalUrl.startsWith("/webhooks/resend")) return next();
+  if (req.originalUrl.startsWith("/webhooks/paycloud")) return next();
   return express.json({ limit: jsonBodyLimit })(req, res, next);
 });
 
@@ -314,6 +316,7 @@ app.use((req, res, next) => {
   if (req.originalUrl.startsWith("/webhooks/payfast/itn")) return next();
   if (req.originalUrl.startsWith("/webhooks/payfast/subscription")) return next();
   if (req.originalUrl.startsWith("/webhooks/paystack")) return next();
+  if (req.originalUrl.startsWith("/webhooks/paycloud")) return next();
   return express.urlencoded({ extended: false })(req, res, next);
 });
 
@@ -2050,6 +2053,7 @@ if (demoModeEnabled) {
     }
   });
 }
+app.use("/api/card-machine", cardMachineRoutes); // church card machines (WAPPoint terminals)
 app.use("/api", payments);
 app.use("/api", receiptRoutes);
 if (superRoutesEnabled) {

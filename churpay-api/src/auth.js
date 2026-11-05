@@ -269,7 +269,7 @@ export async function loadSalesRepForSignIn(email) {
 }
 
 const ACCOUNT_TYPE_VALUES = new Set(["PERSONAL", "DEVICE"]);
-const DEVICE_MODE_VALUES = new Set(["DOOR", "KIDS", "VISITOR"]);
+const DEVICE_MODE_VALUES = new Set(["DOOR", "KIDS", "VISITOR", "CARD"]);
 
 function normalizeRoleKey(value) {
   return String(value || "")
