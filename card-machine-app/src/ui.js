@@ -3,6 +3,7 @@
 // person row are local, built from the same theme.
 import React from "react";
 import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../src/components/ui/theme";
 import { ui } from "../../src/components/ui/scale";
 import { Avatar } from "../../src/components/ui/sunset";
@@ -10,7 +11,6 @@ import { Avatar } from "../../src/components/ui/sunset";
 export {
   AltRow,
   Avatar,
-  Banner,
   BigObj,
   CardArt,
   Circ,
@@ -33,6 +33,23 @@ export {
 export { ChurchHeader } from "../../src/components/ui/ChurchHeader";
 export { IllustrationProvider } from "../../src/illustrations/palette";
 export { useTheme, ui };
+
+/**
+ * The kit's Banner, same look, except the title may wrap to two lines. The kit cuts titles at one line, and on a
+ * terminal's narrow screen "Money lands in <church>'s bank in 1–2 days" lost its end. The kit stays untouched (locked).
+ */
+export function Banner({ icon = "information-circle-outline", title, text }) {
+  const { palette, fonts, art } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+      <Ionicons name={icon} size={ui(18)} color={art.artDark} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={2} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{title}</Text>
+        {text ? <Text numberOfLines={3} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{text}</Text> : null}
+      </View>
+    </View>
+  );
+}
 
 /** A person: the app's drawn avatar, name, a faint line, and an optional small action. */
 export function PersonRow({ name, meta, trailing, onPress, selected }) {
