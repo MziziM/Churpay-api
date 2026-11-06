@@ -1,6 +1,7 @@
 import { db } from "./db.js";
 import { mayUseMessagingCredits } from "./messaging-cap.js";
 import { isExpoPushToken, sendExpoPushMessages } from "./push.js";
+import { isHmsPushToken, sendHmsPushMessages } from "./push-hms.js";
 import { resolveWhatsAppDeliveryContext } from "./whatsapp-delivery.js";
 
 const ANDROID_PUSH_CHANNEL_ID = String(process.env.PUSH_ANDROID_CHANNEL_ID || "default").trim() || "default";
@@ -323,7 +324,32 @@ export async function createNotification({
   }
 }
 
+// Every phone the member has: Expo (Google and Apple) and, on Huawei phones without Google, Huawei Push Kit (2026-11-06).
 export async function sendPushForNotification(notification) {
+  const expo = await sendExpoPushForNotification(notification);
+  let hms = null;
+  try { hms = await sendHmsPushForNotification(notification); } catch (err) { console.error("[push-hms] send failed", err?.message || err); }
+  if (!hms) return expo;
+  if (expo.skipped) return hms;
+  const sent = expo.sent + hms.sent, failed = expo.failed + hms.failed;
+  return { ...expo, provider: "expo+hms", sent, failed, attempted: expo.attempted + hms.attempted, invalid: expo.invalid + hms.invalid,
+    ok: sent > 0 || failed === 0, retryable: expo.retryable || hms.retryable, skipped: false, partialFailure: sent > 0 && failed > 0, reason: sent > 0 ? null : expo.reason || hms.reason };
+}
+
+async function sendHmsPushForNotification(notification) {
+  if (!notification?.memberId) return null;
+  const rows = await db.manyOrNone("select token from push_tokens where member_id=$1 and revoked_at is null", [notification.memberId]).catch(() => []);
+  const tokens = rows.map((r) => String(r.token || "")).filter(isHmsPushToken);
+  if (!tokens.length) return null;
+  const data = { notificationId: notification.id, type: notification.type, ...(notification.data || {}) };
+  const r = await sendHmsPushMessages({ tokens, title: notification.title, body: notification.body, data });
+  if (r.invalidTokens.length) await db.none("update push_tokens set revoked_at=now() where token = any($1::text[])", [r.invalidTokens]);
+  if (r.sent > 0) await db.none("update notifications set push_sent_at=coalesce(push_sent_at, now()) where id=$1", [notification.id]);
+  return { ok: r.sent > 0 || r.failed === 0, provider: "hms", sent: r.sent, attempted: tokens.length, invalid: r.invalidTokens.length, staleRevoked: 0,
+    failed: r.failed, retryable: r.retryable, skipped: r.sent === 0 && r.failed === 0, reason: r.reason, partialFailure: r.sent > 0 && r.failed > 0, transportFailures: [] };
+}
+
+async function sendExpoPushForNotification(notification) {
   const memberId = notification?.memberId;
   if (!memberId) return { ok: false, error: "memberId missing" };
 

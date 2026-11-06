@@ -1,3 +1,4 @@
+import { HMS_PREFIX, isRawHmsToken } from "./push-hms.js";
 import express from "express";
 import { db } from "./db.js";
 import { requireAuth } from "./auth.js";
@@ -52,15 +53,18 @@ function maskPushToken(token) {
 
 router.post("/push-tokens/register", requireAuth, async (req, res) => {
   try {
-    const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+    let token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
     const platform = normalizePushPlatform(req.body?.platform);
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId.trim() : null;
 
     if (!token) return res.status(400).json({ error: "token is required" });
     if (token.length > 512) return res.status(400).json({ error: "token is too long" });
-    if (!EXPO_PUSH_TOKEN_REGEX.test(token)) {
-      return res.status(400).json({ error: "token format is invalid. Expected Expo push token format." });
+    // a Huawei phone without Google services sends its Huawei Push Kit token (2026-11-06), kept as "HMS:<token>"
+    const hms = String(req.body?.provider || "").toLowerCase() === "hms";
+    if (hms ? !isRawHmsToken(token) : !EXPO_PUSH_TOKEN_REGEX.test(token)) {
+      return res.status(400).json({ error: hms ? "token format is invalid. Expected a Huawei Push Kit token." : "token format is invalid. Expected Expo push token format." });
     }
+    if (hms) token = `${HMS_PREFIX}${token}`;
     if (req.body?.platform && !platform) {
       return res.status(400).json({ error: "platform must be ios, android, or web." });
     }
@@ -129,7 +133,8 @@ router.post("/push-tokens/register", requireAuth, async (req, res) => {
 
 router.post("/push-tokens/unregister", requireAuth, async (req, res) => {
   try {
-    const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+    let token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+    if (token && String(req.body?.provider || "").toLowerCase() === "hms" && !token.startsWith(HMS_PREFIX)) token = `${HMS_PREFIX}${token}`;
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId.trim() : "";
     if (!token && !deviceId) return res.status(400).json({ error: "token or deviceId is required" });
 

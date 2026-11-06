@@ -1,0 +1,83 @@
+// Push to Huawei phones without Google services (AppGallery build, founder 2026-11-06: "but they need notifications").
+// Expo's push service goes through Google (FCM), which those phones don't have, so their tokens come from Huawei Push Kit
+// and are sent here through Huawei's own Push API. A Huawei token is stored as "HMS:<token>" in push_tokens, next to the
+// Expo ones. Off until HMS_APP_ID and HMS_APP_SECRET (AppGallery Connect › the app › App information) are set.
+const TOKEN_URL = "https://oauth-login.cloud.huawei.com/oauth2/v3/token";
+const sendUrl = (appId) => `https://push-api.cloud.huawei.com/v1/${encodeURIComponent(appId)}/messages:send`;
+export const HMS_PREFIX = "HMS:";
+const MAX_TOKENS_PER_SEND = 1000; // Huawei's limit per request
+
+export const isHmsPushToken = (token) => String(token || "").startsWith(HMS_PREFIX) && String(token).length > HMS_PREFIX.length + 20;
+/** A raw token from Huawei Push Kit, as the app sends it: letters, digits and a few separators. */
+export const isRawHmsToken = (token) => /^[A-Za-z0-9_\-.:+/=]{32,400}$/.test(String(token || ""));
+export const hmsConfigured = () => Boolean(String(process.env.HMS_APP_ID || "").trim() && String(process.env.HMS_APP_SECRET || "").trim());
+
+let cached = null; // { token, exp }
+async function accessToken(fetchImpl) {
+  if (cached && cached.exp > Date.now() + 60000) return cached.token;
+  const res = await fetchImpl(TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: String(process.env.HMS_APP_ID).trim(), client_secret: String(process.env.HMS_APP_SECRET).trim() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw Object.assign(new Error(`Huawei refused the push sign-in: ${data.error_description || data.error || res.status}`), { retryable: res.status >= 500 });
+  cached = { token: data.access_token, exp: Date.now() + Number(data.expires_in || 3600) * 1000 };
+  return cached.token;
+}
+
+/**
+ * Sends one notification to Huawei tokens (stored form, "HMS:…"). Returns { sent, failed, invalidTokens (stored form),
+ * retryable, reason }. Huawei answers 80000000 (all sent), 80100000 (some tokens refused, listed as illegal_tokens) or
+ * 80300007 (every token is invalid).
+ */
+export async function sendHmsPushMessages({ tokens, title, body, data = {} }, { fetchImpl = fetch } = {}) {
+  const stored = [...new Set((tokens || []).filter(isHmsPushToken))];
+  const out = { sent: 0, failed: 0, invalidTokens: [], retryable: false, reason: null };
+  if (!stored.length) return { ...out, reason: "NO_HMS_TOKENS" };
+  if (!hmsConfigured()) return { ...out, reason: "HMS_NOT_CONFIGURED" };
+  const raw = (t) => t.slice(HMS_PREFIX.length);
+  for (let i = 0; i < stored.length; i += MAX_TOKENS_PER_SEND) {
+    const batch = stored.slice(i, i + MAX_TOKENS_PER_SEND);
+    try {
+      const auth = await accessToken(fetchImpl);
+      const res = await fetchImpl(sendUrl(String(process.env.HMS_APP_ID).trim()), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          validate_only: false,
+          message: {
+            data: JSON.stringify(data || {}),
+            notification: { title: String(title || "").slice(0, 120), body: String(body || "").slice(0, 500) },
+            android: { urgency: "HIGH", notification: { click_action: { type: 3 }, default_sound: true, importance: "NORMAL" } },
+            token: batch.map(raw),
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      const code = String(json.code || "");
+      if (res.status === 401) cached = null; // a stale sign-in: the next send signs in again
+      if (code === "80000000") { out.sent += batch.length; continue; }
+      if (code === "80100000") {
+        let detail = {}; try { detail = JSON.parse(json.msg || "{}"); } catch { /* keep {} */ }
+        const illegal = new Set((detail.illegal_tokens || []).map(String));
+        const refused = batch.filter((t) => illegal.has(raw(t)));
+        out.invalidTokens.push(...refused);
+        out.sent += Number(detail.success ?? batch.length - refused.length);
+        out.failed += refused.length;
+        continue;
+      }
+      if (code === "80300007") { out.invalidTokens.push(...batch); out.failed += batch.length; continue; }
+      out.failed += batch.length;
+      out.retryable = out.retryable || res.status >= 500 || res.status === 429 || res.status === 401;
+      out.reason = `HMS_${code || res.status}`;
+    } catch (err) {
+      out.failed += batch.length;
+      out.retryable = true;
+      out.reason = String(err?.message || err).slice(0, 200);
+    }
+  }
+  return out;
+}
+
+export const _resetHmsTokenCacheForTests = () => { cached = null; };
