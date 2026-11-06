@@ -45,14 +45,22 @@ export async function loadCardGiving(db, churchId, env = process.env) {
   if (UUID_TEXT.test(String(churchId || ""))) {
     try {
       row = await db.oneOrNone(
-        `select enabled, merchant_no as "merchantNo" from church_card_giving_settings where church_id = $1`,
+        `select enabled, merchant_no as "merchantNo", halo_merchant_id as "haloMerchantId"
+           from church_card_giving_settings where church_id = $1`,
         [churchId]
       );
     } catch (err) {
-      if (err?.code !== "42P01") throw err; // table not made yet: env switches only
+      if (err?.code === "42703") {
+        // halo column not added yet
+        row = await db.oneOrNone(`select enabled, merchant_no as "merchantNo" from church_card_giving_settings where church_id = $1`, [churchId]);
+      } else if (err?.code !== "42P01") throw err; // table not made yet: env switches only
     }
   }
-  return { enabled: isCardMachineEnabled(churchId, env) || row?.enabled === true, merchantNo: row?.merchantNo || null };
+  return {
+    enabled: isCardMachineEnabled(churchId, env) || row?.enabled === true,
+    merchantNo: row?.merchantNo || null,
+    haloMerchantId: row?.haloMerchantId || null,
+  };
 }
 
 // A WAPPoint notice must come from the church's own WAPPoint merchant account, or the money (paid to that account) and

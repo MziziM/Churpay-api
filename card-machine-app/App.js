@@ -8,7 +8,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useKeepAwake } from "expo-keep-awake";
 import { useFonts, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from "@expo-google-fonts/figtree";
-import { ApiError, api, linkMachine, loadToken, saveToken } from "./src/api";
+import { ApiError, api, linkMachine, loadPref, loadToken, savePref, saveToken } from "./src/api";
 import { formatRand, pressKey, typedToRand } from "./src/money";
 import { takeCardPayment } from "./src/terminal";
 import {
@@ -112,7 +112,16 @@ function LinkScreen({ note, onLinked }) {
 }
 
 // ---- 1 Start ----------------------------------------------------------------------------------------------
-function StartScreen({ setup, service, usher, onChangeService, onUsher, onStart, onUnlink }) {
+// How this device takes cards: a WAPPoint card machine (WiseCashier) or this phone (Tap on Phone through Halo).
+const ROUTES = {
+  wisecashier: { title: "Card machine", meta: "WAPPoint card machine · tap, insert or swipe" },
+  halo: { title: "This phone (Tap on Phone)", meta: "Tap the card on the back" },
+};
+function routeReady(setup, route) {
+  return route === "halo" ? setup?.halo?.ready === true : setup?.payment?.ready === true;
+}
+
+function StartScreen({ setup, service, usher, route, onChangeRoute, onChangeService, onUsher, onStart, onUnlink }) {
   const many = (setup.services || []).length > 1;
   const c = setup.church;
   return (
@@ -140,7 +149,14 @@ function StartScreen({ setup, service, usher, onChangeService, onUsher, onStart,
       ) : (
         <Row icon="il-usher" title="No usher signed in" meta="Sign in with your counter PIN" trailing={<SmallButton label="Sign in" onPress={onUsher} />} />
       )}
-      {!setup.payment?.ready ? (
+      <SectionLabel>Takes cards with</SectionLabel>
+      <Row
+        icon="ob-coins"
+        title={ROUTES[route]?.title || ROUTES.wisecashier.title}
+        meta={ROUTES[route]?.meta || ROUTES.wisecashier.meta}
+        trailing={<SmallButton label="Change" tone="ghost" onPress={onChangeRoute} />}
+      />
+      {!routeReady(setup, route) ? (
         <Banner icon="school-outline" title="Practice mode" text="Card payments are not switched on yet. No card is charged and nothing is recorded." />
       ) : null}
     </Screen>
@@ -536,6 +552,7 @@ function CardMachine({ setup, setSetup }) {
   const [giftsSoFar, setGiftsSoFar] = useState(0);
   const [tap, setTap] = useState({ state: "working", message: "" });
   const [done, setDone] = useState(null);
+  const [route, setRoute] = useState("wisecashier");
   const cancelled = useRef(false);
 
   const service = setup?.services?.[serviceIdx] || null;
@@ -547,6 +564,9 @@ function CardMachine({ setup, setSetup }) {
       const d = await api("/card-machine/setup");
       setSetup(d);
       setFundId((cur) => cur || d.funds?.[0]?.id || null);
+      // this device's choice; first time: a phone with only Tap on Phone ready starts on Halo
+      const saved = await loadPref("route");
+      setRoute(saved === "halo" || saved === "wisecashier" ? saved : d.halo?.ready && !d.payment?.ready ? "halo" : "wisecashier");
       setPhase("start");
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
@@ -584,6 +604,7 @@ function CardMachine({ setup, setSetup }) {
           fundId,
           serviceId: service?.id || null,
           usherId: usher.id,
+          route,
           giver: giver.memberId ? { memberId: giver.memberId } : giver.visitorName ? { visitorName: giver.visitorName, visitorPhone: giver.visitorPhone } : { withoutName: true },
         },
       });
@@ -599,10 +620,11 @@ function CardMachine({ setup, setSetup }) {
     const answer = await takeCardPayment(created.terminal);
     // a practice answer is sent as PRACTICE so the server closes the gift instead of waiting for the bank
     const report = answer.practice ? { result: "PRACTICE", resultMsg: "Practice mode", transData: answer.transData } : answer;
-    api(`/card-machine/gifts/${created.gift.id}/terminal-result`, {
-      method: "POST",
-      body: { result: report.result, resultMsg: report.resultMsg, transData: JSON.stringify(report.transData || {}) },
-    }).catch(() => {});
+    const body =
+      !answer.practice && answer.route === "halo"
+        ? { route: "halo", ...(answer.halo || {}) }
+        : { result: report.result, resultMsg: report.resultMsg, transData: JSON.stringify(report.transData || {}) };
+    api(`/card-machine/gifts/${created.gift.id}/terminal-result`, { method: "POST", body }).catch(() => {});
     if (!answer.approved && answer.unclear && !answer.practice) {
       // The card may have been charged: wait for WAPPoint's signed notice instead of calling it failed.
       setTap({ state: "checking", message: "" });
@@ -650,6 +672,12 @@ function CardMachine({ setup, setSetup }) {
         setup={setup}
         service={service}
         usher={usher}
+        route={route}
+        onChangeRoute={() => {
+          const next = route === "halo" ? "wisecashier" : "halo";
+          setRoute(next);
+          savePref("route", next);
+        }}
         onChangeService={() => setServiceIdx((i) => (i + 1) % Math.max(1, setup.services.length))}
         onUsher={() => setPhase("usher")}
         onStart={() => {

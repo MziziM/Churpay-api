@@ -181,11 +181,11 @@ test("wiring: a gift is only PAID through WAPPoint's signed notice, with no Chur
 test("card giving: the owner's switch or the env pilot list turns it on; a missing table means env only", async () => {
   const id = CHURCH;
   const dbWith = (row) => ({ oneOrNone: async () => row });
-  assert.deepEqual(await loadCardGiving(dbWith(null), id, {}), { enabled: false, merchantNo: null });
-  assert.deepEqual(await loadCardGiving(dbWith({ enabled: true, merchantNo: "317700643123" }), id, {}), { enabled: true, merchantNo: "317700643123" });
-  assert.deepEqual(await loadCardGiving(dbWith({ enabled: false, merchantNo: "1234" }), id, { CARD_MACHINE_CHURCH_IDS: id }), { enabled: true, merchantNo: "1234" });
+  assert.deepEqual(await loadCardGiving(dbWith(null), id, {}), { enabled: false, merchantNo: null, haloMerchantId: null });
+  assert.deepEqual(await loadCardGiving(dbWith({ enabled: true, merchantNo: "317700643123" }), id, {}), { enabled: true, merchantNo: "317700643123", haloMerchantId: null });
+  assert.deepEqual(await loadCardGiving(dbWith({ enabled: false, merchantNo: "1234" }), id, { CARD_MACHINE_CHURCH_IDS: id }), { enabled: true, merchantNo: "1234", haloMerchantId: null });
   const noTable = { oneOrNone: async () => { throw Object.assign(new Error("relation does not exist"), { code: "42P01" }); } };
-  assert.deepEqual(await loadCardGiving(noTable, id, {}), { enabled: false, merchantNo: null });
+  assert.deepEqual(await loadCardGiving(noTable, id, {}), { enabled: false, merchantNo: null, haloMerchantId: null });
   const broken = { oneOrNone: async () => { throw new Error("db down"); } };
   await assert.rejects(loadCardGiving(broken, id, {}), /db down/);
 });

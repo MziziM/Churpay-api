@@ -5,20 +5,20 @@ import { Platform } from "react-native";
 export const API_BASE = String(process.env.EXPO_PUBLIC_API_BASE_URL || "https://api.churpay.com/api").replace(/\/+$/, "");
 const TOKEN_KEY = "churpay.cardmachine.token";
 
-async function store() {
+async function store(key = TOKEN_KEY) {
   if (Platform.OS === "web") {
     return {
       get: async () => {
         try {
-          return window.localStorage.getItem(TOKEN_KEY);
+          return window.localStorage.getItem(key);
         } catch (_e) {
           return null;
         }
       },
       set: async (v) => {
         try {
-          if (v) window.localStorage.setItem(TOKEN_KEY, v);
-          else window.localStorage.removeItem(TOKEN_KEY);
+          if (v) window.localStorage.setItem(key, v);
+          else window.localStorage.removeItem(key);
         } catch (_e) {
           // private window: stay signed in for this visit only
         }
@@ -27,9 +27,25 @@ async function store() {
   }
   const SecureStore = require("expo-secure-store");
   return {
-    get: () => SecureStore.getItemAsync(TOKEN_KEY),
-    set: (v) => (v ? SecureStore.setItemAsync(TOKEN_KEY, v) : SecureStore.deleteItemAsync(TOKEN_KEY)),
+    get: () => SecureStore.getItemAsync(key),
+    set: (v) => (v ? SecureStore.setItemAsync(key, v) : SecureStore.deleteItemAsync(key)),
   };
+}
+
+// Small per-device settings (e.g. how this device takes cards). Never secrets.
+export async function loadPref(name) {
+  try {
+    return await (await store(`churpay.cardmachine.${name}`)).get();
+  } catch (_e) {
+    return null;
+  }
+}
+export async function savePref(name, value) {
+  try {
+    await (await store(`churpay.cardmachine.${name}`)).set(value ? String(value) : null);
+  } catch (_e) {
+    // keep it for this session only
+  }
 }
 
 let token = null;

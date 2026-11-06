@@ -21,8 +21,9 @@
   var state=null, host=null;
   function load(){ return request('/card-giving').then(function(d){ state=d; render(); }).catch(function(err){ host.textContent=''; host.appendChild(L().fine(err.message||'Could not load card giving')); }); }
 
-  function save(churchId, enabled, merchantNo, done){
-    return request('/card-giving/churches/'+encodeURIComponent(churchId),{method:'POST',body:{enabled:enabled,merchantNo:merchantNo}})
+  function save(churchId, enabled, merchantNo, done, haloMerchantId){
+    var body={enabled:enabled,merchantNo:merchantNo}; if(typeof haloMerchantId!=='undefined') body.haloMerchantId=haloMerchantId;
+    return request('/card-giving/churches/'+encodeURIComponent(churchId),{method:'POST',body:body})
       .then(function(d){ C().toast(done(d)); return load(); });
   }
   function switchOn(ch){
@@ -30,13 +31,15 @@
     var fields=[];
     if(!ch) fields.push({key:'churchId',label:'Church',type:'select',value:(options[0]&&options[0].value)||'',options:options});
     fields.push({key:'merchantNo',label:'WAPPoint merchant number',value:(ch&&ch.merchantNo)||'',placeholder:'From WAPPoint, e.g. 317700643123',inputmode:'numeric',required:true});
+    fields.push({key:'haloMerchantId',label:'Halo merchant ID (Tap on Phone, optional)',value:(ch&&ch.haloMerchantId)||'',placeholder:'From the Halo merchant portal'});
     C().formPanel({title:ch?'Switch card giving on for '+ch.name:'Switch card giving on',detail:'Do this once WAPPoint has opened the church’s merchant account. The church can then make a card device login in its portal, and card gifts are recorded only from this WAPPoint merchant number.',mode:'Card giving',submitText:'Switch on',fields:fields})
-      .then(function(v){ if(!v) return; return save(ch?ch.id:v.churchId,true,v.merchantNo,function(d){ return 'Card giving is on for '+d.church; }); }).catch(fail);
+      .then(function(v){ if(!v) return; return save(ch?ch.id:v.churchId,true,v.merchantNo,function(d){ return 'Card giving is on for '+d.church; },v.haloMerchantId||''); }).catch(fail);
   }
   function changeNumber(ch){
-    C().formPanel({title:'WAPPoint merchant number',detail:ch.name+'. Card gifts are recorded only from this number.',mode:'Card giving',submitText:'Save',fields:[
-      {key:'merchantNo',label:'WAPPoint merchant number',value:ch.merchantNo||'',inputmode:'numeric',required:true}
-    ]}).then(function(v){ if(!v) return; return save(ch.id,ch.enabled,v.merchantNo,function(){ return 'Merchant number saved for '+ch.name; }); }).catch(fail);
+    C().formPanel({title:'Merchant numbers',detail:ch.name+'. Card gifts are recorded only from this WAPPoint number. The Halo merchant ID lets the church’s phones take cards with Tap on Phone.',mode:'Card giving',submitText:'Save',fields:[
+      {key:'merchantNo',label:'WAPPoint merchant number',value:ch.merchantNo||'',inputmode:'numeric',required:true},
+      {key:'haloMerchantId',label:'Halo merchant ID (Tap on Phone, optional)',value:ch.haloMerchantId||''}
+    ]}).then(function(v){ if(!v) return; return save(ch.id,ch.enabled,v.merchantNo,function(){ return 'Merchant numbers saved for '+ch.name; },v.haloMerchantId||''); }).catch(fail);
   }
   function switchOff(ch){
     C().formPanel({title:'Switch card giving off for '+ch.name+'?',detail:'Its devices stop taking gifts straight away. Gifts already recorded stay, and the merchant number is kept for switching on again.',mode:'Card giving',submitText:'Switch off',danger:true,fields:[]})
@@ -48,9 +51,9 @@
     host.appendChild(U.head('Card giving','Churches that take card gifts on WAPPoint card machines and phones. Each church needs its own WAPPoint merchant number.',[btn('Switch a church on','plus','primary',function(){ switchOn(null); })]));
     var cc=U.card('Churches','Card gifts are recorded only from each church’s WAPPoint merchant number'); host.appendChild(cc);
     U.list(cc,state.churches,function(ch){ return {illo:'ob-coins',title:ch.name,
-      meta:'Merchant '+(ch.merchantNo||'not set')+' · '+num(ch.devices)+(ch.devices===1?' device':' devices')+' · '+num(ch.gifts)+(ch.gifts===1?' gift':' gifts')+' · '+rand(ch.total),
+      meta:'Merchant '+(ch.merchantNo||'not set')+(ch.haloMerchantId?' · Tap on Phone '+ch.haloMerchantId:'')+' · '+num(ch.devices)+(ch.devices===1?' device':' devices')+' · '+num(ch.gifts)+(ch.gifts===1?' gift':' gifts')+' · '+rand(ch.total),
       kind:ch.enabled?'ok':'off',word:ch.enabled?'On':'Off',
-      actions:[ch.enabled?{label:'Switch off',onClick:function(){ switchOff(ch); }}:{label:'Switch on',onClick:function(){ switchOn(ch); }},{label:'Merchant number',onClick:function(){ changeNumber(ch); }}]}; },'No church takes card gifts yet. Switch a church on once WAPPoint has opened its merchant account.');
+      actions:[ch.enabled?{label:'Switch off',onClick:function(){ switchOff(ch); }}:{label:'Switch on',onClick:function(){ switchOn(ch); }},{label:'Merchant numbers',onClick:function(){ changeNumber(ch); }}]}; },'No church takes card gifts yet. Switch a church on once WAPPoint has opened its merchant account.');
   }
 
   function mount(){ host=document.getElementById('suGrowthCardGiving'); if(!host||!window.LockUI||!window.SalesCrm||host.getAttribute('data-done')) return; host.setAttribute('data-done','1'); host.appendChild(L().fine('Loading card giving…')); load(); }

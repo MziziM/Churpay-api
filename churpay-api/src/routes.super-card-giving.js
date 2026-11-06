@@ -6,6 +6,7 @@ import { CARD_MACHINE_CHANNEL, CARD_MACHINE_DEVICE_MODE } from "./card-machine.j
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MERCHANT_NO = /^[0-9A-Za-z-]{4,32}$/;
+export const HALO_MERCHANT_ID = /^[0-9A-Za-z-]{1,40}$/;
 
 export function createCardGivingRouter({ db, requireSuperRole }) {
   const r = express.Router();
@@ -24,7 +25,8 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
   r.get("/card-giving", requireOwner, wrap(async (_req, res) => {
     const [churches, all] = await Promise.all([
       db.any(
-        `select s.church_id as id, c.name, s.enabled, s.merchant_no as "merchantNo", s.updated_at as "updatedAt",
+        `select s.church_id as id, c.name, s.enabled, s.merchant_no as "merchantNo", s.halo_merchant_id as "haloMerchantId",
+                s.updated_at as "updatedAt",
                 (select count(*)::int from members m where m.church_id = s.church_id and m.account_type = 'DEVICE'
                    and m.device_mode = $1) as devices,
                 (select count(*)::int from payment_intents p where p.church_id = s.church_id and p.channel = $2
@@ -48,7 +50,14 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
     const enabled = req.body?.enabled === true;
     const typed = String(req.body?.merchantNo ?? "").replace(/\s+/g, "");
     if (typed && !MERCHANT_NO.test(typed)) throw fail(400, "A WAPPoint merchant number is 4 to 32 letters or digits.");
-    const current = await db.oneOrNone("select merchant_no as \"merchantNo\" from church_card_giving_settings where church_id = $1", [churchId]);
+    // Tap on Phone: the church's Halo merchant ID (from the Halo merchant portal); "" clears it, absent keeps it
+    const haloTyped = req.body?.haloMerchantId === undefined ? undefined : String(req.body.haloMerchantId ?? "").replace(/\s+/g, "");
+    if (haloTyped && !HALO_MERCHANT_ID.test(haloTyped)) throw fail(400, "A Halo merchant ID is letters or digits, up to 40.");
+    const current = await db.oneOrNone(
+      `select merchant_no as "merchantNo", halo_merchant_id as "haloMerchantId" from church_card_giving_settings where church_id = $1`,
+      [churchId]
+    );
+    const haloMerchantId = haloTyped === undefined ? current?.haloMerchantId || null : haloTyped || null;
     const merchantNo = typed || current?.merchantNo || null;
     if (enabled && !merchantNo) throw fail(400, "Type the church's WAPPoint merchant number first. Card gifts are only recorded from that account.");
     if (merchantNo) {
@@ -60,13 +69,13 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
       if (other) throw fail(409, `That WAPPoint merchant number is already set for ${other.name}.`);
     }
     await db.none(
-      `insert into church_card_giving_settings (church_id, enabled, merchant_no, updated_by, updated_at)
-       values ($1, $2, $3, $4, now())
+      `insert into church_card_giving_settings (church_id, enabled, merchant_no, halo_merchant_id, updated_by, updated_at)
+       values ($1, $2, $3, $5, $4, now())
        on conflict (church_id) do update set enabled = excluded.enabled, merchant_no = excluded.merchant_no,
-         updated_by = excluded.updated_by, updated_at = now()`,
-      [churchId, enabled, merchantNo, who(req)]
+         halo_merchant_id = excluded.halo_merchant_id, updated_by = excluded.updated_by, updated_at = now()`,
+      [churchId, enabled, merchantNo, who(req), haloMerchantId]
     );
-    res.json({ ok: true, church: church.name, enabled, merchantNo });
+    res.json({ ok: true, church: church.name, enabled, merchantNo, haloMerchantId });
   }));
 
   return r;

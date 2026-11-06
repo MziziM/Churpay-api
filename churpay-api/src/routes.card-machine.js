@@ -7,6 +7,7 @@ import { requireAuth, normalizeAccountType, normalizeDeviceMode } from "./auth.j
 import { resolveChurchLifeTimezone } from "./church-life-datetime.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import { loadChurchLook } from "./church-look.js";
+import { HALO_INTENT_ACTION, HALO_ROUTE, createHaloTransaction, getHaloStatus, haloConfig, readHaloAnswer } from "./halo.js";
 import {
   CARD_MACHINE_CHANNEL,
   CARD_MACHINE_DEVICE_MODE,
@@ -64,7 +65,7 @@ function requireCardMachine(req, res, next) {
         if (!giving.enabled) {
           return res.status(403).json({ error: "Card giving is not switched on for this church yet.", code: "CARD_MACHINE_OFF" });
         }
-        req.cardMachine = { churchId, deviceId: String(req.user.id) };
+        req.cardMachine = { churchId, deviceId: String(req.user.id), giving };
         return next();
       })
       .catch((err) => {
@@ -160,6 +161,8 @@ router.get("/setup", async (req, res) => {
       services,
       funds,
       payment: cardMachinePaymentConfig(),
+      // Tap on Phone through Halo: ready once this server has a Halo API key and the church its Halo merchant ID
+      halo: { ready: haloConfig().ready && Boolean(req.cardMachine.giving?.haloMerchantId), action: HALO_INTENT_ACTION },
       maxGift: CARD_MACHINE_MAX_GIFT_RAND,
     });
   } catch (err) {
@@ -263,8 +266,11 @@ router.get("/people", async (req, res) => {
 // Start a gift: a PENDING payment intent the terminal then charges. Nothing is recorded as given yet.
 router.post("/gifts", async (req, res) => {
   try {
-    const { churchId, deviceId } = req.cardMachine;
+    const { churchId, deviceId, giving } = req.cardMachine;
     const payment = cardMachinePaymentConfig();
+    const route = String(req.body?.route || "").trim().toLowerCase() === HALO_ROUTE ? HALO_ROUTE : "wisecashier";
+    const halo = haloConfig();
+    const haloLive = route === HALO_ROUTE && halo.ready && Boolean(giving?.haloMerchantId);
     const amount = money(req.body?.amount);
     if (!(amount > 0) || amount > CARD_MACHINE_MAX_GIFT_RAND) {
       return res.status(400).json({ error: `Type an amount between R1 and R${CARD_MACHINE_MAX_GIFT_RAND.toLocaleString("en-ZA")}.` });
@@ -315,6 +321,7 @@ router.post("/gifts", async (req, res) => {
       serviceId: service?.id || null,
       memberId: member?.id || null,
       withoutName,
+      route,
     };
     // The card fee is WAPPoint's and comes off at settlement to the church; Churpay adds no fee on card-machine gifts.
     const intent = await db.one(
@@ -349,9 +356,34 @@ router.post("/gifts", async (req, res) => {
         JSON.stringify(metadata),
       ]
     );
+    const gift = { id: intent.id, reference: intent.m_payment_id, amount: money(intent.amount), status: intent.status };
+    if (route === HALO_ROUTE) {
+      if (!haloLive) {
+        // no Halo key or merchant ID yet: the app runs its practice payment and nothing is recorded
+        return res.status(201).json({ ok: true, gift, terminal: { route: HALO_ROUTE, ready: false } });
+      }
+      try {
+        const tx = await createHaloTransaction({ config: halo, merchantId: giving.haloMerchantId, reference: businessOrderNo, amountRand: amount });
+        await db.none(
+          `update payment_intents set metadata = coalesce(metadata,'{}'::jsonb) || jsonb_build_object('halo', jsonb_build_object('id', $2::text)),
+             updated_at = now() where id = $1`,
+          [intent.id, tx.id]
+        );
+        return res.status(201).json({
+          ok: true,
+          gift,
+          // exactly what the app passes to Halo.Go / Halo.Link
+          terminal: { route: HALO_ROUTE, ready: true, action: HALO_INTENT_ACTION, extras: { is_tap: true, transaction_id: tx.id, jwt: tx.token } },
+        });
+      } catch (err) {
+        console.error("[card-machine/gifts] halo start", err?.message || err);
+        await db.none(`update payment_intents set status='FAILED', updated_at=now() where id=$1 and status='PENDING'`, [intent.id]);
+        return res.status(502).json({ error: "Tap on Phone could not start. Check the signal and try again." });
+      }
+    }
     return res.status(201).json({
       ok: true,
-      gift: { id: intent.id, reference: intent.m_payment_id, amount: money(intent.amount), status: intent.status },
+      gift,
       // exactly what the app passes to WiseCashier
       terminal: {
         action: payment.intentAction,
@@ -392,12 +424,67 @@ async function loadOwnGift(req, res) {
   return row;
 }
 
+// Halo: our server asks Halo for the transaction's real outcome. Approved (with our reference and amount) records the
+// gift; Declined / UnableToGoOnline / Voided close it; anything else leaves it waiting. Returns the gift row after.
+async function settleHaloGift(row, answer = null) {
+  const haloId = row?.metadata?.halo?.id;
+  if (!haloId || !["PENDING", "FAILED"].includes(row.status)) return row;
+  let s = null;
+  try {
+    s = await getHaloStatus({ config: haloConfig(), id: haloId });
+  } catch (err) {
+    console.warn("[card-machine/halo] status check", haloId, err?.message || err);
+  }
+  const expected = money(row.amount_gross ?? row.amount);
+  if (s?.status === "PAID") {
+    if ((s.paymentReference && s.paymentReference !== row.m_payment_id) || (s.amountRand !== null && money(s.amountRand) !== expected)) {
+      console.error("[card-machine/halo] approved but reference or amount differs", haloId, s.paymentReference, s.amountRand, row.m_payment_id, expected);
+      return row;
+    }
+    await applyPaymentEvent({
+      provider: CARD_MACHINE_PROVIDER,
+      intentId: row.id,
+      providerIntentRef: row.m_payment_id,
+      providerRef: s.transactionId || haloId,
+      providerEventId: `halo:${haloId}:PAID`,
+      status: "PAID",
+      amount: expected,
+      churchId: row.church_id,
+      source: CARD_MACHINE_SOURCE,
+      payload: { amount_gross: expected, halo: s },
+      metadata: { halo: { id: haloId, disposition: s.disposition, responseCode: s.responseCode } },
+    });
+  } else if (row.status === "PENDING") {
+    let next = null;
+    if (s?.status === "FAILED") next = "FAILED";
+    else if (answer && !answer.approved && !answer.unclear) next = answer.cancelled ? "CANCELLED" : "FAILED";
+    if (next) {
+      await db.none(
+        `update payment_intents set status=$2, updated_at=now(),
+           metadata = coalesce(metadata,'{}'::jsonb) || jsonb_build_object('haloDisposition', $3::text)
+         where id=$1 and status='PENDING'`,
+        [row.id, next, s?.disposition || answer?.type || ""]
+      );
+    }
+  }
+  return db.one(`select pi.*, f.name as fund_name from payment_intents pi left join funds f on f.id = pi.fund_id where pi.id=$1`, [row.id]);
+}
+
 // The app reports what WiseCashier said. Approved stays PENDING until WAPPoint's signed notice; a decline or cancel
 // closes the gift so it never counts.
 router.post("/gifts/:id/terminal-result", async (req, res) => {
   try {
     const row = await loadOwnGift(req, res);
     if (!row) return;
+    if (row.metadata?.route === HALO_ROUTE && row.metadata?.halo?.id) {
+      const answer = readHaloAnswer(req.body || {});
+      await db.none(
+        `update payment_intents set metadata = coalesce(metadata,'{}'::jsonb) || jsonb_build_object('terminal', $2::jsonb), updated_at=now() where id=$1`,
+        [row.id, JSON.stringify({ route: HALO_ROUTE, ...answer })]
+      );
+      const after = await settleHaloGift({ ...row, metadata: { ...row.metadata } }, answer);
+      return res.json({ ok: true, gift: giftRow({ ...after, fund_name: row.fund_name }), approvedOnMachine: answer.approved, unclear: answer.unclear });
+    }
     const terminal = summarizeTerminalResult(req.body || {});
     // An unclear answer (network or bank timeout, or no answer) leaves the gift waiting: only WAPPoint's signed notice
     // decides it, so a charged card is never shown as failed and charged twice.
@@ -421,8 +508,10 @@ router.post("/gifts/:id/terminal-result", async (req, res) => {
 
 router.get("/gifts/:id", async (req, res) => {
   try {
-    const row = await loadOwnGift(req, res);
+    let row = await loadOwnGift(req, res);
     if (!row) return;
+    // a Halo gift still waiting: ask Halo (the app asks every few seconds while it waits)
+    if (row.status === "PENDING" && row.metadata?.route === HALO_ROUTE && row.metadata?.halo?.id) row = await settleHaloGift(row);
     return res.json({ ok: true, gift: giftRow(row) });
   } catch (err) {
     console.error("[card-machine/gifts] read", err?.message || err);
