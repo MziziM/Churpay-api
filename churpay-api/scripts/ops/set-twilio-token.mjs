@@ -22,7 +22,7 @@ const ask = (prompt) => new Promise((resolve) => {
   let value = "";
   stdin.on("data", (ch) => {
     for (const c of ch) {
-      if (c === "\r" || c === "\n") { stdin.setRawMode(false); stdin.pause(); stdout.write("\n"); return resolve(value.trim()); }
+      if (c === "\r" || c === "\n") { stdin.setRawMode(false); stdin.pause(); stdout.write("\n"); return resolve(value.replace(/\u001b\[20[01]~/g, "").trim()); } // a paste can arrive wrapped in ESC[200~ … ESC[201~
       if (c === "\u0003") { stdout.write("\n"); process.exit(1); }
       if (c === "\u007f" || c === "\b") value = value.slice(0, -1); else value += c;
     }

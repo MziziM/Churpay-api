@@ -19,7 +19,7 @@ const ask = (prompt, hidden) => new Promise((resolve) => {
   let value = "";
   const onData = (ch) => {
     for (const c of ch) {
-      if (c === "\r" || c === "\n") { stdin.removeListener("data", onData); stdin.setRawMode(false); stdin.pause(); stdout.write("\n"); return resolve(value.trim()); }
+      if (c === "\r" || c === "\n") { stdin.removeListener("data", onData); stdin.setRawMode(false); stdin.pause(); stdout.write("\n"); return resolve(value.replace(/\u001b\[20[01]~/g, "").trim()); } // a paste can arrive wrapped in ESC[200~ … ESC[201~
       if (c === "\u0003") { stdout.write("\n"); process.exit(1); }
       if (c === "\u007f" || c === "\b") { if (value) { value = value.slice(0, -1); if (!hidden) stdout.write("\b \b"); } }
       else { value += c; if (!hidden) stdout.write(c); }
@@ -28,9 +28,13 @@ const ask = (prompt, hidden) => new Promise((resolve) => {
   stdin.on("data", onData);
 });
 
-const appId = await ask("AppGallery App ID (numbers, from App information): ", false);
-if (!/^\d{6,20}$/.test(appId)) { console.error("That doesn't look like an App ID (only numbers). Nothing changed."); process.exit(1); }
-const secret = await ask("App secret (it won't show) and press Enter: ", true);
+// a copy from Huawei's page can bring "App ID:" or spaces along: the number in it is the ID
+const typedId = await ask("AppGallery App ID (numbers, from App information): ", false);
+const ids = typedId.match(/\d{6,20}/g) || [];
+if (ids.length !== 1) { console.error(typedId ? "That doesn't hold one App ID (a number of 6 to 20 digits). Nothing changed." : "Nothing was typed. Nothing changed."); process.exit(1); }
+const appId = ids[0];
+if (appId !== typedId) console.log(`Using App ID ${appId}`);
+const secret = (await ask("App secret (it won't show) and press Enter: ", true)).replace(/\s+/g, "");
 if (!/^[A-Za-z0-9]{32,128}$/.test(secret)) { console.error("That doesn't look like an App secret (letters and numbers). Nothing changed."); process.exit(1); }
 
 const res = await fetch("https://oauth-login.cloud.huawei.com/oauth2/v3/token", {
