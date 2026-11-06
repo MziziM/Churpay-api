@@ -19,6 +19,7 @@ const ask = (prompt, hidden) => new Promise((resolve) => {
   let value = "";
   const onData = (ch) => {
     for (const c of ch) {
+      if ((c === "\r" || c === "\n") && !value.replace(/\u001b\[20[01]~/g, "").trim()) continue; // a paste can start with a line break: wait for the text
       if (c === "\r" || c === "\n") { stdin.removeListener("data", onData); stdin.setRawMode(false); stdin.pause(); stdout.write("\n"); return resolve(value.replace(/\u001b\[20[01]~/g, "").trim()); } // a paste can arrive wrapped in ESC[200~ … ESC[201~
       if (c === "\u0003") { stdout.write("\n"); process.exit(1); }
       if (c === "\u007f" || c === "\b") { if (value) { value = value.slice(0, -1); if (!hidden) stdout.write("\b \b"); } }
