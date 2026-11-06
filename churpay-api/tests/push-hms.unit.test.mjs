@@ -63,3 +63,13 @@ test("register takes a Huawei token; every send reaches Huawei phones too", () =
   const n = fs.readFileSync(new URL("../src/notifications.js", import.meta.url), "utf8");
   assert.match(n, /export async function sendPushForNotification\(notification\) \{\n  const expo = await sendExpoPushForNotification\(notification\);/);
 });
+
+test("project credentials send through the project address", async () => {
+  process.env.HMS_APP_ID = "6917621110108510816"; process.env.HMS_APP_SECRET = "secret"; process.env.HMS_CLIENT_ID = "2078013957859221952"; process.env.HMS_PROJECT_ID = "101653523865598266";
+  _resetHmsTokenCacheForTests();
+  const f = fakeHuawei({ code: "80000000" });
+  await sendHmsPushMessages({ tokens: [T1], title: "t", body: "b" }, { fetchImpl: f.fetchImpl });
+  assert.match(f.calls[0].body.toString(), /client_id=2078013957859221952/, "signs in with the Client ID");
+  assert.match(f.calls[1].url, /\/v2\/101653523865598266\/messages:send$/);
+  for (const k of ["HMS_APP_ID", "HMS_APP_SECRET", "HMS_CLIENT_ID", "HMS_PROJECT_ID"]) delete process.env[k];
+});

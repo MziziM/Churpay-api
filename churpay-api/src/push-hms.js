@@ -3,7 +3,10 @@
 // and are sent here through Huawei's own Push API. A Huawei token is stored as "HMS:<token>" in push_tokens, next to the
 // Expo ones. Off until HMS_APP_ID and HMS_APP_SECRET (AppGallery Connect › the app › App information) are set.
 const TOKEN_URL = "https://oauth-login.cloud.huawei.com/oauth2/v3/token";
-const sendUrl = (appId) => `https://push-api.cloud.huawei.com/v1/${encodeURIComponent(appId)}/messages:send`;
+// project credentials (Client ID + Client secret) send through the project: v2/<project id>; an App secret through v1/<app id>
+const sendUrl = (appId) => (String(process.env.HMS_PROJECT_ID || "").trim()
+  ? `https://push-api.cloud.huawei.com/v2/${encodeURIComponent(String(process.env.HMS_PROJECT_ID).trim())}/messages:send`
+  : `https://push-api.cloud.huawei.com/v1/${encodeURIComponent(appId)}/messages:send`);
 export const HMS_PREFIX = "HMS:";
 const MAX_TOKENS_PER_SEND = 1000; // Huawei's limit per request
 
