@@ -43,6 +43,7 @@ const readStdin = async () => { let t = ""; for await (const c of process.stdin)
 const secret = (FROM_STDIN ? await readStdin() : await ask("App secret (it won't show) and press Enter: ", true)).replace(/\s+/g, "");
 // says what is wrong without ever printing the secret
 if (!secret) { console.error("Nothing was pasted for the secret. Copy it again (eye icon first), click in this window, paste with Cmd+V. Nothing changed."); process.exit(1); }
+if (/^\d+$/.test(secret)) { console.error(`What was copied is a number (${secret.length} digits): an ID, not the secret. The secret has letters too, e.g. 8f28…. Copy the Client secret itself. Nothing changed.`); process.exit(1); }
 if (/[*•●]/.test(secret)) { console.error("That was the hidden ******** version. Press the eye icon next to App secret so it shows, then copy it. Nothing changed."); process.exit(1); }
 if (!/^[A-Za-z0-9]{16,256}$/.test(secret)) { console.error(`That doesn't look like an App secret: ${secret.length} characters, ${/[^A-Za-z0-9]/.test(secret) ? "with characters other than letters and numbers" : "too short"}. Copy only the secret itself. Nothing changed.`); process.exit(1); }
 
