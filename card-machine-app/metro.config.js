@@ -9,6 +9,8 @@ const config = getDefaultConfig(__dirname);
 config.projectRoot = __dirname;
 config.watchFolders = [__dirname, path.join(repo, "src"), path.join(repo, "brand")];
 config.server = { ...(config.server || {}), unstable_serverRoot: __dirname };
-config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules")];
+// react-native keeps a few of its own packages (e.g. @react-native/virtualized-lists) in its nested node_modules;
+// with hierarchical lookup off, Metro only finds them when that folder is listed too.
+config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules"), path.join(__dirname, "node_modules/react-native/node_modules")];
 config.resolver.disableHierarchicalLookup = true;
 module.exports = config;
