@@ -18,7 +18,7 @@ async function accessToken(fetchImpl) {
   const res = await fetchImpl(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "client_credentials", client_id: String(process.env.HMS_APP_ID).trim(), client_secret: String(process.env.HMS_APP_SECRET).trim() }),
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: String(process.env.HMS_CLIENT_ID || process.env.HMS_APP_ID).trim(), client_secret: String(process.env.HMS_APP_SECRET).trim() }), // the Client ID when the secret is the Client secret
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw Object.assign(new Error(`Huawei refused the push sign-in: ${data.error_description || data.error || res.status}`), { retryable: res.status >= 500 });

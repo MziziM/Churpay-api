@@ -1,4 +1,6 @@
-// Puts the AppGallery app's App ID and App secret into this server's env file, so Huawei phones get push (2026-11-06).
+// Puts the AppGallery app's App ID and secret into this server's env file, so Huawei phones get push (2026-11-06).
+// The secret is either the App secret (signs in with the App ID) or the Client secret (signs in with the Client ID, given
+// as the second number: node scripts/ops/set-huawei-push.mjs <APP_ID> <CLIENT_ID>).
 // Asks for the ID, then the secret with typing hidden; checks both with Huawei first; backs up the file; never prints the
 // secret. Run on each server, then reload the API:
 //
@@ -41,16 +43,19 @@ if (!secret) { console.error("Nothing was pasted for the secret. Copy it again (
 if (/[*•●]/.test(secret)) { console.error("That was the hidden ******** version. Press the eye icon next to App secret so it shows, then copy it. Nothing changed."); process.exit(1); }
 if (!/^[A-Za-z0-9]{16,256}$/.test(secret)) { console.error(`That doesn't look like an App secret: ${secret.length} characters, ${/[^A-Za-z0-9]/.test(secret) ? "with characters other than letters and numbers" : "too short"}. Copy only the secret itself. Nothing changed.`); process.exit(1); }
 
+const clientId = String(process.argv[3] || "").replace(/\D/g, "");
 const res = await fetch("https://oauth-login.cloud.huawei.com/oauth2/v3/token", {
   method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-  body: new URLSearchParams({ grant_type: "client_credentials", client_id: appId, client_secret: secret }),
+  body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId || appId, client_secret: secret }),
 });
 const data = await res.json().catch(() => ({}));
-if (!res.ok || !data.access_token) { console.error(`Huawei did not accept that App ID and secret (${data.error_description || data.error || res.status}). Nothing changed.`); process.exit(1); }
+if (!res.ok || !data.access_token) { console.error(`Huawei did not accept that ${clientId ? "Client ID" : "App ID"} and secret (${data.error_description || data.error || res.status}). ${clientId ? "" : "If you copied the Client secret, run it again with the Client ID as a second number. "}Nothing changed.`); process.exit(1); }
 
 const text = readFileSync(FILE, "utf8");
 const backup = `${FILE}.bak-${new Date().toISOString().replace(/[-:]/g, "").slice(0, 13)}-huawei`;
 copyFileSync(FILE, backup);
 const setLine = (body, key, value) => (new RegExp(`^${key}=.*$`, "m").test(body) ? body.replace(new RegExp(`^${key}=.*$`, "m"), `${key}=${value}`) : `${body.replace(/\n?$/, "\n")}${key}=${value}\n`);
-writeFileSync(FILE, setLine(setLine(text, "HMS_APP_ID", appId), "HMS_APP_SECRET", secret), { mode: 0o600 });
+let next = setLine(setLine(text, "HMS_APP_ID", appId), "HMS_APP_SECRET", secret);
+next = clientId ? setLine(next, "HMS_CLIENT_ID", clientId) : next.replace(/^HMS_CLIENT_ID=.*\n?/m, "");
+writeFileSync(FILE, next, { mode: 0o600 });
 console.log(`Saved. Huawei accepted them. Backup of the old file: ${backup}`);
