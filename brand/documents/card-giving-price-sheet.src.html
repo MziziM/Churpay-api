@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Giving Prices</title>
+<style>
+{{PORTAL_CSS}}
+/* only what the portal has no piece for: section spacing, fine print and print */
+html{scroll-behavior:smooth}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.beta-app-list td.t{white-space:nowrap}
+@media print{.rail,.nv-top .nav,.section-tabs{display:none}.plan-sec{break-inside:avoid}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Today</button>
+  <button type="button" class="active"><i class="ti ti-briefcase"></i> Sales</button>
+  <button type="button"><i class="ti ti-building-church"></i> Churches</button>
+  <button type="button"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button"><i class="ti ti-settings"></i> Company</button>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Prices · 6 Nov 2026</span></button><div class="who"><i>CP</i><div><b>For sales reps</b><span>Card giving with WAPPoint</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="sales">
+  <div class="greet sun"><div><h1>Card giving prices</h1><p>WAPPoint card machines and Tap on Phone · WAPPoint's own prices, received 6 November 2026</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><div><b>Members tap a card on Sunday, and the gift lands in Churpay</b><span>From R200 on the church's own Android phone · machines free to rent once card giving is high enough · prices exclude VAT</span></div><button type="button" class="chip" data-go="which">Which to offer</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-usher"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-chart-line"></i></span><span class="qa-label">Three options</span><b class="sunset-count">3</b></button>
+    <button type="button" data-go="machines"><span class="ci"><i class="ti ti-credit-card"></i></span><span class="qa-label">Machines</span></button>
+    <button type="button" data-go="fees"><span class="ci"><i class="ti ti-receipt"></i></span><span class="qa-label">Card fees</span></button>
+    <button type="button" data-go="which"><span class="ci"><i class="ti ti-list-check"></i></span><span class="qa-label">Which to offer</span></button>
+    <button type="button" data-go="say"><span class="ci"><i class="ti ti-message"></i></span><span class="qa-label">What to say</span></button>
+    <button type="button" data-go="signup"><span class="ci"><i class="ti ti-id"></i></span><span class="qa-label">Signing up</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="Before you quote"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-clock"/></svg><div class="bg-body"><b>Coming soon: say so</b><p>The agreement with WAPPoint is signed, but card giving into Churpay is not switched on yet. Quote these prices as "coming soon" and take the church's name for the first group. Don't promise a lower card fee: a church group rate has been asked for, not agreed.</p></div><div class="bg-actions"><button type="button" class="btn primary" data-go="which">Which to offer</button><button type="button" class="btn ghost" data-go="say">What to say</button></div></section>
+
+  <!-- ===== THREE OPTIONS ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Three ways a church takes cards</h3><p>Prices exclude VAT. Most churches aren't VAT-registered, so they pay 15% on top.</p></div><div class="acts"><button type="button" class="chip" data-go="machines">Machines</button><button type="button" class="chip" data-go="fees">Card fees</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Tap on Phone</h3><div class="sub">The church's own Android phone takes the card</div><div class="ic"><span class="ic-go" data-go="which"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Best start</em></span></div>
+        <div class="close-num"><b class="num">R200</b><span>once, to switch it on (R230 with VAT)</span></div>
+        <div class="kpis two"><div><span>Each month</span><b class="num">R50</b></div><div><span>Free when cards top</span><b class="num">R5 000</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Android phone with NFC</b><small>Settings › search "NFC". If it's there, the phone works. iPhones can't</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Cheapest</em></div>
+        </div></section>
+      <section class="card"><h3>Rent a card machine</h3><div class="sub">Repairs and replacements covered by WAPPoint</div><div class="ic"><span class="ic-go" data-go="machines"><i class="ti ti-arrow-up-right"></i><em class="ic-t">All machines</em></span></div>
+        <div class="close-num"><b class="num">R239</b><span>a month for SquarePOS, incl. R50 insurance (R275 with VAT)</span></div>
+        <div class="kpis two"><div><span>Upfront</span><b class="num">R0</b></div><div><span>Free when cards top</span><b class="num">R15 000</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Printed slips?</b><small>PrintPOS, R349 a month, free above R45 000</small></span><em class="stw new">Option</em></div>
+        </div></section>
+      <section class="card"><h3>Event rental</h3><div class="sub">Conferences, crusades, camps: 1 day to 3 weeks</div><div class="ic"><span class="ic-go" data-go="machines"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Event prices</em></span></div>
+        <div class="close-num"><b class="num">R239</b><span>per event for SquarePOS RX, plus R350 activation</span></div>
+        <div class="kpis two"><div><span>Card fee</span><b class="num">2.75%</b></div><div><span>First machine free above</span><b class="num">R15 000</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tent"/></svg><span><b>For big gatherings</b><small>MiniPOS R279, PrintPOS R349 per event; activation covers insurance, delivery and collection</small></span><em class="stw new">Events</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== MACHINES ===== -->
+  <div class="plan-sec" id="machines">
+    <div class="sunset-page-head"><div><h3>Machines and what they cost</h3><p>Rental is what WAPPoint recommends: no warranty to worry about, and a broken machine is replaced.</p></div></div>
+    <section class="card"><h3>Monthly rental</h3><div class="sub">Rental + insurance, before VAT · the rental becomes free when the church's card giving tops the amount shown</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Machine rental prices">
+        <thead><tr><th>Option</th><th>Good for</th><th>Each month</th><th>With VAT</th><th>Free when cards top</th></tr></thead>
+        <tbody>
+          <tr><td><b>Tap on Phone</b></td><td>Any church with an Android phone that has NFC · R200 once to start</td><td class="t">R50</td><td class="t">R57,50</td><td class="t">R5 000</td></tr>
+          <tr><td><b>SquarePOS</b></td><td>Small and growing churches · pocket-size, digital slips</td><td class="t">R189 + R50</td><td class="t">R274,85</td><td class="t">R15 000</td></tr>
+          <tr><td><b>MiniPOS</b></td><td>Ushers walking the rows · SIM and WiFi</td><td class="t">R229 + R50</td><td class="t">R320,85</td><td class="t">R25 000</td></tr>
+          <tr><td><b>PrintPOS</b></td><td>Churches that want printed slips · WAPPoint's best seller</td><td class="t">R299 + R50</td><td class="t">R401,35</td><td class="t">R45 000</td></tr>
+        </tbody></table></div>
+    </section>
+    <p class="plan-fine">Buying a machine outright is possible (SquarePOS R3 199, MiniPOS R3 795, PrintPOS R3 899 before VAT), but renting is the better offer: it costs nothing upfront and repairs are covered. Still to confirm with WAPPoint: whether the R50 insurance also falls away once the rental is free.</p>
+  </div>
+
+  <!-- ===== CARD FEES ===== -->
+  <div class="plan-sec" id="fees">
+    <div class="sunset-page-head"><div><h3>Card fees</h3><p>A share of each card gift, set by the church's monthly card giving. It goes down as giving grows.</p></div></div>
+    <section class="card"><h3>WAPPoint's rates</h3><div class="sub">Before VAT · Visa and Mastercard from South African banks · e.g. R20 000 of card gifts a month costs R550</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Card fees">
+        <thead><tr><th>Card giving each month</th><th>Credit card</th><th>Debit card</th></tr></thead>
+        <tbody>
+          <tr><td><b>Up to R25 000</b></td><td class="t">2.75%</td><td class="t">2.75%</td></tr>
+          <tr><td>R25 001 – R50 000</td><td class="t">2.65%</td><td class="t">2.65%</td></tr>
+          <tr><td>R50 001 – R100 000</td><td class="t">2.55%</td><td class="t">2.55%</td></tr>
+          <tr><td>R100 001 – R250 000</td><td class="t">2.45%</td><td class="t">1.95%</td></tr>
+          <tr><td>Above R250 000</td><td colspan="2">WAPPoint's custom rate</td></tr>
+        </tbody></table></div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>Choose payouts 5 days a week</b><small>6-day payouts add 0.2% to every gift. Churches don't need Saturday payouts</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Saves 0.2%</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Already paying less somewhere else?</b><small>WAPPoint matches or beats a written rate. Send them the church's current statement or quote</small></span><em class="stw new">Beat the rate</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Amex and foreign cards cost more</b><small>WAPPoint quotes these separately</small></span><em class="stw wait"><i class="ti ti-clock"></i>Higher</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== WHICH TO OFFER ===== -->
+  <div class="plan-sec" id="which">
+    <div class="sunset-page-head"><div><h3>Which to offer</h3><p>Ask the church how much comes in on cards each month, then go by this.</p></div></div>
+    <section class="card"><h3>By monthly card giving</h3><div class="sub">Start with the cheapest option that fits</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Under R5 000 a month</b><small>Tap on Phone: R200 to start, then R50 a month</small></span><em class="stw new">R200 + R50</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>R5 000 – R15 000 a month</b><small>Tap on Phone: R200 to start, nothing monthly</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>R200 once</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Over R15 000 a month</b><small>Rent a SquarePOS: nothing upfront, rental free. Add Tap on Phone for a second usher</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Free</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Over R45 000 a month and wants slips</b><small>Rent a PrintPOS: free at this level</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Free</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tent"/></svg><span><b>A conference or crusade coming up</b><small>Event rental for the days of the event</small></span><em class="stw new">Per event</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== WHAT TO SAY ===== -->
+  <div class="plan-sec" id="say">
+    <div class="sunset-page-head"><div><h3>What to say</h3><p>Lead with the time saved, not with the machine.</p></div></div>
+    <section class="card"><h3>What Churpay adds that other machines can't</h3><div class="sub">Each card gift lands in Churpay by itself</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>The member and the fund</b><small>The usher picks the giver and the fund before the tap, so nobody types gifts into the books afterwards</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Automatic</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Receipt and 18A</b><small>A thank-you on WhatsApp and the gift on the member's 18A certificate</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Automatic</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Sunday totals per usher</b><small>By fund, before the service ends</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Automatic</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Money straight to the church</b><small>WAPPoint pays the church's bank in 1–2 days. Churpay adds no fee on card gifts</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>No Churpay fee</em></div>
+      </div></section>
+    <section class="card beta-guide" aria-label="If the church asks about Yoco" style="margin-top:14px"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><div class="bg-body"><b>"Yoco is cheaper"</b><p>Yoco's machine is cheaper to buy, but someone still types every gift into the books by hand. With Churpay each gift lands with the member, the fund, the receipt and the 18A. Tap on Phone starts at R200, a rented machine is free once card giving tops R15 000, and repairs are covered. If the church already pays a lower card fee, WAPPoint will match or beat it.</p></div></section>
+  </div>
+
+  <!-- ===== SIGNING UP ===== -->
+  <div class="plan-sec" id="signup">
+    <div class="sunset-page-head"><div><h3>Signing up with WAPPoint</h3><p>WAPPoint delivers in 24–72 hours after the application.</p></div></div>
+    <section class="card"><h3>What the church sends</h3><div class="sub">The same papers as opening any merchant account</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>ID or passport</b><small>Of the person signing for the church</small></span><em class="stw new">Needed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>Proof of address</b><small>The church's address</small></span><em class="stw new">Needed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Bank statement</b><small>Internet statements are fine</small></span><em class="stw new">Needed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Registration papers</b><small>NPO or company registration, if the church is registered</small></span><em class="stw wait"><i class="ti ti-clock"></i>If registered</em></div>
+      </div></section>
+    <p class="plan-fine">All prices are WAPPoint's, before VAT, from their price sheet received on 6 November 2026, and can change. Churpay sends the church to WAPPoint and links the device to Churpay; WAPPoint signs the church up, supplies the device and pays the money out.</p>
+  </div>
+</section>
+<p class="foot">Churpay · Card giving prices · November 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go);x.classList.toggle("sunset-on",x.dataset.go===b.dataset.go)})});</script>
+</div></main>
+</div>
+</body>
+</html>
