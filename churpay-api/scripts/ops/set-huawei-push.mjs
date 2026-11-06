@@ -43,13 +43,25 @@ if (!secret) { console.error("Nothing was pasted for the secret. Copy it again (
 if (/[*•●]/.test(secret)) { console.error("That was the hidden ******** version. Press the eye icon next to App secret so it shows, then copy it. Nothing changed."); process.exit(1); }
 if (!/^[A-Za-z0-9]{16,256}$/.test(secret)) { console.error(`That doesn't look like an App secret: ${secret.length} characters, ${/[^A-Za-z0-9]/.test(secret) ? "with characters other than letters and numbers" : "too short"}. Copy only the secret itself. Nothing changed.`); process.exit(1); }
 
-const clientId = String(process.argv[3] || "").replace(/\D/g, "");
-const res = await fetch("https://oauth-login.cloud.huawei.com/oauth2/v3/token", {
-  method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-  body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId || appId, client_secret: secret }),
-});
-const data = await res.json().catch(() => ({}));
-if (!res.ok || !data.access_token) { console.error(`Huawei did not accept that ${clientId ? "Client ID" : "App ID"} and secret (${data.error_description || data.error || res.status}). ${clientId ? "" : "If you copied the Client secret, run it again with the Client ID as a second number. "}Nothing changed.`); process.exit(1); }
+// Huawei signs in with the App ID + App secret, or the Client ID + Client secret. When the App ID does not match the secret,
+// ask for the Client ID right here instead of making the user edit the command.
+const signIn = async (id) => {
+  const r = await fetch("https://oauth-login.cloud.huawei.com/oauth2/v3/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: secret }),
+  });
+  const d = await r.json().catch(() => ({}));
+  return r.ok && d.access_token ? null : (d.error_description || d.error || String(r.status));
+};
+let clientId = String(process.argv[3] || "").replace(/\D/g, "");
+let refused = await signIn(clientId || appId);
+if (refused && !clientId) {
+  console.log(`That secret does not go with App ID ${appId} (${refused}).`);
+  const typed = await ask("If the page shows a Client ID, paste it here (or just press Ctrl+C to stop): ", false);
+  clientId = (typed.match(/\d{6,20}/) || [""])[0];
+  if (clientId) refused = await signIn(clientId);
+}
+if (refused) { console.error(`Huawei did not accept that ${clientId ? "Client ID" : "App ID"} and secret (${refused}). Check that the secret was copied after pressing the eye icon. Nothing changed.`); process.exit(1); }
 
 const text = readFileSync(FILE, "utf8");
 const backup = `${FILE}.bak-${new Date().toISOString().replace(/[-:]/g, "").slice(0, 13)}-huawei`;
