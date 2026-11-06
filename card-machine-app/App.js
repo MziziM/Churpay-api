@@ -97,15 +97,15 @@ function LinkScreen({ note, onLinked }) {
   return (
     <Screen
       scroll
-      footer={<WideButton label="Link this machine" loading={busy} disabled={!username.trim() || pin.length < 4} onPress={submit} />}
+      footer={<WideButton label="Link this device" loading={busy} disabled={!username.trim() || pin.length < 4} onPress={submit} />}
     >
       <Logo />
       <BigObj id="il-keys" height={ui(130)} width={ui(150)} />
-      <Title>Link this machine to your church</Title>
-      <Line>Use the card-machine login your church office made in Churpay. You do this once.</Line>
+      <Title>Link this device to your church</Title>
+      <Line>Use the device login your church office made in Churpay. You do this once.</Line>
       {note ? <Banner icon="information-circle-outline" title="Not linked" text={note} /> : null}
-      <Field label="Machine username" value={username} onChangeText={setUsername} autoCapitalize="none" placeholder="e.g. mainhall-card" />
-      <Field label="Machine PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D+/g, "").slice(0, 6))} keyboardType="number-pad" secureTextEntry placeholder="4 to 6 digits" />
+      <Field label="Device username" value={username} onChangeText={setUsername} autoCapitalize="none" placeholder="e.g. mainhall-card" />
+      <Field label="Device PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D+/g, "").slice(0, 6))} keyboardType="number-pad" secureTextEntry placeholder="4 to 6 digits" />
       <Line tone="danger">{error}</Line>
     </Screen>
   );
@@ -121,12 +121,12 @@ function StartScreen({ setup, service, usher, onChangeService, onUsher, onStart,
       footer={
         <>
           <WideButton label="Start taking gifts" disabled={!usher} onPress={onStart} />
-          <AltRow actions={[{ label: "Unlink this machine", muted: true, onPress: onUnlink }]} />
+          <AltRow actions={[{ label: "Unlink this device", muted: true, onPress: onUnlink }]} />
         </>
       }
     >
       <Logo />
-      <ChurchHeader name={c.name} logoUri={c.logoUrl} coverUrl={c.coverUrl} coverFocus={c.coverFocus} welcomeLine="This machine is linked to your church" />
+      <ChurchHeader name={c.name} logoUri={c.logoUrl} coverUrl={c.coverUrl} coverFocus={c.coverFocus} welcomeLine="This device is linked to your church" />
       <SectionLabel>Service</SectionLabel>
       <Row
         icon="ob-cal"
@@ -349,7 +349,7 @@ function TapScreen({ label, amount, state, message, onCancel, onRetry }) {
           </>
         ) : (
           <>
-            <Title>{state === "working" ? "Getting the machine ready" : "Tap, insert or swipe"}</Title>
+            <Title>{state === "working" ? "Getting ready for the card" : "Tap, insert or swipe"}</Title>
             <Line>Visa · Mastercard · Apple Pay · Google Pay</Line>
           </>
         )}
@@ -428,7 +428,7 @@ function DoneScreen({ gift, giver, fundName, practice, onNext }) {
           { label: "18A", value: practice ? "Practice" : named && giver.memberId ? "Counts on the year's certificate" : "Not on a certificate" },
         ]}
       />
-      {practice ? <Banner icon="school-outline" title="Practice" text="No card was charged. Real gifts start once WAPPoint switches this machine on." /> : null}
+      {practice ? <Banner icon="school-outline" title="Practice" text="No card was charged. Real gifts start once WAPPoint switches this device on." /> : null}
     </Screen>
   );
 }
@@ -456,7 +456,7 @@ function CloseScreen({ setup, service, usher, onBack, onClosed }) {
       }
     >
       <Ttl title={`Close ${service ? service.serviceName : "today"}`} left={back(onBack)} />
-      <Line tone="faint">{`${firstName(usher.fullName)} · this machine only`}</Line>
+      <Line tone="faint">{`${firstName(usher.fullName)} · this device only`}</Line>
       <View style={{ backgroundColor: palette.action, borderRadius: ui(22), padding: ui(16), gap: ui(4), overflow: "hidden" }}>
         <View style={{ position: "absolute", right: ui(-40), top: ui(-60), width: ui(180), height: ui(180), borderRadius: ui(90), backgroundColor: art.art, opacity: 0.25 }} />
         <Text style={{ color: palette.onAction, opacity: 0.6, fontFamily: fonts.body, fontSize: ui(12), letterSpacing: 0.5, textTransform: "uppercase" }}>Card gifts</Text>
@@ -478,7 +478,7 @@ function CloseScreen({ setup, service, usher, onBack, onClosed }) {
           </View>
         </View>
       ))}
-      {sum && !sum.funds.length ? <EmptyState icon="ob-coins" title="No card gifts yet" text="Confirmed card gifts from this machine show here." /> : null}
+      {sum && !sum.funds.length ? <EmptyState icon="ob-coins" title="No card gifts yet" text="Confirmed card gifts from this device show here." /> : null}
       {sum && sum.waitingForBank ? (
         <Banner icon="time-outline" title={`${sum.waitingForBank} gift${sum.waitingForBank === 1 ? "" : "s"} waiting for the bank`} text="Added here as soon as WAPPoint confirms them." />
       ) : null}

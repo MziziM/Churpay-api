@@ -55,10 +55,10 @@ function requireCardMachine(req, res, next) {
     const deviceMode = normalizeDeviceMode(req.user?.deviceMode);
     const churchId = String(req.user?.churchId || req.user?.church_id || "").trim();
     if (accountType !== "DEVICE" || deviceMode !== CARD_MACHINE_DEVICE_MODE || !UUID_REGEX.test(churchId)) {
-      return res.status(403).json({ error: "This sign-in is not a church card machine.", code: "NOT_A_CARD_MACHINE" });
+      return res.status(403).json({ error: "This sign-in is not a church giving device.", code: "NOT_A_CARD_MACHINE" });
     }
     if (!isCardMachineEnabled(churchId)) {
-      return res.status(403).json({ error: "Card machines are not switched on for this church yet.", code: "CARD_MACHINE_OFF" });
+      return res.status(403).json({ error: "Card giving is not switched on for this church yet.", code: "CARD_MACHINE_OFF" });
     }
     req.cardMachine = { churchId, deviceId: String(req.user.id) };
     return next();
@@ -155,7 +155,7 @@ router.get("/setup", async (req, res) => {
     });
   } catch (err) {
     console.error("[card-machine/setup]", err?.message || err);
-    return res.status(500).json({ error: "Could not load this machine's church." });
+    return res.status(500).json({ error: "Could not load this device's church." });
   }
 });
 
@@ -403,7 +403,7 @@ router.post("/gifts/:id/terminal-result", async (req, res) => {
     return res.json({ ok: true, gift: giftRow({ ...updated, fund_name: row.fund_name }), approvedOnMachine: terminal.approved });
   } catch (err) {
     console.error("[card-machine/gifts] terminal-result", err?.message || err);
-    return res.status(500).json({ error: "Could not save the machine's answer." });
+    return res.status(500).json({ error: "Could not save the payment answer." });
   }
 });
 

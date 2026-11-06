@@ -65,7 +65,7 @@ export async function api(path, { method = "GET", body } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (_err) {
-    throw new ApiError("No connection. Check the machine's signal and try again.", 0, "OFFLINE");
+    throw new ApiError("No connection. Check this device's signal and try again.", 0, "OFFLINE");
   }
   let data = {};
   try {

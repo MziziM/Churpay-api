@@ -71,7 +71,7 @@ export async function takeCardPayment(terminal) {
     // WiseCashier is not installed or refused to open
     return {
       result: "",
-      resultMsg: "The card machine's payment app did not open.",
+      resultMsg: "WAPPoint's payment app did not open.",
       transData: {},
       approved: false,
       cancelled: false,
