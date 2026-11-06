@@ -32,12 +32,15 @@ const ask = (prompt, hidden) => new Promise((resolve) => {
 });
 
 // a copy from Huawei's page can bring "App ID:" or spaces along: the number in it is the ID
-const typedId = String(process.argv[2] || "").trim() || await ask("AppGallery App ID (numbers, from App information): ", false); // or given in the command
+const ARGS = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const FROM_STDIN = process.argv.includes("--stdin"); // pbpaste | ssh churpay-jnb "… set-huawei-push.mjs <APP_ID> --stdin": the copied secret, no typing
+const typedId = String(ARGS[0] || "").trim() || await ask("AppGallery App ID (numbers, from App information): ", false); // or given in the command
 const ids = typedId.match(/\d{6,20}/g) || [];
 if (ids.length !== 1) { console.error(typedId ? "That doesn't hold one App ID (a number of 6 to 20 digits). Nothing changed." : "Nothing was typed. Nothing changed."); process.exit(1); }
 const appId = ids[0];
 if (appId !== typedId) console.log(`Using App ID ${appId}`);
-const secret = (await ask("App secret (it won't show) and press Enter: ", true)).replace(/\s+/g, "");
+const readStdin = async () => { let t = ""; for await (const c of process.stdin) t += c; return t; };
+const secret = (FROM_STDIN ? await readStdin() : await ask("App secret (it won't show) and press Enter: ", true)).replace(/\s+/g, "");
 // says what is wrong without ever printing the secret
 if (!secret) { console.error("Nothing was pasted for the secret. Copy it again (eye icon first), click in this window, paste with Cmd+V. Nothing changed."); process.exit(1); }
 if (/[*•●]/.test(secret)) { console.error("That was the hidden ******** version. Press the eye icon next to App secret so it shows, then copy it. Nothing changed."); process.exit(1); }
@@ -53,8 +56,9 @@ const signIn = async (id) => {
   const d = await r.json().catch(() => ({}));
   return r.ok && d.access_token ? null : (d.error_description || d.error || String(r.status));
 };
-let clientId = String(process.argv[3] || "").replace(/\D/g, "");
+let clientId = String(ARGS[1] || "").replace(/\D/g, "");
 let refused = await signIn(clientId || appId);
+if (refused && !clientId && FROM_STDIN) { console.error(`That secret does not go with App ID ${appId} (${refused}). If it is the Client secret, run it again with the Client ID number after ${appId}. Nothing changed.`); process.exit(1); }
 if (refused && !clientId) {
   console.log(`That secret does not go with App ID ${appId} (${refused}).`);
   const typed = await ask("If the page shows a Client ID, paste it here (or just press Ctrl+C to stop): ", false);
