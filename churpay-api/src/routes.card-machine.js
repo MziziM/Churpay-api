@@ -499,6 +499,19 @@ export async function handlePaycloudNotice(req, res) {
       console.warn("[webhooks/paycloud] unknown order", notice.businessOrderNo);
       return reply(404, "unknown order");
     }
+    if (notice.status === "NOT_A_PAYMENT") {
+      // A refund or cancellation of a card gift, made on WAPPoint's side. Kept on the gift for the office to see;
+      // it never changes a paid gift by itself (refunds are done through Churpay's refund flow).
+      console.warn("[webhooks/paycloud] refund or cancellation notice", notice.transType, notice.statusRaw, notice.businessOrderNo);
+      await db.none(
+        `update payment_intents set updated_at=now(),
+           metadata = coalesce(metadata,'{}'::jsonb) || jsonb_build_object('paycloudReversal',
+             jsonb_build_object('transType', $2::text, 'status', $3::text, 'transNo', $4::text, 'at', now()))
+         where id=$1`,
+        [intent.id, notice.transType, notice.statusRaw, notice.transactionId || ""]
+      );
+      return reply(200, "success");
+    }
     if (notice.status === "PAID") {
       const expected = money(intent.amount_gross ?? intent.amount);
       if (notice.amountRand !== null && money(notice.amountRand) !== expected) {

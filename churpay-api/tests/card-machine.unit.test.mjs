@@ -113,6 +113,7 @@ test("a notice is read from JSON or a form, with the amount in rand or cents", (
     transactionId: "T9",
     status: "PAID",
     statusRaw: "2",
+    transType: null,
     amountRand: 500,
     cardLast4: null,
   });
@@ -126,6 +127,21 @@ test("a notice is read from JSON or a form, with the amount in rand or cents", (
   assert.equal(nested.status, "PAID");
   assert.equal(nested.amountRand, 20);
   assert.equal(readPaycloudNotice({ businessOrderNo: "CPM4", status: "PROCESSING" }).status, "UNKNOWN");
+});
+
+test("WAPPoint's documented notice: purchase paid, closed, and refunds never read as a payment", () => {
+  // shape of the example on gw.paycloud.world/docs/#/paymentResultNotify (read 2026-11-06)
+  const doc = { method: "payment.result.notify", merchant_order_no: "CPM5", trans_no: "51220064312303280787009", trans_type: 1, trans_status: 2,
+    order_amount: "10", trans_amount: "10", price_currency: "ZAR", pay_scenario: "SWIPE_CARD", pay_method_id: "Visa", sign_type: "RSA2", sign: "x" };
+  const paid = readPaycloudNotice(doc);
+  assert.equal(paid.status, "PAID");
+  assert.equal(paid.businessOrderNo, "CPM5");
+  assert.equal(paid.transactionId, "51220064312303280787009");
+  assert.equal(paid.amountRand, 10);
+  assert.equal(readPaycloudNotice({ ...doc, trans_status: 1 }).status, "FAILED", "1 = closed");
+  assert.equal(readPaycloudNotice({ ...doc, trans_status: 3 }).status, "FAILED", "3 = cancelled");
+  assert.equal(readPaycloudNotice({ ...doc, trans_status: 0 }).status, "UNKNOWN", "0 = still paying");
+  for (const type of [2, 3, 11]) assert.equal(readPaycloudNotice({ ...doc, trans_type: type }).status, "NOT_A_PAYMENT", `trans_type ${type}`);
 });
 
 test("the machine is told exactly how to call WiseCashier", () => {

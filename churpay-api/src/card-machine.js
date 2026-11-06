@@ -204,7 +204,9 @@ export function parsePaycloudNoticeBody(rawBody, contentType = "") {
 }
 
 const SUCCESS_STATUSES = new Set(["00", "2", "SUCCESS", "SUCCEEDED", "PAID", "APPROVED", "TRADE_SUCCESS"]);
-const FAILED_STATUSES = new Set(["3", "4", "FAIL", "FAILED", "CLOSED", "CANCELLED", "CANCELED", "DECLINED", "REVERSED"]);
+// PayCloud TransStatus (gw.paycloud.world/docs dictionary, read 2026-11-06): 9 created, 0 paying or refunding,
+// 1 closed, 2 successful, 3 cancelled.
+const FAILED_STATUSES = new Set(["1", "3", "FAIL", "FAILED", "CLOSED", "CANCELLED", "CANCELED", "DECLINED", "REVERSED"]);
 
 function firstText(params, keys) {
   for (const key of keys) {
@@ -239,14 +241,19 @@ export function readPaycloudNotice(params = {}) {
     const decimal = firstText(inner, ["order_amount", "trans_amount", "total_amount", "amount"]);
     if (decimal && /^\d+(\.\d{1,2})?$/.test(decimal)) amountRand = Number(decimal);
   }
+  // PayCloud TransType: 1 purchase, 2 purchase cancellation, 3 refund, 4-7 pre-auth, 11 cash back. Refunds and
+  // cancellations are notified too, with trans_status 2 when they succeed, so they must never be read as a payment.
+  const transType = firstText(inner, ["trans_type", "transType"]);
   let status = "UNKNOWN";
-  if (SUCCESS_STATUSES.has(statusRaw)) status = "PAID";
+  if (transType && transType !== "1") status = "NOT_A_PAYMENT";
+  else if (SUCCESS_STATUSES.has(statusRaw)) status = "PAID";
   else if (FAILED_STATUSES.has(statusRaw)) status = "FAILED";
   return {
     businessOrderNo,
     transactionId,
     status,
     statusRaw,
+    transType: transType || null,
     amountRand,
     cardLast4: firstText(inner, ["cardNo", "card_no"]).replace(/\D+/g, "").slice(-4) || null,
   };
