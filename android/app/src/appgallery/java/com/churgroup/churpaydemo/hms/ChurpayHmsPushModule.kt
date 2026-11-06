@@ -40,6 +40,6 @@ class ChurpayHmsPushModule(private val context: ReactApplicationContext) : React
 
   companion object {
     // AppGallery Connect › Project settings › App ID (not a secret)
-    const val APP_ID = "6917621110108510816"
+    const val APP_ID = "119698985"
   }
 }
