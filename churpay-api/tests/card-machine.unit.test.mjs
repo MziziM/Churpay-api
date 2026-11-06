@@ -8,6 +8,8 @@ import {
   fromPaycloudAmt,
   initialsFor,
   isCardMachineEnabled,
+  loadCardGiving,
+  checkNoticeMerchant,
   makeBusinessOrderNo,
   maskPhone,
   parsePaycloudNoticeBody,
@@ -114,6 +116,7 @@ test("a notice is read from JSON or a form, with the amount in rand or cents", (
     status: "PAID",
     statusRaw: "2",
     transType: null,
+    merchantNo: null,
     amountRand: 500,
     cardLast4: null,
   });
@@ -173,4 +176,34 @@ test("wiring: a gift is only PAID through WAPPoint's signed notice, with no Chur
   assert.match(payouts, /= 'paystack'/, "payouts only pay out Paystack money, never card-machine gifts");
   assert.match(migration, /'VISITOR', 'CARD'/);
   assert.match(migration, /'CARD_MACHINE'/);
+});
+
+test("card giving: the owner's switch or the env pilot list turns it on; a missing table means env only", async () => {
+  const id = CHURCH;
+  const dbWith = (row) => ({ oneOrNone: async () => row });
+  assert.deepEqual(await loadCardGiving(dbWith(null), id, {}), { enabled: false, merchantNo: null });
+  assert.deepEqual(await loadCardGiving(dbWith({ enabled: true, merchantNo: "317700643123" }), id, {}), { enabled: true, merchantNo: "317700643123" });
+  assert.deepEqual(await loadCardGiving(dbWith({ enabled: false, merchantNo: "1234" }), id, { CARD_MACHINE_CHURCH_IDS: id }), { enabled: true, merchantNo: "1234" });
+  const noTable = { oneOrNone: async () => { throw Object.assign(new Error("relation does not exist"), { code: "42P01" }); } };
+  assert.deepEqual(await loadCardGiving(noTable, id, {}), { enabled: false, merchantNo: null });
+  const broken = { oneOrNone: async () => { throw new Error("db down"); } };
+  await assert.rejects(loadCardGiving(broken, id, {}), /db down/);
+});
+
+test("a WAPPoint notice must come from the church's own merchant number", () => {
+  assert.equal(checkNoticeMerchant({ expected: "317700643123", received: "317700643123", production: true }).ok, true);
+  assert.equal(checkNoticeMerchant({ expected: "317700643123", received: "999999999999", production: true }).ok, false);
+  assert.equal(checkNoticeMerchant({ expected: "317700643123", received: "", production: false }).ok, false);
+  assert.equal(checkNoticeMerchant({ expected: "", received: "317700643123", production: true }).ok, false, "production needs a stored number");
+  assert.equal(checkNoticeMerchant({ expected: "", received: "317700643123", production: false }).ok, true, "local tests");
+});
+
+test("owner card giving routes are owner-only and mounted; the notice checks the merchant before anything else", async () => {
+  const routes = await read("../src/routes.super-card-giving.js");
+  assert.match(routes, /const requireOwner = requireSuperRole\("OWNER"\)/);
+  for (const m of routes.matchAll(/r\.(get|post|put|delete)\("[^"]+",\s*(\w+)/g)) assert.equal(m[2], "requireOwner", m[0]);
+  assert.match(await read("../src/routes.super.js"), /createCardGivingRouter\(\{ db, requireSuperRole \}\)/);
+  const hook = await read("../src/routes.card-machine.js");
+  const handler = hook.slice(hook.indexOf("export async function handlePaycloudNotice"));
+  assert.ok(handler.indexOf("checkNoticeMerchant") > 0 && handler.indexOf("checkNoticeMerchant") < handler.indexOf('notice.status === "NOT_A_PAYMENT"'), "merchant check first");
 });

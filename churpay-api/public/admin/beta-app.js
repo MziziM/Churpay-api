@@ -3410,7 +3410,7 @@
         {label:'Notes', name:'notes', type:'textarea', value:function(){ return live.section18aSettings.notes || ''; }}
       ] },
       saveDeviceAccount:{ title:'Create kiosk or children access', detail:'Create a restricted username and PIN without a separate member account.', cta:'Create access', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Access type', name:'deviceMode', type:'select', options:[{label:'Church kiosk', value:'DOOR'}, {label:"Children's desk", value:'KIDS'}, {label:'Visitor desk', value:'VISITOR'}], required:true},
+        {label:'Access type', name:'deviceMode', type:'select', options:[{label:'Church kiosk', value:'DOOR'}, {label:"Children's desk", value:'KIDS'}, {label:'Visitor desk', value:'VISITOR'}, {label:'Card machine or phone (card giving)', value:'CARD'}], required:true},
         {label:'Display name', name:'fullName', placeholder:'Main entrance kiosk', required:true},
         {label:'Username', name:'username', placeholder:'main.kiosk', required:true},
         {label:'PIN', name:'pin', inputType:'password', placeholder:'4-6 digits', required:true}
@@ -7520,7 +7520,7 @@
         appendPageSubhead(card, 'Branch access', 'Limit a pastor, treasurer or kiosk tablet to the branches they serve. They then see and act on those branches only. Nobody limited keeps the whole church, and the church always keeps one admin who is not limited.');
         appendGeneratedTable(card, [
           {label:'Person', render:function(row){ return row.fullName || '-'; }},
-          {label:'Role', render:function(row){ return row.accountType === 'DEVICE' ? 'Kiosk tablet' + (row.deviceMode ? ' · ' + labelize(row.deviceMode) : '') : staffRoleWord(row.role); }},
+          {label:'Role', render:function(row){ return row.accountType === 'DEVICE' ? (String(row.deviceMode || '').toUpperCase() === 'CARD' ? 'Card giving device' : 'Kiosk tablet' + (row.deviceMode ? ' · ' + labelize(row.deviceMode) : '')) : staffRoleWord(row.role); }},
           {label:'Branches', render:function(row){ var ids = arrayOf(row.campusIds); return ids.length ? ids.map(branchNameFor).filter(Boolean).join(', ') : 'Whole church'; }},
           {label:'Actions', render:function(row){ return actionButtons([{label:'Change', action:'staff-branches-edit', id:row.memberId}]); }}
         ], staffBranches, 'No staff, pastors or kiosk tablets yet.');

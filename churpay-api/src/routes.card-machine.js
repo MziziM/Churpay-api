@@ -15,7 +15,8 @@ import {
   CARD_MACHINE_SOURCE,
   cardMachinePaymentConfig,
   initialsFor,
-  isCardMachineEnabled,
+  loadCardGiving,
+  checkNoticeMerchant,
   makeBusinessOrderNo,
   maskPhone,
   parsePaycloudNoticeBody,
@@ -58,11 +59,18 @@ function requireCardMachine(req, res, next) {
     if (accountType !== "DEVICE" || deviceMode !== CARD_MACHINE_DEVICE_MODE || !UUID_REGEX.test(churchId)) {
       return res.status(403).json({ error: "This sign-in is not a church giving device.", code: "NOT_A_CARD_MACHINE" });
     }
-    if (!isCardMachineEnabled(churchId)) {
-      return res.status(403).json({ error: "Card giving is not switched on for this church yet.", code: "CARD_MACHINE_OFF" });
-    }
-    req.cardMachine = { churchId, deviceId: String(req.user.id) };
-    return next();
+    return loadCardGiving(db, churchId)
+      .then((giving) => {
+        if (!giving.enabled) {
+          return res.status(403).json({ error: "Card giving is not switched on for this church yet.", code: "CARD_MACHINE_OFF" });
+        }
+        req.cardMachine = { churchId, deviceId: String(req.user.id) };
+        return next();
+      })
+      .catch((err) => {
+        console.error("[card-machine] switch check", err?.message || err);
+        return res.status(500).json({ error: "Could not check card giving for this church." });
+      });
   });
 }
 
@@ -498,6 +506,16 @@ export async function handlePaycloudNotice(req, res) {
     if (!intent) {
       console.warn("[webhooks/paycloud] unknown order", notice.businessOrderNo);
       return reply(404, "unknown order");
+    }
+    const giving = await loadCardGiving(db, intent.church_id);
+    const merchant = checkNoticeMerchant({
+      expected: giving.merchantNo,
+      received: notice.merchantNo,
+      production: String(process.env.NODE_ENV || "").toLowerCase() === "production",
+    });
+    if (!merchant.ok) {
+      console.error("[webhooks/paycloud] notice refused:", merchant.reason, notice.businessOrderNo, notice.merchantNo, intent.church_id);
+      return reply(400, "wrong merchant");
     }
     if (notice.status === "NOT_A_PAYMENT") {
       // A refund or cancellation of a card gift, made on WAPPoint's side. Kept on the gift for the office to see;

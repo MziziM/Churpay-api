@@ -36,6 +36,35 @@ export function isCardMachineEnabled(churchId, env = process.env) {
   return Boolean(id) && envList(env.CARD_MACHINE_CHURCH_IDS).includes(id);
 }
 
+const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Card giving for one church (founder 2026-11-06): the owner's switch in Owner › Growth › Card giving
+// (church_card_giving_settings), or the env overrides above for pilots and tests.
+export async function loadCardGiving(db, churchId, env = process.env) {
+  let row = null;
+  if (UUID_TEXT.test(String(churchId || ""))) {
+    try {
+      row = await db.oneOrNone(
+        `select enabled, merchant_no as "merchantNo" from church_card_giving_settings where church_id = $1`,
+        [churchId]
+      );
+    } catch (err) {
+      if (err?.code !== "42P01") throw err; // table not made yet: env switches only
+    }
+  }
+  return { enabled: isCardMachineEnabled(churchId, env) || row?.enabled === true, merchantNo: row?.merchantNo || null };
+}
+
+// A WAPPoint notice must come from the church's own WAPPoint merchant account, or the money (paid to that account) and
+// the gift (recorded for this church) could belong to different churches. Without a stored merchant number only a
+// non-production server accepts notices, for local tests.
+export function checkNoticeMerchant({ expected, received, production }) {
+  const want = String(expected || "").trim();
+  const got = String(received || "").trim();
+  if (want) return got === want ? { ok: true } : { ok: false, reason: got ? "merchant number differs" : "notice has no merchant number" };
+  return production ? { ok: false, reason: "church has no WAPPoint merchant number" } : { ok: true };
+}
+
 export function cardMachinePaymentConfig(env = process.env) {
   const base = String(env.PUBLIC_BASE_URL || env.BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
   const appId = String(env.PAYCLOUD_APP_ID || "").trim();
@@ -233,6 +262,7 @@ export function readPaycloudNotice(params = {}) {
   }
   const businessOrderNo = firstText(inner, ["businessOrderNo", "business_order_no", "merchant_order_no", "out_trade_no", "outTradeNo"]);
   const transactionId = firstText(inner, ["transactionID", "transactionId", "transaction_id", "trans_no", "trade_no"]);
+  const merchantNo = firstText(inner, ["merchant_no", "merchantNo"]);
   const statusRaw = firstText(inner, ["trans_status", "transStatus", "order_status", "status", "result", "resultCode", "result_code"]).toUpperCase();
   let amountRand = null;
   const amt = firstText(inner, ["amt"]);
@@ -254,6 +284,7 @@ export function readPaycloudNotice(params = {}) {
     status,
     statusRaw,
     transType: transType || null,
+    merchantNo: merchantNo || null,
     amountRand,
     cardLast4: firstText(inner, ["cardNo", "card_no"]).replace(/\D+/g, "").slice(-4) || null,
   };

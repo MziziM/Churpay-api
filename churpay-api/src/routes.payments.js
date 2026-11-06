@@ -47,7 +47,7 @@ import { createMemberMergeRouter } from "./member-merge.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
 import express from "express";
-import { isCardMachineEnabled } from "./card-machine.js";
+import { loadCardGiving } from "./card-machine.js";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
 import { reconcileHouseholds, listHouseholdsForChurch, householdsForMember, serializeHousehold, householdInternals, normalizeHouseholdRole, householdRoleFromRelationship, dedupeHouseholdChildren, addressKey as householdAddressKey, matchHouseholdInvites, listHouseholdInvites, phoneDigits as householdPhoneDigits } from "./households.js";
@@ -21689,10 +21689,10 @@ router.post(
 
       if (!fullName) return res.status(400).json({ error: "fullName is required." });
       if (!deviceMode || !role) {
-        return res.status(400).json({ error: "deviceMode must be DOOR, KIDS, or VISITOR." });
+        return res.status(400).json({ error: "deviceMode must be DOOR, KIDS, VISITOR or CARD." });
       }
-      if (deviceMode === "CARD" && !isCardMachineEnabled(churchId)) {
-        return res.status(400).json({ error: "Card machines are not switched on for this church yet.", code: "CARD_MACHINE_OFF" });
+      if (deviceMode === "CARD" && !(await loadCardGiving(db, churchId)).enabled) {
+        return res.status(400).json({ error: "Card giving is not switched on for this church yet. Churpay switches it on once your WAPPoint account is open.", code: "CARD_MACHINE_OFF" });
       }
       if (!username) return res.status(400).json({ error: DEVICE_USERNAME_HINT });
       if (!pin) return res.status(400).json({ error: DEVICE_PIN_HINT });
