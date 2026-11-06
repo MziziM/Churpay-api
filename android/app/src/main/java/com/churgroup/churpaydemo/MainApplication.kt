@@ -26,6 +26,10 @@ class MainApplication : Application(), ReactApplication {
               // Packages that cannot be autolinked yet can be added manually here, for example:
               // add(MyReactNativePackage())
               add(com.churgroup.churpaydemo.labelprinter.ChurpayLabelPrinterPackage())
+              // Huawei Push Kit: only the AppGallery build has this class (android/app/src/appgallery)
+              try {
+                add(Class.forName("com.churgroup.churpaydemo.hms.ChurpayHmsPushPackage").getDeclaredConstructor().newInstance() as ReactPackage)
+              } catch (_: Throwable) {}
             }
 
           override fun getJSMainModuleName(): String = ".expo/.virtual-metro-entry"

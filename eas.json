@@ -30,6 +30,17 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "appgallery": {
+      "distribution": "store",
+      "credentialsSource": "remote",
+      "channel": "production",
+      "env": {
+        "CHURPAY_APPGALLERY": "1"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

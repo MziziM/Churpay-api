@@ -1,0 +1,59 @@
+{
+  "agcgw_all": {
+    "SG": "connect-dra.dbankcloud.cn",
+    "SG_back": "connect-dra.hispace.hicloud.com",
+    "CN": "connect-drcn.dbankcloud.cn",
+    "CN_back": "connect-drcn.hispace.hicloud.com",
+    "RU": "connect-drru.hispace.dbankcloud.ru",
+    "RU_back": "connect-drru.hispace.dbankcloud.cn",
+    "DE": "connect-dre.dbankcloud.cn",
+    "DE_back": "connect-dre.hispace.hicloud.com"
+  },
+  "websocketgw_all": {
+    "SG": "connect-ws-dra.hispace.dbankcloud.cn",
+    "SG_back": "connect-ws-dra.hispace.dbankcloud.com",
+    "CN": "connect-ws-drcn.hispace.dbankcloud.cn",
+    "CN_back": "connect-ws-drcn.hispace.dbankcloud.com",
+    "RU": "connect-ws-drru.hispace.dbankcloud.ru",
+    "RU_back": "connect-ws-drru.hispace.dbankcloud.cn",
+    "DE": "connect-ws-dre.hispace.dbankcloud.cn",
+    "DE_back": "connect-ws-dre.hispace.dbankcloud.com"
+  },
+  "client": {
+    "cp_id": "30027000030310403",
+    "product_id": "101653523865598266",
+    "client_id": "2078013957859221952",
+    "project_id": "101653523865598266",
+    "app_id": "6917621110108510816",
+    "package_name": "com.churgroup.churpaydemo"
+  },
+  "oauth_client": {
+    "client_id": "6917621110108510816",
+    "client_type": 30
+  },
+  "app_info": {
+    "app_id": "6917621110108510816",
+    "package_name": "com.churgroup.churpaydemo"
+  },
+  "code": {
+    "code1": "8503617CF4B0A208839D52F5F7176A3C",
+    "code2": "5DB82A3F957FC834AF87786D77E320B1",
+    "code3": "71563EA23E761FE7BDC667D7E4856F6A",
+    "code4": "51612C05D86D564AD4C90C8242824CBF"
+  },
+  "configuration_version": "3.0",
+  "appInfos": [
+    {
+      "package_name": "com.churgroup.churpaydemo",
+      "client": {
+        "app_id": "6917621110108510816"
+      },
+      "code": {
+        "code1": "FAD4E8E2878FFC3F2B696BEF37C5B31E4FD5FB71BEC8A35E1D299F55E1941787",
+        "code2": "2D74D2FA227B3ECFF923428C6C691ABFD04B37ADB8A8D76B3B4754F55BD24A94",
+        "code3": "DFDD79C14D2FA2F9E7065BE2A87622CBA5FD67C806F7A703DAA81C071DD08343",
+        "code4": "0E239A2A96983B03FE9331B51EA47E82"
+      }
+    }
+  ]
+}

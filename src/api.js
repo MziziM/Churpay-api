@@ -2134,12 +2134,13 @@ export function rejectAdminCashGiving(paymentIntentId, note) {
   return request(`/admin/cash-givings/${encodeURIComponent(id)}/reject`, { method: "POST", body: { note: n } });
 }
 
-export function registerPushToken({ token, platform, deviceId } = {}) {
-  return request("/push-tokens/register", { method: "POST", body: { token, platform, deviceId } });
+// provider "hms": a Huawei Push Kit token from the AppGallery build (2026-11-06); otherwise an Expo token
+export function registerPushToken({ token, platform, deviceId, provider } = {}) {
+  return request("/push-tokens/register", { method: "POST", body: { token, platform, deviceId, ...(provider === "hms" ? { provider } : {}) } });
 }
 
-export function unregisterPushToken({ token, deviceId } = {}) {
-  return request("/push-tokens/unregister", { method: "POST", body: { token, deviceId } });
+export function unregisterPushToken({ token, deviceId, provider } = {}) {
+  return request("/push-tokens/unregister", { method: "POST", body: { token, deviceId, ...(provider === "hms" ? { provider } : {}) } });
 }
 
 export async function getMyPushTokens() {

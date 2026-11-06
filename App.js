@@ -210,6 +210,7 @@ import {
   lockSessionForBiometricUnlock,
   getMyHousehold,
 } from "./src/api";
+import { requestPhonePushToken } from "./src/hms-push";
 import {
   discoverPrinters as discoverBrotherPrinters,
   getSavedPrinter,
@@ -4526,6 +4527,7 @@ function AuthProvider({ children }) {
   const [pushRegistrationTick, setPushRegistrationTick] = useState(0);
   const pushTokenRef = useRef(null);
   const pushDeviceIdRef = useRef(null);
+  const pushProviderRef = useRef("expo"); // "hms" on a Huawei phone without Google (AppGallery build)
   const pushRegistrationRetryRef = useRef(null);
   const [pushRegistrationStatus, setPushRegistrationStatus] = useState("idle");
   const [pushRegistrationMessage, setPushRegistrationMessage] = useState("");
@@ -4781,6 +4783,7 @@ function AuthProvider({ children }) {
             unregisterPushToken({
               token: existingToken || undefined,
               deviceId: existingDeviceId || undefined,
+              provider: pushProviderRef.current,
             })
           );
         }
@@ -4840,7 +4843,8 @@ function AuthProvider({ children }) {
         }
 
         setPushRegistrationStatus("registering");
-        const expoPushToken = await requestExpoPushToken(Notifications, Constants);
+        const phonePush = await requestPhonePushToken(() => requestExpoPushToken(Notifications, Constants));
+        const expoPushToken = phonePush.token;
         if (!expoPushToken) {
           setPushRegistrationStatus("error");
           setPushRegistrationMessage("Push token could not be created on this device.");
@@ -4852,7 +4856,8 @@ function AuthProvider({ children }) {
         const deviceId = resolveNotificationDeviceId(Constants);
         pushDeviceIdRef.current = deviceId || null;
 
-        const registerSnapshot = await registerPushToken({ token: expoPushToken, platform: Platform.OS, deviceId });
+        pushProviderRef.current = phonePush.provider;
+        const registerSnapshot = await registerPushToken({ token: expoPushToken, platform: Platform.OS, deviceId, provider: phonePush.provider });
         applyPushTokenSnapshot(registerSnapshot);
         if (notificationsBlockedAtOs) {
           setPushRegistrationStatus("blocked");
@@ -4991,7 +4996,7 @@ function AuthProvider({ children }) {
     pushTokenRef.current = null;
     pushDeviceIdRef.current = null;
     if (pushToken || pushDeviceId) {
-      await safe(unregisterPushToken({ token: pushToken || undefined, deviceId: pushDeviceId || undefined }));
+      await safe(unregisterPushToken({ token: pushToken || undefined, deviceId: pushDeviceId || undefined, provider: pushProviderRef.current }));
     }
     const locked = keepBiometricSession ? await safe(lockSessionForBiometricUnlock()) : false;
     if (!locked) {
@@ -5062,10 +5067,12 @@ function AuthProvider({ children }) {
 
       let tokenRegistered = false;
       try {
-        const expoPushToken = await requestExpoPushToken(Notifications, Constants);
+        const phonePush = await requestPhonePushToken(() => requestExpoPushToken(Notifications, Constants));
+        const expoPushToken = phonePush.token;
         if (expoPushToken) {
           const deviceId = resolveNotificationDeviceId(Constants);
-          const registerSnapshot = await registerPushToken({ token: expoPushToken, platform: Platform.OS, deviceId });
+          pushProviderRef.current = phonePush.provider;
+          const registerSnapshot = await registerPushToken({ token: expoPushToken, platform: Platform.OS, deviceId, provider: phonePush.provider });
           applyPushTokenSnapshot(registerSnapshot);
           pushTokenRef.current = expoPushToken;
           pushDeviceIdRef.current = deviceId || null;
@@ -5107,7 +5114,7 @@ function AuthProvider({ children }) {
       pushTokenRef.current = null;
       pushDeviceIdRef.current = null;
       if (pushToken || pushDeviceId) {
-        await safe(unregisterPushToken({ token: pushToken || undefined, deviceId: pushDeviceId || undefined }));
+        await safe(unregisterPushToken({ token: pushToken || undefined, deviceId: pushDeviceId || undefined, provider: pushProviderRef.current }));
       }
     } else {
       setPushRegistrationTick((value) => value + 1);

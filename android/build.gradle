@@ -18,6 +18,8 @@ allprojects {
     google()
     mavenCentral()
     maven { url 'https://www.jitpack.io' }
+    // Huawei Push Kit, only for the AppGallery build (CHURPAY_APPGALLERY=1, eas.json profile "appgallery")
+    if (System.getenv("CHURPAY_APPGALLERY") == "1") maven { url 'https://developer.huawei.com/repo/' }
   }
 }
 

@@ -1,0 +1,11 @@
+# Huawei Push Kit (AppGallery build only, CHURPAY_APPGALLERY=1): Huawei's published keep rules.
+-keepattributes *Annotation*
+-keepattributes Exceptions
+-keepattributes InnerClasses
+-keepattributes Signature
+-keep class com.huawei.hianalytics.**{*;}
+-keep class com.huawei.updatesdk.**{*;}
+-keep class com.huawei.hms.**{*;}
+-keep class com.huawei.agconnect.**{*;}
+-keep class com.churgroup.churpaydemo.hms.**{*;}
+-dontwarn com.huawei.**

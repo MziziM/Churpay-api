@@ -229,9 +229,19 @@ if (file("$projectDir/eas-build.gradle").exists()) {
     }
 }
 
+// The AppGallery build (CHURPAY_APPGALLERY=1, eas.json profile "appgallery") adds Huawei Push Kit for Huawei phones
+// without Google services (founder 2026-11-06). The Play build is unchanged: no Huawei code, assets or rules.
+def churpayAppGallery = System.getenv("CHURPAY_APPGALLERY") == "1"
+if (churpayAppGallery) {
+    android.sourceSets.main.java.srcDirs += "src/appgallery/java"
+    android.sourceSets.main.assets.srcDirs += "src/appgallery/assets" // agconnect-services.json without secrets
+    android.buildTypes.release.proguardFile(file("proguard-hms.pro"))
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    if (churpayAppGallery) implementation("com.huawei.hms:push:6.12.0.300")
 
     def isGifEnabled = (findProperty('expo.gif.enabled') ?: "") == "true";
     def isWebpEnabled = (findProperty('expo.webp.enabled') ?: "") == "true";
