@@ -21,6 +21,7 @@ import {
   parsePaycloudNoticeBody,
   readPaycloudNotice,
   summarizeTerminalResult,
+  PAYCLOUD_CANCEL_CODES,
   toPaycloudAmt,
   verifyPaycloudSignature,
 } from "./card-machine.js";
@@ -390,7 +391,10 @@ router.post("/gifts/:id/terminal-result", async (req, res) => {
     const row = await loadOwnGift(req, res);
     if (!row) return;
     const terminal = summarizeTerminalResult(req.body || {});
-    const nextStatus = row.status === "PENDING" && !terminal.approved ? (["G003", "K026"].includes(terminal.result) ? "CANCELLED" : "FAILED") : null;
+    // An unclear answer (network or bank timeout, or no answer) leaves the gift waiting: only WAPPoint's signed notice
+    // decides it, so a charged card is never shown as failed and charged twice.
+    const nextStatus =
+      row.status === "PENDING" && !terminal.approved && !terminal.unclear ? (PAYCLOUD_CANCEL_CODES.has(terminal.result) ? "CANCELLED" : "FAILED") : null;
     const updated = await db.one(
       `update payment_intents
        set metadata = coalesce(metadata,'{}'::jsonb) || jsonb_build_object('terminal', $2::jsonb),
@@ -400,7 +404,7 @@ router.post("/gifts/:id/terminal-result", async (req, res) => {
        returning *`,
       [row.id, JSON.stringify(terminal), nextStatus]
     );
-    return res.json({ ok: true, gift: giftRow({ ...updated, fund_name: row.fund_name }), approvedOnMachine: terminal.approved });
+    return res.json({ ok: true, gift: giftRow({ ...updated, fund_name: row.fund_name }), approvedOnMachine: terminal.approved, unclear: terminal.unclear });
   } catch (err) {
     console.error("[card-machine/gifts] terminal-result", err?.message || err);
     return res.status(500).json({ error: "Could not save the payment answer." });

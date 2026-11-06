@@ -13,6 +13,7 @@ import {
   parsePaycloudNoticeBody,
   readPaycloudNotice,
   summarizeTerminalResult,
+  isUnclearTerminalResult,
   toPaycloudAmt,
   verifyPaycloudSignature,
 } from "../src/card-machine.js";
@@ -67,7 +68,18 @@ test("the terminal's answer keeps only the last 4 card digits and never counts a
   assert.equal(ok.transactionId, "T1");
   const declined = summarizeTerminalResult({ result: "A008", resultMsg: "Transaction has been rejected", transData: "not json" });
   assert.equal(declined.approved, false);
+  assert.equal(declined.unclear, false);
   assert.equal(declined.cardLast4, null);
+});
+
+test("an unclear machine answer never closes the gift (the card may have been charged)", () => {
+  for (const code of ["J002", "J006", "K027", "K037", "N002", "Z000", ""]) {
+    assert.equal(isUnclearTerminalResult(code), true, code);
+    assert.equal(summarizeTerminalResult({ result: code }).unclear, true, code);
+  }
+  for (const code of ["00", "G003", "K026", "A008", "C009"]) assert.equal(isUnclearTerminalResult(code), false, code);
+  assert.equal(summarizeTerminalResult({ result: "PRACTICE" }).unclear, false);
+  assert.equal(summarizeTerminalResult({ result: "00" }).unclear, false);
 });
 
 test("PayCloud sign content: sorted, without sign or empty values", () => {

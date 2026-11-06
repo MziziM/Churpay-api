@@ -326,6 +326,25 @@ function WhoScreen({ onPick, onBack }) {
 // ---- 4 Tap the card ----------------------------------------------------------------------------------------
 function TapScreen({ label, amount, state, message, onCancel, onRetry }) {
   const failed = state === "failed";
+  // "checking": the machine's answer was unclear and we ask Churpay for WAPPoint's word.
+  // "unclear": still no word. The card may have been charged, so there is no "Try again" here.
+  const unclear = state === "unclear";
+  if (state === "checking" || unclear) {
+    return (
+      <Screen footer={unclear ? <WideButton label="Next gift" onPress={onCancel} /> : null}>
+        <View style={{ flex: 1, justifyContent: "center", gap: ui(16) }}>
+          <BigObj id="il-give" wait={!unclear} height={ui(170)} width={ui(180)} />
+          <Youre label={label} amount={formatRand(amount)} />
+          <Title>{unclear ? "Payment not confirmed yet" : "Checking with the bank"}</Title>
+          <Line>
+            {unclear
+              ? "Don't take the card again. Ask the giver to check their banking app. If the money left their account, the gift is recorded by itself when WAPPoint confirms it."
+              : "The machine lost its connection during the payment. This takes up to a minute."}
+          </Line>
+        </View>
+      </Screen>
+    );
+  }
   return (
     <Screen
       footer={
@@ -356,6 +375,21 @@ function TapScreen({ label, amount, state, message, onCancel, onRetry }) {
       </View>
     </Screen>
   );
+}
+
+// Asks Churpay for the gift's status every 3 s for up to a minute, after an unclear machine answer.
+// Only WAPPoint's signed notice moves a gift to PAID, so this never trusts the machine.
+async function waitForBank(giftId) {
+  for (let i = 0; i < 20; i += 1) {
+    await new Promise((r) => setTimeout(r, 3000));
+    try {
+      const d = await api(`/card-machine/gifts/${giftId}`);
+      if (d?.gift?.status && d.gift.status !== "PENDING") return d.gift.status;
+    } catch (_err) {
+      // no signal yet; keep waiting
+    }
+  }
+  return "PENDING";
 }
 
 // ---- 5 Thank you -------------------------------------------------------------------------------------------
@@ -569,6 +603,21 @@ function CardMachine({ setup, setSetup }) {
       method: "POST",
       body: { result: report.result, resultMsg: report.resultMsg, transData: JSON.stringify(report.transData || {}) },
     }).catch(() => {});
+    if (!answer.approved && answer.unclear && !answer.practice) {
+      // The card may have been charged: wait for WAPPoint's signed notice instead of calling it failed.
+      setTap({ state: "checking", message: "" });
+      const status = await waitForBank(created.gift.id);
+      if (status === "PAID") {
+        setGiftsSoFar((n) => n + 1);
+        setDone({ gift: { ...created.gift, status, cardLast4: answer.cardLast4 }, practice: false });
+        setPhase("done");
+      } else if (status === "FAILED" || status === "CANCELLED") {
+        setTap({ state: "failed", message: "The bank says the card was not charged." });
+      } else {
+        setTap({ state: "unclear", message: "" });
+      }
+      return;
+    }
     if (!answer.approved) {
       setTap({ state: "failed", message: answer.resultMsg || (answer.cancelled ? "Cancelled. The card was not charged." : "The card was declined.") });
       return;

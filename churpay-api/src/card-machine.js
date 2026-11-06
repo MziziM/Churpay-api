@@ -88,6 +88,17 @@ export function initialsFor(name) {
 }
 
 // What WiseCashier handed back to the app. Stored on the gift for support; it never makes a gift PAID.
+// WiseCashier result codes (SameTerminalAppIntegration appendix, checked 2026-11-06).
+// Stopped before any money moved: the gift can be closed as cancelled.
+export const PAYCLOUD_CANCEL_CODES = new Set(["G003", "K026"]); // PIN entry cancelled, cancelled by the operator
+// The network or the bank didn't answer: the card MAY have been charged. Never close these gifts from the machine's
+// answer; they stay waiting until WAPPoint's signed notice says paid or failed. No answer at all is treated the same.
+export const PAYCLOUD_UNCLEAR_CODES = new Set(["J000", "J001", "J002", "J003", "J004", "J005", "J006", "K027", "K037", "N002", "N003", "Z000"]);
+export function isUnclearTerminalResult(result) {
+  const code = String(result ?? "").trim().toUpperCase();
+  return !code || PAYCLOUD_UNCLEAR_CODES.has(code);
+}
+
 export function summarizeTerminalResult(input = {}) {
   const result = String(input.result ?? "").trim().slice(0, 8);
   let transData = input.transData;
@@ -107,6 +118,7 @@ export function summarizeTerminalResult(input = {}) {
   return {
     result: result || null,
     approved: result === PAYCLOUD_APPROVED,
+    unclear: result !== "PRACTICE" && result !== PAYCLOUD_APPROVED && isUnclearTerminalResult(result),
     resultMsg: String(input.resultMsg ?? "").trim().slice(0, 160) || null,
     transactionId: pick("transactionID", 40),
     authCode: pick("authCode", 6),
