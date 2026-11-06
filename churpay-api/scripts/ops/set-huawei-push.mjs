@@ -2,7 +2,7 @@
 // Asks for the ID, then the secret with typing hidden; checks both with Huawei first; backs up the file; never prints the
 // secret. Run on each server, then reload the API:
 //
-//   ssh -t churpay-jnb "cd /var/www/churpay/repo/churpay-api && node scripts/ops/set-huawei-push.mjs && pm2 reload churpay-api --update-env"
+//   ssh -t churpay-jnb "cd /var/www/churpay/repo/churpay-api && node scripts/ops/set-huawei-push.mjs [APP_ID] && pm2 reload churpay-api --update-env"
 import { readFileSync, writeFileSync, copyFileSync, accessSync, constants } from "node:fs";
 
 const FILE = process.env.CHURPAY_ENV_FILE || "/etc/churpay/churpay-api.env";
@@ -29,7 +29,7 @@ const ask = (prompt, hidden) => new Promise((resolve) => {
 });
 
 // a copy from Huawei's page can bring "App ID:" or spaces along: the number in it is the ID
-const typedId = await ask("AppGallery App ID (numbers, from App information): ", false);
+const typedId = String(process.argv[2] || "").trim() || await ask("AppGallery App ID (numbers, from App information): ", false); // or given in the command
 const ids = typedId.match(/\d{6,20}/g) || [];
 if (ids.length !== 1) { console.error(typedId ? "That doesn't hold one App ID (a number of 6 to 20 digits). Nothing changed." : "Nothing was typed. Nothing changed."); process.exit(1); }
 const appId = ids[0];
