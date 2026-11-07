@@ -4,6 +4,8 @@
 const R = '../../../app-store-assets/screenshots-2026-09/raw/';
 const S = '../shots/';
 window.POSTS = [
+ { id:'00-people', date:'2026-11-08', h:['Every member,','in one place.'], s:'Members, households, visitors and follow-ups in your admin portal.', dev:'web', src:S+'portal-people.png', tt:'Every member, one place',
+   cap:'' },
  { id:'01-confirm', date:'2026-11-12', h:['Give.','Done.'], s:'Pick the fund, the amount, confirm. Members get a receipt every time.', dev:'phone', src:R+'05-confirm.png', tt:'Give. Done.',
    cap:'Give. Done. ✅\n\nPick the fund, choose the amount, confirm. Every gift comes with a receipt.\n\nGet your church on: churpay.com\n\n#Churpay #ChurchGiving #Tithe #SouthAfrica' },
  { id:'02-history', date:'2026-11-13', h:['Every gift,','on record.'], s:'Members see everything they gave this year, in the app.', dev:'phone', src:R+'03-history.png', tt:'Every gift on record',
