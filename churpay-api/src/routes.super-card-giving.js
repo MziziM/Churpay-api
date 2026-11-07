@@ -2,6 +2,7 @@
 // number, see each church's devices and recorded card gifts, and switch it off again. Owner only.
 import express from "express";
 import { CARD_MACHINE_CHANNEL, CARD_MACHINE_DEVICE_MODE } from "./card-machine.js";
+import { churchVolumes, recentMonths } from "./card-giving-volume.js";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +26,7 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
   r.get("/card-giving", requireOwner, wrap(async (_req, res) => {
     const [churches, all] = await Promise.all([
       db.any(
-        `select s.church_id as id, c.name, s.enabled, s.merchant_no as "merchantNo", s.halo_merchant_id as "haloMerchantId",
+        `select s.church_id as id, c.name, coalesce(c.is_demo, false) as "isDemo", s.enabled, s.merchant_no as "merchantNo", s.halo_merchant_id as "haloMerchantId",
                 s.updated_at as "updatedAt",
                 (select count(*)::int from members m where m.church_id = s.church_id and m.account_type = 'DEVICE'
                    and m.device_mode = $1) as devices,
@@ -38,7 +39,34 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
       ),
       db.any("select id, name from churches order by name limit 2000"),
     ]);
-    res.json({ ok: true, churches, allChurches: all });
+    // card giving per month (South African time), last 6 months: the churches' money, shown as a growth measure
+    const months = recentMonths(new Date(), 6);
+    const rows = await db.any(
+      `select p.church_id as "churchId", to_char(p.created_at at time zone 'Africa/Johannesburg', 'YYYY-MM') as month,
+              count(*)::int as gifts, coalesce(sum(p.amount), 0)::numeric as total, coalesce(c.is_demo, false) as "isDemo"
+         from payment_intents p join churches c on c.id = p.church_id
+        where p.channel = $1 and p.status = 'PAID'
+          and p.created_at >= ($2::date::timestamp at time zone 'Africa/Johannesburg')
+        group by 1, 2, 5`,
+      [CARD_MACHINE_CHANNEL, `${months[months.length - 1]}-01`]
+    );
+    const volumes = churchVolumes(rows, months);
+    const empty = churchVolumes([{ churchId: "x", month: months[0], gifts: 0, total: 0 }], months).x;
+    const totals = months.map((month) => {
+      const live = rows.filter((r) => r.month === month && !r.isDemo); // Demo Church never counts in totals
+      return {
+        month,
+        gifts: live.reduce((t, r) => t + Number(r.gifts), 0),
+        total: Math.round(live.reduce((t, r) => t + Number(r.total), 0) * 100) / 100,
+        churches: new Set(live.map((r) => String(r.churchId))).size,
+      };
+    });
+    res.json({
+      ok: true,
+      churches: churches.map((c) => ({ ...c, volume: volumes[String(c.id)] || empty })),
+      totals,
+      allChurches: all,
+    });
   }));
 
   // switch on (needs the church's WAPPoint merchant number) or off; the number stays stored when it is switched off
