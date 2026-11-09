@@ -1129,11 +1129,15 @@ const OLD_PORTAL_ADDRESSES = {
 };
 app.get(Object.keys(OLD_PORTAL_ADDRESSES), (req, res) => {
   const query = req.originalUrl.indexOf("?");
-  res.redirect(301, OLD_PORTAL_ADDRESSES[req.path] + (query >= 0 ? req.originalUrl.slice(query) : ""));
+  const to = OLD_PORTAL_ADDRESSES[req.path] || OLD_PORTAL_ADDRESSES[req.path.replace(/\/+$/, "")];
+  res.redirect(301, to + (query >= 0 ? req.originalUrl.slice(query) : ""));
 });
 app.get(Object.keys(PORTAL_PAGES), async (req, res, next) => {
   try {
-    const html = await renderPortalHtml(path.join(PUBLIC_DIR, PORTAL_PAGES[req.path]), PUBLIC_DIR);
+    // "/super/sales/" (a trailing slash) matches the same route; look the page up without it, or it was a 500
+    const page = PORTAL_PAGES[req.path] || PORTAL_PAGES[req.path.replace(/\/+$/, "")];
+    if (!page) return next();
+    const html = await renderPortalHtml(path.join(PUBLIC_DIR, page), PUBLIC_DIR);
     res.setHeader("Cache-Control", "no-store");
     res.type("html").send(html);
   } catch (err) {
