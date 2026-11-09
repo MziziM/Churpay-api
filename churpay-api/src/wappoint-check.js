@@ -1,0 +1,326 @@
+// Nightly WAPPoint check (founder 2026-11-09 "Build it now"). A second check on card gifts, next to PayCloud's signed
+// notices: each night our server reads every card-giving church's transactions and payouts from WAPPoint's reporting
+// API, keeps a copy (wappoint_transactions), and ticks off the matching card gifts.
+//
+//   Confirmed            WAPPoint has the sale and Churpay recorded the gift.
+//   Approved, not recorded  WAPPoint approved the sale but the gift is still waiting in Churpay (a lost notice). The owner
+//                        presses "Record it" after looking; it is never recorded on its own.
+//   Not taken in Churpay WAPPoint has an approved sale that no Churpay gift matches (taken in WAPPoint's own app).
+//   Not at WAPPoint      A recorded card gift WAPPoint has no sale for, two days on. Never removed on its own: it may
+//                        already be on an 18A certificate.
+// Payouts: WAPPoint's paid-out batches mark each gift "paid to the church" with the date.
+//
+// API (portal.wappoint.co.za › API Documentation, read 2026-11-09): Bearer token, scoped to the companies (CKEYs) it was
+// given. GET /transactions/sync?ckey&updated_since&cursor&limit (has_more, next_cursor, watermark; rows keyed by
+// Transaction_ID / Unique_ID), GET /paid-transactions/details?ckey&date. The docs do not list the row fields, so
+// readWappointRow() and readPaidIds() accept the likely names; the first real call must confirm them (TODO then).
+//
+// Off until the servers have WAPPOINT_CHECK_ENABLED=1 and WAPPOINT_API_TOKEN (a read-only token: Transactions and Paid
+// Transactions). WAPPOINT_API_BASE is for tests only.
+
+export const WAPPOINT_API_BASE = "https://portal.wappoint.co.za/external/v1";
+export const MATCH_WINDOW_MS = 10 * 60 * 1000; // a WAPPoint sale and a Churpay gift within ten minutes of each other
+export const MISSING_AFTER_MS = 2 * 24 * 3600 * 1000; // a recorded gift WAPPoint still has no sale for after two days
+export const PAYOUT_DAYS = 7; // payout dates read each night (WAPPoint pays by date)
+const MAX_PAGES = 50;
+
+export function wappointCheckConfig(env = process.env) {
+  const token = String(env.WAPPOINT_API_TOKEN || "").trim();
+  const enabled = /^(1|true|yes|on)$/i.test(String(env.WAPPOINT_CHECK_ENABLED || "").trim());
+  const base = String(env.WAPPOINT_API_BASE || WAPPOINT_API_BASE).replace(/\/+$/, "");
+  return { token, enabled, base, ready: enabled && token.length > 0 };
+}
+
+const pickKey = (obj, names) => {
+  if (!obj || typeof obj !== "object") return undefined;
+  const lower = new Map(Object.keys(obj).map((k) => [k.toLowerCase().replace(/[^a-z0-9]/g, ""), k]));
+  for (const n of names) {
+    const k = lower.get(n.toLowerCase().replace(/[^a-z0-9]/g, ""));
+    if (k !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
+  }
+  return undefined;
+};
+
+export function readAmount(value) {
+  if (value === undefined || value === null || value === "") return null;
+  const n = Number(String(value).replace(/[R\s]/g, "").replace(/,(\d{2})$/, ".$1").replace(/,/g, ""));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+
+function readTime(row) {
+  const whole = pickKey(row, ["Transaction_DateTime", "TransactionDateTime", "date_time", "datetime", "created_at", "createdAt", "timestamp"]);
+  const day = pickKey(row, ["Transaction_Date", "TransactionDate", "Trans_Date", "Date", "date"]);
+  const time = pickKey(row, ["Transaction_Time", "TransactionTime", "Trans_Time", "Time", "time"]);
+  const text = whole ? String(whole) : day ? `${day}${time && !/[T ]\d/.test(String(day)) ? ` ${time}` : ""}` : "";
+  if (!text) return null;
+  // WAPPoint's times are South African; a time with no zone is read as +02:00
+  const iso = /[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : `${text.replace(" ", "T")}+02:00`;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+// One WAPPoint transaction row, whatever the field names turn out to be.
+export function readWappointRow(row) {
+  const id = pickKey(row, ["Transaction_ID", "TransactionID", "transaction_id", "Unique_ID", "UniqueID", "unique_id", "id"]);
+  const statusRaw = pickKey(row, ["Status", "Transaction_Status", "Result", "Response", "Response_Description", "status"]);
+  const code = pickKey(row, ["Response_Code", "ResponseCode", "Result_Code", "response_code", "code"]);
+  const approvedFlag = pickKey(row, ["Approved", "is_approved", "approved", "Successful", "success"]);
+  const type = String(pickKey(row, ["Transaction_Type", "TransactionType", "Type", "trans_type", "type"]) || "");
+  const status = String(statusRaw ?? "").trim();
+  let approved;
+  if (approvedFlag !== undefined) approved = approvedFlag === true || /^(1|true|yes|y)$/i.test(String(approvedFlag));
+  else if (code !== undefined) approved = /^0{1,2}$/.test(String(code).trim());
+  else approved = /approv|success|authori[sz]ed|complete|settled|paid/i.test(status) && !/declin|fail|revers|void|cancel/i.test(status);
+  // refunds and reversals are never gifts
+  if (/refund|revers|void|credit/i.test(type)) approved = false;
+  const pan = String(pickKey(row, ["Card_Last4", "card_last4", "Last4", "Card_Number", "CardNumber", "Masked_PAN", "PAN", "card"]) || "");
+  const last4 = (pan.match(/(\d{4})\D*$/) || [])[1] || null;
+  return {
+    wappointId: id === undefined ? null : String(id).trim(),
+    amount: readAmount(pickKey(row, ["Amount", "Transaction_Amount", "TransactionAmount", "Gross_Amount", "Gross", "Value", "amount"])),
+    occurredAt: readTime(row),
+    approved: Boolean(approved),
+    statusRaw: [status, code].filter((x) => x !== undefined && x !== "").join(" ").slice(0, 120) || null,
+    cardLast4: last4,
+    reference: (() => {
+      const r = pickKey(row, ["Merchant_Reference", "MerchantReference", "merchant_order_no", "Order_No", "OrderNumber", "Reference", "reference"]);
+      return r === undefined ? null : String(r).trim().slice(0, 120);
+    })(),
+  };
+}
+
+function rowsOf(body) {
+  if (Array.isArray(body)) return body;
+  for (const k of ["data", "transactions", "rows", "items", "results"]) {
+    const v = body?.[k];
+    if (Array.isArray(v)) return v;
+    if (v && typeof v === "object") {
+      const inner = rowsOf(v);
+      if (inner.length) return inner;
+    }
+  }
+  return [];
+}
+
+// The transaction ids in a paid-out batch (paid-transactions/details), whatever the shape.
+export function readPaidIds(body) {
+  const rows = rowsOf(body?.transactions ? { transactions: body.transactions } : body?.data?.transactions ? { transactions: body.data.transactions } : body);
+  return rows.map((r) => readWappointRow(r).wappointId).filter(Boolean);
+}
+
+async function call(config, path, query, fetchImpl) {
+  const url = new URL(config.base + path);
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+  const res = await fetchImpl(url, { headers: { Accept: "application/json", Authorization: `Bearer ${config.token}` } });
+  const text = await res.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch (_e) { body = null; }
+  if (!res.ok) throw Object.assign(new Error(`WAPPoint ${path} ${res.status}${body?.message ? `: ${body.message}` : ""}`), { status: res.status });
+  return body;
+}
+
+// New transactions for one company since the checkpoint, every page.
+export async function syncTransactions({ config, ckey, updatedSince, fetchImpl = fetch }) {
+  const rows = [];
+  let cursor = null;
+  let watermark = null;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const body = await call(config, "/transactions/sync", { ckey, updated_since: updatedSince, cursor, limit: 500 }, fetchImpl);
+    rows.push(...rowsOf(body));
+    const meta = body?.meta && typeof body.meta === "object" ? { ...body, ...body.meta } : body || {};
+    watermark = meta.watermark || meta.next_watermark || watermark;
+    if (!meta.has_more || !meta.next_cursor) break;
+    cursor = meta.next_cursor;
+  }
+  return { rows, watermark };
+}
+
+export async function paidOutOn({ config, ckey, date, fetchImpl = fetch }) {
+  return readPaidIds(await call(config, "/paid-transactions/details", { ckey, date }, fetchImpl));
+}
+
+// Which Churpay card gift a WAPPoint sale is. Our own order number first, then WAPPoint's transaction number, then the
+// same amount within ten minutes (and the same last four digits when both sides have them), nearest first.
+export function matchSale(sale, gifts, taken = new Set()) {
+  const free = gifts.filter((g) => !taken.has(String(g.id)));
+  if (sale.reference) {
+    const g = free.find((x) => x.reference && x.reference === sale.reference);
+    if (g) return { gift: g, by: "reference" };
+  }
+  if (sale.wappointId) {
+    const g = free.find((x) => x.providerRef && x.providerRef === sale.wappointId);
+    if (g) return { gift: g, by: "transaction" };
+  }
+  if (sale.amount === null || !sale.occurredAt) return null;
+  const at = sale.occurredAt.getTime();
+  const near = free
+    .filter((x) => Number(x.amount) === sale.amount && Math.abs(new Date(x.createdAt).getTime() - at) <= MATCH_WINDOW_MS)
+    .filter((x) => !(sale.cardLast4 && x.cardLast4 && sale.cardLast4 !== x.cardLast4))
+    .sort((a, b) => Math.abs(new Date(a.createdAt).getTime() - at) - Math.abs(new Date(b.createdAt).getTime() - at));
+  return near.length ? { gift: near[0], by: "amount-time" } : null;
+}
+
+function sastDate(d) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The card gifts (PayCloud route, not Halo Tap on Phone) a church's WAPPoint sales could be.
+async function giftsNear(db, churchId, from, to) {
+  return db.any(
+    `select pi.id, pi.m_payment_id as reference, pi.provider_payment_id as "providerRef", pi.status,
+            coalesce(pi.amount_gross, pi.amount)::numeric(12,2)::float8 as amount, pi.created_at as "createdAt",
+            pi.metadata->'notice'->>'cardLast4' as "cardLast4"
+       from payment_intents pi
+      where pi.church_id = $1 and pi.channel = 'card_machine'
+        and pi.created_at between $2 and $3
+        and not exists (select 1 from wappoint_transactions w where w.payment_intent_id = pi.id)`,
+    [churchId, from, to]
+  );
+}
+
+// One night's run. Returns what it did, per company.
+export async function runWappointCheck({ db, env = process.env, fetchImpl = fetch, now = new Date(), pauseMs = 1100 } = {}) {
+  const config = wappointCheckConfig(env);
+  if (!config.ready) return { ran: false, reason: config.enabled ? "no token" : "switched off" };
+  const companies = await db.any(
+    `select church_id as "churchId", wappoint_ckey as ckey from church_card_giving_settings
+      where wappoint_ckey is not null and enabled = true order by church_id`
+  );
+  const out = [];
+  for (const { churchId, ckey } of companies) {
+    const result = { ckey, saved: 0, matched: 0, paidOut: 0, error: null };
+    try {
+      const state = await db.one(
+        `insert into wappoint_sync_state (ckey) values ($1) on conflict (ckey) do update set ckey = excluded.ckey
+         returning watermark, started_at as "startedAt"`,
+        [ckey]
+      );
+      // first run: from a week before the check started for this company
+      const since = state.watermark || new Date(new Date(state.startedAt).getTime() - 7 * 24 * 3600 * 1000).toISOString();
+      const { rows, watermark } = await syncTransactions({ config, ckey, updatedSince: since, fetchImpl });
+      for (const raw of rows) {
+        const s = readWappointRow(raw);
+        if (!s.wappointId) continue;
+        await db.none(
+          `insert into wappoint_transactions (ckey, church_id, wappoint_id, amount, occurred_at, approved, status_raw, card_last4, reference, raw)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+           on conflict (ckey, wappoint_id) do update set amount = excluded.amount, occurred_at = excluded.occurred_at,
+             approved = excluded.approved, status_raw = excluded.status_raw, card_last4 = coalesce(excluded.card_last4, wappoint_transactions.card_last4),
+             reference = coalesce(excluded.reference, wappoint_transactions.reference), raw = excluded.raw, updated_at = now()`,
+          [ckey, churchId, s.wappointId, s.amount, s.occurredAt, s.approved, s.statusRaw, s.cardLast4, s.reference, JSON.stringify(raw)]
+        );
+        result.saved += 1;
+      }
+      // match every approved sale of the last 30 days that has no gift yet
+      const open = await db.any(
+        `select id, wappoint_id as "wappointId", amount::float8 as amount, occurred_at as "occurredAt", card_last4 as "cardLast4", reference
+           from wappoint_transactions where ckey = $1 and approved and payment_intent_id is null
+            and occurred_at > $2 order by occurred_at`,
+        [ckey, new Date(now.getTime() - 30 * 24 * 3600 * 1000)]
+      );
+      if (open.length) {
+        const from = new Date(Math.min(...open.map((o) => new Date(o.occurredAt).getTime())) - MATCH_WINDOW_MS);
+        const to = new Date(Math.max(...open.map((o) => new Date(o.occurredAt).getTime())) + MATCH_WINDOW_MS);
+        const gifts = await giftsNear(db, churchId, from, to);
+        const taken = new Set();
+        for (const o of open) {
+          const m = matchSale({ ...o, occurredAt: new Date(o.occurredAt) }, gifts, taken);
+          if (!m) continue;
+          taken.add(String(m.gift.id));
+          await db.none(
+            `update wappoint_transactions set payment_intent_id = $2, matched_by = $3, matched_at = now(), updated_at = now() where id = $1`,
+            [o.id, m.gift.id, m.by]
+          );
+          result.matched += 1;
+        }
+      }
+      // payouts: the last week's payment dates
+      for (let i = 0; i < PAYOUT_DAYS; i += 1) {
+        const date = sastDate(new Date(now.getTime() - i * 24 * 3600 * 1000));
+        const ids = await paidOutOn({ config, ckey, date, fetchImpl });
+        if (ids.length) {
+          const r = await db.result(
+            `update wappoint_transactions set paid_out_on = $3::date, updated_at = now()
+              where ckey = $1 and wappoint_id = any($2::text[]) and paid_out_on is null`,
+            [ckey, ids, date]
+          );
+          result.paidOut += r.rowCount;
+        }
+        if (pauseMs) await sleep(pauseMs); // 60 calls a minute per token
+      }
+      await db.none(
+        `update wappoint_sync_state set watermark = coalesce($2, watermark), last_run_at = now(), last_count = $3, last_error = null where ckey = $1`,
+        [ckey, watermark ? String(watermark) : null, result.saved]
+      );
+    } catch (err) {
+      result.error = String(err?.message || err).slice(0, 300);
+      await db.none(
+        `insert into wappoint_sync_state (ckey, last_run_at, last_error) values ($1, now(), $2)
+         on conflict (ckey) do update set last_run_at = now(), last_error = excluded.last_error`,
+        [ckey, result.error]
+      ).catch(() => {});
+    }
+    out.push(result);
+  }
+  return { ran: true, companies: out };
+}
+
+// What needs the owner: sales approved at WAPPoint that Churpay did not record, and recorded gifts WAPPoint has no sale for.
+export async function listWappointIssues(db, { now = new Date() } = {}) {
+  const sales = await db.any(
+    `select w.id, w.church_id as "churchId", c.name as "churchName", w.amount::float8 as amount, w.occurred_at as "at",
+            w.wappoint_id as "wappointId", w.card_last4 as "cardLast4", pi.status as "giftStatus", pi.id as "giftId"
+       from wappoint_transactions w
+       left join churches c on c.id = w.church_id
+       left join payment_intents pi on pi.id = w.payment_intent_id
+      where w.approved and w.reviewed_at is null
+        and (w.payment_intent_id is null or pi.status <> 'PAID')
+        and w.occurred_at < $1
+      order by w.occurred_at desc limit 200`,
+    [new Date(now.getTime() - 2 * 3600 * 1000)] // give PayCloud's notice two hours first
+  );
+  const missing = await db.any(
+    `select pi.id, pi.church_id as "churchId", c.name as "churchName", coalesce(pi.amount_gross, pi.amount)::float8 as amount,
+            pi.created_at as "at", pi.m_payment_id as reference
+       from payment_intents pi
+       join church_card_giving_settings s on s.church_id = pi.church_id and s.wappoint_ckey is not null
+       join wappoint_sync_state st on st.ckey = s.wappoint_ckey and st.last_run_at is not null
+       join churches c on c.id = pi.church_id
+      where pi.channel = 'card_machine' and pi.status = 'PAID'
+        and coalesce(pi.metadata->>'route', '') <> 'halo'
+        and pi.created_at >= st.started_at and pi.created_at < $1
+        and pi.wappoint_check_reviewed_at is null
+        and not exists (select 1 from wappoint_transactions w where w.payment_intent_id = pi.id)
+      order by pi.created_at desc limit 200`,
+    [new Date(now.getTime() - MISSING_AFTER_MS)]
+  );
+  return [
+    ...sales.map((s) => ({
+      kind: s.giftId ? "approved-not-recorded" : "not-in-churpay",
+      id: String(s.id), churchId: s.churchId, churchName: s.churchName || "Church", amount: s.amount, at: s.at,
+      detail: s.giftId
+        ? `WAPPoint approved this sale, but the gift is still ${String(s.giftStatus || "waiting").toLowerCase()} in Churpay`
+        : "An approved WAPPoint sale no Churpay card gift matches (taken outside the Churpay app?)",
+      cardLast4: s.cardLast4, wappointId: s.wappointId,
+    })),
+    ...missing.map((g) => ({
+      kind: "not-at-wappoint", id: String(g.id), churchId: g.churchId, churchName: g.churchName, amount: g.amount, at: g.at,
+      detail: "A recorded card gift WAPPoint has no sale for after two days", reference: g.reference,
+    })),
+  ];
+}
+
+// Per church, for the owner's Card giving page.
+export async function wappointCheckSummary(db) {
+  const rows = await db.any(
+    `select s.church_id as "churchId", s.wappoint_ckey as ckey, st.last_run_at as "lastRunAt", st.last_error as "lastError",
+            (select count(*)::int from wappoint_transactions w join payment_intents pi on pi.id = w.payment_intent_id
+              where w.ckey = s.wappoint_ckey and pi.status = 'PAID') as confirmed,
+            (select count(*)::int from wappoint_transactions w where w.ckey = s.wappoint_ckey and w.paid_out_on is not null
+              and w.payment_intent_id is not null) as "paidOut"
+       from church_card_giving_settings s left join wappoint_sync_state st on st.ckey = s.wappoint_ckey
+      where s.wappoint_ckey is not null`
+  );
+  return Object.fromEntries(rows.map((r) => [String(r.churchId), r]));
+}

@@ -55020,6 +55020,9 @@ router.get(
         t.channel,
         t.provider,
         t.provider_payment_id as "providerPaymentId",
+        -- card gifts: the day WAPPoint paid it to the church (nightly WAPPoint check, 2026-11-09)
+        case when t.channel = 'card_machine' then (select max(w.paid_out_on) from wappoint_transactions w
+          where w.payment_intent_id = t.payment_intent_id) end as "cardPaidOutOn",
         ${TX_STATUS_EXPR} as status,
         ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
         case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'

@@ -1,0 +1,91 @@
+// Nightly WAPPoint check (2026-11-09): reading WAPPoint's rows, matching sales to card gifts, paging, and the wiring.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  matchSale, readAmount, readPaidIds, readWappointRow, syncTransactions, wappointCheckConfig, runWappointCheck,
+} from "../src/wappoint-check.js";
+
+const src = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
+
+test("WAPPoint rows are read whatever the field names", () => {
+  const a = readWappointRow({ Transaction_ID: 9911, Amount: "150,00", Transaction_Date: "2026-11-08", Transaction_Time: "10:15:00", Response_Code: "00", Card_Number: "4111********1234", Merchant_Reference: "CM-ABC" });
+  assert.equal(a.wappointId, "9911");
+  assert.equal(a.amount, 150);
+  assert.equal(a.approved, true);
+  assert.equal(a.cardLast4, "1234");
+  assert.equal(a.reference, "CM-ABC");
+  assert.equal(a.occurredAt.toISOString(), "2026-11-08T08:15:00.000Z"); // South African time
+  const b = readWappointRow({ unique_id: "u-1", amount: 50, status: "Declined", created_at: "2026-11-08T10:00:00Z" });
+  assert.equal(b.wappointId, "u-1");
+  assert.equal(b.approved, false);
+  const refund = readWappointRow({ Transaction_ID: 3, Amount: 20, Status: "Approved", Transaction_Type: "Refund" });
+  assert.equal(refund.approved, false, "a refund is never a gift");
+  assert.equal(readAmount("1,234.50"), 1234.5);
+  assert.equal(readAmount("R 75,25"), 75.25);
+});
+
+test("a sale matches its gift: our order number, then WAPPoint's number, then amount and time", () => {
+  const at = new Date("2026-11-08T08:00:00Z");
+  const gifts = [
+    { id: "g1", reference: "CM-1", providerRef: null, amount: 100, createdAt: new Date(at.getTime() - 3 * 60000), cardLast4: null },
+    { id: "g2", reference: "CM-2", providerRef: "W-7", amount: 100, createdAt: new Date(at.getTime() + 60000), cardLast4: "9999" },
+    { id: "g3", reference: "CM-3", providerRef: null, amount: 100, createdAt: new Date(at.getTime() + 30 * 60000), cardLast4: null },
+  ];
+  assert.equal(matchSale({ reference: "CM-3", amount: 5, occurredAt: at }, gifts).gift.id, "g3");
+  assert.equal(matchSale({ wappointId: "W-7", amount: 5, occurredAt: at }, gifts).by, "transaction");
+  // nearest within ten minutes; g2's card differs, g3 is too far
+  const m = matchSale({ wappointId: "X", amount: 100, occurredAt: at, cardLast4: "1234" }, gifts);
+  assert.equal(m.gift.id, "g1");
+  assert.equal(m.by, "amount-time");
+  assert.equal(matchSale({ wappointId: "X", amount: 100, occurredAt: at }, gifts, new Set(["g1", "g2"])), null, "a gift is matched once");
+  assert.equal(matchSale({ wappointId: "X", amount: 99, occurredAt: at }, gifts), null);
+});
+
+test("sync follows every page and keeps the watermark; paid-out ids are read", async () => {
+  const calls = [];
+  const pages = [
+    { data: [{ Transaction_ID: 1 }], has_more: true, next_cursor: "c2" },
+    { data: [{ Transaction_ID: 2 }], has_more: false, watermark: "2026-11-09T00:00:00Z" },
+  ];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url), auth: opts.headers.Authorization });
+    return { ok: true, status: 200, text: async () => JSON.stringify(pages[calls.length - 1]) };
+  };
+  const config = { base: "https://wappoint.test/v1", token: "t0k" };
+  const out = await syncTransactions({ config, ckey: "WH1", updatedSince: "2026-11-01T00:00:00Z", fetchImpl });
+  assert.equal(out.rows.length, 2);
+  assert.equal(out.watermark, "2026-11-09T00:00:00Z");
+  assert.match(calls[0].url, /\/transactions\/sync\?ckey=WH1&updated_since=/);
+  assert.match(calls[1].url, /cursor=c2/);
+  assert.equal(calls[0].auth, "Bearer t0k");
+  assert.deepEqual(readPaidIds({ data: { transactions: [{ Transaction_ID: 5 }, { Unique_ID: "u6" }] } }), ["5", "u6"]);
+});
+
+test("the check is off until switched on with a token, and does nothing then", async () => {
+  assert.equal(wappointCheckConfig({}).ready, false);
+  assert.equal(wappointCheckConfig({ WAPPOINT_CHECK_ENABLED: "1" }).ready, false);
+  assert.equal(wappointCheckConfig({ WAPPOINT_CHECK_ENABLED: "1", WAPPOINT_API_TOKEN: "x" }).ready, true);
+  const db = { any: async () => { throw new Error("must not read"); } };
+  assert.deepEqual(await runWappointCheck({ db, env: {} }), { ran: false, reason: "switched off" });
+});
+
+test("wiring: owner-only routes, nightly job, church payout date, alerts", async () => {
+  const routes = await src("src/routes.super-card-giving.js");
+  for (const path of ["/card-giving/check-issues\"", "/card-giving/check/run", "/check-issues/:id/record", "/check-issues/:kind/:id/dismiss"]) {
+    assert.match(routes, new RegExp(`r\\.(get|post)\\("[^"]*${path.replace(/[/:]/g, (c) => `\\${c}`).replace('"', "")}[^"]*", requireOwner`), path);
+  }
+  assert.match(routes, /row\.status === "PAID"\) throw fail\(409/, "Record it never touches a paid gift");
+  assert.match(routes, /Math\.round\(row\.amount \* 100\) !== Math\.round\(row\.giftAmount \* 100\)/, "amounts must agree");
+  const index = await src("src/index.js");
+  assert.match(index, /scheduleDailySast\(run, 2, 15\)/);
+  assert.match(index, /startWappointCheckLoop\(\);/);
+  const pay = await src("src/routes.payments.js");
+  assert.match(pay, /as "cardPaidOutOn"/);
+  assert.match(await src("public/admin/beta-sunset.js"), /paid out ' \+ dayShort\(t\.cardPaidOutOn\)/);
+  assert.match(await src("public/super/super-sunset.js"), /rule: 'WAPPoint check'[^;]*go: \['growth', 'Card giving'\]/);
+  assert.match(await src("public/super/beta.html"), /\/api\/super\/card-giving\/check-issues/);
+  const mig = await src("migrations/20261109_1000__wappoint_check.sql");
+  assert.match(mig, /create table if not exists wappoint_transactions/);
+  assert.match(mig, /unique \(ckey, wappoint_id\)/);
+});

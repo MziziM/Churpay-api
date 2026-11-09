@@ -3624,6 +3624,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     feeds.subscriptionInvoices=(window.betaLive&&window.betaLive.subscriptionInvoices)||null;
     feeds.appErrors=(window.betaLive&&window.betaLive.appErrors)||null;
     feeds.staffDuplicates=(window.betaLive&&window.betaLive.staffDuplicates)||null;
+    feeds.cardChecks=(window.betaLive&&window.betaLive.cardChecks)||null;
     feeds.salesLeads=(window.betaLive&&window.betaLive.salesLeads)||null;
     feeds.salesReport=(window.betaLive&&window.betaLive.salesReport)||null;
     feeds.salesAll=(window.betaLive&&window.betaLive.salesAll)||null;
@@ -3646,6 +3647,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     apiRequest('/api/super/ai/usage').catch(function(){ return null; }).then(function(res){ if(window.betaLive!==feeds || !res) return; feeds.aiUsage=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/app-errors').catch(function(){ return { errors:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.appErrors=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/subscription-invoices').catch(function(){ return { invoicingReady:false, invoices:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.subscriptionInvoices=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+    // card gifts and WAPPoint's sales that do not agree (nightly WAPPoint check, owner only; 2026-11-09)
+    apiRequest('/api/super/card-giving/check-issues').catch(function(){ return { issues:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.cardChecks=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/email-bounces').catch(function(){ return { bounces:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.emailBounces=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
   }
   // Subscription invoices (Money): Churpay's billing details, and closing an invoice once the EFT has arrived.

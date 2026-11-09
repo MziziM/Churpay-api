@@ -1,13 +1,16 @@
 // Owner › Growth › Card giving (founder 2026-11-06): switch card giving on for a church with its WAPPoint merchant
 // number, see each church's devices and recorded card gifts, and switch it off again. Owner only.
 import express from "express";
-import { CARD_MACHINE_CHANNEL, CARD_MACHINE_DEVICE_MODE } from "./card-machine.js";
+import { CARD_MACHINE_CHANNEL, CARD_MACHINE_DEVICE_MODE, CARD_MACHINE_PROVIDER, CARD_MACHINE_SOURCE } from "./card-machine.js";
 import { churchVolumes, recentMonths } from "./card-giving-volume.js";
+import { applyPaymentEvent } from "./payments/apply-payment-event.js";
+import { listWappointIssues, runWappointCheck, wappointCheckConfig, wappointCheckSummary } from "./wappoint-check.js";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MERCHANT_NO = /^[0-9A-Za-z-]{4,32}$/;
 export const HALO_MERCHANT_ID = /^[0-9A-Za-z-]{1,40}$/;
+export const WAPPOINT_CKEY = /^[0-9A-Za-z]{1,10}$/;
 
 export function createCardGivingRouter({ db, requireSuperRole }) {
   const r = express.Router();
@@ -27,6 +30,7 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
     const [churches, all] = await Promise.all([
       db.any(
         `select s.church_id as id, c.name, coalesce(c.is_demo, false) as "isDemo", s.enabled, s.merchant_no as "merchantNo", s.halo_merchant_id as "haloMerchantId",
+                s.wappoint_ckey as "wappointCkey",
                 s.updated_at as "updatedAt",
                 (select count(*)::int from members m where m.church_id = s.church_id and m.account_type = 'DEVICE'
                    and m.device_mode = $1) as devices,
@@ -61,11 +65,15 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
         churches: new Set(live.map((r) => String(r.churchId))).size,
       };
     });
+    // the nightly WAPPoint check: per church, and whether it is switched on (tables exist from 2026-11-09)
+    const config = wappointCheckConfig();
+    const byChurch = await wappointCheckSummary(db);
     res.json({
       ok: true,
-      churches: churches.map((c) => ({ ...c, volume: volumes[String(c.id)] || empty })),
+      churches: churches.map((c) => ({ ...c, volume: volumes[String(c.id)] || empty, check: byChurch[String(c.id)] || null })),
       totals,
       allChurches: all,
+      check: { enabled: config.enabled, hasToken: Boolean(config.token) },
     });
   }));
 
@@ -82,10 +90,23 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
     const haloTyped = req.body?.haloMerchantId === undefined ? undefined : String(req.body.haloMerchantId ?? "").replace(/\s+/g, "");
     if (haloTyped && !HALO_MERCHANT_ID.test(haloTyped)) throw fail(400, "A Halo merchant ID is letters or digits, up to 40.");
     const current = await db.oneOrNone(
-      `select merchant_no as "merchantNo", halo_merchant_id as "haloMerchantId" from church_card_giving_settings where church_id = $1`,
+      `select merchant_no as "merchantNo", halo_merchant_id as "haloMerchantId", wappoint_ckey as "wappointCkey"
+         from church_card_giving_settings where church_id = $1`,
       [churchId]
     );
     const haloMerchantId = haloTyped === undefined ? current?.haloMerchantId || null : haloTyped || null;
+    // WAPPoint company key (CKEY) for the nightly check: "" clears it, absent keeps it
+    const ckeyTyped = req.body?.wappointCkey === undefined ? undefined : String(req.body.wappointCkey ?? "").replace(/\s+/g, "").toUpperCase();
+    if (ckeyTyped && !WAPPOINT_CKEY.test(ckeyTyped)) throw fail(400, "A WAPPoint company key (CKEY) is up to 10 letters or digits, like WH2642.");
+    const wappointCkey = ckeyTyped === undefined ? current?.wappointCkey || null : ckeyTyped || null;
+    if (wappointCkey) {
+      const same = await db.oneOrNone(
+        `select c.name from church_card_giving_settings s join churches c on c.id = s.church_id
+          where s.wappoint_ckey = $1 and s.church_id <> $2 limit 1`,
+        [wappointCkey, churchId]
+      );
+      if (same) throw fail(409, `That WAPPoint company key is already set for ${same.name}.`);
+    }
     const merchantNo = typed || current?.merchantNo || null;
     if (enabled && !merchantNo) throw fail(400, "Type the church's WAPPoint merchant number first. Card gifts are only recorded from that account.");
     if (merchantNo) {
@@ -97,13 +118,78 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
       if (other) throw fail(409, `That WAPPoint merchant number is already set for ${other.name}.`);
     }
     await db.none(
-      `insert into church_card_giving_settings (church_id, enabled, merchant_no, halo_merchant_id, updated_by, updated_at)
-       values ($1, $2, $3, $5, $4, now())
+      `insert into church_card_giving_settings (church_id, enabled, merchant_no, halo_merchant_id, wappoint_ckey, updated_by, updated_at)
+       values ($1, $2, $3, $5, $6, $4, now())
        on conflict (church_id) do update set enabled = excluded.enabled, merchant_no = excluded.merchant_no,
-         halo_merchant_id = excluded.halo_merchant_id, updated_by = excluded.updated_by, updated_at = now()`,
-      [churchId, enabled, merchantNo, who(req), haloMerchantId]
+         halo_merchant_id = excluded.halo_merchant_id, wappoint_ckey = excluded.wappoint_ckey, updated_by = excluded.updated_by, updated_at = now()`,
+      [churchId, enabled, merchantNo, who(req), haloMerchantId, wappointCkey]
     );
-    res.json({ ok: true, church: church.name, enabled, merchantNo, haloMerchantId });
+    res.json({ ok: true, church: church.name, enabled, merchantNo, haloMerchantId, wappointCkey });
+  }));
+
+  // ---- Nightly WAPPoint check (2026-11-09) ----------------------------------------------------------------------
+  // what needs the owner (also on Admin › Alerts)
+  r.get("/card-giving/check-issues", requireOwner, wrap(async (_req, res) => {
+    res.json({ ok: true, issues: await listWappointIssues(db) });
+  }));
+
+  // run the check now instead of waiting for the night
+  r.post("/card-giving/check/run", requireOwner, wrap(async (_req, res) => {
+    const out = await runWappointCheck({ db });
+    if (!out.ran) throw fail(409, out.reason === "no token" ? "The WAPPoint token is not on the servers yet." : "The WAPPoint check is switched off on the servers.");
+    res.json({ ok: true, ...out });
+  }));
+
+  // WAPPoint approved the sale but the gift is still waiting: the owner records it after looking. Same church, same
+  // amount, and the gift must be a card gift that is not paid yet.
+  r.post("/card-giving/check-issues/:id/record", requireOwner, wrap(async (req, res) => {
+    const id = String(req.params.id || "");
+    if (!/^\d{1,18}$/.test(id)) throw fail(400, "Unknown WAPPoint sale.");
+    const row = await db.oneOrNone(
+      `select w.id, w.ckey, w.wappoint_id as "wappointId", w.amount::float8 as amount, w.approved, w.church_id as "wChurch", w.raw,
+              pi.id as "giftId", pi.church_id as "giftChurch", pi.status, pi.channel, pi.m_payment_id as "reference",
+              coalesce(pi.amount_gross, pi.amount)::float8 as "giftAmount"
+         from wappoint_transactions w join payment_intents pi on pi.id = w.payment_intent_id where w.id = $1`,
+      [id]
+    );
+    if (!row) throw fail(404, "That WAPPoint sale has no Churpay gift to record.");
+    if (!row.approved) throw fail(409, "WAPPoint did not approve that sale.");
+    if (row.channel !== "card_machine" || String(row.wChurch) !== String(row.giftChurch)) throw fail(409, "That sale and gift are not the same church's card gift.");
+    if (row.status === "PAID") throw fail(409, "That gift is already recorded.");
+    if (Math.round(row.amount * 100) !== Math.round(row.giftAmount * 100)) throw fail(409, "WAPPoint's amount and the gift's amount differ.");
+    await applyPaymentEvent({
+      provider: CARD_MACHINE_PROVIDER,
+      intentId: row.giftId,
+      providerIntentRef: row.reference,
+      providerRef: row.wappointId,
+      providerEventId: `wappoint-check:${row.ckey}:${row.wappointId}:PAID`,
+      status: "PAID",
+      amount: row.giftAmount,
+      churchId: row.giftChurch,
+      source: CARD_MACHINE_SOURCE,
+      payload: { amount_gross: row.giftAmount, wappoint: row.raw },
+      metadata: { wappointCheck: { recordedBy: who(req), wappointId: row.wappointId } },
+    });
+    await db.none(`update wappoint_transactions set reviewed_at = now(), reviewed_by = $2, review_note = 'recorded' where id = $1`, [id, who(req)]);
+    res.json({ ok: true });
+  }));
+
+  // looked at and set aside, with a note: a WAPPoint sale (kind sale) or a recorded gift WAPPoint has no sale for (kind gift)
+  r.post("/card-giving/check-issues/:kind/:id/dismiss", requireOwner, wrap(async (req, res) => {
+    const kind = String(req.params.kind || "");
+    const id = String(req.params.id || "");
+    const note = String(req.body?.note || "").trim().slice(0, 300) || null;
+    if (kind === "sale" && /^\d{1,18}$/.test(id)) {
+      await db.none(`update wappoint_transactions set reviewed_at = now(), reviewed_by = $2, review_note = $3 where id = $1`, [id, who(req), note]);
+    } else if (kind === "gift" && UUID.test(id)) {
+      await db.none(
+        `update payment_intents set wappoint_check_reviewed_at = now(),
+           metadata = coalesce(metadata,'{}'::jsonb) || jsonb_build_object('wappointCheckNote', $3::text, 'wappointCheckBy', $2::text)
+         where id = $1 and channel = 'card_machine'`,
+        [id, who(req), note || ""]
+      );
+    } else throw fail(400, "Unknown item.");
+    res.json({ ok: true });
   }));
 
   return r;

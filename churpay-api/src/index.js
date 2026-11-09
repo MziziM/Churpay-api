@@ -28,6 +28,7 @@ import { runPageCheck } from "./page-check.js";
 import { runRetention } from "./retention-job.js";
 import { runCrmMailInbox } from "./crm-mail-inbox.js";
 import { runAppStoreStats } from "./app-store-stats.js";
+import { runWappointCheck, wappointCheckConfig } from "./wappoint-check.js";
 import { runGrowthSubscriptionRetryJobs } from "./growth-subscription-retry-jobs.js";
 import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
 import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
@@ -1846,6 +1847,17 @@ function startPayoutReconciliationLoop() {
   scheduleDailySast(run, 2, 0);
 }
 
+// WAPPoint's record of each card gift and payout against ours, nightly at 02:15 (2026-11-09). Off until the servers
+// have WAPPOINT_CHECK_ENABLED=1 and WAPPOINT_API_TOKEN.
+function startWappointCheckLoop() {
+  if (!wappointCheckConfig().ready) return;
+  const run = async () => {
+    try { console.log("[jobs] wappoint check ran", JSON.stringify(await runWappointCheck({ db }))); }
+    catch (err) { console.error("[jobs] wappoint check failed", err?.message || err); }
+  };
+  scheduleDailySast(run, 2, 15);
+}
+
 // Paystack's record of each gift against ours, nightly at 03:30 (batch 3, 2026-10-09)
 function startPaystackFeeCheckLoop() {
   if (!parseBool(process.env.PAYSTACK_FEE_CHECK_ENABLED, true)) return;
@@ -2095,6 +2107,7 @@ async function boot() {
     startPayoutReconciliationLoop();
     startSuperPayoutDigestLoop();
     startPaystackFeeCheckLoop();
+    startWappointCheckLoop();
     startPageCheckLoop();
     startCrmMailInboxLoop();
     startAppStoreStatsLoop();
