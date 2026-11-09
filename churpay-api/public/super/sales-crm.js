@@ -1082,12 +1082,13 @@
       var acts=make('div','sales-crm-quick');
       var show=make('a','btn primary'); show.href='/super/docs/sales-presentation.html'; show.target='_blank'; show.rel='noopener'; show.appendChild(icon('presentation')); show.appendChild(document.createTextNode(' Present the slides'));
       var pdf=make('a','btn ghost'); pdf.href='/super/docs/Churpay-sales-presentation.pdf'; pdf.setAttribute('download','Churpay-sales-presentation.pdf'); pdf.appendChild(icon('file-type-pdf')); pdf.appendChild(document.createTextNode(' Download the PDF'));
-      // card giving with WAPPoint: prices, packages per plan and what to say (founder 2026-11-09: 'Add the button')
-      var prices=make('a','btn ghost'); prices.href='/super/docs/card-giving-prices.html'; prices.target='_blank'; prices.rel='noopener'; prices.appendChild(icon('credit-card')); prices.appendChild(document.createTextNode(' Card giving prices'));
-      acts.appendChild(show); acts.appendChild(pdf); acts.appendChild(prices); p.shell.appendChild(acts);
+      acts.appendChild(show); acts.appendChild(pdf); p.shell.appendChild(acts);
       p.shell.appendChild(make('p','sales-crm-fine','The slides open in a new tab. Use the arrow keys or Next to move, and the browser’s full-screen mode in the meeting.'));
       p.focus();
     });
+    // card giving with WAPPoint: prices, packages per plan and what to say, in its own button beside Presentation
+    // (founder 2026-11-09: 'i couldnt see sales button my crm to see these prices'); opens in a new tab like the slides
+    var pricesBtn=make('a','btn ghost'); pricesBtn.href='/super/docs/card-giving-prices.html'; pricesBtn.target='_blank'; pricesBtn.rel='noopener'; pricesBtn.setAttribute('data-crm','card-giving-prices'); pricesBtn.appendChild(icon('credit-card')); pricesBtn.appendChild(document.createTextNode(' Card giving prices'));
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     // AI in the CRM (founder 2026-10-19: 'build all'): ask the pipeline in plain words, and the month's coaching report
     var askBtn=make('button','btn ghost'); askBtn.type='button'; askBtn.setAttribute('data-crm','ask'); askBtn.appendChild(icon('sparkles')); askBtn.appendChild(document.createTextNode(' Ask')); askBtn.hidden=true;
@@ -1101,7 +1102,7 @@
     // churches by area from Google Maps, and from Facebook once Meta approves (founder 2026-10-16)
     var findBtn=make('button','btn ghost'); findBtn.type='button'; findBtn.setAttribute('data-crm','find'); findBtn.appendChild(icon('map-search')); findBtn.appendChild(document.createTextNode(' Find churches'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(reportBtn); headActions.appendChild(healthBtn); headActions.appendChild(askBtn); headActions.appendChild(coachBtn); headActions.appendChild(moreBtn); headActions.appendChild(findBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(planBtn); headActions.appendChild(callBtn); headActions.appendChild(visitsBtn); headActions.appendChild(notifBtn); headActions.appendChild(waitingBtn); headActions.appendChild(activityBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(ratingsBtn); headActions.appendChild(deckBtn); headActions.appendChild(pricesBtn); headActions.appendChild(reportBtn); headActions.appendChild(healthBtn); headActions.appendChild(askBtn); headActions.appendChild(coachBtn); headActions.appendChild(moreBtn); headActions.appendChild(findBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Rep')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
