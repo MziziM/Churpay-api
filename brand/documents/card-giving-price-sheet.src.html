@@ -39,6 +39,7 @@ html{scroll-behavior:smooth}
     <button type="button" data-go="machines"><span class="ci"><i class="ti ti-credit-card"></i></span><span class="qa-label">Machines</span></button>
     <button type="button" data-go="fees"><span class="ci"><i class="ti ti-receipt"></i></span><span class="qa-label">Card fees</span></button>
     <button type="button" data-go="which"><span class="ci"><i class="ti ti-list-check"></i></span><span class="qa-label">Which to offer</span></button>
+    <button type="button" data-go="packages"><span class="ci"><i class="ti ti-tag"></i></span><span class="qa-label">With each plan</span></button>
     <button type="button" data-go="say"><span class="ci"><i class="ti ti-message"></i></span><span class="qa-label">What to say</span></button>
     <button type="button" data-go="signup"><span class="ci"><i class="ti ti-id"></i></span><span class="qa-label">Signing up</span></button>
   </div>
@@ -51,13 +52,13 @@ html{scroll-behavior:smooth}
     <div class="nv-grid hy">
       <section class="card"><h3>Tap on Phone</h3><div class="sub">The church's own Android phone takes the card</div><div class="ic"><span class="ic-go" data-go="which"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Best start</em></span></div>
         <div class="close-num"><b class="num">R200</b><span>once, to switch it on (R230 with VAT)</span></div>
-        <div class="kpis two"><div><span>Each month</span><b class="num">R50</b></div><div><span>Free when cards top</span><b class="num">R5 000</b></div></div>
+        <div class="kpis two"><div><span>Each month</span><b class="num">R50</b></div><div><span>R50 falls away above</span><b class="num">R5 000</b></div></div>
         <div class="rows">
           <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Android phone with NFC</b><small>Settings › search "NFC". If it's there, the phone works. iPhones can't</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Cheapest</em></div>
         </div></section>
       <section class="card"><h3>Rent a card machine</h3><div class="sub">Repairs and replacements covered by WAPPoint</div><div class="ic"><span class="ic-go" data-go="machines"><i class="ti ti-arrow-up-right"></i><em class="ic-t">All machines</em></span></div>
         <div class="close-num"><b class="num">R239</b><span>a month for SquarePOS, incl. R50 insurance (R275 with VAT)</span></div>
-        <div class="kpis two"><div><span>Upfront</span><b class="num">R0</b></div><div><span>Free when cards top</span><b class="num">R15 000</b></div></div>
+        <div class="kpis two"><div><span>Upfront</span><b class="num">R0</b></div><div><span>Rental free above</span><b class="num">R15 000</b></div></div>
         <div class="rows">
           <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Printed slips?</b><small>PrintPOS, R349 a month, free above R45 000</small></span><em class="stw new">Option</em></div>
         </div></section>
@@ -73,9 +74,9 @@ html{scroll-behavior:smooth}
   <!-- ===== MACHINES ===== -->
   <div class="plan-sec" id="machines">
     <div class="sunset-page-head"><div><h3>Machines and what they cost</h3><p>Rental is what WAPPoint recommends: no warranty to worry about, and a broken machine is replaced.</p></div></div>
-    <section class="card"><h3>Monthly rental</h3><div class="sub">Rental + insurance, before VAT · the rental becomes free when the church's card giving tops the amount shown</div>
+    <section class="card"><h3>Monthly rental</h3><div class="sub">Rental + insurance, before VAT · the rental becomes free when the church's card giving tops the amount shown; the R50 insurance stays</div>
       <div class="page-table-wrap beta-app-list"><table aria-label="Machine rental prices">
-        <thead><tr><th>Option</th><th>Good for</th><th>Each month</th><th>With VAT</th><th>Free when cards top</th></tr></thead>
+        <thead><tr><th>Option</th><th>Good for</th><th>Each month</th><th>With VAT</th><th>Rental or R50 free above</th></tr></thead>
         <tbody>
           <tr><td><b>Tap on Phone</b></td><td>Any church with an Android phone that has NFC · R200 once to start</td><td class="t">R50</td><td class="t">R57,50</td><td class="t">R5 000</td></tr>
           <tr><td><b>SquarePOS</b></td><td>Small and growing churches · pocket-size, digital slips</td><td class="t">R189 + R50</td><td class="t">R274,85</td><td class="t">R15 000</td></tr>
@@ -83,7 +84,7 @@ html{scroll-behavior:smooth}
           <tr><td><b>PrintPOS</b></td><td>Churches that want printed slips · WAPPoint's best seller</td><td class="t">R299 + R50</td><td class="t">R401,35</td><td class="t">R45 000</td></tr>
         </tbody></table></div>
     </section>
-    <p class="plan-fine">Buying a machine outright is possible (SquarePOS R3 199, MiniPOS R3 795, PrintPOS R3 899 before VAT), but renting is the better offer: it costs nothing upfront and repairs are covered. Still to confirm with WAPPoint: whether the R50 insurance also falls away once the rental is free.</p>
+    <p class="plan-fine">Buying a machine outright is possible (SquarePOS R3 199, MiniPOS R3 795, PrintPOS R3 899 before VAT), but renting is the better offer: it costs nothing upfront and repairs are covered. The R50 insurance stays even when the rental is free, unless the church covers the machine on its own building insurance and sends WAPPoint the policy (Leigh Goosen, 6 Nov 2026).</p>
   </div>
 
   <!-- ===== CARD FEES ===== -->
@@ -113,9 +114,26 @@ html{scroll-behavior:smooth}
       <div class="rows">
         <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Under R5 000 a month</b><small>Tap on Phone: R200 to start, then R50 a month</small></span><em class="stw new">R200 + R50</em></div>
         <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>R5 000 – R15 000 a month</b><small>Tap on Phone: R200 to start, nothing monthly</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>R200 once</em></div>
-        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Over R15 000 a month</b><small>Rent a SquarePOS: nothing upfront, rental free. Add Tap on Phone for a second usher</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Free</em></div>
-        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Over R45 000 a month and wants slips</b><small>Rent a PrintPOS: free at this level</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Free</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Over R15 000 a month</b><small>Rent a SquarePOS: nothing upfront, rental free, R50 insurance stays. Add Tap on Phone for a second usher</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Rental free</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Over R45 000 a month and wants slips</b><small>Rent a PrintPOS: rental free at this level, R50 insurance stays</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Rental free</em></div>
         <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tent"/></svg><span><b>A conference or crusade coming up</b><small>Event rental for the days of the event</small></span><em class="stw new">Per event</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== PACKAGES (founder 2026-11-09: the church pays the R200 setup on every plan) ===== -->
+  <div class="plan-sec" id="packages">
+    <div class="sunset-page-head"><div><h3>Card giving with each Churpay plan</h3><p>The same on every plan: the church pays WAPPoint, and the Churpay plan price does not change.</p></div></div>
+    <section class="card"><h3>Packages</h3><div class="sub">Churpay plan prices as on the pricing slide · WAPPoint prices before VAT</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Card giving with each plan">
+        <thead><tr><th>Churpay plan</th><th>Plan price</th><th>Card giving</th><th>Who pays for card giving</th></tr></thead>
+        <tbody>
+          <tr><td><b>Starter</b></td><td class="t">R0</td><td>Tap on Phone (R200 setup, R50 a month until card giving tops R5 000) or a rented machine</td><td>The church, to WAPPoint</td></tr>
+          <tr><td><b>Growth</b></td><td class="t">R749 a month</td><td>Tap on Phone or a rented machine, same prices</td><td>The church, to WAPPoint</td></tr>
+          <tr><td><b>Church+</b></td><td class="t">R2 249 a month</td><td>Tap on Phone and a rented machine for the main door, same prices</td><td>The church, to WAPPoint</td></tr>
+        </tbody></table></div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Churpay adds no fee on card gifts</b><small>On every plan. The card fee (from 2,75%) is WAPPoint’s and comes off before the church is paid</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>No Churpay fee</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-call"/></svg><span><b>The R200 setup is the church’s</b><small>Paid to WAPPoint when Tap on Phone is switched on. Don’t offer to waive it</small></span><em class="stw new">R200</em></div>
       </div></section>
   </div>
 
