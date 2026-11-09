@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+// Founder 2026-11-09: 'on crm for reps and me add demo done tab'. Churches after their demo, not signed up yet; a rep
+// sees only their own (the same scope() as the pipeline), the owner sees all.
+const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+
+test("Demo done: sales sign-in, the pipeline's own rep scope, open churches only", async () => {
+  const src = await read("../src/routes.super-sales.js");
+  const route = src.slice(src.indexOf('"/sales/demo-done"'), src.indexOf('"/sales/leads"'));
+  assert.match(route, /requireSales/);
+  assert.match(route, /\$\{scope\(req, params\)\}/, "a rep sees only their own churches");
+  assert.match(route, /a\.kind = 'DEMO'/);
+  assert.match(route, /l\.stage not in \('TRIAL','WON','LOST'\)/);
+});
+
+test("Demo done tab sits after Pipeline in the owner CRM and the sales app, with the card giving prices", async () => {
+  const owner = await read("../public/super/beta.html");
+  const crm = owner.slice(owner.indexOf('data-sub="crm"'), owner.indexOf("</section>", owner.indexOf('data-sub="crm"')));
+  const pills = [...crm.matchAll(/qa-label">([^<]+)</g)].map((m) => m[1]);
+  const pages = [...crm.matchAll(/class="section-page[^"]*" data-page="([a-z-]+)"/g)].map((m) => m[1]);
+  assert.equal(pills.length, pages.length, "pills switch pages by position");
+  assert.equal(pills[pills.indexOf("Pipeline") + 1], "Demo done");
+  assert.equal(pages[pages.indexOf("pipeline") + 1], "crmdemodone");
+  const sales = await read("../public/super/sales-beta.html");
+  assert.match(sales, /data-tab="demodone"/);
+  assert.match(sales, /SalesCrm\.renderDemoDone\(\$\('slDemoDone'\),\{role:'SALES'\}\)/);
+  const js = await read("../public/super/sales-crm.js");
+  assert.match(js, /request\('\/demo-done'\)/);
+  assert.match(js, /\/super\/docs\/card-giving-prices\.html/);
+});

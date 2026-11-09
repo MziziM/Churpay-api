@@ -1242,6 +1242,30 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // CRM › Demo done (founder 2026-11-09: 'on crm for reps and me add demo done tab'): churches whose demo is done (a DEMO
+  // activity) and that have not signed up yet — not on trial, won or lost. A rep sees only their own; the owner sees all.
+  router.get(
+    "/sales/demo-done",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const params = [];
+      const rows = await db.any(
+        `select ${LEAD_COLUMNS}, d.at as "demoDoneAt", d.by as "demoDoneBy"
+         ${LEAD_FROM}
+         join lateral (
+           select max(a.created_at) as at, (array_agg(lower(a.actor_email) order by a.created_at desc))[1] as by
+             from sales_activities a where a.lead_id = l.id and a.kind = 'DEMO'
+         ) d on d.at is not null
+         where ${scope(req, params)} and l.stage not in ('TRIAL','WON','LOST')
+         order by d.at desc
+         limit 500`,
+        params
+      );
+      res.json({ leads: rows.map(present) });
+    })
+  );
+
   router.get(
     "/sales/leads",
     requireSales,

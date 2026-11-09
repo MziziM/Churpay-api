@@ -684,6 +684,35 @@
   }
   /* ---- which sources sell (owner, founder 2026-10-08): from lead to paying church, last 12 months ---- */
   var SOURCE_LABEL={BOOK_DEMO:'Booked a demo online',WEBSITE:'Signed up on churpay.com',REP_LINK:'A rep’s sign-up link',REFERRAL:'Referral',APP_STORE:'App store',CONFERENCE:'Conference',NETWORK:'Denomination or network',WALK_IN:'Walk-in or visit',RESEARCH:'Lead research',OTHER:'Lists and other'};
+  // CRM › Demo done (founder 2026-11-09: 'on crm for reps and me add demo done tab'): churches whose demo is done and that
+  // have not signed up yet, newest demo first, with the card giving prices to hand for the follow-up talk. A rep sees only
+  // their own churches (the server scopes it); the owner sees every rep's.
+  function renderDemoDone(host, opts){
+    opts=opts||{}; if(!host) return;
+    clear(host); host.classList.add('sales-crm','section-page-generated'); host.appendChild(make('p','table-count-note','Loading…'));
+    return request('/demo-done').then(function(d){
+      clear(host); var leads=d.leads||[];
+      var card=make('section','card sunset sales-crm-records'); card.setAttribute('data-sunset-record','1');
+      var top=make('div','sales-crm-quick'); top.style.justifyContent='space-between'; top.style.alignItems='flex-start';
+      var words=make('div'); words.appendChild(make('h3','','Demo done')); words.appendChild(make('p','table-count-note',leads.length?(leads.length+(leads.length===1?' church':' churches')+' after their demo, not signed up yet. Follow up while it is fresh.'):'Churches show here after their demo until they sign up.'));
+      var prices=make('a','btn ghost'); prices.href='/super/docs/card-giving-prices.html'; prices.target='_blank'; prices.rel='noopener'; prices.appendChild(icon('credit-card')); prices.appendChild(document.createTextNode(' Card giving prices'));
+      top.appendChild(words); top.appendChild(prices); card.appendChild(top);
+      var list=make('div','rows'); card.appendChild(list); host.appendChild(card);
+      if(!leads.length){ list.appendChild(illoRow('ob-laptop','No demos waiting','When a demo is marked done, the church shows here until it signs up, starts a trial or is lost.')); return; }
+      leads.forEach(function(l){
+        var days=Math.max(0,Math.floor((Date.now()-new Date(l.demoDoneAt).getTime())/864e5));
+        var meta=['Demo '+whenLabel(l.demoDoneAt),
+          opts.role!=='SALES'&&l.ownerName?'with '+String(l.ownerName).split(' ')[0]:null,
+          labelOf(STAGES,l.stage),
+          l.nextStep?('Next: '+l.nextStep+(l.nextStepAt?' '+whenLabel(l.nextStepAt):'')):'No next step yet'].filter(Boolean).join(' · ');
+        var r=illoRow('ob-laptop',l.churchName,meta,make('em','stw '+(days<=3?'ok':days<=7?'wait':'late'),days===0?'Today':days+(days===1?' day':' days')));
+        r.className='act'; r.setAttribute('role','button'); r.tabIndex=0;
+        var go=function(){ if(exposed.openLead) exposed.openLead(l.id); else toast('Open the Pipeline once, then try again'); };
+        r.addEventListener('click',go); r.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go(); } });
+        list.appendChild(r);
+      });
+    }).catch(function(err){ clear(host); host.appendChild(make('p','table-count-note',(err&&err.message)||'Could not load the demos')); });
+  }
   function renderSources(host){
     clear(host); host.classList.add('sales-crm','section-page-generated'); host.appendChild(make('p','table-count-note','Loading…'));
     request('/sources').then(function(d){ clear(host);
@@ -1643,6 +1672,7 @@
     /* ---- notifications: comments and assigned churches, unread count on the button (founder 2026-10-07) ---- */
     function paintNotifCount(n){ notifCount.hidden=!n; notifCount.textContent=n>99?'99+':String(n||''); notifBtn.setAttribute('aria-label','Notifications'+(n?', '+n+' unread':'')); updateRailBell(n); }
     exposed.openNotifications=function(){ openNotifications(); }; exposed.loadNotifCount=loadNotifCount;
+    exposed.openLead=function(id){ openLead(id); }; // Demo done opens a church in the same lead window
     function loadNotifCount(){ return request('/notifications').then(function(d){ paintNotifCount(d.unread||0); return d; }).catch(function(){ return null; }); }
     /* live (founder 2026-10-08: "real time"): a change to a church, a log entry, a proposal or a notification refreshes
        the list and the bell, and the church page that is open, unless a form is open on top (it waits until it closes) */
@@ -2895,5 +2925,5 @@
   if(IS_OWNER_PORTAL){ window.setTimeout(railCount,800); window.setInterval(railCount,120000); if(window.ChurpayLive) window.ChurpayLive.on(function(ev){ if(ev.t==='sales_notifications'||ev.t==='resync') railCount(); }); }
   // a file the API serves only with the token, fetched fresh each time (a payslip PDF changes when the run does)
   function fileBlob(path){ return fetch(API+path,{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'}).then(function(res){ if(!res.ok) return res.text().then(function(t){ var j=null; try{ j=JSON.parse(t); }catch(_e){} throw new Error((j&&j.error)||('HTTP '+res.status)); }); return res.blob(); }); }
-  window.SalesCrm={fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderFoundPage:renderFoundPage,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  window.SalesCrm={fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderFoundPage:renderFoundPage,renderDemoDone:renderDemoDone,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();
