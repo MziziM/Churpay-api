@@ -1078,11 +1078,13 @@
     // the standard sales presentation (founder 2026-10-11 'can you add it in my portal'): present it full screen or take the PDF
     var deckBtn=make('button','btn ghost'); deckBtn.type='button'; deckBtn.setAttribute('data-crm','presentation'); deckBtn.appendChild(icon('presentation')); deckBtn.appendChild(document.createTextNode(' Presentation'));
     deckBtn.addEventListener('click',function(){
-      var p=openPanel('Sales presentation','The slides a rep shows a church. 18 slides, the same as the PDF.','Presentation');
+      var p=openPanel('Sales presentation','The slides a rep shows a church. 21 slides, the same as the PDF.','Presentation');
       var acts=make('div','sales-crm-quick');
       var show=make('a','btn primary'); show.href='/super/docs/sales-presentation.html'; show.target='_blank'; show.rel='noopener'; show.appendChild(icon('presentation')); show.appendChild(document.createTextNode(' Present the slides'));
       var pdf=make('a','btn ghost'); pdf.href='/super/docs/Churpay-sales-presentation.pdf'; pdf.setAttribute('download','Churpay-sales-presentation.pdf'); pdf.appendChild(icon('file-type-pdf')); pdf.appendChild(document.createTextNode(' Download the PDF'));
-      acts.appendChild(show); acts.appendChild(pdf); p.shell.appendChild(acts);
+      // card giving with WAPPoint: prices, packages per plan and what to say (founder 2026-11-09: 'Add the button')
+      var prices=make('a','btn ghost'); prices.href='/super/docs/card-giving-prices.html'; prices.target='_blank'; prices.rel='noopener'; prices.appendChild(icon('credit-card')); prices.appendChild(document.createTextNode(' Card giving prices'));
+      acts.appendChild(show); acts.appendChild(pdf); acts.appendChild(prices); p.shell.appendChild(acts);
       p.shell.appendChild(make('p','sales-crm-fine','The slides open in a new tab. Use the arrow keys or Next to move, and the browser’s full-screen mode in the meeting.'));
       p.focus();
     });
