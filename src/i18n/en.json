@@ -2755,5 +2755,14 @@
   "Print labels instead": "Print labels instead",
   "A band on each child": "A band on each child",
   "Or scan the band or the parent's app": "Or scan the band or the parent's app",
-  "Band: {bands}": "Band: {bands}"
+  "Band: {bands}": "Band: {bands}",
+  "Who needs help?": "Who needs help?",
+  "Me": "Me",
+  "A church member": "A church member",
+  "Someone outside": "Someone outside",
+  "Only your pastor sees this. It is never shown to the care team or the congregation.": "Only your pastor sees this. It is never shown to the care team or the congregation.",
+  "Anything else your pastor should know": "Anything else your pastor should know",
+  "Which member": "Which member",
+  "Tell my pastor": "Tell my pastor",
+  "Write which member this is for.": "Write which member this is for."
 }

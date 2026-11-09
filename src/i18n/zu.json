@@ -2755,5 +2755,14 @@
   "Print labels instead": "Phrinta amalebula esikhundleni salokho",
   "A band on each child": "Ibhande enganeni ngayinye",
   "Or scan the band or the parent's app": "Noma skena ibhande noma i-app yomzali",
-  "Band: {bands}": "Ibhande: {bands}"
+  "Band: {bands}": "Ibhande: {bands}",
+  "Who needs help?": "Ubani odinga usizo?",
+  "Me": "Mina",
+  "A church member": "Ilungu lesonto",
+  "Someone outside": "Umuntu wangaphandle",
+  "Only your pastor sees this. It is never shown to the care team or the congregation.": "Umfundisi wakho kuphela obona lokhu. Akukaze kuboniswe ithimba lokunakekela noma abazalwane.",
+  "Anything else your pastor should know": "Kukhona okunye umfundisi wakho okufanele akwazi",
+  "Which member": "Yiliphi ilungu",
+  "Tell my pastor": "Tshela umfundisi wami",
+  "Write which member this is for.": "Bhala ukuthi lokhu kungelaliphi ilungu."
 }

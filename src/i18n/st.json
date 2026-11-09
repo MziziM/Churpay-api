@@ -2755,5 +2755,14 @@
   "Print labels instead": "Hatisa dileibole ho e na le moo",
   "A band on each child": "Lebanta ho ngwana ka mong",
   "Or scan the band or the parent's app": "Kapa skena lebanta kapa app ya motswadi",
-  "Band: {bands}": "Lebanta: {bands}"
+  "Band: {bands}": "Lebanta: {bands}",
+  "Who needs help?": "Ke mang ya hlokang thuso?",
+  "Me": "Nna",
+  "A church member": "Setho sa kereke",
+  "Someone outside": "Motho wa ka ntle",
+  "Only your pastor sees this. It is never shown to the care team or the congregation.": "Ke moruti wa hao feela ya bonang sena. Ha se ke se bontshwa sehlopha sa tlhokomelo kapa phutheho.",
+  "Anything else your pastor should know": "E nngwe ntho eo moruti wa hao a lokelang ho e tseba",
+  "Which member": "Ke setho sefe",
+  "Tell my pastor": "Bolella moruti wa ka",
+  "Write which member this is for.": "Ngola hore sena ke sa setho sefe."
 }

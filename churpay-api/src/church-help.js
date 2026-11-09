@@ -16,6 +16,9 @@ export const HELP_STATUSES = ["NEW", "ASSIGNED", "IN_PROGRESS", "HELPED", "DECLI
 export const HELP_URGENCIES = ["LOW", "NORMAL", "URGENT"];
 export const HELP_FOR_WHOM = ["COMMUNITY", "MEMBER", "SELF"];
 const OPEN_STATUSES = ["NEW", "ASSIGNED", "IN_PROGRESS"];
+// Help a member asks for themselves goes to the pastor only (founder 2026-11-09: "help for myself should go to pastor
+// only"): not admins, not the care team, never the congregation. Every staff read and write checks this.
+const seesOwnNeeds = (req) => String(req.user?.role || "").toLowerCase() === "pastor";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const str = (v, max = 400) => String(v == null ? "" : v).trim().slice(0, max);
@@ -80,16 +83,19 @@ const NEED_WORD = {
  *  Pastors and admins only: this is not congregation-wide, and volunteers do not hold the queue. */
 async function notifyStaffOfNeed(db, { churchId, request, raisedByName }) {
   try {
+    const self = request.for_whom === "SELF";
     const staffRows = await db.manyOrNone(
       `select id from members
         where church_id = $1 and deleted_at is null
-          and lower(coalesce(role, '')) in ('pastor', 'admin')
+          and lower(coalesce(role, '')) = any($2)
         limit 25`,
-      [churchId]
+      [churchId, self ? ["pastor"] : ["pastor", "admin"]]
     );
     const where = [request.suburb, request.city].filter(Boolean).join(", ");
     const urgent = request.urgency === "URGENT";
-    const body = `${raisedByName || "A member"} reported ${NEED_WORD[request.need_type] || "a need"}`
+    const body = self
+      ? `${raisedByName || "A member"} asked you for ${NEED_WORD[request.need_type] || "help"}. ${urgent ? "Marked urgent. " : ""}Only the pastor sees this. Open Care.`
+      : `${raisedByName || "A member"} reported ${NEED_WORD[request.need_type] || "a need"}`
       + `${request.household_name ? ` for ${request.household_name}` : ""}`
       + `${where ? ` in ${where}` : ""}. ${urgent ? "Marked urgent. " : ""}Open Care to send someone.`;
     for (const row of staffRows) {
@@ -156,7 +162,8 @@ export function createChurchHelpRouter({ db, requireAuth, staff, permission, gro
     if (!title) throw fail(400, "Say in a few words what is needed.");
     const forWhom = pick(b.forWhom, HELP_FOR_WHOM, "COMMUNITY");
     const subjectMemberPk = forWhom === "SELF" ? req.user.id : (uuidLike(b.subjectMemberPk) ? b.subjectMemberPk : null);
-    if (forWhom === "MEMBER" && !subjectMemberPk) throw fail(400, "Choose which member this is for.");
+    // a member is named, not picked: members do not browse the church's people (2026-11-09)
+    if (forWhom === "MEMBER" && !subjectMemberPk && !str(b.householdName, 180)) throw fail(400, "Write which member this is for.");
 
     const row = await db.one(
       `insert into church_help_requests
@@ -210,6 +217,7 @@ export function createChurchHelpRouter({ db, requireAuth, staff, permission, gro
     const onlyOpen = str(req.query.open, 5) === "1";
     const where = ["r.church_id = $1"];
     const params = [church(req)];
+    if (!seesOwnNeeds(req)) where.push("r.for_whom <> 'SELF'");
     if (HELP_STATUSES.includes(status)) { params.push(status); where.push(`r.status = $${params.length}`); }
     else if (onlyOpen) { params.push(OPEN_STATUSES); where.push(`r.status = any($${params.length})`); }
 
@@ -227,8 +235,8 @@ export function createChurchHelpRouter({ db, requireAuth, staff, permission, gro
          count(*) filter (where status in ('ASSIGNED','IN_PROGRESS'))::int as "inHand",
          count(*) filter (where status = 'HELPED')::int as "helped",
          count(*) filter (where status in ('NEW','ASSIGNED','IN_PROGRESS') and urgency = 'URGENT')::int as "urgent"
-       from church_help_requests where church_id = $1`,
-      [church(req)]
+       from church_help_requests where church_id = $1 and ($2::boolean or for_whom <> 'SELF')`,
+      [church(req), seesOwnNeeds(req)]
     );
     res.json({ ok: true, requests: rows.map((x) => rowToRequest(x)), counts });
   });
@@ -237,7 +245,7 @@ export function createChurchHelpRouter({ db, requireAuth, staff, permission, gro
   admin("patch", "/admin/church-life/help-requests/:id", "followups.write", async (req, res) => {
     if (!uuidLike(req.params.id)) throw fail(400, "A valid request reference is required.");
     const existing = await db.oneOrNone(`select * from church_help_requests where id=$1 and church_id=$2`, [req.params.id, church(req)]);
-    if (!existing) throw fail(404, "That request was not found.");
+    if (!existing || (existing.for_whom === "SELF" && !seesOwnNeeds(req))) throw fail(404, "That request was not found.");
     const b = req.body || {};
 
     let assignedMemberPk = existing.assigned_member_pk;

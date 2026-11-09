@@ -55,6 +55,8 @@ export function HelpNeededScreen({ navigation, route }) {
   const [form, setForm] = useState(EMPTY);
   const [urgency, setUrgency] = useState("NORMAL");
   const [knows, setKnows] = useState(false);
+  // who the help is for (founder 2026-11-09): me (the pastor only sees it), a church member, or someone outside
+  const [forWhom, setForWhom] = useState("COMMUNITY");
   const auth = useContext(AuthContext);
   const profile = auth?.profile || null;
   const isStaff = STAFF_ROLES.test(String(profile?.role || ""));
@@ -132,8 +134,14 @@ export function HelpNeededScreen({ navigation, route }) {
     setBusy(true);
     setNotice("");
     try {
-      const out = await raiseHelpRequest({ ...form, forWhom: "COMMUNITY", urgency, householdKnows: knows });
-      setForm(EMPTY); setUrgency("NORMAL"); setKnows(false);
+      if (forWhom === "MEMBER" && !form.householdName.trim()) { appAlert(t("Someone needs help"), t("Write which member this is for.")); setBusy(false); return; }
+      const body = forWhom === "SELF"
+        ? { needType: form.needType, title: form.title, details: form.details }
+        : forWhom === "MEMBER"
+          ? { needType: form.needType, title: form.title, details: form.details, householdName: form.householdName, contactPhone: form.contactPhone, householdKnows: knows }
+          : { ...form, householdKnows: knows };
+      const out = await raiseHelpRequest({ ...body, forWhom, urgency });
+      setForm(EMPTY); setUrgency("NORMAL"); setKnows(false); setForWhom("COMMUNITY");
       setMode("list");
       setNotice(out?.message || t("Thank you."));
       await load();
@@ -202,11 +210,21 @@ export function HelpNeededScreen({ navigation, route }) {
     return (
       <Screen>
         <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setMode("list")} />} />
+        <SectionLabel>{t("Who needs help?")}</SectionLabel>
+        <Chips
+          options={[{ key: "SELF", label: t("Me") }, { key: "MEMBER", label: t("A church member") }, { key: "COMMUNITY", label: t("Someone outside") }]}
+          value={forWhom}
+          onChange={setForWhom}
+        />
         <View style={[cardStyle, { backgroundColor: art.pale2 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-            <Illo id="ob-house" width={ui(40)} />
+            <Illo id={forWhom === "SELF" ? "ob-church" : forWhom === "MEMBER" ? "ob-people" : "ob-house"} width={ui(40)} />
             <Text style={[body, { flex: 1 }]}>
-              {t("They do not have to come to your church. Tell your church what you saw and they decide who goes.")}
+              {forWhom === "SELF"
+                ? t("Only your pastor sees this. It is never shown to the care team or the congregation.")
+                : forWhom === "MEMBER"
+                  ? t("Only your church staff and whoever they send can see what you report. It is never shown to the congregation.")
+                  : t("They do not have to come to your church. Tell your church what you saw and they decide who goes.")}
             </Text>
           </View>
         </View>
@@ -214,14 +232,23 @@ export function HelpNeededScreen({ navigation, route }) {
         <SectionLabel>{t("What is needed")}</SectionLabel>
         <Chips options={NEEDS.map((n) => ({ key: n.key, label: t(n.label) }))} value={form.needType} onChange={(v) => set("needType", v)} />
         <TextField label={t("In a few words")} value={form.title} onChangeText={(v) => set("title", v)} placeholder={t("Two broken windows since the storm")} />
-        <TextField label={t("Anything else the church should know")} value={form.details} onChangeText={(v) => set("details", v)} placeholder={t("A grandmother and three children live there")} />
+        <TextField label={forWhom === "SELF" ? t("Anything else your pastor should know") : t("Anything else the church should know")} value={form.details} onChangeText={(v) => set("details", v)} placeholder={forWhom === "SELF" ? "" : t("A grandmother and three children live there")} />
 
+        {forWhom === "MEMBER" ? (
+          <>
+            <TextField label={t("Which member")} value={form.householdName} onChangeText={(v) => set("householdName", v)} placeholder="Thandi Mokoena" />
+            <TextField label={t("A phone number, if you have one")} value={form.contactPhone} onChangeText={(v) => set("contactPhone", v)} keyboardType="phone-pad" placeholder="083 000 0000" />
+          </>
+        ) : null}
+
+        {forWhom === "COMMUNITY" ? (<>
         <SectionLabel>{t("Who and where")}</SectionLabel>
         <TextField label={t("The family or person")} value={form.householdName} onChangeText={(v) => set("householdName", v)} placeholder={t("The Dlamini family")} />
         <TextField label={t("Street address")} value={form.addressLine1} onChangeText={(v) => set("addressLine1", v)} placeholder="27 Vilakazi Street" />
         <TextField label={t("Suburb")} value={form.suburb} onChangeText={(v) => set("suburb", v)} placeholder="Orlando West" />
         <TextField label={t("How to find it")} value={form.directions} onChangeText={(v) => set("directions", v)} placeholder={t("Blue gate opposite the spaza")} />
         <TextField label={t("A phone number, if you have one")} value={form.contactPhone} onChangeText={(v) => set("contactPhone", v)} keyboardType="phone-pad" placeholder="083 000 0000" />
+        </>) : null}
 
         <SectionLabel>{t("How soon")}</SectionLabel>
         <Chips
@@ -230,7 +257,7 @@ export function HelpNeededScreen({ navigation, route }) {
           onChange={setUrgency}
         />
 
-        <View style={cardStyle}>
+        {forWhom !== "SELF" ? (<View style={cardStyle}>
           <Text style={body}>{t("Do they know you are telling the church?")}</Text>
           <Chips
             options={[{ key: "yes", label: t("Yes, they asked") }, { key: "no", label: t("No, I noticed it") }]}
@@ -240,9 +267,9 @@ export function HelpNeededScreen({ navigation, route }) {
           <Text style={label}>
             {t("This is only so whoever goes knows how to start. Nobody else in the church sees this.")}
           </Text>
-        </View>
+        </View>) : null}
 
-        <WideButton label={t("Tell my church")} onPress={submit} loading={busy} disabled={!form.title.trim()} />
+        <WideButton label={forWhom === "SELF" ? t("Tell my pastor") : t("Tell my church")} onPress={submit} loading={busy} disabled={!form.title.trim()} />
         <WideButton label={t("Cancel")} tone="ghost" onPress={() => setMode("list")} />
       </Screen>
     );
