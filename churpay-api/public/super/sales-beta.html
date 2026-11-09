@@ -76,6 +76,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <nav class="nav" id="nav">
       <button class="active" data-tab="pipeline"><i class="ti ti-chart-line" aria-hidden="true"></i> Pipeline</button>
       <button data-tab="demodone"><i class="ti ti-presentation" aria-hidden="true"></i> Demo done</button>
+      <button data-tab="cardgiving"><i class="ti ti-credit-card" aria-hidden="true"></i> Card giving prices</button>
       <button data-tab="found"><i class="ti ti-photo-search" aria-hidden="true"></i> Found</button>
       <button data-tab="commission"><i class="ti ti-coins" aria-hidden="true"></i> Commission</button>
       <button data-tab="hours"><i class="ti ti-clock" aria-hidden="true"></i> Hours</button>
@@ -118,6 +119,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       </div>
     </div>
     <div id="slDemoDone"></div>
+  </section>
+
+  <!-- CARD GIVING PRICES (founder 2026-11-09: 'why they are not part of crm'): WAPPoint prices, packages and what to say -->
+  <section class="panel" data-panel="cardgiving">
+    <div id="slCardGiving" class="lock"></div>
   </section>
 
   <!-- FOUND (founder 2026-10-17): churches waiting to be checked before they join the pipeline (sales-crm.js) -->
@@ -260,6 +266,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   // the statement is fetched the first time the tab is opened, and again each time after
   nav.querySelector('button[data-tab="found"]').addEventListener('click',function(){ SalesCrm.renderFoundPage($('slFound'),{role:'SALES'}); });
   nav.querySelector('button[data-tab="demodone"]').addEventListener('click',function(){ SalesCrm.renderDemoDone($('slDemoDone'),{role:'SALES'}); });
+  nav.querySelector('button[data-tab="cardgiving"]').addEventListener('click',function(){ SalesCrm.renderCardGiving($('slCardGiving')); });
   nav.querySelector('button[data-tab="commission"]').addEventListener('click',function(){ SalesCrm.renderCommission($('slCommission'),{canPay:false}); });
   // the Today clock above the pipeline, and the Hours tab (founder 2026-10-19: clock in)
   var clockCard=window.ChurpayClock?ChurpayClock.card($('slClock')):null, hoursTab=null;

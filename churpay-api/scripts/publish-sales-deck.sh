@@ -10,8 +10,9 @@ CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 mkdir -p "$OUT"
 python3 "$DOCS/build.py" >/dev/null
 cp "$DOCS/dist/sales-presentation.html" "$OUT/sales-presentation.html"
-# the reps' card-giving price sheet (founder 2026-11-09: 'Add the button' in Sales › Presentation)
-cp "$DOCS/dist/card-giving-price-sheet.html" "$OUT/card-giving-prices.html"
+# the reps' card-giving price sheet, shown INSIDE the CRM as the Card giving tab (founder 2026-11-09: 'why they are not
+# part of crm'): served by GET /api/super/sales/card-giving-prices from src/data, like the plans
+cp "$DOCS/dist/card-giving-price-sheet.html" "$ROOT/churpay-api/src/data/card-giving-prices.html"
 "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer --virtual-time-budget=8000 \
   --print-to-pdf="$OUT/Churpay-sales-presentation.pdf" "file://$DOCS/dist/sales-presentation.html" 2>/dev/null
 cp "$OUT/Churpay-sales-presentation.pdf" "$ROOT/presentations/Churpay-sales-presentation.pdf" 2>/dev/null || true

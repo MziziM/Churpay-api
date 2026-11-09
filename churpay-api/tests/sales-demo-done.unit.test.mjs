@@ -28,5 +28,26 @@ test("Demo done tab sits after Pipeline in the owner CRM and the sales app, with
   assert.match(sales, /SalesCrm\.renderDemoDone\(\$\('slDemoDone'\),\{role:'SALES'\}\)/);
   const js = await read("../public/super/sales-crm.js");
   assert.match(js, /request\('\/demo-done'\)/);
-  assert.match(js, /\/super\/docs\/card-giving-prices\.html/);
+  assert.match(js, /openCardGivingTab/);
+  assert.doesNotMatch(js, /\/super\/docs\/card-giving-prices\.html/, "the prices are a CRM tab, not another page");
+});
+
+test("Card giving prices: a CRM tab in both apps, served only to signed-in sales staff", async () => {
+  const src = await read("../src/routes.super-sales.js");
+  const route = src.slice(src.indexOf('"/sales/card-giving-prices"'), src.indexOf('"/sales/demo-done"'));
+  assert.match(route, /requireSales/);
+  assert.match(route, /planResponse\(html, req\)/);
+  const owner = await read("../public/super/beta.html");
+  const crm = owner.slice(owner.indexOf('data-sub="crm"'), owner.indexOf("</section>", owner.indexOf('data-sub="crm"')));
+  const pills = [...crm.matchAll(/qa-label">([^<]+)</g)].map((m) => m[1]);
+  const pages = [...crm.matchAll(/class="section-page[^"]*" data-page="([a-z-]+)"/g)].map((m) => m[1]);
+  assert.equal(pills[pills.indexOf("Demo done") + 1], "Card giving prices");
+  assert.equal(pages[pages.indexOf("crmdemodone") + 1], "crmcardgiving");
+  const sales = await read("../public/super/sales-beta.html");
+  assert.match(sales, /data-tab="cardgiving"/);
+  const { planParts } = await import("../src/plan-fragment.js");
+  const p = planParts(await read("../src/data/card-giving-prices.html"));
+  assert.equal(p.title, "Card giving prices");
+  assert.ok(p.content.startsWith('<section class="card beta-guide"'));
+  assert.doesNotMatch(p.content, /<script/);
 });

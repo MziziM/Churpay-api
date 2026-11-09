@@ -289,6 +289,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button class="active" type="button"><span class="ci"><i class="ti ti-layout-dashboard" aria-hidden="true"></i></span><span class="qa-label">Overview</span></button>
       <button type="button"><span class="ci"><i class="ti ti-list-details" aria-hidden="true"></i></span><span class="qa-label">Pipeline</span></button>
       <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Demo done</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-credit-card" aria-hidden="true"></i></span><span class="qa-label">Card giving prices</span></button>
       <button type="button"><span class="ci"><i class="ti ti-photo-search" aria-hidden="true"></i></span><span class="qa-label">Found</span></button>
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
       <button type="button"><span class="ci"><i class="ti ti-star" aria-hidden="true"></i></span><span class="qa-label">Ratings</span></button>
@@ -299,6 +300,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="pipeline"><div id="suSalesCrm"></div></div>
     <!-- DEMO DONE (founder 2026-11-09): churches after their demo, not signed up yet (sales-crm.js renderDemoDone) -->
     <div class="section-page" data-page="crmdemodone"><div id="suCrmDemoDone"></div></div>
+    <!-- CARD GIVING PRICES (founder 2026-11-09: 'why they are not part of crm'): the reps' WAPPoint price sheet as a CRM page -->
+    <div class="section-page" data-page="crmcardgiving"><div id="suCrmCardGiving" class="lock"></div></div>
     <div class="section-page" data-page="crmfound"><div id="suCrmFound"></div></div>
     <div class="section-page" data-page="plan"></div>
     <div class="section-page" data-page="ratings"></div>
@@ -3412,7 +3415,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     document.addEventListener('click',function(ev){
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="crm"] .section-tabs button'); if(!b||!window.SalesCrm) return;
       var label=(b.querySelector('.qa-label')||b).textContent.trim();
-      window.setTimeout(function(){ if(label==='Found'&&SalesCrm.renderFoundPage) SalesCrm.renderFoundPage($('suCrmFound')); if(label==='Demo done'&&SalesCrm.renderDemoDone) SalesCrm.renderDemoDone($('suCrmDemoDone'),{role:'OWNER'}); if(label==='Sources'&&SalesCrm.renderSources) SalesCrm.renderSources($('suCrmSources')); if(label==='Kit stock'&&SalesCrm.renderKitStock) SalesCrm.renderKitStock($('suCrmKit')); },60);
+      window.setTimeout(function(){ if(label==='Found'&&SalesCrm.renderFoundPage) SalesCrm.renderFoundPage($('suCrmFound')); if(label==='Demo done'&&SalesCrm.renderDemoDone) SalesCrm.renderDemoDone($('suCrmDemoDone'),{role:'OWNER'}); if(label==='Card giving prices'&&SalesCrm.renderCardGiving) SalesCrm.renderCardGiving($('suCrmCardGiving')); if(label==='Sources'&&SalesCrm.renderSources) SalesCrm.renderSources($('suCrmSources')); if(label==='Kit stock'&&SalesCrm.renderKitStock) SalesCrm.renderKitStock($('suCrmKit')); },60);
     });
     // Finance mounts the first time its tab is open
     function mountFinanceWhenVisible(){

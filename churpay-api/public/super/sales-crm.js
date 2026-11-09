@@ -695,7 +695,7 @@
       var card=make('section','card sunset sales-crm-records'); card.setAttribute('data-sunset-record','1');
       var top=make('div','sales-crm-quick'); top.style.justifyContent='space-between'; top.style.alignItems='flex-start';
       var words=make('div'); words.appendChild(make('h3','','Demo done')); words.appendChild(make('p','table-count-note',leads.length?(leads.length+(leads.length===1?' church':' churches')+' after their demo, not signed up yet. Follow up while it is fresh.'):'Churches show here after their demo until they sign up.'));
-      var prices=make('a','btn ghost'); prices.href='/super/docs/card-giving-prices.html'; prices.target='_blank'; prices.rel='noopener'; prices.appendChild(icon('credit-card')); prices.appendChild(document.createTextNode(' Card giving prices'));
+      var prices=make('button','btn ghost'); prices.type='button'; prices.appendChild(icon('credit-card')); prices.appendChild(document.createTextNode(' Card giving prices')); prices.addEventListener('click',openCardGivingTab);
       top.appendChild(words); top.appendChild(prices); card.appendChild(top);
       var list=make('div','rows'); card.appendChild(list); host.appendChild(card);
       if(!leads.length){ list.appendChild(illoRow('ob-laptop','No demos waiting','When a demo is marked done, the church shows here until it signs up, starts a trial or is lost.')); return; }
@@ -712,6 +712,19 @@
         list.appendChild(r);
       });
     }).catch(function(err){ clear(host); host.appendChild(make('p','table-count-note',(err&&err.message)||'Could not load the demos')); });
+  }
+  // CRM › Card giving prices (founder 2026-11-09: 'why they are not part of crm have to go other page?'): the reps' WAPPoint
+  // price sheet drawn inside the CRM with the portal's own plan page (LockUI.planPage), for reps and the owner.
+  function renderCardGiving(host){
+    if(!host||!window.LockUI) return;
+    LockUI.planPage(host,{path:'/sales/card-giving-prices',title:'Card giving prices'});
+  }
+  // the buttons that used to open a separate page now switch to that tab: CRM tabs in the owner portal, the nav in the sales app
+  function openCardGivingTab(){
+    var owner=Array.prototype.filter.call(document.querySelectorAll('.panel[data-panel="crm"] .section-tabs button'),function(b){ return (b.querySelector('.qa-label')||b).textContent.trim()==='Card giving prices'; })[0];
+    var tab=owner||document.querySelector('nav button[data-tab="cardgiving"]');
+    if(!tab){ toast('Card giving prices is a tab in the CRM'); return; }
+    tab.click(); try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(_e){}
   }
   function renderSources(host){
     clear(host); host.classList.add('sales-crm','section-page-generated'); host.appendChild(make('p','table-count-note','Loading…'));
@@ -1117,7 +1130,8 @@
     });
     // card giving with WAPPoint: prices, packages per plan and what to say, in its own button beside Presentation
     // (founder 2026-11-09: 'i couldnt see sales button my crm to see these prices'); opens in a new tab like the slides
-    var pricesBtn=make('a','btn ghost'); pricesBtn.href='/super/docs/card-giving-prices.html'; pricesBtn.target='_blank'; pricesBtn.rel='noopener'; pricesBtn.setAttribute('data-crm','card-giving-prices'); pricesBtn.appendChild(icon('credit-card')); pricesBtn.appendChild(document.createTextNode(' Card giving prices'));
+    var pricesBtn=make('button','btn ghost'); pricesBtn.type='button'; pricesBtn.setAttribute('data-crm','card-giving-prices'); pricesBtn.appendChild(icon('credit-card')); pricesBtn.appendChild(document.createTextNode(' Card giving prices'));
+    pricesBtn.addEventListener('click',openCardGivingTab); // the CRM's own Card giving prices tab, not another page
     var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     // AI in the CRM (founder 2026-10-19: 'build all'): ask the pipeline in plain words, and the month's coaching report
     var askBtn=make('button','btn ghost'); askBtn.type='button'; askBtn.setAttribute('data-crm','ask'); askBtn.appendChild(icon('sparkles')); askBtn.appendChild(document.createTextNode(' Ask')); askBtn.hidden=true;
@@ -2925,5 +2939,5 @@
   if(IS_OWNER_PORTAL){ window.setTimeout(railCount,800); window.setInterval(railCount,120000); if(window.ChurpayLive) window.ChurpayLive.on(function(ev){ if(ev.t==='sales_notifications'||ev.t==='resync') railCount(); }); }
   // a file the API serves only with the token, fetched fresh each time (a payslip PDF changes when the run does)
   function fileBlob(path){ return fetch(API+path,{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'}).then(function(res){ if(!res.ok) return res.text().then(function(t){ var j=null; try{ j=JSON.parse(t); }catch(_e){} throw new Error((j&&j.error)||('HTTP '+res.status)); }); return res.blob(); }); }
-  window.SalesCrm={fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderFoundPage:renderFoundPage,renderDemoDone:renderDemoDone,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  window.SalesCrm={fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderFoundPage:renderFoundPage,renderDemoDone:renderDemoDone,renderCardGiving:renderCardGiving,openCardGivingTab:openCardGivingTab,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();

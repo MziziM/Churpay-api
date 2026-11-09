@@ -8,6 +8,8 @@ import express from "express";
 import { delegatedApproval } from "./approvals.js";
 import { replyAddressFor } from "./crm-mail-inbox.js";
 import crypto from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { planResponse } from "./plan-fragment.js";
 import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
 import { buildTeamPayslipsPdf, payslipFileName, taxYearOf } from "./team-payslip-pdf.js";
@@ -1239,6 +1241,18 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await bcrypt.hash(next, 10),
       ]);
       res.json({ ok: true });
+    })
+  );
+
+  // CRM › Card giving (founder 2026-11-09: 'why they are not part of crm have to go other page?'): the reps' WAPPoint
+  // price sheet as a portal page (brand/documents/card-giving-price-sheet.src.html → src/data, publish-sales-deck.sh).
+  // Read on each request, so a rebuilt sheet shows without a restart. Reps and the owner; never a public page.
+  router.get(
+    "/sales/card-giving-prices",
+    requireSales,
+    wrap(async (req, res) => {
+      const html = await readFile(new URL("./data/card-giving-prices.html", import.meta.url), "utf8");
+      res.json(planResponse(html, req));
     })
   );
 
