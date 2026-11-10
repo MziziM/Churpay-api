@@ -38,6 +38,15 @@ import {
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const clean = (v, max = 500) => String(v ?? "").trim().slice(0, max);
+// A web page for an ask or a quote (an online store's product page): only http(s), at most 1 000 characters.
+const cleanLink = (v) => {
+  const text = String(v ?? "").trim();
+  if (!text) return null;
+  let url;
+  try { url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`); } catch { throw fail(422, "That link does not look right. Copy it from the store's page."); }
+  if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".") || url.href.length > 1000) throw fail(422, "That link does not look right. Copy it from the store's page.");
+  return url.href;
+};
 const money = (v) => {
   // typed money: a comma is the cents separator (feedback_sa_money_comma)
   const s = String(v ?? "").trim().replace(/\s+/g, "").replace(/^R/i, "");
@@ -200,7 +209,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
                 r.needed_by as "neededBy", r.emergency, r.status, r.requested_by as "requestedBy", p.full_name as "requestedByName",
                 r.chosen_quote_id as "chosenQuoteId", r.choose_reason as "chooseReason", r.one_quote_reason as "oneQuoteReason", r.split_note as "splitNote",
                 r.council_minute as "councilMinute", r.council_date as "councilDate", r.submitted_at as "submittedAt", r.approved_at as "approvedAt",
-                r.rejected_reason as "rejectedReason", r.created_at as "createdAt", r.standing_order_id as "standingOrderId"
+                r.rejected_reason as "rejectedReason", r.created_at as "createdAt", r.standing_order_id as "standingOrderId", r.link_url as "linkUrl"
            from church_purchase_requests r
            left join church_ministries m on m.id = r.ministry_id
            left join members p on p.id = r.requested_by
@@ -210,7 +219,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
       ),
       db.any(
         `select q.id, q.request_id as "requestId", q.supplier_id as "supplierId", s.name as "supplierName", q.amount::float as amount,
-                q.delivery_days as "deliveryDays", q.note, q.filename, q.from_supplier as "fromSupplier", q.created_at as "createdAt"
+                q.delivery_days as "deliveryDays", q.note, q.filename, q.from_supplier as "fromSupplier", q.created_at as "createdAt", q.link_url as "linkUrl"
            from church_purchase_quotes q join church_suppliers s on s.id = q.supplier_id
           where q.church_id=$1 order by q.amount`,
         [churchId]
@@ -533,12 +542,13 @@ export function createPurchaseRouter({ db, requireStaff }) {
     if (!(estimate > 0)) throw fail(422, "Give about how much it costs, in rand.");
     const ministryId = UUID.test(String(req.body?.ministryId || "")) ? req.body.ministryId : null;
     const neededBy = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.neededBy || "")) ? req.body.neededBy : null;
+    const link = cleanLink(req.body?.link);
     const row = await db.tx(async (t) => {
       const ref = await nextNumber(t, church(req), "REQUEST");
       const x = await t.one(
-        `insert into church_purchase_requests (church_id, ref, title, details, reason, ministry_id, category, estimate, needed_by, emergency, requested_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id, ref`,
-        [church(req), ref, title, clean(req.body?.details, 2000) || null, clean(req.body?.reason, 1000) || null, ministryId, clean(req.body?.category, 80) || null, estimate, neededBy, req.body?.emergency === true, req.user.id]
+        `insert into church_purchase_requests (church_id, ref, title, details, reason, ministry_id, category, estimate, needed_by, emergency, requested_by, link_url)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id, ref`,
+        [church(req), ref, title, clean(req.body?.details, 2000) || null, clean(req.body?.reason, 1000) || null, ministryId, clean(req.body?.category, 80) || null, estimate, neededBy, req.body?.emergency === true, req.user.id, link]
       );
       await log(t, req, "ASKED", { requestId: x.id, detail: { ref, title, estimate } });
       return x;
@@ -559,15 +569,16 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const days = req.body?.deliveryDays === "" || req.body?.deliveryDays == null ? null : Math.round(Number(req.body.deliveryDays));
     if (days != null && !(days >= 0 && days <= 365)) throw fail(422, "Delivery days must be between 0 and 365.");
     const file = fileFrom(req.body?.file, "the quote");
+    const link = cleanLink(req.body?.link);
     const dup = await db.oneOrNone("select id from church_purchase_quotes where request_id=$1 and supplier_id=$2", [x.id, supplierId]);
     if (dup) throw fail(409, "That supplier already has a quote on this ask. Remove it first to replace it.");
     const q = await db.tx(async (t) => {
       const row = await t.one(
-        `insert into church_purchase_quotes (church_id, request_id, supplier_id, amount, delivery_days, note, filename, mime_type, document, added_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-        [church(req), x.id, supplierId, amount, days, clean(req.body?.note, 500) || null, file?.name || null, file?.mime || null, file?.buf || null, req.user.id]
+        `insert into church_purchase_quotes (church_id, request_id, supplier_id, amount, delivery_days, note, filename, mime_type, document, added_by, link_url)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+        [church(req), x.id, supplierId, amount, days, clean(req.body?.note, 500) || null, file?.name || null, file?.mime || null, file?.buf || null, req.user.id, link]
       );
-      await log(t, req, "QUOTE_ADDED", { requestId: x.id, supplierId, detail: { amount, file: !!file } });
+      await log(t, req, "QUOTE_ADDED", { requestId: x.id, supplierId, detail: { amount, file: !!file, link: !!link } });
       return row;
     });
     res.status(201).json({ ok: true, id: q.id });

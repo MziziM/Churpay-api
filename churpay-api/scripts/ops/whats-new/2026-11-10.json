@@ -100,5 +100,11 @@
     "title": "Supplier credit notes",
     "body": "Purchase: add a supplier's credit note to an invoice. Before payment it lowers what you owe; after payment the refund is recorded.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T15:30:00+02:00",
+    "title": "Links to online stores on Purchase",
+    "body": "Ask to buy can carry the store's link, and a quote can be a link. The pastor opens it in the app under Purchase.",
+    "audience": "PAYING"
   }
 ]

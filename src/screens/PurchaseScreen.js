@@ -3,7 +3,8 @@
 // the portal (Money › Purchase). API: /api/admin/purchase (churpay-api/src/routes.purchase.js). Locked app language:
 // Ttl, Row, StatusWord, WideButton, SumRows, OptToggle, pop-ups through appAlert.
 import React, { useCallback, useContext, useEffect, useState } from "react";
-import { ActivityIndicator, BackHandler, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, Linking, Text, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
 import { Screen } from "../components/ui/Screen";
 import { TextField } from "../components/ui/TextField";
 import { useTheme } from "../components/ui/theme";
@@ -23,6 +24,18 @@ const WHEN = [
 ];
 // a no-break space between the thousands, so "R12 800" never splits over two lines
 const rand = (n) => "R" + Math.round(Number(n) || 0).toLocaleString("en-ZA").replace(/[\u00a0\u202f,]/g, "\u00a0");
+// Links on asks and quotes (founder 2026-11-10): the store's page opens inside the app, like the payment page.
+const hostOf = (url) => {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+};
+const openLink = async (url, color) => {
+  if (!url) return;
+  try {
+    await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: color, toolbarColor: undefined });
+  } catch {
+    Linking.openURL(url).catch(() => {});
+  }
+};
 const dayOf = (iso) => {
   if (!iso) return "";
   const d = new Date(String(iso).slice(0, 10) + "T12:00:00");
@@ -74,7 +87,7 @@ export function PurchaseScreen({ navigation, route }) {
   const [openId, setOpenId] = useState(route?.params?.openId || null);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
-  const [form, setForm] = useState({ title: "", reason: "", estimate: "", when: "14", ministryId: "" });
+  const [form, setForm] = useState({ title: "", reason: "", estimate: "", when: "14", ministryId: "", link: "" });
   const [notRelated, setNotRelated] = useState(false);
   const [note, setNote] = useState("");
 
@@ -117,8 +130,8 @@ export function PurchaseScreen({ navigation, route }) {
     if (!form.estimate.trim()) { appAlert(t("Ask to buy"), t("Give about how much it costs, in rand.")); return; }
     setBusy("ask");
     try {
-      const out = await askToBuy({ title: form.title, reason: form.reason, estimate: form.estimate, neededBy: form.when ? inDays(form.when) : null, ministryId: form.ministryId || null });
-      setForm({ title: "", reason: "", estimate: "", when: "14", ministryId: "" });
+      const out = await askToBuy({ title: form.title, reason: form.reason, estimate: form.estimate, neededBy: form.when ? inDays(form.when) : null, ministryId: form.ministryId || null, link: form.link.trim() || undefined });
+      setForm({ title: "", reason: "", estimate: "", when: "14", ministryId: "", link: "" });
       setMode("list");
       setNotice(t("Asked · {ref}. The church office gets the quotes.", { ref: out?.ref || "" }));
       await load();
@@ -194,6 +207,7 @@ export function PurchaseScreen({ navigation, route }) {
             <Text style={body}>{x.reason}</Text>
           </View>
         ) : null}
+        {x.linkUrl ? <Row icon="ob-laptop" title={t("See it online")} meta={hostOf(x.linkUrl)} onPress={() => openLink(x.linkUrl, palette.primary)} /> : null}
         {x.splitNote ? (
           <View style={[cardStyle, { backgroundColor: art.pale2 }]}>
             <StatusWord kind="late">{t("Split order?")}</StatusWord>
@@ -210,7 +224,7 @@ export function PurchaseScreen({ navigation, route }) {
           <>
             <SectionLabel>{t("Quotes")}</SectionLabel>
             {x.quotes.map((q) => (
-              <Row key={q.id} icon="ob-statement" title={`${q.supplierName} · ${rand(q.amount)}`} meta={q.deliveryDays != null ? t("{n} days to deliver", { n: q.deliveryDays }) : null} trailing={<StatusWord kind={q.id === x.chosenQuoteId ? "ok" : "off"}>{q.id === x.chosenQuoteId ? t("Chosen") : t("Not chosen")}</StatusWord>} />
+              <Row key={q.id} icon={q.linkUrl ? "ob-laptop" : "ob-statement"} title={`${q.supplierName} · ${rand(q.amount)}`} meta={[q.deliveryDays != null ? t("{n} days to deliver", { n: q.deliveryDays }) : null, q.linkUrl ? t("Open {site}", { site: hostOf(q.linkUrl) }) : null].filter(Boolean).join(" · ") || null} onPress={q.linkUrl ? () => openLink(q.linkUrl, palette.primary) : undefined} trailing={<StatusWord kind={q.id === x.chosenQuoteId ? "ok" : "off"}>{q.id === x.chosenQuoteId ? t("Chosen") : t("Not chosen")}</StatusWord>} />
             ))}
           </>
         ) : null}
@@ -270,6 +284,7 @@ export function PurchaseScreen({ navigation, route }) {
         <TextField label={t("What do you need?")} value={form.title} onChangeText={(v) => set("title", v)} placeholder={t("Sound mixer, 16 channels")} />
         <TextField label={t("Why")} value={form.reason} onChangeText={(v) => set("reason", v)} placeholder={t("Youth Sunday and Friday youth nights")} />
         <TextField label={t("About how much (R)")} value={form.estimate} onChangeText={(v) => set("estimate", v)} keyboardType="decimal-pad" placeholder="18 500" />
+        <TextField label={t("Link to it online (optional)")} value={form.link} onChangeText={(v) => set("link", v)} keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="takealot.com/…" />
         <SectionLabel>{t("Needed by")}</SectionLabel>
         <Chips options={WHEN.map((w) => ({ key: w.key, label: t(w.label) }))} value={form.when} onChange={(v) => set("when", v)} />
         {ministries.length ? (

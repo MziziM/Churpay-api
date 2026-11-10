@@ -425,6 +425,7 @@
   }
   function showError(wrap, err) { var box = $('.cal-error', wrap); if (!box) return; box.hidden = false; box.textContent = (err && err.message) || 'Could not save.'; }
   function busy(btn, on) { if (btn) btn.disabled = !!on; }
+  function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'the link'; } }
   function opts(list, value, blank) { return (blank ? '<option value="">' + esc(blank) + '</option>' : '') + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(value || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
 
   function askForm() {
@@ -435,6 +436,7 @@
       '<label class="fld"><span>What do you need?</span><input name="title" maxlength="160" required placeholder="Sound mixer, 16 channels"></label>' +
       '<label class="fld"><span>Why</span><textarea name="reason" rows="2" maxlength="1000" placeholder="Youth Sunday and Friday youth nights"></textarea></label>' +
       '<label class="fld"><span>About how much (R)</span><input name="estimate" inputmode="decimal" required placeholder="18500"></label>' +
+      '<label class="fld"><span>Link to it online (optional)</span><input name="link" inputmode="url" maxlength="1000" placeholder="https://www.takealot.com/…"></label>' +
       '<label class="fld"><span>Needed by</span><input name="neededBy" type="date"></label>' +
       (ministries.length ? '<label class="fld"><span>Ministry</span><select name="ministryId">' + opts(ministries, '', 'Not for one ministry') + '</select></label>' : '') +
       '<label class="fld"><span>Budget line</span>' + (cats.length ? '<select name="category">' + opts(cats, '', 'Not on a budget line') + '</select>' : '<input name="category" maxlength="80" placeholder="Equipment">') + '</label>' +
@@ -444,7 +446,7 @@
     var form = $('form', wrap);
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var b = $('button[type="submit"]', wrap); busy(b, true);
-      api('/api/admin/purchase/requests', { method: 'POST', body: { title: form.title.value, reason: form.reason.value, estimate: form.estimate.value, neededBy: form.neededBy.value || null, ministryId: form.ministryId ? form.ministryId.value : null, category: form.category.value, details: form.details.value, emergency: form.emergency.checked } })
+      api('/api/admin/purchase/requests', { method: 'POST', body: { title: form.title.value, reason: form.reason.value, estimate: form.estimate.value, link: form.link ? form.link.value : '', neededBy: form.neededBy.value || null, ministryId: form.ministryId ? form.ministryId.value : null, category: form.category.value, details: form.details.value, emergency: form.emergency.checked } })
         .then(function (r) { closeModal(); toast('Asked · ' + r.ref); state.tab = 'quoting'; load(); })
         .catch(function (err) { busy(b, false); showError(wrap, err); });
     });
@@ -458,6 +460,8 @@
     var quotes = x.quotes.map(function (q) {
       var chosen = x.chosenQuoteId ? x.chosenQuoteId === q.id : q.amount === cheapest;
       var file = q.filename ? ' <button type="button" class="btn ghost sm" data-pu-file="' + esc(q.id) + '"><i class="ti ti-file-text"></i> Open the quote</button>' : '';
+      // a quote can be a link to the store's page (2026-11-10)
+      if (q.linkUrl) file += ' <a class="btn ghost sm" href="' + esc(q.linkUrl) + '" target="_blank" rel="noopener noreferrer">Open ' + esc(hostOf(q.linkUrl)) + '</a>';
       return '<div>' + svg('ob-statement') + '<span><b>' + esc(q.supplierName) + ' · ' + rand(q.amount) + '</b><small>' + esc([q.deliveryDays != null ? q.deliveryDays + ' days to deliver' : '', q.fromSupplier ? 'sent by the supplier' : '', q.note].filter(Boolean).join(' · ')) + file + '</small></span>' +
         (x.status === 'QUOTING' ? '<label class="chip' + (chosen ? ' on' : '') + '" style="cursor:pointer"><input type="radio" name="chosen" value="' + esc(q.id) + '"' + (chosen ? ' checked' : '') + ' style="margin-right:6px">Choose</label>' + (office() || role() === 'pastor' ? '<button type="button" class="btn ghost sm danger" data-pu-unquote="' + esc(q.id) + '">Remove</button>' : '') : (x.chosenQuoteId === q.id ? stw('ok', 'Chosen') : stw('off', 'Not chosen'))) + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-statement') + '<span><b>No quotes yet</b><small>' + x.quotesNeeded + ' needed for this amount</small></span>' + stw('wait', 'Quotes') + '</div>';
@@ -468,6 +472,7 @@
     }).join('');
     var parts = [];
     parts.push('<div class="fld"><span>' + esc([x.ref, x.ministryName, x.category, x.requestedByName ? 'asked by ' + x.requestedByName : '', x.neededBy ? 'needed by ' + day(x.neededBy) : ''].filter(Boolean).join(' · ')) + '</span>' + (x.reason ? '<p style="margin:4px 0 0">' + esc(x.reason) + '</p>' : '') + (x.emergency ? '<p style="margin:4px 0 0">' + stw('late', 'Emergency') + '</p>' : '') + '</div>');
+    if (x.linkUrl) parts.push('<div class="fld"><span>Seen online</span><p style="margin:4px 0 0"><a class="btn ghost sm" href="' + esc(x.linkUrl) + '" target="_blank" rel="noopener noreferrer">Open ' + esc(hostOf(x.linkUrl)) + '</a></p></div>');
     if (x.splitNote) parts.push('<div class="fld"><span>Look at this</span><p style="margin:4px 0 0">' + stw('late', 'Split order?') + ' ' + esc(x.splitNote) + '</p></div>');
     if (x.oneQuoteReason) parts.push('<div class="fld"><span>Fewer quotes, because</span><p style="margin:4px 0 0">' + esc(x.oneQuoteReason) + '</p></div>');
     if (x.chooseReason) parts.push('<div class="fld"><span>Not the cheapest, because</span><p style="margin:4px 0 0">' + esc(x.chooseReason) + '</p></div>');
@@ -477,7 +482,7 @@
       parts.push('<div class="fld"><span>Add a quote</span><div style="display:grid;gap:8px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)">' +
         '<select name="supplierId">' + opts(s.map(function (y) { return [y.id, y.name]; }), '', s.length ? 'Choose the supplier' : 'Add a supplier first') + '</select>' +
         '<input name="amount" inputmode="decimal" placeholder="Price R">' + '<input name="deliveryDays" inputmode="numeric" placeholder="Days">' + '</div>' +
-        '<input name="qnote" maxlength="500" placeholder="Note (optional)" style="margin-top:8px"><input name="qfile" type="file" accept="application/pdf,image/*" style="margin-top:8px">' +
+        '<input name="qnote" maxlength="500" placeholder="Note (optional)" style="margin-top:8px"><input name="qlink" inputmode="url" maxlength="1000" placeholder="Link to the quote or the store\'s page (optional)" style="margin-top:8px"><input name="qfile" type="file" accept="application/pdf,image/*" style="margin-top:8px">' +
         '<div style="margin-top:8px"><button type="button" class="chip" data-pu-addquote>Add the quote</button> <button type="button" class="btn ghost sm" data-pu-supplier="">New supplier</button></div></div>');
       parts.push(linksBlock(x, 'QUOTE'));
       parts.push('<label class="fld"><span>If there are fewer quotes than needed, why</span><input name="oneQuoteReason" maxlength="500" placeholder="Only one supplier in town"></label>');
@@ -609,7 +614,7 @@
         busy(t, true);
         var file = form.qfile && form.qfile.files && form.qfile.files[0];
         var send = function (filePayload) {
-          api('/api/admin/purchase/requests/' + x.id + '/quotes', { method: 'POST', body: { supplierId: form.supplierId.value, amount: form.amount.value, deliveryDays: form.deliveryDays.value, note: form.qnote.value, file: filePayload } })
+          api('/api/admin/purchase/requests/' + x.id + '/quotes', { method: 'POST', body: { supplierId: form.supplierId.value, amount: form.amount.value, deliveryDays: form.deliveryDays.value, note: form.qnote.value, link: form.qlink ? form.qlink.value : '', file: filePayload } })
             .then(function () { toast('Quote added'); return load().then(function () { var y = findRequest(x.id); if (y) openRequest(y); }); })
             .catch(fail);
         };
