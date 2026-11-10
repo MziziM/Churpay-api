@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Church Life on Starter</title>
+<style>
+{{PORTAL_CSS}}
+/* only what the portal has no piece for: section spacing and the phone screenshots */
+html{scroll-behavior:smooth}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.phones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.phones figure{margin:0;display:grid;gap:8px;align-content:start}
+.phones img{width:100%;height:auto;border-radius:16px;border:1px solid var(--line,#E6E2DA);display:block}
+.phones figcaption{font-size:12.5px;color:var(--muted);line-height:1.4}
+.phones figcaption b{display:block;color:var(--text);font-weight:500;font-size:13px}
+.two-up{grid-template-columns:1fr 1fr!important}@media (max-width:900px){.two-up{grid-template-columns:1fr!important}}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+@media (max-width:900px){.phones{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Today</button>
+  <button type="button" class="active"><i class="ti ti-building-church"></i> Churches</button>
+  <button type="button"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button"><i class="ti ti-trending-up"></i> Growth</button>
+  <button type="button"><i class="ti ti-settings"></i> Company</button>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Plan · 10 Nov 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Plan · nothing built yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="churches">
+  <div class="greet sun"><div><h1>Church Life on Starter</h1><p>Option 1 · the member basics free on Starter, the church-office tools stay on Growth</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><div><b>Bring every Starter church into the app each week</b><span>6 tools free · the pastor sees what members send · Growth tools stay paid · 4 decisions for you</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-sunday"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-chart-line"></i></span><span class="qa-label">Overview</span></button>
+    <button type="button" data-go="today"><span class="ci"><i class="ti ti-alert-triangle"></i></span><span class="qa-label">Starter today</span></button>
+    <button type="button" data-go="split"><span class="ci"><i class="ti ti-list-check"></i></span><span class="qa-label">What goes where</span><b class="sunset-count">2</b></button>
+    <button type="button" data-go="screens"><span class="ci"><i class="ti ti-device-mobile"></i></span><span class="qa-label">The screens</span></button>
+    <button type="button" data-go="work"><span class="ci"><i class="ti ti-tools"></i></span><span class="qa-label">The work</span></button>
+    <button type="button" data-go="decisions"><span class="ci"><i class="ti ti-help-circle"></i></span><span class="qa-label">Decisions</span><b class="sunset-count">4</b></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="Why"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><div class="bg-body"><b>Why this, and why now</b><p>Starter churches earn Churpay money through the member fee on every gift, so the more members use the app each week, the more they give through it. Church Life is what brings them back on a Sunday. There is a second reason: checking Starter on the test phone today showed that members can already send prayer requests and apologies, but the pastor and the admin are locked out, so those requests reach nobody.</p></div><div class="bg-actions"><button type="button" class="btn primary" data-go="today">See Starter today</button><button type="button" class="btn ghost" data-go="split">What goes where</button></div></section>
+
+  <!-- ===== OVERVIEW ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Plan overview</h3><p>What changes, what it costs, how long it takes.</p></div><div class="acts"><button type="button" class="chip" data-go="split">What goes where</button><button type="button" class="chip" data-go="decisions">Decisions</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Free on Starter</h3><div class="sub">For members, and for the pastor and admin who answer them</div><div class="ic"><span class="ic-go" data-go="split"><i class="ti ti-arrow-up-right"></i><em class="ic-t">The list</em></span></div>
+        <div class="close-num"><b class="num">6</b><span>tools: check in, can't attend, prayer, what's on, my family, add a child</span></div>
+        <div class="kpis two"><div><span>Stay on Growth</span><b class="num">9</b></div><div><span>Price of Starter</span><b class="num">R0</b></div></div></section>
+      <section class="card"><h3>What it costs us</h3><div class="sub">A Starter church, per month</div><div class="ic"><span class="ic-go" data-go="work"><i class="ti ti-arrow-up-right"></i><em class="ic-t">The work</em></span></div>
+        <div class="close-num"><b class="num">R23</b><span>at most: 50 WhatsApp messages at about 46c (already the Starter cap)</span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>App notifications</b><small>Free</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>R0</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Servers</b><small>The same servers, no new cost</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>R0</em></div>
+        </div></section>
+      <section class="card"><h3>What it can bring</h3><div class="sub">One example church, giving in the app</div><div class="ic"><span class="ic-go" data-go="decisions"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Decide</em></span></div>
+        <div class="close-num"><b class="num">R690</b><span>about, a month in member fees: 40 people giving R100 a week (R4 a gift)</span></div>
+        <div class="kpis two"><div><span>Growth price</span><b class="num">R749</b></div><div><span>Work</span><b class="num">≈ 2 days</b></div></div></section>
+    </div>
+  </div>
+
+  <!-- ===== STARTER TODAY ===== -->
+  <div class="plan-sec" id="today">
+    <div class="sunset-page-head"><div><h3>Starter today</h3><p>The test phone, with the test church's plan switched off. Real screens.</p></div></div>
+    <div class="phones">
+      <figure><img src="{{IMG:starter-now-member}}" alt="Member Church Life on Starter today"><figcaption><b>Member</b>Every Church Life tile is open, including the Growth ones</figcaption></figure>
+      <figure><img src="{{IMG:starter-now-pastor}}" alt="Pastor app on Starter today"><figcaption><b>Pastor</b>Zeros and a red "Church Life access is locked" box</figcaption></figure>
+      <figure><img src="{{IMG:starter-now-admin}}" alt="Admin app on Starter today"><figcaption><b>Admin</b>The same red box on Home, People and Sunday</figcaption></figure>
+      <figure><img src="{{IMG:starter-new-member}}" alt="Member Church Life on Starter after the change"><figcaption><b>Member, after (prototype)</b>Only the 6 Starter tools; Growth tiles are hidden. The real build hides "My groups" too</figcaption></figure>
+    </div>
+    <p class="plan-fine">So today a Starter member can send a prayer request or an apology that nobody at the church can open. Option 1 fixes that whichever way the decisions go.</p>
+  </div>
+
+  <!-- ===== WHAT GOES WHERE ===== -->
+  <div class="plan-sec" id="split">
+    <div class="sunset-page-head"><div><h3>What goes where</h3><p>Each Starter tool comes with the matching screen for whoever answers it.</p></div></div>
+    <div class="nv-grid hy two-up">
+      <section class="card"><h3>Free on Starter</h3><div class="sub">Member side · the side that answers it</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Check in</b><small>Pastor and admin see Sunday's attendance on Home and in the portal</small></span><em class="stw ok">Starter</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>Can't attend</b><small>Apologies show in the pastor's Care and the portal</small></span><em class="stw ok">Starter</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-pray"/></svg><span><b>Prayer</b><small>Requests reach the pastor's Care and the portal prayer list</small></span><em class="stw ok">Starter</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>What's on</b><small>The admin sets services and the calendar in the portal</small></span><em class="stw ok">Starter</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>My family</b><small>Households: who lives with whom, one address</small></span><em class="stw ok">Starter</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-child"/></svg><span><b>Add a child</b><small>Children's profiles in the family, ready for Growth's kids desk later</small></span><em class="stw ok">Starter</em></div>
+        </div></section>
+      <section class="card"><h3>Stays on Growth</h3><div class="sub">The church-office tools, the reason to upgrade</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tent"/></svg><span><b>Events and tickets</b><small>Registration, paid tickets, QR at the door</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-shirt"/></svg><span><b>Volunteers and rosters</b><small>Teams, schedules, ratings</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Groups</b><small>Cell groups, meetings, group messages</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-child"/></svg><span><b>Kids check-in and kids desk</b><small>Drop-off, pickup codes, labels, wristbands</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mic"/></svg><span><b>Testimonies</b><small>Shared in a service, voice recording</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bowl"/></svg><span><b>Someone needs help</b><small>Care requests with a team sent out</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Ask to buy</b><small>Purchase requests and quotes</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Reports and finance</b><small>Pastor's month, expenses, budgets, payroll</small></span><em class="stw new">Growth</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>Broadcasts beyond 50 a month</b><small>Starter keeps its 50 WhatsApp messages</small></span><em class="stw new">Growth</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== THE SCREENS ===== -->
+  <div class="plan-sec" id="screens">
+    <div class="sunset-page-head"><div><h3>What each person sees on Starter</h3><p>No red error boxes anywhere.</p></div></div>
+    <section class="card"><h3>Three people, three views</h3><div class="sub">Members never see a sales message; staff see what an upgrade adds</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>Member</b><small>Church Life shows the 6 Starter tiles only (the prototype above). Growth tiles and "My groups" are hidden, so nothing looks broken or locked</small></span><em class="stw ok">Clean</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-pray"/></svg><span><b>Pastor app</b><small>Home: attendance and visitors. Care: prayer requests and apologies. Growth parts (rosters, events, reports) show one quiet card: "On Growth: rosters, events, reports". No red box</small></span><em class="stw wait">Upgrade card</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Admin app and portal</b><small>Church Life opens for the 6 tools (attendance, apologies, prayer list, calendar, households). Growth pages show the same quiet card with "Start Growth trial"</small></span><em class="stw wait">Upgrade card</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== THE WORK ===== -->
+  <div class="plan-sec" id="work">
+    <div class="sunset-page-head"><div><h3>The work</h3><p>About 2 working days, shipped as one release.</p></div></div>
+    <section class="card"><h3>Five parts</h3><div class="sub">Tested on the test phone and in the portal before anything ships</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-switch"/></svg><span><b>1 · Server</b><small>One list of Starter tools. Staff on Starter may open those, and only those. Growth tools answer "on Growth" instead of a hard error</small></span><em class="stw new">API</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>2 · Member app</b><small>Hide Growth tiles and My groups on Starter</small></span><em class="stw new">App update</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-pray"/></svg><span><b>3 · Pastor and admin apps</b><small>Starter tools work; the red boxes become the quiet Growth card</small></span><em class="stw new">App update</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>4 · Church portal</b><small>Church Life opens on Starter for the 6 tools; Growth pages get the same card</small></span><em class="stw new">Portal</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>5 · Words everywhere</b><small>Website plans table, sales deck, reps' price sheet, terms and a What's new note: "Starter now includes Church Life basics"</small></span><em class="stw new">Sales</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== DECISIONS ===== -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing is built until these are answered.</p></div></div>
+    <section class="card"><h3>Four questions</h3><div class="sub">Reply in chat</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>1 · Are these the 6 Starter tools?</b><small>Check in, Can't attend, Prayer, What's on, My family, Add a child. My suggestion</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>2 · Hide Growth tiles from members?</b><small>My suggestion: hide them. The other way is a locked tile, but a member cannot upgrade, so it only looks broken</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bowl"/></svg><span><b>3 · Someone needs help: Starter or Growth?</b><small>It is new this week. On Growth it is a reason to upgrade; on Starter it helps small churches care for people. My suggestion: Growth</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>4 · Start now?</b><small>About 2 working days, then one app update, one deploy and the sales words</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+      </div></section>
+    <p class="plan-fine">Checked on 10 November 2026 on the local test database with Grace Family Church's plan switched off, then put back. The R690 example uses the Starter member fee: R2.50 + 1.5% on a R100 gift = R4. WhatsApp cost from the September Twilio bill (about 46c a message).</p>
+  </div>
+</section>
+<p class="foot">Churpay · Church Life on Starter · November 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go);x.classList.toggle("sunset-on",x.dataset.go===b.dataset.go)})});</script>
+</div></main>
+</div>
+</body>
+</html>
