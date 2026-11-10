@@ -61,7 +61,8 @@ export async function createHaloTransaction({ config, merchantId, reference, amo
   const body = {
     merchantId: /^\d+$/.test(String(merchantId)) ? Number(merchantId) : String(merchantId),
     paymentReference: String(reference),
-    amount: randText(amountRand),
+    // Halo: ".amount should be number" (live test 2026-11-10), in rand: R5,00 → 5, R100,01 → 100.01
+    amount: Number(randText(amountRand)),
     timestamp: now.toISOString(),
     currencyCode: "ZAR",
     packageName: config.packageName,

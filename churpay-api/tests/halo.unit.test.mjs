@@ -30,7 +30,7 @@ test("starting a Halo transaction sends our reference, rand amount and key; retu
   assert.equal(seen.init.headers["x-api-key"], "key-123456");
   const body = JSON.parse(seen.init.body);
   assert.deepEqual({ merchantId: body.merchantId, paymentReference: body.paymentReference, amount: body.amount, currencyCode: body.currencyCode },
-    { merchantId: 317, paymentReference: "CPM1", amount: "1200.00", currencyCode: "ZAR" });
+    { merchantId: 317, paymentReference: "CPM1", amount: 1200, currencyCode: "ZAR" });
   const bad = async () => ({ ok: false, status: 401, text: async () => '{"message":"bad key"}' });
   await assert.rejects(createHaloTransaction({ config, merchantId: 1, reference: "x", amountRand: 1, fetchImpl: bad }), /Halo 401/);
   const empty = async () => ({ ok: true, status: 200, text: async () => "{}" });
