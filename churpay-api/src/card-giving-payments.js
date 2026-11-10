@@ -108,11 +108,51 @@ export function salePaymentRow(row) {
   };
 }
 
-export async function listCardPayments(db, { range = "today", churchId = null, now = new Date() } = {}) {
-  const { from, to } = rangeDays(PAYMENT_RANGES.includes(range) ? range : "today", now);
-  const params = [CARD_MACHINE_CHANNEL, from, to, churchId];
+// Pages of payments, with the counts and the per-church lines computed by the database over the whole period, so the page
+// stays right and quick with thousands of gifts (founder 2026-11-10: "if thousand happen what is going to happen").
+export const PAYMENT_FILTERS = ["all", "approved", "declined", "waiting", "notin", "notpaid"];
+const GIFT_GROUP = `case when p.status = 'PAID' then 'approved' when p.status in ('FAILED','CANCELLED') then 'declined'
+  when p.status = 'PENDING' then 'waiting' when p.status = 'REFUNDED' then 'refunded' else 'other' end`;
+const SALE_GROUP = `case when w.reviewed_at is not null then 'setaside' when w.approved then 'notin' else 'declined' end`;
+
+// the period, church and search as SQL; $1 channel, $2 from, $3 to, $4 church, then one parameter per search word
+function itemsSql(words) {
+  const search = words.map((_w, k) => `and hay like $${5 + k}`).join(" ");
+  return `with items as (
+      select 'gift'::text as kind, p.id::text as id, p.created_at as at_, p.church_id, c.name as church_name,
+             coalesce(c.is_demo, false) as demo, ${GIFT_GROUP} as grp, p.amount,
+             (select max(w.paid_out_on) from wappoint_transactions w where w.payment_intent_id = p.id) as paid_out_on,
+             lower(concat_ws(' ', p.payer_name, f.name, p.metadata->>'usherName', p.m_payment_id, p.metadata->'terminal'->>'cardLast4',
+               p.metadata->'notice'->>'cardLast4', c.name, case when p.metadata->>'route' = 'halo' then 'tap on phone' else 'card machine' end)) as hay
+        from payment_intents p join churches c on c.id = p.church_id left join funds f on f.id = p.fund_id
+       where p.channel = $1
+         and p.created_at >= ($2::date::timestamp at time zone '${ZONE}') and p.created_at < (($3::date + 1)::timestamp at time zone '${ZONE}')
+         and ($4::uuid is null or p.church_id = $4::uuid)
+      union all
+      select 'sale', w.id::text, coalesce(w.occurred_at, w.first_seen_at), w.church_id, coalesce(c.name, 'WAPPoint ' || w.ckey),
+             coalesce(c.is_demo, false), ${SALE_GROUP}, w.amount, w.paid_out_on,
+             lower(concat_ws(' ', w.card_last4, w.reference, w.wappoint_id, c.name, 'wappoint sale'))
+        from wappoint_transactions w left join churches c on c.id = w.church_id
+       where w.payment_intent_id is null
+         and coalesce(w.occurred_at, w.first_seen_at) >= ($2::date::timestamp at time zone '${ZONE}')
+         and coalesce(w.occurred_at, w.first_seen_at) < (($3::date + 1)::timestamp at time zone '${ZONE}')
+         and ($4::uuid is null or w.church_id = $4::uuid)
+    ), found as (select * from items where true ${search})`;
+}
+function filterSql(filter) {
+  if (filter === "approved" || filter === "declined" || filter === "waiting" || filter === "notin") return `grp = '${filter}'`;
+  if (filter === "notpaid") return "grp = 'approved' and kind = 'gift' and paid_out_on is null";
+  return "true";
+}
+export function searchWords(q) {
+  return String(q || "").toLowerCase().split(/\s+/).map((w) => w.replace(/[%_\\]/g, "")).filter(Boolean).slice(0, 5);
+}
+
+async function rowsForIds(db, page, now) {
+  const giftIds = page.filter((r) => r.kind === "gift").map((r) => r.id);
+  const saleIds = page.filter((r) => r.kind === "sale").map((r) => r.id);
   const [gifts, sales] = await Promise.all([
-    db.any(
+    giftIds.length ? db.any(
       `select p.id, p.church_id, c.name as church_name, coalesce(c.is_demo, false) as is_demo, p.status, p.amount, p.created_at,
               p.payer_name, p.payer_type, p.m_payment_id, f.name as fund_name, p.metadata, dev.full_name as device_name,
               (select max(w.paid_out_on) from wappoint_transactions w where w.payment_intent_id = p.id) as paid_out_on
@@ -123,32 +163,73 @@ export async function listCardPayments(db, { range = "today", churchId = null, n
            select m.full_name from members m
             where m.id = case when p.metadata->>'deviceId' ~* '^[0-9a-f-]{36}$' then (p.metadata->>'deviceId')::uuid end
          ) dev on true
-        where p.channel = $1
-          and p.created_at >= ($2::date::timestamp at time zone '${ZONE}')
-          and p.created_at < (($3::date + 1)::timestamp at time zone '${ZONE}')
-          and ($4::uuid is null or p.church_id = $4::uuid)
-        order by p.created_at desc
-        limit 1000`,
-      params
-    ),
-    db.any(
+        where p.id = any($1::uuid[])`, [giftIds]) : [],
+    saleIds.length ? db.any(
       `select w.id, w.ckey, w.church_id, c.name as church_name, coalesce(c.is_demo, false) as is_demo, w.amount, w.occurred_at,
               w.first_seen_at, w.approved, w.status_raw, w.card_last4, w.reference, w.wappoint_id, w.paid_out_on, w.reviewed_at
-         from wappoint_transactions w
-         left join churches c on c.id = w.church_id
-        where w.payment_intent_id is null
-          and coalesce(w.occurred_at, w.first_seen_at) >= ($2::date::timestamp at time zone '${ZONE}')
-          and coalesce(w.occurred_at, w.first_seen_at) < (($3::date + 1)::timestamp at time zone '${ZONE}')
-          and ($4::uuid is null or w.church_id = $4::uuid)
-          and $1::text is not null
-        order by coalesce(w.occurred_at, w.first_seen_at) desc
-        limit 500`,
-      params
-    ),
+         from wappoint_transactions w left join churches c on c.id = w.church_id
+        where w.id = any($1::bigint[])`, [saleIds]) : [],
   ]);
-  const rows = gifts.map((g) => giftPaymentRow(g, now)).concat(sales.map(salePaymentRow));
-  rows.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+  const byKey = new Map();
+  gifts.forEach((g) => byKey.set(`gift:${g.id}`, giftPaymentRow(g, now)));
+  sales.forEach((w) => byKey.set(`sale:${w.id}`, salePaymentRow(w)));
+  return page.map((r) => byKey.get(`${r.kind}:${r.id}`)).filter(Boolean);
+}
+
+export async function listCardPayments(db, { range = "today", churchId = null, filter = "all", q = "", offset = 0, limit = 50, now = new Date() } = {}) {
+  const { from, to } = rangeDays(PAYMENT_RANGES.includes(range) ? range : "today", now);
+  const f = PAYMENT_FILTERS.includes(filter) ? filter : "all";
+  const words = searchWords(q);
+  const params = [CARD_MACHINE_CHANNEL, from, to, churchId, ...words.map((w) => `%${w}%`)];
+  const lim = Math.max(1, Math.min(200, Number(limit) || 50));
+  const off = Math.max(0, Math.min(100000, Number(offset) || 0));
+  const base = itemsSql(words);
+  const [page, counts, churches] = await Promise.all([
+    db.any(`${base} select kind, id from found where ${filterSql(f)} order by at_ desc, id desc limit ${lim + 1} offset ${off}`, params),
+    db.one(`${base} select (count(*))::int as "all",
+              (count(*) filter (where grp = 'approved'))::int as approved, (count(*) filter (where grp = 'declined'))::int as declined,
+              (count(*) filter (where grp = 'waiting'))::int as waiting, (count(*) filter (where grp = 'notin'))::int as notin,
+              (count(*) filter (where grp = 'approved' and kind = 'gift' and paid_out_on is null))::int as notpaid
+            from found`, params),
+    // one line per church for the period (no search, no status filter), busiest first
+    churchId ? Promise.resolve([]) : db.any(`${itemsSql([])} select church_id as "churchId", max(church_name) as name, bool_or(demo) as "isDemo",
+              (count(*) filter (where grp = 'approved'))::int as approved, coalesce(sum(amount) filter (where grp = 'approved'), 0)::numeric as total,
+              (count(*) filter (where grp = 'declined'))::int as declined, (count(*) filter (where grp = 'waiting'))::int as waiting,
+              (count(*) filter (where grp = 'notin'))::int as notin
+            from items group by church_id order by total desc, approved desc limit 300`, params.slice(0, 4)),
+  ]);
+  const more = page.length > lim;
+  const rows = await rowsForIds(db, page.slice(0, lim), now);
+  return {
+    from, to, rows, counts, hasMore: more, offset: off, limit: lim,
+    churches: churches.map((c) => ({ ...c, total: num(c.total) })),
+  };
+}
+
+// every payment of the period for the CSV (same filters and search), newest first, up to 20 000 rows
+export async function allCardPayments(db, { range = "today", churchId = null, filter = "all", q = "", now = new Date() } = {}) {
+  const { from, to } = rangeDays(PAYMENT_RANGES.includes(range) ? range : "today", now);
+  const f = PAYMENT_FILTERS.includes(filter) ? filter : "all";
+  const words = searchWords(q);
+  const params = [CARD_MACHINE_CHANNEL, from, to, churchId, ...words.map((w) => `%${w}%`)];
+  const page = await db.any(`${itemsSql(words)} select kind, id from found where ${filterSql(f)} order by at_ desc, id desc limit 20000`, params);
+  const rows = [];
+  for (let k = 0; k < page.length; k += 1000) rows.push(...(await rowsForIds(db, page.slice(k, k + 1000), now)));
   return { from, to, rows };
+}
+
+const CSV_HEAD = ["Date", "Time", "Church", "Giver", "Fund", "Amount", "Card", "Status", "Usher", "Taken on", "Reference", "Paid out on"];
+const csvCell = (v) => { const t = String(v == null ? "" : v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+export function paymentsCsv(rows) {
+  const fmt = (iso, opts) => (iso ? new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, ...opts }).format(new Date(iso)) : "");
+  const lines = rows.map((p) => [
+    fmt(p.at, { year: "numeric", month: "2-digit", day: "2-digit" }),
+    fmt(p.at, { hour: "2-digit", minute: "2-digit", hour12: false }),
+    p.churchName + (p.isDemo ? " (demo)" : ""), p.giver + (p.visitor ? " (visitor)" : ""), p.fund || "", Number(p.amount || 0).toFixed(2),
+    p.cardLast4 ? `**${p.cardLast4}` : "", p.word, p.usher || "",
+    p.route === "phone" ? "Tap on Phone" : p.route === "wappoint" ? "WAPPoint app" : p.device || "Card machine", p.reference || "", p.paidOutOn || "",
+  ].map(csvCell).join(","));
+  return "﻿" + [CSV_HEAD.join(","), ...lines].join("\r\n") + "\r\n";
 }
 
 // the four numbers at the top: today, this month, waiting now, paid out this month (Demo Church left out of money)

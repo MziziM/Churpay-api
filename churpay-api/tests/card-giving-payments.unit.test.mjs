@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { giftPaymentRow, paymentState, rangeDays, salePaymentRow } from "../src/card-giving-payments.js";
+import { giftPaymentRow, paymentState, paymentsCsv, rangeDays, salePaymentRow, searchWords } from "../src/card-giving-payments.js";
 
 const src = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -54,8 +54,20 @@ test("wiring: owner-only route, live trigger only on card-machine gifts, the pag
   assert.match(mig, /on payment_intents for each row when \(NEW\.channel = ''card_machine''\)/);
   assert.match(mig, /on wappoint_transactions for each row execute function churpay_live_notify\(\)/);
   const page = await src("public/super/card-giving.js");
-  assert.match(page, /'\/card-giving\/payments\?range='/);
+  assert.match(page, /'\/card-giving\/payments'\+\(csv\?'\.csv':''\)\+'\?range='/);
+  assert.match(page, /btn\('Show more'/);
+  assert.match(routes, /r\.get\("\/card-giving\/payments\.csv", requireOwner/);
   assert.match(page, /ev\.t==='payment_intents'\|\|ev\.t==='wappoint_transactions'/);
   assert.match(page, /Download CSV/);
   assert.match(page, /'Every card payment'/);
+});
+
+test("search words are cleaned and capped; the CSV keeps only the card's last four and quotes commas", () => {
+  assert.deepEqual(searchWords("  Sipho  100%  tithe_ "), ["sipho", "100", "tithe"]);
+  assert.equal(searchWords("a b c d e f g").length, 5);
+  const csv = paymentsCsv([{ at: "2026-11-10T08:15:00Z", churchName: "Hope, Tembisa", isDemo: false, giver: "Sipho", visitor: false, fund: "Tithe",
+    amount: 500, cardLast4: "7014", word: "Approved", usher: "Lerato", route: "machine", device: null, reference: "CP1", paidOutOn: null }]);
+  const lines = csv.replace(/^\ufeff/, "").trim().split("\r\n");
+  assert.equal(lines[0], "Date,Time,Church,Giver,Fund,Amount,Card,Status,Usher,Taken on,Reference,Paid out on");
+  assert.equal(lines[1], '2026-11-10,10:15,"Hope, Tembisa",Sipho,Tithe,500.00,**7014,Approved,Lerato,Card machine,CP1,');
 });

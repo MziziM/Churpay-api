@@ -5,7 +5,7 @@ import { CARD_MACHINE_CHANNEL, CARD_MACHINE_DEVICE_MODE, CARD_MACHINE_PROVIDER, 
 import { churchVolumes, recentMonths } from "./card-giving-volume.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import { listWappointIssues, runWappointCheck, wappointCheckConfig, wappointCheckSummary } from "./wappoint-check.js";
-import { PAYMENT_RANGES, cardPaymentSummary, listCardPayments } from "./card-giving-payments.js";
+import { PAYMENT_RANGES, allCardPayments, cardPaymentSummary, listCardPayments, paymentsCsv } from "./card-giving-payments.js";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,11 +29,32 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
 
   // Every card payment, like WAPPoint's own transaction list (founder 2026-11-10): the numbers at the top and each
   // gift in the chosen days, approved or not. Filters, search and the CSV are on the page.
+  // Every card payment, like WAPPoint's own transaction list (founder 2026-11-10): the numbers at the top, one line per church,
+  // and the payments in pages of 50 with counts, filter and search done by the database, so thousands of gifts stay quick.
+  const paymentQuery = (req) => ({
+    range: PAYMENT_RANGES.includes(String(req.query.range || "")) ? String(req.query.range) : "today",
+    churchId: UUID.test(String(req.query.churchId || "")) ? String(req.query.churchId) : null,
+    filter: String(req.query.filter || "all"),
+    q: String(req.query.q || "").slice(0, 120),
+  });
   r.get("/card-giving/payments", requireOwner, wrap(async (req, res) => {
-    const range = PAYMENT_RANGES.includes(String(req.query.range || "")) ? String(req.query.range) : "today";
-    const churchId = UUID.test(String(req.query.churchId || "")) ? String(req.query.churchId) : null;
-    const [list, summary] = await Promise.all([listCardPayments(db, { range, churchId }), cardPaymentSummary(db)]);
-    res.json({ ok: true, range, from: list.from, to: list.to, payments: list.rows, summary });
+    const query = paymentQuery(req);
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const [list, summary] = await Promise.all([
+      listCardPayments(db, { ...query, offset, limit: Number(req.query.limit) || 50 }),
+      offset ? Promise.resolve(null) : cardPaymentSummary(db),
+    ]);
+    res.json({ ok: true, range: query.range, from: list.from, to: list.to, payments: list.rows, counts: list.counts, churches: list.churches,
+      hasMore: list.hasMore, offset: list.offset, limit: list.limit, summary });
+  }));
+  // the whole period as a CSV, every row (up to 20 000), with the same church, filter and search
+  r.get("/card-giving/payments.csv", requireOwner, wrap(async (req, res) => {
+    const query = paymentQuery(req);
+    const all = await allCardPayments(db, query);
+    const name = all.from === all.to ? all.from : all.from + "-to-" + all.to;
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="card-payments-' + name + '.csv"');
+    res.send(paymentsCsv(all.rows));
   }));
 
   r.get("/card-giving", requireOwner, wrap(async (_req, res) => {

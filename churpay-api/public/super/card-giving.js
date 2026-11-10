@@ -19,14 +19,30 @@
   function btn(label, iconName, cls, onClick){ var b=L().make('button','btn '+(cls||'ghost')); b.type='button'; if(iconName) b.appendChild(L().icon(iconName)); b.appendChild(document.createTextNode((iconName?' ':'')+label)); b.addEventListener('click',onClick); return b; }
 
   var state=null, host=null, issues=[];
-  // Every card payment (founder 2026-11-10: "why the dashboard is not like wappoint for me to see what is happening?"):
-  // the chosen days, church, status filter and search; payHost/listHost are redrawn without redrawing the whole page
-  var pay={range:'today',churchId:'',filter:'all',q:'',data:null}, payHost=null, listHost=null;
-  function paymentsPath(){ return '/card-giving/payments?range='+encodeURIComponent(pay.range)+(pay.churchId?'&churchId='+encodeURIComponent(pay.churchId):''); }
+  // Every card payment (founder 2026-11-10: "why the dashboard is not like wappoint for me to see what is happening?"; then "if
+  // thousand happen what is going to happen"): the server pages, counts, filters and searches, so thousands of gifts stay quick.
+  // pay.rows holds the pages loaded so far; Show more adds the next 50.
+  var pay={range:'today',churchId:'',filter:'all',q:'',data:null,rows:[]}, payHost=null, listHost=null, filterHost=null, perChurchHost=null, moreHost=null, churchesHost=null;
+  function paymentsPath(offset, limit, csv){
+    return '/card-giving/payments'+(csv?'.csv':'')+'?range='+encodeURIComponent(pay.range)+(pay.churchId?'&churchId='+encodeURIComponent(pay.churchId):'')
+      +(pay.filter&&pay.filter!=='all'?'&filter='+encodeURIComponent(pay.filter):'')+(pay.q?'&q='+encodeURIComponent(pay.q):'')
+      +(csv?'':'&offset='+(offset||0)+'&limit='+(limit||50));
+  }
   // the nightly WAPPoint check's open items load with the page; a failure there never blocks the page
-  function load(){ return Promise.all([request('/card-giving'), request('/card-giving/check-issues').catch(function(){ return {issues:[]}; }), request(paymentsPath()).catch(function(){ return null; })])
-    .then(function(r){ state=r[0]; issues=(r[1]&&r[1].issues)||[]; pay.data=r[2]; render(); }).catch(function(err){ host.textContent=''; host.appendChild(L().fine(err.message||'Could not load card giving')); }); }
-  function loadPayments(){ return request(paymentsPath()).then(function(d){ pay.data=d; if(kpiHost) renderKpis(); if(payHost) renderPayments(); }).catch(fail); }
+  function load(){ return Promise.all([request('/card-giving'), request('/card-giving/check-issues').catch(function(){ return {issues:[]}; }), request(paymentsPath(0)).catch(function(){ return null; })])
+    .then(function(r){ state=r[0]; issues=(r[1]&&r[1].issues)||[]; pay.data=r[2]; pay.rows=(r[2]&&r[2].payments)||[]; render(); }).catch(function(err){ host.textContent=''; host.appendChild(L().fine(err.message||'Could not load card giving')); }); }
+  // a new period, church, filter or search: the first page again (keepRows: a live refresh keeps as many rows as are showing)
+  var paySeq=0;
+  function loadPayments(keepRows){
+    var mine=++paySeq, n=keepRows?Math.min(200,Math.max(50,pay.rows.length)):50;
+    return request(paymentsPath(0,n)).then(function(d){ if(mine!==paySeq) return; pay.data=d; pay.rows=d.payments||[]; if(d.summary&&kpiHost) renderKpis(); if(payHost) drawPayArea(); }).catch(fail);
+  }
+  function loadMore(){
+    var mine=++paySeq; if(moreHost){ moreHost.textContent=''; moreHost.appendChild(L().fine('Loading…')); }
+    return request(paymentsPath(pay.rows.length,50)).then(function(d){ if(mine!==paySeq) return; pay.rows=pay.rows.concat(d.payments||[]); pay.data.hasMore=d.hasMore; drawList(); }).catch(fail);
+  }
+  // the churches card (devices, gift counts) refreshes on its own with live updates, without redrawing the page
+  function refreshChurches(){ return request('/card-giving').then(function(d){ state=d; if(churchesHost) renderChurches(); }).catch(function(){}); }
 
   function save(churchId, enabled, merchantNo, done, haloMerchantId, wappointCkey){
     var body={enabled:enabled,merchantNo:merchantNo}; if(typeof haloMerchantId!=='undefined') body.haloMerchantId=haloMerchantId; if(typeof wappointCkey!=='undefined') body.wappointCkey=wappointCkey;
@@ -62,11 +78,8 @@
     var pc=U.card('Every card payment','Each card gift on every church’s machines and phones as it happens, approved or not. Updates by itself.'); host.appendChild(pc);
     payHost=U.make('div','cg-pay'); pc.appendChild(payHost); renderPayments();
     // full width: a church row carries its number, counts and two buttons, which a half-width card squeezed to "D…"
-    var cc=U.card('Churches','Card gifts are recorded only from each church’s PayCloud merchant number'); host.appendChild(cc);
-    U.list(cc,state.churches,function(ch){ return {illo:'ob-coins',title:ch.name,
-      meta:'Merchant '+(ch.merchantNo||'not set')+(ch.haloMerchantId?' · Tap on Phone '+ch.haloMerchantId:'')+(ch.wappointCkey?' · CKEY '+ch.wappointCkey:'')+' · '+num(ch.devices)+(ch.devices===1?' device':' devices')+' · '+num(ch.gifts)+(ch.gifts===1?' gift':' gifts')+' · '+rand(ch.total),
-      kind:ch.enabled?'ok':'off',word:ch.enabled?'On':'Off',
-      actions:[ch.enabled?{label:'Switch off',onClick:function(){ switchOff(ch); }}:{label:'Switch on',onClick:function(){ switchOn(ch); }},{label:'Merchant numbers',onClick:function(){ changeNumber(ch); }}]}; },'No church takes card gifts yet. Switch a church on once WAPPoint has opened its merchant account.');
+    churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
+
 
     // Card giving by month: the churches' money, paid to them by WAPPoint. A growth measure, never Churpay income.
     var tc=U.card('Card giving by month','All churches, Demo Church left out · churches’ money, not Churpay income'); host.appendChild(tc);
@@ -89,6 +102,15 @@
     drawMonths(chart,(state.totals||[]).slice().reverse());
   }
 
+  function renderChurches(){
+    var U=L(); churchesHost.textContent='';
+    var cc=U.card('Churches','Card gifts are recorded only from each church’s PayCloud merchant number'); churchesHost.appendChild(cc);
+    U.list(cc,state.churches,function(ch){ return {illo:'ob-coins',title:ch.name,
+      meta:'Merchant '+(ch.merchantNo||'not set')+(ch.haloMerchantId?' · Tap on Phone '+ch.haloMerchantId:'')+(ch.wappointCkey?' · CKEY '+ch.wappointCkey:'')+' · '+num(ch.devices)+(ch.devices===1?' device':' devices')+' · '+num(ch.gifts)+(ch.gifts===1?' gift':' gifts')+' · '+rand(ch.total),
+      kind:ch.enabled?'ok':'off',word:ch.enabled?'On':'Off',
+      actions:[ch.enabled?{label:'Switch off',onClick:function(){ switchOff(ch); }}:{label:'Switch on',onClick:function(){ switchOn(ch); }},{label:'Merchant numbers',onClick:function(){ changeNumber(ch); }}]}; },'No church takes card gifts yet. Switch a church on once WAPPoint has opened its merchant account.');
+  }
+
   // the four numbers at the top: Demo Church never counts in money (its gifts still list, marked demo)
   var kpiHost=null;
   function renderKpis(){
@@ -105,62 +127,78 @@
 
   var STATE_KIND={approved:'ok',waiting:'wait',unclear:'late',noanswer:'late',declined:'off',cancelled:'off',refunded:'off',notin:'late',setaside:'off'};
   var FILTERS=[
-    {key:'all',label:'All',test:function(){ return true; }},
-    {key:'approved',label:'Approved',test:function(p){ return p.state==='approved'; }},
-    {key:'declined',label:'Declined',test:function(p){ return p.state==='declined'||p.state==='cancelled'; }},
-    {key:'waiting',label:'Waiting or unclear',test:function(p){ return p.state==='waiting'||p.state==='unclear'||p.state==='noanswer'; }},
-    {key:'notin',label:'Not in Churpay',test:function(p){ return p.state==='notin'; }},
-    {key:'notpaid',label:'Not paid out',check:true,test:function(p){ return p.state==='approved'&&!p.paidOutOn; }}
+    {key:'all',label:'All'},{key:'approved',label:'Approved'},{key:'declined',label:'Declined'},{key:'waiting',label:'Waiting or unclear'},
+    {key:'notin',label:'Not in Churpay'},{key:'notpaid',label:'Not paid out',check:true}
   ];
   var RANGES=[['today','Today'],['yesterday','Yesterday'],['7days','7 days'],['month','This month'],['lastmonth','Last month']];
   function chip(label, on, onClick){ var b=L().make('button','chip'+(on?' dark':''),label); b.type='button'; b.setAttribute('aria-pressed',on?'true':'false'); b.addEventListener('click',onClick); return b; }
   function chipRow(){ var d=L().make('div','cg-chips'); d.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px'; return d; }
+  function churchName(id){ var ch=(state.churches||[]).filter(function(c){ return String(c.id)===String(id); })[0]; return ch?ch.name:'This church'; }
+  // the controls are drawn once (so typing in search keeps its place); drawPayArea redraws the counts, church lines and list
   function renderPayments(){
     var U=L(); payHost.textContent='';
-    var r1=chipRow(); RANGES.forEach(function(x){ r1.appendChild(chip(x[1],pay.range===x[0],function(){ if(pay.range===x[0]) return; pay.range=x[0]; loadPayments(); })); }); payHost.appendChild(r1);
-    if(!pay.data){ payHost.appendChild(U.fine('Could not load the payments. They come back on the next change.')); return; }
-    var rows=pay.data.payments||[], on=state.check&&state.check.enabled&&state.check.hasToken;
-    var r2=chipRow(); FILTERS.forEach(function(f){ if(f.check&&!on) return; var n=rows.filter(f.test).length; if(f.key!=='all'&&f.key!==pay.filter&&!n) return;
-      r2.appendChild(chip(f.label+' '+num(n),pay.filter===f.key,function(){ pay.filter=f.key; renderPayments(); })); }); payHost.appendChild(r2);
+    var r1=chipRow(); RANGES.forEach(function(x){ r1.appendChild(chip(x[1],pay.range===x[0],function(){ if(pay.range===x[0]) return; pay.range=x[0];
+      Array.prototype.forEach.call(r1.children,function(b){ var on=b.textContent===x[1]; b.classList.toggle('dark',on); b.setAttribute('aria-pressed',on?'true':'false'); }); loadPayments(); })); });
+    payHost.appendChild(r1);
+    filterHost=U.make('div'); payHost.appendChild(filterHost);
     var tools=U.make('div','beta-tools'); tools.setAttribute('aria-label','Payment filters');
-    var on2=(state.churches||[]).filter(function(ch){ return ch.enabled||ch.gifts; });
-    if(on2.length>1){ var lc=U.make('label','field'); lc.appendChild(U.make('span','','Church')); var sel=U.make('select'); var o0=U.make('option','','All churches'); o0.value=''; sel.appendChild(o0);
-      on2.forEach(function(ch){ var o=U.make('option','',ch.name+(ch.isDemo?' (demo)':'')); o.value=ch.id; if(String(ch.id)===pay.churchId) o.selected=true; sel.appendChild(o); });
-      sel.addEventListener('change',function(){ pay.churchId=sel.value; loadPayments(); }); lc.appendChild(sel); tools.appendChild(lc); }
     var ls=U.make('label','field field-wide'); ls.appendChild(U.make('span','','Search')); var q=U.make('input'); q.type='search'; q.placeholder='Name, card or number'; q.value=pay.q;
-    q.addEventListener('input',function(){ pay.q=q.value; drawList(); }); ls.appendChild(q); tools.appendChild(ls);
+    var t=null; q.addEventListener('input',function(){ pay.q=q.value; if(t) clearTimeout(t); t=setTimeout(function(){ loadPayments(); },350); }); ls.appendChild(q); tools.appendChild(ls);
     tools.appendChild(btn('Download CSV','download','ghost',downloadCsv));
     payHost.appendChild(tools);
-    listHost=U.make('div'); payHost.appendChild(listHost); drawList();
+    perChurchHost=U.make('div'); payHost.appendChild(perChurchHost);
+    listHost=U.make('div'); payHost.appendChild(listHost);
+    moreHost=U.make('div'); moreHost.style.cssText='display:flex;justify-content:center;margin:10px 0 2px'; payHost.appendChild(moreHost);
+    var on=state.check&&state.check.enabled&&state.check.hasToken;
     if(!on) payHost.appendChild(U.fine('Sales taken only in WAPPoint’s own app, and payout dates, show here once the nightly WAPPoint check is on.'));
+    drawPayArea();
   }
-  function shown(){
-    var f=FILTERS.filter(function(x){ return x.key===pay.filter; })[0]||FILTERS[0], words=String(pay.q||'').toLowerCase().split(/\s+/).filter(Boolean);
-    return ((pay.data&&pay.data.payments)||[]).filter(f.test).filter(function(p){ if(!words.length) return true;
-      var hay=[p.giver,p.fund,p.usher,p.device,p.churchName,p.cardLast4,p.reference,p.word].join(' ').toLowerCase(); return words.every(function(w){ return hay.indexOf(w)>=0; }); });
+  function drawPayArea(){
+    var U=L(); filterHost.textContent=''; perChurchHost.textContent='';
+    if(!pay.data){ filterHost.appendChild(U.fine('Could not load the payments. They come back on the next change.')); listHost.textContent=''; moreHost.textContent=''; return; }
+    var c=pay.data.counts||{}, on=state.check&&state.check.enabled&&state.check.hasToken;
+    var r2=chipRow();
+    if(pay.churchId) r2.appendChild(chip(churchName(pay.churchId)+' ×',true,function(){ pay.churchId=''; loadPayments(); }));
+    FILTERS.forEach(function(f){ if(f.check&&!on) return; var n=Number(c[f.key]||0); if(f.key!=='all'&&f.key!==pay.filter&&!n) return;
+      r2.appendChild(chip(f.label+' '+num(n),pay.filter===f.key,function(){ if(pay.filter===f.key) return; pay.filter=f.key; loadPayments(); })); });
+    filterHost.appendChild(r2);
+    // one line per church when all churches are showing and more than one gave; press a line to see that church's payments
+    var lines=pay.churchId?[]:(pay.data.churches||[]);
+    if(lines.length>1){
+      var box=U.make('div'); box.style.cssText='margin:2px 0 10px';
+      box.appendChild(U.make('div','sub','By church · '+num(lines.length)+(lines.length===1?' church':' churches')+' · press one to see its payments'));
+      U.list(box,lines,function(ch){ return {illo:'ob-church',title:ch.name+(ch.isDemo?' (demo)':''),
+        meta:num(ch.approved)+(ch.approved===1?' gift':' gifts')+(ch.declined?' · '+num(ch.declined)+' declined':'')+(ch.waiting?' · '+num(ch.waiting)+' waiting':'')+(ch.notin?' · '+num(ch.notin)+' not in Churpay':''),
+        amount:rand2(ch.total),kind:(ch.waiting||ch.notin)?'wait':'ok',word:(ch.waiting||ch.notin)?'Look':'See',
+        onClick:function(){ pay.churchId=String(ch.churchId); loadPayments(); }}; },'');
+      perChurchHost.appendChild(box);
+    }
+    drawList();
   }
   function drawList(){
-    var U=L(); listHost.textContent=''; var oneDay=pay.data&&pay.data.from===pay.data.to;
-    U.list(listHost,shown(),function(p){
+    var U=L(); listHost.textContent=''; moreHost.textContent=''; var oneDay=pay.data&&pay.data.from===pay.data.to;
+    U.list(listHost,pay.rows,function(p){
       var where=p.route==='phone'?'Tap on Phone':p.route==='wappoint'?'WAPPoint’s own app':(p.device||'Card machine');
       var meta=[oneDay?timeOnly(p.at):when(p.at),p.churchName+(p.isDemo?' (demo)':''),p.usher?'usher '+p.usher:'',where,p.cardLast4?'card ••'+p.cardLast4:'',
         p.paidOutOn?'paid out '+dayShort(p.paidOutOn):'',(p.state!=='approved'&&p.detail)?p.detail:'',p.reference||''].filter(Boolean).join(' · ');
       return {illo:'ob-coins',title:p.giver+(p.visitor?' (visitor)':'')+(p.fund?' · '+p.fund:''),meta:meta,amount:rand2(p.amount),
         amountCls:(p.state==='declined'||p.state==='cancelled')?'neg':'',kind:STATE_KIND[p.state]||'off',word:p.word};
     },pay.q?'Nothing matches that search.':(pay.filter==='all'?'No card payments '+rangeWords()+'.':'None '+rangeWords()+'.'));
+    var total=Number(((pay.data||{}).counts||{})[pay.filter]||0);
+    if(pay.data&&pay.data.hasMore){
+      moreHost.appendChild(btn('Show more','chevron-down','ghost',loadMore));
+      var f=U.make('span','',' Showing '+num(pay.rows.length)+' of '+num(total)); f.style.cssText='font-size:12.5px;color:var(--muted);margin-left:10px;align-self:center'; moreHost.appendChild(f);
+    } else if(pay.rows.length>50){ var g=U.make('span','','All '+num(pay.rows.length)+' showing'); g.style.cssText='font-size:12.5px;color:var(--muted)'; moreHost.appendChild(g); }
   }
   function rangeWords(){ return {today:'today',yesterday:'yesterday','7days':'in the last 7 days',month:'this month',lastmonth:'last month'}[pay.range]||'today'; }
-  function csvCell(v){ var t=String(v==null?'':v); return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }
+  // the whole period from the server, every row, with the same church, filter and search
   function downloadCsv(){
-    var rows=shown(); if(!rows.length){ C().toast('No payments to download'); return; }
-    var head=['Date','Time','Church','Giver','Fund','Amount','Card','Status','Usher','Taken on','Reference','Paid out on'];
-    var lines=[head.join(',')].concat(rows.map(function(p){ var d=new Date(p.at);
-      var date=isNaN(d)?'':d.toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}), time=isNaN(d)?'':d.toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'});
-      return [date,time,p.churchName+(p.isDemo?' (demo)':''),p.giver,p.fund||'',Number(p.amount||0).toFixed(2),p.cardLast4?'••'+p.cardLast4:'',p.word,p.usher||'',
-        p.route==='phone'?'Tap on Phone':p.route==='wappoint'?'WAPPoint app':(p.device||'Card machine'),p.reference||'',p.paidOutOn||''].map(csvCell).join(','); }));
-    var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}), a=document.createElement('a');
-    a.href=URL.createObjectURL(blob); a.download='card-payments-'+(pay.data.from===pay.data.to?pay.data.from:pay.data.from+'-to-'+pay.data.to)+'.csv';
-    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
+    C().toast('Preparing the CSV…');
+    fetch(API+paymentsPath(0,0,true),{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'})
+      .then(function(res){ if(!res.ok) throw new Error('Could not make the CSV'); var cd=res.headers.get('Content-Disposition')||''; var m=cd.match(/filename="([^"]+)"/);
+        return res.blob().then(function(b){ return {blob:b,name:m?m[1]:'card-payments.csv'}; }); })
+      .then(function(r){ var a=document.createElement('a'); a.href=URL.createObjectURL(r.blob); a.download=r.name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500); })
+      .catch(fail);
   }
   // six months of card giving as bars, oldest on the left (like WAPPoint's Sales overview)
   function drawMonths(canvas, months){
@@ -220,7 +258,7 @@
   // (hooked on first open: live.js loads after this file)
   var listening=false;
   function listen(){ if(listening||!window.ChurpayLive) return; listening=true;
-    var again=window.ChurpayLive.debounce(function(){ if(host&&host.isConnected&&payHost&&payHost.isConnected) loadPayments(); },1200,3000);
+    var again=window.ChurpayLive.debounce(function(){ if(host&&host.isConnected&&payHost&&payHost.isConnected){ loadPayments(true); refreshChurches(); } },1500,4000);
     window.ChurpayLive.on(function(ev){ if(ev&&(ev.t==='payment_intents'||ev.t==='wappoint_transactions'||ev.t==='resync')) again(); }); }
   window.ChurpayCardGiving={mount:mount,reload:function(){ if(host) load(); }};
 })();
