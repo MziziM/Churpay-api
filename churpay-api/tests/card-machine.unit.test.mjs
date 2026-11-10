@@ -207,3 +207,15 @@ test("owner card giving routes are owner-only and mounted; the notice checks the
   const handler = hook.slice(hook.indexOf("export async function handlePaycloudNotice"));
   assert.ok(handler.indexOf("checkNoticeMerchant") > 0 && handler.indexOf("checkNoticeMerchant") < handler.indexOf('notice.status === "NOT_A_PAYMENT"'), "merchant check first");
 });
+
+test("hand-made ids like Demo Church's General Offering (11111111-1111-…) pass the card machine's id check", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../src/routes.card-machine.js", import.meta.url), "utf8");
+  const m = src.match(/export const UUID_REGEX = (\/.*\/i);/);
+  assert.ok(m, "UUID_REGEX is defined");
+  const re = eval(m[1]);
+  assert.equal(re.test("11111111-1111-1111-1111-111111111111"), true);
+  assert.equal(re.test("3fb2221b-6f1e-4b8c-9d2a-0c3e5f7a9b1d"), true);
+  assert.equal(re.test("not-a-uuid"), false);
+  assert.equal(re.test("11111111-1111-1111-1111-11111111111"), false);
+});

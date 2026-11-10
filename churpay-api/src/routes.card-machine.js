@@ -29,7 +29,9 @@ import {
 } from "./card-machine.js";
 
 const router = express.Router();
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// any 8-4-4-4-12 id Postgres accepts: some older rows (Demo Church's General Offering, 11111111-1111-…) were made by hand and
+// carry no version digit, and a stricter check refused them with "Choose a fund." (Tap on Phone test, 2026-11-10)
+export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PIN_TRIES = new Map(); // device id -> { count, until }
 const PIN_TRY_LIMIT = 5;
 const PIN_LOCK_MS = 5 * 60 * 1000;
