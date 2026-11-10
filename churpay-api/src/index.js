@@ -26,6 +26,7 @@ import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
 import { runPaystackFeeCheck } from "./paystack-fee-check.js";
 import { runPageCheck } from "./page-check.js";
 import { runRetention } from "./retention-job.js";
+import { runPurchaseReminders } from "./purchase-reminders.js";
 import { runCrmMailInbox } from "./crm-mail-inbox.js";
 import { runAppStoreStats } from "./app-store-stats.js";
 import { runWappointCheck, wappointCheckConfig } from "./wappoint-check.js";
@@ -1879,6 +1880,15 @@ function startPageCheckLoop() {
   };
   scheduleDailySast(run, 5, 30);
 }
+// Purchase: contracts whose notice day has come and supplier documents about to expire, to the church office at 07:15
+function startPurchaseRemindersLoop() {
+  if (!parseBool(process.env.PURCHASE_REMINDERS_ENABLED, true)) return;
+  const run = async () => {
+    try { console.log("[jobs] purchase reminders ran", await runPurchaseReminders()); }
+    catch (err) { console.error("[jobs] purchase reminders failed", err?.message || err); }
+  };
+  scheduleDailySast(run, 7, 15);
+}
 // the data-retention policy's monthly clean-up, on the 1st at 04:00
 function startRetentionLoop() {
   if (!parseBool(process.env.RETENTION_JOB_ENABLED, true)) return;
@@ -2111,6 +2121,7 @@ async function boot() {
     startPaystackFeeCheckLoop();
     startWappointCheckLoop();
     startPageCheckLoop();
+    startPurchaseRemindersLoop();
     startCrmMailInboxLoop();
     startAppStoreStatsLoop();
     startRetentionLoop();

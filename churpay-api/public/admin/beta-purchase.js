@@ -45,6 +45,10 @@
   function settings() { return (state.data && state.data.settings) || { quoteFrom: 2000, pastorFrom: 10000, councilFrom: 20000 }; }
   function myTurn(x) { return x.status === 'AWAITING_APPROVAL' && (x.waitingRoles || []).indexOf(role()) >= 0; }
   // a change to a sent order waiting for this person's yes (step 3)
+  function standing() { return (state.data && state.data.standing) || []; }
+  function contracts() { return (state.data && state.data.contracts) || []; }
+  function docKinds() { return (state.data && state.data.docKinds) || { BANK_LETTER: 'Bank letter', TAX_CLEARANCE: 'Tax clearance (SARS)', BEE: 'B-BBEE certificate', CIPC: 'CIPC registration', OTHER: 'Other document' }; }
+  function myStandingTurn(so) { return so.status === 'AWAITING_APPROVAL' && (so.waitingRoles || []).indexOf(role()) >= 0; }
   function myChangeTurn(x) { return !!x.pendingChange && (x.pendingChange.waitingRoles || []).indexOf(role()) >= 0; }
   var STATUS = {
     QUOTING: ['wait', 'Getting quotes'], AWAITING_APPROVAL: ['wait', 'Waiting'], APPROVED: ['new', 'Approved'],
@@ -59,6 +63,8 @@
     ['closed', 'Declined or cancelled', function (x) { return x.status === 'REJECTED' || x.status === 'CANCELLED'; }],
     ['suppliers', 'Suppliers', null],
     ['owed', 'What we owe', null],
+    ['standing', 'Standing orders', null],
+    ['contracts', 'Contracts', null],
     ['rules', 'Rules', null],
     ['report', 'AGM report', null]
   ];
@@ -107,12 +113,17 @@
     var counts = {}; TABS.forEach(function (t) { if (t[2]) counts[t[0]] = list.filter(t[2]).length; });
     counts.suppliers = suppliers().length;
     var mine = list.filter(function (x) { return myTurn(x) || myChangeTurn(x); }).length;
-    var tabs = TABS.filter(function (t) { return (t[0] !== 'report' && t[0] !== 'owed') || office() || role() === 'pastor'; }).map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
+    counts.standing = standing().filter(function (so) { return so.status === 'AWAITING_APPROVAL' || so.status === 'ACTIVE'; }).length;
+    counts.contracts = contracts().filter(function (c) { return c.state === 'ACT_NOW'; }).length || null;
+    mine += standing().filter(myStandingTurn).length;
+    var tabs = TABS.filter(function (t) { return ['report', 'owed', 'standing', 'contracts'].indexOf(t[0]) < 0 || office() || role() === 'pastor'; }).map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
     var body;
     if (state.tab === 'suppliers') body = suppliersView();
     else if (state.tab === 'rules') body = rulesView();
     else if (state.tab === 'report') body = reportView();
     else if (state.tab === 'owed') body = owedView();
+    else if (state.tab === 'standing') body = standingView();
+    else if (state.tab === 'contracts') body = contractsView();
     else {
       var test = TABS.filter(function (t) { return t[0] === state.tab; })[0][2];
       body = list.filter(test).map(function (x) {
@@ -146,10 +157,149 @@
   function suppliersView() {
     var rows = suppliers().map(function (s) {
       var bank = s.bankChangePending ? stw('wait', 'Bank to confirm') : s.bankConfirmedAt ? stw('ok', 'Bank confirmed') : stw('off', 'No bank account');
-      var bits = [s.category, s.contactName, s.email || s.phone, s.bankName ? s.bankName + ' ···' + s.bankLast4 : ''].filter(Boolean).join(' · ');
-      return '<div class="act" role="button" tabindex="0" data-pu-supplier="' + esc(s.id) + '">' + svg('ob-tools') + '<span><b>' + esc(s.name) + '</b><small>' + esc(bits || 'No details yet') + '</small></span>' + bank + '</div>';
+      var soon = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      var expiring = (s.documents || []).filter(function (d) { return d.expiresOn && String(d.expiresOn).slice(0, 10) <= soon; });
+      var bits = [s.category, s.contactName, s.email || s.phone, s.bankName ? s.bankName + ' ···' + s.bankLast4 : '', (s.documents || []).length ? (s.documents.length + ' document' + (s.documents.length === 1 ? '' : 's')) : '', s.detailsFromSupplierAt ? 'details from the supplier ' + day(s.detailsFromSupplierAt) : ''].filter(Boolean).join(' · ');
+      var flag = expiring.length ? stw('late', (docKinds()[expiring[0].kind] || 'Document') + ' expires ' + day(expiring[0].expiresOn)) : bank;
+      return '<div class="act" role="button" tabindex="0" data-pu-supplier="' + esc(s.id) + '">' + svg('ob-tools') + '<span><b>' + esc(s.name) + '</b><small>' + esc(bits || 'No details yet') + '</small></span>' + flag + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-tools') + '<span><b>No suppliers yet</b><small>Add the shops and companies the church buys from</small></span>' + stw('off', 'Quiet') + '</div>';
     return '<div class="rows">' + rows + '</div>';
+  }
+  // ---- Step 4: standing orders (approved once for the term, then each month's order inside the limit) ----
+  var SO_STATUS = { AWAITING_APPROVAL: ['wait', 'Waiting'], ACTIVE: ['ok', 'Running'], REJECTED: ['late', 'Declined'], ENDED: ['off', 'Ended'], CANCELLED: ['off', 'Cancelled'] };
+  function standingView() {
+    var list = standing().map(function (so) {
+      var st = SO_STATUS[so.status] || ['off', so.status];
+      var word = myStandingTurn(so) ? stw('wait', 'Your turn') : so.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[so.waitingFor] || 'Waiting') : stw(st[0], st[1]);
+      var bits = [so.ref, so.supplierName, rand(so.monthlyLimit) + ' a month', day(so.startsOn) + ' to ' + day(so.endsOn), so.status === 'ACTIVE' ? rand(so.roomThisMonth) + ' left this month' : ''].filter(Boolean).join(' · ');
+      return '<div class="act" role="button" tabindex="0" data-pu-standing="' + esc(so.id) + '">' + svg('ob-clock') + '<span><b>' + esc(so.title) + '</b><small>' + esc(bits) + '</small></span>' + word + '</div>';
+    }).join('') || '<div class="quiet">' + svg('ob-clock') + '<span><b>No standing orders</b><small>For regular services: cleaning, security, the garden, the copier lease</small></span>' + stw('off', 'Quiet') + '</div>';
+    return '<p class="tiny" style="margin:6px 0 10px">Approved once for the whole term, by the most it can cost. Each month the office raises that month\u2019s order inside the limit; it then goes through order, invoice and pay as usual.</p>' +
+      '<div class="rows">' + list + '</div>' + (office() || role() === 'pastor' ? '<div class="fopts" style="margin-top:12px"><button type="button" class="chip" data-pu-standing-new>New standing order</button></div>' : '');
+  }
+  // ---- Step 4: the contracts register ----
+  var C_STATE = { ACT_NOW: ['late', 'Act now'], SOON: ['wait', 'Soon'], OK: ['ok', 'Running'], OPEN: ['ok', 'No end date'], ENDED: ['off', 'Ended'] };
+  var C_KIND = { LEASE: 'Lease', INSURANCE: 'Insurance', SERVICE: 'Service', SUPPLY: 'Supply', OTHER: 'Other' };
+  function contractsView() {
+    var list = contracts().map(function (c) {
+      var st = C_STATE[c.state] || ['off', c.state];
+      var money = c.amount != null ? rand(c.amount) + (c.amountPeriod === 'MONTH' ? ' a month' : c.amountPeriod === 'YEAR' ? ' a year' : '') : '';
+      var bits = [C_KIND[c.kind] || c.kind, c.counterparty || c.supplierName, money, c.endsOn ? (c.autoRenews ? 'renews ' : 'ends ') + day(c.endsOn) : '', c.actBy && c.state !== 'ENDED' ? 'act by ' + day(c.actBy) : ''].filter(Boolean).join(' · ');
+      return '<div class="act" role="button" tabindex="0" data-pu-contract="' + esc(c.id) + '">' + svg('ob-statement') + '<span><b>' + esc(c.title) + '</b><small>' + esc(bits) + '</small></span>' + stw(st[0], st[1]) + '</div>';
+    }).join('') || '<div class="quiet">' + svg('ob-statement') + '<span><b>No contracts yet</b><small>Leases, insurance and service agreements, with the day to give notice</small></span>' + stw('off', 'Quiet') + '</div>';
+    return '<p class="tiny" style="margin:6px 0 10px">The church office gets an email on the day notice must be given, before a contract renews or ends.</p>' +
+      '<div class="rows">' + list + '</div>' + (office() || role() === 'pastor' ? '<div class="fopts" style="margin-top:12px"><button type="button" class="chip" data-pu-contract="">Add a contract</button></div>' : '');
+  }
+  function standingForm() {
+    var sup = suppliers().map(function (y) { return [y.id, y.name]; });
+    var con = contracts().filter(function (c) { return c.status === 'ACTIVE'; }).map(function (c) { return [c.id, c.title]; });
+    var cats = (state.data.budgets || []).map(function (b) { return [b.category, b.category]; });
+    var first = new Date(); first.setDate(1); var start = first.toISOString().slice(0, 10);
+    var end = new Date(first.getFullYear() + 1, first.getMonth(), 0); var endIso = end.getFullYear() + '-' + String(end.getMonth() + 1).padStart(2, '0') + '-' + String(end.getDate()).padStart(2, '0');
+    var wrap = modal('New standing order', 'For a regular service, approved once for the whole term',
+      '<label class="fld"><span>What it is for</span><input name="title" maxlength="160" required placeholder="Cleaning the church every week"></label>' +
+      '<label class="fld"><span>Supplier</span><select name="supplierId" required>' + opts(sup, '', sup.length ? 'Choose the supplier' : 'Add a supplier first') + '</select></label>' +
+      '<label class="fld"><span>The most it may cost in a month (R)</span><input name="monthlyLimit" inputmode="decimal" required placeholder="3500"></label>' +
+      '<div class="fld"><span>From and to</span><div style="display:grid;gap:8px;grid-template-columns:1fr 1fr"><input name="startsOn" type="date" value="' + start + '"><input name="endsOn" type="date" value="' + endIso + '"></div></div>' +
+      '<label class="fld"><span>Budget line</span>' + (cats.length ? '<select name="category">' + opts(cats, '', 'Not on a budget line') + '</select>' : '<input name="category" maxlength="80" placeholder="Cleaning">') + '</label>' +
+      (con.length ? '<label class="fld"><span>Contract (optional)</span><select name="contractId">' + opts(con, '', 'No contract') + '</select></label>' : '') +
+      '<label class="fld"><span>Details for the supplier (optional)</span><textarea name="details" rows="2" maxlength="2000"></textarea></label>' +
+      '<p class="tiny" data-so-total style="margin:4px"></p>' +
+      '<div class="cal-error" hidden></div><div class="mf"><button type="button" class="btn ghost sm" data-pu-close>Cancel</button><span class="sp"></span><button type="submit" class="chip dark">Send for approval</button></div>');
+    var form = $('form', wrap);
+    function total() {
+      var m = parseFloat(String(form.monthlyLimit.value).replace(/\s/g, '').replace(',', '.')) || 0;
+      var a = form.startsOn.value.split('-').map(Number), b = form.endsOn.value.split('-').map(Number);
+      var months = a.length === 3 && b.length === 3 ? Math.max(0, (b[0] - a[0]) * 12 + (b[1] - a[1]) + 1) : 0;
+      $('[data-so-total]', wrap).textContent = m && months ? 'Up to ' + rand(m * months) + ' over ' + months + ' month' + (months === 1 ? '' : 's') + '. It is approved by that total.' : '';
+    }
+    form.addEventListener('input', total); total();
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); var b = $('button[type="submit"]', wrap); busy(b, true);
+      api('/api/admin/purchase/standing', { method: 'POST', body: { title: form.title.value, supplierId: form.supplierId.value, monthlyLimit: form.monthlyLimit.value, startsOn: form.startsOn.value, endsOn: form.endsOn.value, category: form.category.value, contractId: form.contractId ? form.contractId.value : null, details: form.details.value } })
+        .then(function (r) { closeModal(); toast(r.ref + ' sent for approval · ' + r.steps.map(function (st) { return STEP[st].toLowerCase(); }).join(', then ')); state.tab = 'standing'; load(); })
+        .catch(function (err) { busy(b, false); showError(wrap, err); });
+    });
+  }
+  function openStanding(so) {
+    var said = (so.approvals || []).filter(function (a) { return a.decision === 'APPROVED'; });
+    var steps = so.steps.map(function (st) {
+      var a = said.filter(function (y) { return y.step === st; })[0];
+      var no = (so.approvals || []).filter(function (y) { return y.step === st && y.decision === 'REJECTED'; })[0];
+      return a ? row('ob-cert', STEP[st], (a.memberName || 'Someone') + ' · ' + day(a.createdAt), 'ok', 'Approved') : no ? row('ob-cert', STEP[st], (no.memberName || 'Someone') + ' · ' + (no.note || ''), 'late', 'Declined') : row('ob-cert', STEP[st], so.waitingFor === st ? 'Waiting now' : 'After the step before', so.waitingFor === st ? 'wait' : 'off', so.waitingFor === st ? 'Waiting' : 'Later');
+    }).join('');
+    var parts = ['<div class="fld"><span>' + esc([so.ref, so.supplierName, so.category, so.requestedByName ? 'set up by ' + so.requestedByName : ''].filter(Boolean).join(' · ')) + '</span><p style="margin:4px 0 0">' + rand(so.monthlyLimit) + ' a month · ' + day(so.startsOn) + ' to ' + day(so.endsOn) + ' · up to ' + rand(so.totalLimit) + ' in all</p>' + (so.details ? '<p style="margin:4px 0 0">' + esc(so.details) + '</p>' : '') + '</div>',
+      '<div class="fld"><span>Approvals · by the total of ' + rand(so.totalLimit) + '</span><div class="rows">' + steps + '</div></div>'];
+    if (so.status === 'ACTIVE') {
+      parts.push('<div class="fld"><span>This month · ' + rand(so.usedThisMonth) + ' ordered · ' + rand(so.roomThisMonth) + ' left · ' + rand(so.usedTotal) + ' so far in all</span>' +
+        (office() && so.roomThisMonth > 0 ? '<div style="display:flex;gap:8px;margin-top:6px"><input name="callAmount" inputmode="decimal" value="' + esc(so.roomThisMonth) + '" style="max-width:160px"><button type="button" class="chip dark" data-pu-calloff>Raise this month\u2019s order</button></div><p class="tiny" style="margin:6px 0 0">It appears under Approved, ready to send to the supplier.</p>' : '') + '</div>');
+    }
+    if (myStandingTurn(so)) parts.push('<div class="fld"><span>Your step · ' + esc(STEP[so.waitingFor]) + '</span><label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:13px"><input type="checkbox" name="notRelated" style="width:auto;margin:2px 0 0"> <span>I am not related to this supplier and gain nothing from this</span></label>' +
+      (so.waitingFor === 'COUNCIL' ? '<input name="councilMinute" maxlength="500" placeholder="Meeting and minute" style="margin-top:8px">' : '') + '<textarea name="note" rows="2" maxlength="1000" placeholder="Note (needed if you decline)" style="margin-top:8px"></textarea></div>');
+    if ((so.status === 'ACTIVE' || so.status === 'AWAITING_APPROVAL') && office()) parts.push('<div class="fld"><span>End it</span><input name="endReason" maxlength="500" placeholder="Why it ends, e.g. new cleaning company from March"></div>');
+    var actions = ((so.status === 'ACTIVE' || so.status === 'AWAITING_APPROVAL') && office() ? '<button type="button" class="btn ghost sm danger" data-pu-standing-end>End the standing order</button>' : '') + '<span class="sp"></span><button type="button" class="btn ghost sm" data-pu-close>Close</button>' +
+      (myStandingTurn(so) ? '<button type="button" class="btn ghost sm danger" data-pu-standing-decide="REJECT">Decline</button><button type="button" class="chip dark" data-pu-standing-decide="APPROVE">Approve</button>' : '');
+    var st = SO_STATUS[so.status] || ['off', so.status];
+    var wrap = modal(so.title, st[1] + ' · standing order', parts.join('') + '<div class="cal-error" hidden></div><div class="mf">' + actions + '</div>');
+    var form = $('form', wrap);
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    wrap.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      function fail(err) { busy(t, false); showError(wrap, err); }
+      if (t.hasAttribute('data-pu-standing-decide')) {
+        busy(t, true);
+        api('/api/admin/purchase/standing/' + so.id + '/decide', { method: 'POST', body: { decision: t.getAttribute('data-pu-standing-decide'), notRelated: form.notRelated ? form.notRelated.checked : false, note: form.note ? form.note.value : '', councilMinute: form.councilMinute ? form.councilMinute.value : '' } })
+          .then(function (r) { closeModal(); toast(r.status === 'ACTIVE' ? 'Approved · the standing order is running' : r.status === 'REJECTED' ? 'Declined' : 'Approved · the next step is waiting'); load(); }).catch(fail);
+      }
+      if (t.hasAttribute('data-pu-calloff')) {
+        busy(t, true);
+        api('/api/admin/purchase/standing/' + so.id + '/call-off', { method: 'POST', body: { amount: form.callAmount.value } })
+          .then(function (r) { closeModal(); toast(r.ref + ' raised · send the order from Approved'); state.tab = 'approved'; load(); }).catch(fail);
+      }
+      if (t.hasAttribute('data-pu-standing-end')) {
+        if (t.getAttribute('data-confirm') !== '1') { t.setAttribute('data-confirm', '1'); t.textContent = 'Press again to end it'; return; }
+        busy(t, true);
+        api('/api/admin/purchase/standing/' + so.id + '/end', { method: 'POST', body: { reason: form.endReason ? form.endReason.value : '' } })
+          .then(function () { closeModal(); toast('Standing order ended'); load(); }).catch(fail);
+      }
+    });
+  }
+  function contractForm(c) {
+    c = c || {};
+    var sup = suppliers().map(function (y) { return [y.id, y.name]; });
+    var kinds = Object.keys(C_KIND).map(function (k) { return [k, C_KIND[k]]; });
+    var editable = office() || role() === 'pastor';
+    var wrap = modal(c.id ? c.title : 'Add a contract', c.id ? (C_STATE[c.state] || ['', ''])[1] + (c.actBy && c.state !== 'ENDED' ? ' · give notice by ' + day(c.actBy) : '') : 'Leases, insurance, service agreements',
+      '<label class="fld"><span>Name</span><input name="title" maxlength="160" required value="' + esc(c.title || '') + '" placeholder="Office copier lease"></label>' +
+      '<div class="fld"><span>Kind and the other side</span><div style="display:grid;gap:8px;grid-template-columns:1fr 2fr"><select name="kind">' + opts(kinds, c.kind || 'SERVICE') + '</select><input name="counterparty" maxlength="160" value="' + esc(c.counterparty || '') + '" placeholder="Company or person"></div></div>' +
+      (sup.length ? '<label class="fld"><span>Supplier (optional)</span><select name="supplierId">' + opts(sup, c.supplierId || '', 'Not one of our suppliers') + '</select></label>' : '') +
+      '<div class="fld"><span>From and to</span><div style="display:grid;gap:8px;grid-template-columns:1fr 1fr"><input name="startsOn" type="date" value="' + esc(c.startsOn || '') + '"><input name="endsOn" type="date" value="' + esc(c.endsOn || '') + '"></div></div>' +
+      '<div class="fld"><span>Notice the other side needs (days) and whether it renews by itself</span><div style="display:grid;gap:8px;grid-template-columns:1fr 2fr"><input name="noticeDays" inputmode="numeric" value="' + esc(c.noticeDays == null ? 30 : c.noticeDays) + '"><select name="autoRenews">' + opts([['false', 'Ends on the end date'], ['true', 'Renews by itself unless we give notice']], c.autoRenews ? 'true' : 'false') + '</select></div></div>' +
+      '<div class="fld"><span>What it costs (optional)</span><div style="display:grid;gap:8px;grid-template-columns:1fr 1fr"><input name="amount" inputmode="decimal" value="' + esc(c.amount == null ? '' : c.amount) + '" placeholder="R"><select name="amountPeriod">' + opts([['MONTH', 'a month'], ['YEAR', 'a year'], ['ONCE', 'once']], c.amountPeriod || 'MONTH') + '</select></div></div>' +
+      '<label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="2000">' + esc(c.notes || '') + '</textarea></label>' +
+      '<div class="fld"><span>The signed contract (PDF or photo)' + (c.filename ? ' · on file: ' + esc(c.filename) : '') + '</span><input name="cFile" type="file" accept="application/pdf,image/*">' + (c.filename ? '<div style="margin-top:6px"><button type="button" class="btn ghost sm" data-pu-cfile><i class="ti ti-file-text"></i> Open the contract</button></div>' : '') + '</div>' +
+      '<div class="cal-error" hidden></div><div class="mf">' + (c.id && c.status === 'ACTIVE' && office() ? '<button type="button" class="btn ghost sm danger" data-pu-cend>Mark as ended</button>' : '') + '<span class="sp"></span><button type="button" class="btn ghost sm" data-pu-close>Cancel</button>' + (editable ? '<button type="submit" class="chip dark">Save</button>' : '') + '</div>');
+    var form = $('form', wrap);
+    wrap.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.hasAttribute('data-pu-cfile')) { openFile('/api/admin/purchase/contracts/' + c.id + '/file', wrap); }
+      if (t.hasAttribute('data-pu-cend')) {
+        if (t.getAttribute('data-confirm') !== '1') { t.setAttribute('data-confirm', '1'); t.textContent = 'Press again to mark it ended'; return; }
+        busy(t, true); api('/api/admin/purchase/contracts/' + c.id + '/end', { method: 'POST', body: {} }).then(function () { closeModal(); toast('Contract marked as ended'); load(); }).catch(function (err) { busy(t, false); showError(wrap, err); });
+      }
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); var b = $('button[type="submit"]', wrap); busy(b, true);
+      readFileInput(form.cFile).then(function (f) {
+        var body = { title: form.title.value, kind: form.kind.value, counterparty: form.counterparty.value, supplierId: form.supplierId ? form.supplierId.value : null, startsOn: form.startsOn.value, endsOn: form.endsOn.value, noticeDays: form.noticeDays.value, autoRenews: form.autoRenews.value === 'true', amount: form.amount.value, amountPeriod: form.amountPeriod.value, notes: form.notes.value, file: f };
+        return api(c.id ? '/api/admin/purchase/contracts/' + c.id : '/api/admin/purchase/contracts', { method: c.id ? 'PATCH' : 'POST', body: body });
+      }).then(function () { closeModal(); toast('Contract saved'); state.tab = 'contracts'; load(); }).catch(function (err) { busy(b, false); showError(wrap, err); });
+    });
+  }
+  function openFile(url, wrap) {
+    var hd = {}; try { var tk = localStorage.getItem(TOKEN_KEY); if (tk) hd.Authorization = 'Bearer ' + tk; } catch (er) {}
+    fetch(url, { headers: hd, credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('Could not open the file'); return r.blob(); })
+      .then(function (blob) { window.open(URL.createObjectURL(blob), '_blank'); }).catch(function (err) { showError(wrap, err); });
   }
   function rulesView() {
     var s = settings();
@@ -620,6 +770,22 @@
   function findRequest(id) { return requests().filter(function (y) { return y.id === id; })[0]; }
   function findNext(x, step) { var i = x.steps.indexOf(step); return x.steps[i + 1] || step; }
 
+  // supplier documents with expiry dates, and the link for the supplier to fill in their own details (step 4)
+  function supplierDocsBlock(s) {
+    var kinds = docKinds();
+    var docs = (s.documents || []).map(function (d) {
+      var exp = d.expiresOn ? String(d.expiresOn).slice(0, 10) : '';
+      var late = exp && exp < new Date().toISOString().slice(0, 10);
+      return '<div>' + svg('ob-cert') + '<span><b>' + esc(kinds[d.kind] || d.kind) + '</b><small>' + esc([d.filename, exp ? (late ? 'expired ' : 'expires ') + day(exp) : 'no expiry', d.fromSupplier ? 'from the supplier' : '', day(d.createdAt)].filter(Boolean).join(' · ')) + '</small></span>' +
+        '<button type="button" class="btn ghost sm" data-pu-docopen="' + esc(d.id) + '">Open</button>' + (office() ? '<button type="button" class="btn ghost sm danger" data-pu-docdel="' + esc(d.id) + '">Remove</button>' : '') + '</div>';
+    }).join('');
+    return '<div class="fld"><span>Documents</span>' + (docs ? '<div class="rows">' + docs + '</div>' : '<p class="tiny" style="margin:4px 0 0">None yet.</p>') +
+      '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px"><select name="docKind">' + opts(Object.keys(kinds).map(function (k) { return [k, kinds[k]]; }), 'TAX_CLEARANCE') + '</select><input name="docExpires" type="date" title="Expires on (optional)"></div>' +
+      '<input name="docFile" type="file" accept="application/pdf,image/*" style="margin-top:8px"><div style="margin-top:8px"><button type="button" class="chip" data-pu-docadd>Add the document</button></div></div>' +
+      '<div class="fld"><span>Let the supplier fill in their own details · contact, VAT number, bank account and documents, no account needed' + (s.detailsFromSupplierAt ? ' · last sent back ' + esc(day(s.detailsFromSupplierAt)) : '') + '</span>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' + (s.email ? '<button type="button" class="chip" data-pu-detailslink data-email="1">Email them the link</button>' : '') + '<button type="button" class="btn ghost sm" data-pu-detailslink>Copy the link</button></div>' +
+      '<p class="tiny" style="margin:6px 0 0">A bank account they give still waits for someone here to check it against their bank letter.</p></div>';
+  }
   function supplierForm(sup, after) {
     var s = sup || {};
     var bankLine = s.id ? (s.bankChangePending ? 'New account waiting: ' + (s.pendingBankName || '') + ' ···' + (s.pendingBankLast4 || '') : s.bankConfirmedAt ? 'In use: ' + s.bankName + ' ···' + s.bankLast4 + ' · confirmed ' + day(s.bankConfirmedAt) : 'No bank account yet') : '';
@@ -631,16 +797,40 @@
       '<label class="fld"><span>Email (orders go here)</span><input name="email" type="email" maxlength="160" value="' + esc(s.email || '') + '"></label>' +
       '<label class="fld"><span>Phone</span><input name="phone" maxlength="40" value="' + esc(s.phone || '') + '"></label>' +
       '<label class="fld"><span>CIPC registration (optional)</span><input name="cipcNumber" maxlength="40" value="' + esc(s.cipcNumber || '') + '"></label>' +
+      '<label class="fld"><span>VAT number (if they charge VAT)</span><input name="vatNumber" maxlength="30" value="' + esc(s.vatNumber || '') + '"></label>' +
+      '<label class="fld"><span>Address</span><input name="address" maxlength="300" value="' + esc(s.address || '') + '"></label>' +
       '<label class="fld"><span>Days to pay their invoices (empty = 30)</span><input name="paymentTermsDays" inputmode="numeric" maxlength="3" value="' + esc(s.paymentTermsDays == null ? '' : s.paymentTermsDays) + '" placeholder="30"></label>' +
       (office() ? '<div class="fld"><span>Bank account, from the supplier’s bank letter' + (bankLine ? ' · ' + esc(bankLine) : '') + '</span>' +
         '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><input name="bankName" maxlength="80" placeholder="Bank"><input name="accountNumber" inputmode="numeric" maxlength="30" placeholder="Account number"><input name="branchCode" inputmode="numeric" maxlength="12" placeholder="Branch code"><input name="accountHolder" maxlength="120" placeholder="Account holder"></div>' +
         '<p class="tiny" style="margin:6px 0 0">A new or changed account counts only when someone else confirms it.</p></div>' : '') +
+      (s.id ? supplierDocsBlock(s) : '') +
       '<div class="cal-error" hidden></div><div class="mf">' + (s.id && office() ? '<button type="button" class="btn ghost sm danger" data-pu-remove>Remove</button>' : '') + '<span class="sp"></span><button type="button" class="btn ghost sm" data-pu-close>Cancel</button>' +
       (canConfirm ? '<button type="button" class="chip" data-pu-confirm>Confirm the new bank account</button>' : '') + '<button type="submit" class="chip dark">Save</button></div>');
     var form = $('form', wrap);
     function fin(msg) { closeModal(); toast(msg); load().then(function () { if (after) after(); }); }
     wrap.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
+      if (t.hasAttribute('data-pu-docopen')) { openFile('/api/admin/purchase/suppliers/' + s.id + '/documents/' + t.getAttribute('data-pu-docopen'), wrap); return; }
+      if (t.hasAttribute('data-pu-docdel')) {
+        if (t.getAttribute('data-confirm') !== '1') { t.setAttribute('data-confirm', '1'); t.textContent = 'Press again'; return; }
+        busy(t, true); api('/api/admin/purchase/suppliers/' + s.id + '/documents/' + t.getAttribute('data-pu-docdel'), { method: 'DELETE' }).then(function () { fin('Document removed'); }).catch(function (err) { busy(t, false); showError(wrap, err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-docadd')) {
+        busy(t, true);
+        readFileInput(form.docFile).then(function (f) {
+          if (!f) throw new Error('Attach the document as a PDF or a photo.');
+          return api('/api/admin/purchase/suppliers/' + s.id + '/documents', { method: 'POST', body: { kind: form.docKind.value, expiresOn: form.docExpires.value || null, file: f } });
+        }).then(function () { fin('Document added'); }).catch(function (err) { busy(t, false); showError(wrap, err); });
+        return;
+      }
+      if (t.hasAttribute('data-pu-detailslink')) {
+        busy(t, true);
+        api('/api/admin/purchase/suppliers/' + s.id + '/details-link', { method: 'POST', body: { email: t.getAttribute('data-email') === '1' } })
+          .then(function (r) { busy(t, false); if (!r.emailed) copyText(r.url); toast(r.emailed ? 'Link emailed to ' + r.supplierName : 'Link copied · send it to ' + r.supplierName); })
+          .catch(function (err) { busy(t, false); showError(wrap, err); });
+        return;
+      }
       if (t.hasAttribute('data-pu-confirm')) { busy(t, true); api('/api/admin/purchase/suppliers/' + s.id + '/bank/confirm', { method: 'POST', body: {} }).then(function () { fin('Bank account confirmed'); }).catch(function (err) { busy(t, false); showError(wrap, err); }); }
       if (t.hasAttribute('data-pu-remove')) {
         if (t.getAttribute('data-confirm') !== '1') { t.setAttribute('data-confirm', '1'); t.textContent = 'Press again to remove'; return; }
@@ -649,7 +839,7 @@
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var b = $('button[type="submit"]', wrap); busy(b, true);
-      var body = { name: form.name.value, category: form.category.value, contactName: form.contactName.value, email: form.email.value, phone: form.phone.value, cipcNumber: form.cipcNumber.value, paymentTermsDays: form.paymentTermsDays.value };
+      var body = { name: form.name.value, category: form.category.value, contactName: form.contactName.value, email: form.email.value, phone: form.phone.value, cipcNumber: form.cipcNumber.value, paymentTermsDays: form.paymentTermsDays.value, vatNumber: form.vatNumber.value, address: form.address.value };
       var bank = form.bankName ? { bankName: form.bankName.value, accountNumber: form.accountNumber.value, branchCode: form.branchCode.value, accountHolder: form.accountHolder.value } : null;
       var hasBank = bank && (bank.bankName || bank.accountNumber);
       var p = s.id
@@ -688,6 +878,9 @@
       if (e.target.closest('[data-pu-csv]')) { downloadCsv(); return; }
       if (e.target.closest('[data-pu-ask]')) { askForm(); return; }
       var sp = e.target.closest('[data-pu-supplier]'); if (sp) { var id = sp.getAttribute('data-pu-supplier'); supplierForm(id ? suppliers().filter(function (y) { return y.id === id; })[0] : null); return; }
+      var so = e.target.closest('[data-pu-standing]'); if (so) { var y = standing().filter(function (z) { return z.id === so.getAttribute('data-pu-standing'); })[0]; if (y) openStanding(y); return; }
+      if (e.target.closest('[data-pu-standing-new]')) { if (!suppliers().length) { toast('Add the supplier first, under Suppliers.'); return; } standingForm(); return; }
+      var co = e.target.closest('[data-pu-contract]'); if (co) { var cid = co.getAttribute('data-pu-contract'); contractForm(cid ? contracts().filter(function (z) { return z.id === cid; })[0] : null); return; }
       var o = e.target.closest('[data-pu-open]'); if (o) { var x = findRequest(o.getAttribute('data-pu-open')); if (x) openRequest(x); return; }
       var tr = e.target.closest('[data-pu-trial]'); if (tr) {
         tr.disabled = true;
@@ -725,7 +918,7 @@
       api('/api/admin/purchase/settings', { method: 'PUT', body: { quoteFrom: f.quoteFrom.value, pastorFrom: f.pastorFrom.value, councilFrom: f.councilFrom.value } })
         .then(function () { toast('Amounts saved'); load(); }).catch(function (err) { busy(b, false); var box = $('.cal-error', f); box.hidden = false; box.textContent = err.message; });
     });
-    host.addEventListener('keydown', function (e) { var r = e.target.closest && e.target.closest('[data-pu-open],[data-pu-supplier]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
+    host.addEventListener('keydown', function (e) { var r = e.target.closest && e.target.closest('[data-pu-open],[data-pu-supplier],[data-pu-standing],[data-pu-contract]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
   }
   window.ChurpayPurchase = { render: function (host) { state.host = host; bind(host); render(); load(); } };
 })();

@@ -40,5 +40,23 @@
     "title": "What we owe suppliers, by due date",
     "body": "Purchase › What we owe: every unpaid supplier invoice by due date, how late it is, and what still stops it being paid.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T14:00:00+02:00",
+    "title": "Suppliers fill in their own details",
+    "body": "Purchase › Suppliers: send a link and the supplier fills in contact, VAT, bank account and documents. You still check the bank letter.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T14:01:00+02:00",
+    "title": "Standing orders for regular services",
+    "body": "Purchase › Standing orders: approve cleaning or security once for the year, then raise each month's order within the limit.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T14:02:00+02:00",
+    "title": "Your contracts, with a reminder before they renew",
+    "body": "Purchase › Contracts: keep leases and service agreements. The office gets an email on the day notice must be given.",
+    "audience": "PAYING"
   }
 ]

@@ -121,3 +121,52 @@ export function owedBucket(daysLate) {
   if (d <= 90) return "d90";
   return "over90";
 }
+
+// ---- Step 4 (founder 2026-11-10): standing orders and contracts ----
+
+/** Calendar months a standing order covers, counting the first and last month (1 Jan–31 Dec = 12). */
+export function monthsCovered(startsOn, endsOn) {
+  const a = String(startsOn || "").slice(0, 10).split("-").map(Number);
+  const b = String(endsOn || "").slice(0, 10).split("-").map(Number);
+  if (a.length !== 3 || b.length !== 3 || a.some((n) => !n) || b.some((n) => !n)) return 0;
+  const months = (b[0] - a[0]) * 12 + (b[1] - a[1]) + 1;
+  return Math.max(0, months);
+}
+
+/** A standing order is approved once, by the most it can spend over its whole term. */
+export function standingTotal(monthlyLimit, startsOn, endsOn) {
+  return Math.round((Number(monthlyLimit) || 0) * monthsCovered(startsOn, endsOn) * 100) / 100;
+}
+
+/** What is left this month; an order above it must be asked for in the ordinary way. */
+export function standingRoom(monthlyLimit, usedThisMonth) {
+  return Math.max(0, Math.round(((Number(monthlyLimit) || 0) - (Number(usedThisMonth) || 0)) * 100) / 100);
+}
+
+/** The day the church must act on a contract: its end, less the notice the other side needs. */
+export function contractActBy(endsOn, noticeDays = 30) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(endsOn || ""))) return null;
+  const d = new Date(String(endsOn).slice(0, 10) + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - Math.max(0, Number(noticeDays) || 0));
+  return d.toISOString().slice(0, 10);
+}
+
+/** ENDED (past its end), ACT_NOW (the notice day has come), SOON (within 30 days of it), OK, or OPEN (no end date). */
+export function contractState({ endsOn, noticeDays = 30, status = "ACTIVE" } = {}, today = new Date().toISOString().slice(0, 10)) {
+  if (status === "ENDED") return "ENDED";
+  if (!endsOn) return "OPEN";
+  const end = String(endsOn).slice(0, 10);
+  if (end < today) return "ENDED";
+  const act = contractActBy(end, noticeDays);
+  if (act <= today) return "ACT_NOW";
+  const soon = new Date(act + "T00:00:00Z"); soon.setUTCDate(soon.getUTCDate() - 30);
+  return soon.toISOString().slice(0, 10) <= today ? "SOON" : "OK";
+}
+
+export const SUPPLIER_DOC_KINDS = Object.freeze({
+  BANK_LETTER: "Bank letter",
+  TAX_CLEARANCE: "Tax clearance (SARS)",
+  BEE: "B-BBEE certificate",
+  CIPC: "CIPC registration",
+  OTHER: "Other document",
+});

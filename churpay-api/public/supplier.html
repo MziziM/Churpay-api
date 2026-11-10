@@ -75,6 +75,10 @@
     .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .two input{margin-top:6px}
     .lbl2{font-size:13px;color:var(--muted);margin-top:10px;display:block}
+    /* the supplier's own details (Purchase step 4, founder 2026-11-10) */
+    select{width:100%;margin-top:10px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+    .doc{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+    .now{font-size:13px;color:var(--muted);margin-top:6px}
   </style>
 </head>
 <body>
@@ -112,6 +116,29 @@
     </div>
     <button class="send" type="submit" id="iSend">Send the invoice</button>
   </form>
+  <form id="detailsForm" novalidate hidden>
+    <div class="q">
+      <span class="lbl">Contact</span>
+      <span class="lbl2">Contact person</span><input type="text" id="dContact" maxlength="120" autocomplete="name" />
+      <div class="two"><div><span class="lbl2">Email (orders go here)</span><input type="text" id="dEmail" inputmode="email" maxlength="160" autocomplete="email" /></div><div><span class="lbl2">Phone</span><input type="text" id="dPhone" inputmode="tel" maxlength="40" autocomplete="tel" /></div></div>
+      <span class="lbl2">Address</span><input type="text" id="dAddress" maxlength="300" autocomplete="street-address" />
+      <div class="two"><div><span class="lbl2">VAT number (if you charge VAT)</span><input type="text" id="dVat" maxlength="30" /></div><div><span class="lbl2">CIPC registration</span><input type="text" id="dCipc" maxlength="40" /></div></div>
+    </div>
+    <div class="q">
+      <span class="lbl">Bank account (optional)</span>
+      <small>As on your bank letter. The church uses it only after someone there checks it against the letter.</small>
+      <p class="now" id="dBankNow" hidden></p>
+      <div class="two"><div><span class="lbl2">Bank</span><input type="text" id="dBank" maxlength="80" /></div><div><span class="lbl2">Branch code</span><input type="text" id="dBranch" inputmode="numeric" maxlength="12" /></div></div>
+      <span class="lbl2">Account number (digits only)</span><input type="text" id="dAccount" inputmode="numeric" maxlength="30" autocomplete="off" />
+      <span class="lbl2">Account holder</span><input type="text" id="dHolder" maxlength="120" />
+    </div>
+    <div class="q">
+      <span class="lbl">Documents</span>
+      <small>Your bank letter is needed with a bank account. Add a tax clearance or B-BBEE certificate with its expiry date if the church asked for one.</small>
+      <div id="dDocs"></div>
+    </div>
+    <button class="send" type="submit" id="dSend">Send my details</button>
+  </form>
   <section class="done" id="done" hidden>
     <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h1 id="doneTitle">Sent</h1>
@@ -134,7 +161,7 @@
     if (f.size > 4 * 1024 * 1024) return Promise.reject(new Error('Attach a PDF or photo under 4 MB.'));
     return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok({ name: f.name, type: f.type, data: String(r.result || '') }); }; r.onerror = function () { no(new Error('Could not read that file.')); }; r.readAsDataURL(f); });
   }
-  function done(title, text) { $('quoteForm').hidden = true; $('invoiceForm').hidden = true; $('doneTitle').textContent = title; $('doneText').textContent = text; $('done').hidden = false; }
+  function done(title, text) { $('quoteForm').hidden = true; $('invoiceForm').hidden = true; $('detailsForm').hidden = true; $('doneTitle').textContent = title; $('doneText').textContent = text; $('done').hidden = false; }
   function send(body, btn, label) {
     $('error').hidden = true; btn.disabled = true; btn.textContent = 'Sending…';
     return fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -143,6 +170,7 @@
   }
   fetch(api).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'This link is not right.'); return j; }); }).then(function (d) {
     data = d;
+    if (d.kind === 'DETAILS') { showDetails(d); return; }
     var quote = d.kind === 'QUOTE';
     $('kindWord').textContent = quote ? 'A quote for ' + d.churchName : 'An invoice for ' + d.churchName;
     $('title').textContent = quote ? d.churchName + ' asks ' + d.supplierName + ' for a quote' : 'Send your invoice for ' + d.ref;
@@ -155,6 +183,45 @@
     if (d.sent) $('lead').textContent += quote ? ' You already sent ' + rand(d.sent) + '; sending again replaces it.' : ' Invoice ' + d.sent + ' is already with the church; sending again replaces it.';
     $(quote ? 'quoteForm' : 'invoiceForm').hidden = false;
   }).catch(function (err) { $('title').textContent = 'This link does not work'; $('lead').textContent = ''; showError(err.message); });
+  // the supplier's own details: contact, VAT, bank account and documents (Purchase step 4)
+  var DOC_ROWS = 3;
+  function showDetails(d) {
+    $('kindWord').textContent = 'Your details for ' + d.churchName;
+    $('title').textContent = d.churchName + ' asks for your supplier details';
+    $('lead').textContent = 'Fill in what has changed or is missing. It goes straight to the church office. Leave a box empty to keep what the church has.';
+    var s = d.supplier || {};
+    $('dContact').value = s.contactName || ''; $('dEmail').value = s.email || ''; $('dPhone').value = s.phone || '';
+    $('dAddress').value = s.address || ''; $('dVat').value = s.vatNumber || ''; $('dCipc').value = s.cipcNumber || '';
+    if (s.bank || s.bankWaiting) { $('dBankNow').textContent = s.bankWaiting ? 'A new account is waiting for the church to check it.' : 'The church pays into ' + s.bank + '. Fill this in only to change it.'; $('dBankNow').hidden = false; }
+    var kinds = d.docKinds || {};
+    var opts = Object.keys(kinds).map(function (k) { return '<option value="' + k + '">' + kinds[k] + '</option>'; }).join('');
+    var html = '';
+    for (var i = 0; i < DOC_ROWS; i++) {
+      html += '<div class="doc"><select id="docKind' + i + '"><option value="">Choose what it is</option>' + opts + '</select>' +
+        '<div class="two"><div><span class="lbl2">Expires on (if it does)</span><input type="date" id="docExp' + i + '" /></div><div><span class="lbl2">PDF or photo</span><input type="file" id="docFile' + i + '" accept="application/pdf,image/*" /></div></div></div>';
+    }
+    $('dDocs').innerHTML = html;
+    $('docKind0').value = 'BANK_LETTER';
+    $('detailsForm').hidden = false;
+  }
+  $('detailsForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var btn = $('dSend');
+    var reads = [];
+    for (var i = 0; i < DOC_ROWS; i++) {
+      (function (i) {
+        var file = $('docFile' + i);
+        if (!(file.files && file.files[0])) return;
+        if (!$('docKind' + i).value) { reads.push(Promise.reject(new Error('Choose what each document is.'))); return; }
+        reads.push(readFile(file).then(function (f) { return { kind: $('docKind' + i).value, expiresOn: $('docExp' + i).value || null, file: f }; }));
+      })(i);
+    }
+    Promise.all(reads).then(function (documents) {
+      return send({
+        contactName: $('dContact').value, email: $('dEmail').value, phone: $('dPhone').value, address: $('dAddress').value, vatNumber: $('dVat').value, cipcNumber: $('dCipc').value,
+        bankName: $('dBank').value, branchCode: $('dBranch').value, accountNumber: $('dAccount').value, accountHolder: $('dHolder').value, documents: documents
+      }, btn, 'Send my details');
+    }).then(function (r) { done('Details sent', data.churchName + ' has your details.' + (r.bankWaiting ? ' Your bank account is used once someone at the church has checked it against your bank letter.' : '')); }, function (err) { if (err && !$('error').hidden) return; showError(err.message); });
+  });
   $('quoteForm').addEventListener('submit', function (e) {
     e.preventDefault(); var btn = $('qSend');
     if (!$('qAmount').value.trim()) { showError('Give your price, in rand.'); return; }

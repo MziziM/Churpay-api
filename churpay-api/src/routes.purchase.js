@@ -26,6 +26,12 @@ import {
   OWED_BUCKETS,
   owedBucket,
   DEFAULT_PAYMENT_TERMS_DAYS,
+  monthsCovered,
+  standingTotal,
+  standingRoom,
+  contractActBy,
+  contractState,
+  SUPPLIER_DOC_KINDS,
 } from "./purchase-rules.js";
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
@@ -152,7 +158,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
        returning last_value`,
       [churchId, kind, year]
     );
-    return formatRef(kind === "ORDER" ? "PO" : "PR", year, row.last_value);
+    return formatRef(kind === "ORDER" ? "PO" : kind === "STANDING" ? "SO" : "PR", year, row.last_value);
   };
   const loadSettings = async (churchId) => purchaseSettings(await db.oneOrNone("select * from church_purchase_settings where church_id=$1", [churchId]));
   const loadRequest = async (t, req, id) => {
@@ -179,7 +185,9 @@ export function createPurchaseRouter({ db, requireStaff }) {
         `select id, name, cipc_number as "cipcNumber", contact_name as "contactName", phone, email, category, notes,
                 bank_name as "bankName", right(coalesce(bank_account_number,''), 4) as "bankLast4", bank_branch_code as "bankBranchCode",
                 bank_account_holder as "bankAccountHolder", bank_confirmed_at as "bankConfirmedAt", bank_entered_by as "bankEnteredBy",
-                payment_terms_days as "paymentTermsDays",
+                payment_terms_days as "paymentTermsDays", vat_number as "vatNumber", address, details_from_supplier_at as "detailsFromSupplierAt",
+                (select coalesce(json_agg(json_build_object('id', d.id, 'kind', d.kind, 'filename', d.filename, 'expiresOn', d.expires_on, 'fromSupplier', d.from_supplier, 'createdAt', d.created_at) order by d.created_at desc), '[]'::json)
+                   from church_supplier_documents d where d.supplier_id = church_suppliers.id) as documents,
                 pending_bank is not null as "bankChangePending", pending_bank->>'bankName' as "pendingBankName",
                 right(coalesce(pending_bank->>'accountNumber',''), 4) as "pendingBankLast4", pending_bank_by as "pendingBankBy", pending_bank_at as "pendingBankAt"
            from church_suppliers where church_id=$1 and active order by lower(name)`,
@@ -190,7 +198,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
                 r.needed_by as "neededBy", r.emergency, r.status, r.requested_by as "requestedBy", p.full_name as "requestedByName",
                 r.chosen_quote_id as "chosenQuoteId", r.choose_reason as "chooseReason", r.one_quote_reason as "oneQuoteReason", r.split_note as "splitNote",
                 r.council_minute as "councilMinute", r.council_date as "councilDate", r.submitted_at as "submittedAt", r.approved_at as "approvedAt",
-                r.rejected_reason as "rejectedReason", r.created_at as "createdAt"
+                r.rejected_reason as "rejectedReason", r.created_at as "createdAt", r.standing_order_id as "standingOrderId"
            from church_purchase_requests r
            left join church_ministries m on m.id = r.ministry_id
            left join members p on p.id = r.requested_by
@@ -303,7 +311,46 @@ export function createPurchaseRouter({ db, requireStaff }) {
         waitingRoles: waiting ? rolesForStep(waiting, { churchHasPastor }) : [],
       };
     });
-    res.json({ ...base, settings, suppliers: seesAll ? suppliers : [], requests: out, ministries, budgets: seesAll ? budgets : [], churchHasPastor, soleApprover: (others?.n ?? 1) === 0, stepLabels: STEP_LABELS });
+    // standing orders and contracts (step 4)
+    const [standingRows, standingApprovals, contractRows] = seesAll ? await Promise.all([
+      db.any(
+        `select so.id, so.ref, so.supplier_id as "supplierId", s.name as "supplierName", so.title, so.details, so.category, so.ministry_id as "ministryId",
+                so.monthly_limit::float as "monthlyLimit", so.starts_on::text as "startsOn", so.ends_on::text as "endsOn", so.total_limit::float as "totalLimit",
+                so.status, so.requested_by as "requestedBy", p.full_name as "requestedByName", so.approved_at as "approvedAt", so.rejected_reason as "rejectedReason",
+                so.ended_at as "endedAt", so.end_reason as "endReason", so.contract_id as "contractId", so.created_at as "createdAt",
+                coalesce((select sum(coalesce(o.amount, rq.estimate)) from church_purchase_requests rq left join church_purchase_orders o on o.request_id = rq.id
+                           where rq.standing_order_id = so.id and rq.status not in ('REJECTED','CANCELLED')
+                             and date_trunc('month', rq.created_at) = date_trunc('month', now())), 0)::float as "usedThisMonth",
+                coalesce((select sum(coalesce(o.amount, rq.estimate)) from church_purchase_requests rq left join church_purchase_orders o on o.request_id = rq.id
+                           where rq.standing_order_id = so.id and rq.status not in ('REJECTED','CANCELLED')), 0)::float as "usedTotal"
+           from church_purchase_standing_orders so join church_suppliers s on s.id = so.supplier_id left join members p on p.id = so.requested_by
+          where so.church_id=$1 and (so.status in ('AWAITING_APPROVAL','ACTIVE') or so.created_at > now() - interval '365 days')
+          order by so.created_at desc`,
+        [churchId]
+      ).catch(() => []),
+      db.any(
+        `select a.standing_id as "standingId", a.step, a.decision, p.full_name as "memberName", a.note, a.created_at as "createdAt"
+           from church_purchase_standing_approvals a left join members p on p.id = a.member_pk where a.church_id=$1 order by a.created_at`,
+        [churchId]
+      ).catch(() => []),
+      db.any(
+        `select c.id, c.supplier_id as "supplierId", s.name as "supplierName", c.title, c.counterparty, c.kind, c.starts_on::text as "startsOn", c.ends_on::text as "endsOn",
+                c.notice_days as "noticeDays", c.auto_renews as "autoRenews", c.amount::float as amount, c.amount_period as "amountPeriod", c.notes, c.filename,
+                c.status, c.ended_at as "endedAt", c.created_at as "createdAt"
+           from church_contracts c left join church_suppliers s on s.id = c.supplier_id
+          where c.church_id=$1 order by c.status, c.ends_on nulls last, lower(c.title)`,
+        [churchId]
+      ).catch(() => []),
+    ]) : [[], [], []];
+    const saBy = standingApprovals.reduce((m, a) => ((m[a.standingId] = m[a.standingId] || []).push(a), m), {});
+    const standing = standingRows.map((so) => {
+      const said = saBy[so.id] || [];
+      const next = so.status === "AWAITING_APPROVAL" ? nextStep(so.totalLimit, said.filter((a) => a.decision === "APPROVED").map((a) => a.step), settings) : null;
+      return { ...so, approvals: said, steps: approvalSteps(so.totalLimit, settings), waitingFor: next, waitingRoles: next ? rolesForStep(next, { churchHasPastor }) : [], roomThisMonth: standingRoom(so.monthlyLimit, so.usedThisMonth) };
+    });
+    const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+    const contracts = contractRows.map((c) => ({ ...c, actBy: contractActBy(c.endsOn, c.noticeDays), state: contractState(c, today) }));
+    res.json({ ...base, settings, suppliers: seesAll ? suppliers : [], requests: out, ministries, budgets: seesAll ? budgets : [], churchHasPastor, soleApprover: (others?.n ?? 1) === 0, stepLabels: STEP_LABELS, standing, contracts, docKinds: SUPPLIER_DOC_KINDS });
   }, { write: false });
 
   // Growth: the church starts its free month, then keeps Purchase on a Churpay invoice (src/purchase-billing.js)
@@ -378,6 +425,8 @@ export function createPurchaseRouter({ db, requireStaff }) {
     email: clean(b?.email, 160).toLowerCase() || null,
     category: clean(b?.category, 80) || null,
     notes: clean(b?.notes, 1000) || null,
+    vat: clean(b?.vatNumber, 30) || null,
+    address: clean(b?.address, 300) || null,
     // days the church has to pay this supplier's invoice (empty = 30)
     terms: b?.paymentTermsDays === "" || b?.paymentTermsDays == null ? null : Math.max(0, Math.min(180, Math.round(Number(b.paymentTermsDays) || 0))),
   });
@@ -395,9 +444,9 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const bank = bankFields(req.body);
     const row = await db.tx(async (t) => {
       const s = await t.one(
-        `insert into church_suppliers (church_id, name, cipc_number, contact_name, phone, email, category, notes, pending_bank, pending_bank_by, pending_bank_at, created_by, payment_terms_days)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13) returning id`,
-        [church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes, bank ? JSON.stringify(bank) : null, bank ? req.user.id : null, bank ? new Date() : null, req.user.id, f.terms]
+        `insert into church_suppliers (church_id, name, cipc_number, contact_name, phone, email, category, notes, pending_bank, pending_bank_by, pending_bank_at, created_by, payment_terms_days, vat_number, address)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14,$15) returning id`,
+        [church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes, bank ? JSON.stringify(bank) : null, bank ? req.user.id : null, bank ? new Date() : null, req.user.id, f.terms, f.vat, f.address]
       );
       await log(t, req, "SUPPLIER_ADDED", { supplierId: s.id, detail: { name: f.name, bankGiven: !!bank } });
       return s;
@@ -411,8 +460,8 @@ export function createPurchaseRouter({ db, requireStaff }) {
     if (!f.name) throw fail(422, "Give the supplier's name.");
     const n = await db.tx(async (t) => {
       const r2 = await t.result(
-        `update church_suppliers set name=$3, cipc_number=$4, contact_name=$5, phone=$6, email=$7, category=$8, notes=$9, payment_terms_days=$10, updated_at=now() where id=$1 and church_id=$2 and active`,
-        [req.params.id, church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes, f.terms]
+        `update church_suppliers set name=$3, cipc_number=$4, contact_name=$5, phone=$6, email=$7, category=$8, notes=$9, payment_terms_days=$10, vat_number=$11, address=$12, updated_at=now() where id=$1 and church_id=$2 and active`,
+        [req.params.id, church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes, f.terms, f.vat, f.address]
       );
       if (r2.rowCount) await log(t, req, "SUPPLIER_CHANGED", { supplierId: req.params.id, detail: { name: f.name } });
       return r2.rowCount;
@@ -832,6 +881,285 @@ export function createPurchaseRouter({ db, requireStaff }) {
     res.json({ total, items, buckets, bySupplier, defaultTermsDays: DEFAULT_PAYMENT_TERMS_DAYS });
   }, { write: false });
 
+  // ---- Step 4: suppliers fill in their own details; supplier documents ----
+  const loadSupplier = async (t, req, id) => {
+    if (!UUID.test(String(id))) throw fail(404, "Supplier not found.");
+    const sup = await t.oneOrNone("select * from church_suppliers where id=$1 and church_id=$2 and active", [id, church(req)]);
+    if (!sup) throw fail(404, "Supplier not found.");
+    return sup;
+  };
+  route("post", "/admin/purchase/suppliers/:id/details-link", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "Only the church office can send this link.");
+    const sup = await loadSupplier(db, req, req.params.id);
+    const token = crypto.randomBytes(18).toString("base64url");
+    await db.tx(async (t) => {
+      await t.none(
+        "insert into church_supplier_detail_links (token, church_id, supplier_id, created_by, expires_at) values ($1,$2,$3,$4, now() + interval '30 days')",
+        [token, church(req), sup.id, req.user.id]
+      );
+      await log(t, req, "SUPPLIER_DETAILS_LINK", { supplierId: sup.id, detail: { email: req.body?.email === true && !!sup.email } });
+    });
+    const url = `${PUBLIC_BASE()}/o/s/${token}`;
+    let emailed = false;
+    if (req.body?.email === true && sup.email) {
+      const c = await db.oneOrNone("select name, contact_email from churches where id=$1", [church(req)]);
+      const mail = buildBrandedInfoEmail({
+        actionLabel: "Fill in your details",
+        actionUrl: url,
+        subject: `${c?.name || "A church"} asks for your supplier details`,
+        recipientName: sup.contact_name || sup.name,
+        headline: "Your details for the church",
+        intro: `${c?.name || "The church"} buys from ${sup.name}. Please fill in your contact details, VAT number and bank account, and attach your bank letter.`,
+        statusPill: "Supplier details",
+        details: [["Church", c?.name || ""], ["Supplier", sup.name], ["Link works for", "30 days"]],
+        notes: ["No account is needed.", "A bank account you give is used only after someone at the church checks it against your bank letter.", c?.contact_email ? `Questions: ${c.contact_email}` : ""].filter(Boolean),
+      });
+      emailed = await sendEmail({ to: sup.email, subject: mail.subject, html: mail.html, text: mail.text, replyTo: c?.contact_email || null, fromName: c?.name || null, idempotencyKey: `supplier-details-${token}` })
+        .then(() => true).catch((e) => { console.error("[purchase] supplier details email failed", e?.message || e); return false; });
+    }
+    res.status(201).json({ ok: true, url, emailed, supplierName: sup.name });
+  });
+  route("post", "/admin/purchase/suppliers/:id/documents", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "Only the church office can add supplier documents.");
+    const sup = await loadSupplier(db, req, req.params.id);
+    const kind = String(req.body?.kind || "").toUpperCase();
+    if (!SUPPLIER_DOC_KINDS[kind]) throw fail(422, "Choose what the document is.");
+    const file = fileFrom(req.body?.file, "the document");
+    if (!file) throw fail(422, "Attach the document as a PDF or a photo.");
+    const expires = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.expiresOn || "")) ? req.body.expiresOn : null;
+    await db.tx(async (t) => {
+      await t.none(
+        "insert into church_supplier_documents (church_id, supplier_id, kind, filename, mime_type, document, expires_on, uploaded_by) values ($1,$2,$3,$4,$5,$6,$7,$8)",
+        [church(req), sup.id, kind, file.name, file.mime, file.buf, expires, req.user.id]
+      );
+      await log(t, req, "SUPPLIER_DOCUMENT", { supplierId: sup.id, detail: { kind, expires } });
+    });
+    res.status(201).json({ ok: true });
+  });
+  route("get", "/admin/purchase/suppliers/:id/documents/:docId", async (req, res) => {
+    if (!UUID.test(String(req.params.docId))) throw fail(404, "Document not found.");
+    const d = await db.oneOrNone("select filename, mime_type, document from church_supplier_documents where id=$1 and supplier_id=$2 and church_id=$3", [req.params.docId, req.params.id, church(req)]);
+    if (!d) throw fail(404, "Document not found.");
+    res.setHeader("Content-Type", d.mime_type);
+    res.setHeader("Content-Disposition", `inline; filename="${String(d.filename).replace(/"/g, "")}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(d.document);
+  }, { write: false });
+  route("delete", "/admin/purchase/suppliers/:id/documents/:docId", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "Only the church office can remove supplier documents.");
+    if (!UUID.test(String(req.params.docId))) throw fail(404, "Document not found.");
+    const n = await db.tx(async (t) => {
+      const r2 = await t.result("delete from church_supplier_documents where id=$1 and supplier_id=$2 and church_id=$3", [req.params.docId, req.params.id, church(req)]);
+      if (r2.rowCount) await log(t, req, "SUPPLIER_DOCUMENT_REMOVED", { supplierId: req.params.id, detail: {} });
+      return r2.rowCount;
+    });
+    if (!n) throw fail(404, "Document not found.");
+    res.json({ ok: true });
+  });
+
+  // ---- Step 4: standing orders for regular services ----
+  const loadStanding = async (t, req, id) => {
+    if (!UUID.test(String(id))) throw fail(404, "That standing order was not found.");
+    const so = await t.oneOrNone("select * from church_purchase_standing_orders where id=$1 and church_id=$2", [id, church(req)]);
+    if (!so) throw fail(404, "That standing order was not found.");
+    return so;
+  };
+  route("post", "/admin/purchase/standing", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "The church office sets up a standing order.");
+    const sup = await loadSupplier(db, req, req.body?.supplierId);
+    const title = clean(req.body?.title, 160);
+    const monthly = money(req.body?.monthlyLimit);
+    const startsOn = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.startsOn || "")) ? req.body.startsOn : null;
+    const endsOn = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.endsOn || "")) ? req.body.endsOn : null;
+    if (!title) throw fail(422, "Say what it is for, for example cleaning the church every week.");
+    if (!(monthly > 0)) throw fail(422, "Give the most it may cost in a month, in rand.");
+    if (!startsOn || !endsOn || endsOn < startsOn) throw fail(422, "Give the first and last day; the last day must be after the first.");
+    if (monthsCovered(startsOn, endsOn) > 36) throw fail(422, "A standing order can run for up to three years. Approve it again after that.");
+    let contractId = null;
+    if (req.body?.contractId) {
+      const c = await db.oneOrNone("select id from church_contracts where id=$1 and church_id=$2", [req.body.contractId, church(req)]);
+      if (!c) throw fail(422, "That contract was not found.");
+      contractId = c.id;
+    }
+    const settings = await loadSettings(church(req));
+    const total = standingTotal(monthly, startsOn, endsOn);
+    const row = await db.tx(async (t) => {
+      const ref = await nextNumber(t, church(req), "STANDING");
+      const so = await t.one(
+        `insert into church_purchase_standing_orders (church_id, ref, supplier_id, title, details, category, ministry_id, monthly_limit, starts_on, ends_on, total_limit, requested_by, contract_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id, ref`,
+        [church(req), ref, sup.id, title, clean(req.body?.details, 2000) || null, clean(req.body?.category, 80) || null, UUID.test(String(req.body?.ministryId || "")) ? req.body.ministryId : null, monthly, startsOn, endsOn, total, req.user.id, contractId]
+      );
+      await log(t, req, "STANDING_ASKED", { supplierId: sup.id, detail: { ref, monthly, total, startsOn, endsOn } });
+      return so;
+    });
+    res.status(201).json({ ok: true, id: row.id, ref: row.ref, total, steps: approvalSteps(total, settings) });
+  });
+  route("post", "/admin/purchase/standing/:id/decide", async (req, res) => {
+    const so = await loadStanding(db, req, req.params.id);
+    if (so.status !== "AWAITING_APPROVAL") throw fail(409, "This standing order is not waiting for approval.");
+    const decision = req.body?.decision === "REJECT" ? "REJECTED" : req.body?.decision === "APPROVE" ? "APPROVED" : null;
+    if (!decision) throw fail(422, "Approve or decline.");
+    const settings = await loadSettings(church(req));
+    const approved = (await db.any("select step from church_purchase_standing_approvals where standing_id=$1 and decision='APPROVED'", [so.id])).map((a) => a.step);
+    const step = nextStep(so.total_limit, approved, settings);
+    if (!step) throw fail(409, "Every step is already approved.");
+    const pastors = await db.one("select count(*)::int as n from members where church_id=$1 and lower(role)='pastor'", [church(req)]);
+    const roles = rolesForStep(step, { churchHasPastor: pastors.n > 0 });
+    if (!roles.includes(role(req))) throw fail(403, `This step is for the ${STEP_LABELS[step].toLowerCase()}.`, "NOT_YOUR_STEP");
+    const note = clean(req.body?.note, 1000) || null;
+    if (decision === "APPROVED") {
+      if (req.body?.notRelated !== true) throw fail(422, "Confirm you are not related to the supplier and gain nothing from this.", "DECLARE");
+      const already = await db.oneOrNone("select 1 from church_purchase_standing_approvals where standing_id=$1 and member_pk=$2 and decision='APPROVED'", [so.id, req.user.id]);
+      if ((so.requested_by === req.user.id || already) && (await othersWithRoles(roles, church(req), req.user.id)) > 0) {
+        throw fail(403, so.requested_by === req.user.id ? "You set this up, so someone else must approve it." : "You already approved a step. Someone else gives this one.", "SECOND_PERSON");
+      }
+      if (step === "COUNCIL" && !clean(req.body?.councilMinute, 500)) throw fail(422, "Give the meeting and minute where the council or committee said yes.");
+    } else if (!note) throw fail(422, "Say why, so the office knows.");
+    const finished = await db.tx(async (t) => {
+      await t.none(
+        "insert into church_purchase_standing_approvals (church_id, standing_id, step, decision, member_pk, not_related, note) values ($1,$2,$3,$4,$5,$6,$7)",
+        [church(req), so.id, step, decision, req.user.id, req.body?.notRelated === true, note]
+      );
+      if (step === "COUNCIL" && decision === "APPROVED") await t.none("update church_purchase_standing_orders set council_minute=$2 where id=$1", [so.id, clean(req.body.councilMinute, 500)]);
+      const done = decision === "APPROVED" && !nextStep(so.total_limit, [...approved, step], settings);
+      if (decision === "REJECTED") await t.none("update church_purchase_standing_orders set status='REJECTED', rejected_reason=$2 where id=$1", [so.id, note]);
+      else if (done) await t.none("update church_purchase_standing_orders set status='ACTIVE', approved_at=now() where id=$1", [so.id]);
+      await log(t, req, decision === "APPROVED" ? (done ? "STANDING_APPROVED" : "STANDING_STEP_APPROVED") : "STANDING_DECLINED", { supplierId: so.supplier_id, detail: { ref: so.ref, step } });
+      return done;
+    });
+    res.json({ ok: true, step, status: decision === "REJECTED" ? "REJECTED" : finished ? "ACTIVE" : "AWAITING_APPROVAL" });
+  });
+  route("post", "/admin/purchase/standing/:id/end", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin ends a standing order.");
+    const so = await loadStanding(db, req, req.params.id);
+    if (!["AWAITING_APPROVAL", "ACTIVE"].includes(so.status)) throw fail(409, "This standing order has already ended.");
+    const reason = clean(req.body?.reason, 500);
+    if (!reason) throw fail(422, "Say why it ends.");
+    await db.tx(async (t) => {
+      await t.none("update church_purchase_standing_orders set status=$2, ended_at=now(), end_reason=$3 where id=$1", [so.id, so.status === "ACTIVE" ? "ENDED" : "CANCELLED", reason]);
+      await log(t, req, "STANDING_ENDED", { supplierId: so.supplier_id, detail: { ref: so.ref, reason } });
+    });
+    res.json({ ok: true });
+  });
+  // This month's order from a standing order: an ordinary purchase, already approved, inside the monthly limit.
+  route("post", "/admin/purchase/standing/:id/call-off", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin raises the month's order.");
+    const amount = money(req.body?.amount);
+    if (!(amount > 0)) throw fail(422, "Give this month's amount, in rand.");
+    const created = await db.tx(async (t) => {
+      const so = await t.oneOrNone("select * from church_purchase_standing_orders where id=$1 and church_id=$2 for update", [req.params.id, church(req)]);
+      if (!so) throw fail(404, "That standing order was not found.");
+      if (so.status !== "ACTIVE") throw fail(409, "This standing order is not approved, or has ended.");
+      const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+      const startsOn = new Date(so.starts_on).toISOString().slice(0, 10), endsOn = new Date(so.ends_on).toISOString().slice(0, 10);
+      if (today < startsOn || today > endsOn) throw fail(409, `This standing order runs from ${startsOn} to ${endsOn}.`);
+      const used = await t.one(
+        `select coalesce(sum(coalesce(o.amount, rq.estimate)),0)::float as used from church_purchase_requests rq left join church_purchase_orders o on o.request_id = rq.id
+          where rq.standing_order_id=$1 and rq.status not in ('REJECTED','CANCELLED') and date_trunc('month', rq.created_at) = date_trunc('month', now())`,
+        [so.id]
+      );
+      const room = standingRoom(so.monthly_limit, used.used);
+      if (amount > room) throw fail(409, `That is more than is left this month (${randCents(room)} of ${randCents(so.monthly_limit)}). Ask to buy the rest in the ordinary way.`, "OVER_MONTH");
+      const ref = await nextNumber(t, church(req), "REQUEST");
+      const month = new Date().toLocaleDateString("en-ZA", { month: "long", year: "numeric" });
+      const x = await t.one(
+        `insert into church_purchase_requests (church_id, ref, title, details, reason, ministry_id, category, estimate, status, requested_by, submitted_at, approved_at, standing_order_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,'APPROVED',$9,now(),now(),$10) returning id, ref`,
+        [church(req), ref, `${so.title} · ${month}`, so.details, `Standing order ${so.ref}, approved for ${randCents(so.monthly_limit)} a month`, so.ministry_id, so.category, amount, req.user.id, so.id]
+      );
+      const q = await t.one(
+        "insert into church_purchase_quotes (church_id, request_id, supplier_id, amount, note, added_by) values ($1,$2,$3,$4,$5,$6) returning id",
+        [church(req), x.id, so.supplier_id, amount, `Standing order ${so.ref}`, req.user.id]
+      );
+      await t.none("update church_purchase_requests set chosen_quote_id=$2 where id=$1", [x.id, q.id]);
+      await log(t, req, "STANDING_CALL_OFF", { requestId: x.id, supplierId: so.supplier_id, detail: { standing: so.ref, amount, roomBefore: room } });
+      return x;
+    });
+    res.status(201).json({ ok: true, id: created.id, ref: created.ref });
+  });
+
+  // ---- Step 4: the contracts register ----
+  const contractFields = (b) => {
+    const kind = String(b?.kind || "SERVICE").toUpperCase();
+    const period = String(b?.amountPeriod || "MONTH").toUpperCase();
+    const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? v : null);
+    const amt = b?.amount === "" || b?.amount == null ? null : money(b.amount);
+    return {
+      title: clean(b?.title, 160),
+      counterparty: clean(b?.counterparty, 160) || null,
+      kind: ["LEASE", "INSURANCE", "SERVICE", "SUPPLY", "OTHER"].includes(kind) ? kind : "SERVICE",
+      startsOn: day(b?.startsOn),
+      endsOn: day(b?.endsOn),
+      noticeDays: Math.max(0, Math.min(365, Math.round(Number(b?.noticeDays ?? 30) || 0))),
+      autoRenews: b?.autoRenews === true || b?.autoRenews === "true",
+      amount: Number.isFinite(amt) ? amt : null,
+      amountPeriod: ["MONTH", "YEAR", "ONCE"].includes(period) ? period : "MONTH",
+      notes: clean(b?.notes, 2000) || null,
+      supplierId: UUID.test(String(b?.supplierId || "")) ? b.supplierId : null,
+    };
+  };
+  route("post", "/admin/purchase/contracts", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "The church office keeps the contracts.");
+    const f = contractFields(req.body);
+    if (!f.title) throw fail(422, "Give the contract a name, for example Office printer lease.");
+    if (f.startsOn && f.endsOn && f.endsOn < f.startsOn) throw fail(422, "The end date must be after the start date.");
+    if (f.supplierId) await loadSupplier(db, req, f.supplierId);
+    const file = fileFrom(req.body?.file, "the contract");
+    const row = await db.tx(async (t) => {
+      const c = await t.one(
+        `insert into church_contracts (church_id, supplier_id, title, counterparty, kind, starts_on, ends_on, notice_days, auto_renews, amount, amount_period, notes, filename, mime_type, document, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning id`,
+        [church(req), f.supplierId, f.title, f.counterparty, f.kind, f.startsOn, f.endsOn, f.noticeDays, f.autoRenews, f.amount, f.amountPeriod, f.notes, file?.name || null, file?.mime || null, file?.buf || null, req.user.id]
+      );
+      await log(t, req, "CONTRACT_ADDED", { supplierId: f.supplierId, detail: { title: f.title, endsOn: f.endsOn } });
+      return c;
+    });
+    res.status(201).json({ ok: true, id: row.id });
+  });
+  route("patch", "/admin/purchase/contracts/:id", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "The church office keeps the contracts.");
+    if (!UUID.test(String(req.params.id))) throw fail(404, "Contract not found.");
+    const f = contractFields(req.body);
+    if (!f.title) throw fail(422, "Give the contract a name.");
+    if (f.startsOn && f.endsOn && f.endsOn < f.startsOn) throw fail(422, "The end date must be after the start date.");
+    if (f.supplierId) await loadSupplier(db, req, f.supplierId);
+    const file = fileFrom(req.body?.file, "the contract");
+    const n = await db.tx(async (t) => {
+      const r2 = await t.result(
+        `update church_contracts set supplier_id=$3, title=$4, counterparty=$5, kind=$6, starts_on=$7, ends_on=$8, notice_days=$9, auto_renews=$10, amount=$11, amount_period=$12, notes=$13,
+                filename=coalesce($14, filename), mime_type=coalesce($15, mime_type), document=coalesce($16, document),
+                reminded_for = case when ends_on is distinct from $8::date then null else reminded_for end, updated_at=now()
+          where id=$1 and church_id=$2`,
+        [req.params.id, church(req), f.supplierId, f.title, f.counterparty, f.kind, f.startsOn, f.endsOn, f.noticeDays, f.autoRenews, f.amount, f.amountPeriod, f.notes, file?.name || null, file?.mime || null, file?.buf || null]
+      );
+      if (r2.rowCount) await log(t, req, "CONTRACT_CHANGED", { supplierId: f.supplierId, detail: { title: f.title, endsOn: f.endsOn } });
+      return r2.rowCount;
+    });
+    if (!n) throw fail(404, "Contract not found.");
+    res.json({ ok: true });
+  });
+  route("post", "/admin/purchase/contracts/:id/end", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin ends a contract.");
+    if (!UUID.test(String(req.params.id))) throw fail(404, "Contract not found.");
+    const n = await db.tx(async (t) => {
+      const r2 = await t.result("update church_contracts set status='ENDED', ended_at=now(), updated_at=now() where id=$1 and church_id=$2 and status='ACTIVE'", [req.params.id, church(req)]);
+      if (r2.rowCount) await log(t, req, "CONTRACT_ENDED", { detail: { id: req.params.id, note: clean(req.body?.note, 500) || null } });
+      return r2.rowCount;
+    });
+    if (!n) throw fail(404, "That contract was not found, or has already ended.");
+    res.json({ ok: true });
+  });
+  route("get", "/admin/purchase/contracts/:id/file", async (req, res) => {
+    if (!UUID.test(String(req.params.id))) throw fail(404, "Contract not found.");
+    const d = await db.oneOrNone("select filename, mime_type, document from church_contracts where id=$1 and church_id=$2 and document is not null", [req.params.id, church(req)]);
+    if (!d) throw fail(404, "No file on this contract.");
+    res.setHeader("Content-Type", d.mime_type);
+    res.setHeader("Content-Disposition", `inline; filename="${String(d.filename).replace(/"/g, "")}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(d.document);
+  }, { write: false });
+
   route("get", "/admin/purchase/requests/:id/events", async (req, res) => {
     const x = await loadRequest(db, req, req.params.id);
     const events = await db.any(
@@ -1193,7 +1521,29 @@ export function createPurchasePublicRouter({ db }) {
       res.status(status).json({ error: status === 500 ? "Could not send that. Please try again." : e.status ? e.message : "That invoice number is already with this church." });
     }
   };
+  // the supplier's own details (step 4): the same /o/s/<token> page, from its own table
+  const loadDetails = async (token) => {
+    if (!/^[A-Za-z0-9_-]{16,40}$/.test(String(token || ""))) return null;
+    const l = await db.oneOrNone(
+      `select l.*, c.name as church_name, c.contact_email, s.name as supplier_name, s.contact_name, s.email, s.phone, s.vat_number, s.address, s.cipc_number,
+              s.bank_name, right(coalesce(s.bank_account_number,''),4) as bank_last4, s.pending_bank is not null as bank_waiting, s.payment_terms_days
+         from church_supplier_detail_links l join churches c on c.id = l.church_id join church_suppliers s on s.id = l.supplier_id
+        where l.token=$1 and s.active`,
+      [token]
+    );
+    if (l && l.expires_at < new Date()) throw fail(410, "This link has expired. Ask the church for a new one.");
+    return l;
+  };
   r.get("/public/purchase-link/:token", wrap(async (req, res) => {
+    const d = await loadDetails(req.params.token);
+    if (d) {
+      return res.json({
+        kind: "DETAILS", open: true, churchName: d.church_name, supplierName: d.supplier_name, churchEmail: d.contact_email || null,
+        supplier: { contactName: d.contact_name || "", email: d.email || "", phone: d.phone || "", vatNumber: d.vat_number || "", address: d.address || "", cipcNumber: d.cipc_number || "",
+          bank: d.bank_name ? `${d.bank_name} ···${d.bank_last4}` : "", bankWaiting: !!d.bank_waiting },
+        docKinds: SUPPLIER_DOC_KINDS,
+      });
+    }
     const l = await load(req.params.token);
     res.json({
       kind: l.kind,
@@ -1210,6 +1560,41 @@ export function createPurchasePublicRouter({ db }) {
     });
   }));
   r.post("/public/purchase-link/:token", wrap(async (req, res) => {
+    const d = await loadDetails(req.params.token);
+    if (d) {
+      const b = req.body || {};
+      const email = clean(b.email, 160).toLowerCase();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(422, "That email address does not look right.");
+      const bank = { bankName: clean(b.bankName, 80), accountNumber: clean(b.accountNumber, 30).replace(/\s+/g, ""), branchCode: clean(b.branchCode, 12).replace(/\s+/g, ""), accountHolder: clean(b.accountHolder, 120) };
+      const givesBank = !!(bank.bankName || bank.accountNumber);
+      if (givesBank && (!bank.bankName || !/^\d{6,16}$/.test(bank.accountNumber) || !bank.accountHolder)) throw fail(422, "Give the bank, the account number (digits only) and the account holder, as on your bank letter.");
+      const docs = (Array.isArray(b.documents) ? b.documents : []).slice(0, 5).map((x) => ({ kind: String(x?.kind || "").toUpperCase(), expiresOn: /^\d{4}-\d{2}-\d{2}$/.test(String(x?.expiresOn || "")) ? x.expiresOn : null, file: fileFrom(x?.file, "the document") }));
+      if (docs.some((x) => !SUPPLIER_DOC_KINDS[x.kind] || !x.file)) throw fail(422, "Choose what each document is and attach it.");
+      if (givesBank && !docs.some((x) => x.kind === "BANK_LETTER")) throw fail(422, "Attach your bank letter with the bank account. The church checks the account against it.");
+      await db.tx(async (t) => {
+        await t.none(
+          `update church_suppliers set contact_name=coalesce(nullif($2,''), contact_name), email=coalesce(nullif($3,''), email), phone=coalesce(nullif($4,''), phone),
+                  vat_number=coalesce(nullif($5,''), vat_number), address=coalesce(nullif($6,''), address), cipc_number=coalesce(nullif($7,''), cipc_number),
+                  details_from_supplier_at=now(), updated_at=now()
+            where id=$1`,
+          [d.supplier_id, clean(b.contactName, 120), email, clean(b.phone, 40), clean(b.vatNumber, 30), clean(b.address, 300), clean(b.cipcNumber, 40)]
+        );
+        // a bank account from the supplier waits for a church person to check it against the bank letter
+        if (givesBank) await t.none("update church_suppliers set pending_bank=$2::jsonb, pending_bank_by=null, pending_bank_at=now() where id=$1", [d.supplier_id, JSON.stringify(bank)]);
+        for (const x of docs) {
+          await t.none(
+            "insert into church_supplier_documents (church_id, supplier_id, kind, filename, mime_type, document, expires_on, from_supplier) values ($1,$2,$3,$4,$5,$6,$7,true)",
+            [d.church_id, d.supplier_id, x.kind, x.file.name, x.file.mime, x.file.buf, x.expiresOn]
+          );
+        }
+        await t.none("update church_supplier_detail_links set used_at=now(), used_count=used_count+1 where token=$1", [d.token]);
+        await t.none(
+          "insert into church_purchase_events (church_id, supplier_id, action, detail) values ($1,$2,'SUPPLIER_DETAILS_FROM_SUPPLIER',$3::jsonb)",
+          [d.church_id, d.supplier_id, JSON.stringify({ bank: givesBank, documents: docs.map((x) => x.kind) })]
+        );
+      });
+      return res.json({ ok: true, bankWaiting: givesBank });
+    }
     const l = await load(req.params.token);
     if (!open(l)) throw fail(409, l.kind === "QUOTE" ? "The church has finished collecting quotes for this." : "This order is closed. Contact the church.");
     const file = fileFrom(req.body?.file, l.kind === "QUOTE" ? "the quote" : "the invoice");
