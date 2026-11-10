@@ -14145,7 +14145,10 @@ function MemberTransactionsScreen({ navigation }) {
                 const word = statusWordFor(tx?.status);
                 const fundLabel = tx?.fundName || tx?.fundCode || t("Gift");
                 const extra = [];
-                if (String(tx?.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && tx?.churchName) extra.push(`to ${tx.churchName}`);
+                // a gift at another church (a visit, its card machine, a giving link) says where it went
+                const homeChurchId = String(profile?.churchId || profile?.organizationId || "");
+                const elsewhere = homeChurchId && tx?.churchId && String(tx.churchId) !== homeChurchId;
+                if ((String(tx?.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" || elsewhere) && tx?.churchName) extra.push(`to ${tx.churchName}`);
                 if (persona.onBehalf) extra.push(t("for {beneficiaryLabel}", { beneficiaryLabel: persona.beneficiaryLabel }));
                 return (
                   <TxRow

@@ -11207,6 +11207,23 @@ function normalizePhoneIdentity(value) {
   return String(value || "").replace(/[^0-9]/g, "");
 }
 
+// One South African number, however it was typed (founder 2026-11-10): 082 123 4567, +27 82 123 4567 and 27821234567
+// all become 821234567, so a card-machine gift typed 082… finds the member whose record holds +27 82…
+function saPhoneKey(value) {
+  const digits = normalizePhoneIdentity(value);
+  if (/^27\d{9}$/.test(digits)) return digits.slice(2);
+  if (/^0\d{9}$/.test(digits)) return digits.slice(1);
+  return digits;
+}
+function saPhoneKeySql(expr) {
+  const d = `regexp_replace(coalesce(${expr}, ''), '[^0-9]', '', 'g')`;
+  return `(case when ${d} ~ '^27[0-9]{9}$' then substr(${d}, 3) when ${d} ~ '^0[0-9]{9}$' then substr(${d}, 2) else ${d} end)`;
+}
+// a gift picked as this person at a church they visit names that church's visitor row, which links to their own record
+function givenAsMemberSql(paramRef) {
+  return `(coalesce(pi.metadata, '{}'::jsonb)->>'memberId' = ${paramRef} or coalesce(pi.metadata, '{}'::jsonb)->>'memberId' in (select v.id::text from members v where v.linked_member_pk::text = ${paramRef}))`;
+}
+
 function normalizeEmailIdentity(value) {
   return String(value || "")
     .trim()
@@ -17463,7 +17480,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       const memberEmail = String(member?.email || "")
         .trim()
         .toLowerCase();
-      const memberPhoneDigits = String(member?.phone || "").replace(/\D+/g, "");
+      const memberPhoneDigits = saPhoneKey(member?.phone);
       const identityChecks = [];
 
       if (memberEmail) {
@@ -17473,14 +17490,12 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       }
       if (memberPhoneDigits) {
         params.push(memberPhoneDigits);
-        identityChecks.push(
-          `regexp_replace(coalesce(pi.payer_phone, t.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g') = $${paramIndex}`
-        );
+        identityChecks.push(`${saPhoneKeySql("coalesce(pi.payer_phone, t.payer_phone, pi.member_phone)")} = $${paramIndex}`);
         paramIndex++;
       }
       if (memberIdSafe) {
         params.push(memberIdSafe);
-        identityChecks.push(`coalesce(pi.metadata, '{}'::jsonb)->>'memberId' = $${paramIndex}`);
+        identityChecks.push(givenAsMemberSql(`$${paramIndex}`));
         paramIndex++;
       }
 
@@ -17498,10 +17513,9 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
         memberPhoneDigits,
         memberIdSafe,
       };
-      params.push(EXTERNAL_GIVING_SOURCE);
-      const externalSourceIdx = paramIndex;
-      paramIndex++;
-      where[0] = `((t.church_id = $1 and ${identityWhere}) or (${PI_SOURCE_TEXT_SQL} = $${externalSourceIdx} and ${identityWhere}))`;
+      // Every gift this person gave, at any church (founder 2026-11-10: a visitor gift on another church's card machine
+      // shows in their app too). Only their own gifts: the identity checks are the whole filter; $1 stays bound.
+      where[0] = `($1::text is not null and ${identityWhere})`;
     }
 
     const countParams = [...params];
@@ -17581,7 +17595,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
     let mergedPendingParams = [];
     let pendingCount = 0;
     if (isMeRoute && memberIdentity) {
-      const pendingWhere = ["pi.church_id = $1", "tx_existing.id is null", "upper(coalesce(pi.status, 'PENDING')) not in ('PAID','CONFIRMED','COMPLETED')"];
+      const pendingWhere = ["$1::text is not null", "tx_existing.id is null", "upper(coalesce(pi.status, 'PENDING')) not in ('PAID','CONFIRMED','COMPLETED')"];
       const pendingParams = [churchId];
       let pendingParamIndex = 2;
 
@@ -17593,12 +17607,12 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       }
       if (memberIdentity.memberPhoneDigits) {
         pendingParams.push(memberIdentity.memberPhoneDigits);
-        pendingIdentityChecks.push(`regexp_replace(coalesce(pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g') = $${pendingParamIndex}`);
+        pendingIdentityChecks.push(`${saPhoneKeySql("coalesce(pi.payer_phone, pi.member_phone)")} = $${pendingParamIndex}`);
         pendingParamIndex++;
       }
       if (memberIdentity.memberIdSafe) {
         pendingParams.push(memberIdentity.memberIdSafe);
-        pendingIdentityChecks.push(`coalesce(pi.metadata, '{}'::jsonb)->>'memberId' = $${pendingParamIndex}`);
+        pendingIdentityChecks.push(givenAsMemberSql(`$${pendingParamIndex}`));
         pendingParamIndex++;
       }
       pendingWhere.push(`(${pendingIdentityChecks.join(" or ")})`);
