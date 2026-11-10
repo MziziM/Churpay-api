@@ -27,6 +27,7 @@ import {
   owedBucket,
   DEFAULT_PAYMENT_TERMS_DAYS,
   budgetLeft,
+  amountAfterCredits,
   monthsCovered,
   standingTotal,
   standingRoom,
@@ -69,7 +70,7 @@ function fileFrom(f, what = "the file") {
  */
 export async function matchPurchaseBankLines(db, churchId) {
   const orders = await db.any(
-    `select o.id, o.request_id, o.expense_id, o.invoice_amount::numeric as amount, o.paid_on, o.po_number
+    `select o.id, o.request_id, o.expense_id, (o.invoice_amount - o.credit_total)::numeric as amount, o.paid_on, o.po_number
        from church_purchase_orders o
       where o.church_id=$1 and o.status='PAID' and o.bank_line_id is null and o.expense_id is not null and o.paid_on > current_date - 90`,
     [churchId]
@@ -84,7 +85,7 @@ export async function matchPurchaseBankLines(db, churchId) {
     if (lines.length !== 1) continue;
     const rivals = await db.one(
       `select count(*)::int as n from church_purchase_orders
-        where church_id=$1 and id<>$2 and status='PAID' and bank_line_id is null and invoice_amount=$3 and paid_on between $4::date - 10 and $4::date + 3`,
+        where church_id=$1 and id<>$2 and status='PAID' and bank_line_id is null and (invoice_amount - credit_total)=$3 and paid_on between $4::date - 10 and $4::date + 3`,
       [churchId, o.id, o.amount, o.paid_on]
     );
     if (rivals.n) continue;
@@ -224,7 +225,9 @@ export function createPurchaseRouter({ db, requireStaff }) {
                 o.supplier_id as "supplierId", o.received_at as "receivedAt", o.received_all as "receivedAll", o.received_note as "receivedNote", rb.full_name as "receivedByName",
                 o.delivery_filename as "deliveryFilename", o.asset_id as "assetId",
                 o.invoice_number as "invoiceNumber", o.invoice_date as "invoiceDate", o.invoice_amount::float as "invoiceAmount", o.invoice_vat::float as "invoiceVat",
-                o.revision, o.invoice_due_date::text as "invoiceDueDate",
+                o.revision, o.invoice_due_date::text as "invoiceDueDate", o.credit_total::float as "creditTotal",
+                (select coalesce(json_agg(json_build_object('id', c.id, 'number', c.number, 'date', c.credit_date, 'amount', c.amount, 'reason', c.reason, 'afterPayment', c.after_payment, 'file', c.filename is not null) order by c.created_at), '[]'::json)
+                   from church_purchase_credit_notes c where c.order_id = o.id) as "creditNotes",
                 o.invoice_filename as "invoiceFilename", o.invoice_by as "invoiceBy", o.invoice_at as "invoiceAt", o.invoice_differs as "invoiceDiffers",
                 o.difference_accepted_by as "differenceAcceptedBy", o.difference_reason as "differenceReason",
                 o.paid_at as "paidAt", o.paid_on as "paidOn", o.paid_reference as "paidReference", o.pop_filename as "popFilename", pb.full_name as "paidByName",
@@ -870,7 +873,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const rows = await db.any(
       `select o.request_id as "requestId", r.ref, r.title, o.po_number as "poNumber", o.revision, s.id as "supplierId", s.name as "supplierName",
               o.invoice_number as "invoiceNumber", coalesce(o.invoice_date, o.invoice_at::date)::text as "invoiceDate",
-              o.invoice_amount::float as amount, o.received_all as "receivedAll", o.invoice_differs as "invoiceDiffers",
+              (o.invoice_amount - o.credit_total)::float as amount, o.credit_total::float as "creditTotal", o.received_all as "receivedAll", o.invoice_differs as "invoiceDiffers",
               o.difference_accepted_by is not null as "differenceAccepted", (s.bank_confirmed_at is not null and s.pending_bank is null) as "bankReady",
               coalesce(o.invoice_due_date, coalesce(o.invoice_date, o.invoice_at::date) + coalesce(s.payment_terms_days, $2))::text as "dueDate",
               (current_date - coalesce(o.invoice_due_date, coalesce(o.invoice_date, o.invoice_at::date) + coalesce(s.payment_terms_days, $2)))::int as "daysLate"
@@ -1069,11 +1072,11 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const amount = money(req.body?.amount);
     if (!(amount > 0)) throw fail(422, "Give this month's amount, in rand.");
     const created = await db.tx(async (t) => {
-      const so = await t.oneOrNone("select * from church_purchase_standing_orders where id=$1 and church_id=$2 for update", [req.params.id, church(req)]);
+      const so = await t.oneOrNone("select *, starts_on::text as starts_iso, ends_on::text as ends_iso from church_purchase_standing_orders where id=$1 and church_id=$2 for update", [req.params.id, church(req)]);
       if (!so) throw fail(404, "That standing order was not found.");
       if (so.status !== "ACTIVE") throw fail(409, "This standing order is not approved, or has ended.");
       const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
-      const startsOn = new Date(so.starts_on).toISOString().slice(0, 10), endsOn = new Date(so.ends_on).toISOString().slice(0, 10);
+      const startsOn = so.starts_iso, endsOn = so.ends_iso; // as text: a JS Date of a date column shifts with the time zone
       if (today < startsOn || today > endsOn) throw fail(409, `This standing order runs from ${startsOn} to ${endsOn}.`);
       const used = await t.one(
         `select coalesce(sum(coalesce(o.amount, rq.estimate)),0)::float as used from church_purchase_requests rq left join church_purchase_orders o on o.request_id = rq.id
@@ -1207,7 +1210,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
       db.any(
         `select r.id, r.ref, r.title, r.category, m.name as ministry, r.emergency, r.needed_by as "neededBy", r.choose_reason as "chooseReason",
                 r.one_quote_reason as "oneQuoteReason", r.split_note as "splitNote", r.council_minute as "councilMinute", r.council_date as "councilDate",
-                o.po_number as po, o.amount::float as "orderAmount", o.invoice_amount::float as amount, o.invoice_number as invoice, o.paid_on as "paidOn",
+                o.po_number as po, o.amount::float as "orderAmount", (o.invoice_amount - o.credit_total)::float as amount, o.invoice_number as invoice, o.paid_on as "paidOn",
                 o.received_at as "receivedAt", o.received_all as "receivedAll", o.invoice_differs as differs, o.difference_reason as "differenceReason",
                 o.bank_matched_at as "bankMatchedAt", s.name as supplier, p.full_name as "paidBy"
            from church_purchase_orders o
@@ -1414,6 +1417,48 @@ export function createPurchaseRouter({ db, requireStaff }) {
   });
 
   // Paid from the church's bank: an approved expense with the invoice as its receipt, the proof of payment to the supplier.
+  // A supplier's credit note (gaps batch B, founder 2026-11-10): before payment it lowers what is owed; after payment the
+  // refund is recorded as other income ("Supplier credit") for the bank inbox to match.
+  route("post", "/admin/purchase/requests/:id/credit-note", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin adds a credit note.");
+    const { x, o } = await loadOrder(db, req, req.params.id);
+    if (!o.invoice_number) throw fail(409, "Add the supplier's invoice first; a credit note is against an invoice.");
+    const number = clean(req.body?.number, 60);
+    const amount = money(req.body?.amount);
+    const reason = clean(req.body?.reason, 500);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || "")) ? req.body.date : new Date().toISOString().slice(0, 10);
+    if (!number) throw fail(422, "Give the credit note's number.");
+    if (!(amount > 0)) throw fail(422, "Give the credit note's amount, in rand.");
+    if (!reason) throw fail(422, "Say what it is for, for example two chairs returned.");
+    const file = fileFrom(req.body?.file, "the credit note");
+    const paid = o.status === "PAID";
+    const s = await db.one("select name from church_suppliers where id=$1", [o.supplier_id]);
+    const out = await db.tx(async (t) => {
+      const fresh = await t.one("select invoice_amount, credit_total, status from church_purchase_orders where id=$1 for update", [o.id]);
+      const creditedAfter = await t.one("select coalesce(sum(amount),0)::numeric as n from church_purchase_credit_notes where order_id=$1 and after_payment", [o.id]);
+      const room = paid ? amountAfterCredits(Number(fresh.invoice_amount) - Number(fresh.credit_total), creditedAfter.n) : amountAfterCredits(fresh.invoice_amount, fresh.credit_total);
+      if (amount > room) throw fail(422, `That is more than is left on the invoice (${randCents(room)}).`);
+      let incomeId = null;
+      if (paid) {
+        const inc = await t.one(
+          `insert into church_income (church_id, amount, category, payer, description, reference, source, income_date, created_by) values ($1,$2,'Supplier credit',$3,$4,$5,'PURCHASE_CREDIT',$6,$7) returning id`,
+          [church(req), amount, s.name, `Credit note ${number} on ${o.po_number} · ${reason}`.slice(0, 1200), number, date, req.user.id]
+        );
+        incomeId = inc.id;
+      } else {
+        await t.none("update church_purchase_orders set credit_total = credit_total + $2 where id=$1", [o.id, amount]);
+      }
+      await t.none(
+        `insert into church_purchase_credit_notes (church_id, request_id, order_id, number, credit_date, amount, reason, after_payment, income_id, filename, mime_type, document, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [church(req), x.id, o.id, number, date, amount, reason, paid, incomeId, file?.name || null, file?.mime || null, file?.buf || null, req.user.id]
+      );
+      await log(t, req, "CREDIT_NOTE", { requestId: x.id, supplierId: o.supplier_id, detail: { po: o.po_number, number, amount, afterPayment: paid } });
+      return { afterPayment: paid, incomeId, leftToPay: paid ? 0 : amountAfterCredits(fresh.invoice_amount, Number(fresh.credit_total) + amount) };
+    });
+    res.status(201).json({ ok: true, ...out });
+  });
+
   // Paying one order: shared by Record the payment and the payment file's "mark these paid" (gaps, 2026-11-10)
   const payOrder = async (req, requestId, body = {}, { matchBank = true } = {}) => {
     if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin records the payment.");
@@ -1429,12 +1474,16 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const pop = fileFrom(body?.file, "the proof of payment");
     const treasurer = await db.oneOrNone("select member_pk from church_purchase_approvals where request_id=$1 and step='TREASURER' and decision='APPROVED' order by created_at desc limit 1", [x.id]);
     const paidTo = { bankName: s.bank_name, last4: String(s.bank_account_number || "").slice(-4), accountHolder: s.bank_account_holder };
+    // what is paid: the invoice less the supplier's credit notes on it (VAT in the same share)
+    const net = amountAfterCredits(o.invoice_amount, o.credit_total);
+    if (!(net > 0)) throw fail(409, "The credit notes cover the whole invoice: there is nothing to pay.", "NOTHING_TO_PAY");
+    const netVat = Number(o.invoice_amount) > 0 ? Math.round((Number(o.invoice_vat || 0) * net / Number(o.invoice_amount)) * 100) / 100 : 0;
     const expense = await db.tx(async (t) => {
       const e = await t.one(
         `insert into church_expenses (church_id, amount, vat_amount, vat_rate, category, payee, description, reference, source, expense_date, notes, status,
                                       approved_at, approved_by, created_by, updated_by)
          values ($1,$2,$3,null,$4,$5,$6,$7,'PURCHASE',$8,$9,'APPROVED',now(),$10,$11,$11) returning id`,
-        [church(req), o.invoice_amount, o.invoice_vat || 0, x.category || null, s.name, `${o.po_number} · ${x.title}`, o.invoice_number, paidOn,
+        [church(req), net, netVat, x.category || null, s.name, `${o.po_number} · ${x.title}`, o.invoice_number, paidOn,
           `Paid ${reference}. Approved through Purchase ${x.ref}.`, treasurer?.member_pk || req.user.id, req.user.id]
       );
       if (o.invoice_doc) {
@@ -1445,7 +1494,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
       }
       await t.none(
         "insert into church_expense_audit_logs (church_id, expense_id, action, actor_id, after_data, reason) values ($1,$2,'CREATE',$3,$4::jsonb,$5)",
-        [church(req), e.id, req.user.id, JSON.stringify({ amount: Number(o.invoice_amount), payee: s.name, po: o.po_number, invoice: o.invoice_number }), `Paid through Purchase ${x.ref} (${o.po_number})`]
+        [church(req), e.id, req.user.id, JSON.stringify({ amount: net, invoiceAmount: Number(o.invoice_amount), credits: Number(o.credit_total || 0), payee: s.name, po: o.po_number, invoice: o.invoice_number }), `Paid through Purchase ${x.ref} (${o.po_number})`]
       );
       await t.none(
         `update church_purchase_orders set status='PAID', paid_at=now(), paid_on=$2, paid_by=$3, paid_reference=$4, pop_filename=$5, pop_mime=$6, pop_doc=$7,
@@ -1453,7 +1502,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
         [o.id, paidOn, req.user.id, reference, pop?.name || null, pop?.mime || null, pop?.buf || null, JSON.stringify(paidTo), e.id]
       );
       await t.none("update church_purchase_requests set status='PAID', updated_at=now() where id=$1", [x.id]);
-      await log(t, req, "PAID", { requestId: x.id, supplierId: s.id, detail: { po: o.po_number, amount: Number(o.invoice_amount), paidOn, reference, expenseId: e.id } });
+      await log(t, req, "PAID", { requestId: x.id, supplierId: s.id, detail: { po: o.po_number, amount: net, paidOn, reference, expenseId: e.id } });
       return e;
     });
     let emailed = false;
@@ -1468,7 +1517,8 @@ export function createPurchaseRouter({ db, requireStaff }) {
         details: [
           ["Invoice", o.invoice_number],
           ["Order", o.po_number],
-          ["Amount", randCents(o.invoice_amount)],
+          ["Amount", randCents(net)],
+          ...(Number(o.credit_total) > 0 ? [["Credit notes taken off", randCents(o.credit_total)]] : []),
           ["Paid on", new Date(paidOn + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" })],
           ["Reference", reference],
           ["Into", `${s.bank_name || "Your bank"} ···${paidTo.last4}`],
@@ -1482,7 +1532,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
       }).then(() => true).catch((e) => { console.error("[purchase] payment email failed", e?.message || e); return false; });
     }
     const matched = matchBank ? await matchPurchaseBankLines(db, church(req)).catch((e) => { console.error("[purchase] bank match failed", e?.message || e); return 0; }) : 0;
-    return { ok: true, expenseId: expense.id, emailed, bankMatched: matched > 0, po: o.po_number, amount: Number(o.invoice_amount) };
+    return { ok: true, expenseId: expense.id, emailed, bankMatched: matched > 0, po: o.po_number, amount: net };
   };
   route("post", "/admin/purchase/requests/:id/pay", async (req, res) => res.json(await payOrder(req, req.params.id, req.body || {})));
 
@@ -1492,7 +1542,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const list = (Array.isArray(ids) ? ids : String(ids || "").split(",")).map((v) => String(v).trim()).filter((v) => UUID.test(v)).slice(0, 100);
     if (!list.length) throw fail(422, "Choose the invoices to pay.");
     const rows = await db.any(
-      `select o.request_id as "requestId", o.po_number as po, o.revision, o.invoice_number as invoice, o.invoice_amount::float as amount, o.received_all as "receivedAll",
+      `select o.request_id as "requestId", o.po_number as po, o.revision, o.invoice_number as invoice, (o.invoice_amount - o.credit_total)::float as amount, o.received_all as "receivedAll",
               o.invoice_differs as differs, o.difference_accepted_by as accepted, o.status,
               s.name, s.bank_name as "bankName", s.bank_account_number as "accountNumber", s.bank_branch_code as "branchCode", s.bank_account_holder as "accountHolder",
               (s.bank_confirmed_at is not null and s.pending_bank is null) as "bankReady"

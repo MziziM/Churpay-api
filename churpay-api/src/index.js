@@ -27,6 +27,7 @@ import { runPaystackFeeCheck } from "./paystack-fee-check.js";
 import { runPageCheck } from "./page-check.js";
 import { runRetention } from "./retention-job.js";
 import { runPurchaseReminders } from "./purchase-reminders.js";
+import { runRecurringExpenses } from "./recurring-expenses.js";
 import { runCrmMailInbox } from "./crm-mail-inbox.js";
 import { runAppStoreStats } from "./app-store-stats.js";
 import { runWappointCheck, wappointCheckConfig } from "./wappoint-check.js";
@@ -1886,6 +1887,9 @@ function startPurchaseRemindersLoop() {
   const run = async () => {
     try { console.log("[jobs] purchase reminders ran", await runPurchaseReminders()); }
     catch (err) { console.error("[jobs] purchase reminders failed", err?.message || err); }
+    // recurring expenses whose day has come become pending expenses for approval (gaps batch B)
+    try { console.log("[jobs] recurring expenses ran", await runRecurringExpenses()); }
+    catch (err) { console.error("[jobs] recurring expenses failed", err?.message || err); }
   };
   scheduleDailySast(run, 7, 15);
 }

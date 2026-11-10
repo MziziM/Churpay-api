@@ -4792,6 +4792,12 @@
         card.appendChild(refunds);
         window.ChurpayEventRefunds.render(refunds,{request:apiRequest});
       }
+      // recurring expenses: rent, insurance, the copier (gaps batch B, public/admin/beta-recurring.js)
+      if(window.ChurpayRecurringExpenses){
+        var recurring = make('section','inline-action-card');
+        card.appendChild(recurring);
+        window.ChurpayRecurringExpenses.render(recurring, { categories:expenseCategorySuggestions(), funds:arrayOf(live.funds).filter(function(f){ return f && f.active !== false; }) });
+      }
     }
     function renderAssetsPage(card){
       var rows = firstArrayValue(live.assets, ['assets']).slice(0,120);

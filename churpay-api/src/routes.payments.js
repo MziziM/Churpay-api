@@ -52942,7 +52942,7 @@ router.get(
         ));
         // supplier invoices in Purchase not yet paid on that day (finance gaps step 3)
         const supplierOwed = await safeOne("Balance sheet supplier invoices", { amount: 0, count: 0 }, () => db.one(
-          `select coalesce(sum(invoice_amount),0)::numeric(14,2) as amount, count(*)::int as count
+          `select coalesce(sum(invoice_amount - coalesce(credit_total, 0)),0)::numeric(14,2) as amount, count(*)::int as count
              from church_purchase_orders
             where church_id = $1 and invoice_number is not null and status <> 'CANCELLED'
               and coalesce(invoice_date, invoice_at::date) <= $2::date

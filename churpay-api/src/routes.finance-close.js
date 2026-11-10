@@ -5,6 +5,7 @@ import express from "express";
 import { CHURPAY_ACCOUNTS, JOURNAL_TARGETS } from "./finance-close.js";
 import { readFinanceDocument } from "./document-reader.js";
 import { ensureChart, checkJournal, ACCOUNT_TYPE_LABEL, JOURNAL_BLOCKED_CHURPAY_CODES } from "./general-ledger.js";
+import { firstRecurringDate } from "./purchase-rules.js";
 import { churAiUsageFor, recordChurAiUsage } from "./routes.ai.js";
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
@@ -336,6 +337,53 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
       return { id: r2.id, ref };
     });
     res.status(201).json({ ok: true, ...out });
+  }));
+
+  // ---- Remaining gaps batch B: recurring expenses (each one created as PENDING for approval by the morning job) ----
+  const FREQ = ["MONTHLY", "QUARTERLY", "YEARLY"];
+  const recurringList = async (req) => db.manyOrNone(
+    `select r.id, r.payee, r.category, r.amount::float as amount, r.vat_amount::float as "vatAmount", r.description, r.fund_id as "fundId", f.name as "fundName",
+            r.campus_id as "campusId", r.frequency, r.day_of_month as "dayOfMonth", r.next_date::text as "nextDate", r.ends_on::text as "endsOn", r.active,
+            r.last_created_on::text as "lastCreatedOn", r.last_error as "lastError", m.full_name as "createdByName"
+       from church_recurring_expenses r left join funds f on f.id = r.fund_id left join members m on m.id = r.created_by
+      where r.church_id=$1 order by r.active desc, r.next_date`,
+    [church(req)]
+  );
+  r.get("/admin/finance/recurring-expenses", requireStaff, wrap(async (req, res) => res.json({ recurring: await recurringList(req), today: todayIso() })));
+  r.post("/admin/finance/recurring-expenses", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    const b = req.body || {};
+    const payee = clean(b.payee, 180), category = clean(b.category, 120), description = clean(b.description, 500) || null;
+    const amount = readMoney(b.amount), vat = b.vatAmount === "" || b.vatAmount == null ? 0 : readMoney(b.vatAmount);
+    const frequency = FREQ.includes(String(b.frequency || "").toUpperCase()) ? String(b.frequency).toUpperCase() : "MONTHLY";
+    const dayOfMonth = Math.min(28, Math.max(1, Math.round(Number(b.dayOfMonth) || 1)));
+    const startsOn = isIsoDate(clean(b.startsOn, 10)) ? clean(b.startsOn, 10) : todayIso();
+    const endsOn = isIsoDate(clean(b.endsOn, 10)) ? clean(b.endsOn, 10) : null;
+    if (!payee) throw fail(422, "Say who is paid, for example the landlord.");
+    if (!category) throw fail(422, "Choose the expense category.");
+    if (!(amount > 0)) throw fail(422, "Give the amount, in rand.");
+    if (!(vat >= 0) || vat >= amount) throw fail(422, "The VAT must be less than the amount.");
+    const nextDate = firstRecurringDate(startsOn, dayOfMonth);
+    if (endsOn && endsOn < nextDate) throw fail(422, "The last day must be after the first time it is due.");
+    const fundId = UUID.test(String(b.fundId || "")) && (await db.oneOrNone("select 1 from funds where id=$1 and church_id=$2", [b.fundId, churchId])) ? b.fundId : null;
+    await db.none(
+      `insert into church_recurring_expenses (church_id, payee, category, amount, vat_amount, description, fund_id, frequency, day_of_month, next_date, ends_on, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [churchId, payee, category, amount, vat || 0, description, fundId, frequency, dayOfMonth, nextDate, endsOn, req.user.id]
+    );
+    res.status(201).json({ ok: true, nextDate, recurring: await recurringList(req) });
+  }));
+  r.patch("/admin/finance/recurring-expenses/:id", requireStaff, wrap(async (req, res) => {
+    if (!UUID.test(String(req.params.id))) throw fail(404, "That recurring expense was not found.");
+    const b = req.body || {};
+    const cur = await db.oneOrNone("select * from church_recurring_expenses where id=$1 and church_id=$2", [req.params.id, church(req)]);
+    if (!cur) throw fail(404, "That recurring expense was not found.");
+    const amount = b.amount === undefined ? Number(cur.amount) : readMoney(b.amount);
+    if (!(amount > 0)) throw fail(422, "Give the amount, in rand.");
+    const active = b.active === undefined ? cur.active : b.active === true || b.active === "true";
+    const endsOn = b.endsOn === undefined ? cur.ends_on : isIsoDate(clean(b.endsOn, 10)) ? clean(b.endsOn, 10) : null;
+    await db.none("update church_recurring_expenses set amount=$3, active=$4, ends_on=$5, updated_at=now() where id=$1 and church_id=$2", [cur.id, church(req), amount, active, endsOn]);
+    res.json({ ok: true, recurring: await recurringList(req) });
   }));
 
   // ---- Step 5: read a receipt or a supplier's invoice into the form (one CHUR AI use per read) ----

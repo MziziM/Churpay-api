@@ -88,5 +88,17 @@
     "title": "Your own invoice difference and budget stop",
     "body": "Purchase › Rules: choose how far an invoice may differ from the order, and whether an ask over budget is stopped.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T17:30:00+02:00",
+    "title": "Recurring expenses",
+    "body": "Finance › Expenses: set up rent, insurance or the copier once. Each becomes a pending expense on its day, for approval.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T17:31:00+02:00",
+    "title": "Supplier credit notes",
+    "body": "Purchase: add a supplier's credit note to an invoice. Before payment it lowers what you owe; after payment the refund is recorded.",
+    "audience": "PAYING"
   }
 ]

@@ -548,6 +548,13 @@
         }).then(function () { return reopen(x.id, all ? 'Marked as arrived' : 'Part delivery noted'); }).catch(fail);
         return;
       }
+      if (t.hasAttribute('data-pu-credit')) {
+        busy(t, true);
+        readFileInput(form.cnFile).then(function (f) {
+          return api('/api/admin/purchase/requests/' + x.id + '/credit-note', { method: 'POST', body: { number: form.cnNumber.value, date: form.cnDate.value || null, amount: form.cnAmount.value, reason: form.cnReason.value, file: f } });
+        }).then(function (r) { return reopen(x.id, r.afterPayment ? 'Credit note added · the refund is recorded as income' : 'Credit note added · ' + randCents(r.leftToPay) + ' left to pay'); }).catch(fail);
+        return;
+      }
       if (t.hasAttribute('data-pu-readinv')) {
         var invF = form.invFile && form.invFile.files && form.invFile.files[0];
         if (!invF) { showError(wrap, new Error('Choose the invoice file first.')); return; }
@@ -741,6 +748,15 @@
       '<label data-pu-notdup style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" name="notDuplicate" style="width:auto;margin:0"> This is a different invoice</label>' +
       '<div style="margin-top:8px"><button type="button" class="chip" data-pu-invoice>' + (o.invoiceNumber ? 'Replace the invoice' : 'Add the invoice') + '</button></div>';
     if (inv) parts.push('<div class="fld"><span>Invoice</span>' + inv + '</div>');
+    // the supplier's credit notes (gaps batch B): before payment they lower what is owed; after payment the refund is income
+    if (o.invoiceNumber) {
+      var notes = (o.creditNotes || []).map(function (c) { return row('ob-statement', 'Credit note ' + c.number + ' · ' + randCents(c.amount), [day(c.date), c.reason, c.afterPayment ? 'refund recorded as income' : 'taken off what is owed'].filter(Boolean).join(' · '), 'ok', 'Credit'); }).join('');
+      var left = Math.max(0, (Number(o.invoiceAmount) || 0) - (Number(o.creditTotal) || 0));
+      parts.push('<div class="fld"><span>Credit notes' + (Number(o.creditTotal) > 0 && !o.paidAt ? ' · ' + randCents(left) + ' left to pay' : '') + '</span>' + (notes ? '<div class="rows">' + notes + '</div>' : '') +
+        (office() ? '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);margin-top:8px"><input name="cnNumber" maxlength="60" placeholder="Credit note number"><input name="cnDate" type="date"><input name="cnAmount" inputmode="decimal" placeholder="Amount R"></div>' +
+          '<input name="cnReason" maxlength="500" placeholder="What for, e.g. two chairs returned" style="margin-top:8px"><input name="cnFile" type="file" accept="application/pdf,image/*" style="margin-top:8px">' +
+          '<div style="margin-top:8px"><button type="button" class="btn ghost sm" data-pu-credit>Add the credit note</button></div>' : '') + '</div>');
+    }
     // payment
     if (o.paidAt) parts.push('<div class="fld"><span>Payment</span><div class="rows">' +
       row('ob-bank', 'Paid ' + randCents(o.invoiceAmount) + ' on ' + day(o.paidOn), [o.paidReference, o.paidByName ? 'by ' + o.paidByName : '', 'recorded as an expense'].filter(Boolean).join(' · '), 'ok', 'Paid') +
@@ -750,7 +766,7 @@
       var to = o.payTo || {};
       var warn = !o.bankReady ? '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'Bank account not confirmed') + ' A second person confirms it under Suppliers before you pay.</p>'
         : o.bankChangedSinceOrder ? '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'Bank account changed after the order') + ' Phone the supplier on a number you already had to check it before you pay.</p>' : '';
-      parts.push('<div class="fld"><span>Pay from the church\u2019s bank</span><div class="rows">' + row('ob-bank', (to.bankName || 'Bank') + ' · ' + (to.accountNumber || '') + (to.branchCode ? ' · branch ' + to.branchCode : ''), (to.accountHolder || '') + ' · ' + randCents(o.invoiceAmount) + ' · reference ' + o.poNumber, o.bankReady ? 'ok' : 'late', o.bankReady ? 'Confirmed' : 'Check') + '</div>' + warn +
+      parts.push('<div class="fld"><span>Pay from the church\u2019s bank</span><div class="rows">' + row('ob-bank', (to.bankName || 'Bank') + ' · ' + (to.accountNumber || '') + (to.branchCode ? ' · branch ' + to.branchCode : ''), (to.accountHolder || '') + ' · ' + randCents(Math.max(0, (Number(o.invoiceAmount) || 0) - (Number(o.creditTotal) || 0))) + ' · reference ' + o.poNumber, o.bankReady ? 'ok' : 'late', o.bankReady ? 'Confirmed' : 'Check') + '</div>' + warn +
         '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px"><input name="paidOn" type="date" value="' + new Date().toISOString().slice(0, 10) + '"><input name="payRef" maxlength="120" placeholder="Reference used" value="' + esc(o.poNumber) + '"></div>' +
         '<span class="tiny" style="display:block;margin-top:8px">Proof of payment (PDF or photo), sent to the supplier</span><input name="popFile" type="file" accept="application/pdf,image/*">' +
         '<div style="margin-top:8px"><button type="button" class="chip dark" data-pu-pay' + (o.bankReady ? '' : ' disabled') + '>Record the payment</button></div></div>');

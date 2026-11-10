@@ -180,3 +180,29 @@ export function budgetLeft(budget, spent = 0, held = 0) {
   if (budget == null || !Number.isFinite(Number(budget))) return null;
   return Math.round((Number(budget) - (Number(spent) || 0) - (Number(held) || 0)) * 100) / 100;
 }
+
+// ---- Remaining gaps, batch B (founder 2026-11-10): credit notes and recurring expenses ----
+
+/** What is still owed on an invoice after the supplier's credit notes. */
+export function amountAfterCredits(invoiceAmount, creditTotal = 0) {
+  return Math.max(0, Math.round(((Number(invoiceAmount) || 0) - (Number(creditTotal) || 0)) * 100) / 100);
+}
+
+/** The next day a recurring expense is due after `fromIso`: the same day of the month, 1, 3 or 12 months on. */
+export function nextRecurringDate(fromIso, frequency = "MONTHLY", dayOfMonth = 1) {
+  const [y, m] = String(fromIso).slice(0, 10).split("-").map(Number);
+  const step = frequency === "YEARLY" ? 12 : frequency === "QUARTERLY" ? 3 : 1;
+  const total = y * 12 + (m - 1) + step;
+  const ny = Math.floor(total / 12), nm = (total % 12) + 1;
+  const d = Math.min(28, Math.max(1, Number(dayOfMonth) || 1));
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** The first due day on or after `startIso` for that day of the month. */
+export function firstRecurringDate(startIso, dayOfMonth = 1) {
+  const s = String(startIso).slice(0, 10);
+  const [y, m, d] = s.split("-").map(Number);
+  const day = Math.min(28, Math.max(1, Number(dayOfMonth) || 1));
+  if (d <= day) return `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return nextRecurringDate(`${y}-${String(m).padStart(2, "0")}-01`, "MONTHLY", day);
+}
