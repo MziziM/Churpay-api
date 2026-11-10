@@ -211,21 +211,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <div class="page-head-actions"><span class="page-pill">Owner only</span></div>
     </div>
     <div class="section-tabs" aria-label="Money sections" data-sub="money">
-      <button class="active" type="button"><span class="ci"><i class="ti ti-businessplan" aria-hidden="true"></i></span><span class="qa-label">Income</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-cash" aria-hidden="true"></i></span><span class="qa-label">Payouts</span></button>
+      <button class="active" type="button"><span class="ci"><i class="ti ti-cash" aria-hidden="true"></i></span><span class="qa-label">Payouts</span></button>
       <button type="button"><span class="ci"><i class="ti ti-heart-handshake" aria-hidden="true"></i></span><span class="qa-label">Transactions</span></button>
       <button type="button"><span class="ci"><i class="ti ti-tags" aria-hidden="true"></i></span><span class="qa-label">Funds</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-credit-card" aria-hidden="true"></i></span><span class="qa-label">Card giving</span></button>
     </div>
-    <div class="section-page active" data-page="income">
-      <div class="grp"><div class="grp-row c-4">
-        <div class="card"><h3>Gross processed</h3><div class="lead"><b id="suGross">—</b></div></div>
-        <div class="card"><h3>Platform fee</h3><div class="lead"><b id="suFee">—</b></div></div>
-        <div class="card"><h3>Super-admin cut</h3><div class="lead"><b id="suCut">—</b></div></div>
-        <div class="card"><h3>Failed payments</h3><div class="lead"><b id="suFailed">—</b></div></div>
-      </div></div>
-      <div class="row c-1"><div class="card"><h3>Platform fee breakdown</h3><div class="sub" id="suFeeNote">Owner-only financial control. Live from /api/super/dashboard/summary.</div></div></div>
-    </div>
-    <div class="section-page" data-page="payouts">
+    <div class="section-page active" data-page="payouts">
       <div class="row c-1"><div class="card"><i class="ti ti-cash exp" aria-hidden="true"></i><h3>Church payouts</h3>
         <div id="suPayoutsBody" class="beta-table-host"></div>
         <div class="preview-footer"><p id="suPayoutsMeta" class="table-count-note">Loading payouts</p><div class="preview-pager"><button id="suPayoutsPrev" class="btn ghost" type="button">Previous</button><button id="suPayoutsNext" class="btn ghost" type="button">Next</button></div></div></div></div>
@@ -239,6 +230,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <div class="row c-1"><div class="card"><i class="ti ti-tags exp" aria-hidden="true"></i><h3>Platform funds</h3>
         <div id="suFundsBody" class="beta-table-host"></div></div></div>
     </div>
+    <!-- CARD GIVING (in Money since the owner clean-up 2026-11-10): switch card giving on per church with its WAPPoint merchant number (card-giving.js; founder 2026-11-06) -->
+    <div class="section-page" data-page="card-giving"><div id="suGrowthCardGiving" class="lock"></div></div>
   </section>
 
   <!-- CHURCHES -->
@@ -294,7 +287,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
       <button type="button"><span class="ci"><i class="ti ti-star" aria-hidden="true"></i></span><span class="qa-label">Ratings</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Sources</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-packages" aria-hidden="true"></i></span><span class="qa-label">Kit stock</span></button>
     </div>
     <div class="section-page active" data-page="overview"></div>
     <div class="section-page" data-page="pipeline"><div id="suSalesCrm"></div></div>
@@ -306,7 +298,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="plan"></div>
     <div class="section-page" data-page="ratings"></div>
     <div class="section-page" data-page="crmsources"><div id="suCrmSources"></div></div>
-    <div class="section-page" data-page="crmkit"><div id="suCrmKit"></div></div>
   </section>
 
   <!-- FINANCE (founder 2026-10-07): the business's income, costs, cash and the plan for investors, in one place.
@@ -321,9 +312,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-table" aria-hidden="true"></i></span><span class="qa-label">Profit and loss</span></button>
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
       <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">By office</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Investor measures</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Investor pack</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-building-bank" aria-hidden="true"></i></span><span class="qa-label">CP Bank plan</span></button>
     </div>
     <div class="section-page active" data-page="finoverview"><div id="suFinOverview"></div></div>
     <div class="section-page" data-page="finincome"><div id="suFinIncome"></div></div>
@@ -332,9 +320,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="finpnl"><div id="suFinPnl"></div></div>
     <div class="section-page" data-page="finplan"><div id="suFinPlan"></div></div>
     <div class="section-page" data-page="finoffices"><div id="suFinOffices"></div></div>
-    <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
-    <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
-    <div class="section-page" data-page="fincpbankplan"><div id="suFinBank"></div></div>
   </section>
 
   <!-- Board (founder 2026-10-10): the measurement layer — scorecard, cohorts, unit economics, forecast, investor update, risks. board.js -->
@@ -345,6 +330,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-scale" aria-hidden="true"></i></span><span class="qa-label">Unit economics</span></button>
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Forecast</span></button>
       <button type="button"><span class="ci"><i class="ti ti-mail-forward" aria-hidden="true"></i></span><span class="qa-label">Investor update</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Investor measures</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Investor pack</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-chart-pie" aria-hidden="true"></i></span><span class="qa-label">Share raise</span></button>
       <button type="button"><span class="ci"><i class="ti ti-shield-check" aria-hidden="true"></i></span><span class="qa-label">Risks and decisions</span></button>
     </div>
     <div class="section-page active" data-page="boardscorecard"><div id="suBoardScorecard"></div></div>
@@ -352,6 +340,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="boardunit"><div id="suBoardUnit"></div></div>
     <div class="section-page" data-page="boardforecast"><div id="suBoardForecast"></div></div>
     <div class="section-page" data-page="boardupdate"><div id="suBoardUpdate"></div></div>
+    <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
+    <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
+    <div class="section-page" data-page="coshares"><div id="suCoShares"></div></div>
     <div class="section-page" data-page="boardrisks"><div id="suBoardRisks"></div></div>
   </section>
 
@@ -389,8 +380,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-users-group" aria-hidden="true"></i></span><span class="qa-label">Owners</span></button>
       <button type="button"><span class="ci"><i class="ti ti-folders" aria-hidden="true"></i></span><span class="qa-label">Documents</span></button>
       <button type="button"><span class="ci"><i class="ti ti-confetti" aria-hidden="true"></i></span><span class="qa-label">Launch</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-chart-pie" aria-hidden="true"></i></span><span class="qa-label">Share raise</span></button>
       <button type="button"><span class="ci"><i class="ti ti-route" aria-hidden="true"></i></span><span class="qa-label">Strategy</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-building-bank" aria-hidden="true"></i></span><span class="qa-label">CP Bank plan</span></button>
     </div>
     <div class="section-page active" data-page="coidentity"><div id="suCoIdentity"></div></div>
     <div class="section-page" data-page="corecord"><div id="suCoRecord"></div></div>
@@ -399,8 +390,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="coboard"><div id="suCoBoard"></div></div>
     <div class="section-page" data-page="codocuments"><div id="suCoDocuments"></div></div>
     <div class="section-page" data-page="colaunch"><div id="suCoLaunch"></div></div>
-    <div class="section-page" data-page="coshares"><div id="suCoShares"></div></div>
     <div class="section-page" data-page="costrategy"><div id="suCoStrategy"></div></div>
+    <div class="section-page" data-page="fincpbankplan"><div id="suFinBank"></div></div>
   </section>
 
   <section class="panel" data-panel="growth">
@@ -416,11 +407,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-world" aria-hidden="true"></i></span><span class="qa-label">Website</span></button>
       <button type="button"><span class="ci"><i class="ti ti-device-mobile" aria-hidden="true"></i></span><span class="qa-label">App</span></button>
       <button type="button"><span class="ci"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span class="qa-label">Marketplace</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-packages" aria-hidden="true"></i></span><span class="qa-label">Kit stock</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Projects</span></button>
       <button type="button"><span class="ci"><i class="ti ti-brand-instagram" aria-hidden="true"></i></span><span class="qa-label">Social</span></button>
       <button type="button"><span class="ci"><i class="ti ti-palette" aria-hidden="true"></i></span><span class="qa-label">Brand</span></button>
       <button type="button"><span class="ci"><i class="ti ti-qrcode" aria-hidden="true"></i></span><span class="qa-label">Kids bands</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-credit-card" aria-hidden="true"></i></span><span class="qa-label">Card giving</span></button>
     </div>
     <div class="section-page active" data-page="analytics">
       <div class="grp"><div class="grp-row c-4">
@@ -444,6 +435,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         <p id="suJobsMeta" class="table-count-note">Loading jobs</p>
         <div id="suJobsBody" class="beta-table-host"></div></div></div>
     </div>
+    <!-- KIT STOCK (owner clean-up 2026-11-10): sits with Marketplace, drawn by sales-crm.js renderKitStock -->
+    <div class="section-page" data-page="kit-stock"><div id="suCrmKit"></div></div>
     <div class="section-page" data-page="projects">
       <div class="row c-1"><div class="card"><i class="ti ti-target-arrow exp" aria-hidden="true"></i><h3>Project reviews</h3>
         <div class="beta-tools" aria-label="Project filters">
@@ -461,8 +454,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="brand"><div id="suGrowthBrand" class="lock"></div></div>
     <!-- KIDS BANDS: wristband codes, the printer file and packs given to churches (kid-bands.js; founder 2026-10-28) -->
     <div class="section-page" data-page="kid-bands"><div id="suGrowthKidBands" class="lock"></div></div>
-    <!-- CARD GIVING: switch card giving on per church with its WAPPoint merchant number (card-giving.js; founder 2026-11-06) -->
-    <div class="section-page" data-page="card-giving"><div id="suGrowthCardGiving" class="lock"></div></div>
   </section>
 
   <!-- ADMIN (owner only) -->
@@ -3277,7 +3268,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   }
 
   var SUPER_EXP_MAP = {
-    'pulse|company income trend':{tab:'money',sub:'Income'},
+    'pulse|company income trend':{tab:'finance',sub:'Income'},
     'pulse|payouts by provider':{tab:'money',sub:'Payouts'},
     'pulse|payout health':{refresh:true},
     'pulse|church payouts by provider':{tab:'money',sub:'Payouts'},
@@ -3415,12 +3406,18 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     document.addEventListener('click',function(ev){
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="crm"] .section-tabs button'); if(!b||!window.SalesCrm) return;
       var label=(b.querySelector('.qa-label')||b).textContent.trim();
-      window.setTimeout(function(){ if(label==='Found'&&SalesCrm.renderFoundPage) SalesCrm.renderFoundPage($('suCrmFound')); if(label==='Demo done'&&SalesCrm.renderDemoDone) SalesCrm.renderDemoDone($('suCrmDemoDone'),{role:'OWNER'}); if(label==='Card giving prices'&&SalesCrm.renderCardGiving) SalesCrm.renderCardGiving($('suCrmCardGiving')); if(label==='Sources'&&SalesCrm.renderSources) SalesCrm.renderSources($('suCrmSources')); if(label==='Kit stock'&&SalesCrm.renderKitStock) SalesCrm.renderKitStock($('suCrmKit')); },60);
+      window.setTimeout(function(){ if(label==='Found'&&SalesCrm.renderFoundPage) SalesCrm.renderFoundPage($('suCrmFound')); if(label==='Demo done'&&SalesCrm.renderDemoDone) SalesCrm.renderDemoDone($('suCrmDemoDone'),{role:'OWNER'}); if(label==='Card giving prices'&&SalesCrm.renderCardGiving) SalesCrm.renderCardGiving($('suCrmCardGiving')); if(label==='Sources'&&SalesCrm.renderSources) SalesCrm.renderSources($('suCrmSources')); },60);
     });
-    // Finance mounts the first time its tab is open
+    // Growth › Kit stock (with Marketplace since the owner clean-up 2026-11-10) loads each time its pill is opened
+    document.addEventListener('click',function(ev){
+      var b=ev.target.closest&&ev.target.closest('.panel[data-panel="growth"] .section-tabs button'); if(!b||!window.SalesCrm) return;
+      if((b.querySelector('.qa-label')||b).textContent.trim()==='Kit stock'&&SalesCrm.renderKitStock) window.setTimeout(function(){ SalesCrm.renderKitStock($('suCrmKit')); },60);
+    });
+    // Finance mounts the first time its tab is open, or Board (Investor measures, Investor pack) or Company (CP Bank plan),
+    // whose pills finance.js draws since the owner clean-up 2026-11-10
+    function panelActive(){ for(var i=0;i<arguments.length;i++){ var p=document.querySelector('.panel[data-panel="'+arguments[i]+'"]'); if(p&&p.classList.contains('active')) return true; } return false; }
     function mountFinanceWhenVisible(){
-      var panel=document.querySelector('.panel[data-panel="finance"]');
-      if(!panel || !panel.classList.contains('active') || !window.ChurpayFinance || !window.SalesCrm) return;
+      if(!panelActive('finance','board','company') || !window.ChurpayFinance || !window.SalesCrm) return;
       ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),loans:$('suFinLoans'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack'),bank:$('suFinBank')});
     }
     document.addEventListener('click',function(){ window.setTimeout(mountFinanceWhenVisible,60); });
@@ -3438,10 +3435,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       if((b.querySelector('.qa-label')||b).textContent.trim()==='Message churches') window.setTimeout(function(){ ChurpayStaff.broadcasts($('suBroadcasts')); },60);
       if((b.querySelector('.qa-label')||b).textContent.trim()==='What’s new') window.setTimeout(function(){ ChurpayStaff.whatsNew($('suWhatsNew')); },60);
     });
-    // Company mounts the first time its tab is open
+    // Company mounts the first time its tab is open, or Board's (Share raise is a Board pill since 2026-11-10)
     document.addEventListener('click',function(){ window.setTimeout(function(){
-      var panel=document.querySelector('.panel[data-panel="company"]');
-      if(panel&&panel.classList.contains('active')&&window.ChurpayCompany&&window.SalesCrm) ChurpayCompany.mount({identity:$('suCoIdentity'),record:$('suCoRecord'),policies:$('suCoPolicies'),goals:$('suCoGoals'),board:$('suCoBoard'),documents:$('suCoDocuments'),launch:$('suCoLaunch'),shares:$('suCoShares'),strategy:$('suCoStrategy')});
+      if(panelActive('company','board')&&window.ChurpayCompany&&window.SalesCrm) ChurpayCompany.mount({identity:$('suCoIdentity'),record:$('suCoRecord'),policies:$('suCoPolicies'),goals:$('suCoGoals'),board:$('suCoBoard'),documents:$('suCoDocuments'),launch:$('suCoLaunch'),shares:$('suCoShares'),strategy:$('suCoStrategy')});
     },60); });
     // Admin › Staff access loads each time its pill is opened
     document.addEventListener('click',function(ev){

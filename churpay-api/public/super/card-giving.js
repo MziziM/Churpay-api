@@ -1,4 +1,4 @@
-/* Growth › Card giving (founder 2026-11-06: "we going to do this today"). Switch card giving on for a church with its
+/* Money › Card giving (Growth until the owner clean-up 2026-11-10) (founder 2026-11-06: "we going to do this today"). Switch card giving on for a church with its
    WAPPoint merchant number, so ushers can link WAPPoint devices and phones; see devices and recorded card gifts; switch
    it off again. Every WAPPoint payment notice must come from the stored merchant number. LockUI only; forms and toasts
    are the CRM's (sales-crm.js), as on Kids bands. Owner only. */
@@ -215,7 +215,7 @@
   function monthName(ym){ var p=String(ym||'').split('-'); var d=new Date(Date.UTC(Number(p[0]),Number(p[1])-1,15)); return isNaN(d)?ym:d.toLocaleDateString('en-ZA',{month:'long',year:'numeric',timeZone:'UTC'}); }
 
   function mount(){ host=document.getElementById('suGrowthCardGiving'); if(!host||!window.LockUI||!window.SalesCrm||host.getAttribute('data-done')) return; host.setAttribute('data-done','1'); host.appendChild(L().fine('Loading card giving…')); listen(); load(); }
-  document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('.panel[data-panel="growth"] .section-tabs button'); if(b&&/Card giving/.test(b.textContent)) setTimeout(mount,0); });
+  document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('.panel[data-panel="money"] .section-tabs button'); if(b&&/Card giving/.test(b.textContent)) setTimeout(mount,0); });
   // live: a card gift or a WAPPoint sale changed somewhere; refetch the payments (and the numbers) while the page is open
   // (hooked on first open: live.js loads after this file)
   var listening=false;

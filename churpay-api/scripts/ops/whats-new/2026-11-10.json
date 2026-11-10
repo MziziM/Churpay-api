@@ -118,5 +118,11 @@
     "title": "VAT summary for VAT-registered churches",
     "body": "Finance › Invoices › VAT: output and input VAT for the period and what to pay SARS, to help fill in the VAT201.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T18:30:00+02:00",
+    "title": "Members see every gift they gave",
+    "body": "A member's Transactions now list gifts given at another Churpay church or on its card machine too, with that church's name.",
+    "audience": "ALL"
   }
 ]
