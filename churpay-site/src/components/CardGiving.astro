@@ -1,0 +1,68 @@
+---
+// Card giving with WAPPoint (founder 2026-11-10: "build our website adding machines and packages"). Home: what it is,
+// with the Churpay app on a WAPPoint machine. Pricing (prices): the four ways to take cards and WAPPoint's card fees.
+// Wording is the sales deck's slide 8 and the reps' price sheet; prices live in src/data/card-giving.json.
+import Button from './Button.astro';
+import Illo from './Illo.astro';
+import data from '../data/card-giving.json';
+const { prices = false } = Astro.props;
+---
+{!prices && (
+<section class="cardg" id="card-giving">
+  <div class="cardg-head">
+    <div>
+      <span class="cardg-eye">{data.eyebrow}</span>
+      <h2>A card on Sunday, <b>recorded by name.</b></h2>
+    </div>
+    <div>
+      <p>Members tap a card on Sunday, and the gift lands in Churpay: from R200 on the church’s own Android phone, or a WAPPoint card machine that becomes free to rent once card giving is high enough.</p>
+      <div class="cardg-btns"><Button href="/pricing#card-giving" kind="teal">See card giving prices</Button><Button href="/book-demo" kind="outl">Book a demo</Button></div>
+    </div>
+  </div>
+  <div class="cardg-points">
+    {data.points.map(p => <div class="cardg-pt"><Illo name={p.illo} /><b>{p.title}</b><p>{p.text}</p></div>)}
+  </div>
+  <figure class="cardg-fig">
+    <div class="cardg-shots">
+      <img class="m" src="/assets/site/machines/printpos.webp" alt="A PrintPOS card machine showing the Churpay logo on its screen." width="720" height="821" loading="lazy" decoding="async" />
+      <img class="s" src="/assets/site/card-app-who.webp" alt="The Churpay app on the machine: Who is giving? The usher searches Mokoena and picks a member; phone numbers show only the last four digits." width="540" height="1080" loading="lazy" decoding="async" />
+      <img class="s" src="/assets/site/card-app-amount.webp" alt="The Churpay app on the machine: Lesedi Mokoena giving R500 to Tithe, with the funds to choose from and the keypad." width="540" height="1080" loading="lazy" decoding="async" />
+    </div>
+    <figcaption>The Churpay app on a WAPPoint card machine · example church</figcaption>
+  </figure>
+</section>
+)}
+{prices && (
+<section class="cardg cardg-prices" id="card-giving">
+  <div class="cardg-head">
+    <div>
+      <span class="cardg-eye">{data.eyebrow}</span>
+      <h2>Card machines and <b>Tap on Phone.</b></h2>
+    </div>
+    <p>Tap on Phone or a rented WAPPoint machine, at WAPPoint’s own prices, before VAT. Churpay adds no fee to card gifts: each one is recorded by name, with its fund, receipt and 18A.</p>
+  </div>
+  <div class="cardg-opts">
+    {data.options.map(o => (
+      <div class:list={['cardg-opt', { rec: o.id === 'tap' }]}>
+        {o.img ? <img class="dev" src={o.img} alt={`${o.name} (${o.model}) card machine with the Churpay logo on its screen`} loading="lazy" decoding="async" /> : <Illo name={o.illo} />}
+        <em class:list={[{ ph: !o.tag }]}>{o.tag || 'Option'}</em>
+        <b class="nm">{o.name}{o.model && <small class="mdl"> · {o.model}</small>}</b>
+        <p>{o.good}</p>
+        <div class="pr"><b>{o.rent}</b><span> a month{o.insurance ? ` + ${o.insurance} insurance` : ''}</span></div>
+        <small>{o.withVat} with VAT · rental free above <b>{o.freeAbove.replace(/ /g, '\u00a0')}</b> card giving a month</small>
+      </div>
+    ))}
+  </div>
+  <div class="cardg-fees">
+    <div>
+      <h3>Card fees</h3>
+      <p>A share of each card gift, set by the church’s monthly card giving. It goes down as giving grows. Paid to WAPPoint, off the payout; the money lands in the church’s own bank account in 1–2 days.</p>
+    </div>
+    <table>
+      <thead><tr><th>Card giving each month</th><th>Credit card</th><th>Debit card</th></tr></thead>
+      <tbody>{data.fees.map(f => <tr><td>{f.band.replace(/(R\d+) (\d{3})/g, '$1\u00a0$2')}</td><td colspan={f.debit ? 1 : 2}>{f.credit}</td>{f.debit && <td>{f.debit}</td>}</tr>)}</tbody>
+    </table>
+  </div>
+  <ul class="cardg-notes">{data.notes.map(n => <li>{n}</li>)}</ul>
+</section>
+)}

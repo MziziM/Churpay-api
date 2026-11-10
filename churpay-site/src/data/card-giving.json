@@ -1,0 +1,115 @@
+{
+  "note": "Card giving with WAPPoint (founder 2026-11-10: website with machines and packages). WAPPoint's own prices received 6 Nov 2026, before VAT, as on the reps' price sheet (brand/documents/card-giving-price-sheet.src.html) and deck slide 8. Change here, not in markup.",
+  "eyebrow": "Card giving with WAPPoint · coming soon",
+  "points": [
+    {
+      "title": "The giver and the fund first",
+      "text": "The usher picks the member and the fund, then the card is tapped. No slip without a name.",
+      "illo": "ob-people"
+    },
+    {
+      "title": "Receipt and 18A, by themselves",
+      "text": "A thank-you on WhatsApp, and the gift is on the member’s 18A certificate.",
+      "illo": "ob-cert"
+    },
+    {
+      "title": "On the church’s phone, or a machine",
+      "text": "Tap on Phone on an Android phone from R200, or rent a WAPPoint machine from R189 a month (WAPPoint’s prices, excluding VAT). Monthly fees fall away as card giving grows.",
+      "illo": "ob-card"
+    },
+    {
+      "title": "Straight to the church’s bank",
+      "text": "WAPPoint pays the church’s own account in 1–2 days. Card fee from 2,75%, paid to WAPPoint. Churpay adds no fee.",
+      "illo": "ob-bank"
+    }
+  ],
+  "options": [
+    {
+      "id": "tap",
+      "name": "Tap on Phone",
+      "good": "Any church with an Android phone that has NFC · R200 once to start",
+      "rent": "R50",
+      "insurance": null,
+      "withVat": "R57,50",
+      "freeAbove": "R5 000",
+      "illo": "ob-card",
+      "tag": "Best start",
+      "img": null,
+      "model": null
+    },
+    {
+      "id": "square",
+      "name": "SquarePOS",
+      "good": "Small and growing churches · pocket-size, digital slips",
+      "rent": "R189",
+      "insurance": "R50",
+      "withVat": "R274,85",
+      "freeAbove": "R15 000",
+      "illo": "ob-coins",
+      "tag": "Cheapest machine",
+      "img": "/assets/site/machines/squarepos.webp",
+      "model": "RX"
+    },
+    {
+      "id": "mini",
+      "name": "MiniPOS",
+      "good": "Ushers walking the rows · SIM and WiFi",
+      "rent": "R229",
+      "insurance": "R50",
+      "withVat": "R320,85",
+      "freeAbove": "R25 000",
+      "illo": "ob-people",
+      "tag": null,
+      "img": "/assets/site/machines/minipos.webp",
+      "model": "P5L"
+    },
+    {
+      "id": "print",
+      "name": "PrintPOS",
+      "good": "Churches that want printed slips · WAPPoint’s best seller",
+      "rent": "R299",
+      "insurance": "R50",
+      "withVat": "R401,35",
+      "freeAbove": "R45 000",
+      "illo": "ob-statement",
+      "tag": null,
+      "img": "/assets/site/machines/printpos.webp",
+      "model": "P5"
+    }
+  ],
+  "fees": [
+    {
+      "band": "Up to R25 000",
+      "credit": "2,75%",
+      "debit": "2,75%"
+    },
+    {
+      "band": "R25 001 – R50 000",
+      "credit": "2,65%",
+      "debit": "2,65%"
+    },
+    {
+      "band": "R50 001 – R100 000",
+      "credit": "2,55%",
+      "debit": "2,55%"
+    },
+    {
+      "band": "R100 001 – R250 000",
+      "credit": "2,45%",
+      "debit": "1,95%"
+    },
+    {
+      "band": "Above R250 000",
+      "credit": "WAPPoint’s custom rate",
+      "debit": ""
+    }
+  ],
+  "notes": [
+    "Rental is what WAPPoint recommends: no warranty to worry about, and a broken machine is replaced.",
+    "The rental becomes free when the church’s card giving tops the amount shown; the R50 insurance stays.",
+    "Buying a machine outright is possible (SquarePOS R3 199, MiniPOS R3 795, PrintPOS R3 899 before VAT).",
+    "Conferences, crusades, camps: event rental from R239 per event, plus R350 activation.",
+    "Prices exclude VAT. Most churches aren’t VAT-registered, so they pay 15% on top.",
+    "Amex and foreign cards cost more; WAPPoint quotes these separately. Already paying less somewhere else? WAPPoint matches or beats a written rate."
+  ]
+}

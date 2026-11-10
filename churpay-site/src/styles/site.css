@@ -427,3 +427,58 @@ footer.foot .foot-apps{width:auto;margin:0}
   .street .web-phone{display:block;width:392px;background:#2A1F1C;border-radius:56px;padding:12px;right:auto;left:50%;bottom:-285px;transform:translateX(-50%) scale(.62);transform-origin:bottom center}
   .street .web-phone .scr{border-radius:44px;overflow:hidden}
 }
+
+/* Card giving with WAPPoint (2026-11-10): home band and the pricing page's machines and fees (CardGiving.astro) */
+.cardg{padding:80px 0 30px}
+.cardg-head{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:end;margin-bottom:30px}
+.cardg-eye{display:inline-block;font-size:13px;letter-spacing:.06em;color:var(--art-dark);font-weight:500;margin-bottom:12px}
+.cardg h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;line-height:1.04;max-width:16ch}.cardg h2 b{font-weight:500}
+.cardg-head p{font-size:18px;color:var(--muted);max-width:46ch;margin:0 0 18px;line-height:1.5}
+.cardg-btns{display:flex;gap:10px;flex-wrap:wrap}
+.cardg-points{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.cardg-pt{background:var(--page);border-radius:26px;padding:22px 22px 24px}
+.cardg-pt > svg{width:64px;height:60px;display:block;margin-bottom:10px}
+.cardg-pt b{display:block;font-size:18px;font-weight:500;line-height:1.2}
+.cardg-pt p{color:var(--muted);font-size:14px;line-height:1.5;margin:8px 0 0}
+.cardg-fig{margin:0;background:var(--art-pale2);border-radius:36px;padding:34px 34px 0;overflow:hidden}
+.cardg-fig img{display:block;width:100%;height:auto}
+.cardg-fig figcaption{font-size:13px;color:var(--muted);padding:14px 4px 16px}
+.cardg-opts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.cardg-opt{position:relative;background:var(--page);border-radius:26px;padding:22px 22px 24px;border:1px solid transparent}
+.cardg-opt.rec{background:#fff;border-color:var(--teal-deep,#087F73)}
+.cardg-opt em{position:absolute;top:18px;right:18px;font-style:normal;font-size:12px;font-weight:500;color:var(--teal-deep,#087F73);background:var(--art-pale2);border-radius:999px;padding:4px 10px}
+.cardg-opt > svg{width:64px;height:60px;display:block;margin-bottom:10px}
+.cardg-opt .nm{display:block;font-size:22px;font-weight:500}
+.cardg-opt p{color:var(--muted);font-size:14px;line-height:1.45;margin:6px 0 14px;min-height:3em}
+.cardg-opt .pr b{font-size:30px;font-weight:500}.cardg-opt .pr span{color:var(--muted);font-size:14px}
+.cardg-opt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:6px}.cardg-opt small b{color:var(--ink);font-weight:500}
+.cardg-fees{display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:start;margin-top:22px;background:var(--page);border-radius:26px;padding:26px}
+.cardg-fees h3{font-size:24px;font-weight:500;margin:0 0 8px}
+.cardg-fees p{color:var(--muted);font-size:15px;line-height:1.5;margin:0;max-width:44ch}
+.cardg-fees table{width:100%;border-collapse:collapse;font-size:15px}
+.cardg-fees th{text-align:left;font-weight:500;color:var(--muted);font-size:13px;padding:0 0 10px}
+.cardg-fees td{padding:11px 0;border-top:1px solid var(--line)}
+.cardg-notes{margin:18px 0 0;padding:0 0 0 18px;color:var(--muted);font-size:14px;line-height:1.6;columns:2;column-gap:40px}
+@media (max-width:900px){
+  .cardg-head,.cardg-fees{grid-template-columns:1fr;gap:18px}
+  .cardg-points,.cardg-opts{grid-template-columns:1fr 1fr}
+  .cardg-notes{columns:1}
+  .cardg-fig{padding:20px 20px 0;border-radius:26px}
+}
+@media (max-width:560px){.cardg-points,.cardg-opts{grid-template-columns:1fr}}
+.cardg-shots{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:24px;align-items:end}
+.cardg-shots img{display:block;width:100%;height:auto}
+.cardg-shots img.m{align-self:center;filter:drop-shadow(0 24px 40px rgba(20,27,34,.18))}
+.cardg-shots img.s{border-radius:22px;box-shadow:0 18px 44px rgba(20,27,34,.14);margin-bottom:28px}
+.cardg-opt img.dev{display:block;width:auto;height:150px;margin:0 auto 14px;filter:drop-shadow(0 14px 22px rgba(20,27,34,.16))}
+.cardg-opt .nm .mdl{font-size:14px;color:var(--muted);font-weight:400}
+@media (max-width:700px){.cardg-shots{grid-template-columns:1fr 1fr}.cardg-shots img.m{grid-column:1/-1;max-width:70%;margin:0 auto}}
+.cardg-opt > svg{width:160px;height:150px;margin:0 auto 14px}
+.cardg-opt em{position:static;display:inline-block;margin:0 0 8px}
+.cardg-opt em.ph{visibility:hidden}
+.cardg-opt .nm .mdl{display:inline}
+/* the machines float and turn a little, like AddPay's product turntable (founder 2026-11-10); still for reduced motion */
+@keyframes cardg-float{0%{transform:perspective(900px) translateY(0) rotateY(-7deg) rotateZ(-1deg)}50%{transform:perspective(900px) translateY(-10px) rotateY(7deg) rotateZ(1deg)}100%{transform:perspective(900px) translateY(0) rotateY(-7deg) rotateZ(-1deg)}}
+.cardg-shots img.m,.cardg-opt img.dev{animation:cardg-float 7s ease-in-out infinite;transform-origin:50% 60%;will-change:transform}
+.cardg-opt:nth-child(3) img.dev{animation-delay:-2.3s}.cardg-opt:nth-child(4) img.dev{animation-delay:-4.6s}
+@media (prefers-reduced-motion:reduce){.cardg-shots img.m,.cardg-opt img.dev{animation:none}}

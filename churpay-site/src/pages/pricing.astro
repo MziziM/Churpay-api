@@ -5,9 +5,11 @@ import PlansTable from '../components/PlansTable.astro';
 import Compare from '../components/Compare.astro';
 import SignOff from '../components/SignOff.astro';
 import Faq from '../components/Faq.astro';
+import CardGiving from '../components/CardGiving.astro';
 ---
 <Base title="Churpay pricing · Church giving software plans and fees" description="Churpay pricing for South African churches: plans for online giving and church management, monthly or annual, and the fee per gift.">
   <PlansTable top />
+  <CardGiving prices />
   <FeeCalculator />
   <Compare />
   <Faq set="pricing" title="Questions about plans" lead="Sizes, trials, guests and certificates." />
