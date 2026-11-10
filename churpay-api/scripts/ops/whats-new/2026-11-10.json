@@ -16,5 +16,17 @@
     "title": "Close the books, and a file for your accountant",
     "body": "Finance › Reports › Close and export: close a finished month so nothing in it can change, and download the journal for Xero, Sage or Pastel.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T12:30:00+02:00",
+    "title": "Restricted funds and moving money between funds",
+    "body": "Mark a fund restricted (a building fund) on Finance › Funds, say which fund paid an expense, and move money between funds with a reason.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T12:31:00+02:00",
+    "title": "A balance sheet in your finance reports",
+    "body": "Finance › Reports › Balance sheet: what the church has and owes, and how much of it is restricted to a fund's purpose.",
+    "audience": "PAYING"
   }
 ]
