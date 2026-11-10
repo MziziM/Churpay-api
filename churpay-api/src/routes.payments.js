@@ -26,6 +26,7 @@ import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createFinanceCloseRouter } from "./routes.finance-close.js";
 import { journalCsv, JOURNAL_TARGETS } from "./finance-close.js";
+import { loadChartMaps, mapLedgerLines, ACCOUNT_TYPE_LABEL } from "./general-ledger.js";
 import { createPassItOnRouter } from "./routes.pass-it-on.js";
 import { attachBand, kidBandsFor, pickupTokenForBand, showBandCode } from "./kid-bands.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
@@ -52794,6 +52795,29 @@ router.get(
         row.bookBalance = runningBalance;
       }
 
+      // the church's own chart and its manual journals (finance gaps step 6a); missing tables just mean none yet
+      const chartMaps = await loadChartMaps(db, churchId).catch((err) => (err?.code === "42P01" ? null : Promise.reject(err)));
+      const journalLines = await safeMany("Journals", [], () => db.manyOrNone(
+        `select j.id, j.ref, j.journal_date as "entryDate", j.kind, j.description, a.code, a.name, a.type, l.debit::numeric as debit, l.credit::numeric as credit, l.memo, f.name as "fundName"
+           from church_gl_journal_lines l
+           join church_gl_journals j on j.id = l.journal_id
+           join church_gl_accounts a on a.id = l.account_id
+           left join funds f on f.id = l.fund_id
+          where l.church_id = $1 and j.journal_date >= $2::date and j.journal_date <= $3::date
+            and ($4::uuid is null or l.fund_id = $4::uuid)
+          order by j.journal_date, j.ref`,
+        [churchId, fromIso, toIso, fundId]
+      ));
+      for (const row of journalLines) {
+        const debitAmount = money(row.debit), creditAmount = money(row.credit);
+        if (!debitAmount && !creditAmount) continue;
+        ledgerLines.push({
+          journalId: row.ref, entryDate: dateKey(row.entryDate), sourceType: "JOURNAL", sourceId: row.id, reference: row.ref,
+          accountCode: row.code, accountName: row.name, accountType: ACCOUNT_TYPE_LABEL[row.type] || "Control",
+          debit: debitAmount, credit: creditAmount, memo: row.memo || row.description, fundName: row.fundName || "", cleared: true,
+        });
+      }
+
       const accountMap = new Map();
       for (const line of ledgerLines) {
         const key = `${line.accountCode}|${line.accountName}`;
@@ -52810,7 +52834,7 @@ router.get(
         account.debit = money(Number(account.debit || 0) + Number(line.debit || 0));
         account.credit = money(Number(account.credit || 0) + Number(line.credit || 0));
       }
-      const trialBalance = Array.from(accountMap.values())
+      let trialBalance = Array.from(accountMap.values())
         .map((row) => ({ ...row, balance: money(Number(row.debit || 0) - Number(row.credit || 0)) }))
         .sort((a, b) => String(a.accountCode).localeCompare(String(b.accountCode)) || String(a.accountName).localeCompare(String(b.accountName)));
       const debitTotal = money(trialBalance.reduce((sum, row) => sum + Number(row.debit || 0), 0));
@@ -52868,10 +52892,20 @@ router.get(
           [churchId, asOf]
         ));
         const fixedAssets = money(assetRows.reduce((sum, row) => sum + Number(assetDepreciation(row, asOf).currentValue || 0), 0));
+        // what manual journals left on asset and debt accounts up to that day (prepaid, accrued, a loan given)
+        const journalBalances = await safeMany("Balance sheet journals", [], () => db.manyOrNone(
+          `select a.code, a.name, a.type, sum(l.debit - l.credit)::numeric as net
+             from church_gl_journal_lines l join church_gl_journals j on j.id = l.journal_id join church_gl_accounts a on a.id = l.account_id
+            where l.church_id = $1 and j.journal_date <= $2::date and a.type in ('ASSET','LIABILITY')
+            group by a.code, a.name, a.type having abs(sum(l.debit - l.credit)) >= 0.005 order by a.code`,
+          [churchId, asOf]
+        ));
+        const journalAssets = journalBalances.filter((row) => row.type === "ASSET").map((row) => ({ code: row.code, label: row.name, amount: money(row.net) }));
+        const journalDebts = journalBalances.filter((row) => row.type === "LIABILITY").map((row) => ({ label: `${row.code} ${row.name}`, amount: money(-Number(row.net)), dueDate: null }));
         // a liability settled after the day still counted in full on that day; one still open counts what is left
         const supplierOwedAmount = money(supplierOwed.amount);
-        const owed = money(liabilityRows.reduce((sum, row) => sum + Number(row.settledAt ? row.originalAmount : row.outstandingAmount || 0), 0) + supplierOwedAmount);
-        const totalAssets = money(closingBookBalance + clearing + fixedAssets);
+        const owed = money(liabilityRows.reduce((sum, row) => sum + Number(row.settledAt ? row.originalAmount : row.outstandingAmount || 0), 0) + supplierOwedAmount + journalDebts.reduce((sum, row) => sum + row.amount, 0));
+        const totalAssets = money(closingBookBalance + clearing + fixedAssets + journalAssets.reduce((sum, row) => sum + row.amount, 0));
         const netAssets = money(totalAssets - owed);
         const restrictedFunds = mappedFundBalances.filter((row) => row.restricted);
         const restricted = money(restrictedFunds.reduce((sum, row) => sum + Math.max(0, Number(row.closing || 0)), 0));
@@ -52890,11 +52924,13 @@ router.get(
             { code: "1000", label: "Bank (the books)", amount: closingBookBalance },
             { code: "1100", label: "Paystack, not yet paid out", amount: clearing },
             { code: "1500", label: `Equipment and buildings (${assetRows.length} item${assetRows.length === 1 ? "" : "s"}, after depreciation)`, amount: fixedAssets },
+            ...journalAssets,
           ],
           totalAssets,
           liabilities: [
             ...liabilityRows.map((row) => ({ label: [row.name, row.creditorName].filter(Boolean).join(" · "), amount: money(row.settledAt ? row.originalAmount : row.outstandingAmount), dueDate: row.dueDate || null })),
             ...(supplierOwedAmount > 0 ? [{ label: `Supplier invoices not yet paid (${supplierOwed.count}, Purchase)`, amount: supplierOwedAmount, dueDate: null }] : []),
+            ...journalDebts,
           ],
           totalLiabilities: owed,
           netAssets,
@@ -52908,6 +52944,20 @@ router.get(
           note: "Built from the books: bank from the cashbook, equipment from the asset register, debts from the liabilities register. Not an audited statement.",
         };
         warnings.push(...bsWarnings);
+      }
+      if (chartMaps) {
+        // gifts, expenses and the rest onto the church's own accounts; an expense category with its own account goes there
+        ledgerLines.splice(0, ledgerLines.length, ...mapLedgerLines(ledgerLines, chartMaps));
+        const byAccount = new Map();
+        for (const line of ledgerLines) {
+          const key = `${line.accountCode}|${line.accountName}`;
+          const row = byAccount.get(key) || { accountCode: line.accountCode, accountName: line.accountName, accountType: line.accountType, debit: 0, credit: 0 };
+          row.debit = money(row.debit + Number(line.debit || 0)); row.credit = money(row.credit + Number(line.credit || 0));
+          byAccount.set(key, row);
+        }
+        trialBalance = Array.from(byAccount.values())
+          .map((row) => ({ ...row, balance: money(Number(row.debit || 0) - Number(row.credit || 0)) }))
+          .sort((a, b) => String(a.accountCode).localeCompare(String(b.accountCode)) || String(a.accountName).localeCompare(String(b.accountName)));
       }
       const mappedReconciliation = reconciliationRows.map((row) => ({
         status: row.status || "UNKNOWN",
@@ -53034,7 +53084,7 @@ router.get(
         const codeRows = await db
           .manyOrNone("select churpay_code, their_code, their_name from church_finance_account_codes where church_id=$1", [churchId])
           .catch((err) => (err?.code === "42P01" ? [] : Promise.reject(err)));
-        const codes = Object.fromEntries(codeRows.map((row) => [row.churpay_code, { code: row.their_code, name: row.their_name || "" }]));
+        const codes = Object.fromEntries(codeRows.map((row) => [chartMaps?.byChurpay?.[row.churpay_code]?.code || row.churpay_code, { code: row.their_code, name: row.their_name || "" }]));
         if (cappedSections.length) {
           return res.status(422).json({ error: `Too many records for one file (${cappedSections.join(", ")}). Export a shorter period.` });
         }

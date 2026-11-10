@@ -64,5 +64,11 @@
     "title": "CHUR AI reads receipts and invoices",
     "body": "Finance › Expenses › Read a receipt, and Read the invoice in Purchase: the numbers fill in for you to check. One CHUR AI use each.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T16:00:00+02:00",
+    "title": "Your own chart of accounts and journals",
+    "body": "Finance › Ledger: your own chart of accounts, which account each category posts to, and journals for opening balances and adjustments.",
+    "audience": "PAYING"
   }
 ]

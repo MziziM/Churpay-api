@@ -90,7 +90,7 @@ export function journalCsv(lines, { target = "plain", codes = {}, from = "", to 
   } else {
     rows.push(["Date", "Journal", "Reference", "Account code", "Account", "Churpay code", "Description", "Fund", "Debit", "Credit"]);
     for (const line of lines) {
-      rows.push([String(line.entryDate || "").slice(0, 10), line.journalId, line.reference || "", mapCode(line), mapName(line), line.accountCode, describe(line), line.fundName || "", amount(line.debit), amount(line.credit)]);
+      rows.push([String(line.entryDate || "").slice(0, 10), line.journalId, line.reference || "", mapCode(line), mapName(line), line.churpayCode || line.accountCode, describe(line), line.fundName || "", amount(line.debit), amount(line.credit)]);
     }
   }
   const body = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");

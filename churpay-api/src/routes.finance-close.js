@@ -4,6 +4,7 @@
 import express from "express";
 import { CHURPAY_ACCOUNTS, JOURNAL_TARGETS } from "./finance-close.js";
 import { readFinanceDocument } from "./document-reader.js";
+import { ensureChart, checkJournal, ACCOUNT_TYPE_LABEL, JOURNAL_BLOCKED_CHURPAY_CODES } from "./general-ledger.js";
 import { churAiUsageFor, recordChurAiUsage } from "./routes.ai.js";
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
@@ -186,6 +187,155 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
     );
     if (!row) throw fail(404, "That move was not found, or is already cancelled.");
     res.json({ ok: true });
+  }));
+
+  // ---- Step 6a: the church's own chart of accounts, categories posted to accounts, manual journals ----
+  const TYPES = ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"];
+  const ledgerState = async (req) => {
+    const churchId = church(req);
+    await ensureChart(db, churchId);
+    const [accounts, categoryAccounts, journals, lines, expenseCats, incomeCats, funds] = await Promise.all([
+      db.manyOrNone(
+        `select a.id, a.code, a.name, a.type, a.churpay_code as "churpayCode", a.active,
+                exists (select 1 from church_gl_journal_lines l where l.account_id = a.id) as used
+           from church_gl_accounts a where a.church_id=$1 order by a.code`,
+        [churchId]
+      ),
+      db.manyOrNone(`select kind, category, account_id as "accountId" from church_gl_category_accounts where church_id=$1 order by kind, lower(category)`, [churchId]),
+      db.manyOrNone(
+        `select j.id, j.ref, j.journal_date::text as "journalDate", j.kind, j.description, j.reverses_id as "reversesId", m.full_name as "createdByName", j.created_at as "createdAt",
+                (select r.ref from church_gl_journals r where r.reverses_id = j.id limit 1) as "reversedBy"
+           from church_gl_journals j left join members m on m.id = j.created_by
+          where j.church_id=$1 order by j.journal_date desc, j.created_at desc limit 100`,
+        [churchId]
+      ),
+      db.manyOrNone(
+        `select l.journal_id as "journalId", l.account_id as "accountId", a.code, a.name, l.debit::float as debit, l.credit::float as credit, l.memo, f.name as "fundName"
+           from church_gl_journal_lines l join church_gl_accounts a on a.id = l.account_id left join funds f on f.id = l.fund_id
+          where l.church_id=$1 and l.journal_id in (select id from church_gl_journals where church_id=$1 order by journal_date desc, created_at desc limit 100)`,
+        [churchId]
+      ),
+      db.manyOrNone(`select distinct coalesce(nullif(trim(category),''),'Uncategorised') as c from church_expenses where church_id=$1 order by 1`, [churchId]),
+      db.manyOrNone(`select distinct coalesce(nullif(trim(category),''),'General') as c from church_income where church_id=$1 order by 1`, [churchId]),
+      db.manyOrNone(`select id, name from funds where church_id=$1 and coalesce(active,true) order by name`, [churchId]),
+    ]);
+    const byJournal = lines.reduce((m, l) => ((m[l.journalId] = m[l.journalId] || []).push(l), m), {});
+    return {
+      accounts: accounts.map((a) => ({ ...a, typeLabel: ACCOUNT_TYPE_LABEL[a.type], journalAllowed: !JOURNAL_BLOCKED_CHURPAY_CODES.includes(String(a.churpayCode || "")) })),
+      categoryAccounts,
+      categories: { EXPENSE: expenseCats.map((x) => x.c), INCOME: incomeCats.map((x) => x.c) },
+      journals: journals.map((j) => ({ ...j, lines: byJournal[j.id] || [] })),
+      funds,
+      canEdit: LOCK_ROLES.has(role(req)),
+      today: todayIso(),
+    };
+  };
+  r.get("/admin/finance/ledger", requireStaff, wrap(async (req, res) => res.json(await ledgerState(req))));
+
+  const accountFields = (b) => ({ code: clean(b?.code, 20), name: clean(b?.name, 120), type: String(b?.type || "").toUpperCase(), active: b?.active !== false && b?.active !== "false" });
+  r.post("/admin/finance/ledger/accounts", requireStaff, wrap(async (req, res) => {
+    const f = accountFields(req.body);
+    if (!/^[A-Za-z0-9.\-/]{1,20}$/.test(f.code)) throw fail(422, "Give the account a code: letters, numbers, dots or dashes.");
+    if (!f.name) throw fail(422, "Give the account a name.");
+    if (!TYPES.includes(f.type)) throw fail(422, "Choose what kind of account it is.");
+    const taken = await db.oneOrNone("select 1 from church_gl_accounts where church_id=$1 and lower(code)=lower($2)", [church(req), f.code]);
+    if (taken) throw fail(409, `Code ${f.code} is already used.`);
+    await db.none("insert into church_gl_accounts (church_id, code, name, type) values ($1,$2,$3,$4)", [church(req), f.code, f.name, f.type]);
+    res.status(201).json(await ledgerState(req));
+  }));
+  r.patch("/admin/finance/ledger/accounts/:id", requireStaff, wrap(async (req, res) => {
+    if (!UUID.test(String(req.params.id))) throw fail(404, "Account not found.");
+    const a = await db.oneOrNone("select * from church_gl_accounts where id=$1 and church_id=$2", [req.params.id, church(req)]);
+    if (!a) throw fail(404, "Account not found.");
+    const f = accountFields({ ...a, ...req.body });
+    if (!/^[A-Za-z0-9.\-/]{1,20}$/.test(f.code)) throw fail(422, "Give the account a code: letters, numbers, dots or dashes.");
+    if (!f.name) throw fail(422, "Give the account a name.");
+    // the workbook's own accounts keep their kind, and stay on (gifts and expenses post to them)
+    const type = a.churpay_code ? a.type : TYPES.includes(f.type) ? f.type : a.type;
+    const active = a.churpay_code ? true : f.active;
+    const taken = await db.oneOrNone("select 1 from church_gl_accounts where church_id=$1 and lower(code)=lower($2) and id<>$3", [church(req), f.code, a.id]);
+    if (taken) throw fail(409, `Code ${f.code} is already used.`);
+    await db.none("update church_gl_accounts set code=$3, name=$4, type=$5, active=$6, updated_at=now() where id=$1 and church_id=$2", [a.id, church(req), f.code, f.name, type, active]);
+    res.json(await ledgerState(req));
+  }));
+  // which account an expense or other-income category posts to (empty = the church's main expense or income account)
+  r.put("/admin/finance/ledger/categories", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    const list = Array.isArray(req.body?.categories) ? req.body.categories.slice(0, 300) : [];
+    await db.tx(async (t) => {
+      for (const item of list) {
+        const kind = String(item?.kind || "").toUpperCase() === "INCOME" ? "INCOME" : "EXPENSE";
+        const category = clean(item?.category, 120);
+        if (!category) continue;
+        if (!item?.accountId) { await t.none("delete from church_gl_category_accounts where church_id=$1 and kind=$2 and lower(category)=lower($3)", [churchId, kind, category]); continue; }
+        const acct = UUID.test(String(item.accountId)) ? await t.oneOrNone("select id, type from church_gl_accounts where id=$1 and church_id=$2", [item.accountId, churchId]) : null;
+        if (!acct) throw fail(422, `Choose one of the church's accounts for ${category}.`);
+        if (kind === "EXPENSE" && !["EXPENSE", "ASSET"].includes(acct.type)) throw fail(422, `${category} is an expense: choose an expense account (or an asset account for equipment).`);
+        if (kind === "INCOME" && acct.type !== "INCOME") throw fail(422, `${category} is income: choose an income account.`);
+        await t.none(
+          `insert into church_gl_category_accounts (church_id, kind, category, account_id) values ($1,$2,$3,$4)
+           on conflict (church_id, kind, lower(category)) do update set account_id=excluded.account_id, updated_at=now()`,
+          [churchId, kind, category, acct.id]
+        );
+      }
+    });
+    res.json(await ledgerState(req));
+  }));
+  const nextJournalRef = async (t, churchId, day) => {
+    await t.none("select pg_advisory_xact_lock(hashtext($1))", [`gl-journal-${churchId}`]);
+    const year = String(day).slice(0, 4);
+    const row = await t.one("select count(*)::int as n from church_gl_journals where church_id=$1 and ref like $2", [churchId, `JNL-${year}-%`]);
+    return `JNL-${year}-${String(row.n + 1).padStart(4, "0")}`;
+  };
+  r.post("/admin/finance/ledger/journals", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    const day = clean(req.body?.journalDate, 10) || todayIso();
+    const description = clean(req.body?.description, 500);
+    const kind = String(req.body?.kind || "MANUAL").toUpperCase() === "OPENING" ? "OPENING" : "MANUAL";
+    if (!isIsoDate(day) || day > todayIso()) throw fail(422, "Choose the journal's day, today or earlier.");
+    if (description.length < 3) throw fail(422, "Say what the journal is for. The auditor reads it.");
+    const lines = (Array.isArray(req.body?.lines) ? req.body.lines : []).map((l) => ({ accountId: String(l?.accountId || ""), debit: readMoney(l?.debit || 0), credit: readMoney(l?.credit || 0), fundId: UUID.test(String(l?.fundId || "")) ? l.fundId : null, memo: clean(l?.memo, 200) || null }))
+      .filter((l) => l.accountId || l.debit || l.credit);
+    const out = await db.tx(async (t) => {
+      const accounts = await t.manyOrNone("select id, code, name, type, churpay_code, active from church_gl_accounts where church_id=$1", [churchId]);
+      const check = checkJournal(lines, Object.fromEntries(accounts.map((a) => [a.id, a])));
+      if (!check.ok) throw fail(422, check.error);
+      for (const l of lines) if (l.fundId && !(await t.oneOrNone("select 1 from funds where id=$1 and church_id=$2", [l.fundId, churchId]))) throw fail(422, "Choose one of the church's funds.");
+      const ref = await nextJournalRef(t, churchId, day);
+      const j = await t.one("insert into church_gl_journals (church_id, ref, journal_date, kind, description, created_by) values ($1,$2,$3,$4,$5,$6) returning id", [churchId, ref, day, kind, description, req.user.id]);
+      for (const l of lines) {
+        await t.none("insert into church_gl_journal_lines (church_id, journal_id, account_id, debit, credit, fund_id, memo) values ($1,$2,$3,$4,$5,$6,$7)", [churchId, j.id, l.accountId, l.debit || 0, l.credit || 0, l.fundId, l.memo]);
+      }
+      return { id: j.id, ref, total: check.debit };
+    });
+    res.status(201).json({ ok: true, ...out });
+  }));
+  // a journal is never edited: a reversing journal (dated today, or a chosen day) takes it out
+  r.post("/admin/finance/ledger/journals/:id/reverse", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    if (!UUID.test(String(req.params.id))) throw fail(404, "Journal not found.");
+    const reason = clean(req.body?.reason, 500);
+    const day = clean(req.body?.journalDate, 10) || todayIso();
+    if (reason.length < 3) throw fail(422, "Say why it is reversed.");
+    if (!isIsoDate(day) || day > todayIso()) throw fail(422, "Choose the reversal's day, today or earlier.");
+    const out = await db.tx(async (t) => {
+      const j = await t.oneOrNone("select * from church_gl_journals where id=$1 and church_id=$2", [req.params.id, churchId]);
+      if (!j) throw fail(404, "Journal not found.");
+      if (j.kind === "REVERSAL") throw fail(409, "This journal is itself a reversal.");
+      const done = await t.oneOrNone("select ref from church_gl_journals where reverses_id=$1", [j.id]);
+      if (done) throw fail(409, `Already reversed by ${done.ref}.`);
+      const lines = await t.manyOrNone("select account_id, debit, credit, fund_id, memo from church_gl_journal_lines where journal_id=$1", [j.id]);
+      const ref = await nextJournalRef(t, churchId, day);
+      const r2 = await t.one(
+        "insert into church_gl_journals (church_id, ref, journal_date, kind, description, reverses_id, created_by) values ($1,$2,$3,'REVERSAL',$4,$5,$6) returning id",
+        [churchId, ref, day, `Reverses ${j.ref}: ${reason}`, j.id, req.user.id]
+      );
+      for (const l of lines) {
+        await t.none("insert into church_gl_journal_lines (church_id, journal_id, account_id, debit, credit, fund_id, memo) values ($1,$2,$3,$4,$5,$6,$7)", [churchId, r2.id, l.account_id, l.credit, l.debit, l.fund_id, l.memo]);
+      }
+      return { id: r2.id, ref };
+    });
+    res.status(201).json({ ok: true, ...out });
   }));
 
   // ---- Step 5: read a receipt or a supplier's invoice into the form (one CHUR AI use per read) ----
