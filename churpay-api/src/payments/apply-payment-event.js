@@ -2364,7 +2364,11 @@ export async function applyPaymentEvent(event) {
         }
       }
 
-      if (createdTransactionId && intent.on_behalf_of_member_id) {
+      // "Someone gave for you" is for a giving link paid by someone else. A card-machine gift stores the giver as the
+      // on-behalf member too, so the giver must not also be told that someone gave for them (founder test 2026-11-10).
+      const gaveForThemselves =
+        Boolean(privateMemberForIntent?.id) && String(privateMemberForIntent.id) === String(intent.on_behalf_of_member_id || "");
+      if (createdTransactionId && intent.on_behalf_of_member_id && !gaveForThemselves) {
         const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
         const amountValue = toCurrencyNumber(intent.amount || 0);
         const payerName = normalize(transactionPayerName) || "Someone";

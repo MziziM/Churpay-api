@@ -298,7 +298,7 @@ function WhoScreen({ onPick, onBack }) {
           <WideButton
             label="Use this visitor"
             disabled={visitor.name.trim().length < 2}
-            onPress={() => onPick({ visitorName: visitor.name.trim(), visitorPhone: visitor.phone.trim(), name: visitor.name.trim(), detail: "Visitor" })}
+            onPress={() => onPick({ visitorName: visitor.name.trim(), visitorPhone: visitor.phone.trim(), visitorEmail: (visitor.email || "").trim(), name: visitor.name.trim(), detail: "Visitor" })}
           />
         }
       >
@@ -306,6 +306,7 @@ function WhoScreen({ onPick, onBack }) {
         <BigObj id="il-greeter" height={ui(110)} width={ui(130)} />
         <Field label="Name and surname" value={visitor.name} onChangeText={(v) => setVisitor({ ...visitor, name: v })} placeholder="e.g. Thandi Nkosi" />
         <Field label="Phone for the receipt (optional)" value={visitor.phone} onChangeText={(v) => setVisitor({ ...visitor, phone: v })} keyboardType="phone-pad" placeholder="e.g. 082 123 4567" />
+        <Field label="Email for the receipt (optional)" value={visitor.email || ""} onChangeText={(v) => setVisitor({ ...visitor, email: v })} keyboardType="email-address" autoCapitalize="none" placeholder="e.g. thandi@gmail.com" />
       </Screen>
     );
   }
@@ -330,7 +331,7 @@ function WhoScreen({ onPick, onBack }) {
       <AltRow
         actions={[
           { label: "Give without a name", onPress: () => onPick({ withoutName: true, name: "No name" }) },
-          { label: "Add a visitor", onPress: () => setVisitor({ name: "", phone: "" }) },
+          { label: "Add a visitor", onPress: () => setVisitor({ name: "", phone: "", email: "" }) },
         ]}
       />
       <View style={{ flex: 1 }} />
@@ -605,7 +606,7 @@ function CardMachine({ setup, setSetup }) {
           serviceId: service?.id || null,
           usherId: usher.id,
           route,
-          giver: giver.memberId ? { memberId: giver.memberId } : giver.visitorName ? { visitorName: giver.visitorName, visitorPhone: giver.visitorPhone } : { withoutName: true },
+          giver: giver.memberId ? { memberId: giver.memberId } : giver.visitorName ? { visitorName: giver.visitorName, visitorPhone: giver.visitorPhone, visitorEmail: giver.visitorEmail } : { withoutName: true },
         },
       });
     } catch (err) {

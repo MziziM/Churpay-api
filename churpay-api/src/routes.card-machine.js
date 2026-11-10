@@ -287,6 +287,7 @@ router.post("/gifts", async (req, res) => {
     let member = null;
     let payerName = "";
     let payerPhone = null;
+    let payerEmail = null;
     let payerType = "member";
     let withoutName = false;
     if (giver.memberId) {
@@ -299,9 +300,14 @@ router.post("/gifts", async (req, res) => {
       if (!member) return res.status(404).json({ error: "That person is not in this church." });
       payerName = member.full_name || "";
       payerPhone = member.phone || null;
+      payerEmail = member.email || null;
     } else if (giver.visitorName) {
       payerName = String(giver.visitorName).trim().slice(0, 120);
       payerPhone = String(giver.visitorPhone || "").replace(/[^\d+]/g, "").slice(0, 20) || null;
+      // the visitor's email for the receipt (optional, founder 2026-11-10: "whatsapp or email just like ... on app")
+      const email = String(giver.visitorEmail || "").trim().toLowerCase().slice(0, 160);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "That email address doesn't look right." });
+      payerEmail = email || null;
       payerType = "visitor";
     } else {
       // "Give without a name": counts for the church, no receipt, no 18A
@@ -347,7 +353,7 @@ router.post("/gifts", async (req, res) => {
         CARD_MACHINE_SOURCE,
         withoutName ? null : payerName,
         withoutName ? null : payerPhone,
-        member?.email || null,
+        payerEmail,
         payerType,
         member?.id || null,
         itemName,
