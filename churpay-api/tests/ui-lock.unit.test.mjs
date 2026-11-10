@@ -234,3 +234,37 @@ test("a service plan's steps are buttons that take you to their part of the plan
   assert.doesNotMatch(plans, /var stepBar = '<div class="steps"/, "not the underlined progress words any more");
   assert.match(await read("../public/admin/beta-sunset.css"), /\.plan-step\{display:inline-flex;align-items:center;gap:6px;height:32px;/);
 });
+
+// Owner clean-up (founder 2026-11-10: 'my portal feels cluttered and things are all over' → 'yes do them all').
+test("owner portal: every pill has one home, pills and pages line up, Pulse is the hero and Today only", async () => {
+  const html = await read("../public/super/beta.html");
+  const panels = {};
+  for (const m of html.matchAll(/<section class="panel[^"]*" data-panel="([a-z]+)">([\s\S]*?)\n  <\/section>/g)) {
+    const bar = (m[2].match(/<div class="section-tabs"[\s\S]*?\n    <\/div>/) || [""])[0];
+    const pills = [...bar.matchAll(/<span class="qa-label">([^<]+)<\/span>/g)].map((x) => x[1]);
+    const pages = [...m[2].matchAll(/\n    <div class="section-page[^"]*" data-page="/g)].length;
+    panels[m[1]] = pills;
+    if (pills.length) assert.equal(pages, pills.length, `${m[1]}: pills switch pages by position`);
+  }
+  const homes = {
+    money: ["Payouts", "Transactions", "Funds", "Card giving"],
+    finance: ["Overview", "Income", "Costs", "Loans", "Profit and loss", "Plan vs actual", "By office"],
+    board: ["Scorecard", "Cohorts", "Unit economics", "Forecast", "Investor update", "Investor measures", "Investor pack", "Share raise", "Risks and decisions"],
+    company: ["Who we are", "Record", "Policies", "Goals", "Owners", "Documents", "Launch", "Strategy", "CP Bank plan"],
+    growth: ["Analytics", "Website", "App", "Marketplace", "Kit stock", "Projects", "Social", "Brand", "Kids bands"],
+  };
+  for (const [panel, pills] of Object.entries(homes)) assert.deepEqual(panels[panel], pills, panel);
+  assert.ok(panels.crm.includes("Card giving prices"), "Card giving prices stays in the CRM (founder 2026-11-09)");
+  assert.ok(!panels.crm.includes("Kit stock"));
+  assert.ok(panels.admin.includes("Alerts"), "the rail's bell opens Admin › Alerts");
+  const seen = {};
+  for (const [panel, pills] of Object.entries(panels)) for (const p of pills) if (!["Overview", "Plan vs actual"].includes(p)) { assert.ok(!seen[p], `${p} is in ${seen[p]} and ${panel}`); seen[p] = panel; }
+  const sunset = await read("../public/super/super-sunset.js");
+  assert.doesNotMatch(sunset, /overviews: \{[^}]*pulse:/, "Pulse has no cards under Today");
+  assert.doesNotMatch(sunset, /overviews: \{[^}]*money:/, "Money opens on Payouts");
+  assert.match(sunset, /'finance:finincome': financeIncomeSubview/, "fees and subscription invoices sit in Finance › Income");
+  assert.match(html, /panelActive\('finance','board','company'\)/, "finance.js draws Board and Company pills too");
+  assert.match(html, /panelActive\('company','board'\)/, "company.js draws Board › Share raise");
+  assert.match(await read("../public/super/card-giving.js"), /data-panel="money"\] \.section-tabs button/);
+  assert.match(await read("../src/routes.super-today.js"), /\["growth", "Kit stock"\]/);
+});

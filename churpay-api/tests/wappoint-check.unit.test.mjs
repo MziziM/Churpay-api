@@ -83,7 +83,7 @@ test("wiring: owner-only routes, nightly job, church payout date, alerts", async
   const pay = await src("src/routes.payments.js");
   assert.match(pay, /as "cardPaidOutOn"/);
   assert.match(await src("public/admin/beta-sunset.js"), /paid out ' \+ dayShort\(t\.cardPaidOutOn\)/);
-  assert.match(await src("public/super/super-sunset.js"), /rule: 'WAPPoint check'[^;]*go: \['growth', 'Card giving'\]/);
+  assert.match(await src("public/super/super-sunset.js"), /rule: 'WAPPoint check'[^;]*go: \['money', 'Card giving'\]/);
   assert.match(await src("public/super/beta.html"), /\/api\/super\/card-giving\/check-issues/);
   const mig = await src("migrations/20261109_1000__wappoint_check.sql");
   assert.match(mig, /create table if not exists wappoint_transactions/);

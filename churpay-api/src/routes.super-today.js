@@ -112,7 +112,7 @@ export function createTodayRouter({ db, requireSuperRole }) {
       if (company.policyWaiting) add("wait", "policies", plural(company.policyWaiting, "policy acceptance is waiting", "policy acceptances are waiting"), "Published over three days ago; press Remind", ["company", "Policies"]);
       if (company.recordTodo) add("wait", "record", plural(company.recordTodo, "company record line to fill in", "company record lines to fill in"), "Numbers and documents: CIPC, SARS, POPIA, B-BBEE…", ["company", "Record"]);
       if (drifting.length) add("wait", "at-risk", plural(drifting.length, "church is going quiet", "churches are going quiet"), "Giving or check-ins stopped, or an invoice is late: call them before they leave", ["churches", "At risk"]);
-      if (kitWaiting.n) add("wait", "kit", plural(kitWaiting.n, "paid church kit order to place", "paid church kit orders to place"), "Order from the supplier, then mark delivered", ["crm", "Kit stock"]);
+      if (kitWaiting.n) add("wait", "kit", plural(kitWaiting.n, "paid church kit order to place", "paid church kit orders to place"), "Order from the supplier, then mark delivered", ["growth", "Kit stock"]);
       if (docs.n) add("wait", "documents", plural(docs.n, "contract or document expires within 30 days", "contracts or documents expire within 30 days"), "Renew them in HR › Team", ["hr", "Team"]);
       // the month-end bank balance, from the 1st until it is in
       if (!bank.n) add("wait", "bank", `Enter ${monthName(prevY, prevM)}’s month-end bank balance`, "So Finance can check the cash against the bank", ["finance", "Overview"]);
