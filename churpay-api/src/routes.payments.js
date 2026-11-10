@@ -52858,9 +52858,19 @@ router.get(
               and (settled_at is null or settled_at::date > $2::date)`,
           [churchId, asOf]
         ));
+        // supplier invoices in Purchase not yet paid on that day (finance gaps step 3)
+        const supplierOwed = await safeOne("Balance sheet supplier invoices", { amount: 0, count: 0 }, () => db.one(
+          `select coalesce(sum(invoice_amount),0)::numeric(14,2) as amount, count(*)::int as count
+             from church_purchase_orders
+            where church_id = $1 and invoice_number is not null and status <> 'CANCELLED'
+              and coalesce(invoice_date, invoice_at::date) <= $2::date
+              and (paid_on is null or paid_on > $2::date)`,
+          [churchId, asOf]
+        ));
         const fixedAssets = money(assetRows.reduce((sum, row) => sum + Number(assetDepreciation(row, asOf).currentValue || 0), 0));
         // a liability settled after the day still counted in full on that day; one still open counts what is left
-        const owed = money(liabilityRows.reduce((sum, row) => sum + Number(row.settledAt ? row.originalAmount : row.outstandingAmount || 0), 0));
+        const supplierOwedAmount = money(supplierOwed.amount);
+        const owed = money(liabilityRows.reduce((sum, row) => sum + Number(row.settledAt ? row.originalAmount : row.outstandingAmount || 0), 0) + supplierOwedAmount);
         const totalAssets = money(closingBookBalance + clearing + fixedAssets);
         const netAssets = money(totalAssets - owed);
         const restrictedFunds = mappedFundBalances.filter((row) => row.restricted);
@@ -52882,7 +52892,10 @@ router.get(
             { code: "1500", label: `Equipment and buildings (${assetRows.length} item${assetRows.length === 1 ? "" : "s"}, after depreciation)`, amount: fixedAssets },
           ],
           totalAssets,
-          liabilities: liabilityRows.map((row) => ({ label: [row.name, row.creditorName].filter(Boolean).join(" · "), amount: money(row.settledAt ? row.originalAmount : row.outstandingAmount), dueDate: row.dueDate || null })),
+          liabilities: [
+            ...liabilityRows.map((row) => ({ label: [row.name, row.creditorName].filter(Boolean).join(" · "), amount: money(row.settledAt ? row.originalAmount : row.outstandingAmount), dueDate: row.dueDate || null })),
+            ...(supplierOwedAmount > 0 ? [{ label: `Supplier invoices not yet paid (${supplierOwed.count}, Purchase)`, amount: supplierOwedAmount, dueDate: null }] : []),
+          ],
           totalLiabilities: owed,
           netAssets,
           funds: [

@@ -44,18 +44,21 @@
   function suppliers() { return (state.data && state.data.suppliers) || []; }
   function settings() { return (state.data && state.data.settings) || { quoteFrom: 2000, pastorFrom: 10000, councilFrom: 20000 }; }
   function myTurn(x) { return x.status === 'AWAITING_APPROVAL' && (x.waitingRoles || []).indexOf(role()) >= 0; }
+  // a change to a sent order waiting for this person's yes (step 3)
+  function myChangeTurn(x) { return !!x.pendingChange && (x.pendingChange.waitingRoles || []).indexOf(role()) >= 0; }
   var STATUS = {
     QUOTING: ['wait', 'Getting quotes'], AWAITING_APPROVAL: ['wait', 'Waiting'], APPROVED: ['new', 'Approved'],
     ORDERED: ['ok', 'Ordered'], PAID: ['ok', 'Paid'], REJECTED: ['late', 'Declined'], CANCELLED: ['off', 'Cancelled']
   };
   var TABS = [
-    ['waiting', 'Waiting for approval', function (x) { return x.status === 'AWAITING_APPROVAL'; }],
+    ['waiting', 'Waiting for approval', function (x) { return x.status === 'AWAITING_APPROVAL' || !!x.pendingChange; }],
     ['quoting', 'Getting quotes', function (x) { return x.status === 'QUOTING'; }],
     ['approved', 'Approved', function (x) { return x.status === 'APPROVED'; }],
     ['ordered', 'Ordered', function (x) { return x.status === 'ORDERED'; }],
     ['paid', 'Paid', function (x) { return x.status === 'PAID'; }],
     ['closed', 'Declined or cancelled', function (x) { return x.status === 'REJECTED' || x.status === 'CANCELLED'; }],
     ['suppliers', 'Suppliers', null],
+    ['owed', 'What we owe', null],
     ['rules', 'Rules', null],
     ['report', 'AGM report', null]
   ];
@@ -103,18 +106,19 @@
     var list = requests();
     var counts = {}; TABS.forEach(function (t) { if (t[2]) counts[t[0]] = list.filter(t[2]).length; });
     counts.suppliers = suppliers().length;
-    var mine = list.filter(myTurn).length;
-    var tabs = TABS.filter(function (t) { return t[0] !== 'report' || office() || role() === 'pastor'; }).map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
+    var mine = list.filter(function (x) { return myTurn(x) || myChangeTurn(x); }).length;
+    var tabs = TABS.filter(function (t) { return (t[0] !== 'report' && t[0] !== 'owed') || office() || role() === 'pastor'; }).map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
     var body;
     if (state.tab === 'suppliers') body = suppliersView();
     else if (state.tab === 'rules') body = rulesView();
     else if (state.tab === 'report') body = reportView();
+    else if (state.tab === 'owed') body = owedView();
     else {
       var test = TABS.filter(function (t) { return t[0] === state.tab; })[0][2];
       body = list.filter(test).map(function (x) {
         var st = STATUS[x.status] || ['off', x.status];
-        var word = myTurn(x) ? stw('wait', 'Your turn') : x.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[x.waitingFor] || 'Waiting') : x.status === 'ORDERED' && x.order ? orderWord(x.order) : stw(st[0], st[1]);
-        var bits = [x.ref, x.ministryName || x.category, x.quotes.length + ' of ' + x.quotesNeeded + ' quotes', x.neededBy ? 'needed by ' + day(x.neededBy) : '', x.order ? x.order.poNumber : ''].filter(Boolean).join(' · ');
+        var word = myTurn(x) || myChangeTurn(x) ? stw('wait', 'Your turn') : x.pendingChange ? stw('wait', 'Change waiting') : x.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[x.waitingFor] || 'Waiting') : x.status === 'ORDERED' && x.order ? orderWord(x.order) : stw(st[0], st[1]);
+        var bits = [x.ref, x.ministryName || x.category, x.quotes.length + ' of ' + x.quotesNeeded + ' quotes', x.neededBy ? 'needed by ' + day(x.neededBy) : '', x.order ? x.order.label || x.order.poNumber : '', x.pendingChange ? 'change to ' + rand(x.pendingChange.newAmount) : ''].filter(Boolean).join(' · ');
         return '<div class="act" role="button" tabindex="0" data-pu-open="' + esc(x.id) + '">' + svg(illoFor(x)) + '<span><b>' + esc(x.title) + ' · ' + rand(x.amount) + '</b><small>' + esc(bits) + '</small></span>' + word + '</div>';
       }).join('') || '<div class="quiet">' + svg('ob-checklist') + '<span><b>Nothing here</b><small>Press Ask to buy to start one</small></span>' + stw('off', 'Quiet') + '</div>';
       body = '<div class="rows">' + body + '</div>';
@@ -176,6 +180,26 @@
   function table(head, rows) {
     return '<div class="page-table-wrap beta-app-list" style="margin-top:8px;overflow-x:auto"><table class="tbl"><thead><tr>' + head.map(function (h) { return '<th' + (/^(Paid|Amount|Budget for the period)$/.test(h) ? ' style="text-align:right"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (rows.length ? rows.join('') : '<tr><td colspan="' + head.length + '">Nothing in this period.</td></tr>') + '</tbody></table></div>';
+  }
+  // What the church owes its suppliers, by due date (finance gaps step 3): invoices in, not yet paid
+  function owedView() {
+    var o = state.owed;
+    if (!o) { state.owed = { loading: true }; api('/api/admin/purchase/owed').then(function (r) { state.owed = r; render(); }).catch(function (err) { state.owed = { error: err.message }; render(); }); return '<div class="rows skel"><div></div><div></div></div>'; }
+    if (o.loading) return '<div class="rows skel"><div></div><div></div></div>';
+    if (o.error) return '<p class="tiny">' + esc(o.error) + '</p>';
+    if (!o.items.length) return '<div class="rows"><div class="quiet">' + svg('ob-bank') + '<span><b>Nothing owed</b><small>Every supplier invoice in Purchase is paid</small></span>' + stw('ok', 'Clear') + '</div></div>';
+    var buckets = '<div class="rows">' + o.buckets.filter(function (b) { return b.count; }).map(function (b) {
+      return row(b.key === 'notDue' ? 'ob-clock' : 'ob-statement', b.label + ' · ' + randCents(b.total), b.count + ' invoice' + (b.count === 1 ? '' : 's'), b.key === 'notDue' ? 'ok' : b.key === 'd30' ? 'wait' : 'late', b.key === 'notDue' ? 'On time' : 'Late');
+    }).join('') + '</div>';
+    var list = table(['Due', 'Supplier', 'Order', 'Invoice', 'Can pay?', 'Amount'], o.items.map(function (i) {
+      var due = day(i.dueDate) + (i.daysLate > 0 ? ' · ' + i.daysLate + ' day' + (i.daysLate === 1 ? '' : 's') + ' late' : '');
+      return '<tr class="act" data-pu-open="' + esc(i.requestId) + '" style="cursor:pointer"><td>' + esc(due) + '</td><td>' + esc(i.supplierName) + '</td><td>' + esc(i.label + ' · ' + i.title) + '</td><td>' + esc(i.invoiceNumber) + '</td><td>' + (i.readyToPay ? stw('ok', 'Ready') : stw('wait', i.blockers.join(' · '))) + '</td>' + moneyCell(i.amount) + '</tr>';
+    }));
+    var who = table(['Supplier', 'Invoices', 'Oldest', 'Owed'], o.bySupplier.map(function (b) {
+      return '<tr><td>' + esc(b.supplierName) + '</td><td>' + b.count + '</td><td>' + (b.oldestDaysLate > 0 ? b.oldestDaysLate + ' days late' : 'Not yet due') + '</td>' + moneyCell(b.total) + '</tr>';
+    }));
+    return '<div class="rows">' + row('ob-coins', randCents(o.total) + ' owed to suppliers', o.items.length + ' invoice' + (o.items.length === 1 ? '' : 's') + ' in, not paid · due dates from each supplier\u2019s payment terms (' + o.defaultTermsDays + ' days if none)', 'wait', 'Owed') + '</div>' +
+      buckets + '<h3 style="margin-top:16px">By due date</h3>' + list + '<h3 style="margin-top:16px">By supplier</h3>' + who;
   }
   function reportView() {
     var r = state.report;
@@ -315,7 +339,8 @@
       var sup = s.filter(function (y) { return y.id === chosen.supplierId; })[0] || {};
       parts.push('<label class="fld"><span>Send the order to</span><input name="orderEmail" type="email" value="' + esc(sup.email || '') + '" placeholder="orders@supplier.co.za"></label>');
     }
-    if (x.order) parts.push('<div class="fld"><span>Order</span><div class="rows">' + row('ob-mail', x.order.poNumber + ' · ' + rand(x.order.amount), x.order.supplierName + (x.order.sentTo ? ' · emailed to ' + x.order.sentTo + ' on ' + day(x.order.sentAt) : ' · not emailed'), 'ok', 'Ordered') + '</div></div>' + (!x.order.paidAt && (office() || role() === 'pastor') ? linksBlock(x, 'INVOICE') : '') + stepTwo(x));
+    if (x.order) parts.push('<div class="fld"><span>Order</span><div class="rows">' + row('ob-mail', (x.order.label || x.order.poNumber) + ' · ' + rand(x.order.amount), x.order.supplierName + (x.order.sentTo ? ' · emailed to ' + x.order.sentTo + ' on ' + day(x.order.sentAt) : ' · not emailed'), 'ok', 'Ordered') + '</div></div>' + (!x.order.paidAt && (office() || role() === 'pastor') ? linksBlock(x, 'INVOICE') : '') + stepTwo(x));
+    if (x.order) parts.push(changesBlock(x));
     parts.push('<div class="fld"><button type="button" class="btn ghost sm" data-pu-history>Show the history</button><div data-pu-events></div></div>');
     var actions = '';
     var canCancel = ['QUOTING', 'AWAITING_APPROVAL', 'APPROVED'].indexOf(x.status) >= 0 && (office() || x.requestedBy === me().id);
@@ -323,6 +348,7 @@
     actions += '<span class="sp"></span><button type="button" class="btn ghost sm" data-pu-close>Close</button>';
     if (x.status === 'QUOTING' && (office() || role() === 'pastor')) actions += '<button type="button" class="chip dark" data-pu-submit>Send for approval</button>';
     if (myTurn(x)) actions += '<button type="button" class="btn ghost sm danger" data-pu-decide="REJECT">Decline</button><button type="button" class="chip dark" data-pu-decide="APPROVE">Approve</button>';
+    if (myChangeTurn(x)) actions += '<button type="button" class="btn ghost sm danger" data-pu-change-decide="REJECT">Decline the change</button><button type="button" class="chip dark" data-pu-change-decide="APPROVE">Approve the change</button>';
     if (x.status === 'APPROVED' && office()) actions += '<button type="button" class="chip dark" data-pu-order>Send the order</button>';
     var wrap = modal(x.title + ' · ' + rand(x.amount), (STATUS[x.status] || [0, x.status])[1], parts.join('') + '<div class="cal-error" hidden></div><div class="mf">' + actions + '</div>');
     var form = $('form', wrap);
@@ -369,7 +395,7 @@
       if (t.hasAttribute('data-pu-invoice')) {
         busy(t, true);
         readFileInput(form.invFile).then(function (f) {
-          return api('/api/admin/purchase/requests/' + x.id + '/invoice', { method: 'POST', body: { invoiceNumber: form.invNumber.value, invoiceDate: form.invDate.value || null, amount: form.invAmount.value, vat: form.invVat.value, file: f, notDuplicate: !!(form.notDuplicate && form.notDuplicate.checked) } });
+          return api('/api/admin/purchase/requests/' + x.id + '/invoice', { method: 'POST', body: { invoiceNumber: form.invNumber.value, invoiceDate: form.invDate.value || null, dueDate: form.invDue ? form.invDue.value || null : null, amount: form.invAmount.value, vat: form.invVat.value, file: f, notDuplicate: !!(form.notDuplicate && form.notDuplicate.checked) } });
         }).then(function (r) { return reopen(x.id, r.differs ? 'Invoice added · it differs from the order by more than 5%' : 'Invoice added · it matches the order'); })
           .catch(function (err) { if (err.code === 'MAYBE_DUPLICATE') { var l = wrap.querySelector('[data-pu-notdup]'); if (l) l.style.display = 'flex'; } fail(err); });
         return;
@@ -437,12 +463,60 @@
           .then(function (r) { state.tab = 'ordered'; done(r.poNumber + (r.emailed ? ' emailed to ' + r.sentTo : r.sentTo ? ' saved · the email did not send' : ' saved · not emailed')); }).catch(fail);
         return;
       }
+      if (t.hasAttribute('data-pu-change')) {
+        busy(t, true);
+        api('/api/admin/purchase/requests/' + x.id + '/change', { method: 'POST', body: { newAmount: form.chAmount.value, what: form.chWhat.value, reason: form.chReason.value } })
+          .then(function (r) { state.tab = 'waiting'; done('Change sent for approval · ' + r.steps.map(function (st) { return STEP[st].toLowerCase(); }).join(', then ')); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-change-decide')) {
+        busy(t, true);
+        api('/api/admin/purchase/changes/' + x.pendingChange.id + '/decide', { method: 'POST', body: { decision: t.getAttribute('data-pu-change-decide'), notRelated: form.chNotRelated ? form.chNotRelated.checked : false, note: form.chNote ? form.chNote.value : '', councilMinute: form.chMinute ? form.chMinute.value : '' } })
+          .then(function (r) { done(r.status === 'REJECTED' ? 'Change declined' : r.status === 'APPROVED' ? 'Change approved · the order is now ' + rand(x.pendingChange.newAmount) + (r.emailed ? ' · the supplier was emailed' : '') : 'Approved · the next step is waiting'); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-pu-change-cancel')) {
+        busy(t, true);
+        api('/api/admin/purchase/changes/' + x.pendingChange.id + '/cancel', { method: 'POST', body: {} }).then(function () { return reopen(x.id, 'Change cancelled'); }).catch(fail);
+        return;
+      }
       if (t.hasAttribute('data-pu-cancel')) {
         if (t.getAttribute('data-confirm') !== '1') { t.setAttribute('data-confirm', '1'); t.textContent = 'Press again to cancel it'; return; }
         busy(t, true);
         api('/api/admin/purchase/requests/' + x.id + '/cancel', { method: 'POST', body: {} }).then(function () { done('Cancelled'); }).catch(fail);
       }
     });
+  }
+  // changes to a sent order (finance gaps step 3): the history, the one waiting, and the form to ask for one
+  function changesBlock(x) {
+    var o = x.order, out = [];
+    var done = (x.changes || []).filter(function (c) { return c.status !== 'PENDING'; });
+    if (done.length) out.push('<div class="fld"><span>Changes to the order</span><div class="rows">' + done.map(function (c) {
+      var kind = c.status === 'APPROVED' ? 'ok' : c.status === 'REJECTED' ? 'late' : 'off';
+      var word = c.status === 'APPROVED' ? 'Rev ' + c.revision : c.status === 'REJECTED' ? 'Declined' : 'Cancelled';
+      return row('ob-mail', rand(c.oldAmount) + ' → ' + rand(c.newAmount) + ' · ' + c.what, [c.reason, c.requestedByName, day(c.decidedAt), c.rejectedReason ? 'declined: ' + c.rejectedReason : '', c.sentTo ? 'sent to ' + c.sentTo : ''].filter(Boolean).join(' · '), kind, word);
+    }).join('') + '</div></div>');
+    var c = x.pendingChange;
+    if (c) {
+      var said = (c.approvals || []).filter(function (a) { return a.decision === 'APPROVED'; });
+      out.push('<div class="fld"><span>Change waiting · ' + rand(c.oldAmount) + ' → ' + rand(c.newAmount) + '</span><div class="rows">' +
+        row('ob-ask', c.what, [c.reason, c.requestedByName ? 'asked by ' + c.requestedByName : '', day(c.createdAt)].filter(Boolean).join(' · '), 'wait', 'Waiting') +
+        c.steps.map(function (st) {
+          var a = said.filter(function (y) { return y.step === st; })[0];
+          return a ? row('ob-cert', STEP[st], (a.memberName || 'Someone') + ' · ' + day(a.createdAt), 'ok', 'Approved') : row('ob-cert', STEP[st], c.waitingFor === st ? 'Waiting now' : 'After the step before', c.waitingFor === st ? 'wait' : 'off', c.waitingFor === st ? 'Waiting' : 'Later');
+        }).join('') + '</div>' +
+        (myChangeTurn(x) ? '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:13px"><input type="checkbox" name="chNotRelated" style="width:auto;margin:2px 0 0"> <span>I am not related to this supplier and gain nothing from this change</span></label>' +
+          (c.waitingFor === 'COUNCIL' ? '<input name="chMinute" maxlength="500" placeholder="Meeting and minute, e.g. Church council 3 Nov, minute 7" style="margin-top:8px">' : '') +
+          '<textarea name="chNote" rows="2" maxlength="1000" placeholder="Note (needed if you decline)" style="margin-top:8px"></textarea>' : '') +
+        (c.requestedBy === me().id || office() ? '<div style="margin-top:8px"><button type="button" class="btn ghost sm danger" data-pu-change-cancel>Cancel the change</button></div>' : '') + '</div>');
+    } else if (o.canChange && (office() || role() === 'pastor')) {
+      out.push('<div class="fld"><span>Change the order · before the invoice comes in</span>' +
+        '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><input name="chAmount" inputmode="decimal" placeholder="New total R" value="' + esc(o.amount || '') + '"><input name="chWhat" maxlength="1000" placeholder="What changes, e.g. 2 more microphones"></div>' +
+        '<input name="chReason" maxlength="1000" placeholder="Why, e.g. the youth band grew" style="margin-top:8px">' +
+        '<p class="tiny" style="margin:6px 0 0">A bigger total goes through the approvals for the new amount again; a smaller one needs the treasurer. The supplier gets the revised order once it is approved.</p>' +
+        '<div style="margin-top:8px"><button type="button" class="chip" data-pu-change>Ask for the change</button></div></div>');
+    }
+    return out.join('');
   }
   // where an order stands in step 2: ordered, arrived, invoice to check, ready to pay
   function orderStage(o) {
@@ -484,6 +558,7 @@
     if (!o.paidAt && office()) inv += '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px">' +
       '<input name="invNumber" maxlength="60" placeholder="Invoice number" value="' + esc(o.invoiceNumber || '') + '"><input name="invDate" type="date" value="' + esc(o.invoiceDate ? String(o.invoiceDate).slice(0, 10) : '') + '">' +
       '<input name="invAmount" inputmode="decimal" placeholder="Total R" value="' + esc(o.invoiceAmount || '') + '"><input name="invVat" inputmode="decimal" placeholder="VAT R (0 if none)" value="' + esc(o.invoiceVat || '') + '"></div>' +
+      '<label class="tiny" style="display:block;margin-top:8px">Pay by (empty = the supplier\u2019s payment terms)<input name="invDue" type="date" value="' + esc(o.invoiceDueDate || '') + '" style="display:block;margin-top:4px"></label>' +
       '<span class="tiny" style="display:block;margin-top:8px">The invoice as a PDF or photo</span><input name="invFile" type="file" accept="application/pdf,image/*">' +
       '<label data-pu-notdup style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" name="notDuplicate" style="width:auto;margin:0"> This is a different invoice</label>' +
       '<div style="margin-top:8px"><button type="button" class="chip" data-pu-invoice>' + (o.invoiceNumber ? 'Replace the invoice' : 'Add the invoice') + '</button></div>';
@@ -556,6 +631,7 @@
       '<label class="fld"><span>Email (orders go here)</span><input name="email" type="email" maxlength="160" value="' + esc(s.email || '') + '"></label>' +
       '<label class="fld"><span>Phone</span><input name="phone" maxlength="40" value="' + esc(s.phone || '') + '"></label>' +
       '<label class="fld"><span>CIPC registration (optional)</span><input name="cipcNumber" maxlength="40" value="' + esc(s.cipcNumber || '') + '"></label>' +
+      '<label class="fld"><span>Days to pay their invoices (empty = 30)</span><input name="paymentTermsDays" inputmode="numeric" maxlength="3" value="' + esc(s.paymentTermsDays == null ? '' : s.paymentTermsDays) + '" placeholder="30"></label>' +
       (office() ? '<div class="fld"><span>Bank account, from the supplier’s bank letter' + (bankLine ? ' · ' + esc(bankLine) : '') + '</span>' +
         '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><input name="bankName" maxlength="80" placeholder="Bank"><input name="accountNumber" inputmode="numeric" maxlength="30" placeholder="Account number"><input name="branchCode" inputmode="numeric" maxlength="12" placeholder="Branch code"><input name="accountHolder" maxlength="120" placeholder="Account holder"></div>' +
         '<p class="tiny" style="margin:6px 0 0">A new or changed account counts only when someone else confirms it.</p></div>' : '') +
@@ -573,7 +649,7 @@
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var b = $('button[type="submit"]', wrap); busy(b, true);
-      var body = { name: form.name.value, category: form.category.value, contactName: form.contactName.value, email: form.email.value, phone: form.phone.value, cipcNumber: form.cipcNumber.value };
+      var body = { name: form.name.value, category: form.category.value, contactName: form.contactName.value, email: form.email.value, phone: form.phone.value, cipcNumber: form.cipcNumber.value, paymentTermsDays: form.paymentTermsDays.value };
       var bank = form.bankName ? { bankName: form.bankName.value, accountNumber: form.accountNumber.value, branchCode: form.branchCode.value, accountHolder: form.accountHolder.value } : null;
       var hasBank = bank && (bank.bankName || bank.accountNumber);
       var p = s.id
@@ -595,7 +671,7 @@
       .catch(function (err) { toast(err.message); });
   }
   function load() {
-    return checkAddonReturn().then(function () { return api('/api/admin/purchase'); }).then(function (d) { state.data = d; state.error = ''; render(); })
+    return checkAddonReturn().then(function () { return api('/api/admin/purchase'); }).then(function (d) { state.data = d; state.error = ''; state.owed = null; render(); })
       .catch(function (err) { state.error = err.message || 'Could not load Purchase'; if (!state.data) state.data = { access: { state: 'INCLUDED' }, requests: [], suppliers: [] }; render(); });
   }
   function bind(host) {

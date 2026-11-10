@@ -78,3 +78,46 @@ export function invoiceDiffers(orderAmount, invoiceAmount, tolerance = 0.05) {
   if (!o || !i) return false;
   return Math.abs(i - o) / o > tolerance + 1e-9;
 }
+
+/**
+ * Who must say yes to a change of a sent order (finance gaps step 3, founder 2026-11-10). A bigger order goes through
+ * the steps for its new total again, so a R9 000 order cannot grow to R30 000 past the council; a smaller one, or the
+ * same amount with other details, needs the treasurer only.
+ */
+export function changeSteps(oldAmount, newAmount, settings = PURCHASE_DEFAULTS) {
+  return Number(newAmount) > Number(oldAmount) ? approvalSteps(newAmount, settings) : ["TREASURER"];
+}
+
+export function nextChangeStep(oldAmount, newAmount, approvedSteps = [], settings = PURCHASE_DEFAULTS) {
+  const done = new Set(approvedSteps);
+  return changeSteps(oldAmount, newAmount, settings).find((s) => !done.has(s)) || null;
+}
+
+/** An order can change until the supplier's invoice is in; after that the invoice match (5%) takes over. */
+export function orderCanChange(order) {
+  return !!order && ["SENT", "RECEIVED"].includes(String(order.status || "")) && !order.invoice_number && !order.invoiceNumber;
+}
+
+export const DEFAULT_PAYMENT_TERMS_DAYS = 30;
+
+/** "PO-2026-0014" → "PO-2026-0014 rev 2" once changed. */
+export function orderLabel(poNumber, revision = 0) {
+  return Number(revision) > 0 ? `${poNumber} rev ${Number(revision)}` : String(poNumber || "");
+}
+
+/** Ageing buckets for what the church owes: days past the due date (negative = not yet due). */
+export const OWED_BUCKETS = Object.freeze([
+  { key: "notDue", label: "Not yet due" },
+  { key: "d30", label: "1–30 days late" },
+  { key: "d60", label: "31–60 days late" },
+  { key: "d90", label: "61–90 days late" },
+  { key: "over90", label: "More than 90 days late" },
+]);
+export function owedBucket(daysLate) {
+  const d = Number(daysLate) || 0;
+  if (d <= 0) return "notDue";
+  if (d <= 30) return "d30";
+  if (d <= 60) return "d60";
+  if (d <= 90) return "d90";
+  return "over90";
+}

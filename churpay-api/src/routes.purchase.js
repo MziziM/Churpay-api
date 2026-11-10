@@ -19,6 +19,13 @@ import {
   formatRef,
   STEP_LABELS,
   invoiceDiffers,
+  changeSteps,
+  nextChangeStep,
+  orderCanChange,
+  orderLabel,
+  OWED_BUCKETS,
+  owedBucket,
+  DEFAULT_PAYMENT_TERMS_DAYS,
 } from "./purchase-rules.js";
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
@@ -172,6 +179,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
         `select id, name, cipc_number as "cipcNumber", contact_name as "contactName", phone, email, category, notes,
                 bank_name as "bankName", right(coalesce(bank_account_number,''), 4) as "bankLast4", bank_branch_code as "bankBranchCode",
                 bank_account_holder as "bankAccountHolder", bank_confirmed_at as "bankConfirmedAt", bank_entered_by as "bankEnteredBy",
+                payment_terms_days as "paymentTermsDays",
                 pending_bank is not null as "bankChangePending", pending_bank->>'bankName' as "pendingBankName",
                 right(coalesce(pending_bank->>'accountNumber',''), 4) as "pendingBankLast4", pending_bank_by as "pendingBankBy", pending_bank_at as "pendingBankAt"
            from church_suppliers where church_id=$1 and active order by lower(name)`,
@@ -207,6 +215,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
                 o.supplier_id as "supplierId", o.received_at as "receivedAt", o.received_all as "receivedAll", o.received_note as "receivedNote", rb.full_name as "receivedByName",
                 o.delivery_filename as "deliveryFilename", o.asset_id as "assetId",
                 o.invoice_number as "invoiceNumber", o.invoice_date as "invoiceDate", o.invoice_amount::float as "invoiceAmount", o.invoice_vat::float as "invoiceVat",
+                o.revision, o.invoice_due_date::text as "invoiceDueDate",
                 o.invoice_filename as "invoiceFilename", o.invoice_by as "invoiceBy", o.invoice_at as "invoiceAt", o.invoice_differs as "invoiceDiffers",
                 o.difference_accepted_by as "differenceAcceptedBy", o.difference_reason as "differenceReason",
                 o.paid_at as "paidAt", o.paid_on as "paidOn", o.paid_reference as "paidReference", o.pop_filename as "popFilename", pb.full_name as "paidByName",
@@ -232,6 +241,21 @@ export function createPurchaseRouter({ db, requireStaff }) {
       ).catch(() => []),
       db.oneOrNone("select count(*)::int as n from members where church_id=$1 and lower(role)='pastor'", [churchId]),
     ]);
+    // changes to sent orders (step 3) and who said yes to each
+    const [changes, changeApprovals] = await Promise.all([
+      db.any(
+        `select c.id, c.request_id as "requestId", c.revision, c.old_amount::float as "oldAmount", c.new_amount::float as "newAmount", c.what, c.reason, c.status,
+                c.requested_by as "requestedBy", p.full_name as "requestedByName", c.rejected_reason as "rejectedReason", c.decided_at as "decidedAt",
+                c.sent_to as "sentTo", c.created_at as "createdAt"
+           from church_purchase_order_changes c left join members p on p.id = c.requested_by where c.church_id=$1 order by c.created_at`,
+        [churchId]
+      ).catch(() => []),
+      db.any(
+        `select a.change_id as "changeId", a.step, a.decision, p.full_name as "memberName", a.note, a.created_at as "createdAt"
+           from church_purchase_change_approvals a left join members p on p.id = a.member_pk where a.church_id=$1 order by a.created_at`,
+        [churchId]
+      ).catch(() => []),
+    ]);
     // this month's spend and what open orders hold, per budget category
     const spent = await db.any(
       `select lower(category) as k, sum(amount)::float as total from church_expenses
@@ -248,6 +272,8 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const budgets = categories.map((b) => ({ category: b.category, budget: b.budget, spent: spentBy[String(b.category).toLowerCase()] || 0, held: heldBy[String(b.category).toLowerCase()] || 0 }));
     const group = (rows) => rows.reduce((m, x) => ((m[x.requestId] = m[x.requestId] || []).push(x), m), {});
     const qBy = group(quotes), aBy = group(approvals), lBy = group(links), oBy = Object.fromEntries(orders.map((o) => [o.requestId, o]));
+    const cBy = group(changes);
+    const caBy = changeApprovals.reduce((m, a) => ((m[a.changeId] = m[a.changeId] || []).push(a), m), {});
     const churchHasPastor = (pastors?.n || 0) > 0;
     const others = await db.oneOrNone(`select count(*)::int as n from members where church_id=$1 and id <> $2 and lower(role) in ('admin','finance','accountant','pastor') and deleted_at is null`, [churchId, req.user.id]).catch(() => null);
     // a ministry leader sees only what they asked for; the office and the pastor see the church's purchases
@@ -256,12 +282,20 @@ export function createPurchaseRouter({ db, requireStaff }) {
       const amount = x.chosenQuoteId ? (qBy[x.id] || []).find((q) => q.id === x.chosenQuoteId)?.amount || x.estimate : x.estimate;
       const approved = (aBy[x.id] || []).filter((a) => a.decision === "APPROVED").map((a) => a.step);
       const waiting = x.status === "AWAITING_APPROVAL" ? nextStep(amount, approved, settings) : null;
+      const orderChanges = (cBy[x.id] || []).map((c) => {
+        const said = caBy[c.id] || [];
+        const next = c.status === "PENDING" ? nextChangeStep(c.oldAmount, c.newAmount, said.filter((a) => a.decision === "APPROVED").map((a) => a.step), settings) : null;
+        return { ...c, approvals: said, steps: changeSteps(c.oldAmount, c.newAmount, settings), waitingFor: next, waitingRoles: next ? rolesForStep(next, { churchHasPastor }) : [] };
+      });
+      const pendingChange = orderChanges.find((c) => c.status === "PENDING") || null;
       return {
         ...x,
         amount,
         quotes: qBy[x.id] || [],
         approvals: aBy[x.id] || [],
-        order: oBy[x.id] || null,
+        order: oBy[x.id] ? { ...oBy[x.id], label: orderLabel(oBy[x.id].poNumber, oBy[x.id].revision), canChange: orderCanChange(oBy[x.id]) } : null,
+        changes: orderChanges,
+        pendingChange,
         links: (lBy[x.id] || []).map((l) => ({ supplierId: l.supplierId, supplierName: l.supplierName, kind: l.kind, url: `${PUBLIC_BASE()}/o/s/${l.token}`, usedAt: l.usedAt })),
         quotesNeeded: quotesNeeded(amount, settings),
         steps: approvalSteps(amount, settings),
@@ -344,6 +378,8 @@ export function createPurchaseRouter({ db, requireStaff }) {
     email: clean(b?.email, 160).toLowerCase() || null,
     category: clean(b?.category, 80) || null,
     notes: clean(b?.notes, 1000) || null,
+    // days the church has to pay this supplier's invoice (empty = 30)
+    terms: b?.paymentTermsDays === "" || b?.paymentTermsDays == null ? null : Math.max(0, Math.min(180, Math.round(Number(b.paymentTermsDays) || 0))),
   });
   const bankFields = (b) => {
     const bank = { bankName: clean(b?.bankName, 80), accountNumber: clean(b?.accountNumber, 30).replace(/\s+/g, ""), branchCode: clean(b?.branchCode, 12).replace(/\s+/g, ""), accountHolder: clean(b?.accountHolder, 120) };
@@ -359,9 +395,9 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const bank = bankFields(req.body);
     const row = await db.tx(async (t) => {
       const s = await t.one(
-        `insert into church_suppliers (church_id, name, cipc_number, contact_name, phone, email, category, notes, pending_bank, pending_bank_by, pending_bank_at, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12) returning id`,
-        [church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes, bank ? JSON.stringify(bank) : null, bank ? req.user.id : null, bank ? new Date() : null, req.user.id]
+        `insert into church_suppliers (church_id, name, cipc_number, contact_name, phone, email, category, notes, pending_bank, pending_bank_by, pending_bank_at, created_by, payment_terms_days)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13) returning id`,
+        [church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes, bank ? JSON.stringify(bank) : null, bank ? req.user.id : null, bank ? new Date() : null, req.user.id, f.terms]
       );
       await log(t, req, "SUPPLIER_ADDED", { supplierId: s.id, detail: { name: f.name, bankGiven: !!bank } });
       return s;
@@ -375,8 +411,8 @@ export function createPurchaseRouter({ db, requireStaff }) {
     if (!f.name) throw fail(422, "Give the supplier's name.");
     const n = await db.tx(async (t) => {
       const r2 = await t.result(
-        `update church_suppliers set name=$3, cipc_number=$4, contact_name=$5, phone=$6, email=$7, category=$8, notes=$9, updated_at=now() where id=$1 and church_id=$2 and active`,
-        [req.params.id, church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes]
+        `update church_suppliers set name=$3, cipc_number=$4, contact_name=$5, phone=$6, email=$7, category=$8, notes=$9, payment_terms_days=$10, updated_at=now() where id=$1 and church_id=$2 and active`,
+        [req.params.id, church(req), f.name, f.cipc, f.contact, f.phone, f.email, f.category, f.notes, f.terms]
       );
       if (r2.rowCount) await log(t, req, "SUPPLIER_CHANGED", { supplierId: req.params.id, detail: { name: f.name } });
       return r2.rowCount;
@@ -637,6 +673,165 @@ export function createPurchaseRouter({ db, requireStaff }) {
     res.json({ ok: true });
   });
 
+  // ---- Step 3: change a sent order, with a fresh yes ----
+  // Ask for a change: the new total, what changes and why. One change waits at a time; none once the invoice is in.
+  route("post", "/admin/purchase/requests/:id/change", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "The church office asks for a change to an order.");
+    const { x, o } = await loadOrder(db, req, req.params.id);
+    if (!orderCanChange(o)) throw fail(409, o.invoice_number ? "The supplier's invoice is in. A difference now goes through the invoice check instead." : "This order can no longer change.", "CANNOT_CHANGE");
+    const newAmount = money(req.body?.newAmount);
+    const what = clean(req.body?.what, 1000);
+    const reason = clean(req.body?.reason, 1000);
+    if (!(newAmount > 0)) throw fail(422, "Give the new total for the order, in rand.");
+    if (!what) throw fail(422, "Say what changes, for example 2 more microphones.");
+    if (!reason) throw fail(422, "Say why the order changes.");
+    const settings = await loadSettings(church(req));
+    const change = await db.tx(async (t) => {
+      const waiting = await t.oneOrNone("select id from church_purchase_order_changes where order_id=$1 and status='PENDING'", [o.id]);
+      if (waiting) throw fail(409, "A change to this order is already waiting for approval.");
+      const c = await t.one(
+        `insert into church_purchase_order_changes (church_id, request_id, order_id, revision, old_amount, new_amount, what, reason, requested_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+        [church(req), x.id, o.id, Number(o.revision || 0) + 1, o.amount, newAmount, what, reason, req.user.id]
+      );
+      await log(t, req, "CHANGE_ASKED", { requestId: x.id, detail: { po: o.po_number, from: Number(o.amount), to: newAmount, what } });
+      return c;
+    });
+    res.status(201).json({ ok: true, id: change.id, steps: changeSteps(o.amount, newAmount, settings) });
+  });
+
+  const loadChange = async (t, req, id) => {
+    if (!UUID.test(String(id))) throw fail(404, "That change was not found.");
+    const c = await t.oneOrNone("select * from church_purchase_order_changes where id=$1 and church_id=$2", [id, church(req)]);
+    if (!c) throw fail(404, "That change was not found.");
+    return c;
+  };
+
+  route("post", "/admin/purchase/changes/:id/decide", async (req, res) => {
+    const c = await loadChange(db, req, req.params.id);
+    if (c.status !== "PENDING") throw fail(409, "This change is not waiting for approval.");
+    const decision = req.body?.decision === "REJECT" ? "REJECTED" : req.body?.decision === "APPROVE" ? "APPROVED" : null;
+    if (!decision) throw fail(422, "Approve or decline.");
+    const settings = await loadSettings(church(req));
+    const approved = (await db.any("select step from church_purchase_change_approvals where change_id=$1 and decision='APPROVED'", [c.id])).map((a) => a.step);
+    const step = nextChangeStep(c.old_amount, c.new_amount, approved, settings);
+    if (!step) throw fail(409, "Every step is already approved.");
+    const pastors = await db.one("select count(*)::int as n from members where church_id=$1 and lower(role)='pastor'", [church(req)]);
+    const roles = rolesForStep(step, { churchHasPastor: pastors.n > 0 });
+    if (!roles.includes(role(req))) throw fail(403, `This step is for the ${STEP_LABELS[step].toLowerCase()}.`, "NOT_YOUR_STEP");
+    const note = clean(req.body?.note, 1000) || null;
+    if (decision === "APPROVED") {
+      if (req.body?.notRelated !== true) throw fail(422, "Confirm you are not related to the supplier and gain nothing from this.", "DECLARE");
+      const already = await db.oneOrNone("select 1 from church_purchase_change_approvals where change_id=$1 and member_pk=$2 and decision='APPROVED'", [c.id, req.user.id]);
+      if ((c.requested_by === req.user.id || already) && (await othersWithRoles(roles, church(req), req.user.id)) > 0) {
+        throw fail(403, c.requested_by === req.user.id ? "You asked for this change, so someone else must approve it." : "You already approved a step. Someone else gives this one.", "SECOND_PERSON");
+      }
+      if (step === "COUNCIL" && !clean(req.body?.councilMinute, 500)) throw fail(422, "Give the meeting and minute where the council or committee said yes.");
+    } else if (!note) throw fail(422, "Say why, so the office knows.");
+    const result = await db.tx(async (t) => {
+      await t.none(
+        "insert into church_purchase_change_approvals (church_id, change_id, step, decision, member_pk, not_related, note) values ($1,$2,$3,$4,$5,$6,$7)",
+        [church(req), c.id, step, decision, req.user.id, req.body?.notRelated === true, note]
+      );
+      if (step === "COUNCIL" && decision === "APPROVED") await t.none("update church_purchase_order_changes set council_minute=$2 where id=$1", [c.id, clean(req.body.councilMinute, 500)]);
+      const finished = decision === "APPROVED" && !nextChangeStep(c.old_amount, c.new_amount, [...approved, step], settings);
+      if (decision === "REJECTED") {
+        await t.none("update church_purchase_order_changes set status='REJECTED', rejected_reason=$2, decided_at=now() where id=$1", [c.id, note]);
+      } else if (finished) {
+        const o = await t.one("select * from church_purchase_orders where id=$1 for update", [c.order_id]);
+        if (!orderCanChange(o)) throw fail(409, "The supplier's invoice came in meanwhile, so the order can no longer change.", "CANNOT_CHANGE");
+        await t.none("update church_purchase_orders set amount=$2, revision=$3 where id=$1", [o.id, c.new_amount, c.revision]);
+        await t.none("update church_purchase_order_changes set status='APPROVED', decided_at=now() where id=$1", [c.id]);
+      }
+      await log(t, req, decision === "APPROVED" ? (finished ? "CHANGE_APPROVED" : "CHANGE_STEP_APPROVED") : "CHANGE_DECLINED", { requestId: c.request_id, detail: { step, from: Number(c.old_amount), to: Number(c.new_amount), revision: c.revision } });
+      return finished;
+    });
+    let emailed = false;
+    if (result) emailed = await sendRevisedOrder(req, c).catch((e) => { console.error("[purchase] revised order email failed", e?.message || e); return false; });
+    res.json({ ok: true, step, approved: result, emailed, status: decision === "REJECTED" ? "REJECTED" : result ? "APPROVED" : "PENDING" });
+  });
+
+  route("post", "/admin/purchase/changes/:id/cancel", async (req, res) => {
+    const c = await loadChange(db, req, req.params.id);
+    if (c.status !== "PENDING") throw fail(409, "This change is not waiting any more.");
+    if (c.requested_by !== req.user.id && !OFFICE_ROLES.has(role(req))) throw fail(403, "Only the person who asked or the church office can cancel it.");
+    await db.tx(async (t) => {
+      await t.none("update church_purchase_order_changes set status='CANCELLED', decided_at=now() where id=$1", [c.id]);
+      await log(t, req, "CHANGE_CANCELLED", { requestId: c.request_id, detail: { revision: c.revision } });
+    });
+    res.json({ ok: true });
+  });
+
+  // The supplier gets the revised order: the new total, what changed, and the same invoice link.
+  const sendRevisedOrder = async (req, c) => {
+    const o = await db.one("select o.*, s.name, s.email, s.contact_name from church_purchase_orders o join church_suppliers s on s.id=o.supplier_id where o.id=$1", [c.order_id]);
+    const to = o.sent_to || o.email;
+    if (!to) return false;
+    const x = await db.one("select title from church_purchase_requests where id=$1", [c.request_id]);
+    const ch = await db.oneOrNone("select name, contact_email from churches where id=$1", [church(req)]);
+    const label = orderLabel(o.po_number, c.revision);
+    const invoiceUrl = await supplierLink(db, { churchId: church(req), requestId: c.request_id, supplierId: o.supplier_id, kind: "INVOICE", memberId: req.user.id }).catch(() => "");
+    const mail = buildBrandedInfoEmail({
+      actionLabel: invoiceUrl ? "Send your invoice" : "",
+      actionUrl: invoiceUrl,
+      subject: `Revised purchase order ${label} from ${ch?.name || "a church"}`,
+      recipientName: o.contact_name || o.name,
+      headline: `Order ${label}`,
+      intro: `${ch?.name || "The church"} has changed order ${o.po_number}. This revision replaces the one before.`,
+      statusPill: "Revised order",
+      details: [
+        ["Order number", label],
+        ["What", x.title],
+        ["What changed", c.what],
+        ["Was", randCents(c.old_amount)],
+        ["Now", randCents(c.new_amount)],
+        ["Church", ch?.name || ""],
+      ],
+      notes: [`Please put ${o.po_number} on your invoice and invoice the new total.`, ch?.contact_email ? `Questions: ${ch.contact_email}` : ""].filter(Boolean),
+    });
+    await sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, replyTo: ch?.contact_email || null, fromName: ch?.name || null, idempotencyKey: `purchase-order-change-${c.id}` });
+    await db.none("update church_purchase_order_changes set sent_to=$2, sent_at=now() where id=$1", [c.id, to]);
+    return true;
+  };
+
+  // ---- Step 3: what the church owes its suppliers, by due date ----
+  route("get", "/admin/purchase/owed", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req)) && role(req) !== "pastor") throw fail(403, "The church office and the pastor see what is owed.");
+    const rows = await db.any(
+      `select o.request_id as "requestId", r.ref, r.title, o.po_number as "poNumber", o.revision, s.id as "supplierId", s.name as "supplierName",
+              o.invoice_number as "invoiceNumber", coalesce(o.invoice_date, o.invoice_at::date)::text as "invoiceDate",
+              o.invoice_amount::float as amount, o.received_all as "receivedAll", o.invoice_differs as "invoiceDiffers",
+              o.difference_accepted_by is not null as "differenceAccepted", (s.bank_confirmed_at is not null and s.pending_bank is null) as "bankReady",
+              coalesce(o.invoice_due_date, coalesce(o.invoice_date, o.invoice_at::date) + coalesce(s.payment_terms_days, $2))::text as "dueDate",
+              (current_date - coalesce(o.invoice_due_date, coalesce(o.invoice_date, o.invoice_at::date) + coalesce(s.payment_terms_days, $2)))::int as "daysLate"
+         from church_purchase_orders o
+         join church_purchase_requests r on r.id = o.request_id
+         join church_suppliers s on s.id = o.supplier_id
+        where o.church_id=$1 and o.invoice_number is not null and o.status not in ('PAID','CANCELLED')
+        order by "dueDate", s.name`,
+      [church(req), DEFAULT_PAYMENT_TERMS_DAYS]
+    );
+    const items = rows.map((row) => {
+      const blockers = [];
+      if (!row.receivedAll) blockers.push("Not all here yet");
+      if (row.invoiceDiffers && !row.differenceAccepted) blockers.push("Invoice differs from the order");
+      if (!row.bankReady) blockers.push("Bank account not confirmed");
+      return { ...row, label: orderLabel(row.poNumber, row.revision), bucket: owedBucket(row.daysLate), readyToPay: blockers.length === 0, blockers };
+    });
+    const buckets = OWED_BUCKETS.map((b) => {
+      const inBucket = items.filter((i) => i.bucket === b.key);
+      return { ...b, count: inBucket.length, total: Math.round(inBucket.reduce((sum, i) => sum + Number(i.amount || 0), 0) * 100) / 100 };
+    });
+    const total = Math.round(items.reduce((sum, i) => sum + Number(i.amount || 0), 0) * 100) / 100;
+    const bySupplier = Object.values(items.reduce((m, i) => {
+      const k = i.supplierId;
+      m[k] = m[k] || { supplierId: k, supplierName: i.supplierName, count: 0, total: 0, oldestDaysLate: -Infinity };
+      m[k].count += 1; m[k].total = Math.round((m[k].total + Number(i.amount || 0)) * 100) / 100; m[k].oldestDaysLate = Math.max(m[k].oldestDaysLate, i.daysLate);
+      return m;
+    }, {})).sort((a, b) => b.total - a.total);
+    res.json({ total, items, buckets, bySupplier, defaultTermsDays: DEFAULT_PAYMENT_TERMS_DAYS });
+  }, { write: false });
+
   route("get", "/admin/purchase/requests/:id/events", async (req, res) => {
     const x = await loadRequest(db, req, req.params.id);
     const events = await db.any(
@@ -825,6 +1020,8 @@ export function createPurchaseRouter({ db, requireStaff }) {
     if (!(amount > 0)) throw fail(422, "Give the invoice total, in rand.");
     if (!(vat >= 0) || vat >= amount) throw fail(422, "The VAT must be less than the total.");
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.invoiceDate || "")) ? req.body.invoiceDate : null;
+    const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.dueDate || "")) ? req.body.dueDate : null;
+    if (dueDate && date && dueDate < date) throw fail(422, "The due date cannot be before the invoice date.");
     const same = await db.oneOrNone(
       `select po_number from church_purchase_orders where church_id=$1 and supplier_id=$2 and id<>$3 and status<>'CANCELLED' and lower(invoice_number)=lower($4)`,
       [church(req), o.supplier_id, o.id, number]
@@ -843,9 +1040,10 @@ export function createPurchaseRouter({ db, requireStaff }) {
         `update church_purchase_orders set invoice_number=$2, invoice_date=$3, invoice_amount=$4, invoice_vat=$5,
                 invoice_filename=coalesce($6, invoice_filename), invoice_mime=coalesce($7, invoice_mime), invoice_doc=coalesce($8, invoice_doc),
                 invoice_by=$9, invoice_at=now(), invoice_differs=$10, difference_accepted_by=null, difference_reason=null,
+                invoice_due_date=$11,
                 status=case when received_all then 'INVOICED' else status end
           where id=$1`,
-        [o.id, number, date, amount, vat || 0, file?.name || null, file?.mime || null, file?.buf || null, req.user.id, differs]
+        [o.id, number, date, amount, vat || 0, file?.name || null, file?.mime || null, file?.buf || null, req.user.id, differs, dueDate]
       );
       await log(t, req, "INVOICE_ADDED", { requestId: x.id, detail: { po: o.po_number, number, amount, order: Number(o.amount), differs } });
     });

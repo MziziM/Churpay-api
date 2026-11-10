@@ -28,5 +28,17 @@
     "title": "A balance sheet in your finance reports",
     "body": "Finance › Reports › Balance sheet: what the church has and owes, and how much of it is restricted to a fund's purpose.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T13:00:00+02:00",
+    "title": "Change an order after it is sent",
+    "body": "Purchase: change a sent order before the invoice comes in. A bigger total is approved again; the supplier gets the revised order.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T13:01:00+02:00",
+    "title": "What we owe suppliers, by due date",
+    "body": "Purchase › What we owe: every unpaid supplier invoice by due date, how late it is, and what still stops it being paid.",
+    "audience": "PAYING"
   }
 ]
