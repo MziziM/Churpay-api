@@ -106,5 +106,17 @@
     "title": "Links to online stores on Purchase",
     "body": "Ask to buy can carry the store's link, and a quote can be a link. The pastor opens it in the app under Purchase.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T18:00:00+02:00",
+    "title": "Send invoices, see who owes the church",
+    "body": "Finance › Invoices: invoice hall hire or school fees, record money received, and see who owes the church by due date.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T18:01:00+02:00",
+    "title": "VAT summary for VAT-registered churches",
+    "body": "Finance › Invoices › VAT: output and input VAT for the period and what to pay SARS, to help fill in the VAT201.",
+    "audience": "PAYING"
   }
 ]

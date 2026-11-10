@@ -52962,8 +52962,15 @@ router.get(
         const journalDebts = journalBalances.filter((row) => row.type === "LIABILITY").map((row) => ({ label: `${row.code} ${row.name}`, amount: money(-Number(row.net)), dueDate: null }));
         // a liability settled after the day still counted in full on that day; one still open counts what is left
         const supplierOwedAmount = money(supplierOwed.amount);
+        // invoices the church sent and has not yet been paid for on that day (gaps batch C)
+        const owedToChurch = await safeOne("Balance sheet invoices to others", { amount: 0, count: 0 }, () => db.one(
+          `select coalesce(sum(i.total - coalesce((select sum(p.amount) from church_sales_invoice_payments p where p.invoice_id = i.id and p.paid_on <= $2::date), 0)), 0)::numeric(14,2) as amount, count(*)::int as count
+             from church_sales_invoices i where i.church_id = $1 and i.status = 'ISSUED' and i.issue_date <= $2::date`,
+          [churchId, asOf]
+        ));
+        const owedToChurchAmount = money(owedToChurch.amount);
         const owed = money(liabilityRows.reduce((sum, row) => sum + Number(row.settledAt ? row.originalAmount : row.outstandingAmount || 0), 0) + supplierOwedAmount + journalDebts.reduce((sum, row) => sum + row.amount, 0));
-        const totalAssets = money(closingBookBalance + clearing + fixedAssets + journalAssets.reduce((sum, row) => sum + row.amount, 0));
+        const totalAssets = money(closingBookBalance + clearing + fixedAssets + owedToChurchAmount + journalAssets.reduce((sum, row) => sum + row.amount, 0));
         const netAssets = money(totalAssets - owed);
         const restrictedFunds = mappedFundBalances.filter((row) => row.restricted);
         const restricted = money(restrictedFunds.reduce((sum, row) => sum + Math.max(0, Number(row.closing || 0)), 0));
@@ -52982,6 +52989,7 @@ router.get(
             { code: "1000", label: "Bank (the books)", amount: closingBookBalance },
             { code: "1100", label: "Paystack, not yet paid out", amount: clearing },
             { code: "1500", label: `Equipment and buildings (${assetRows.length} item${assetRows.length === 1 ? "" : "s"}, after depreciation)`, amount: fixedAssets },
+            ...(owedToChurchAmount > 0 ? [{ code: "1200", label: `Owed to the church (${owedToChurch.count} invoice${owedToChurch.count === 1 ? "" : "s"})`, amount: owedToChurchAmount }] : []),
             ...journalAssets,
           ],
           totalAssets,

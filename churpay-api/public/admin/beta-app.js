@@ -3770,6 +3770,7 @@
         recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' },
         // Money › Purchase (founder 2026-10-27): ask to buy, quotes, approval by amount, orders to suppliers (admin/beta-purchase.js)
         purchase:{ title:'Purchase', detail:'Ask to buy, get quotes, approve by amount and send the order to the supplier.', render:function(card){ if(window.ChurpayPurchase) window.ChurpayPurchase.render(card); } },
+        invoices:{ title:'Invoices', detail:'Invoices the church sends, what is owed to it, and VAT.', render:function(card){ if(window.ChurpayInvoices) window.ChurpayInvoices.render(card); } },
         ledger:{ title:'Ledger', detail:'The church\u2019s own accounts, where each category posts, and journals.', render:function(card){ if(window.ChurpayLedger) window.ChurpayLedger.render(card); } },
         // Money › Sound and camera (founder 2026-10-27), under test: only churches the owner switched on (admin/beta-gear.js)
         gear:{ title:'Sound and camera', detail:'Packs for a church that is starting: raise for them, order, and add them to the register.', render:function(card){ if(window.ChurpayGear) window.ChurpayGear.render(card); } }
@@ -3846,7 +3847,8 @@
         'bank-imports':['statements'],
         reports:['finance','transactions','statements'],
         purchase:['finance','transactions','statements','operations'],
-        ledger:['finance','transactions','statements']
+        ledger:['finance','transactions','statements'],
+        invoices:['finance','transactions','statements']
       },
       people:{
         migration:['settings'],
@@ -3921,7 +3923,7 @@
       if(panelName !== 'giving') return true;
       var tier = betaPlatformTierCode();
       var advanced = ['GROWTH','CHURCH_PLUS','ENTERPRISE'].indexOf(tier) >= 0;
-      if(['cash-giving','expenses','assets','liabilities','reports','budget','purchase','ledger'].indexOf(sectionKey) >= 0) return advanced;
+      if(['cash-giving','expenses','assets','liabilities','reports','budget','purchase','ledger','invoices'].indexOf(sectionKey) >= 0) return advanced;
       // Section 18A and pledges are on every plan since 2026-10-01 (churpay.com promised 18A on every plan)
       return true;
     }

@@ -5,7 +5,10 @@ import express from "express";
 import { CHURPAY_ACCOUNTS, JOURNAL_TARGETS } from "./finance-close.js";
 import { readFinanceDocument } from "./document-reader.js";
 import { ensureChart, checkJournal, ACCOUNT_TYPE_LABEL, JOURNAL_BLOCKED_CHURPAY_CODES } from "./general-ledger.js";
-import { firstRecurringDate } from "./purchase-rules.js";
+import { firstRecurringDate, owedBucket, OWED_BUCKETS } from "./purchase-rules.js";
+import { invoiceTotals, invoiceOutstanding, salesInvoiceNumber, vatPeriodFor, vatSummary } from "./sales-invoices.js";
+import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail } from "./email-branding.js";
 import { churAiUsageFor, recordChurAiUsage } from "./routes.ai.js";
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
@@ -384,6 +387,228 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
     const endsOn = b.endsOn === undefined ? cur.ends_on : isIsoDate(clean(b.endsOn, 10)) ? clean(b.endsOn, 10) : null;
     await db.none("update church_recurring_expenses set amount=$3, active=$4, ends_on=$5, updated_at=now() where id=$1 and church_id=$2", [cur.id, church(req), amount, active, endsOn]);
     res.json({ ok: true, recurring: await recurringList(req) });
+  }));
+
+  // ---- Remaining gaps batch C: invoices the church sends, and what is owed to it ----
+  const randCents = (n) => { const [w, c] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split("."); return "R" + Number(w).toLocaleString("en-ZA").replace(/[\u00a0\u202f,]/g, " ") + "," + c; };
+  const htmlEsc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const vatSettings = async (churchId) => {
+    const row = await db.oneOrNone("select registered, vat_number, period_months, first_period_month from church_vat_settings where church_id=$1", [churchId]);
+    return { registered: !!row?.registered, vatNumber: row?.vat_number || "", periodMonths: Number(row?.period_months || 2), firstPeriodMonth: Number(row?.first_period_month || 1) };
+  };
+  const invoicesState = async (req) => {
+    const churchId = church(req);
+    const today = todayIso();
+    const [customers, invoices, lines, payments, vat, incomeCats, funds] = await Promise.all([
+      db.manyOrNone(`select id, name, email, phone, address, vat_number as "vatNumber" from church_customers where church_id=$1 and active order by lower(name)`, [churchId]),
+      db.manyOrNone(
+        `select i.id, i.number, i.customer_id as "customerId", c.name as "customerName", c.email as "customerEmail", i.issue_date::text as "issueDate", i.due_date::text as "dueDate",
+                i.category, i.fund_id as "fundId", i.notes, i.subtotal::float as subtotal, i.vat::float as vat, i.total::float as total, i.status, i.void_reason as "voidReason",
+                i.sent_to as "sentTo", i.sent_at as "sentAt", coalesce((select sum(p.amount) from church_sales_invoice_payments p where p.invoice_id = i.id),0)::float as paid,
+                ($2::date - i.due_date)::int as "daysLate"
+           from church_sales_invoices i join church_customers c on c.id = i.customer_id
+          where i.church_id=$1 order by i.issue_date desc, i.number desc limit 300`,
+        [churchId, today]
+      ),
+      db.manyOrNone(`select invoice_id as "invoiceId", description, quantity::float as quantity, unit_price::float as "unitPrice", vat_rate::float as "vatRate", line_total::float as "lineTotal", line_vat::float as "lineVat" from church_sales_invoice_lines where church_id=$1`, [churchId]),
+      db.manyOrNone(`select invoice_id as "invoiceId", paid_on::text as "paidOn", amount::float as amount, reference from church_sales_invoice_payments where church_id=$1 order by paid_on`, [churchId]),
+      vatSettings(churchId),
+      db.manyOrNone(`select distinct coalesce(nullif(trim(category),''),'General') as c from church_income where church_id=$1 and source <> 'PURCHASE_CREDIT' order by 1`, [churchId]),
+      db.manyOrNone(`select id, name from funds where church_id=$1 and coalesce(active,true) order by name`, [churchId]),
+    ]);
+    const by = (rows) => rows.reduce((m, r) => ((m[r.invoiceId] = m[r.invoiceId] || []).push(r), m), {});
+    const lBy = by(lines), pBy = by(payments);
+    const list = invoices.map((i) => {
+      const outstanding = i.status === "VOIDED" ? 0 : invoiceOutstanding(i.total, i.paid);
+      return { ...i, lines: lBy[i.id] || [], payments: pBy[i.id] || [], outstanding, state: i.status === "VOIDED" ? "VOIDED" : outstanding <= 0 ? "PAID" : i.paid > 0 ? "PART_PAID" : "OPEN", bucket: outstanding > 0 ? owedBucket(i.daysLate) : null };
+    });
+    const open = list.filter((i) => i.outstanding > 0);
+    const buckets = OWED_BUCKETS.map((b) => { const inB = open.filter((i) => i.bucket === b.key); return { ...b, count: inB.length, total: Math.round(inB.reduce((s2, i) => s2 + i.outstanding, 0) * 100) / 100 }; });
+    return { customers, invoices: list, buckets, owedToChurch: Math.round(open.reduce((s2, i) => s2 + i.outstanding, 0) * 100) / 100, vat, incomeCategories: incomeCats.map((x) => x.c), funds, today, canEdit: LOCK_ROLES.has(role(req)) };
+  };
+  r.get("/admin/finance/invoices", requireStaff, wrap(async (req, res) => res.json(await invoicesState(req))));
+  r.post("/admin/finance/customers", requireStaff, wrap(async (req, res) => {
+    const b = req.body || {};
+    const name = clean(b.name, 160), email = clean(b.email, 160).toLowerCase();
+    if (!name) throw fail(422, "Give the customer's name.");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(422, "That email address does not look right.");
+    const row = await db.one(
+      "insert into church_customers (church_id, name, email, phone, address, vat_number) values ($1,$2,$3,$4,$5,$6) returning id",
+      [church(req), name, email || null, clean(b.phone, 40) || null, clean(b.address, 300) || null, clean(b.vatNumber, 30) || null]
+    );
+    res.status(201).json({ ok: true, id: row.id });
+  }));
+  r.post("/admin/finance/invoices", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    const b = req.body || {};
+    const customer = UUID.test(String(b.customerId || "")) ? await db.oneOrNone("select id from church_customers where id=$1 and church_id=$2", [b.customerId, churchId]) : null;
+    if (!customer) throw fail(422, "Choose who the invoice is for.");
+    const issueDate = isIsoDate(clean(b.issueDate, 10)) ? clean(b.issueDate, 10) : todayIso();
+    const dueDate = isIsoDate(clean(b.dueDate, 10)) ? clean(b.dueDate, 10) : issueDate;
+    if (dueDate < issueDate) throw fail(422, "The due date cannot be before the invoice date.");
+    const category = clean(b.category, 120);
+    if (!category) throw fail(422, "Choose what kind of income it is, for example Hall hire.");
+    const vat = await vatSettings(churchId);
+    const totals = invoiceTotals(b.lines, { vatRegistered: vat.registered });
+    if (!totals.ok) throw fail(422, totals.error);
+    const fundId = UUID.test(String(b.fundId || "")) && (await db.oneOrNone("select 1 from funds where id=$1 and church_id=$2", [b.fundId, churchId])) ? b.fundId : null;
+    const out = await db.tx(async (t) => {
+      await t.none("select pg_advisory_xact_lock(hashtext($1))", [`sales-invoice-${churchId}`]);
+      const year = issueDate.slice(0, 4);
+      const n = await t.one("select count(*)::int as n from church_sales_invoices where church_id=$1 and number like $2", [churchId, `INV-${year}-%`]);
+      const number = salesInvoiceNumber(year, n.n + 1);
+      const inv = await t.one(
+        `insert into church_sales_invoices (church_id, number, customer_id, issue_date, due_date, category, fund_id, notes, subtotal, vat, total, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+        [churchId, number, customer.id, issueDate, dueDate, category, fundId, clean(b.notes, 1000) || null, totals.subtotal, totals.vat, totals.total, req.user.id]
+      );
+      for (const l of totals.lines) {
+        await t.none(
+          "insert into church_sales_invoice_lines (church_id, invoice_id, description, quantity, unit_price, vat_rate, line_total, line_vat) values ($1,$2,$3,$4,$5,$6,$7,$8)",
+          [churchId, inv.id, l.description, l.quantity, l.unitPrice, l.vatRate, l.lineTotal, l.lineVat]
+        );
+      }
+      return { id: inv.id, number, total: totals.total };
+    });
+    res.status(201).json({ ok: true, ...out });
+  }));
+  const loadInvoice = async (req) => {
+    if (!UUID.test(String(req.params.id))) throw fail(404, "Invoice not found.");
+    const inv = await db.oneOrNone(
+      `select i.*, i.issue_date::text as issue_iso, i.due_date::text as due_iso, c.name as customer_name, c.email as customer_email, c.address as customer_address, c.vat_number as customer_vat,
+              coalesce((select sum(amount) from church_sales_invoice_payments p where p.invoice_id = i.id),0)::numeric as paid
+         from church_sales_invoices i join church_customers c on c.id = i.customer_id where i.id=$1 and i.church_id=$2`,
+      [req.params.id, church(req)]
+    );
+    if (!inv) throw fail(404, "Invoice not found.");
+    return inv;
+  };
+  // money received: other income (the invoice's category and fund), so the bank inbox can match it
+  r.post("/admin/finance/invoices/:id/payments", requireStaff, wrap(async (req, res) => {
+    const inv = await loadInvoice(req);
+    if (inv.status === "VOIDED") throw fail(409, "This invoice is cancelled.");
+    const amount = readMoney(req.body?.amount);
+    const paidOn = isIsoDate(clean(req.body?.paidOn, 10)) ? clean(req.body?.paidOn, 10) : todayIso();
+    const left = invoiceOutstanding(inv.total, inv.paid);
+    if (!(amount > 0)) throw fail(422, "Give the amount received, in rand.");
+    if (amount > left) throw fail(422, `That is more than is still owed (${randCents(left)}).`);
+    await db.tx(async (t) => {
+      const income = await t.one(
+        `insert into church_income (church_id, amount, category, payer, description, reference, source, income_date, created_by) values ($1,$2,$3,$4,$5,$6,'INVOICE',$7,$8) returning id`,
+        [inv.church_id, amount, inv.category, inv.customer_name, `Invoice ${inv.number}`, clean(req.body?.reference, 120) || inv.number, paidOn, req.user.id]
+      );
+      await t.none(
+        "insert into church_sales_invoice_payments (church_id, invoice_id, paid_on, amount, reference, income_id, created_by) values ($1,$2,$3,$4,$5,$6,$7)",
+        [inv.church_id, inv.id, paidOn, amount, clean(req.body?.reference, 120) || null, income.id, req.user.id]
+      );
+    });
+    res.status(201).json({ ok: true, outstanding: invoiceOutstanding(inv.total, Number(inv.paid) + amount) });
+  }));
+  r.post("/admin/finance/invoices/:id/void", requireStaff, wrap(async (req, res) => {
+    const inv = await loadInvoice(req);
+    if (inv.status === "VOIDED") throw fail(409, "This invoice is already cancelled.");
+    if (Number(inv.paid) > 0) throw fail(409, "Money has been received on this invoice, so it cannot be cancelled.");
+    const reason = clean(req.body?.reason, 500);
+    if (reason.length < 3) throw fail(422, "Say why it is cancelled.");
+    await db.none("update church_sales_invoices set status='VOIDED', void_reason=$3 where id=$1 and church_id=$2", [inv.id, church(req), reason]);
+    res.json({ ok: true });
+  }));
+  const invoiceHtml = async (inv) => {
+    const c = await db.oneOrNone("select name, contact_email from churches where id=$1", [inv.church_id]);
+    const vat = await vatSettings(inv.church_id);
+    const lines = await db.manyOrNone("select description, quantity::float as q, unit_price::float as p, vat_rate::float as r, line_total::float as t, line_vat::float as v from church_sales_invoice_lines where invoice_id=$1", [inv.id]);
+    const day = (iso) => new Date(String(iso) + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" });
+    const left = invoiceOutstanding(inv.total, inv.paid);
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEsc(inv.number)} · ${htmlEsc(c?.name || "")}</title>
+<style>body{font-family:Arial,Helvetica,sans-serif;color:#141B22;margin:32px;font-size:13px}h1{font-size:22px;margin:0}.top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}.muted{color:#6B7580}
+table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border-bottom:1px solid #E7ECEA;padding:7px 6px;text-align:left}th{font-weight:normal;color:#6B7580;font-size:12px}.num{text-align:right;white-space:nowrap}
+.tot td{border:0}.tot .big{font-size:16px;font-weight:bold}@media print{body{margin:14mm}}</style></head><body>
+<div class="top"><div><h1>${vat.registered ? "Tax invoice" : "Invoice"} ${htmlEsc(inv.number)}</h1><p class="muted">${htmlEsc(c?.name || "")}${vat.registered && vat.vatNumber ? ` · VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</p></div>
+<div><b>To</b><br>${htmlEsc(inv.customer_name)}${inv.customer_address ? `<br>${htmlEsc(inv.customer_address)}` : ""}${inv.customer_vat ? `<br>VAT ${htmlEsc(inv.customer_vat)}` : ""}</div>
+<div><b>Date</b> ${day(inv.issue_iso)}<br><b>Due</b> ${day(inv.due_iso)}</div></div>
+<table><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Price</th>${vat.registered ? '<th class="num">VAT</th>' : ""}<th class="num">Amount</th></tr></thead><tbody>
+${lines.map((l) => `<tr><td>${htmlEsc(l.description)}</td><td class="num">${l.q}</td><td class="num">${randCents(l.p)}</td>${vat.registered ? `<td class="num">${l.r ? randCents(l.v) : "–"}</td>` : ""}<td class="num">${randCents(l.t)}</td></tr>`).join("")}
+</tbody></table><table class="tot"><tr><td></td><td class="num">Subtotal</td><td class="num" style="width:140px">${randCents(inv.subtotal)}</td></tr>
+${vat.registered ? `<tr><td></td><td class="num">VAT (15%)</td><td class="num">${randCents(inv.vat)}</td></tr>` : ""}
+<tr><td></td><td class="num big">Total</td><td class="num big">${randCents(inv.total)}</td></tr>
+${Number(inv.paid) > 0 ? `<tr><td></td><td class="num">Received</td><td class="num">${randCents(inv.paid)}</td></tr><tr><td></td><td class="num big">Still owed</td><td class="num big">${randCents(left)}</td></tr>` : ""}</table>
+<p>Please pay by EFT with <b>${htmlEsc(inv.number)}</b> as the reference.${inv.notes ? `</p><p>${htmlEsc(inv.notes)}` : ""}</p>
+<p class="muted">${inv.status === "VOIDED" ? "This invoice was cancelled." : ""}</p></body></html>`;
+  };
+  r.get("/admin/finance/invoices/:id/print", requireStaff, wrap(async (req, res) => {
+    const inv = await loadInvoice(req);
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.send(await invoiceHtml(inv));
+  }));
+  r.post("/admin/finance/invoices/:id/send", requireStaff, wrap(async (req, res) => {
+    const inv = await loadInvoice(req);
+    if (inv.status === "VOIDED") throw fail(409, "This invoice is cancelled.");
+    const to = clean(req.body?.email, 160).toLowerCase() || inv.customer_email;
+    if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw fail(422, "Give the customer's email address.");
+    const c = await db.oneOrNone("select name, contact_email from churches where id=$1", [inv.church_id]);
+    const lines = await db.manyOrNone("select description, line_total::float as t from church_sales_invoice_lines where invoice_id=$1", [inv.id]);
+    const day = (iso) => new Date(String(iso) + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" });
+    const mail = buildBrandedInfoEmail({
+      subject: `Invoice ${inv.number} from ${c?.name || "the church"}`,
+      recipientName: inv.customer_name,
+      headline: `Invoice ${inv.number}`,
+      intro: `${c?.name || "The church"} sends you this invoice.`,
+      statusPill: "Invoice",
+      details: [...lines.slice(0, 10).map((l) => [l.description, randCents(l.t)]), ["Total", randCents(inv.total)], ["Still owed", randCents(invoiceOutstanding(inv.total, inv.paid))], ["Due", day(inv.due_iso)], ["Pay by EFT, reference", inv.number]],
+      notes: [inv.notes || "", c?.contact_email ? `Questions: ${c.contact_email}` : ""].filter(Boolean),
+    });
+    await sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, replyTo: c?.contact_email || null, fromName: c?.name || null, idempotencyKey: `sales-invoice-${inv.id}-${Date.now()}` });
+    await db.none("update church_sales_invoices set sent_to=$2, sent_at=now() where id=$1", [inv.id, to]);
+    res.json({ ok: true, sentTo: to });
+  }));
+
+  // ---- Remaining gaps batch D: VAT for a VAT-registered church ----
+  r.get("/admin/finance/vat", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    const settings = await vatSettings(churchId);
+    const period = req.query?.from && isIsoDate(String(req.query.from)) && isIsoDate(String(req.query.to)) ? { from: String(req.query.from), to: String(req.query.to) } : vatPeriodFor(todayIso(), settings.periodMonths, settings.firstPeriodMonth);
+    const [sales, purchases] = await Promise.all([
+      db.manyOrNone(
+        `select i.number as ref, i.issue_date::text as day, c.name as party, i.total::float as total, i.vat::float as vat
+           from church_sales_invoices i join church_customers c on c.id = i.customer_id
+          where i.church_id=$1 and i.status='ISSUED' and i.issue_date between $2::date and $3::date order by i.issue_date, i.number`,
+        [churchId, period.from, period.to]
+      ),
+      // input VAT: expenses with VAT on a tax invoice, approved or confirmed by the bank (not pending, rejected or voided)
+      db.manyOrNone(
+        `select coalesce(e.reference, '') as ref, e.expense_date::text as day, coalesce(e.payee, 'Expense') as party, e.amount::float as total, e.vat_amount::float as vat
+           from church_expenses e
+          where e.church_id=$1 and coalesce(e.vat_amount,0) > 0 and upper(coalesce(e.status,'ACTIVE')) not in ('PENDING','SUBMITTED','REJECTED','VOIDED')
+            and e.expense_date between $2::date and $3::date order by e.expense_date`,
+        [churchId, period.from, period.to]
+      ),
+    ]);
+    const sum = (rows, k) => rows.reduce((s2, r2) => s2 + Number(r2[k] || 0), 0);
+    const summary = vatSummary({ outputVat: sum(sales, "vat"), salesInclVat: sum(sales, "total"), inputVat: sum(purchases, "vat"), purchasesInclVat: sum(purchases, "total") });
+    if (String(req.query?.format || "") === "csv") {
+      const q = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+      const rows = [["Kind", "Date", "Reference", "Customer or supplier", "Amount incl VAT", "VAT"], ...sales.map((x) => ["Sale", x.day, x.ref, x.party, x.total.toFixed(2), x.vat.toFixed(2)]), ...purchases.map((x) => ["Purchase", x.day, x.ref, x.party, x.total.toFixed(2), x.vat.toFixed(2)]),
+        [], ["Output VAT", "", "", "", summary.salesInclVat.toFixed(2), summary.outputVat.toFixed(2)], ["Input VAT", "", "", "", summary.purchasesInclVat.toFixed(2), summary.inputVat.toFixed(2)], [summary.payable ? "VAT payable to SARS" : "VAT refund due", "", "", "", "", Math.abs(summary.net).toFixed(2)]];
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="vat-${period.from}-to-${period.to}.csv"`);
+      return res.send(`\ufeff${rows.map((r2) => r2.map(q).join(",")).join("\r\n")}\r\n`);
+    }
+    res.json({ settings, period, summary, sales, purchases, canEdit: LOCK_ROLES.has(role(req)) });
+  }));
+  r.put("/admin/finance/vat", requireStaff, wrap(async (req, res) => {
+    const b = req.body || {};
+    const registered = b.registered === true || b.registered === "true";
+    const vatNumber = clean(b.vatNumber, 20).replace(/\s+/g, "");
+    if (registered && !/^4\d{9}$/.test(vatNumber)) throw fail(422, "A South African VAT number has 10 digits and starts with 4.");
+    const months = [1, 2, 4, 6, 12].includes(Number(b.periodMonths)) ? Number(b.periodMonths) : 2;
+    const first = Math.min(12, Math.max(1, Math.round(Number(b.firstPeriodMonth) || 1)));
+    await db.none(
+      `insert into church_vat_settings (church_id, registered, vat_number, period_months, first_period_month, updated_by, updated_at) values ($1,$2,$3,$4,$5,$6,now())
+       on conflict (church_id) do update set registered=excluded.registered, vat_number=excluded.vat_number, period_months=excluded.period_months, first_period_month=excluded.first_period_month, updated_by=excluded.updated_by, updated_at=now()`,
+      [church(req), registered, vatNumber || null, months, first, req.user.id]
+    );
+    res.json({ ok: true, settings: await vatSettings(church(req)) });
   }));
 
   // ---- Step 5: read a receipt or a supplier's invoice into the form (one CHUR AI use per read) ----

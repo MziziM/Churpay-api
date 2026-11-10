@@ -60,5 +60,5 @@ test("wiring: routes, workbook, portal, and journals that cannot be edited", asy
   assert.match(html, /data-section="ledger"/);
   assert.match(html, /\/admin\/beta-ledger\.js/);
   const app = await read("public/admin/beta-app.js");
-  assert.match(app, /'purchase','ledger'\]\.indexOf\(sectionKey\)/);
+  assert.match(app, /'purchase','ledger'[^\]]*\]\.indexOf\(sectionKey\)/, "the Ledger pill is a Growth and Church+ page");
 });
