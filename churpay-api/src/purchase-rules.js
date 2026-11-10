@@ -1,7 +1,7 @@
 // Purchase rules (founder 2026-10-27): who must say yes and how many quotes, by amount. Pure, so the portal, the API
 // and the tests read the same rules. The amounts are each church's own (church_purchase_settings).
 
-export const PURCHASE_DEFAULTS = Object.freeze({ quoteFrom: 2000, pastorFrom: 10000, councilFrom: 20000 });
+export const PURCHASE_DEFAULTS = Object.freeze({ quoteFrom: 2000, pastorFrom: 10000, councilFrom: 20000, tolerancePct: 5, budgetBlock: false });
 export const PURCHASE_ADDON = Object.freeze({ code: "PURCHASE", monthlyCents: 19900, annualCents: 199000 });
 
 export function purchaseSettings(row = null) {
@@ -10,6 +10,10 @@ export function purchaseSettings(row = null) {
     quoteFrom: pick(row?.quote_from ?? row?.quoteFrom, PURCHASE_DEFAULTS.quoteFrom),
     pastorFrom: pick(row?.pastor_from ?? row?.pastorFrom, PURCHASE_DEFAULTS.pastorFrom),
     councilFrom: pick(row?.council_from ?? row?.councilFrom, PURCHASE_DEFAULTS.councilFrom),
+    // how far the supplier's invoice may differ from the order before the treasurer must accept it (each church's own)
+    tolerancePct: Math.min(25, pick(row?.tolerance_pct ?? row?.tolerancePct, PURCHASE_DEFAULTS.tolerancePct)),
+    // a church can choose to stop an ask over its budget line instead of only marking it "Over budget"
+    budgetBlock: (row?.budget_block ?? row?.budgetBlock) === true,
   };
 }
 
@@ -170,3 +174,9 @@ export const SUPPLIER_DOC_KINDS = Object.freeze({
   CIPC: "CIPC registration",
   OTHER: "Other document",
 });
+
+/** What is left on a budget line this month; null when the line has no budget. */
+export function budgetLeft(budget, spent = 0, held = 0) {
+  if (budget == null || !Number.isFinite(Number(budget))) return null;
+  return Math.round((Number(budget) - (Number(spent) || 0) - (Number(held) || 0)) * 100) / 100;
+}

@@ -26,6 +26,7 @@ import {
   OWED_BUCKETS,
   owedBucket,
   DEFAULT_PAYMENT_TERMS_DAYS,
+  budgetLeft,
   monthsCovered,
   standingTotal,
   standingRoom,
@@ -402,14 +403,19 @@ export function createPurchaseRouter({ db, requireStaff }) {
 
   route("put", "/admin/purchase/settings", async (req, res) => {
     if (!["admin", "finance", "accountant"].includes(role(req))) throw fail(403, "Only the treasurer or an admin can change the amounts.");
+    const current = await loadSettings(church(req));
     const s = { quoteFrom: money(req.body?.quoteFrom), pastorFrom: money(req.body?.pastorFrom), councilFrom: money(req.body?.councilFrom) };
     if (Object.values(s).some((v) => !Number.isFinite(v) || v < 0)) throw fail(422, "Type each amount in rand, like 2000.");
     if (!(s.quoteFrom <= s.pastorFrom && s.pastorFrom <= s.councilFrom)) throw fail(422, "The amounts must go up: quotes, then pastor, then council.");
+    s.tolerancePct = req.body?.tolerancePct === undefined || req.body?.tolerancePct === "" ? current.tolerancePct : money(req.body.tolerancePct);
+    if (!Number.isFinite(s.tolerancePct) || s.tolerancePct < 0 || s.tolerancePct > 25) throw fail(422, "The invoice difference must be between 0% and 25%.");
+    s.budgetBlock = req.body?.budgetBlock === undefined ? current.budgetBlock : req.body.budgetBlock === true || req.body.budgetBlock === "true";
     await db.tx(async (t) => {
       await t.none(
-        `insert into church_purchase_settings (church_id, quote_from, pastor_from, council_from, updated_by, updated_at) values ($1,$2,$3,$4,$5,now())
-         on conflict (church_id) do update set quote_from=excluded.quote_from, pastor_from=excluded.pastor_from, council_from=excluded.council_from, updated_by=excluded.updated_by, updated_at=now()`,
-        [church(req), s.quoteFrom, s.pastorFrom, s.councilFrom, req.user.id]
+        `insert into church_purchase_settings (church_id, quote_from, pastor_from, council_from, tolerance_pct, budget_block, updated_by, updated_at) values ($1,$2,$3,$4,$5,$6,$7,now())
+         on conflict (church_id) do update set quote_from=excluded.quote_from, pastor_from=excluded.pastor_from, council_from=excluded.council_from,
+           tolerance_pct=excluded.tolerance_pct, budget_block=excluded.budget_block, updated_by=excluded.updated_by, updated_at=now()`,
+        [church(req), s.quoteFrom, s.pastorFrom, s.councilFrom, s.tolerancePct, s.budgetBlock, req.user.id]
       );
       await log(t, req, "SETTINGS_CHANGED", { detail: s });
     });
@@ -607,6 +613,21 @@ export function createPurchaseRouter({ db, requireStaff }) {
       [church(req), x.id, chosen.supplier_id]
     );
     const split = splitWarning(chosen.amount, recent, settings);
+    if (settings.budgetBlock && x.category) {
+      // the church chose to stop asks over budget (gaps, founder 2026-11-10): this month's line, less spent and held on orders
+      const line = await db.oneOrNone(
+        `select budget_amount::float as budget from church_expense_budgets where church_id=$1 and lower(category)=lower($2) and period_month = date_trunc('month', current_date)::date`,
+        [church(req), x.category]
+      ).catch(() => null);
+      if (line) {
+        const spentRow = await db.one(
+          `select coalesce(sum(amount),0)::float as total from church_expenses where church_id=$1 and lower(category)=lower($2) and coalesce(status,'ACTIVE') <> 'VOIDED'
+              and date_trunc('month', expense_date) = date_trunc('month', current_date)`, [church(req), x.category]);
+        const heldRow = await db.one(`select coalesce(sum(amount),0)::float as total from church_purchase_orders where church_id=$1 and lower(category)=lower($2) and status in ('SENT','RECEIVED','INVOICED')`, [church(req), x.category]);
+        const left = budgetLeft(line.budget, spentRow.total, heldRow.total);
+        if (left != null && chosen.amount > left) throw fail(409, `${x.category} has ${rand(Math.max(0, left))} left this month and this costs ${rand(chosen.amount)}. Your church stops asks over budget: raise the budget line, or the treasurer turns the stop off under Rules.`, "OVER_BUDGET");
+      }
+    }
     await db.tx(async (t) => {
       await t.none(
         `update church_purchase_requests set status='AWAITING_APPROVAL', chosen_quote_id=$2, choose_reason=$3, one_quote_reason=$4, split_note=$5, submitted_at=now(), updated_at=now() where id=$1`,
@@ -1362,7 +1383,7 @@ export function createPurchaseRouter({ db, requireStaff }) {
     );
     if (near && req.body?.notDuplicate !== true) throw fail(409, `${near.po_number} has an invoice for the same amount (${near.invoice_number}) in the last 14 days. Is this a different invoice?`, "MAYBE_DUPLICATE");
     const file = fileFrom(req.body?.file, "the invoice");
-    const differs = invoiceDiffers(o.amount, amount);
+    const differs = invoiceDiffers(o.amount, amount, (await loadSettings(church(req))).tolerancePct / 100);
     await db.tx(async (t) => {
       await t.none(
         `update church_purchase_orders set invoice_number=$2, invoice_date=$3, invoice_amount=$4, invoice_vat=$5,
@@ -1393,18 +1414,19 @@ export function createPurchaseRouter({ db, requireStaff }) {
   });
 
   // Paid from the church's bank: an approved expense with the invoice as its receipt, the proof of payment to the supplier.
-  route("post", "/admin/purchase/requests/:id/pay", async (req, res) => {
+  // Paying one order: shared by Record the payment and the payment file's "mark these paid" (gaps, 2026-11-10)
+  const payOrder = async (req, requestId, body = {}, { matchBank = true } = {}) => {
     if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin records the payment.");
-    const { x, o } = await loadOrder(db, req, req.params.id);
+    const { x, o } = await loadOrder(db, req, requestId);
     if (o.status === "PAID") throw fail(409, "This purchase is already paid.");
     if (!o.received_all) throw fail(409, "Confirm it arrived first.", "NOT_RECEIVED");
     if (!o.invoice_number) throw fail(409, "Add the supplier's invoice first.", "NO_INVOICE");
-    if (o.invoice_differs && !o.difference_accepted_by) throw fail(409, "The invoice differs from the order by more than 5%. The treasurer must accept the difference first.", "DIFFERS");
+    if (o.invoice_differs && !o.difference_accepted_by) throw fail(409, "The invoice differs from the order by more than the church allows. The treasurer must accept the difference first.", "DIFFERS");
     const s = await db.one("select * from church_suppliers where id=$1", [o.supplier_id]);
     if (!s.bank_confirmed_at || s.pending_bank) throw fail(409, "Confirm the supplier's bank account first (a second person, from the bank letter).", "BANK_NOT_CONFIRMED");
-    const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.paidOn || "")) ? req.body.paidOn : new Date().toISOString().slice(0, 10);
-    const reference = clean(req.body?.reference, 120) || o.po_number;
-    const pop = fileFrom(req.body?.file, "the proof of payment");
+    const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(String(body?.paidOn || "")) ? body.paidOn : new Date().toISOString().slice(0, 10);
+    const reference = clean(body?.reference, 120) || o.po_number;
+    const pop = fileFrom(body?.file, "the proof of payment");
     const treasurer = await db.oneOrNone("select member_pk from church_purchase_approvals where request_id=$1 and step='TREASURER' and decision='APPROVED' order by created_at desc limit 1", [x.id]);
     const paidTo = { bankName: s.bank_name, last4: String(s.bank_account_number || "").slice(-4), accountHolder: s.bank_account_holder };
     const expense = await db.tx(async (t) => {
@@ -1459,8 +1481,52 @@ export function createPurchaseRouter({ db, requireStaff }) {
         attachments: pop ? [{ filename: pop.name, content: pop.buf.toString("base64") }] : null,
       }).then(() => true).catch((e) => { console.error("[purchase] payment email failed", e?.message || e); return false; });
     }
-    const matched = await matchPurchaseBankLines(db, church(req)).catch((e) => { console.error("[purchase] bank match failed", e?.message || e); return 0; });
-    res.json({ ok: true, expenseId: expense.id, emailed, bankMatched: matched > 0 });
+    const matched = matchBank ? await matchPurchaseBankLines(db, church(req)).catch((e) => { console.error("[purchase] bank match failed", e?.message || e); return 0; }) : 0;
+    return { ok: true, expenseId: expense.id, emailed, bankMatched: matched > 0, po: o.po_number, amount: Number(o.invoice_amount) };
+  };
+  route("post", "/admin/purchase/requests/:id/pay", async (req, res) => res.json(await payOrder(req, req.params.id, req.body || {})));
+
+  // The bank's bulk-payment file for supplier invoices ready to pay (gaps, founder 2026-11-10). Churpay still moves no
+  // money: the treasurer uploads the file to the church's bank, then marks the same invoices paid here.
+  const readyOrders = async (req, ids) => {
+    const list = (Array.isArray(ids) ? ids : String(ids || "").split(",")).map((v) => String(v).trim()).filter((v) => UUID.test(v)).slice(0, 100);
+    if (!list.length) throw fail(422, "Choose the invoices to pay.");
+    const rows = await db.any(
+      `select o.request_id as "requestId", o.po_number as po, o.revision, o.invoice_number as invoice, o.invoice_amount::float as amount, o.received_all as "receivedAll",
+              o.invoice_differs as differs, o.difference_accepted_by as accepted, o.status,
+              s.name, s.bank_name as "bankName", s.bank_account_number as "accountNumber", s.bank_branch_code as "branchCode", s.bank_account_holder as "accountHolder",
+              (s.bank_confirmed_at is not null and s.pending_bank is null) as "bankReady"
+         from church_purchase_orders o join church_suppliers s on s.id = o.supplier_id
+        where o.church_id=$1 and o.request_id = any($2::uuid[])`,
+      [church(req), list]
+    );
+    const blocked = rows.filter((r) => r.status === "PAID" || !r.receivedAll || !r.invoice || (r.differs && !r.accepted) || !r.bankReady);
+    if (blocked.length) throw fail(409, `Not ready to pay: ${blocked.map((r) => r.po).join(", ")}. Each needs everything here, the invoice in, any difference accepted and a confirmed bank account.`, "NOT_READY");
+    if (rows.length !== list.length) throw fail(404, "Some of those invoices were not found.");
+    return rows;
+  };
+  route("get", "/admin/purchase/payment-file.csv", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin makes the payment file.");
+    const rows = await readyOrders(req, req.query?.ids);
+    const q = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const lines = [["supplier_name", "account_holder", "bank_name", "branch_code", "account_number", "account_type", "amount", "reference"].join(",")];
+    for (const r of rows) lines.push([r.name, r.accountHolder || r.name, r.bankName || "", r.branchCode || "", r.accountNumber || "", "CURRENT", Number(r.amount).toFixed(2), String(r.po).slice(0, 20)].map(q).join(","));
+    await db.tx((t) => log(t, req, "PAYMENT_FILE", { detail: { orders: rows.map((r) => r.po), total: rows.reduce((sum, r) => sum + Number(r.amount), 0) } }));
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="supplier-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(`${lines.join("\n")}\n`);
+  }, { write: false });
+  route("post", "/admin/purchase/pay-batch", async (req, res) => {
+    if (!OFFICE_ROLES.has(role(req))) throw fail(403, "The treasurer or an admin records the payment.");
+    const rows = await readyOrders(req, req.body?.requestIds);
+    const done = [], failed = [];
+    for (const r of rows) {
+      try { done.push(await payOrder(req, r.requestId, { paidOn: req.body?.paidOn, reference: r.po }, { matchBank: false })); }
+      catch (e) { failed.push({ po: r.po, error: e.message }); }
+    }
+    const matched = await matchPurchaseBankLines(db, church(req)).catch(() => 0);
+    res.json({ ok: failed.length === 0, paid: done.length, failed, bankMatched: matched });
   });
 
   route("get", "/admin/purchase/requests/:id/document/:kind", async (req, res) => {
@@ -1632,7 +1698,8 @@ export function createPurchasePublicRouter({ db }) {
     );
     if (same) throw fail(409, `Invoice ${number} is already with this church, on ${same.po_number}.`);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.invoiceDate || "")) ? req.body.invoiceDate : null;
-    const differs = invoiceDiffers(l.order_amount, amount);
+    const tol = purchaseSettings(await db.oneOrNone("select * from church_purchase_settings where church_id=$1", [l.church_id])).tolerancePct / 100;
+    const differs = invoiceDiffers(l.order_amount, amount, tol);
     await db.tx(async (t) => {
       await t.none(
         `update church_purchase_orders set invoice_number=$2, invoice_date=$3, invoice_amount=$4, invoice_vat=$5, invoice_filename=$6, invoice_mime=$7, invoice_doc=$8,

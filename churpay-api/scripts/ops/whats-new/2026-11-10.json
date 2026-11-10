@@ -76,5 +76,17 @@
     "title": "Church Life basics are now on Starter",
     "body": "Members can check in, send apologies and prayer requests, see what's on and add their family. You see them in Church Life.",
     "audience": "STARTER"
+  },
+  {
+    "at": "2026-11-10T17:00:00+02:00",
+    "title": "Pay several suppliers with one bank file",
+    "body": "Purchase › What we owe: tick invoices ready to pay, download the bank's bulk-payment file, then mark them paid together.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T17:01:00+02:00",
+    "title": "Your own invoice difference and budget stop",
+    "body": "Purchase › Rules: choose how far an invoice may differ from the order, and whether an ask over budget is stopped.",
+    "audience": "PAYING"
   }
 ]

@@ -308,6 +308,8 @@
       '<label class="fld"><span>Three quotes from (R)</span><input name="quoteFrom" inputmode="decimal" value="' + esc(s.quoteFrom) + '"></label>' +
       '<label class="fld"><span>The pastor approves too from (R)</span><input name="pastorFrom" inputmode="decimal" value="' + esc(s.pastorFrom) + '"></label>' +
       '<label class="fld"><span>The council or committee too from (R)</span><input name="councilFrom" inputmode="decimal" value="' + esc(s.councilFrom) + '"></label>' +
+      '<label class="fld"><span>The supplier\u2019s invoice may differ from the order by up to (%)</span><input name="tolerancePct" inputmode="decimal" value="' + esc(s.tolerancePct == null ? 5 : s.tolerancePct) + '"></label>' +
+      '<label class="fld"><span>An ask over its budget line</span><select name="budgetBlock">' + opts([['false', 'Is marked Over budget for the approvers'], ['true', 'Is stopped until the budget is raised']], s.budgetBlock ? 'true' : 'false') + '</select></label>' +
       '<div class="cal-error" hidden></div><div><button type="submit" class="chip dark">Save the amounts</button></div></form>';
   }
 
@@ -341,15 +343,19 @@
     var buckets = '<div class="rows">' + o.buckets.filter(function (b) { return b.count; }).map(function (b) {
       return row(b.key === 'notDue' ? 'ob-clock' : 'ob-statement', b.label + ' · ' + randCents(b.total), b.count + ' invoice' + (b.count === 1 ? '' : 's'), b.key === 'notDue' ? 'ok' : b.key === 'd30' ? 'wait' : 'late', b.key === 'notDue' ? 'On time' : 'Late');
     }).join('') + '</div>';
-    var list = table(['Due', 'Supplier', 'Order', 'Invoice', 'Can pay?', 'Amount'], o.items.map(function (i) {
+    var list = table(['', 'Due', 'Supplier', 'Order', 'Invoice', 'Can pay?', 'Amount'], o.items.map(function (i) {
       var due = day(i.dueDate) + (i.daysLate > 0 ? ' · ' + i.daysLate + ' day' + (i.daysLate === 1 ? '' : 's') + ' late' : '');
-      return '<tr class="act" data-pu-open="' + esc(i.requestId) + '" style="cursor:pointer"><td>' + esc(due) + '</td><td>' + esc(i.supplierName) + '</td><td>' + esc(i.label + ' · ' + i.title) + '</td><td>' + esc(i.invoiceNumber) + '</td><td>' + (i.readyToPay ? stw('ok', 'Ready') : stw('wait', i.blockers.join(' · '))) + '</td>' + moneyCell(i.amount) + '</tr>';
+      var tick = i.readyToPay && office() ? '<input type="checkbox" data-pu-paytick="' + esc(i.requestId) + '" aria-label="Pay ' + esc(i.label) + '" style="width:auto;margin:0">' : '';
+      return '<tr class="act" data-pu-open="' + esc(i.requestId) + '" style="cursor:pointer"><td data-pu-notopen>' + tick + '</td><td>' + esc(due) + '</td><td>' + esc(i.supplierName) + '</td><td>' + esc(i.label + ' · ' + i.title) + '</td><td>' + esc(i.invoiceNumber) + '</td><td>' + (i.readyToPay ? stw('ok', 'Ready') : stw('wait', i.blockers.join(' · '))) + '</td>' + moneyCell(i.amount) + '</tr>';
     }));
     var who = table(['Supplier', 'Invoices', 'Oldest', 'Owed'], o.bySupplier.map(function (b) {
       return '<tr><td>' + esc(b.supplierName) + '</td><td>' + b.count + '</td><td>' + (b.oldestDaysLate > 0 ? b.oldestDaysLate + ' days late' : 'Not yet due') + '</td>' + moneyCell(b.total) + '</tr>';
     }));
     return '<div class="rows">' + row('ob-coins', randCents(o.total) + ' owed to suppliers', o.items.length + ' invoice' + (o.items.length === 1 ? '' : 's') + ' in, not paid · due dates from each supplier\u2019s payment terms (' + o.defaultTermsDays + ' days if none)', 'wait', 'Owed') + '</div>' +
-      buckets + '<h3 style="margin-top:16px">By due date</h3>' + list + '<h3 style="margin-top:16px">By supplier</h3>' + who;
+      buckets + '<h3 style="margin-top:16px">By due date</h3>' + list +
+      (office() && o.items.some(function (i) { return i.readyToPay; }) ? '<div class="fopts" style="margin-top:10px"><button type="button" class="chip dark" data-pu-payfile><i class="ti ti-download"></i> Payment file for the ticked</button><input type="date" name="batchPaidOn" value="' + new Date().toISOString().slice(0, 10) + '" style="height:32px"><button type="button" class="chip" data-pu-paybatch>Mark the ticked as paid</button></div>' +
+        '<p class="tiny" style="margin:6px 0 0">Upload the file to the church\u2019s bank as a bulk payment, then mark the same invoices paid: each becomes an approved expense and the supplier is emailed.</p>' : '') +
+      '<h3 style="margin-top:16px">By supplier</h3>' + who;
   }
   function reportView() {
     var r = state.report;
@@ -567,7 +573,7 @@
         busy(t, true);
         readFileInput(form.invFile).then(function (f) {
           return api('/api/admin/purchase/requests/' + x.id + '/invoice', { method: 'POST', body: { invoiceNumber: form.invNumber.value, invoiceDate: form.invDate.value || null, dueDate: form.invDue ? form.invDue.value || null : null, amount: form.invAmount.value, vat: form.invVat.value, file: f, notDuplicate: !!(form.notDuplicate && form.notDuplicate.checked) } });
-        }).then(function (r) { return reopen(x.id, r.differs ? 'Invoice added · it differs from the order by more than 5%' : 'Invoice added · it matches the order'); })
+        }).then(function (r) { return reopen(x.id, r.differs ? 'Invoice added · it differs from the order by more than ' + settings().tolerancePct + '%' : 'Invoice added · it matches the order'); })
           .catch(function (err) { if (err.code === 'MAYBE_DUPLICATE') { var l = wrap.querySelector('[data-pu-notdup]'); if (l) l.style.display = 'flex'; } fail(err); });
         return;
       }
@@ -723,7 +729,7 @@
       '<div class="card" style="padding:8px 10px"><small>Order</small><b style="display:block">' + rand(o.amount) + '</b></div>' +
       '<div class="card" style="padding:8px 10px"><small>Arrived</small><b style="display:block">' + (o.receivedAll ? 'All' : o.receivedAt ? 'Part' : 'Not yet') + '</b></div>' +
       '<div class="card" style="padding:8px 10px"><small>Invoice ' + esc(o.invoiceNumber) + '</small><b style="display:block">' + randCents(o.invoiceAmount) + '</b></div></div>' +
-      (o.invoiceDiffers ? (o.differenceAcceptedBy ? '<p class="tiny" style="margin:6px 0 0">' + stw('ok', 'Difference accepted') + ' ' + esc(o.differenceReason || '') + '</p>' : '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'More than 5% different') + ' The treasurer must accept it before it is paid.</p>') : '<p class="tiny" style="margin:6px 0 0">' + stw('ok', 'Matches the order') + '</p>') +
+      (o.invoiceDiffers ? (o.differenceAcceptedBy ? '<p class="tiny" style="margin:6px 0 0">' + stw('ok', 'Difference accepted') + ' ' + esc(o.differenceReason || '') + '</p>' : '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'More than ' + settings().tolerancePct + '% different') + ' The treasurer must accept it before it is paid.</p>') : '<p class="tiny" style="margin:6px 0 0">' + stw('ok', 'Matches the order') + '</p>') +
       (o.invoiceFilename ? docButton('invoice', 'Open the invoice') : '') : '';
     if (stage === 'DIFFERS' && ['finance', 'accountant', 'admin'].indexOf(role()) >= 0) inv += '<input name="diffReason" maxlength="500" placeholder="Why the difference is right, e.g. delivery was added" style="margin-top:8px"><div style="margin-top:8px"><button type="button" class="chip" data-pu-accept>Accept the difference</button></div>';
     if (!o.paidAt && office()) inv += '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px">' +
@@ -903,6 +909,26 @@
       var so = e.target.closest('[data-pu-standing]'); if (so) { var y = standing().filter(function (z) { return z.id === so.getAttribute('data-pu-standing'); })[0]; if (y) openStanding(y); return; }
       if (e.target.closest('[data-pu-standing-new]')) { if (!suppliers().length) { toast('Add the supplier first, under Suppliers.'); return; } standingForm(); return; }
       var co = e.target.closest('[data-pu-contract]'); if (co) { var cid = co.getAttribute('data-pu-contract'); contractForm(cid ? contracts().filter(function (z) { return z.id === cid; })[0] : null); return; }
+      if (e.target.closest('[data-pu-notopen]')) return; // the tick box in What we owe
+      var pf = e.target.closest('[data-pu-payfile],[data-pu-paybatch]'); if (pf) {
+        var ids = [].map.call(host.querySelectorAll('[data-pu-paytick]:checked'), function (c) { return c.getAttribute('data-pu-paytick'); });
+        if (!ids.length) { toast('Tick the invoices to pay first.'); return; }
+        if (pf.hasAttribute('data-pu-payfile')) {
+          var hd = {}; try { var tk = localStorage.getItem(TOKEN_KEY); if (tk) hd.Authorization = 'Bearer ' + tk; } catch (er) {}
+          fetch('/api/admin/purchase/payment-file.csv?ids=' + encodeURIComponent(ids.join(',')), { headers: hd, credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.error || 'Could not make the file.'); }); return r.blob(); })
+            .then(function (blob) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'supplier-payments-' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('Payment file for ' + ids.length + ' invoice' + (ids.length === 1 ? '' : 's')); })
+            .catch(function (err) { toast(err.message); });
+          return;
+        }
+        if (pf.getAttribute('data-confirm') !== '1') { pf.setAttribute('data-confirm', '1'); pf.textContent = 'Press again: ' + ids.length + ' paid'; return; }
+        pf.disabled = true;
+        var dateIn = host.querySelector('input[name="batchPaidOn"]');
+        api('/api/admin/purchase/pay-batch', { method: 'POST', body: { requestIds: ids, paidOn: dateIn ? dateIn.value : '' } })
+          .then(function (r) { toast(r.paid + ' paid' + (r.failed.length ? ' · not paid: ' + r.failed.map(function (f) { return f.po + ' (' + f.error + ')'; }).join('; ') : '')); state.owed = null; load(); })
+          .catch(function (err) { pf.disabled = false; toast(err.message); });
+        return;
+      }
       var o = e.target.closest('[data-pu-open]'); if (o) { var x = findRequest(o.getAttribute('data-pu-open')); if (x) openRequest(x); return; }
       var tr = e.target.closest('[data-pu-trial]'); if (tr) {
         tr.disabled = true;
@@ -937,7 +963,7 @@
     host.addEventListener('submit', function (e) {
       var f = e.target.closest('.pu-rules'); if (!f) return; e.preventDefault();
       var b = $('button[type="submit"]', f); busy(b, true);
-      api('/api/admin/purchase/settings', { method: 'PUT', body: { quoteFrom: f.quoteFrom.value, pastorFrom: f.pastorFrom.value, councilFrom: f.councilFrom.value } })
+      api('/api/admin/purchase/settings', { method: 'PUT', body: { quoteFrom: f.quoteFrom.value, pastorFrom: f.pastorFrom.value, councilFrom: f.councilFrom.value, tolerancePct: f.tolerancePct.value, budgetBlock: f.budgetBlock.value === 'true' } })
         .then(function () { toast('Amounts saved'); load(); }).catch(function (err) { busy(b, false); var box = $('.cal-error', f); box.hidden = false; box.textContent = err.message; });
     });
     host.addEventListener('keydown', function (e) { var r = e.target.closest && e.target.closest('[data-pu-open],[data-pu-supplier],[data-pu-standing],[data-pu-contract]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
