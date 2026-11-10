@@ -7,7 +7,7 @@ import { requireAuth, normalizeAccountType, normalizeDeviceMode } from "./auth.j
 import { resolveChurchLifeTimezone } from "./church-life-datetime.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import { loadChurchLook } from "./church-look.js";
-import { HALO_INTENT_ACTION, HALO_ROUTE, createHaloTransaction, getHaloStatus, haloConfig, readHaloAnswer } from "./halo.js";
+import { HALO_INTENT_ACTION, HALO_ROUTE, createHaloTransaction, getHaloStatus, haloConfig, readHaloAnswer, haloRefMatches } from "./halo.js";
 import {
   CARD_MACHINE_CHANNEL,
   CARD_MACHINE_DEVICE_MODE,
@@ -445,7 +445,7 @@ async function settleHaloGift(row, answer = null) {
   }
   const expected = money(row.amount_gross ?? row.amount);
   if (s?.status === "PAID") {
-    if ((s.paymentReference && s.paymentReference !== row.m_payment_id) || (s.amountRand !== null && money(s.amountRand) !== expected)) {
+    if (!haloRefMatches(row.m_payment_id, s.paymentReference) || (s.amountRand !== null && money(s.amountRand) !== expected)) {
       console.error("[card-machine/halo] approved but reference or amount differs", haloId, s.paymentReference, s.amountRand, row.m_payment_id, expected);
       return row;
     }
@@ -665,6 +665,30 @@ export async function handlePaycloudNotice(req, res) {
     // not "success": PayCloud will retry
     return reply(500, "error");
   }
+}
+
+// Tap on Phone without the app coming back: Android may close our app while Halo takes the card, so the server asks Halo
+// itself about every waiting Tap on Phone gift of the last day, every minute (live test 2026-11-10: approved at Halo, never
+// reported by the app). Recording still happens only on Halo's own Approved with our reference and amount.
+export async function sweepHaloGifts({ limit = 25 } = {}) {
+  if (!haloConfig().ready) return { checked: 0 };
+  const rows = await db.manyOrNone(
+    `select pi.*, f.name as fund_name from payment_intents pi left join funds f on f.id = pi.fund_id
+      where pi.channel = $1 and pi.status = 'PENDING' and pi.metadata->>'route' = $2 and pi.metadata->'halo'->>'id' is not null
+        and pi.created_at > now() - interval '1 day' and pi.created_at < now() - interval '20 seconds'
+      order by pi.created_at asc limit $3`,
+    [CARD_MACHINE_CHANNEL, HALO_ROUTE, limit]
+  );
+  let paid = 0;
+  for (const row of rows) {
+    try {
+      const after = await settleHaloGift(row);
+      if (after?.status === "PAID") paid += 1;
+    } catch (err) {
+      console.warn("[card-machine/halo] sweep", row.id, err?.message || err);
+    }
+  }
+  return { checked: rows.length, paid };
 }
 
 export default router;

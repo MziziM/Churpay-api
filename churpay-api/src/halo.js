@@ -78,6 +78,14 @@ export async function createHaloTransaction({ config, merchantId, reference, amo
   return { id, token };
 }
 
+// Halo writes our reference back with a try number on the end ("CPMM…7152-1", live Tap on Phone test 2026-11-10).
+export function haloRefMatches(ours, theirs) {
+  const o = String(ours || "").trim();
+  const t = String(theirs || "").trim();
+  if (!t) return true; // no reference in the answer: the amount and Halo's own id still have to agree
+  return t === o || (t.startsWith(`${o}-`) && /^\d{1,3}$/.test(t.slice(o.length + 1)));
+}
+
 // Halo's own word on a transaction, asked by our server.
 export async function getHaloStatus({ config, id, fetchImpl = fetch }) {
   if (!config?.ready) throw new Error("Halo is not set up on this server.");

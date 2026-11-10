@@ -7,7 +7,7 @@ import compression from "compression";
 import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
 import payments from "./routes.payments.js";
-import cardMachineRoutes from "./routes.card-machine.js";
+import cardMachineRoutes, { sweepHaloGifts } from "./routes.card-machine.js";
 import { summaryCacheInvalidator } from "./summary-cache.js";
 import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
@@ -1863,6 +1863,16 @@ function startWappointCheckLoop() {
 }
 
 // Paystack's record of each gift against ours, nightly at 03:30 (batch 3, 2026-10-09)
+// Tap on Phone gifts the app never reported back: ask Halo every minute (2026-11-10)
+function startHaloSweepLoop() {
+  const run = async () => {
+    try { const r = await sweepHaloGifts(); if (r.paid) console.log("[jobs] halo sweep", r); }
+    catch (err) { console.error("[jobs] halo sweep failed", err?.message || err); }
+  };
+  const timer = setInterval(run, 60 * 1000); if (!keepJobTimersReferenced) timer.unref();
+  setTimeout(run, 15000).unref?.();
+}
+
 function startPaystackFeeCheckLoop() {
   if (!parseBool(process.env.PAYSTACK_FEE_CHECK_ENABLED, true)) return;
   const run = async () => {
@@ -2124,6 +2134,7 @@ async function boot() {
     startSuperPayoutDigestLoop();
     startPaystackFeeCheckLoop();
     startWappointCheckLoop();
+    startHaloSweepLoop();
     startPageCheckLoop();
     startPurchaseRemindersLoop();
     startCrmMailInboxLoop();

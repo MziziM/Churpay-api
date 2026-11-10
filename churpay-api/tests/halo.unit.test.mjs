@@ -63,10 +63,30 @@ test("Halo gifts are recorded only from Halo's own status, with our reference an
   const src = await read("../src/routes.card-machine.js");
   const settle = src.slice(src.indexOf("async function settleHaloGift"), src.indexOf("router.post(\"/gifts/:id/terminal-result\""));
   assert.match(settle, /getHaloStatus\(/);
-  assert.match(settle, /s\.paymentReference !== row\.m_payment_id/);
+  assert.match(settle, /!haloRefMatches\(row\.m_payment_id, s\.paymentReference\)/);
   assert.match(settle, /money\(s\.amountRand\) !== expected/);
   assert.match(settle, /providerEventId: `halo:\$\{haloId\}:PAID`/);
   const result = src.slice(src.indexOf("router.post(\"/gifts/:id/terminal-result\""));
   assert.ok(result.indexOf("settleHaloGift(") > 0, "the phone's answer goes through Halo's status");
   assert.doesNotMatch(settle, /answer\.approved\s*\?\s*"PAID"/, "the phone's 'Approved' never pays by itself");
+});
+
+test("Halo's reference with a try number on the end still matches ours; anything else does not", async () => {
+  const { haloRefMatches } = await import("../src/halo.js");
+  assert.equal(haloRefMatches("CPMMWATFOFQE8AA6C7152", "CPMMWATFOFQE8AA6C7152-1"), true);
+  assert.equal(haloRefMatches("CPMMWATFOFQE8AA6C7152", "CPMMWATFOFQE8AA6C7152"), true);
+  assert.equal(haloRefMatches("CPMMWATFOFQE8AA6C7152", "CPMMWATFOFQE8AA6C7152-12"), true);
+  assert.equal(haloRefMatches("CPMMWATFOFQE8AA6C7152", "CPMMWATFOFQE8AA6C7153-1"), false);
+  assert.equal(haloRefMatches("CPMMWATFOFQE8AA6C7152", "CPMMWATFOFQE8AA6C7152-x"), false);
+  assert.equal(haloRefMatches("CPM1", "CPM12"), false);
+});
+
+test("the server asks Halo itself about waiting Tap on Phone gifts every minute", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const r = await readFile(new URL("../src/routes.card-machine.js", import.meta.url), "utf8");
+  assert.match(r, /export async function sweepHaloGifts/);
+  assert.match(r, /!haloRefMatches\(row\.m_payment_id, s\.paymentReference\)/);
+  const i = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(i, /startHaloSweepLoop\(\);/);
+  assert.match(i, /setInterval\(run, 60 \* 1000\)/);
 });
