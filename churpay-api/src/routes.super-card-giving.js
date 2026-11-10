@@ -95,7 +95,7 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
     if (!church) throw fail(404, "Church not found.");
     const enabled = req.body?.enabled === true;
     const typed = String(req.body?.merchantNo ?? "").replace(/\s+/g, "");
-    if (typed && !MERCHANT_NO.test(typed)) throw fail(400, "A WAPPoint merchant number is 4 to 32 letters or digits.");
+    if (typed && !MERCHANT_NO.test(typed)) throw fail(400, "A PayCloud merchant number is 4 to 32 letters or digits.");
     // Tap on Phone: the church's Halo merchant ID (from the Halo merchant portal); "" clears it, absent keeps it
     const haloTyped = req.body?.haloMerchantId === undefined ? undefined : String(req.body.haloMerchantId ?? "").replace(/\s+/g, "");
     if (haloTyped && !HALO_MERCHANT_ID.test(haloTyped)) throw fail(400, "A Halo merchant ID is letters or digits, up to 40.");
@@ -118,14 +118,14 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
       if (same) throw fail(409, `That WAPPoint company key is already set for ${same.name}.`);
     }
     const merchantNo = typed || current?.merchantNo || null;
-    if (enabled && !merchantNo) throw fail(400, "Type the church's WAPPoint merchant number first. Card gifts are only recorded from that account.");
+    if (enabled && !merchantNo) throw fail(400, "Type the church's PayCloud merchant number (from WAPPoint) first. Card gifts are only recorded from that account.");
     if (merchantNo) {
       const other = await db.oneOrNone(
         `select c.name from church_card_giving_settings s join churches c on c.id = s.church_id
           where s.merchant_no = $1 and s.church_id <> $2 limit 1`,
         [merchantNo, churchId]
       );
-      if (other) throw fail(409, `That WAPPoint merchant number is already set for ${other.name}.`);
+      if (other) throw fail(409, `That PayCloud merchant number is already set for ${other.name}.`);
     }
     await db.none(
       `insert into church_card_giving_settings (church_id, enabled, merchant_no, halo_merchant_id, wappoint_ckey, updated_by, updated_at)

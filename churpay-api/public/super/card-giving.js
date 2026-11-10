@@ -37,15 +37,15 @@
     var options=(state.allChurches||[]).map(function(c){ return {value:c.id,label:c.name}; });
     var fields=[];
     if(!ch) fields.push({key:'churchId',label:'Church',type:'select',value:(options[0]&&options[0].value)||'',options:options});
-    fields.push({key:'merchantNo',label:'WAPPoint merchant number',value:(ch&&ch.merchantNo)||'',placeholder:'From WAPPoint, e.g. 317700643123',inputmode:'numeric',required:true});
+    fields.push({key:'merchantNo',label:'PayCloud merchant number (from WAPPoint)',value:(ch&&ch.merchantNo)||'',placeholder:'e.g. 342600241881',inputmode:'numeric',required:true});
     fields.push({key:'haloMerchantId',label:'Halo merchant ID (Tap on Phone, optional)',value:(ch&&ch.haloMerchantId)||'',placeholder:'From the Halo merchant portal'});
     fields.push({key:'wappointCkey',label:'WAPPoint company key (CKEY, for the nightly check)',value:(ch&&ch.wappointCkey)||'',placeholder:'e.g. WH2642'});
-    C().formPanel({title:ch?'Switch card giving on for '+ch.name:'Switch card giving on',detail:'Do this once WAPPoint has opened the church’s merchant account. The church can then make a card device login in its portal, and card gifts are recorded only from this WAPPoint merchant number.',mode:'Card giving',submitText:'Switch on',fields:fields})
+    C().formPanel({title:ch?'Switch card giving on for '+ch.name:'Switch card giving on',detail:'Do this once WAPPoint has opened the church’s merchant account. The church can then make a card device login in its portal, and card gifts are recorded only from this PayCloud merchant number.',mode:'Card giving',submitText:'Switch on',fields:fields})
       .then(function(v){ if(!v) return; return save(ch?ch.id:v.churchId,true,v.merchantNo,function(d){ return 'Card giving is on for '+d.church; },v.haloMerchantId||'',v.wappointCkey||''); }).catch(fail);
   }
   function changeNumber(ch){
-    C().formPanel({title:'Merchant numbers',detail:ch.name+'. Card gifts are recorded only from this WAPPoint number. The Halo merchant ID lets the church’s phones take cards with Tap on Phone.',mode:'Card giving',submitText:'Save',fields:[
-      {key:'merchantNo',label:'WAPPoint merchant number',value:ch.merchantNo||'',inputmode:'numeric',required:true},
+    C().formPanel({title:'Merchant numbers',detail:ch.name+'. Card gifts are recorded only from this PayCloud merchant number. The Halo merchant ID lets the church’s phones take cards with Tap on Phone.',mode:'Card giving',submitText:'Save',fields:[
+      {key:'merchantNo',label:'PayCloud merchant number (from WAPPoint)',value:ch.merchantNo||'',inputmode:'numeric',required:true},
       {key:'haloMerchantId',label:'Halo merchant ID (Tap on Phone, optional)',value:ch.haloMerchantId||''},
       {key:'wappointCkey',label:'WAPPoint company key (CKEY, for the nightly check)',value:ch.wappointCkey||'',placeholder:'e.g. WH2642'}
     ]}).then(function(v){ if(!v) return; return save(ch.id,ch.enabled,v.merchantNo,function(){ return 'Merchant numbers saved for '+ch.name; },v.haloMerchantId||'',v.wappointCkey||''); }).catch(fail);
@@ -57,12 +57,12 @@
 
   function render(){
     var U=L(); host.textContent='';
-    host.appendChild(U.head('Card giving','Churches that take card gifts on WAPPoint card machines and phones. Each church needs its own WAPPoint merchant number.',[btn('Switch a church on','plus','primary',function(){ switchOn(null); })]));
+    host.appendChild(U.head('Card giving','Churches that take card gifts on WAPPoint card machines and phones. Each church needs its own PayCloud merchant number from WAPPoint.',[btn('Switch a church on','plus','primary',function(){ switchOn(null); })]));
     kpiHost=U.make('div'); host.appendChild(kpiHost); renderKpis();
     var pc=U.card('Every card payment','Each card gift on every church’s machines and phones as it happens, approved or not. Updates by itself.'); host.appendChild(pc);
     payHost=U.make('div','cg-pay'); pc.appendChild(payHost); renderPayments();
     // full width: a church row carries its number, counts and two buttons, which a half-width card squeezed to "D…"
-    var cc=U.card('Churches','Card gifts are recorded only from each church’s WAPPoint merchant number'); host.appendChild(cc);
+    var cc=U.card('Churches','Card gifts are recorded only from each church’s PayCloud merchant number'); host.appendChild(cc);
     U.list(cc,state.churches,function(ch){ return {illo:'ob-coins',title:ch.name,
       meta:'Merchant '+(ch.merchantNo||'not set')+(ch.haloMerchantId?' · Tap on Phone '+ch.haloMerchantId:'')+(ch.wappointCkey?' · CKEY '+ch.wappointCkey:'')+' · '+num(ch.devices)+(ch.devices===1?' device':' devices')+' · '+num(ch.gifts)+(ch.gifts===1?' gift':' gifts')+' · '+rand(ch.total),
       kind:ch.enabled?'ok':'off',word:ch.enabled?'On':'Off',
