@@ -2764,5 +2764,14 @@
   "Anything else your pastor should know": "E nngwe ntho eo moruti wa hao a lokelang ho e tseba",
   "Which member": "Ke setho sefe",
   "Tell my pastor": "Bolella moruti wa ka",
-  "Write which member this is for.": "Ngola hore sena ke sa setho sefe."
+  "Write which member this is for.": "Ngola hore sena ke sa setho sefe.",
+  "Still there?": "O sa ntse o le teng?",
+  "For your security, we’ll sign you out soon due to inactivity.": "Bakeng sa polokeho ya hao, re tla o ntsha haufinyane hobane ha o sebedise app.",
+  "Stay signed in": "Dula o kene",
+  "OK": "Ho lokile",
+  "Coming less often than before. Last at a service on {date}.": "Ha a sa tla jwalo ka pele. O qetetse ho ba tshebeletsong ka {date}.",
+  "Coming less often than before.": "Ha a sa tla jwalo ka pele.",
+  "Missed the last three weeks. Last checked in on {date}.": "Ha a a tla dibeke tse tharo tse fetileng. O qetetse ho kena ka {date}.",
+  "Missed the last three weeks.": "Ha a a tla dibeke tse tharo tse fetileng.",
+  "First service on {date}.": "Tshebeletso ya pele ka {date}."
 }

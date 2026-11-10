@@ -2764,5 +2764,14 @@
   "Anything else your pastor should know": "Kukhona okunye umfundisi wakho okufanele akwazi",
   "Which member": "Yiliphi ilungu",
   "Tell my pastor": "Tshela umfundisi wami",
-  "Write which member this is for.": "Bhala ukuthi lokhu kungelaliphi ilungu."
+  "Write which member this is for.": "Bhala ukuthi lokhu kungelaliphi ilungu.",
+  "Still there?": "Usekhona?",
+  "For your security, we’ll sign you out soon due to inactivity.": "Ukuze uphephe, sizokukhipha maduze ngoba awusebenzisi uhlelo.",
+  "Stay signed in": "Hlala ungene",
+  "OK": "Kulungile",
+  "Coming less often than before. Last at a service on {date}.": "Akasafiki njengakuqala. Ugcine ukuba senkonzweni ngo-{date}.",
+  "Coming less often than before.": "Akasafiki njengakuqala.",
+  "Missed the last three weeks. Last checked in on {date}.": "Akafikanga emasontweni amathathu edlule. Ugcine ukungena ngo-{date}.",
+  "Missed the last three weeks.": "Akafikanga emasontweni amathathu edlule.",
+  "First service on {date}.": "Inkonzo yokuqala ngo-{date}."
 }

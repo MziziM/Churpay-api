@@ -566,6 +566,32 @@ const PPersonRow = ({ name, meta, status, kind = "wait", onPress }) => {
     </Pressable>
   );
 };
+// Automatic follow-ups carry a machine note for the server's own bookkeeping ("[AUTO_RULE:AT_RISK_PREDICTED]
+// RiskScore=65.29 Band=HIGH …"); pastors saw it as-is (2026-11-09 audit). Show it as a plain sentence instead.
+const careNoteDate = (iso) => {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
+};
+function readableCareDetails(text) {
+  const raw = String(text || "").trim();
+  const m = raw.match(/^\[AUTO_RULE:([A-Z0-9_]+)\]\s*([\s\S]*)$/);
+  if (!m) return raw;
+  const [, rule, rest] = m;
+  const date = (re) => (rest.match(re) || [])[1] || "";
+  if (rule === "AT_RISK_PREDICTED") {
+    const last = date(/LastService=(\d{4}-\d{2}-\d{2})/);
+    return last ? t("Coming less often than before. Last at a service on {date}.", { date: careNoteDate(last) }) : t("Coming less often than before.");
+  }
+  if (rule === "MISSED_3_WEEKS") {
+    const last = date(/Last check-in on (\d{4}-\d{2}-\d{2})/);
+    return last ? t("Missed the last three weeks. Last checked in on {date}.", { date: careNoteDate(last) }) : t("Missed the last three weeks.");
+  }
+  if (rule === "FIRST_TIME_VISITOR") {
+    const first = date(/First service on (\d{4}-\d{2}-\d{2})/);
+    return first ? t("First service on {date}.", { date: careNoteDate(first) }) : "";
+  }
+  return rest.trim();
+}
 const PTwo = ({ items = [] }) => {
   const { palette, fonts } = useTheme();
   useI18n();
@@ -1834,7 +1860,7 @@ function PastorCareScreen({ navigation }) {
         phone: String(row?.memberPhone || (/\d{7,}/.test(String(row?.visitorContact || "").replace(/\D/g, "")) ? row?.visitorContact : "") || "").trim(),
         title: String(row?.personName || row?.visitorName || row?.memberName || t("Member")).trim() || t("Member"),
         subtitle: [followupLabel, assigneeLabel].filter(Boolean).join(" · "),
-        body: String(row?.details || row?.notes || row?.description || "").trim(),
+        body: readableCareDetails(row?.details || row?.notes || row?.description),
         meta: dueAt ? formatDateTimeLabel(dueAt) : t("Open"),
         statusLabel:
           dueDateIso && dueDateIso < todayIso

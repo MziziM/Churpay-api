@@ -233,6 +233,7 @@ import {
   PastorTestimoniesScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
+  PTwo,
 } from "./src/screens/PastorScreens";
 import { AdminWorkspaceScreen } from "./src/screens/AdminWorkspaceScreens";
 import { typeIsoDate } from "./src/utils/dateTyping";
@@ -9148,6 +9149,18 @@ function ChurchLifeScreen({ navigation, route }) {
     );
   }, []);
 
+  // A ticket answer carries the event without this member's registration or the live counts (all zero / null), so
+  // merging it whole flipped the card back to "Register" and "0 seats taken" (seen 2026-11-10). Keep the list's own.
+  const mergeTicketEvent = useCallback((eventPayload) => {
+    if (!eventPayload) return;
+    const {
+      registrationsCount, memberRegistrationsCount, externalRegistrationsCount, totalRegistrationsCount, ticketsSoldCount,
+      isFull, availableSpots, myRegistrationId, myRegistrationStatus, myRegisteredAt, myPaidTicketIntentId, myHasPaidTicket,
+      ...rest
+    } = eventPayload;
+    mergeChurchLifeEvent(rest);
+  }, [mergeChurchLifeEvent]);
+
   const closeEventTicketModal = useCallback(() => {
     setEventTicketModalOpen(false);
     setEventTicketLoading(false);
@@ -9175,7 +9188,7 @@ function ChurchLifeScreen({ navigation, route }) {
         const finalEventId = String(response?.event?.id || resolvedEventId || "").trim();
         setEventTicketData(response || null);
         setEventTicketEventId(finalEventId);
-        mergeChurchLifeEvent(response?.event);
+        mergeTicketEvent(response?.event);
       } catch (err) {
         setEventTicketData({
           error: err?.message || t("Could not load event ticket."),
@@ -9184,7 +9197,7 @@ function ChurchLifeScreen({ navigation, route }) {
         setEventTicketLoading(false);
       }
     },
-    [mergeChurchLifeEvent]
+    [mergeTicketEvent]
   );
 
   const familySummary = useMemo(() => {
@@ -10521,7 +10534,7 @@ function ChurchLifeScreen({ navigation, route }) {
       const response = await checkInChurchLifeEvent(eventId);
       setEventTicketData(response || null);
       setEventTicketEventId(String(response?.event?.id || eventId));
-      mergeChurchLifeEvent(response?.event);
+      mergeTicketEvent(response?.event);
       const eventTitle = String(response?.event?.title || eventTicketData?.event?.title || "event").trim() || "event";
       setFeedback(
         response?.idempotent
@@ -11227,6 +11240,264 @@ function ChurchLifeScreen({ navigation, route }) {
         </KeyboardAvoidingView>
       </Modal>
   );
+  // The event ticket and poster pop-ups belong to both views below (the open tool and the overview); before 2026-11-10
+  // only the overview drew them, so 'View ticket' and a poster tap inside the Events tool showed nothing.
+  const eventModals = (
+    <>
+        {/* Event ticket and poster pop-ups in the shared centred card (2026-10-14 rule; founder 2026-11-10 "fix all"):
+            picture + title, pill buttons, no closing on a tap outside. The ticket pass itself keeps its design. */}
+        <Modal
+          visible={eventTicketModalOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={closeEventTicketModal}
+        >
+          <NoticeCard
+            illo="ob-cal"
+            title={t("Event ticket")}
+            actions={[
+              { label: t("Close"), onPress: closeEventTicketModal, disabled: eventTicketSubmitting },
+              activeEventTicket && !eventTicketLoading && !eventTicketData?.error
+                ? {
+                    label: eventTicketLoading ? t("Refreshing...") : t("Refresh ticket"),
+                    disabled: eventTicketSubmitting || eventTicketLoading,
+                    onPress: () =>
+                      openMemberEventTicketModal({
+                        eventId: eventTicketEventId || activeEventTicketEvent?.id,
+                        ticketValue: activeEventTicket?.token || activeEventTicket?.webTicketUrl || activeEventTicket?.qrValue,
+                      }).catch((err) => {
+                        setError(err?.message || t("Could not refresh ticket."));
+                      }),
+                  }
+                : null,
+              activeEventTicket && !eventTicketLoading && !eventTicketData?.error && !eventTicketCheckedIn
+                ? {
+                    label: eventTicketSubmitting ? t("Checking in...") : t("Check in now"),
+                    primary: true,
+                    disabled: eventTicketSubmitting || eventTicketLoading,
+                    onPress: () => {
+                      setError("");
+                      setFeedback("");
+                      submitMemberEventTicketCheckIn().catch((err) => {
+                        setError(err?.message || t("Could not check in event ticket."));
+                      });
+                    },
+                  }
+                : null,
+            ].filter(Boolean)}
+          >
+            {eventTicketLoading ? (
+              <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: spacing.xl, gap: spacing.sm }}>
+                <ActivityIndicator color={palette.primary} />
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("Loading ticket...")}</Text>
+              </View>
+            ) : eventTicketData?.error ? (
+              <ErrorBanner message={eventTicketData.error} />
+            ) : activeEventTicket ? (
+              <View style={{ gap: spacing.sm, paddingTop: ui(30) }}>
+                  <Animated.View
+                    style={{
+                      opacity: eventTicketPassAnim,
+                      transform: [
+                        {
+                          translateY: eventTicketPassAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [28, 0],
+                          }),
+                        },
+                        {
+                          scale: eventTicketPassAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0.96, 1],
+                          }),
+                        },
+                      ],
+                    }}
+                  >
+                    <View
+                      style={{
+                        backgroundColor: "#ffffff",
+                        borderRadius: ui(24),
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                        overflow: "hidden",
+                        shadowColor: "#000",
+                        shadowOpacity: 0.12,
+                        shadowRadius: 18,
+                        shadowOffset: { width: ui(0), height: ui(10) },
+                        elevation: 6,
+                      }}
+                    >
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: "absolute",
+                          top: ui(-28),
+                          left: "50%",
+                          marginLeft: ui(-36),
+                          width: ui(72),
+                          height: ui(72),
+                          borderRadius: ui(36),
+                          backgroundColor: palette.card,
+                          borderWidth: 1,
+                          borderColor: palette.border,
+                          zIndex: 2,
+                        }}
+                      />
+                      <View style={{ padding: spacing.md, gap: spacing.md }}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}>
+                          {eventTicketPosterUri ? (
+                            <Image
+                              source={{ uri: eventTicketPosterUri }}
+                              style={{
+                                width: ui(62),
+                                height: ui(62),
+                                borderRadius: ui(4),
+                                borderWidth: 1,
+                                borderColor: palette.border,
+                                backgroundColor: "#f5f5f5",
+                              }}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <View
+                              style={{
+                                width: ui(62),
+                                height: ui(62),
+                                borderRadius: ui(4),
+                                backgroundColor: "#0b0b0b",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              <BrandMark size={ui(30)} color={palette.primary} />
+                            </View>
+                          )}
+                          <View style={{ alignItems: "flex-end", flex: 1 }}>
+                            <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>
+                              EVENT STARTS
+                            </Text>
+                            <Text style={{ color: "#111111", fontSize: ui(14), textAlign: "right" }}>{eventTicketDateLabel}</Text>
+                          </View>
+                        </View>
+
+                        <View style={{ gap: ui(6) }}>
+                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("EVENT")}</Text>
+                          <Text style={{ color: "#111111", fontSize: ui(27), lineHeight: ui(31), fontWeight: "500" }}>
+                            {activeEventTicketEvent?.title || t("Church event")}
+                          </Text>
+                        </View>
+
+                        <View style={{ flexDirection: "row", gap: spacing.md }}>
+                          <View style={{ flex: 1, gap: ui(4) }}>
+                            <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("ROW")}</Text>
+                            <Text style={{ color: "#111111", fontSize: ui(25) }}>{eventTicketDisplayRow}</Text>
+                          </View>
+                          <View style={{ width: ui(86), gap: ui(4), alignItems: "flex-end" }}>
+                            <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("SEAT")}</Text>
+                            <Text style={{ color: "#111111", fontSize: ui(25) }}>{eventTicketDisplaySeat}</Text>
+                          </View>
+                        </View>
+
+                        <View style={{ flexDirection: "row", gap: spacing.lg }}>
+                          <View style={{ flex: 1, gap: ui(5) }}>
+                            <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("LOCATION")}</Text>
+                            <Text style={{ color: "#111111", fontSize: ui(15), lineHeight: ui(20) }}>
+                              {activeEventTicketEvent?.venue || t("Venue to be confirmed")}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1, gap: ui(5) }}>
+                            <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("TICKET TYPE")}</Text>
+                            <Text style={{ color: "#111111", fontSize: ui(18), lineHeight: ui(22) }}>{eventTicketTypeLabel}</Text>
+                          </View>
+                        </View>
+
+                        <View
+                          style={{
+                            borderTopWidth: 1,
+                            borderColor: "#dddddd",
+                            borderStyle: "dashed",
+                            paddingTop: spacing.md,
+                            alignItems: "center",
+                            gap: spacing.xs,
+                          }}
+                        >
+                          <View style={{ padding: spacing.sm, backgroundColor: "#ffffff" }}>
+                            {activeEventTicket?.qrValue ? (
+                              <QRCode value={activeEventTicket.qrValue} size={ui(190)} />
+                            ) : activeEventTicket?.qrImageUrl ? (
+                              <Image source={{ uri: activeEventTicket.qrImageUrl }} style={{ width: ui(190), height: ui(190) }} resizeMode="contain" />
+                            ) : null}
+                          </View>
+                          {activeEventTicket?.ticketCode ? (
+                            <Text style={{ color: "#111111", fontSize: ui(18), letterSpacing: 1.2 }}>{activeEventTicket.ticketCode}</Text>
+                          ) : null}
+                          <Text style={{ color: "#777777", fontSize: typography.small, textAlign: "center" }}>{t("Show this QR at the venue for scan check-in.")}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </Animated.View>
+
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+                    <StatusChip
+                      label={activeEventTicketStatus ? activeEventTicketStatus.replace(/_/g, " ") : "REGISTERED"}
+                      active={eventTicketCheckedIn || activeEventTicketStatus === "REGISTERED"}
+                    />
+                    {eventTicketIsMember ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("Member ticket")}</Text> : null}
+                  </View>
+                  {eventTicketHolderName ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>Holder: {eventTicketHolderName}</Text>
+                  ) : null}
+                  {eventTicketHolderEmail ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderEmail}</Text>
+                  ) : null}
+                  {!eventTicketHolderEmail && eventTicketHolderPhone ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderPhone}</Text>
+                  ) : null}
+                  {activeEventTicket?.checkedInAt ? (
+                    <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                      Checked in: {formatDateTimeLabel(activeEventTicket.checkedInAt)}
+                    </Text>
+                  ) : null}
+                  {eventTicketCheckedIn ? (
+                    <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>{t("Check-in already confirmed. Keep this ticket as your proof.")}</Text>
+                  ) : null}
+              </View>
+            ) : (
+              <Text style={{ color: palette.muted }}>{t("No ticket data yet.")}</Text>
+            )}
+          </NoticeCard>
+        </Modal>
+
+        <Modal
+          visible={!!eventPosterPreview.uri}
+          transparent
+          animationType="fade"
+          onRequestClose={closeEventPosterPreview}
+        >
+          <NoticeCard illo="ob-cal" title={eventPosterPreview.title || t("Event poster")} actions={[{ label: t("Close"), primary: true, onPress: closeEventPosterPreview }]}>
+            <View
+              style={{
+                width: "100%",
+                height: Math.max(280, Math.min(viewportHeight * 0.6, 520)),
+                borderRadius: ui(16),
+                backgroundColor: palette.card,
+                overflow: "hidden",
+              }}
+            >
+              {eventPosterPreview.uri ? (
+                <Image
+                  source={{ uri: eventPosterPreview.uri }}
+                  style={{ width: "100%", height: "100%" }}
+                  resizeMode="contain"
+                />
+              ) : null}
+            </View>
+          </NoticeCard>
+        </Modal>
+    </>
+  );
+
   if (!loading && status?.active && churchLifeActionOpen) {
     return (
       <Screen
@@ -12156,6 +12427,7 @@ function ChurchLifeScreen({ navigation, route }) {
         {ticketPickModal}
         {onlineVisitModal}
         {personVisitModal}
+        {eventModals}
       </Screen>
     );
   }
@@ -12358,357 +12630,7 @@ function ChurchLifeScreen({ navigation, route }) {
       {onlineVisitModal}
       {personVisitModal}
 
-      <Modal
-        visible={eventTicketModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={closeEventTicketModal}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: "rgba(0,0,0,0.75)",
-            justifyContent: "center",
-            padding: spacing.lg,
-          }}
-        >
-          <Pressable style={StyleSheet.absoluteFill} onPress={closeEventTicketModal} />
-          <Card
-            style={{
-              gap: spacing.sm,
-              width: "100%",
-              maxWidth: Math.min(viewportWidth - spacing.lg * 2, 560),
-              maxHeight: "90%",
-              alignSelf: "center",
-              borderWidth: 1,
-              borderColor: palette.border,
-            }}
-            padding={spacing.md}
-          >
-            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{t("Event ticket")}</Text>
-            {eventTicketLoading ? (
-              <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: spacing.xl, gap: spacing.sm }}>
-                <ActivityIndicator color={palette.primary} />
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("Loading ticket...")}</Text>
-              </View>
-            ) : eventTicketData?.error ? (
-              <View style={{ gap: spacing.sm }}>
-                <ErrorBanner message={eventTicketData.error} />
-                <Pressable
-                  onPress={closeEventTicketModal}
-                  style={({ pressed }) => ({
-                    alignSelf: "center",
-                    width: ui(32),
-                    height: ui(32),
-                    borderRadius: ui(8),
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: pressed ? palette.border : "transparent",
-                  })}
-                >
-                  <Text style={{ color: palette.muted, fontSize: ui(18), lineHeight: ui(20) }}>✕</Text>
-                </Pressable>
-              </View>
-            ) : activeEventTicket ? (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-                <Animated.View
-                  style={{
-                    opacity: eventTicketPassAnim,
-                    transform: [
-                      {
-                        translateY: eventTicketPassAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [28, 0],
-                        }),
-                      },
-                      {
-                        scale: eventTicketPassAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0.96, 1],
-                        }),
-                      },
-                    ],
-                  }}
-                >
-                  <View
-                    style={{
-                      backgroundColor: "#ffffff",
-                      borderRadius: ui(24),
-                      borderWidth: 1,
-                      borderColor: palette.border,
-                      overflow: "hidden",
-                      shadowColor: "#000",
-                      shadowOpacity: 0.12,
-                      shadowRadius: 18,
-                      shadowOffset: { width: ui(0), height: ui(10) },
-                      elevation: 6,
-                    }}
-                  >
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        position: "absolute",
-                        top: ui(-28),
-                        left: "50%",
-                        marginLeft: ui(-36),
-                        width: ui(72),
-                        height: ui(72),
-                        borderRadius: ui(36),
-                        backgroundColor: palette.card,
-                        borderWidth: 1,
-                        borderColor: palette.border,
-                        zIndex: 2,
-                      }}
-                    />
-                    <View style={{ padding: spacing.md, gap: spacing.md }}>
-                      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}>
-                        {eventTicketPosterUri ? (
-                          <Image
-                            source={{ uri: eventTicketPosterUri }}
-                            style={{
-                              width: ui(62),
-                              height: ui(62),
-                              borderRadius: ui(4),
-                              borderWidth: 1,
-                              borderColor: palette.border,
-                              backgroundColor: "#f5f5f5",
-                            }}
-                            resizeMode="cover"
-                          />
-                        ) : (
-                          <View
-                            style={{
-                              width: ui(62),
-                              height: ui(62),
-                              borderRadius: ui(4),
-                              backgroundColor: "#0b0b0b",
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <BrandMark size={ui(30)} color={palette.primary} />
-                          </View>
-                        )}
-                        <View style={{ alignItems: "flex-end", flex: 1 }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>
-                            EVENT STARTS
-                          </Text>
-                          <Text style={{ color: "#111111", fontSize: ui(14), textAlign: "right" }}>{eventTicketDateLabel}</Text>
-                        </View>
-                      </View>
-
-                      <View style={{ gap: ui(6) }}>
-                        <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("EVENT")}</Text>
-                        <Text style={{ color: "#111111", fontSize: ui(27), lineHeight: ui(31), fontWeight: "500" }}>
-                          {activeEventTicketEvent?.title || t("Church event")}
-                        </Text>
-                      </View>
-
-                      <View style={{ flexDirection: "row", gap: spacing.md }}>
-                        <View style={{ flex: 1, gap: ui(4) }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("ROW")}</Text>
-                          <Text style={{ color: "#111111", fontSize: ui(25) }}>{eventTicketDisplayRow}</Text>
-                        </View>
-                        <View style={{ width: ui(86), gap: ui(4), alignItems: "flex-end" }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("SEAT")}</Text>
-                          <Text style={{ color: "#111111", fontSize: ui(25) }}>{eventTicketDisplaySeat}</Text>
-                        </View>
-                      </View>
-
-                      <View style={{ flexDirection: "row", gap: spacing.lg }}>
-                        <View style={{ flex: 1, gap: ui(5) }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("LOCATION")}</Text>
-                          <Text style={{ color: "#111111", fontSize: ui(15), lineHeight: ui(20) }}>
-                            {activeEventTicketEvent?.venue || t("Venue to be confirmed")}
-                          </Text>
-                        </View>
-                        <View style={{ flex: 1, gap: ui(5) }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("TICKET TYPE")}</Text>
-                          <Text style={{ color: "#111111", fontSize: ui(18), lineHeight: ui(22) }}>{eventTicketTypeLabel}</Text>
-                        </View>
-                      </View>
-
-                      <View
-                        style={{
-                          borderTopWidth: 1,
-                          borderColor: "#dddddd",
-                          borderStyle: "dashed",
-                          paddingTop: spacing.md,
-                          alignItems: "center",
-                          gap: spacing.xs,
-                        }}
-                      >
-                        <View style={{ padding: spacing.sm, backgroundColor: "#ffffff" }}>
-                          {activeEventTicket?.qrValue ? (
-                            <QRCode value={activeEventTicket.qrValue} size={ui(190)} />
-                          ) : activeEventTicket?.qrImageUrl ? (
-                            <Image source={{ uri: activeEventTicket.qrImageUrl }} style={{ width: ui(190), height: ui(190) }} resizeMode="contain" />
-                          ) : null}
-                        </View>
-                        {activeEventTicket?.ticketCode ? (
-                          <Text style={{ color: "#111111", fontSize: ui(18), letterSpacing: 1.2 }}>{activeEventTicket.ticketCode}</Text>
-                        ) : null}
-                        <Text style={{ color: "#777777", fontSize: typography.small, textAlign: "center" }}>{t("Show this QR at the venue for scan check-in.")}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </Animated.View>
-
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-                  <StatusChip
-                    label={activeEventTicketStatus ? activeEventTicketStatus.replace(/_/g, " ") : "REGISTERED"}
-                    active={eventTicketCheckedIn || activeEventTicketStatus === "REGISTERED"}
-                  />
-                  {eventTicketIsMember ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("Member ticket")}</Text> : null}
-                </View>
-                {eventTicketHolderName ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Holder: {eventTicketHolderName}</Text>
-                ) : null}
-                {eventTicketHolderEmail ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderEmail}</Text>
-                ) : null}
-                {!eventTicketHolderEmail && eventTicketHolderPhone ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderPhone}</Text>
-                ) : null}
-                {activeEventTicket?.checkedInAt ? (
-                  <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                    Checked in: {formatDateTimeLabel(activeEventTicket.checkedInAt)}
-                  </Text>
-                ) : null}
-
-                {!eventTicketCheckedIn ? (
-                  <PrimaryButton
-                    label={eventTicketSubmitting ? t("Checking in...") : t("Check in now")}
-                    onPress={() => {
-                      setError("");
-                      setFeedback("");
-                      submitMemberEventTicketCheckIn().catch((err) => {
-                        setError(err?.message || t("Could not check in event ticket."));
-                      });
-                    }}
-                    disabled={eventTicketSubmitting || eventTicketLoading}
-                  />
-                ) : (
-                  <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>{t("Check-in already confirmed. Keep this ticket as your proof.")}</Text>
-                )}
-                <PrimaryButton
-                  label={eventTicketLoading ? t("Refreshing...") : t("Refresh ticket")}
-                  variant="ghost"
-                  onPress={() =>
-                    openMemberEventTicketModal({
-                      eventId: eventTicketEventId || activeEventTicketEvent?.id,
-                      ticketValue: activeEventTicket?.token || activeEventTicket?.webTicketUrl || activeEventTicket?.qrValue,
-                    }).catch((err) => {
-                      setError(err?.message || t("Could not refresh ticket."));
-                    })
-                  }
-                  disabled={eventTicketSubmitting || eventTicketLoading}
-                />
-                <Pressable
-                  onPress={closeEventTicketModal}
-                  disabled={eventTicketSubmitting}
-                  style={({ pressed }) => ({
-                    alignSelf: "center",
-                    width: ui(32),
-                    height: ui(32),
-                    borderRadius: ui(8),
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: pressed ? palette.border : "transparent",
-                    opacity: eventTicketSubmitting ? 0.4 : 1,
-                  })}
-                >
-                  <Text style={{ color: palette.muted, fontSize: ui(18), lineHeight: ui(20) }}>✕</Text>
-                </Pressable>
-              </ScrollView>
-            ) : (
-              <View style={{ gap: spacing.sm }}>
-                <Text style={{ color: palette.muted }}>{t("No ticket data yet.")}</Text>
-                <Pressable
-                  onPress={closeEventTicketModal}
-                  style={({ pressed }) => ({
-                    alignSelf: "center",
-                    width: ui(32),
-                    height: ui(32),
-                    borderRadius: ui(8),
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: pressed ? palette.border : "transparent",
-                  })}
-                >
-                  <Text style={{ color: palette.muted, fontSize: ui(18), lineHeight: ui(20) }}>✕</Text>
-                </Pressable>
-              </View>
-            )}
-          </Card>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={!!eventPosterPreview.uri}
-        transparent
-        animationType="fade"
-        onRequestClose={closeEventPosterPreview}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: "rgba(0,0,0,0.75)",
-            justifyContent: "center",
-            padding: spacing.lg,
-          }}
-        >
-          <Pressable style={StyleSheet.absoluteFill} onPress={closeEventPosterPreview} />
-          <Card
-            style={{
-              gap: spacing.sm,
-              width: "100%",
-              maxWidth: Math.min(viewportWidth - spacing.lg * 2, 520),
-              alignSelf: "center",
-              borderWidth: 1,
-              borderColor: palette.border,
-            }}
-            padding={spacing.md}
-          >
-            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
-              {eventPosterPreview.title || t("Event poster")}
-            </Text>
-            <View
-              style={{
-                width: "100%",
-                height: Math.max(280, Math.min(viewportHeight * 0.65, 560)),
-                borderRadius: radius.md,
-                borderWidth: 1,
-                borderColor: palette.border,
-                backgroundColor: palette.card,
-                overflow: "hidden",
-              }}
-            >
-              {eventPosterPreview.uri ? (
-                <Image
-                  source={{ uri: eventPosterPreview.uri }}
-                  style={{ width: "100%", height: "100%" }}
-                  resizeMode="contain"
-                />
-              ) : null}
-            </View>
-            <Pressable
-              onPress={closeEventPosterPreview}
-              style={({ pressed }) => ({
-                alignSelf: "center",
-                width: ui(32),
-                height: ui(32),
-                borderRadius: ui(8),
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: pressed ? palette.border : "transparent",
-              })}
-            >
-              <Text style={{ color: palette.muted, fontSize: ui(18), lineHeight: ui(20) }}>✕</Text>
-            </Pressable>
-          </Card>
-        </View>
-      </Modal>
+      {eventModals}
     </Screen>
   );
 }
@@ -13503,83 +13425,61 @@ function GivingLinkScreen({ navigation, route }) {
     await Linking.openURL(shareUrl);
   };
 
+  // Current look (founder 2026-11-10 "fix all" after the old-screens audit): Ttl header, Field / OptToggle / SumRows,
+  // WideButton + AltRow pills. Same words and same behaviour as before.
   return (
-    <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          {!result ? (
-            <PrimaryButton label={creating ? t("Creating...") : t("Create link")} onPress={onCreate} disabled={creating} />
-          ) : (
-            <View style={{ gap: spacing.sm }}>
-              <PrimaryButton label={t("Share link")} variant="secondary" onPress={shareLink} />
-              <PrimaryButton label={t("Copy link")} variant="ghost" onPress={copyLink} />
-              <PrimaryButton label={t("Open link")} variant="ghost" onPress={openLink} />
-            </View>
-          )}
-          <PrimaryButton label={t("Back")} variant="ghost" onPress={() => navigation.goBack()} />
-        </View>
-      }
-    >
-      <BrandHeader />
-      <SectionTitle
-        title={t("Share a giving link")}
-        churchName={profile?.churchName}
-      />
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Ttl title={t("Share a giving link")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      {profile?.churchName ? (
+        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{profile.churchName}</Text>
+      ) : null}
 
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>{t("Details")}</Text>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted }}>{t("Fund")}</Text>
-          <Text style={{ color: palette.text, fontWeight: "700", maxWidth: "65%", textAlign: "right" }}>{fund?.name || "-"}</Text>
-        </View>
+      <Mon>{t("Details")}</Mon>
+      <SumRows rows={[{ label: t("Fund"), value: fund?.name || "-" }]} />
+      <OptToggle title={t("Allow payer to choose amount")} value={allowOpenAmount} onValueChange={setAllowOpenAmount} />
 
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Text style={{ color: palette.text, fontWeight: "700" }}>{t("Allow payer to choose amount")}</Text>
-          </View>
-          <Switch value={allowOpenAmount} onValueChange={setAllowOpenAmount} />
-        </View>
+      {!allowOpenAmount ? (
+        <>
+          <SunsetField label={t("Amount (fixed)")} value={amountFixed} onChangeText={setAmountFixed} keyboardType="decimal-pad" placeholder="100" />
+          <SumRows
+            rows={[
+              { label: t("Churpay fee"), value: linkPricingPending ? t("Calculating...") : money(pricingPreview.churpayFee) },
+              { label: t("Total charged"), value: linkPricingPending ? t("Calculating...") : money(pricingPreview.totalCharged), total: true },
+            ]}
+          />
+        </>
+      ) : null}
 
-        {!allowOpenAmount ? (
-          <>
-            <TextField label={t("Amount (fixed)")} value={amountFixed} onChangeText={setAmountFixed} keyboardType="decimal-pad" placeholder="100" />
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: palette.muted }}>{t("Churpay fee")}</Text>
-              <Text style={{ color: palette.text, fontWeight: "700" }}>{linkPricingPending ? t("Calculating...") : money(pricingPreview.churpayFee)}</Text>
-            </View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: palette.muted }}>{t("Total charged")}</Text>
-              <Text style={{ color: palette.text, fontWeight: "800" }}>{linkPricingPending ? t("Calculating...") : money(pricingPreview.totalCharged)}</Text>
-            </View>
-          </>
-        ) : null}
+      <SunsetField label={t("Message (optional)")} value={message} onChangeText={setMessage} placeholder={t("e.g. Please give on my behalf")} />
 
-        <TextField label={t("Message (optional)")} value={message} onChangeText={setMessage} placeholder={t("e.g. Please give on my behalf")} />
-
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          <View style={{ flex: 1 }}>
-            <TextField label={t("Expires (hours)")} value={expiresInHours} onChangeText={setExpiresInHours} keyboardType="number-pad" placeholder="48" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <TextField label={t("Max uses")} value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" placeholder="1" />
-          </View>
-        </View>
-
-      </Card>
+      <View style={{ flexDirection: "row", gap: ui(10) }}>
+        <SunsetField style={{ flex: 1 }} label={t("Expires (hours)")} value={expiresInHours} onChangeText={setExpiresInHours} keyboardType="number-pad" placeholder="48" />
+        <SunsetField style={{ flex: 1 }} label={t("Max uses")} value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" placeholder="1" />
+      </View>
 
       {result ? (
-        <Card style={{ alignItems: "center", gap: spacing.md }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>{t("Scan QR to pay")}</Text>
-          <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
+        <View style={{ alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), padding: ui(16) }}>
+          <Mon style={{ alignSelf: "stretch", textAlign: "center" }}>{t("Scan QR to pay")}</Mon>
+          <View style={{ padding: ui(12), backgroundColor: "#fff", borderRadius: ui(16) }}>
             <QRCode value={shareUrl} size={200} />
           </View>
-          <Text style={{ color: palette.muted, fontSize: typography.small }} numberOfLines={2}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }} numberOfLines={2}>
             {shareUrl}
           </Text>
-        </Card>
+        </View>
       ) : null}
 
       <ErrorBanner message={error} />
+      <View style={{ flex: 1 }} />
+      {!result ? (
+        <WideButton icon="share-social" label={creating ? t("Creating...") : t("Create link")} onPress={onCreate} disabled={creating} />
+      ) : (
+        <>
+          <WideButton icon="share-social" label={t("Share link")} onPress={shareLink} />
+          <AltRow actions={[{ label: t("Copy link"), onPress: copyLink }, { label: t("Open link"), onPress: openLink }]} />
+        </>
+      )}
+      <AltRow actions={[{ label: t("Back"), onPress: () => navigation.goBack(), muted: true }]} />
     </Screen>
   );
 }
@@ -18397,75 +18297,53 @@ function AdminCheckInsScreen({ navigation, route }) {
     }
   }, [printKioskLabel, selectedServiceId, services]);
 
+  // Label printer (Tablet menu › Printer). Founder 2026-11-10 "fix all": the old glass card sat clipped at the foot of
+  // the welcome screen; it is now the shared centred pop-up with the same words and controls in the current pieces.
   const renderKioskPrinterSettingsCard = () => {
     if (!canManageKioskPrinter) return null;
-    return (
-      <Card style={{ gap: spacing.md }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-          <SectionTitle
-            title={t("Label printer")}
-            subtitle={
-              printerConfig
-                ? t("Saved: {printer}", { printer: printerConfig.name || printerConfig.model || printerConfig.ip || t("Brother printer") })
-                : t("No Brother printer configured.")
-            }
-          />
-          <PrimaryButton
-            label={printerSettingsOpen ? t("Hide") : t("Printer settings")}
-            variant="ghost"
-            onPress={() => setPrinterSettingsOpen((prev) => !prev)}
-          />
-        </View>
-        {printerSettingsOpen ? (
-          <View style={{ gap: spacing.sm }}>
-            {printerStatusMessage ? (
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>{printerStatusMessage}</Text>
-            ) : null}
-            <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label={printerDiscoveryLoading ? t("Searching...") : t("Find printer")}
-                  variant="secondary"
-                  onPress={() => {
-                    void handleDiscoverPrinters();
-                  }}
-                  disabled={printerDiscoveryLoading}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label={t("Test print")}
-                  variant="ghost"
-                  onPress={() => {
-                    void handleTestPrint();
-                  }}
-                  disabled={!printerConfig}
-                />
-              </View>
-            </View>
-            <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "center" }}>
-              <TextInput
-                value={printerAddressDraft}
-                onChangeText={setPrinterAddressDraft}
-                placeholder={`${t("Address")}: 192.168.1.50`}
-                placeholderTextColor={palette.muted}
-                keyboardType="numbers-and-punctuation"
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={{
-                  flex: 1,
-                  minHeight: 44,
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  borderRadius: radius.md,
-                  paddingHorizontal: spacing.sm,
-                  color: palette.text,
-                  backgroundColor: palette.card,
-                }}
-              />
-              <PrimaryButton
-                label={t("Save")}
+    const closePrinterSettings = () => setPrinterSettingsOpen(false);
+    const printerSubtitle = printerConfig
+      ? t("Saved: {printer}", { printer: printerConfig.name || printerConfig.model || printerConfig.ip || t("Brother printer") })
+      : t("No Brother printer configured.");
+    const popup = printerSettingsOpen ? (
+      <Modal transparent animationType="fade" visible onRequestClose={closePrinterSettings}>
+        <NoticeCard illo="ob-cert" title={t("Label printer")} subtitle={printerSubtitle} actions={[{ label: t("Hide"), primary: true, onPress: closePrinterSettings }]}>
+          {printerStatusMessage ? (
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12.5) }}>{printerStatusMessage}</Text>
+          ) : null}
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            <View style={{ flex: 1 }}>
+              <DeskButton
+                label={printerDiscoveryLoading ? t("Searching...") : t("Find printer")}
                 variant="secondary"
+                onPress={() => {
+                  void handleDiscoverPrinters();
+                }}
+                disabled={printerDiscoveryLoading}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <DeskButton
+                label={t("Test print")}
+                variant="ghost"
+                onPress={() => {
+                  void handleTestPrint();
+                }}
+                disabled={!printerConfig}
+              />
+            </View>
+          </View>
+          <SunsetField
+            label={t("Address")}
+            value={printerAddressDraft}
+            onChangeText={setPrinterAddressDraft}
+            placeholder="192.168.1.50"
+            keyboardType="numbers-and-punctuation"
+            autoCapitalize="none"
+            right={
+              <SmallButton
+                label={t("Save")}
+                disabled={!printerAddressDraft.trim()}
                 onPress={() => {
                   try {
                     void handleSavePrinter(printerFromAddress(printerAddressDraft));
@@ -18473,43 +18351,44 @@ function AdminCheckInsScreen({ navigation, route }) {
                     setPrinterStatusMessage(err?.message || t("Could not save printer."));
                   }
                 }}
-                disabled={!printerAddressDraft.trim()}
               />
+            }
+          />
+          {printerResults.length ? (
+            <View style={{ gap: ui(8) }}>
+              {printerResults.map((printer, index) => {
+                const label = printer?.name || printer?.model || printer?.ip || t("Brother printer {index}", { index: index + 1 });
+                const active =
+                  String(printerConfig?.ip || "") &&
+                  String(printerConfig?.ip || "") === String(printer?.ip || "");
+                return (
+                  <SunsetRow
+                    key={`${String(printer?.ip || "")}-${index}`}
+                    icon="ob-cert"
+                    title={label}
+                    meta={[printer?.model, printer?.ip].filter(Boolean).join(" • ") || t("Tap to save")}
+                    selected={!!active}
+                    trailing={null}
+                    onPress={() => {
+                      void handleSavePrinter(printer);
+                    }}
+                  />
+                );
+              })}
             </View>
-            {printerResults.length ? (
-              <View style={{ gap: spacing.xs }}>
-                {printerResults.map((printer, index) => {
-                  const label = printer?.name || printer?.model || printer?.ip || t("Brother printer {index}", { index: index + 1 });
-                  const active =
-                    String(printerConfig?.ip || "") &&
-                    String(printerConfig?.ip || "") === String(printer?.ip || "");
-                  return (
-                    <Pressable
-                      key={`${String(printer?.ip || "")}-${index}`}
-                      onPress={() => {
-                        void handleSavePrinter(printer);
-                      }}
-                      style={({ pressed }) => ({
-                        borderWidth: 1,
-                        borderColor: active ? palette.primary : palette.border,
-                        borderRadius: radius.md,
-                        backgroundColor: active ? palette.focus : palette.card,
-                        padding: spacing.sm,
-                        opacity: pressed ? 0.78 : 1,
-                      })}
-                    >
-                      <Text style={{ color: palette.text, fontWeight: "800" }}>{label}</Text>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        {[printer?.model, printer?.ip].filter(Boolean).join(" • ") || t("Tap to save")}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </Card>
+          ) : null}
+        </NoticeCard>
+      </Modal>
+    ) : null;
+    if (kioskRedesignEnabled) return popup;
+    return (
+      <>
+        <Opt
+          items={[{ label: t("Label printer"), value: printerSubtitle }]}
+          trailing={<SmallButton tone="ghost" label={printerSettingsOpen ? t("Hide") : t("Printer settings")} onPress={() => setPrinterSettingsOpen((prev) => !prev)} />}
+        />
+        {popup}
+      </>
     );
   };
 
@@ -20918,82 +20797,32 @@ function AdminCheckInsScreen({ navigation, route }) {
           </DeskCard>
 
           {canMemberLive ? (
-            <DeskCard style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{t("Live attendance")}</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                <View
-                  style={{
-                    width: "48%",
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                    borderRadius: ui(14),
-                    backgroundColor: palette.background,
-                    padding: spacing.sm,
-                    gap: 4,
-                  }}
-                >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Total")}</Text>
-                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{effectiveAttendanceTotal}</Text>
-                </View>
-                <View
-                  style={{
-                    width: "48%",
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                    borderRadius: ui(14),
-                    backgroundColor: palette.background,
-                    padding: spacing.sm,
-                    gap: 4,
-                  }}
-                >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Usher")}</Text>
-                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{summary.usherCount}</Text>
-                </View>
-                <View
-                  style={{
-                    width: "48%",
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                    borderRadius: ui(14),
-                    backgroundColor: palette.background,
-                    padding: spacing.sm,
-                    gap: 4,
-                  }}
-                >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Tap/QR")}</Text>
-                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
-                    {summary.tapCount + summary.qrCount}
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    width: "48%",
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                    borderRadius: ui(14),
-                    backgroundColor: palette.background,
-                    padding: spacing.sm,
-                    gap: 4,
-                  }}
-                >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Giving")}</Text>
-                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
-                    {Number(summary.givingCashAmount || 0) > 0
-                      ? money(summary.givingCashAmount)
-                      : Number(summary.givingDigitalNotedCount || 0) > 0
-                      ? t("{givingDigitalNotedCount} noted", { givingDigitalNotedCount: summary.givingDigitalNotedCount })
-                      : doorGivingMode === "cash"
-                      ? money(doorCashAmountValue || 0)
-                      : doorGivingMode === "alreadyDigital"
-                      ? t("Noted")
-                      : "-"}
-                  </Text>
-                </View>
-              </View>
+            /* The admin Home's stat tiles instead of grey bordered boxes (founder 2026-11-10 "fix all"). Same labels. */
+            <View style={{ gap: ui(8) }}>
+              <Mon>{t("Live attendance")}</Mon>
+              <PTwo items={[{ value: String(effectiveAttendanceTotal), label: t("Total") }, { value: String(summary.usherCount), label: t("Usher") }]} />
+              <PTwo
+                items={[
+                  { value: String(summary.tapCount + summary.qrCount), label: t("Tap/QR") },
+                  {
+                    value:
+                      Number(summary.givingCashAmount || 0) > 0
+                        ? money(summary.givingCashAmount)
+                        : Number(summary.givingDigitalNotedCount || 0) > 0
+                        ? t("{givingDigitalNotedCount} noted", { givingDigitalNotedCount: summary.givingDigitalNotedCount })
+                        : doorGivingMode === "cash"
+                        ? money(doorCashAmountValue || 0)
+                        : doorGivingMode === "alreadyDigital"
+                        ? t("Noted")
+                        : "-",
+                    label: t("Giving"),
+                  },
+                ]}
+              />
               <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 Last check-in: {summary.lastCheckInAt ? formatDateTimeLabel(summary.lastCheckInAt) : "-"}
               </Text>
-            </DeskCard>
+            </View>
           ) : null}
           </View>
         </View>
@@ -21774,22 +21603,31 @@ function AdminCheckInsScreen({ navigation, route }) {
                   key: "PROFILED",
                   label: t("Profiled child"),
                   meta: t("Search parent first."),
+                  icon: "ob-child",
                 },
                 {
                   key: "WALK_IN",
                   label: t("Walk-in child"),
                   meta: t("Add by name."),
+                  icon: "il-greeter",
                 },
                 {
                   key: "PICKUP",
                   label: t("Pickup"),
                   meta: t("Open check-outs."),
+                  icon: "ob-house",
                 },
               ].map((tile) => {
                 const active = childrenDeskFlow === tile.key;
                 return (
-                  <Pressable
+                  /* picture tiles like the rest of the app instead of bordered boxes with OPEN / VIEW (founder 2026-11-10) */
+                  <SunsetTile
                     key={tile.key}
+                    label={tile.label}
+                    hint={tile.meta}
+                    icon={tile.icon}
+                    selected={active}
+                    style={{ flexBasis: "31%", flexGrow: 1, ...(active ? null : { backgroundColor: palette.background }) }}
                     onPress={() => {
                       setChildrenDeskFlow(tile.key);
                       setError("");
@@ -21808,26 +21646,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         setChildrenRosterMode("");
                       }
                     }}
-                    style={({ pressed }) => ({
-                      flexBasis: "31%",
-                      flexGrow: 1,
-                      minHeight: 124,
-                      borderRadius: ui(14),
-                      borderWidth: 1,
-                      borderColor: active ? palette.primary : palette.border,
-                      backgroundColor: active ? palette.focus : palette.card,
-                      paddingVertical: spacing.md,
-                      paddingHorizontal: spacing.md,
-                      gap: spacing.xs,
-                      opacity: pressed ? 0.88 : 1,
-                    })}
-                  >
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14), flex: 1 }}>{tile.label}</Text>
-                      <DeskStatus label={active ? "OPEN" : "VIEW"} active={active} />
-                    </View>
-                    <Text style={{ color: palette.muted, fontSize: ui(12) }}>{tile.meta}</Text>
-                  </Pressable>
+                  />
                 );
               })}
             </View>
@@ -23942,42 +23761,39 @@ function RootNavigator() {
         visible={!kioskSession && !!inactivityMessage && inactivityMessage?.type !== "expired"}
         onRequestClose={() => setInactivityMessage(null)}
       >
-        <View style={styles.modalBackdrop}>
-          <Card style={{ width: "100%", maxWidth: 520, gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
-                {inactivityMessage?.title || "Alert"}
-              </Text>
-              <Text style={{ color: palette.muted, lineHeight: 22 }}>{inactivityMessage?.body || " "}</Text>
-            </View>
-            {inactivityMessage?.type === "warning" ? (
-              <View style={{ gap: spacing.sm }}>
-                <PrimaryButton
-                  label="Stay signed in"
-                  onPress={() => {
-                    setInactivityMessage(null);
-                    lastActivityRef.current = Date.now();
-                    scheduleInactivityTimer();
-                  }}
-                />
-                <PrimaryButton
-                  label="Log out"
-                  variant="ghost"
-                  onPress={async () => {
-                    setInactivityMessage(null);
-                    try {
-                      await logout({ keepBiometricSession: true });
-                    } catch (_err) {
-                      // no-op
-                    }
-                  }}
-                />
-              </View>
-            ) : (
-              <PrimaryButton label="OK" onPress={() => setInactivityMessage(null)} />
-            )}
-          </Card>
-        </View>
+        {/* Every pop-up in the app's own look (2026-10-14 rule): the shared centred card with a picture. Was the old
+            glass card with English-only buttons (founder 2026-11-10 "fix all"). Same words, now translated. */}
+        <NoticeCard
+          illo="il-keys"
+          title={tr(inactivityMessage?.title || "Still there?")}
+          text={inactivityMessage?.body ? tr(inactivityMessage.body) : ""}
+          actions={
+            inactivityMessage?.type === "warning"
+              ? [
+                  {
+                    label: tr("Log out"),
+                    onPress: async () => {
+                      setInactivityMessage(null);
+                      try {
+                        await logout({ keepBiometricSession: true });
+                      } catch (_err) {
+                        // no-op
+                      }
+                    },
+                  },
+                  {
+                    label: tr("Stay signed in"),
+                    primary: true,
+                    onPress: () => {
+                      setInactivityMessage(null);
+                      lastActivityRef.current = Date.now();
+                      scheduleInactivityTimer();
+                    },
+                  },
+                ]
+              : [{ label: tr("OK"), primary: true, onPress: () => setInactivityMessage(null) }]
+          }
+        />
       </Modal>
 
     </View>

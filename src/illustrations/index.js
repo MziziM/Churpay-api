@@ -16,6 +16,7 @@ export { default as ObRoof, ObRoofRatio } from './ObRoof';
 export { default as ObShirt, ObShirtRatio } from './ObShirt';
 export { default as ObBowl, ObBowlRatio } from './ObBowl';
 export { default as ObCert, ObCertRatio } from './ObCert';
+export { default as ObChecklist, ObChecklistRatio } from './ObChecklist';
 export { default as IlUsher, IlUsherRatio } from './IlUsher';
 export { default as IlSunday, IlSundayRatio } from './IlSunday';
 export { default as ObHouse, ObHouseRatio } from './ObHouse';
@@ -57,6 +58,7 @@ export const BY_ID = {
   'ob-shirt': 'ObShirt',
   'ob-bowl': 'ObBowl',
   'ob-cert': 'ObCert',
+  'ob-checklist': 'ObChecklist',
   'il-usher': 'IlUsher',
   'il-sunday': 'IlSunday',
   'ob-house': 'ObHouse',

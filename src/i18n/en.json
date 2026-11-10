@@ -2764,5 +2764,14 @@
   "Anything else your pastor should know": "Anything else your pastor should know",
   "Which member": "Which member",
   "Tell my pastor": "Tell my pastor",
-  "Write which member this is for.": "Write which member this is for."
+  "Write which member this is for.": "Write which member this is for.",
+  "Still there?": "Still there?",
+  "For your security, we’ll sign you out soon due to inactivity.": "For your security, we’ll sign you out soon due to inactivity.",
+  "Stay signed in": "Stay signed in",
+  "OK": "OK",
+  "Coming less often than before. Last at a service on {date}.": "Coming less often than before. Last at a service on {date}.",
+  "Coming less often than before.": "Coming less often than before.",
+  "Missed the last three weeks. Last checked in on {date}.": "Missed the last three weeks. Last checked in on {date}.",
+  "Missed the last three weeks.": "Missed the last three weeks.",
+  "First service on {date}.": "First service on {date}."
 }
