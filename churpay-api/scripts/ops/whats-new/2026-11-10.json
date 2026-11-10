@@ -10,5 +10,11 @@
     "title": "Event tickets open in the app again",
     "body": "Members tap View ticket on Church Life › Events to show their ticket and QR code at the door. Groups and giving links have the new look too.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T12:00:00+02:00",
+    "title": "Close the books, and a file for your accountant",
+    "body": "Finance › Reports › Close and export: close a finished month so nothing in it can change, and download the journal for Xero, Sage or Pastel.",
+    "audience": "PAYING"
   }
 ]
