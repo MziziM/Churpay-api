@@ -5,6 +5,7 @@ import { CARD_MACHINE_CHANNEL, CARD_MACHINE_DEVICE_MODE, CARD_MACHINE_PROVIDER, 
 import { churchVolumes, recentMonths } from "./card-giving-volume.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import { listWappointIssues, runWappointCheck, wappointCheckConfig, wappointCheckSummary } from "./wappoint-check.js";
+import { PAYMENT_RANGES, cardPaymentSummary, listCardPayments } from "./card-giving-payments.js";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,6 +26,15 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
       res.status(status).json({ error: status === 500 ? "Could not complete that. Please try again." : e.message });
     }
   };
+
+  // Every card payment, like WAPPoint's own transaction list (founder 2026-11-10): the numbers at the top and each
+  // gift in the chosen days, approved or not. Filters, search and the CSV are on the page.
+  r.get("/card-giving/payments", requireOwner, wrap(async (req, res) => {
+    const range = PAYMENT_RANGES.includes(String(req.query.range || "")) ? String(req.query.range) : "today";
+    const churchId = UUID.test(String(req.query.churchId || "")) ? String(req.query.churchId) : null;
+    const [list, summary] = await Promise.all([listCardPayments(db, { range, churchId }), cardPaymentSummary(db)]);
+    res.json({ ok: true, range, from: list.from, to: list.to, payments: list.rows, summary });
+  }));
 
   r.get("/card-giving", requireOwner, wrap(async (_req, res) => {
     const [churches, all] = await Promise.all([
