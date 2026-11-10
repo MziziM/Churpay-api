@@ -234,6 +234,8 @@ import {
   BroadcastComposerScreen,
   CareDetailScreen,
   PTwo,
+  GrowthNote,
+  GROWTH_ONLY_MESSAGE,
 } from "./src/screens/PastorScreens";
 import { AdminWorkspaceScreen } from "./src/screens/AdminWorkspaceScreens";
 import { typeIsoDate } from "./src/utils/dateTyping";
@@ -2307,6 +2309,8 @@ const Body = ({ children, muted }) => {
 const ErrorBanner = ({ message }) => {
   const { palette, spacing, typography, fonts } = useTheme();
   if (!message) return null;
+  // a Growth part on a Starter church (2026-11-10): the quiet note, not a red error
+  if (message === GROWTH_ONLY_MESSAGE || message === tr(GROWTH_ONLY_MESSAGE)) return <GrowthNote />;
   return (
     <Card
       style={{
@@ -9266,8 +9270,10 @@ function ChurchLifeScreen({ navigation, route }) {
       { key: "family", label: "My family", meta: t("Everyone in your home") },
       { key: "household", label: "Add a child", meta: t("Profiles and pickup") },
     ];
-    return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
-  }, [activeChildrenPickupItems.length, visibleChurchLifeActionKeys]);
+    // Starter (2026-11-10): only the Starter tools the server lists; Growth tiles are not shown to members at all.
+    const starterKeys = status?.starter ? new Set(Array.isArray(status?.starterFeatures) ? status.starterFeatures : []) : null;
+    return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key) && (!starterKeys || starterKeys.has(item.key)));
+  }, [activeChildrenPickupItems.length, visibleChurchLifeActionKeys, status?.starter, status?.starterFeatures]);
   const churchLifeLogoUri = getChurchLogoUri(profile);
   const churchLifeSecondaryActions = useMemo(
     () =>
@@ -9339,6 +9345,7 @@ function ChurchLifeScreen({ navigation, route }) {
     return (
       isLikelyNetworkError(err) ||
       err?.code === "REQUEST_TIMEOUT" ||
+      statusCode === 402 || // a Growth tool on a Starter church (2026-11-10): nothing to show, not an error
       statusCode === 403 ||
       statusCode === 404 ||
       statusCode === 429 ||
@@ -9821,7 +9828,7 @@ function ChurchLifeScreen({ navigation, route }) {
   }, [navigation, loadChurchLife]);
 
   useEffect(() => {
-    if (!status?.active || kioskMode) return undefined;
+    if (!status?.active || status?.starter || kioskMode) return undefined;
     let cancelled = false;
     const refreshActiveChildren = async () => {
       try {

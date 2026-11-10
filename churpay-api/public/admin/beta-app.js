@@ -1098,9 +1098,15 @@
     }
     // A 403 that says the tool needs a bigger plan is not a broken feed: the page shows the plan message instead.
     function betaRecordPlanGate(path, err){
-      if(!err || Number(err.status) !== 403) return false;
+      if(!err) return false;
       var text = String(err.message || '');
-      if(!/plan/i.test(text)) return false;
+      // Church Life on Starter (2026-11-10): a Growth tool answers 402 "This is part of Churpay Growth." — the page
+      // shows the plan message, the feed is not counted as broken.
+      var growthOnly = Number(err.status) === 402 && err.code === 'CHURPAY_GROWTH_ACTIVE_REQUIRED';
+      if(!growthOnly){
+        if(Number(err.status) !== 403) return false;
+        if(!/plan/i.test(text)) return false;
+      }
       live.planGates = live.planGates || {};
       live.planGates[String(path || '').split('?')[0]] = text;
       return true;
@@ -3906,7 +3912,12 @@
         'STARTER'
       ).trim().toUpperCase();
     }
+    // Church Life on Starter (2026-11-10): the server sends churchOperations.starter; only the basics show.
+    var BETA_STARTER_LIFE_SECTIONS = ['attendance','services','calendar','check-in','care','prayer'];
+    var BETA_STARTER_HIDDEN_ACTIONS = ['createFollowup','runAutoFollowups'];
+    function betaChurchLifeStarter(){ return !!(live.portalAccess && live.portalAccess.churchOperations && live.portalAccess.churchOperations.starter); }
     function betaSectionTierAllowed(panelName, sectionKey){
+      if(panelName === 'life' && betaChurchLifeStarter()) return BETA_STARTER_LIFE_SECTIONS.indexOf(sectionKey) >= 0;
       if(panelName !== 'giving') return true;
       var tier = betaPlatformTierCode();
       var advanced = ['GROWTH','CHURCH_PLUS','ENTERPRISE'].indexOf(tier) >= 0;
@@ -8633,6 +8644,8 @@
       var details = (sectionPageDetails[panelName] && sectionPageDetails[panelName][key]) || {};
       var action = details.action || '';
       var actions = arrayOf(details.actions);
+      // Starter (2026-11-10): Care shows apologies; follow-ups are Growth, so their buttons are not offered
+      if(panelName === 'life' && betaChurchLifeStarter()) actions = actions.filter(function(a){ return BETA_STARTER_HIDDEN_ACTIONS.indexOf(a) < 0; });
       var page = ensureSectionPage(panel);
       page.removeAttribute('data-action-page');
       clear(page);

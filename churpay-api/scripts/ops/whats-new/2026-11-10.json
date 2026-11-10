@@ -70,5 +70,11 @@
     "title": "Your own chart of accounts and journals",
     "body": "Finance › Ledger: your own chart of accounts, which account each category posts to, and journals for opening balances and adjustments.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T13:00:00+02:00",
+    "title": "Church Life basics are now on Starter",
+    "body": "Members can check in, send apologies and prayer requests, see what's on and add their family. You see them in Church Life.",
+    "audience": "STARTER"
   }
 ]

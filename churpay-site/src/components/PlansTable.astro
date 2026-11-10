@@ -5,7 +5,7 @@ import data from '../data/plans.json';
 const plans = data.plans;
 const objs = { starter: 'ob-gift', growth: 'ob-church', churchplus: 'ob-globe' };
 const rowObj = { starter: 'ob-qr', growth: 'ob-coins', churchplus: 'ob-coins' };
-const opsObj = { growth: 'ob-people', churchplus: 'ob-cert' };
+const opsObj = { starter: 'ob-cal', growth: 'ob-people', churchplus: 'ob-cert' }; // Starter's Church Life basics (2026-11-10)
 const pct = (p) => p.feePct ? `R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%, at most R25` : 'No fee for members';
 // the app's rule (churpay-api/src/platform-fees.js platformFeeFor): no R2,50 under R50, never more than R25 a gift
 const platformFee = (p, gift) => Math.min((gift < 50 ? 0 : p.feeFixed) + gift * p.feePct, 25);

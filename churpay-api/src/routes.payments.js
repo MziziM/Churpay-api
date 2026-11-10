@@ -587,6 +587,51 @@ const CHURCH_LIFE_ROLE_TAB_DEFAULTS = Object.freeze({
   // no "dashboard": Home carries giving totals, and the secretary sees no money. They open on Church Life.
   secretary: ["operations"],
 });
+// Church Life on Starter (founder 2026-11-10, option 1): a Starter church gets the member basics free (check in, can't
+// attend, prayer, what's on, my family, add a child) and its staff get the screens that answer them. Everything else
+// in Church Life stays on Growth. Staff routes opt in with the *Starter guards below; the permission check then lets a
+// Starter church through only for these permissions.
+const STARTER_CHURCH_LIFE_PERMISSIONS = new Set([
+  "ops.overview.read",
+  "ops.attendance.read",
+  "ops.attendance.write",
+  "services.read",
+  "services.write",
+  "checkins.live.read",
+  "checkins.usher.write",
+  "checkins.attendance.write",
+  "checkins.contact.read",
+  "checkins.import.write",
+  "apologies.read",
+  "prayer.requests.read",
+  "prayer.requests.write",
+  "prayer.assignments.read",
+  "prayer.assignments.write",
+  "prayer.sensitive.read",
+  "profiles.read",
+  "profiles.write",
+  "profiles.consent.read",
+  "profiles.consent.write",
+]);
+// What a Starter church's portal shows inside Church Life; the rest of the pills say "On Growth".
+// The app's Church Life tools a Starter church gets (the tile keys in App.js).
+const STARTER_CHURCH_LIFE_FEATURES = Object.freeze(["checkin", "apologies", "prayer", "calendar", "family", "household"]);
+const STARTER_CHURCH_LIFE_VIEWS = Object.freeze(["overview", "attendance", "services", "prayer"]);
+const GROWTH_ONLY_MESSAGE = "This is part of Churpay Growth.";
+function growthOnlyResponse(res, subscription, computed) {
+  return res.status(402).json({
+    error: GROWTH_ONLY_MESSAGE,
+    code: CHURCH_LIFE_ACCESS_REQUIRED_CODE,
+    growthOnly: true,
+    reason: computed?.reason || "subscription_inactive",
+    accessLevel: computed?.accessLevel,
+    banner: computed?.banner,
+    subscription: subscription
+      ? { ...subscription, hasAccess: false, reason: computed?.reason, accessLevel: computed?.accessLevel, banner: computed?.banner }
+      : undefined,
+  });
+}
+
 const CHURCH_LIFE_PERMISSIONS = Object.freeze({
   super: ["*"],
   admin: ["*"],
@@ -1071,8 +1116,8 @@ function getChurchLifeAccess(req) {
   return access;
 }
 
-function requireChurchLifeStaff(req, res, next) {
-  return requireAuth(req, res, async () => {
+function makeChurchLifeStaffGuard({ starterOk = false } = {}) {
+  return (req, res, next) => requireAuth(req, res, async () => {
     try {
       const kioskMode = isKioskAccount(req.user);
       const role = normalizeChurchStaffRole(req.user?.role);
@@ -1089,14 +1134,12 @@ function requireChurchLifeStaff(req, res, next) {
         const subscription = await loadChurchOperationsSubscription(churchId);
         if (!hasChurchOperationsAccess(subscription)) {
           const computed = computeSubscriptionAccess(subscription);
-          return res.status(402).json({
-            error: "ChurPay Growth Church Life access is locked.",
-            code: CHURCH_LIFE_ACCESS_REQUIRED_CODE,
-            reason: computed.reason || "subscription_inactive",
-            accessLevel: computed.accessLevel,
-            banner: computed.banner,
-            subscription: { ...subscription, hasAccess: false, reason: computed.reason, accessLevel: computed.accessLevel, banner: computed.banner },
-          });
+          if (!starterOk) return growthOnlyResponse(res, subscription, computed);
+          // Starter: through, but the permission check below only allows STARTER_CHURCH_LIFE_PERMISSIONS
+          req.churchLifeStarterOnly = true;
+          req.churchOperationsSubscription = { ...subscription, hasAccess: false, starter: true };
+          getChurchLifeAccess(req);
+          return next();
         }
         req.churchOperationsSubscription = { ...subscription, hasAccess: true };
       }
@@ -1109,10 +1152,15 @@ function requireChurchLifeStaff(req, res, next) {
     }
   });
 }
+const requireChurchLifeStaff = makeChurchLifeStaffGuard();
+const requireChurchLifeStaffStarter = makeChurchLifeStaffGuard({ starterOk: true });
 
 function requireChurchLifePermission(permission, message = "Forbidden") {
   return (req, res, next) => {
     const access = getChurchLifeAccess(req);
+    if (req.churchLifeStarterOnly && !STARTER_CHURCH_LIFE_PERMISSIONS.has(String(permission || "").trim())) {
+      return growthOnlyResponse(res);
+    }
     if (hasChurchLifePermission(access, permission)) return next();
     return res.status(403).json({
       error: message,
@@ -1129,7 +1177,9 @@ function requireChurchLifeAnyPermission(permissions, message = "Forbidden") {
     : [];
   return (req, res, next) => {
     const access = getChurchLifeAccess(req);
-    if (required.some((permission) => hasChurchLifePermission(access, permission))) return next();
+    const usable = req.churchLifeStarterOnly ? required.filter((permission) => STARTER_CHURCH_LIFE_PERMISSIONS.has(permission)) : required;
+    if (req.churchLifeStarterOnly && !usable.length) return growthOnlyResponse(res);
+    if (usable.some((permission) => hasChurchLifePermission(access, permission))) return next();
     return res.status(403).json({
       error: message,
       code: CHURCH_LIFE_PERMISSION_DENIED_CODE,
@@ -1208,16 +1258,20 @@ async function computeAdminPortalAccess({ role, churchId }) {
     if (err?.code !== "42703" && err?.code !== "42P01") throw err;
   }
 
+  // Starter (2026-11-10): the Church Life tab stays, showing only STARTER_CHURCH_LIFE_VIEWS; Comms is Growth.
+  const starterChurchLife = !operationsEnabled
+    ? { starter: true, starterViews: STARTER_CHURCH_LIFE_VIEWS.slice() }
+    : { starter: false, starterViews: null };
   if (normalizedRole === "admin" || normalizedRole === "super") {
     let allowedTabs = operationsEnabled
       ? ADMIN_PORTAL_TABS.slice()
-      : ADMIN_PORTAL_TABS.filter((tab) => tab !== "operations" && tab !== "communications");
+      : ADMIN_PORTAL_TABS.filter((tab) => tab !== "communications");
     if (!payrollEnabled) allowedTabs = allowedTabs.filter((tab) => tab !== "payroll");
     return {
       role: normalizedRole,
       allowedTabs,
       settings,
-      churchOperations: { ...churchOperations, hasAccess: operationsEnabled },
+      churchOperations: { ...churchOperations, hasAccess: operationsEnabled, ...starterChurchLife },
     };
   }
 
@@ -1247,7 +1301,7 @@ async function computeAdminPortalAccess({ role, churchId }) {
   }
 
   if (!operationsEnabled) {
-    allowedTabs = allowedTabs.filter((tab) => tab !== "operations" && tab !== "communications");
+    allowedTabs = allowedTabs.filter((tab) => tab !== "communications");
   }
   allowedTabs = allowedTabs.filter((tab) => tab !== "payroll");
   if (!allowedTabs.length) {
@@ -1258,7 +1312,7 @@ async function computeAdminPortalAccess({ role, churchId }) {
     role: normalizedRole,
     allowedTabs,
     settings,
-    churchOperations: { ...churchOperations, hasAccess: !!churchOperations?.hasAccess },
+    churchOperations: { ...churchOperations, hasAccess: !!churchOperations?.hasAccess, ...starterChurchLife },
   };
 }
 
@@ -7307,53 +7361,52 @@ function hasStrictChurchOperationsActive(subscription) {
   return hasChurchOperationsAccess(subscription);
 }
 
-async function requireChurchGrowthActive(req, res, next) {
-  try {
-    const role = normalizeChurchStaffRole(req.user?.role);
-    const churchId = requireChurch(req, res);
-    if (!churchId) return;
+// Church Life plan gate. Strict (the default): Growth or better, for everyone, members included (before 2026-11-10
+// members were let through on Starter, so they could send requests no staff member could open). The Starter variant
+// lets a Starter church through for the basics; staff are then held to STARTER_CHURCH_LIFE_PERMISSIONS.
+function makeChurchGrowthGuard({ starterOk = false } = {}) {
+  return async function churchGrowthGuard(req, res, next) {
+    try {
+      const role = normalizeChurchStaffRole(req.user?.role);
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
 
-    if (role === "super") return next();
+      if (role === "super") return next();
 
-    const subscription = await loadChurchOperationsSubscription(churchId);
-    const computed = computeSubscriptionAccess(subscription);
-    const allowMemberFacingBypass = role !== "admin" && role !== "super";
-    if (!hasStrictChurchOperationsActive(subscription) && !allowMemberFacingBypass) {
-      return res.status(403).json({
-        error: "ChurPay Growth Church Life access is locked.",
-        code: CHURCH_LIFE_ACCESS_REQUIRED_CODE,
-        reason: computed.reason || "subscription_inactive",
+      const subscription = await loadChurchOperationsSubscription(churchId);
+      const computed = computeSubscriptionAccess(subscription);
+      const growth = hasStrictChurchOperationsActive(subscription);
+      if (!growth && !starterOk) return growthOnlyResponse(res, subscription, computed);
+      if (!growth) req.churchLifeStarterOnly = true;
+
+      try {
+        await ensureChurchMemberIdentifiers(churchId);
+      } catch (err) {
+        if (err?.code === "42P01" || err?.code === "42703") {
+          return res.status(503).json({
+            error: "Church Life features are not available yet. Run migrations and retry.",
+          });
+        }
+        throw err;
+      }
+
+      req.churchOperationsSubscription = {
+        ...subscription,
+        hasAccess: computed.hasAccess,
+        reason: computed.reason,
         accessLevel: computed.accessLevel,
         banner: computed.banner,
-        subscription: { ...subscription, hasAccess: false, reason: computed.reason, accessLevel: computed.accessLevel, banner: computed.banner },
-      });
-    }
-
-    try {
-      await ensureChurchMemberIdentifiers(churchId);
+        starter: !growth,
+      };
+      return next();
     } catch (err) {
-      if (err?.code === "42P01" || err?.code === "42703") {
-        return res.status(503).json({
-          error: "Church Life features are not available yet. Run migrations and retry.",
-        });
-      }
-      throw err;
+      console.error("[church-life] active guard error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
     }
-
-    req.churchOperationsSubscription = {
-      ...subscription,
-      hasAccess: computed.hasAccess,
-      reason: computed.reason,
-      accessLevel: computed.accessLevel,
-      banner: computed.banner,
-      memberAccessBypass: !computed.hasAccess && allowMemberFacingBypass,
-    };
-    return next();
-  } catch (err) {
-    console.error("[church-life] active guard error", err?.message || err, err?.stack);
-    return res.status(500).json({ error: "Internal server error" });
-  }
+  };
 }
+const requireChurchGrowthActive = makeChurchGrowthGuard();
+const requireChurchLifeStarter = makeChurchGrowthGuard({ starterOk: true });
 
 // A picture the church chose from the illustration set; anything else (or blank) means Auto.
 function cleanIllo(value) {
@@ -14455,6 +14508,9 @@ function requireChurchAdminRole(req, res) {
 }
 
 async function requireChurchOperationsAccess(req, res, next) {
+  // A route that opted into Church Life on Starter (a *Starter guard ran first) is held to the Starter permissions by
+  // the permission check that follows; every other route still needs Growth here.
+  if (req.churchLifeStarterOnly) return next();
   try {
     const role = String(req.user?.role || "").toLowerCase();
     const churchId = requireChurch(req, res);
@@ -22666,7 +22722,7 @@ router.post("/admin/church-operations/subscription/cancel", requireAdmin, async 
 
 router.get(
   "/admin/operations/overview",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
   requireChurchOperationsAccess,
   requireChurchLifePermission("ops.overview.read"),
@@ -22970,8 +23026,8 @@ router.get(
 
 router.get(
   "/pastor/overview",
-  requireChurchLifeStaff,
-  requireChurchGrowthActive,
+  requireChurchLifeStaffStarter,
+  requireChurchLifeStarter,
   requireChurchOperationsAccess,
   requireChurchLifePermission("ops.overview.read"),
   async (req, res) => {
@@ -23641,9 +23697,9 @@ router.get(
 
 router.get(
   "/admin/campuses",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.read"),
   async (req, res) => {
     try {
@@ -23812,7 +23868,7 @@ router.patch(
 
 router.get(
   "/admin/operations/attendance",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
   requireChurchOperationsAccess,
   requireChurchLifePermission("ops.attendance.read"),
@@ -23890,7 +23946,7 @@ router.get(
 
 router.post(
   "/admin/operations/attendance",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
   requireChurchOperationsAccess,
   requireChurchLifePermission("ops.attendance.write"),
@@ -25795,9 +25851,10 @@ router.get("/church-life/status", requireAuth, async (req, res) => {
 
     const subscription = await loadChurchOperationsSubscription(churchId);
     const computed = computeSubscriptionAccess(subscription);
-    const role = normalizeChurchStaffRole(req.user?.role);
-    const allowMemberFacingBypass = role !== "admin" && role !== "super";
-    const active = computed.hasAccess || allowMemberFacingBypass;
+    // Church Life is open on every plan since 2026-11-10: Starter gets the basics (starter: true, starterFeatures),
+    // Growth gets everything. The app shows only the Starter tools when starter is true.
+    const active = true;
+    const starter = !computed.hasAccess;
     let member = await loadMember(req.user.id);
 
     if (active) {
@@ -25822,7 +25879,8 @@ router.get("/church-life/status", requireAuth, async (req, res) => {
       accessLevel: computed.accessLevel,
       banner: computed.banner,
       growthLocked: !computed.hasAccess,
-      memberAccessBypass: !computed.hasAccess && allowMemberFacingBypass,
+      starter,
+      starterFeatures: starter ? STARTER_CHURCH_LIFE_FEATURES : null,
       memberId: String(member?.member_id || "").trim() || null,
       subscription: {
         ...subscription,
@@ -25838,7 +25896,7 @@ router.get("/church-life/status", requireAuth, async (req, res) => {
   }
 });
 
-router.get("/church-life/services", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.get("/church-life/services", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -25946,7 +26004,7 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
   }
 });
 
-router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/check-ins", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -26152,7 +26210,7 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
   }
 });
 
-router.post("/church-life/apologies", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/apologies", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29352,7 +29410,7 @@ router.patch("/church-life/volunteer-schedules/:scheduleId/respond", requireAuth
   }
 });
 
-router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/prayer-requests", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29466,7 +29524,7 @@ router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActi
   }
 });
 
-router.get("/church-life/prayer-requests", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.get("/church-life/prayer-requests", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29531,7 +29589,7 @@ router.get("/church-life/prayer-requests", requireAuth, requireChurchGrowthActiv
   }
 });
 
-router.get("/church-life/prayer/inbox", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.get("/church-life/prayer/inbox", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29671,7 +29729,7 @@ router.get("/church-life/prayer/inbox", requireAuth, requireChurchGrowthActive, 
   }
 });
 
-router.post("/church-life/prayer/:requestId/assign", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/prayer/:requestId/assign", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29774,7 +29832,7 @@ router.post("/church-life/prayer/:requestId/assign", requireAuth, requireChurchG
   }
 });
 
-router.post("/church-life/prayer/:requestId/close", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/prayer/:requestId/close", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29840,7 +29898,7 @@ router.post("/church-life/prayer/:requestId/close", requireAuth, requireChurchGr
   }
 });
 
-router.post("/church-life/prayer/:requestId/start", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/prayer/:requestId/start", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29906,7 +29964,7 @@ router.post("/church-life/prayer/:requestId/start", requireAuth, requireChurchGr
   }
 });
 
-router.post("/church-life/prayer/:requestId/reopen", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/prayer/:requestId/reopen", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -29975,9 +30033,9 @@ router.post("/church-life/prayer/:requestId/reopen", requireAuth, requireChurchG
 
 router.get(
   "/admin/church-life/services",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.read"),
   async (req, res) => {
     try {
@@ -30143,9 +30201,9 @@ router.get(
 
 router.get(
   "/admin/church-life/services/:serviceId/stream-link",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.read"),
   async (req, res) => {
     try {
@@ -30188,9 +30246,9 @@ router.get(
 
 router.get(
   "/admin/church-life/check-in-link",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.read"),
   async (req, res) => {
     try {
@@ -30249,9 +30307,9 @@ router.get(
 
 router.get(
   "/admin/church-life/check-in-qr-download",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.read"),
   async (req, res) => {
     const value = String(req.query?.value || "").trim();
@@ -30293,9 +30351,9 @@ router.get(
 
 router.get(
   "/admin/church-life/services/:serviceId/check-in-link",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.read"),
   async (req, res) => {
     try {
@@ -30351,9 +30409,9 @@ router.get(
 
 router.post(
   "/admin/church-life/services",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.write"),
   async (req, res) => {
     try {
@@ -30461,9 +30519,9 @@ router.post(
 
 router.patch(
   "/admin/church-life/services/:serviceId",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.write"),
   async (req, res) => {
     try {
@@ -30606,9 +30664,9 @@ router.patch(
 
 router.delete(
   "/admin/church-life/services/:serviceId",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("services.write"),
   async (req, res) => {
     try {
@@ -30713,9 +30771,9 @@ router.delete(
 
 router.post(
   "/admin/church-life/check-ins/usher",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("checkins.usher.write"),
   async (req, res) => {
     try {
@@ -31242,9 +31300,9 @@ router.post(
 
 router.get(
   "/admin/church-life/check-ins/members",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("checkins.usher.write"),
   async (req, res) => {
     try {
@@ -31915,9 +31973,9 @@ router.post(
 
 router.post(
   "/admin/church-life/check-ins/register-member",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifeAnyPermission(["checkins.usher.write", "children.checkins.write"]),
   async (req, res) => {
     try {
@@ -32362,9 +32420,9 @@ router.patch("/admin/me/portal-preferences", requireStaff, async (req, res) => {
 
 router.get(
   "/admin/church-life/check-ins/live",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("checkins.live.read"),
   async (req, res) => {
     try {
@@ -32790,9 +32848,9 @@ router.get(
 
 router.post(
   "/admin/church-life/check-ins/auto-mark",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("checkins.attendance.write"),
   async (req, res) => {
     try {
@@ -32976,9 +33034,9 @@ router.post(
 
 router.post(
   "/admin/church-life/check-ins/import-csv",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("checkins.import.write"),
   async (req, res) => {
     try {
@@ -33124,9 +33182,9 @@ router.post(
 
 router.get(
   "/admin/church-life/apologies",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("apologies.read"),
   async (req, res) => {
     try {
@@ -33203,9 +33261,9 @@ router.get(
 
 router.patch(
   "/admin/church-life/apologies/:apologyId",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("apologies.read"),
   async (req, res) => {
     try {
@@ -33327,9 +33385,9 @@ router.patch(
 
 router.get(
   "/admin/church-life/prayer-assignments",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("prayer.assignments.read"),
   async (req, res) => {
     try {
@@ -33377,9 +33435,9 @@ router.get(
 
 router.put(
   "/admin/church-life/prayer-assignments",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("prayer.assignments.write"),
   async (req, res) => {
     try {
@@ -33423,9 +33481,9 @@ router.put(
 
 router.get(
   "/admin/church-life/prayer-requests",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("prayer.requests.read"),
   async (req, res) => {
     try {
@@ -33537,9 +33595,9 @@ router.get(
 
 router.post(
   "/admin/church-life/prayer-requests/:requestId/reply",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("prayer.requests.write"),
   async (req, res) => {
     try {
@@ -33628,9 +33686,9 @@ router.post(
 
 router.patch(
   "/admin/church-life/prayer-requests/:requestId",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("prayer.requests.write"),
   async (req, res) => {
     try {
@@ -35345,9 +35403,9 @@ router.post(
 
 router.get(
   "/admin/church-life/member-profiles",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations", "members"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("profiles.read"),
   async (req, res) => {
     try {
@@ -35591,9 +35649,9 @@ router.get(
 
 router.put(
   "/admin/church-life/member-profiles/:memberPk",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations", "members"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("profiles.write"),
   async (req, res) => {
     try {
@@ -36163,9 +36221,9 @@ router.put(
 
 router.delete(
   "/admin/church-life/member-profiles/:memberPk",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations", "members"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("profiles.write"),
   async (req, res) => {
     try {
@@ -37806,9 +37864,9 @@ async function resolveChurchChildPickupCollector(churchId, checkIn, collectorMem
 
 router.get(
   "/admin/church-life/member-profiles/:memberPk/children",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations", "members"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("profiles.read"),
   async (req, res) => {
     try {
@@ -37854,9 +37912,9 @@ router.get(
 
 router.post(
   "/admin/church-life/member-profiles/:memberPk/children",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations", "members"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("profiles.write"),
   async (req, res) => {
     try {
@@ -38086,9 +38144,9 @@ router.post(
 
 router.patch(
   "/admin/church-life/member-profiles/:memberPk/children/:childId",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations", "members"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("profiles.write"),
   async (req, res) => {
     try {
@@ -38296,9 +38354,9 @@ router.patch(
 
 router.delete(
   "/admin/church-life/member-profiles/:memberPk/children/:childId",
-  requireChurchLifeStaff,
+  requireChurchLifeStaffStarter,
   requireAdminPortalTabsAny("operations", "members"),
-  requireChurchGrowthActive,
+  requireChurchLifeStarter,
   requireChurchLifePermission("profiles.write"),
   async (req, res) => {
     try {
@@ -38858,7 +38916,7 @@ router.post("/admin/households/merge", requireStaff, requireAdminPortalTabsAny("
   }
 });
 
-router.get("/church-life/household/children", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.get("/church-life/household/children", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -38887,7 +38945,7 @@ router.get("/church-life/household/children", requireAuth, requireChurchGrowthAc
   }
 });
 
-router.get("/church-life/household/member-candidates", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.get("/church-life/household/member-candidates", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -38968,7 +39026,7 @@ router.get("/church-life/household/member-candidates", requireAuth, requireChurc
   }
 });
 
-router.get("/church-life/family/relationships", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.get("/church-life/family/relationships", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39015,7 +39073,7 @@ router.get("/church-life/family/relationships", requireAuth, requireChurchGrowth
   }
 });
 
-router.get("/church-life/family/candidates", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.get("/church-life/family/candidates", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39055,7 +39113,7 @@ router.get("/church-life/family/candidates", requireAuth, requireChurchGrowthAct
   }
 });
 
-router.post("/church-life/family/relationships", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/family/relationships", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39137,7 +39195,7 @@ router.post("/church-life/family/relationships", requireAuth, requireChurchGrowt
   }
 });
 
-router.delete("/church-life/family/relationships/:relationshipId", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.delete("/church-life/family/relationships/:relationshipId", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39204,11 +39262,11 @@ router.delete("/church-life/family/relationships/:relationshipId", requireAuth, 
   }
 });
 
-router.post("/church-life/household/children", requireAuth, requireChurchGrowthActive,
+router.post("/church-life/household/children", requireAuth, requireChurchLifeStarter,
   createHouseholdChildHandler({ db, createMember: createChurchMemberFromImportRow, assignIdentifiers: ensureChurchMemberIdentifiers, formatName: formatChurchPersonName,
     capacityError: (err, res) => isMemberCapacityLimitError(err) ? sendMemberCapacityError(res, err) : false }));
 
-router.post("/church-life/household/children", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.post("/church-life/household/children", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39421,7 +39479,7 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
   }
 });
 
-router.patch("/church-life/household/children/:childId", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.patch("/church-life/household/children/:childId", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39627,7 +39685,7 @@ router.patch("/church-life/household/children/:childId", requireAuth, requireChu
   }
 });
 
-router.delete("/church-life/household/children/:childId", requireAuth, requireChurchGrowthActive, async (req, res) => {
+router.delete("/church-life/household/children/:childId", requireAuth, requireChurchLifeStarter, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -60556,7 +60614,7 @@ router.use(createPurchasePublicRouter({ db }));
 router.use(createChurchLookRouter({ db, requireStaff }));
 router.use(createChurchLookPublicRouter({ db }));
 
-router.use(createChurchCalendarRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+router.use(createChurchCalendarRouter({ db, requireAuth, staff: requireChurchLifeStaffStarter, permission: requireChurchLifePermission, growth: requireChurchLifeStarter })); // What's on is a Starter tool (2026-11-10)
 
 router.use(createPastorDiaryRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive, hasPermission: hasChurchLifePermission, accessOf: getChurchLifeAccess }));
 

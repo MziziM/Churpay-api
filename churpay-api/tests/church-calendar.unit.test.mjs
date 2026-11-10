@@ -23,7 +23,7 @@ test("a once-off activity has one occurrence and a weekly one repeats until the 
 test("service activities create church_services rows and the nightly job rolls recurring ones forward", () => {
   assert.match(migration, /create table if not exists church_calendar_activities/);
   assert.match(migration, /alter table church_services add column if not exists calendar_activity_id/);
-  assert.match(routes, /createChurchCalendarRouter\(\{ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive \}\)/);
+  assert.match(routes, /createChurchCalendarRouter\(\{ db, requireAuth, staff: requireChurchLifeStaffStarter, permission: requireChurchLifePermission, growth: requireChurchLifeStarter \}\)/);
   assert.match(jobs, /materializeCalendarServicesForChurches\(db, churchIds/);
 });
 

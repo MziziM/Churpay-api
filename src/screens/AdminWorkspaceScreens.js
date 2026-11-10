@@ -22,6 +22,8 @@ import {
   formatPastorMoney,
   formatPastorCurrency,
   formatPastorLongDate,
+  GROWTH_ONLY_MESSAGE,
+  isGrowthOnlyError,
 } from "./PastorScreens";
 import {
   getAdminNextPayoutEstimate,
@@ -84,6 +86,8 @@ const readOptional = async (reader, fallback) => {
     return await reader();
   } catch (error) {
     if ([403, 404, 503].includes(Number(error?.status || 0))) return { ...fallback, featureUnavailable: true };
+    // a Growth part on a Starter church (2026-11-10): empty, the rest still loads, one quiet note shows
+    if (isGrowthOnlyError(error)) return { ...fallback, featureUnavailable: true, growthOnly: true };
     throw error;
   }
 };
@@ -361,6 +365,7 @@ export function AdminWorkspaceScreen({ navigation }) {
         readOptional(() => listAdminChurchLifeChildrenCheckIns({ serviceId: liveService.id, status: "open", limit: 300 }), { checkIns: [] }),
       ]) : [];
       setRaw({ finance, operations, pastor, servicesResult, followups, church, paystack, funds, cash, cashCounts, transactions, payout, devices, liveService, livePeople: liveReads[0], liveKids: liveReads[1] });
+      if ([finance, operations, pastor, servicesResult, followups, cashCounts, ...liveReads].some((r) => r?.growthOnly)) setError(GROWTH_ONLY_MESSAGE);
     } catch (loadError) {
       setError(loadError?.message || t("Could not load the admin workspace."));
     } finally {

@@ -199,12 +199,18 @@ const getPastorFirstName = (profile) => {
   return parts[0] || t("Pastor");
 };
 const getPastorAvatarInitials = (profile) => getProfilePhotoInitials(profile) || "P";
+// Church Life on Starter (2026-11-10): a Growth-only part answers 402 growthOnly. It becomes an empty part marked
+// growthOnly, so the rest of the screen still loads, and the screen shows one quiet "On Churpay Growth" note.
+export const GROWTH_ONLY_MESSAGE = "This is part of Churpay Growth.";
+export const isGrowthOnlyError = (err) => Number(err?.status || 0) === 402 && (err?.data?.growthOnly === true || err?.code === "CHURPAY_GROWTH_ACTIVE_REQUIRED");
+const anyGrowthOnly = (results) => (Array.isArray(results) ? results : []).some((r) => r && r.growthOnly === true);
 const readPastorScreenData = async (reader, fallback) => {
   try {
     return await reader();
   } catch (err) {
     const statusCode = Number(err?.status || 0);
     if (statusCode === 404) return fallback;
+    if (isGrowthOnlyError(err)) return { ...(fallback || {}), growthOnly: true };
     throw err;
   }
 };
@@ -435,6 +441,7 @@ const readPastorOptionalFeature = async (reader, fallback) => {
     return await reader();
   } catch (err) {
     if ([403, 404, 503].includes(Number(err?.status || 0))) return fallback;
+    if (isGrowthOnlyError(err)) return fallback;
     throw err;
   }
 };
@@ -1022,6 +1029,7 @@ const ErrorBanner = ({ message }) => {
   const { palette, spacing, typography, fonts } = useTheme();
   useI18n();
   if (!message) return null;
+  if (message === GROWTH_ONLY_MESSAGE || message === t(GROWTH_ONLY_MESSAGE)) return <GrowthNote />;
   return (
     <Card
       style={{
@@ -1035,6 +1043,23 @@ const ErrorBanner = ({ message }) => {
       </RNText>
       <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: typography.small }}>{message}</RNText>
     </Card>
+  );
+};
+
+/** The quiet card a Starter church sees where a Growth part would be (2026-11-10), instead of a red error. */
+export const GrowthNote = () => {
+  const { palette, fonts } = useTheme();
+  useI18n();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14) }}>
+      <Illo id="il-growth" width={ui(52)} />
+      <View style={{ flex: 1, minWidth: ui(0), gap: ui(2) }}>
+        <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{t("On Churpay Growth")}</RNText>
+        <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>
+          {t("Rosters, care follow-ups, events, groups and reports come with Churpay Growth. Your church admin can start a 30-day trial in the portal.")}
+        </RNText>
+      </View>
+    </View>
   );
 };
 
@@ -1451,6 +1476,7 @@ function PastorHomeScreen({ navigation }) {
         setSchedules(Array.isArray(schedulesRes?.schedules) ? schedulesRes.schedules : []);
         setFollowups(Array.isArray(followupsRes?.followups) ? followupsRes.followups : []);
         setPrayerRequests(Array.isArray(prayerRes?.prayerRequests) ? prayerRes.prayerRequests : []);
+        if (anyGrowthOnly([servicesRes, schedulesRes, followupsRes, prayerRes])) setError(GROWTH_ONLY_MESSAGE);
       } catch (err) {
         setError(err?.message || t("Could not load Pastor Home"));
       } finally {
@@ -1619,6 +1645,7 @@ function PastorServicesScreen({ navigation }) {
           trend: overviewRes?.trend || { weeks: [] },
           generatedAt: overviewRes?.generatedAt || null,
         });
+        if (anyGrowthOnly([servicesRes, schedulesRes, overviewRes])) setError(GROWTH_ONLY_MESSAGE);
       } catch (err) {
         setError(err?.message || t("Could not load Services"));
       } finally {
@@ -1793,6 +1820,7 @@ function PastorCareScreen({ navigation }) {
         setFollowups(Array.isArray(followupsRes?.followups) ? followupsRes.followups : []);
         setPrayerRequests(Array.isArray(prayerRes?.prayerRequests) ? prayerRes.prayerRequests : []);
         setApologies(Array.isArray(apologiesRes?.apologies) ? apologiesRes.apologies : []);
+        if (anyGrowthOnly([followupsRes, prayerRes, apologiesRes, helpRes])) setError(GROWTH_ONLY_MESSAGE);
       } catch (err) {
         setError(err?.message || t("Could not load Care"));
       } finally {
@@ -2059,6 +2087,7 @@ function PastorCommsScreen({ navigation }) {
         ]);
         setBroadcasts(Array.isArray(broadcastsRes?.broadcasts) ? broadcastsRes.broadcasts : []);
         setAudiences(Array.isArray(audiencesRes?.audiences) ? audiencesRes.audiences : []);
+        if (anyGrowthOnly([broadcastsRes, audiencesRes])) setError(GROWTH_ONLY_MESSAGE);
       } catch (err) {
         setError(err?.message || t("Could not load Comms"));
       } finally {
@@ -2118,6 +2147,12 @@ function PastorCommsScreen({ navigation }) {
     >
       {booting || loading || !ready ? (
         <LoadingCards count={3} />
+      ) : error === GROWTH_ONLY_MESSAGE ? (
+        // Starter: this whole tab is Growth, so just the title and the note (no empty controls that lead nowhere)
+        <View style={{ flex: 1, gap: ui(12) }}>
+          <PTtl title={t("Comms")} />
+          <GrowthNote />
+        </View>
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
           <PTtl title={t("Comms")} right={<Circ icon="time-outline" size={ui(38)} onPress={() => navigation.navigate("BroadcastComposerScreen", { history: true })} />} />
@@ -2151,7 +2186,7 @@ function PastorCommsScreen({ navigation }) {
           />
         </View>
       )}
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error === GROWTH_ONLY_MESSAGE ? "" : error} />
     </Screen>
   );
 }
@@ -2292,6 +2327,7 @@ function PastorVolunteersScreen({ navigation }) {
       ]);
       setSchedules(Array.isArray(res?.schedules) ? res.schedules : []);
       setServing(teamsRes || { teams: [] });
+      if (anyGrowthOnly([res, teamsRes])) setError(GROWTH_ONLY_MESSAGE);
     } catch (err) {
       setError(err?.message || t("Could not load volunteers"));
     } finally {
@@ -2476,7 +2512,9 @@ function PastorTestimoniesScreen({ navigation }) {
     if (!ready) return;
     try {
       setError("");
-      setData(await readPastorScreenData(() => listAdminTestimonies(), { testimonies: [], services: [] }));
+      const testimoniesRes = await readPastorScreenData(() => listAdminTestimonies(), { testimonies: [], services: [] });
+      setData(testimoniesRes);
+      if (testimoniesRes?.growthOnly) setError(GROWTH_ONLY_MESSAGE);
     } catch (err) {
       setData((prev) => prev || { testimonies: [], services: [] });
       setError(err?.message || t("Could not load testimonies."));
@@ -2600,6 +2638,7 @@ function PastorDiaryScreen({ navigation }) {
       const res = await readPastorScreenData(() => getPastorDiary({ from: isoPlusDays(0), to: isoPlusDays(60), pastor: profile?.id }), { engagements: [] });
       setEngagements(Array.isArray(res?.engagements) ? res.engagements : []);
       setMeIsPastor(res?.meIsPastor !== false);
+      if (res?.growthOnly) setError(GROWTH_ONLY_MESSAGE);
     } catch (err) {
       setError(err?.message || t("Could not load your diary"));
     } finally {
@@ -3499,8 +3538,9 @@ function PastorFinanceScreen({ navigation }) {
         readPastorScreenData(() => getPastorFinanceOverview(), null),
         readPastorOptionalFeature(() => listAdminChurchLifeCashCounts({ status: "PENDING", limit: 5 }), { cashCounts: [] }),
       ]);
-      setOverview(financeRes);
+      setOverview(financeRes?.growthOnly ? null : financeRes);
       setPendingCounts(Array.isArray(countsRes?.cashCounts) ? countsRes.cashCounts : []);
+      if (anyGrowthOnly([financeRes, countsRes])) setError(GROWTH_ONLY_MESSAGE);
     } catch (err) {
       setError(err?.message || t("Could not load Finance"));
     } finally {
@@ -3556,6 +3596,12 @@ function PastorFinanceScreen({ navigation }) {
     >
       {booting || loading || !ready ? (
         <LoadingCards count={3} />
+      ) : error === GROWTH_ONLY_MESSAGE ? (
+        // Starter: this whole tab is Growth, so just the title and the note (no empty controls that lead nowhere)
+        <View style={{ flex: 1, gap: ui(12) }}>
+          <PTtl title={t("Finance")} />
+          <GrowthNote />
+        </View>
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
           <PTtl title={t("Finance")} right={<Circ icon="chevron-forward" size={ui(38)} onPress={() => setShowAll(true)} />} />
@@ -3587,7 +3633,7 @@ function PastorFinanceScreen({ navigation }) {
           />
         </View>
       )}
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error === GROWTH_ONLY_MESSAGE ? "" : error} />
     </Screen>
   );
 }
