@@ -23,8 +23,9 @@ export function haloConfig(env = process.env) {
     ready: ok,
     env: ok ? haloEnv : null,
     apiKey: ok ? apiKey : "",
-    // HALO_BASE_URL is for local tests only (a fake Halo on this machine); never set on the servers
-    base: ok ? String(env.HALO_BASE_URL || `https://kernelserver.${haloEnv}.haloplus.io`).replace(/\/+$/, "") : "",
+    // HALO_BASE_URL is for local tests only (a fake Halo on this machine); never set on the servers.
+    // Live: Halo told WAPPoint to use kernelserver.go.prod (2026-11-10); qa/dev keep the documented addresses.
+    base: ok ? String(env.HALO_BASE_URL || (haloEnv === "prod" ? "https://kernelserver.go.prod.haloplus.io" : `https://kernelserver.${haloEnv}.haloplus.io`)).replace(/\/+$/, "") : "",
     packageName: String(env.CARD_MACHINE_APP_PACKAGE || "com.churgroup.cardmachine").trim(),
   };
 }

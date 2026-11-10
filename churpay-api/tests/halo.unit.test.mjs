@@ -45,7 +45,7 @@ test("Halo's status: only Approved pays; declines close; Indeterminate waits", a
   const config = haloConfig({ HALO_ENV: "prod", HALO_API_KEY: "key-123456" });
   let url = null;
   const s = await getHaloStatus({ config, id: "tx 1", fetchImpl: async (u) => { url = u; return { ok: true, status: 200, text: async () => '{"disposition":"Approved","amount":"5.00","paymentReference":"CPM9","transactionId":"t9"}' }; } });
-  assert.equal(url, "https://kernelserver.prod.haloplus.io/consumer/QRCode/tx%201");
+  assert.equal(url, "https://kernelserver.go.prod.haloplus.io/consumer/QRCode/tx%201");
   assert.deepEqual([s.status, s.amountRand, s.paymentReference, s.transactionId], ["PAID", 5, "CPM9", "t9"]);
 });
 
