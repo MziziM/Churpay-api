@@ -542,6 +542,27 @@
         }).then(function () { return reopen(x.id, all ? 'Marked as arrived' : 'Part delivery noted'); }).catch(fail);
         return;
       }
+      if (t.hasAttribute('data-pu-readinv')) {
+        var invF = form.invFile && form.invFile.files && form.invFile.files[0];
+        if (!invF) { showError(wrap, new Error('Choose the invoice file first.')); return; }
+        if (invF.size > 8 * 1024 * 1024) { showError(wrap, new Error('Use a PDF or photo under 8 MB.')); return; }
+        busy(t, true);
+        new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result || '')); }; r.onerror = function () { no(new Error('Could not read that file.')); }; r.readAsDataURL(invF); })
+          .then(function (dataUrl) { return api('/api/admin/finance/read-document', { method: 'POST', body: { kind: 'INVOICE', file: { name: invF.name, type: invF.type, data: dataUrl } } }); })
+          .then(function (r) {
+            busy(t, false);
+            var f = r.fields || {};
+            if (f.documentNumber) form.invNumber.value = f.documentNumber;
+            if (f.date) form.invDate.value = f.date;
+            if (f.total != null) form.invAmount.value = f.total;
+            if (f.vat != null) form.invVat.value = f.vat;
+            if (f.dueDate && form.invDue) form.invDue.value = f.dueDate;
+            var note = $('[data-pu-readnote]', wrap);
+            if (note) note.textContent = 'Read from ' + (f.supplierName || 'the invoice') + '. Check the numbers, then press Add the invoice.' + ((f.notes || []).length ? ' ' + f.notes.join(' ') : '');
+          })
+          .catch(function (err) { busy(t, false); showError(wrap, err); });
+        return;
+      }
       if (t.hasAttribute('data-pu-invoice')) {
         busy(t, true);
         readFileInput(form.invFile).then(function (f) {
@@ -710,6 +731,7 @@
       '<input name="invAmount" inputmode="decimal" placeholder="Total R" value="' + esc(o.invoiceAmount || '') + '"><input name="invVat" inputmode="decimal" placeholder="VAT R (0 if none)" value="' + esc(o.invoiceVat || '') + '"></div>' +
       '<label class="tiny" style="display:block;margin-top:8px">Pay by (empty = the supplier\u2019s payment terms)<input name="invDue" type="date" value="' + esc(o.invoiceDueDate || '') + '" style="display:block;margin-top:4px"></label>' +
       '<span class="tiny" style="display:block;margin-top:8px">The invoice as a PDF or photo</span><input name="invFile" type="file" accept="application/pdf,image/*">' +
+      '<div style="margin-top:6px"><button type="button" class="btn ghost sm" data-pu-readinv><i class="ti ti-sparkles"></i> Read the invoice</button> <span class="tiny" data-pu-readnote>CHUR AI fills in the numbers for you to check · one CHUR AI use</span></div>' +
       '<label data-pu-notdup style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" name="notDuplicate" style="width:auto;margin:0"> This is a different invoice</label>' +
       '<div style="margin-top:8px"><button type="button" class="chip" data-pu-invoice>' + (o.invoiceNumber ? 'Replace the invoice' : 'Add the invoice') + '</button></div>';
     if (inv) parts.push('<div class="fld"><span>Invoice</span>' + inv + '</div>');

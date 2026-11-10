@@ -3,6 +3,8 @@
 // the accounting workbook (GET /admin/reports/accounting-workbook?format=journal&target=xero|sage|plain).
 import express from "express";
 import { CHURPAY_ACCOUNTS, JOURNAL_TARGETS } from "./finance-close.js";
+import { readFinanceDocument } from "./document-reader.js";
+import { churAiUsageFor, recordChurAiUsage } from "./routes.ai.js";
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const clean = (v, max = 500) => String(v ?? "").trim().slice(0, max);
@@ -184,6 +186,20 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
     );
     if (!row) throw fail(404, "That move was not found, or is already cancelled.");
     res.json({ ok: true });
+  }));
+
+  // ---- Step 5: read a receipt or a supplier's invoice into the form (one CHUR AI use per read) ----
+  r.post("/admin/finance/read-document", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    const kind = String(req.body?.kind || "RECEIPT").toUpperCase() === "INVOICE" ? "INVOICE" : "RECEIPT";
+    const allowance = await churAiUsageFor(churchId).catch(() => null);
+    if (allowance?.capped) {
+      throw fail(429, `Your church has used all ${allowance.limit} CHUR AI uses for this month, so this cannot be read. Type the numbers in; reading starts again on the 1st.`, "CHUR_AI_MONTHLY_LIMIT");
+    }
+    const { fields, model, usage } = await readFinanceDocument(req.body?.file, { kind, identity: `church-${String(churchId).slice(0, 8)}` });
+    await recordChurAiUsage({ churchId, actor: req.user?.email || req.user?.id, surface: kind === "INVOICE" ? "invoice_reader" : "receipt_reader", model, usage });
+    if (!fields.isFinanceDocument) throw fail(422, "That does not look like a receipt or an invoice. Type the numbers in.");
+    res.json({ ok: true, kind, fields, allowance: allowance?.limit != null ? { limit: allowance.limit, remaining: Math.max(0, allowance.remaining - 1) } : null });
   }));
 
   // Which fund paid an expense (empty = not from one fund). Kept in the expense's audit log.

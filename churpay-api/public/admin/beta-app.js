@@ -1331,6 +1331,7 @@
       });
     }
     // the fund an expense is paid from (finance gaps step 2): optional; restricted funds say so
+    var pendingReadReceipt = null;
     function expenseFundOptions(){
       return [{ label:'Not from one fund', value:'' }].concat(activeFunds().map(function(row){
         return { label:String(row.name || row.code || 'Fund') + (row.restricted ? ' · restricted' : ''), value:String(row.id) };
@@ -2899,11 +2900,16 @@
         branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'Bank interest, refund, venue hire...', required:true}
       ] },
+      readReceipt:{ title:'Read a receipt', detail:'CHUR AI reads the receipt or invoice and fills in the expense for you to check. It counts as one CHUR AI use.', cta:'Read it', mode:'Live data', modeClass:'live', fields:[
+        {label:'Receipt or invoice (PDF or photo)', name:'receiptFile', inputType:'file', accept:'.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp', required:true}
+      ] },
       recordExpense:{ title:'Record expense', detail:'Submit an expense for finance approval.', cta:'Record expense', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Read receipt', name:'fromReceipt', type:'hidden'},
         {label:'Payee', name:'payee', placeholder:'Supplier or person paid', required:true},
         {label:'Category', name:'category', type:'categoryPicker', required:true},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
+        {label:'Expense date', name:'expenseDate', inputType:'date', value:isoTodayLocal},
         {label:'Paid from fund', name:'fundId', type:'select', options:expenseFundOptions},
         branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'April utilities payment'}
@@ -3743,7 +3749,7 @@
       giving:{
         overview:{ title:'Finance overview', detail:'Live totals, trends, giving methods, and month checks stay together here.' },
         transactions:{ title:'Transactions', detail:'Live giving transactions, recent rows, and cash approvals that need finance review.', render:renderGivingPage, actions:['recordGiving','recordOtherIncome','exportTransactions'] },
-        expenses:{ title:'Expenses', detail:'Live expenses, approvals, and audit logs from Finance.', render:renderExpensesPage, actions:['recordExpense'] },
+        expenses:{ title:'Expenses', detail:'Live expenses, approvals, and audit logs from Finance.', render:renderExpensesPage, actions:['recordExpense','readReceipt'] },
         assets:{ title:'Assets', detail:'Track chairs, sound equipment, instruments, furniture, laptops, vehicles, and other church-owned items.', render:renderAssetsPage, actions:['registerAsset'] },
         liabilities:{ title:'Liabilities', detail:'Track loans, unpaid bills, payroll obligations, deposits held, and supplier balances.', render:renderLiabilitiesPage, actions:['registerLiability'] },
         payroll:{ title:'Payroll', detail:'Live employees, pay runs, approvals, paid runs, EMP201, bank batches, payslips, and payroll tax exports.', render:renderPayrollPage, actions:['savePayrollEmployee','createPayrollRun','approvePayroll','markPayrollPaid','generateEmp201','exportPayrollBankBatch','generatePayrollTaxCertificates','exportPayrollTaxCsv'] },
@@ -11312,12 +11318,45 @@
             amount:amount,
             vatAmount:vatAmount || 0,
             campusId:String(payload.campusId || '').trim() || undefined,
+            expenseDate:String(payload.expenseDate || '').trim() || undefined,
             description:String(payload.description || '').trim()
           }
         }).then(function(result){
           var fundId = String(payload.fundId || '').trim();
           var id = result && result.expense && result.expense.id;
-          return (fundId && id ? saveExpenseFund(id, fundId) : Promise.resolve()).then(function(){ return 'Expense submitted for approval.'; });
+          // the receipt that was read (step 5) becomes the expense's receipt
+          var receipt = String(payload.fromReceipt || '') === '1' ? pendingReadReceipt : null;
+          pendingReadReceipt = null;
+          return (fundId && id ? saveExpenseFund(id, fundId) : Promise.resolve())
+            .then(function(){ return receipt && id ? apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/receipts', { method:'POST', body:receipt }).then(function(){ return true; }, function(){ return false; }) : null; })
+            .then(function(attached){ return attached === false ? 'Expense submitted for approval. The receipt did not attach; add it from the expense.' : attached ? 'Expense submitted for approval, with the receipt attached.' : 'Expense submitted for approval.'; });
+        });
+      },
+      // Read a receipt (finance gaps step 5): CHUR AI reads it, the expense form opens filled in for checking
+      readReceipt:function(payload){
+        var file = payload.receiptFile;
+        if(!file) throw new Error('Choose the receipt or invoice first.');
+        var fileName = String(file.name || 'receipt');
+        var mimeType = String(file.type || 'application/octet-stream');
+        return readFileAsDataUrl(file, 8 * 1024 * 1024).then(function(dataUrl){
+          return apiRequest('/api/admin/finance/read-document', { method:'POST', body:{ kind:'RECEIPT', file:{ name:fileName, type:mimeType, data:dataUrl } } }).then(function(r){
+            var f = (r && r.fields) || {};
+            pendingReadReceipt = { fileName:fileName, mimeType:mimeType, fileBase64:dataUrl };
+            var notes = arrayOf(f.notes);
+            window.setTimeout(function(){
+              openActionModal('recordExpense', { title:'Record expense · read from the receipt', detail:'Check every field before you record it.' + (notes.length ? ' ' + notes.join(' ') : ''), fields:actionFields('recordExpense', {
+                fromReceipt:'1',
+                payee:f.supplierName || '',
+                category:f.category || '',
+                amount:f.total != null ? String(f.total) : '',
+                vatAmount:f.vat != null ? String(f.vat) : '',
+                expenseDate:f.date || isoTodayLocal(),
+                description:[f.description, f.documentNumber ? 'No. ' + f.documentNumber : ''].filter(Boolean).join(' · ')
+              }) });
+            }, 80);
+            // no page reload here: it would close the expense form that opens next
+            return { message:'Read · check the expense before you record it' + (r.allowance ? ' (' + r.allowance.remaining + ' CHUR AI uses left this month)' : '') + '.', refresh:false };
+          });
         });
       },
       editExpense:function(payload){

@@ -58,5 +58,11 @@
     "title": "Your contracts, with a reminder before they renew",
     "body": "Purchase › Contracts: keep leases and service agreements. The office gets an email on the day notice must be given.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-10T15:00:00+02:00",
+    "title": "CHUR AI reads receipts and invoices",
+    "body": "Finance › Expenses › Read a receipt, and Read the invoice in Purchase: the numbers fill in for you to check. One CHUR AI use each.",
+    "audience": "PAYING"
   }
 ]
