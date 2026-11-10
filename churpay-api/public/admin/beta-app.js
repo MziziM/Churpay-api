@@ -1330,6 +1330,15 @@
         return { label:String(row.name || row.code || 'Fund'), value:String(row.id) };
       });
     }
+    // the fund an expense is paid from (finance gaps step 2): optional; restricted funds say so
+    function expenseFundOptions(){
+      return [{ label:'Not from one fund', value:'' }].concat(activeFunds().map(function(row){
+        return { label:String(row.name || row.code || 'Fund') + (row.restricted ? ' · restricted' : ''), value:String(row.id) };
+      }));
+    }
+    function saveExpenseFund(expenseId, fundId){
+      return apiRequest('/api/admin/expenses/' + encodeURIComponent(expenseId) + '/fund', { method:'PUT', body:{ fundId:fundId || null } });
+    }
     function section18aDonorOptions(){
       var rows = arrayOf(live.section18a && live.section18a.donors).filter(function(row){
         return row && (row.donorKey || row.key || row.email || row.phone);
@@ -2895,6 +2904,7 @@
         {label:'Category', name:'category', type:'categoryPicker', required:true},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
+        {label:'Paid from fund', name:'fundId', type:'select', options:expenseFundOptions},
         branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'April utilities payment'}
       ] },
@@ -2907,6 +2917,7 @@
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         {label:'Expense date', name:'expenseDate', inputType:'date', required:true},
         {label:'Reference', name:'reference', placeholder:'Invoice or bank reference'},
+        {label:'Paid from fund', name:'fundId', type:'select', options:expenseFundOptions},
         branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'Expense description'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional approval or receipt note'}
@@ -2982,7 +2993,16 @@
         {label:'Code', name:'code', placeholder:'BLDG'},
         {label:'Status', name:'active', type:'select', options:[{label:'Active', value:'true'}, {label:'Inactive', value:'false'}], required:true},
         {label:'Monthly target', name:'monthlyTarget', placeholder:'R 0.00 · leave empty for no target', inputmode:'decimal'},
+        {label:'Restricted', name:'restricted', type:'select', options:[{label:'No · for the church\'s everyday work', value:'false'}, {label:'Yes · only for its purpose', value:'true'}]},
+        {label:'Purpose (for a restricted fund)', name:'purpose', placeholder:'New roof and hall extension'},
         {label:'Picture', name:'illo', type:'illo', kind:'fund', autoFrom:'name', extraFrom:'code'}
+      ] },
+      moveFunds:{ title:'Move money', detail:'Move money from one fund to another. Money leaves a restricted fund only with the admin and a reason.', cta:'Move money', mode:'Live posting', modeClass:'live', fields:[
+        {label:'From fund', name:'fromFundId', type:'select', options:expenseFundOptions, required:true},
+        {label:'To fund', name:'toFundId', type:'select', options:expenseFundOptions, required:true},
+        {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
+        {label:'Day of the move', name:'transferDate', inputType:'date', value:isoTodayLocal},
+        {label:'Why', name:'reason', placeholder:'Council minute 12/2026: building fund pays the roof deposit', required:true}
       ] },
       generateQr:{ title:'Generate QR', detail:'Generate a live donation QR/web link for a selected fund.', cta:'Generate QR', mode:'Live data', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
@@ -3734,7 +3754,7 @@
         pledges:{ title:'Pledges', detail:'Track donor commitments, received giving, remaining balances, and fulfilment.', render:renderPledgesPage, action:'recordPledge' },
         'cash-giving':{ title:'Cash giving', detail:'Live cash giving rows, cash confirmations, deposit creation, and deposit reconciliation.', render:renderCashGivingPage, actions:['confirmCashGivings','rejectCashGivings','cashDeposit'] },
         budget:{ title:'Budget', detail:'Board-ready income, expenditure, reserves, assumptions, approval and live variance reporting.', render:renderBudgetPage, actions:['budgetDocument','saveBudget'] },
-        funds:{ title:'Funds', detail:'Live funds, QR generation, giving links, and campaign readiness.', render:renderFundsPage, actions:['createFund','generateQr'] },
+        funds:{ title:'Funds', detail:'Live funds, QR generation, giving links, and campaign readiness.', render:renderFundsPage, actions:['createFund','moveFunds','generateQr'] },
         recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' },
         // Money › Purchase (founder 2026-10-27): ask to buy, quotes, approval by amount, orders to suppliers (admin/beta-purchase.js)
         purchase:{ title:'Purchase', detail:'Ask to buy, get quotes, approve by amount and send the order to the supplier.', render:function(card){ if(window.ChurpayPurchase) window.ChurpayPurchase.render(card); } },
@@ -5640,6 +5660,7 @@
       var workbookSummary = workbook && workbook.summary || {};
       if(scheduleId === '10'){ var annual = financeReportsState().annualSummary; var annualNet = annual && annual.summary && annual.summary.net; return { text:annual ? (annual.unavailable ? 'Not available' : betaReportMoneyOrDash(annualNet)) : 'Loading', tone:annual && !annual.unavailable ? '' : 'is-muted' }; }
       if(scheduleId === '11'){ var recentCount = betaFinancePackRows(pack, 'recentRows').length; return { text:recentCount ? formatCount(recentCount) + ' row' + (recentCount === 1 ? '' : 's') : 'Nothing this period', tone:recentCount ? '' : 'is-muted' }; }
+      if(scheduleId === '12'){ var sheet = workbook && workbook.balanceSheet; return { text:sheet ? betaReportMoneyOrDash(sheet.netAssets) : 'All funds only', tone:sheet ? (sheet.warnings && sheet.warnings.length ? 'is-warn' : '') : 'is-muted' }; }
       if(scheduleId === '01') return { text:betaReportMoneyOrDash(packSummary.netToChurch), tone:'' };
       if(scheduleId === '02'){
         var funds = betaFinancePackRows(pack, 'byFund').length;
@@ -5682,7 +5703,8 @@
         { id:'08', group:'accountant', title:'Fund balances', detail:'Restricted fund opening, movement, and closing balances.', figure:betaScheduleFigure('08', pack, workbook) },
         { id:'09', group:'accountant', title:'Bank reconciliation', detail:'Imported statement match status.', figure:betaScheduleFigure('09', pack, workbook) },
         { id:'10', group:'board', title:'Annual summary', detail:'Net to church, expenses and net after expenses, month by month.', figure:betaScheduleFigure('10', pack, workbook) },
-        { id:'11', group:'accountant', title:'Recent rows', detail:'The latest giving records behind the pack.', figure:betaScheduleFigure('11', pack, workbook) }
+        { id:'11', group:'accountant', title:'Recent rows', detail:'The latest giving records behind the pack.', figure:betaScheduleFigure('11', pack, workbook) },
+        { id:'12', group:'board', title:'Balance sheet', detail:'What the church has and owes on the last day, and how much is restricted.', figure:betaScheduleFigure('12', pack, workbook) }
       ];
     }
     function appendBetaContentsGroup(node, title, schedules){
@@ -5731,6 +5753,40 @@
       appendBetaContentsGroup(right, 'Working papers — for the accountant', schedules.filter(function(row){ return row.group === 'accountant'; }));
       cover.appendChild(right);
       card.appendChild(cover);
+    }
+    // Balance sheet (finance gaps step 2): bank, Paystack still to pay out, equipment, debts, and restricted money
+    function renderBetaBalanceSheet(card, sheet){
+      if(!sheet){
+        card.appendChild(make('p','finance-report-note','The balance sheet is for the whole church. Clear the fund filter to see it.'));
+        return;
+      }
+      arrayOf(sheet.warnings).forEach(function(text){ card.appendChild(make('p','finance-report-note is-error', text)); });
+      var rows = [];
+      arrayOf(sheet.assets).forEach(function(row){ rows.push({ label:row.label, amount:row.amount }); });
+      rows.push({ label:'What the church has', amount:sheet.totalAssets, total:true });
+      arrayOf(sheet.liabilities).forEach(function(row){ rows.push({ label:'Owed · ' + row.label + (row.dueDate ? ' · due ' + row.dueDate : ''), amount:-Number(row.amount || 0) }); });
+      rows.push({ label:'What the church owes', amount:-Number(sheet.totalLiabilities || 0), total:true });
+      rows.push({ label:'Net assets', amount:sheet.netAssets, total:true });
+      arrayOf(sheet.funds).forEach(function(row){ rows.push({ label:(row.restricted ? 'Restricted · ' : '') + row.label + (row.purpose ? ' · ' + row.purpose : ''), amount:row.amount }); });
+      appendGeneratedTable(card, [
+        {label:'At ' + (sheet.asOf || ''), render:function(row){ return row.total ? make('strong','', row.label) : row.label; }},
+        {label:'Amount', align:'right', render:function(row){ return row.total ? make('strong','', formatMoney(row.amount || 0)) : formatMoney(row.amount || 0); }}
+      ], rows, 'Nothing to show yet.');
+      card.appendChild(make('p','finance-report-note', sheet.note || ''));
+    }
+    function appendBetaFundMoves(card){
+      var holder = make('div');
+      card.appendChild(holder);
+      apiRequest('/api/admin/finance/fund-transfers').then(function(data){
+        var moves = arrayOf(data && data.transfers);
+        holder.appendChild(make('h4','', 'Money moved between funds'));
+        appendGeneratedTable(holder, [
+          {label:'Day', render:function(row){ return row.transferDate || ''; }},
+          {label:'From → to', render:function(row){ return (row.fromFundName || '') + (row.fromRestricted ? ' (restricted)' : '') + ' → ' + (row.toFundName || ''); }},
+          {label:'Why', render:function(row){ return (row.reason || '') + (row.status === 'VOIDED' ? ' · cancelled: ' + (row.voidReason || '') : '') + (row.createdByName ? ' · ' + row.createdByName : ''); }},
+          {label:'Amount', align:'right', render:function(row){ return row.status === 'VOIDED' ? statusNode({ label:'Cancelled', cls:'muted' }) : formatMoney(row.amount || 0); }}
+        ], moves, 'No money moved between funds yet. Use Move money on the Funds page.');
+      }).catch(function(){});
     }
     function betaSetReportSchedule(scheduleId){
       var state = financeReportsState();
@@ -5789,7 +5845,7 @@
       var accountingSummary = workbook.summary || {};
       var metadata = workbook.metadata || {};
       var openSchedule = state.openSchedule || '';
-      appendBetaReportActionRow(card, ['06','07','08','09'].indexOf(openSchedule) >= 0);
+      appendBetaReportActionRow(card, ['06','07','08','09','12'].indexOf(openSchedule) >= 0);
       if(!openSchedule){
         renderBetaReportCover(card, pack, workbook);
       }else{
@@ -5883,12 +5939,16 @@
           ], betaFinancePackRows(workbook, 'ledgerEntries').slice(0,50), 'Nothing this period.');
         }else if(openSchedule === '08'){
           appendGeneratedTable(card, [
-            {label:'Fund', render:function(row){ return row.fundName || row.fundCode || 'Fund'; }},
+            {label:'Fund', render:function(row){ var name = row.fundName || row.fundCode || 'Fund'; return row.restricted ? statusNode({ label:name + ' · restricted', cls:'pending' }) : name; }},
             {label:'Opening', align:'right', render:function(row){ return formatMoney(row.opening || 0); }},
             {label:'In', align:'right', render:function(row){ return formatMoney(row.income || 0); }},
             {label:'Out', align:'right', render:function(row){ return formatMoney(row.expenses || 0); }},
+            {label:'Moved', align:'right', render:function(row){ var moved = Number(row.transfersIn || 0) - Number(row.transfersOut || 0); return moved ? formatMoney(moved) : '—'; }},
             {label:'Closing', align:'right', render:function(row){ return formatMoney(row.closing || 0); }}
-          ], betaFinancePackRows(workbook, 'fundBalances'), 'No restricted fund movement yet.');
+          ], betaFinancePackRows(workbook, 'fundBalances'), 'No fund movement yet.');
+          appendBetaFundMoves(card);
+        }else if(openSchedule === '12'){
+          renderBetaBalanceSheet(card, workbook.balanceSheet);
         }else if(openSchedule === '09'){
           appendGeneratedTable(card, [
             {label:'Status', render:function(row){ return statusNode({ label:labelize(row.status, 'Status'), cls:betaReportStatusTone(row.status) }); }},
@@ -11254,7 +11314,11 @@
             campusId:String(payload.campusId || '').trim() || undefined,
             description:String(payload.description || '').trim()
           }
-        }).then(function(){ return 'Expense submitted for approval.'; });
+        }).then(function(result){
+          var fundId = String(payload.fundId || '').trim();
+          var id = result && result.expense && result.expense.id;
+          return (fundId && id ? saveExpenseFund(id, fundId) : Promise.resolve()).then(function(){ return 'Expense submitted for approval.'; });
+        });
       },
       editExpense:function(payload){
         resolveExpenseCategory(payload);
@@ -11278,7 +11342,9 @@
             campusId:String(payload.campusId || '').trim() || undefined,
             source:'MANUAL'
           }
-        }).then(function(){ return 'Expense updated and returned for approval.'; });
+        }).then(function(){
+          return saveExpenseFund(expenseId, String(payload.fundId || '').trim()).then(function(){ return 'Expense updated and returned for approval.'; });
+        });
       },
       attachExpenseReceipt:function(payload){
         var expenseId = requirePayload(payload, 'expenseId', 'Expense');
@@ -11422,9 +11488,25 @@
             code:String(payload.code || '').trim() || undefined,
             active:String(payload.active || 'true') === 'true',
             illo:String(payload.illo || '').trim() || null,
-            monthlyTarget:String(payload.monthlyTarget || '').trim() ? (parseMoneyInput(payload.monthlyTarget) || String(payload.monthlyTarget).trim()) : null
+            monthlyTarget:String(payload.monthlyTarget || '').trim() ? (parseMoneyInput(payload.monthlyTarget) || String(payload.monthlyTarget).trim()) : null,
+            restricted:String(payload.restricted || 'false') === 'true',
+            purpose:String(payload.purpose || '').trim()
           }
         }).then(function(){ return fundId ? 'Fund updated.' : 'Fund created.'; });
+      },
+      moveFunds:function(payload){
+        var amount = parseMoneyInput(payload.amount);
+        if(!amount || amount <= 0) throw new Error('Type the amount to move.');
+        return apiRequest('/api/admin/finance/fund-transfers', {
+          method:'POST',
+          body:{
+            fromFundId:requirePayload(payload, 'fromFundId', 'From fund'),
+            toFundId:requirePayload(payload, 'toFundId', 'To fund'),
+            amount:amount,
+            transferDate:String(payload.transferDate || '').trim(),
+            reason:requirePayload(payload, 'reason', 'Why')
+          }
+        }).then(function(){ return 'Money moved. It shows under Reports › Fund balances.'; });
       },
       generateQr:function(payload){
         var query = buildQuery({
@@ -13929,6 +14011,7 @@
             reference:expenseRow.reference || '',
             description:expenseRow.description || '',
             notes:expenseRow.notes || '',
+            fundId:expenseRow.fundId || '',
             campusId:expenseRow.campusId || ''
           }));
           return;
@@ -14142,7 +14225,9 @@
           var fundRow = rowById(live.funds, id) || {};
           openInlineActionCard('createFund', 'Edit fund', 'Update the fund name, code, status or monthly target.', actionFields('createFund', {
             fundId:id, name:fundRow.name || '', code:fundRow.code || '', active:fundRow.active === false ? 'false' : 'true', illo:fundRow.iconId || fundRow.illo || '',
-            monthlyTarget:Number(fundRow.monthlyTarget) > 0 ? String(Number(fundRow.monthlyTarget)) : ''
+            monthlyTarget:Number(fundRow.monthlyTarget) > 0 ? String(Number(fundRow.monthlyTarget)) : '',
+            restricted:fundRow.restricted ? 'true' : 'false',
+            purpose:fundRow.purpose || ''
           }));
           return;
         }else if(action === 'fund-qr'){

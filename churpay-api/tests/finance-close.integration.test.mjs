@@ -119,3 +119,48 @@ test("the database refuses changes to closed books", async (t) => {
     await client.end();
   }
 });
+
+// ---- Step 2: restricted funds, a fund on an expense, money moved between funds, the balance sheet ----
+test("step 2 wiring: restricted funds, expense fund, moves, balance sheet", () => {
+  const payments = read("src/routes.payments.js");
+  assert.match(payments, /General Offering and Tithe are for the church's everyday work, so they cannot be restricted\./);
+  assert.match(payments, /coalesce\(e\.fund_id, sir\.fund_id\) as fund_id/, "fund balances count an expense's own fund");
+  assert.match(payments, /moves as \(/, "fund balances count money moved between funds");
+  assert.match(payments, /balanceSheet = \{/);
+  assert.match(payments, /of restricted money has been used for everyday costs/);
+  const router = read("src/routes.finance-close.js");
+  assert.match(router, /is restricted\. Only the church admin can move money out of it\./);
+  assert.match(router, /r\.put\("\/admin\/expenses\/:expenseId\/fund"/);
+  const portal = read("public/admin/beta-app.js");
+  assert.match(portal, /title:'Balance sheet'/);
+  assert.match(portal, /actions:\['createFund','moveFunds','generateQr'\]/);
+  assert.match(portal, /\{label:'Paid from fund', name:'fundId', type:'select', options:expenseFundOptions\}/);
+});
+
+test("the database keeps moves between funds honest", async (t) => {
+  const client = await connect();
+  if (!client) { t.skip("local test database not reachable (or migration not applied)"); return; }
+  const refused = async (sql, params) => {
+    await client.query("savepoint s");
+    try { await client.query(sql, params); await client.query("release savepoint s"); return null; }
+    catch (err) { await client.query("rollback to savepoint s"); return err.code; }
+  };
+  try {
+    await client.query("begin");
+    const church = (await client.query("select id from churches limit 1")).rows[0].id;
+    await client.query("delete from church_finance_period_locks where church_id = $1", [church]);
+    const funds = (await client.query("select id from funds where church_id = $1 order by name limit 2", [church])).rows;
+    assert.equal(funds.length, 2, "the test church has two funds");
+    assert.equal(await refused("insert into church_fund_transfers (church_id, from_fund_id, to_fund_id, amount, reason) values ($1,$2,$2,10,'x')", [church, funds[0].id]), "23514", "not into the same fund");
+    assert.equal(await refused("insert into church_fund_transfers (church_id, from_fund_id, to_fund_id, amount, reason) values ($1,$2,$3,0,'x')", [church, funds[0].id, funds[1].id]), "23514", "not a zero amount");
+    assert.equal(await refused("insert into church_fund_transfers (church_id, from_fund_id, to_fund_id, amount, reason, transfer_date) values ($1,$2,$3,10,'roof','2026-10-10')", [church, funds[0].id, funds[1].id]), null);
+    await client.query("insert into church_finance_period_locks (church_id, locked_until) values ($1, '2026-10-31')", [church]);
+    assert.equal(await refused("insert into church_fund_transfers (church_id, from_fund_id, to_fund_id, amount, reason, transfer_date) values ($1,$2,$3,10,'late','2026-10-30')", [church, funds[0].id, funds[1].id]), "CPL01", "closed books cover moves");
+    assert.equal(await refused("update church_fund_transfers set status = 'VOIDED' where church_id = $1 and reason = 'roof'", [church]), "CPL01", "a move in a closed month cannot be cancelled");
+    const exp = (await client.query("insert into church_expenses (church_id, amount, category, expense_date) values ($1, 80, 'Roof', '2026-11-03') returning id", [church])).rows[0].id;
+    assert.equal(await refused("update church_expenses set fund_id = $2 where id = $1", [exp, funds[0].id]), null, "an open-month expense can get a fund");
+  } finally {
+    await client.query("rollback").catch(() => {});
+    await client.end();
+  }
+});

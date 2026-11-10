@@ -121,5 +121,89 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
     res.json(await state(req));
   }));
 
+  // ---- Step 2: money moved between funds, and the fund an expense was paid from ----
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const readMoney = (v) => {
+    // typed money: a comma is the cents separator (feedback_sa_money_comma)
+    const t = String(v ?? "").trim().replace(/\s+/g, "").replace(/^R/i, "");
+    const n = Number(t.includes(",") && !t.includes(".") ? t.replace(",", ".") : t.replace(/,/g, ""));
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+  };
+  const fundOf = async (t, churchId, id) => {
+    if (!UUID.test(String(id || ""))) return null;
+    return t.oneOrNone("select id, name, coalesce(restricted,false) as restricted, purpose from funds where id=$1 and church_id=$2", [id, churchId]);
+  };
+
+  r.get("/admin/finance/fund-transfers", requireStaff, wrap(async (req, res) => {
+    const rows = await db.manyOrNone(
+      `select x.id, x.amount::numeric as amount, x.transfer_date::text as "transferDate", x.reason, x.status, x.void_reason as "voidReason",
+              x.from_fund_id as "fromFundId", ff.name as "fromFundName", coalesce(ff.restricted,false) as "fromRestricted",
+              x.to_fund_id as "toFundId", tf.name as "toFundName", m.full_name as "createdByName", x.created_at as "createdAt"
+         from church_fund_transfers x
+         join funds ff on ff.id = x.from_fund_id join funds tf on tf.id = x.to_fund_id
+         left join members m on m.id = x.created_by
+        where x.church_id=$1 order by x.transfer_date desc, x.created_at desc limit 200`,
+      [church(req)]
+    );
+    res.json({ transfers: rows.map((row) => ({ ...row, amount: Number(row.amount) })) });
+  }));
+
+  r.post("/admin/finance/fund-transfers", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    const amount = readMoney(req.body?.amount);
+    const reason = clean(req.body?.reason, 500);
+    const date = clean(req.body?.transferDate, 10) || todayIso();
+    if (!(amount > 0)) throw fail(422, "Type the amount to move.");
+    if (!isIsoDate(date) || date > todayIso()) throw fail(422, "Choose the day of the move, today or earlier.");
+    if (reason.length < 3) throw fail(422, "Say why the money moves. It shows in the reports.");
+    const row = await db.tx(async (t) => {
+      const from = await fundOf(t, churchId, req.body?.fromFundId);
+      const to = await fundOf(t, churchId, req.body?.toFundId);
+      if (!from || !to) throw fail(422, "Choose the fund the money comes from and the fund it goes to.");
+      if (from.id === to.id) throw fail(422, "Choose two different funds.");
+      // restricted money leaves its fund only when the admin releases it, with the reason on record
+      if (from.restricted && !OPEN_ROLES.has(role(req))) throw fail(403, `${from.name} is restricted. Only the church admin can move money out of it.`);
+      if (from.restricted && reason.length < 10) throw fail(422, `${from.name} is restricted. Say how this move keeps to its purpose, or who agreed to release it.`);
+      return t.one(
+        `insert into church_fund_transfers (church_id, from_fund_id, to_fund_id, amount, transfer_date, reason, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+        [churchId, from.id, to.id, amount, date, reason, req.user.id]
+      );
+    });
+    res.status(201).json({ ok: true, id: row.id });
+  }));
+
+  r.post("/admin/finance/fund-transfers/:id/void", requireStaff, wrap(async (req, res) => {
+    const reason = clean(req.body?.reason, 500);
+    if (!UUID.test(String(req.params.id))) throw fail(404, "That move was not found.");
+    if (reason.length < 3) throw fail(422, "Say why the move is cancelled.");
+    const row = await db.oneOrNone(
+      `update church_fund_transfers set status='VOIDED', voided_by=$3, voided_at=now(), void_reason=$4
+        where id=$1 and church_id=$2 and status='ACTIVE' returning id`,
+      [req.params.id, church(req), req.user.id, reason]
+    );
+    if (!row) throw fail(404, "That move was not found, or is already cancelled.");
+    res.json({ ok: true });
+  }));
+
+  // Which fund paid an expense (empty = not from one fund). Kept in the expense's audit log.
+  r.put("/admin/expenses/:expenseId/fund", requireStaff, wrap(async (req, res) => {
+    const churchId = church(req);
+    if (!UUID.test(String(req.params.expenseId))) throw fail(404, "That expense was not found.");
+    await db.tx(async (t) => {
+      const expense = await t.oneOrNone("select id, fund_id from church_expenses where id=$1 and church_id=$2 for update", [req.params.expenseId, churchId]);
+      if (!expense) throw fail(404, "That expense was not found.");
+      const wanted = req.body?.fundId ? await fundOf(t, churchId, req.body.fundId) : null;
+      if (req.body?.fundId && !wanted) throw fail(422, "Choose one of the church's funds.");
+      if ((expense.fund_id || null) === (wanted?.id || null)) return;
+      await t.none("update church_expenses set fund_id=$3, updated_by=$4, updated_at=now() where id=$1 and church_id=$2", [expense.id, churchId, wanted?.id || null, req.user.id]);
+      await t.none(
+        `insert into church_expense_audit_logs (church_id, expense_id, action, actor_id, before_data, after_data) values ($1,$2,'FUND',$3,$4::jsonb,$5::jsonb)`,
+        [churchId, expense.id, req.user.id, JSON.stringify({ fundId: expense.fund_id || null }), JSON.stringify({ fundId: wanted?.id || null, fundName: wanted?.name || null })]
+      );
+    });
+    res.json({ ok: true });
+  }));
+
   return r;
 }

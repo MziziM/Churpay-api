@@ -12652,7 +12652,7 @@ async function listFundsForChurch(churchId, includeInactive = false) {
 
   const where = includeInactive ? "church_id=$1" : "church_id=$1 and coalesce(active, true)=true";
   let funds = await db.manyOrNone(
-    `select id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", created_at as "createdAt" from funds where ${where}
+    `select id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", coalesce(restricted, false) as restricted, purpose, created_at as "createdAt" from funds where ${where}
      order by
        case lower(code)
          when 'general' then 0
@@ -12666,7 +12666,7 @@ async function listFundsForChurch(churchId, includeInactive = false) {
   if (!includeInactive && funds.length === 0) {
     await ensureRequiredChurchFunds(churchId);
     funds = await db.manyOrNone(
-      `select id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", created_at as "createdAt" from funds where ${where}
+      `select id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", coalesce(restricted, false) as restricted, purpose, created_at as "createdAt" from funds where ${where}
        order by
          case lower(code)
            when 'general' then 0
@@ -17703,6 +17703,20 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
       params.push(target);
     }
 
+    // restricted money (a building fund, missions) may only be spent on what it was given for (finance gaps step 2)
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "restricted")) {
+      const restricted = toBoolean(req.body.restricted) === true;
+      if (restricted && isRequiredFundCode(existing.code)) {
+        return res.status(400).json({ error: "General Offering and Tithe are for the church's everyday work, so they cannot be restricted." });
+      }
+      sets.push(`restricted = $${idx++}`);
+      params.push(restricted);
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "purpose")) {
+      sets.push(`purpose = $${idx++}`);
+      params.push(String(req.body.purpose ?? "").trim().slice(0, 300) || null);
+    }
+
     if (typeof active !== "undefined") {
       if (isRequiredFundCode(existing.code) && active === false) {
         return res.status(400).json({ error: "General Offering and Tithe are required funds and cannot be disabled" });
@@ -17719,7 +17733,7 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
     params.push(churchId);
 
     const updated = await db.one(
-      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx} returning id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget"`,
+      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx} returning id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", restricted, purpose`,
       params
     );
 
@@ -17770,8 +17784,8 @@ router.post("/funds", requireAdmin, async (req, res) => {
     if (monthlyTarget === false) return res.status(400).json({ error: "Monthly target must be an amount from R1 to R100,000,000, or empty for none." });
 
     const row = await db.one(
-      `insert into funds (church_id, code, name, active, illo, monthly_target) values ($1,$2,$3,$4,$5,$6) returning id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget"`,
-      [churchId, normalizedCode, name, typeof active === "undefined" ? true : !!active, cleanIllo(req.body?.illo), monthlyTarget]
+      `insert into funds (church_id, code, name, active, illo, monthly_target, restricted, purpose) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", restricted, purpose`,
+      [churchId, normalizedCode, name, typeof active === "undefined" ? true : !!active, cleanIllo(req.body?.illo), monthlyTarget, toBoolean(req.body?.restricted) === true && !isRequiredFundCode(normalizedCode), String(req.body?.purpose ?? "").trim().slice(0, 300) || null]
     );
 
     res.json({ fund: row });
@@ -50867,6 +50881,8 @@ router.get(
           coalesce(e.status,'ACTIVE') as status,
           e.expense_date::text as "expenseDate",
           coalesce(e.campus_id, churpay_main_campus(e.church_id)) as "campusId",
+          e.fund_id as "fundId",
+          (select f.name from funds f where f.id = e.fund_id) as "fundName",
           e.notes,
           e.created_by as "createdBy",
           e.updated_by as "updatedBy",
@@ -52365,7 +52381,7 @@ router.get(
           coalesce(e.status, 'ACTIVE') as status,
           coalesce(e.reconciliation_status, 'UNCLEARED') as "reconciliationStatus",
           sir.id as "statementImportRowId",
-          sir.fund_id as "fundId",
+          coalesce(e.fund_id, sir.fund_id) as "fundId",
           coalesce(f.name, sir.fund_name) as "fundName"
         from church_expenses e
         left join lateral (
@@ -52378,12 +52394,12 @@ router.get(
             sir_inner.updated_at desc
           limit 1
         ) sir on true
-        left join funds f on f.id = sir.fund_id
+        left join funds f on f.id = coalesce(e.fund_id, sir.fund_id)
         where e.church_id = $1
           and e.expense_date >= $2::date
           and e.expense_date <= $3::date
           and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
-          and ($4::uuid is null or sir.fund_id = $4::uuid)
+          and ($4::uuid is null or coalesce(e.fund_id, sir.fund_id) = $4::uuid)
         order by e.expense_date asc, e.created_at asc
         limit $5
         `,
@@ -52459,7 +52475,7 @@ router.get(
         where e.church_id = $1
           and e.expense_date < $2::date
           and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
-          and ($3::uuid is null or sir.fund_id = $3::uuid)
+          and ($3::uuid is null or coalesce(e.fund_id, sir.fund_id) = $3::uuid)
         `,
         [churchId, fromIso, fundId]
       ));
@@ -52528,12 +52544,12 @@ router.get(
         ),
         expenses as (
           select
-            sir.fund_id,
+            coalesce(e.fund_id, sir.fund_id) as fund_id,
             coalesce(sum(e.amount) filter (where e.expense_date < $2::date),0)::numeric(14,2) as opening_expenses,
             coalesce(sum(e.amount) filter (where e.expense_date >= $2::date and e.expense_date <= $3::date),0)::numeric(14,2) as period_expenses,
             count(*) filter (where e.expense_date >= $2::date and e.expense_date <= $3::date)::int as expense_count
           from church_expenses e
-          join lateral (
+          left join lateral (
             select sir_inner.*
             from statement_import_rows sir_inner
             where sir_inner.church_id = e.church_id
@@ -52545,10 +52561,25 @@ router.get(
           ) sir on true
           where e.church_id = $1
             and e.expense_date <= $3::date
-            and sir.fund_id is not null
+            and coalesce(e.fund_id, sir.fund_id) is not null
             and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
-            and ($5::uuid is null or sir.fund_id = $5::uuid)
-          group by sir.fund_id
+            and ($5::uuid is null or coalesce(e.fund_id, sir.fund_id) = $5::uuid)
+          group by coalesce(e.fund_id, sir.fund_id)
+        ),
+        moves as (
+          -- money moved between funds (finance gaps step 2): out of one fund is into another
+          select fund_id,
+            coalesce(sum(signed) filter (where transfer_date < $2::date),0)::numeric(14,2) as opening_moved,
+            coalesce(sum(signed) filter (where transfer_date >= $2::date and signed > 0),0)::numeric(14,2) as period_in,
+            coalesce(sum(-signed) filter (where transfer_date >= $2::date and signed < 0),0)::numeric(14,2) as period_out
+          from (
+            select x.to_fund_id as fund_id, x.amount as signed, x.transfer_date from church_fund_transfers x
+             where x.church_id = $1 and x.status = 'ACTIVE' and x.transfer_date <= $3::date
+            union all
+            select x.from_fund_id, -x.amount, x.transfer_date from church_fund_transfers x
+             where x.church_id = $1 and x.status = 'ACTIVE' and x.transfer_date <= $3::date
+          ) m
+          group by fund_id
         ),
         refunds as (
           select
@@ -52571,19 +52602,24 @@ router.get(
           f.id as "fundId",
           f.code as "fundCode",
           f.name as "fundName",
-          (coalesce(g.opening_income,0) - coalesce(r.opening_refunds,0) - coalesce(e.opening_expenses,0))::numeric(14,2) as opening,
+          (coalesce(g.opening_income,0) - coalesce(r.opening_refunds,0) - coalesce(e.opening_expenses,0) + coalesce(mv.opening_moved,0))::numeric(14,2) as opening,
           coalesce(g.period_income,0)::numeric(14,2) as income,
           (coalesce(e.period_expenses,0) + coalesce(r.period_refunds,0))::numeric(14,2) as expenses,
-          (coalesce(g.opening_income,0) - coalesce(r.opening_refunds,0) - coalesce(e.opening_expenses,0) + coalesce(g.period_income,0) - coalesce(r.period_refunds,0) - coalesce(e.period_expenses,0))::numeric(14,2) as closing,
+          coalesce(mv.period_in,0)::numeric(14,2) as "transfersIn",
+          coalesce(mv.period_out,0)::numeric(14,2) as "transfersOut",
+          (coalesce(g.opening_income,0) - coalesce(r.opening_refunds,0) - coalesce(e.opening_expenses,0) + coalesce(mv.opening_moved,0) + coalesce(g.period_income,0) - coalesce(r.period_refunds,0) - coalesce(e.period_expenses,0) + coalesce(mv.period_in,0) - coalesce(mv.period_out,0))::numeric(14,2) as closing,
+          coalesce(f.restricted, false) as restricted,
+          f.purpose,
           coalesce(g.period_count,0)::int as "givingCount",
           (coalesce(e.expense_count,0) + coalesce(r.refund_count,0))::int as "expenseCount"
         from funds f
         left join giving g on g.fund_id = f.id
         left join expenses e on e.fund_id = f.id
         left join refunds r on r.fund_id = f.id
+        left join moves mv on mv.fund_id = f.id
         where f.church_id = $1
           and ($5::uuid is null or f.id = $5::uuid)
-          and (coalesce(g.opening_income,0) <> 0 or coalesce(e.opening_expenses,0) <> 0 or coalesce(r.opening_refunds,0) <> 0 or coalesce(g.period_income,0) <> 0 or coalesce(e.period_expenses,0) <> 0 or coalesce(r.period_refunds,0) <> 0)
+          and (coalesce(g.opening_income,0) <> 0 or coalesce(e.opening_expenses,0) <> 0 or coalesce(r.opening_refunds,0) <> 0 or coalesce(g.period_income,0) <> 0 or coalesce(e.period_expenses,0) <> 0 or coalesce(r.period_refunds,0) <> 0 or coalesce(mv.opening_moved,0) <> 0 or coalesce(mv.period_in,0) <> 0 or coalesce(mv.period_out,0) <> 0 or coalesce(f.restricted, false))
         order by closing desc, income desc, f.name asc
         limit 50
         `,
@@ -52792,10 +52828,74 @@ router.get(
         opening: money(row.opening),
         income: money(row.income),
         expenses: money(row.expenses),
+        transfersIn: money(row.transfersIn),
+        transfersOut: money(row.transfersOut),
         closing: money(row.closing),
+        restricted: row.restricted === true,
+        purpose: row.purpose || "",
         givingCount: Number(row.givingCount || 0),
         expenseCount: Number(row.expenseCount || 0),
       }));
+      // Balance sheet on the last day of the period (finance gaps step 2): what the church has and owes, and how much of
+      // what is left is restricted to a fund's purpose. Not with a fund filter: a balance sheet is for the whole church.
+      let balanceSheet = null;
+      if (!fundId) {
+        const asOf = toIso;
+        const clearingMovement = trialBalance.filter((row) => row.accountCode === "1100").reduce((sum, row) => sum + Number(row.balance || 0), 0);
+        const clearing = money(Number(openingGiving.net || 0) - Number(openingGiving.bankNet || 0) - Number(openingPayouts.amount || 0) + clearingMovement);
+        const assetRows = await safeMany("Balance sheet assets", [], () => db.manyOrNone(
+          `select id, name, category, quantity, unit_cost, purchase_date, useful_life_months, salvage_value, depreciation_method
+             from church_assets
+            where church_id = $1 and coalesce(purchase_date, created_at::date) <= $2::date
+              and (retired_at is null or retired_at::date > $2::date)`,
+          [churchId, asOf]
+        ));
+        const liabilityRows = await safeMany("Balance sheet liabilities", [], () => db.manyOrNone(
+          `select id, name, category, creditor_name as "creditorName", original_amount as "originalAmount", outstanding_amount as "outstandingAmount",
+                  settled_at as "settledAt", due_date::text as "dueDate"
+             from church_liabilities
+            where church_id = $1 and coalesce(issue_date, created_at::date) <= $2::date
+              and (settled_at is null or settled_at::date > $2::date)`,
+          [churchId, asOf]
+        ));
+        const fixedAssets = money(assetRows.reduce((sum, row) => sum + Number(assetDepreciation(row, asOf).currentValue || 0), 0));
+        // a liability settled after the day still counted in full on that day; one still open counts what is left
+        const owed = money(liabilityRows.reduce((sum, row) => sum + Number(row.settledAt ? row.originalAmount : row.outstandingAmount || 0), 0));
+        const totalAssets = money(closingBookBalance + clearing + fixedAssets);
+        const netAssets = money(totalAssets - owed);
+        const restrictedFunds = mappedFundBalances.filter((row) => row.restricted);
+        const restricted = money(restrictedFunds.reduce((sum, row) => sum + Math.max(0, Number(row.closing || 0)), 0));
+        const unrestricted = money(netAssets - restricted);
+        const bsWarnings = [];
+        // the same money look as the portal's tables (R 12,159.35)
+        const rands = (n) => `R ${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        for (const row of restrictedFunds) {
+          if (Number(row.closing || 0) < 0) bsWarnings.push(`${row.fundName} is restricted and has spent ${rands(Math.abs(row.closing))} more than was given to it.`);
+        }
+        if (unrestricted < 0 && restricted > 0) bsWarnings.push(`${rands(Math.abs(unrestricted))} of restricted money has been used for everyday costs. Move it back when the general funds allow.`);
+        if (statementBalance != null && Math.abs(Number(bankVariance || 0)) >= 0.01) bsWarnings.push(`The bank statement shows ${rands(statementBalance)}; the books show ${rands(closingBookBalance)}. Reconcile the bank before relying on this balance sheet.`);
+        balanceSheet = {
+          asOf,
+          assets: [
+            { code: "1000", label: "Bank (the books)", amount: closingBookBalance },
+            { code: "1100", label: "Paystack, not yet paid out", amount: clearing },
+            { code: "1500", label: `Equipment and buildings (${assetRows.length} item${assetRows.length === 1 ? "" : "s"}, after depreciation)`, amount: fixedAssets },
+          ],
+          totalAssets,
+          liabilities: liabilityRows.map((row) => ({ label: [row.name, row.creditorName].filter(Boolean).join(" · "), amount: money(row.settledAt ? row.originalAmount : row.outstandingAmount), dueDate: row.dueDate || null })),
+          totalLiabilities: owed,
+          netAssets,
+          funds: [
+            ...restrictedFunds.map((row) => ({ label: row.fundName, purpose: row.purpose || "", amount: money(row.closing), restricted: true })),
+            { label: "Unrestricted (everyday work)", amount: unrestricted, restricted: false },
+          ],
+          restricted,
+          unrestricted,
+          warnings: bsWarnings,
+          note: "Built from the books: bank from the cashbook, equipment from the asset register, debts from the liabilities register. Not an audited statement.",
+        };
+        warnings.push(...bsWarnings);
+      }
       const mappedReconciliation = reconciliationRows.map((row) => ({
         status: row.status || "UNKNOWN",
         count: Number(row.count || 0),
@@ -52912,6 +53012,7 @@ router.get(
           fundName: row.fundName || "",
         })),
         fundBalances: mappedFundBalances,
+        balanceSheet,
         reconciliation: mappedReconciliation,
       };
 
@@ -53013,12 +53114,25 @@ router.get(
           row.credit,
           row.balance,
         ]);
-        addSection("Fund balances", ["Fund code", "Fund", "Opening", "Income", "Expenses", "Closing", "Giving rows", "Expense rows"], mappedFundBalances, (row) => [
+        if (balanceSheet) {
+          addSection(`Balance sheet at ${balanceSheet.asOf}`, ["Line", "Amount"], [
+            ...balanceSheet.assets.map((row) => [row.label, row.amount]),
+            ["Total assets", balanceSheet.totalAssets],
+            ...balanceSheet.liabilities.map((row) => [`Owed: ${row.label}`, -row.amount]),
+            ["Total owed", balanceSheet.totalLiabilities],
+            ["Net assets", balanceSheet.netAssets],
+            ...balanceSheet.funds.map((row) => [row.restricted ? `Restricted: ${row.label}` : row.label, row.amount]),
+          ], (row) => row);
+        }
+        addSection("Fund balances", ["Fund code", "Fund", "Restricted", "Opening", "Income", "Expenses", "Moved in", "Moved out", "Closing", "Giving rows", "Expense rows"], mappedFundBalances, (row) => [
           row.fundCode,
           row.fundName,
+          row.restricted ? "YES" : "NO",
           row.opening,
           row.income,
           row.expenses,
+          row.transfersIn,
+          row.transfersOut,
           row.closing,
           row.givingCount,
           row.expenseCount,
