@@ -24,6 +24,8 @@ import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
+import { createFinanceCloseRouter } from "./routes.finance-close.js";
+import { journalCsv, JOURNAL_TARGETS } from "./finance-close.js";
 import { createPassItOnRouter } from "./routes.pass-it-on.js";
 import { attachBand, kidBandsFor, pickupTokenForBand, showBandCode } from "./kid-bands.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
@@ -52159,7 +52161,17 @@ router.get(
       if (fundId && !UUID_REGEX.test(fundId)) {
         return res.status(400).json({ error: "Valid fund id is required." });
       }
-      const isCsvExport = String(req.query?.format || "").trim().toLowerCase() === "csv";
+      const exportFormat = String(req.query?.format || "").trim().toLowerCase();
+      const isJournalExport = exportFormat === "journal";
+      const journalTarget = String(req.query?.target || "plain").trim().toLowerCase();
+      if (isJournalExport && !JOURNAL_TARGETS[journalTarget]) {
+        return res.status(400).json({ error: "Choose Xero, Sage or Pastel, or the plain journal." });
+      }
+      const isCsvExport = exportFormat === "csv" || isJournalExport;
+      const periodLockedUntil = await db
+        .oneOrNone("select locked_until::text as until from church_finance_period_locks where church_id=$1", [churchId])
+        .then((row) => row?.until || null)
+        .catch((err) => (err?.code === "42P01" ? null : Promise.reject(err)));
       const defaultLimit = isCsvExport ? 50000 : 5000;
       const rawLimit = req.query?.limit;
       const requestedLimit =
@@ -52832,7 +52844,7 @@ router.get(
         },
         exportRows: rowCounts,
         scope: "Derived period-movement workbook from Churpay operational registers.",
-        closeStatus: "Period movement only. Month close and opening journal controls are not enabled yet.",
+        closeStatus: periodLockedUntil ? `Books closed up to ${periodLockedUntil}${toIso <= periodLockedUntil ? "; this period is closed" : ""}.` : "Period movement only. The books are not closed for any period yet.",
         feeTreatment: "Payment provider fees are exported as gross processor fees unless a provider VAT component is separately captured.",
         complianceNote: "Supports accountant review and bookkeeping export; not an IFRS/statutory financial-statement sign-off by itself.",
       };
@@ -52860,8 +52872,9 @@ router.get(
         cashbookRows: cashbookRows.length,
         ledgerRows: ledgerLines.length,
         unreconciledRows,
-        periodClosed: false,
-        closeStatus: "Period movement only",
+        periodClosed: !!(periodLockedUntil && toIso <= periodLockedUntil),
+        lockedUntil: periodLockedUntil,
+        closeStatus: periodLockedUntil ? `Closed up to ${periodLockedUntil}` : "Period movement only",
         workbookScope: metadata.scope,
         rowLimitStatus,
       };
@@ -52901,6 +52914,31 @@ router.get(
         fundBalances: mappedFundBalances,
         reconciliation: mappedReconciliation,
       };
+
+      if (isJournalExport) {
+        // the journal an accountant imports into Xero, Sage or Pastel, with the church's own account codes
+        const codeRows = await db
+          .manyOrNone("select churpay_code, their_code, their_name from church_finance_account_codes where church_id=$1", [churchId])
+          .catch((err) => (err?.code === "42P01" ? [] : Promise.reject(err)));
+        const codes = Object.fromEntries(codeRows.map((row) => [row.churpay_code, { code: row.their_code, name: row.their_name || "" }]));
+        if (cappedSections.length) {
+          return res.status(422).json({ error: `Too many records for one file (${cappedSections.join(", ")}). Export a shorter period.` });
+        }
+        const file = journalCsv(ledgerLines, { target: journalTarget, codes, from: fromIso, to: toIso });
+        try {
+          await db.none(
+            `insert into church_finance_report_export_logs (church_id, actor_id, actor_role, report_key, export_format, filters, row_counts, summary, warnings, capped_sections)
+             values ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb)`,
+            [churchId, req.user?.id || null, String(req.user?.role || ""), reportKey, `journal-${journalTarget}`, JSON.stringify({ from: fromIso, to: toIso, fundId }), JSON.stringify({ ledgerRows: ledgerLines.length }), JSON.stringify({ debitTotal, creditTotal }), JSON.stringify(warnings), JSON.stringify(cappedSections)]
+          );
+        } catch (err) {
+          if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+        }
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+        res.setHeader("Cache-Control", "no-store");
+        return res.send(file.csv);
+      }
 
       if (isCsvExport) {
         const lines = [];
@@ -60331,6 +60369,8 @@ router.use(createMigrationRouter({ db, requireAdmin, validatePlanItems, normaliz
 router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 // Money › Purchase (founder 2026-10-27): ask, quotes, approval by amount, the order to the supplier
 router.use(createPurchaseRouter({ db, requireStaff }));
+// Close the books up to a day + the accountant's account codes (finance gaps step 1, founder 2026-11-10)
+router.use(createFinanceCloseRouter({ db, requireStaff }));
 // Pass it on + Sound and camera (founder 2026-10-27): hidden unless the owner switches them on for a church (church_labs)
 router.use(createPassItOnRouter({ db, requireStaff }));
 // the link a supplier opens to send a quote or an invoice (/s/<token>, public/supplier.html)

@@ -43,6 +43,7 @@ import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
 import { authRateLimitSubject, shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
 import { errorTrackingMiddleware, installErrorTracking } from "./error-tracking.js";
+import { periodLockAnswers } from "./finance-close.js";
 import { renderPortalHtml, stampPortalAssets } from "./portal-asset-stamp.js";
 
 process.on("unhandledRejection", (e) => console.error("UNHANDLED REJECTION", e));
@@ -272,6 +273,7 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.use(errorTrackingMiddleware);
+app.use(periodLockAnswers); // a change to closed books answers 409 with the reason, not a 500 (src/finance-close.js)
 app.options("*", cors(corsOptions));
 app.use(
   compression({

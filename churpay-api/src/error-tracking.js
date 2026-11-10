@@ -78,6 +78,7 @@ async function alertOwner(row, isNew) {
 export function recordError({ source: src = source, tag = "", message = "", stack = "", route = null, status = null, churchId = null } = {}) {
   if (recording || process.env.ERROR_TRACKING === "off") return;
   if (/^\[(error-tracking|email)\]/.test(tag)) return; // its own failures, and mail failures it would cause by alerting
+  if (String(message).includes("[period-locked]")) return; // the books are closed: a refusal the church is told about, not a fault
   const now = Date.now();
   if (now - windowStart > 60000) { windowStart = now; windowCount = 0; }
   if ((windowCount += 1) > MAX_PER_MINUTE) return;

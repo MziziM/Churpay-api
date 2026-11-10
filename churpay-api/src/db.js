@@ -1,4 +1,5 @@
 import { Client, Pool, types } from "pg";
+import { notePeriodLockError } from "./finance-close.js";
 
 const connectionString = process.env.DATABASE_URL;
 const insecureFlag = (process.env.PGSSLINSECURE || "").toLowerCase();
@@ -108,6 +109,7 @@ async function query(text, params) {
     return await pool.query(text, params);
   } catch (err) {
     noteSchemaError(err, text);
+    notePeriodLockError(err);
     throw err;
   }
 }
@@ -150,6 +152,7 @@ async function clientQuery(client, text, params) {
     return await client.query(text, params);
   } catch (err) {
     noteSchemaError(err, text);
+    notePeriodLockError(err);
     throw err;
   }
 }

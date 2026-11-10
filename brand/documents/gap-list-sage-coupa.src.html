@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance and Purchase Gaps</title>
+<style>
+{{PORTAL_CSS}}
+/* only for this page: section scroll, the comparison tables */
+html{scroll-behavior:smooth}
+.plan-sec{margin-top:26px;scroll-margin-top:16px}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+.g-a{display:grid;gap:14px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:900px){.g-a{grid-template-columns:minmax(0,1fr)}}
+.tw{overflow-x:auto}
+.opt-tbl{width:100%;border-collapse:collapse;margin-top:10px;min-width:620px}
+.opt-tbl th{font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+.opt-tbl td{font-size:13px;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.opt-tbl td:first-child{width:22%}.opt-tbl td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.opt-tbl .stw{white-space:nowrap}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.tally div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.tally b{display:block;font-size:26px;font-weight:500;font-variant-numeric:tabular-nums}
+.tally span{font-size:12px;color:var(--muted)}
+@media (max-width:700px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><span class="gap"></span></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button" class="active"><i class="ti ti-coin"></i> Money</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+</nav><span class="sp"></span><div class="who"><i>MM</i><div><b>Founder view</b><span>Gap list · nothing decided yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active">
+  <div class="greet sun"><div><h1>Finance and Purchase gaps</h1><p>Churpay Finance against Sage Accounting (South Africa), and Churpay Purchase against Coupa · 10 November 2026</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><div><b>Built from public material only</b><span>Their websites, help pages, price lists and reviews · no sign-ups, no downloads, none of their code · every gap below is Proposed</span></div><button type="button" class="chip" data-go="order">See suggested order</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-clerk"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Sections">
+    <button type="button" class="active sunset-on" data-go="summary"><span class="ci"><i class="ti ti-layout-dashboard"></i></span><span class="qa-label">Summary</span></button>
+    <button type="button" data-go="finance"><span class="ci"><i class="ti ti-coin"></i></span><span class="qa-label">Finance vs Sage</span></button>
+    <button type="button" data-go="purchase"><span class="ci"><i class="ti ti-truck"></i></span><span class="qa-label">Purchase vs Coupa</span></button>
+    <button type="button" data-go="skip"><span class="ci"><i class="ti ti-circle-off"></i></span><span class="qa-label">Not for churches</span></button>
+    <button type="button" data-go="order"><span class="ci"><i class="ti ti-stack-2"></i></span><span class="qa-label">Suggested order</span></button>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="plan-sec" id="summary">
+    <section class="card beta-guide" aria-label="How to read this"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><div class="bg-body"><b>How to read this</b><p>Each row says what Sage or Coupa offers, what Churpay does today (checked in our own code), and the gap. "Gap" rows are marked High, Medium or Low for churches, not for big companies. Nothing here is decided or scheduled; the founder picks what gets built.</p></div></section>
+    <div class="tally">
+      <div><b>5</b><span>Areas where Churpay is ahead of both (18A, cash counts, pledges…)</span></div>
+      <div><b>11</b><span>Finance gaps against Sage · 4 marked High</span></div>
+      <div><b>10</b><span>Purchase gaps against Coupa · 2 marked High</span></div>
+      <div><b>9</b><span>Coupa and Sage features a church does not need</span></div>
+    </div>
+    <div class="g-a" style="margin-top:14px">
+      <section class="card"><h3>Where Churpay is ahead</h3><div class="sub">Church-only work neither product does</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Section 18A certificates + IT3(d) file for SARS</b><small>Sage SA has no donation certificates</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ahead</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Giving, funds with targets, pledges, recurring giving</b><small>Money comes in from members' apps, not typed in</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ahead</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-plate"/></svg><span><b>Cash counts with envelopes, many counts in one deposit</b><small>Sunday cash, matched to members</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ahead</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Branches with their own bank account and staff</b><small>Sage Accounting SA has no cost centres; only Pastel or Intacct</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ahead</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Supplier bank account confirmed by a second person</b><small>Plus the split-order warning; Coupa does this only with its bigger supplier tools</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ahead</em></div>
+        </div></section>
+      <section class="card"><h3>The biggest gaps</h3><div class="sub">What an auditor or treasurer would miss first</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Balance sheet</b><small>Assets and liabilities are registered but never put into one statement</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-clock"/></svg><span><b>Lock a closed month or year</b><small>Nothing stops someone changing last year's records</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Accountant export to Pastel, Sage or Xero</b><small>Many church auditors still work in Pastel</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Restricted funds and moving money between funds</b><small>A building fund gift must not pay the electricity</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>Changing an order after it is sent</b><small>Purchase has no change order with a fresh approval</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- FINANCE VS SAGE -->
+  <div class="plan-sec" id="finance">
+    <div class="sunset-page-head"><div><h3>Finance against Sage Accounting (South Africa)</h3><p>Sage Accounting Standard is from R435 a month for 2 users; payroll is extra per employee</p></div></div>
+    <section class="card"><h3>Gaps</h3><div class="sub">Most important for churches first</div>
+      <div class="tw"><table class="opt-tbl"><thead><tr><th>Area</th><th>Sage</th><th>Churpay today</th><th>For churches</th></tr></thead><tbody>
+        <tr><td><b>Balance sheet and cash-flow statement</b></td><td>Both in Standard</td><td>Asset and liability registers exist; no statement joins them with bank and fund balances<small>Needed for annual financial statements and the AGM</small></td><td><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></td></tr>
+        <tr><td><b>Lock a closed period</b></td><td>Lock date stops back-posting (help page is UK, check SA)</td><td>None; any month can still be changed</td><td><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></td></tr>
+        <tr><td><b>Accountant access and export</b></td><td>"Invite accountant", accountant edition</td><td>Accounting workbook download only; no Pastel, Sage or Xero file<small>Lets a church keep its auditor's tool and still use Churpay</small></td><td><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></td></tr>
+        <tr><td><b>Restricted funds and fund transfers</b></td><td>Only in Sage Intacct (non-profit, quote-based)</td><td>Funds with balances; no restricted flag, no transfer between funds</td><td><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></td></tr>
+        <tr><td><b>Stored general ledger and journals</b></td><td>Chart of accounts, double entry, journals, trial balance</td><td>Ledger and trial balance are built fresh in the workbook with fixed codes; no journals, no own chart of accounts</td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Live bank feeds</b></td><td>Direct feeds and rules in Standard</td><td>PDF or CSV statement upload, then the bank inbox and its rules<small>Feeds need a bank-data partner; big piece of work</small></td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Reading receipts and invoices</b></td><td>AutoEntry and AI capture (free credits)</td><td>Receipts upload as files; nothing is read off them</td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Who owes what, and to whom (ageing)</b></td><td>Customer and supplier balances, Debtors Manager add-on</td><td>None for churches; unpaid supplier invoices sit inside Purchase</td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Invoices to others</b></td><td>Unlimited quotes and invoices</td><td>None (hall hire, school fees, conference groups)</td><td><em class="stw off"><i class="ti ti-circle"></i>Low</em></td></tr>
+        <tr><td><b>Recurring expenses and credit notes</b></td><td>Recurring in Pastel; unconfirmed for Sage SA</td><td>None</td><td><em class="stw off"><i class="ti ti-circle"></i>Low</em></td></tr>
+        <tr><td><b>VAT201 return</b></td><td>Wizard and direct SARS submission</td><td>VAT captured per expense only<small>Most churches are not VAT-registered</small></td><td><em class="stw off"><i class="ti ti-circle"></i>Low</em></td></tr>
+      </tbody></table></div>
+      <p class="plan-fine">Matched already: budgets with approval, expenses with approvals and audit log, payroll with payslips, EMP201 and employee tax certificates, bank reconciliation, reports and CSV exports. Sage payroll also files EMP501 and IRP5 with SARS; check whether our tax certificates cover what a church's EMP501 needs.</p></section>
+  </div>
+
+  <!-- PURCHASE VS COUPA -->
+  <div class="plan-sec" id="purchase">
+    <div class="sunset-page-head"><div><h3>Purchase against Coupa</h3><p>Coupa is built for big companies; only the parts that fit a church are compared</p></div></div>
+    <section class="card"><h3>Gaps</h3><div class="sub">Most important for churches first</div>
+      <div class="tw"><table class="opt-tbl"><thead><tr><th>Area</th><th>Coupa</th><th>Churpay today</th><th>For churches</th></tr></thead><tbody>
+        <tr><td><b>Change orders</b></td><td>Change an order, with its own approval and version history</td><td>An order cannot be changed once sent; cancel and ask again</td><td><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></td></tr>
+        <tr><td><b>Unpaid supplier invoices list</b></td><td>Invoice queue, holds, due dates</td><td>Each order shows its state; no one list of what is owed and when<small>Same gap as ageing in Finance</small></td><td><em class="stw late"><i class="ti ti-alert-circle"></i>High</em></td></tr>
+        <tr><td><b>Supplier fills in their own details</b></td><td>Supplier portal onboarding, documents, approval of each change</td><td>The office types the supplier in; the link takes quotes and invoices only<small>Second-person bank check stays</small></td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Standing orders for regular services</b></td><td>Blanket and recurring orders with a spend limit</td><td>One order per ask (cleaning, security, garden each month)</td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Contracts register</b></td><td>Contract store, spend against contract</td><td>None (leases, insurance, service agreements, renewal dates)</td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Reading the supplier's invoice</b></td><td>Invoice by email with OCR</td><td>Supplier uploads the invoice and types the amount</td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Payment file for the bank</b></td><td>Coupa Pay, cards</td><td>Payment recorded after the treasurer pays (decision 4: Churpay paying is Later)<small>A bank batch file like payroll's is a smaller step</small></td><td><em class="stw wait"><i class="ti ti-clock"></i>Medium</em></td></tr>
+        <tr><td><b>Supplier documents with expiry dates</b></td><td>Certificates and tax forms tracked</td><td>Bank letter and CIPC on file; no expiry reminder</td><td><em class="stw off"><i class="ti ti-circle"></i>Low</em></td></tr>
+        <tr><td><b>Budget hard stop</b></td><td>Alert or block when over budget</td><td>Over-budget asks are marked for approvers, never blocked</td><td><em class="stw off"><i class="ti ti-circle"></i>Low</em></td></tr>
+        <tr><td><b>Invoice difference per church</b></td><td>Tolerance by % or amount, per category</td><td>Fixed 5% for every church</td><td><em class="stw off"><i class="ti ti-circle"></i>Low</em></td></tr>
+      </tbody></table></div>
+      <p class="plan-fine">Matched already: asks, quotes by amount, approval steps by amount, purchase orders sent to suppliers, supplier link, goods received (with asset register), invoice match before pay (a light three-way match), budget spent and held, audit trail, approvals in the app, AGM spend report.</p></section>
+  </div>
+
+  <!-- NOT FOR CHURCHES -->
+  <div class="plan-sec" id="skip">
+    <div class="sunset-page-head"><div><h3>Not for churches</h3><p>Leave these out; they add weight and no church asks for them</p></div></div>
+    <div class="g-a">
+      <section class="card"><h3>From Coupa</h3><div class="sub">Enterprise purchasing</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Reverse auctions, sourcing scenarios</b><small>Three quotes already covers a church</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Punch-out catalogues, cXML/EDI, ERP connectors</b><small>Supplier shop links into big systems</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Supply-chain finance, netting, virtual cards</b><small>Treasury tools for large companies</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Spend benchmarks, AI agents, supplier risk scores</b><small>Need huge pooled data</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bus"/></svg><span><b>Travel, inventory, many-country e-invoicing</b><small>Not church work</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+        </div></section>
+      <section class="card"><h3>From Sage</h3><div class="sub">Business accounting</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>Stock and inventory costing</b><small>Churches keep an asset register instead</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-clock"/></svg><span><b>Time tracking for billing</b><small>Clients and hours do not apply</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b>Multi-currency</b><small>Only for churches with foreign accounts; rare</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-shirt"/></svg><span><b>Online-shop links</b><small>Shopify and Amazon sales</small></span><em class="stw off"><i class="ti ti-circle"></i>Skip</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ORDER -->
+  <div class="plan-sec" id="order">
+    <div class="sunset-page-head"><div><h3>Suggested order</h3><p>Proposed only · small and auditor-facing first · the founder decides</p></div></div>
+    <section class="card"><h3>Six steps</h3><div class="sub">Each works on its own</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>1 · Accountant export and period lock</b><small>Pastel/Sage/Xero import file from the workbook; lock a month or year once closed · small</small></span><em class="stw new"><i class="ti ti-bulb"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>2 · Balance sheet, restricted funds, fund transfers</b><small>Joins the registers, bank and funds into the year-end papers · medium</small></span><em class="stw new"><i class="ti ti-bulb"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-mail"/></svg><span><b>3 · Change orders and the "what we owe" list</b><small>Purchase orders can change with a fresh approval; one list of unpaid invoices by due date · medium</small></span><em class="stw new"><i class="ti ti-bulb"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>4 · Supplier self-onboarding, standing orders, contracts</b><small>Through the existing supplier link · medium</small></span><em class="stw new"><i class="ti ti-bulb"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-camera"/></svg><span><b>5 · Read receipts and invoices</b><small>One reader for expense receipts and supplier invoices · medium</small></span><em class="stw new"><i class="ti ti-bulb"></i>Proposed</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>6 · Stored ledger with journals, then bank feeds</b><small>The big pieces; bank feeds need a bank-data partner · large</small></span><em class="stw new"><i class="ti ti-bulb"></i>Proposed</em></div>
+      </div>
+      <p class="plan-fine">Sources: sage.com/en-za, shop.sage.co.za, Sage help and community pages, coupa.com, compass.coupa.com supplier docs, G2 and Gartner review pages. Some Sage and Coupa pages blocked automatic reading, so a few details came from search extracts and are marked "check". Prices are from public price lists and may have changed.</p></section>
+  </div>
+</section>
+<p class="foot">Churpay · Finance and Purchase gap list · 10 November 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x===b)});});</script>
+</div></main>
+</div>
+</body>
+</html>

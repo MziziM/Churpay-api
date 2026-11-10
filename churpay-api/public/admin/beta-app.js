@@ -5745,6 +5745,12 @@
         workbook.addEventListener('click', function(){ financeReportActionWithBusy(workbook, 'Exporting...', exportBetaAccountingWorkbookCsv); });
         actions.appendChild(workbook);
       }
+      if(window.betaFinanceClose){
+        var closeBooks = make('button','btn ghost','Close and export');
+        closeBooks.type = 'button';
+        closeBooks.addEventListener('click', function(){ window.betaFinanceClose.open(financeReportQuery()); });
+        actions.appendChild(closeBooks);
+      }
       var exportPack = make('button','btn ghost','Export pack');
       exportPack.type = 'button';
       exportPack.addEventListener('click', function(){ financeReportActionWithBusy(exportPack, 'Exporting...', exportBetaFinancePackCsv); });
