@@ -4,7 +4,7 @@
 // sales the machine's own WAPPoint screen took that never came through Churpay's app (they carry no name).
 // Shows only the last 4 digits of phone numbers and no emails.
 //
-//   … card-gift-check.mjs 0658760444 [--days=2]     the number your app account signs in with
+//   … card-gift-check.mjs 0658760444 [--days=2] [--app]   the number your app signs in with; --app also asks the API what the app gets
 // (run as: node --env-file=/etc/churpay/churpay-api.env scripts/ops/card-gift-check.mjs …)
 import { db } from "../../src/db.js";
 
@@ -56,6 +56,20 @@ try {
   ).catch(() => []);
   console.log(`\nSales on the machine's own WAPPoint screen, not through Churpay's app (no name, can't reach an app): ${loose.length}`);
   for (const w of loose) console.log(`- ${when(w.occurred_at)} · R${Number(w.amount || 0).toFixed(2)} · ${w.church || "church ?"} · ${w.approved ? "approved" : "not approved"} · card …${w.card_last4 || "?"}`);
+
+  // --app: ask this server's own API for the history exactly as the phone does (GET only) and show the newest gifts
+  if (process.argv.includes("--app") && me.length) {
+    const { signUserToken } = await import("../../src/auth.js");
+    const port = process.env.PORT || 8080;
+    for (const m of me) {
+      const token = await signUserToken({ id: m.id });
+      const res = await fetch(`http://127.0.0.1:${port}/api/churches/me/transactions?limit=100`, { headers: { authorization: `Bearer ${token}` } });
+      const body = await res.json().catch(() => ({}));
+      const list = Array.isArray(body.transactions) ? body.transactions : [];
+      console.log(`\nWhat ${m.full_name}'s app gets (HTTP ${res.status}${body.error ? `, error: ${body.error}` : ""}): ${list.length} gifts, newest first`);
+      for (const t of list.slice(0, 8)) console.log(`- ${when(t.createdAt)} · R${Number(t.amount || 0).toFixed(2)} · ${t.churchName || "?"} · ${t.status} · ${t.channel || t.provider || ""}`);
+    }
+  }
 } finally {
   await db.close?.();
 }
