@@ -2381,6 +2381,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         coverFeeLabel.textContent = money(p.cover);
         feeLabel.textContent = money(p.fee);
         totalLabel.textContent = money(p.total);
+        // founder 2026-11-11: "for churches that not paying anything by members the fees table should be invisible"
+        // (a church whose members pay no fee shows no fee list, unless the giver adds the card fee themselves)
+        var memberPaysNothing = Number(feeBreakdown("100").fee || 0) === 0;
+        var hideFees = memberPaysNothing && !p.cover;
+        var feeList = document.querySelector(".giving-fee-list");
+        var feeNote = document.querySelector(".giving-fee-note");
+        if (feeList) feeList.classList.toggle("hidden", hideFees);
+        if (feeNote) feeNote.classList.toggle("hidden", hideFees);
         amountDisplayNode.textContent = amountDisplayText(amountInput.value);
         if (p.amount > 0 && p.amount < MINIMUM_GIFT_AMOUNT) {
           amountHintNode.textContent = "Minimum gift amount is R " + MINIMUM_GIFT_AMOUNT + ".00";

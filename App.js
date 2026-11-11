@@ -8,6 +8,9 @@ import { CardArt, cardArtKind, PayCardRow, SegRow, Row as SunsetRow, Illo as Sun
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider, resolvePalette } from "./src/illustrations";
 import { NEWLOOK_FONTS } from "./src/components/newlook/fonts";
+import NewLookHome from "./src/screens/member/NewLookHome";
+import * as NL from "./src/components/newlook/parts";
+import { C as NLC, F as NLF, s as nls } from "./src/components/newlook/tokens";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
 import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
@@ -4168,7 +4171,7 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
     { key: "Give", label: t("Home") },
     { key: "ChurchLife", label: t("Church Life") },
     { key: "Projects", label: t("Projects") },
-    { key: "Notifications", label: t("Notifications") },
+    { key: "Notifications", label: t("Alerts") },
     ...(showPastorTab ? [{ key: "PastorHome", label: t("Pastor") }] : []),
     { key: "Profile", label: t("Profile") },
   ];
@@ -4184,18 +4187,16 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
   return (
     <View
       style={{
-        height: ui(62),
+        // new look (artifact .k-tab): white pill with a hairline, the chosen tab in ink
+        height: ui(60),
         borderRadius: 999,
         backgroundColor: palette.card,
-        padding: ui(4),
+        borderWidth: 1,
+        borderColor: palette.border,
+        padding: ui(5),
         flexDirection: "row",
         alignItems: "center",
         gap: ui(2),
-        shadowColor: "#101828",
-        shadowOffset: { width: ui(0), height: ui(12) },
-        shadowOpacity: scheme === "dark" ? 0.4 : 0.14,
-        shadowRadius: 34,
-        elevation: 8,
       }}
     >
       {tabs.map((tab) => {
@@ -4210,8 +4211,8 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
               switchMemberRootTab(navigation, tab.key, activeTab);
             }}
             style={({ pressed }) => ({
-              flex: active ? 1.3 : 1,
-              height: ui(54),
+              flex: active ? 1.2 : 1,
+              height: ui(48),
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
@@ -8042,6 +8043,15 @@ function GiveScreen({ navigation, route }) {
   const givingSummaryText = scheme === "dark" ? Brand.colors.light.text : Brand.colors.dark.text;
   const givingSummaryMuted = scheme === "dark" ? Brand.colors.light.muted : "rgba(250,250,249,0.72)";
   const givingSummarySubtle = scheme === "dark" ? "rgba(0,0,0,0.50)" : "rgba(250,250,249,0.58)";
+  // New look (founder 2026-11-11): the Give tab is Home; giving opens GiveForm. Hooks stay above every early return.
+  const isGiveForm = route?.name === "GiveForm";
+  const showNewLookHome = !isGiveForm && showMemberTabs && activeGivingMode !== "EXTERNAL";
+  const giveFormParams = route?.params?.fundCode || route?.params?.amount || route?.params?.frequency ? route.params : null;
+  useEffect(() => {
+    if (!showNewLookHome || !giveFormParams) return;
+    navigation.navigate("GiveForm", { ...giveFormParams });
+    if (typeof navigation?.setParams === "function") navigation.setParams({ fundCode: undefined, amount: undefined, frequency: undefined, frequencyAt: undefined });
+  }, [showNewLookHome, giveFormParams, navigation]);
   if (activeGivingMode === "EXTERNAL") {
     return <ExternalGivingScreen navigation={navigation} route={route} />;
   }
@@ -8198,88 +8208,110 @@ function GiveScreen({ navigation, route }) {
     </View>
   ) : null;
 
+  // New look (founder 2026-11-11): the Give tab is Home, one card as the member app artifact; giving has its own
+  // screen (GiveForm). A link that brings a fund, an amount or a plan (a project's Support, Recurring) opens GiveForm.
+  if (showNewLookHome) {
+    const firstName = String(profile?.fullName || profile?.full_name || profile?.firstName || "").trim().split(/\s+/)[0] || "";
+    return (
+      <NewLookHome
+        navigation={navigation}
+        churchName={churchName}
+        churchLook={churchLook}
+        logoUri={homeLogoUri}
+        firstName={firstName}
+        givenThisYear={totalGiven}
+        money={money}
+        bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
+        onGive={() => navigation.navigate("GiveForm")}
+      />
+    );
+  }
+
+  // The giving form in the new look (member app artifact, screen "give"): header card with back and history, what
+  // you gave this year, funds three across (the chosen one teal), the amount, quick amounts and Once / Weekly /
+  // Monthly in teal, the suggested tithe, Confirm gift in ink. Branch choice and giving at another church stay.
+  const pickedIndexNL = selected ? funds.findIndex((f) => String(f?.id || f?.code) === String(selected?.id || selected?.code)) : -1;
+  const fundsShownNL = (funds.length > 9 && pickedIndexNL >= 8 ? [funds[pickedIndexNL], ...funds.filter((_, i) => i !== pickedIndexNL)] : funds).slice(0, 9);
+  const amountWholeNL = String(amount || "").split(/[.,]/)[0];
   return (
     <Screen
       overlay={null}
-      tabletWide
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Give" profile={profile} /> : null}
-      backgroundColor={memberPalette.background}
-      horizontalPadding={16}
-      verticalPadding={12}
-      sectionGap={12}
+      footer={
+        <NL.Button onPress={onContinue} disabled={!canConfirmGift}>
+          {givingFrequency === "once" ? t("Confirm gift") : givingFrequency === "weekly" ? t("Set up weekly giving") : t("Set up monthly giving")}
+        </NL.Button>
+      }
+      backgroundColor={NLC.paper}
+      horizontalPadding={nls(16)}
+      verticalPadding={nls(10)}
+      sectionGap={nls(12)}
     >
-      <TwoColumns
-        rightOnlyOnTablet
-        left={
-          <>
-      {/* church header: the same one the visitor give screens and the web give page show (ChurchHeader) */}
-      {showChurchLook ? (
-        <ChurchHeader name={churchName} logoUri={homeLogoUri} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} welcomeLine={churchLook?.welcomeLine}>
-          {lookLinks.map((link) => (
-            <SmallButton key={link.kind} tone={link.kind === "live" ? "action" : "ghost"} label={t(link.label)} onPress={() => Linking.openURL(link.url).catch(() => {})} />
-          ))}
-          <SmallButton tone="ghost" label={t("Switch church")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
-        </ChurchHeader>
-      ) : (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
-          <View style={{ flex: 1, minWidth: ui(0) }}>
-            <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
-            <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
-          </View>
-          <SmallButton tone="ghost" label={t("Switch church")} onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} />
-        </View>
-      )}
-
-      {givenThisYearCard}
+      <NL.HeaderCard
+        illo="ob-coins"
+        title={t("Give")}
+        onBack={isGiveForm ? () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("MemberTabs", { screen: "Give" })) : undefined}
+        right={
+          <NL.CircleButton label={t("Transactions")} onPress={() => navigation.navigate("MemberTransactions")}>
+            ↺
+          </NL.CircleButton>
+        }
+      />
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("MemberTransactions")} style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: nls(2) }}>
+        <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>
+          {t("Given this year")} <Text style={{ fontFamily: NLF.semibold, color: NLC.ink }}>{money(totalGiven)}</Text>
+        </Text>
+        {totalGiven > 0 ? <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>{t("18A in Feb")}</Text> : null}
+      </Pressable>
 
       {loading && !funds.length ? <LoadingCards count={2} /> : null}
-
-      {/* funds, four across, eight at most; a fund picked from elsewhere (a project's t("Support")) moves into view
-          instead of hiding behind More */}
       {funds.length ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
-          {(() => {
-            const pickedIndex = selected ? funds.findIndex((f) => String(f?.id || f?.code) === String(selected?.id || selected?.code)) : -1;
-            return funds.length > 8 && pickedIndex >= 7 ? [funds[pickedIndex], ...funds.filter((_, i) => i !== pickedIndex)] : funds;
-          })().slice(0, 8).map((fund, fundIndex) => {
-            const isMoreTile = funds.length > 8 && fundIndex === 7;
-            if (isMoreTile) {
-              return (
-                <Pressable
-                  key="more-funds"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("More funds")}
-                  onPress={openFundSheet}
-                  style={({ pressed }) => ({ width: fundTileWidth, alignItems: "center", justifyContent: "center", gap: ui(4), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(4), opacity: pressed ? 0.85 : 1 })}
-                >
-                  <View style={{ width: ui(44), height: ui(40), borderRadius: ui(12), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
-                    <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>+{funds.length - 7}</Text>
-                  </View>
-                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("More")}</Text>
-                </Pressable>
-              );
-            }
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: nls(8) }}>
+          {fundsShownNL.map((fund, i) => {
+            const isMore = funds.length > 9 && i === 8;
+            const on = !isMore && String(selected?.id || "") === String(fund.id);
             return (
-              <SunsetTile
-                key={fund.id}
-                label={fund.name || fund.code || t("Fund")}
-                icon={fundIconId(fund)}
-                selected={selected?.id === fund.id}
-                iconWidth={ui(44)}
-                style={{ width: fundTileWidth, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(4) }}
+              <Pressable
+                key={isMore ? "more-funds" : fund.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={isMore ? t("More funds") : fund.name || fund.code}
                 onPress={() => {
+                  if (isMore) return openFundSheet();
                   setSelected(fund);
                   setError("");
                 }}
-              />
+                style={({ pressed }) => ({
+                  flexBasis: "31%",
+                  flexGrow: 1,
+                  backgroundColor: on ? NLC.tealPale : NLC.white,
+                  borderWidth: on ? 2 : 1,
+                  borderColor: on ? NLC.teal : NLC.line,
+                  borderRadius: nls(14),
+                  paddingTop: nls(10),
+                  paddingBottom: nls(8),
+                  paddingHorizontal: nls(4),
+                  alignItems: "center",
+                  gap: nls(4),
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
+                {isMore ? (
+                  <Text style={{ fontFamily: NLF.semibold, fontSize: nls(20), color: NLC.ink, height: nls(40), lineHeight: nls(40) }}>+{funds.length - 8}</Text>
+                ) : (
+                  <NL.Drawing id={fundIconId(fund)} width={nls(40)} paper={on ? NLC.tealPale : NLC.white} />
+                )}
+                <Text numberOfLines={2} style={{ fontFamily: NLF.medium, fontSize: nls(12), color: NLC.ink, textAlign: "center" }}>
+                  {isMore ? t("More") : fund.name || fund.code || t("Fund")}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
       ) : null}
 
-      {/* amount */}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(4), paddingTop: ui(6) }}>
-        <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(18) }}>R</Text>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "center", paddingTop: nls(4) }}>
+        <Text style={{ fontFamily: NLF.regular, fontSize: nls(20), color: NLC.muted, marginTop: nls(8), marginRight: nls(4) }}>R</Text>
         <RNTextInput
           value={amount}
           onChangeText={(raw) => {
@@ -8288,126 +8320,70 @@ function GiveScreen({ navigation, route }) {
           }}
           keyboardType="decimal-pad"
           placeholder="0"
-          placeholderTextColor={memberPalette.faint}
+          placeholderTextColor={NLC.faint}
           accessibilityLabel={t("Amount")}
-          style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(44), letterSpacing: -1.2, minWidth: ui(72), maxWidth: "72%", textAlign: "center", padding: ui(0) }}
+          style={{ fontFamily: NLF.light, fontSize: nls(56), letterSpacing: -nls(56) * 0.04, color: NLC.ink, minWidth: nls(60), maxWidth: "70%", textAlign: "center", padding: 0 }}
         />
+        {amountWholeNL && !/[.,]/.test(String(amount)) ? <Text style={{ fontFamily: NLF.regular, fontSize: nls(20), color: NLC.faint, marginTop: nls(30) }}>,00</Text> : null}
       </View>
       {amount && Number.parseFloat(String(amount || "")) < MINIMUM_GIFT_AMOUNT ? (
-        <Text style={{ color: memberPalette.danger, fontFamily: Brand.fonts.body, fontSize: typography.small, textAlign: "center" }}>
-          Minimum gift amount is R{MINIMUM_GIFT_AMOUNT}
-        </Text>
+        <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(13), textAlign: "center" }}>{t("The smallest gift is")} R{MINIMUM_GIFT_AMOUNT}</Text>
       ) : null}
 
-      {/* quick amounts */}
-      <View style={{ flexDirection: "row", justifyContent: "center", gap: ui(6) }}>
+      <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: nls(6) }}>
         {quickAmounts.map((value) => {
           const on = Number(amount) === value;
           return (
             <Pressable
               key={value}
               accessibilityRole="button"
+              accessibilityState={{ selected: on }}
               onPress={() => {
                 setAmount(String(value));
                 setError("");
               }}
-              style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: on ? memberPalette.primary : memberPalette.card, borderWidth: 1, borderColor: on ? memberPalette.primary : memberPalette.border, opacity: pressed ? 0.85 : 1 })}
+              style={{ height: nls(34), paddingHorizontal: nls(13), borderRadius: 999, borderWidth: 1, borderColor: on ? NLC.teal : NLC.line, backgroundColor: on ? NLC.tealPale : NLC.white, justifyContent: "center" }}
             >
-              <Text style={{ color: on ? memberPalette.onPrimary : memberPalette.text, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>R{value}</Text>
+              <Text style={{ fontFamily: on ? NLF.semibold : NLF.regular, fontSize: nls(13), color: on ? NLC.tealInk : NLC.ink }}>R{value}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      {/* once / weekly / monthly */}
-      <View style={{ flexDirection: "row", backgroundColor: memberPalette.card, borderRadius: 999, padding: ui(4) }}>
-        {frequencyOptions.map((option) => {
-          const on = givingFrequency === option.key;
-          return (
-            <Pressable
-              key={option.key}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              onPress={() => setGivingFrequency(option.key)}
-              style={{ flex: 1, alignItems: "center", paddingVertical: ui(8), borderRadius: 999, backgroundColor: on ? memberPalette.primary : "transparent" }}
-            >
-              <Text style={{ color: on ? memberPalette.onPrimary : memberPalette.muted, fontFamily: on ? Brand.fonts.bodyMedium : Brand.fonts.body, fontSize: ui(12) }}>{option.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <NL.Seg options={frequencyOptions.map((o) => ({ value: o.key, label: o.label }))} value={givingFrequency} onChange={setGivingFrequency} />
 
-      {/* giving at: which branch (churches with two or more branches) */}
       {branches.length >= 2 ? (
-        <View style={{ gap: ui(6) }}>
-          <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Giving at")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", backgroundColor: memberPalette.card, borderRadius: 999, padding: ui(4) }}>
-            {branches.map((branch) => {
-              const on = branchId === branch.id;
-              return (
-                <Pressable
-                  key={branch.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setBranchId(branch.id)}
-                  style={{ flexGrow: 1, alignItems: "center", paddingVertical: ui(8), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: on ? memberPalette.primary : "transparent" }}
-                >
-                  <Text numberOfLines={1} style={{ color: on ? memberPalette.onPrimary : memberPalette.muted, fontFamily: on ? Brand.fonts.bodyMedium : Brand.fonts.body, fontSize: ui(12) }}>{branch.name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        <View style={{ gap: nls(6) }}>
+          <NL.Label>{t("Giving at")}</NL.Label>
+          <NL.Seg options={branches.map((b) => ({ value: b.id, label: b.name }))} value={branchId} onChange={setBranchId} />
         </View>
       ) : null}
 
-      {/* suggested tithe */}
       {isTitheFundSelected ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
-          <SunsetIllo id="ob-cert" width={ui(40)} />
-          <View style={{ flex: 1, minWidth: ui(0) }}>
-            <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Suggested tithe")}</Text>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: ui(8), marginTop: ui(2) }}>
-              <View>
-                <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Income")}</Text>
-                <RNTextInput
-                  value={titheIncome}
-                  onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
-                  keyboardType="decimal-pad"
-                  placeholder="R 5 000,00"
-                  placeholderTextColor={memberPalette.faint}
-                  accessibilityLabel={t("Income amount")}
-                  style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), padding: ui(0), minWidth: ui(96) }}
-                />
-              </View>
-              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{money(titheAmount)}</Text>
-            </View>
-          </View>
-          <SmallButton tone="ghost" label={t("Use")} onPress={applyTitheAmount} disabled={!titheAmount} />
-        </View>
+        <NL.Card>
+          <NL.Row
+            first
+            illo="ob-cert"
+            title={t("Suggested tithe")}
+            detail={titheIncome ? `${t("From an income of")} ${money(Number(String(titheIncome).replace(",", ".")) || 0).replace(/,00$/, "")}` : t("Type your income to work it out")}
+            right={<NL.SmallButton onPress={applyTitheAmount}>{titheAmount ? `${t("Use")} ${money(titheAmount).replace(/,00$/, "")}` : t("Use")}</NL.SmallButton>}
+          />
+          <RNTextInput
+            value={titheIncome}
+            onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
+            keyboardType="decimal-pad"
+            placeholder={t("Your income, e.g. 5 000,00")}
+            placeholderTextColor={NLC.faint}
+            accessibilityLabel={t("Income amount")}
+            style={{ fontFamily: NLF.regular, fontSize: nls(15), color: NLC.ink, borderTopWidth: 1, borderTopColor: NLC.line, paddingVertical: nls(10) }}
+          />
+        </NL.Card>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={onContinue}
-        disabled={!canConfirmGift}
-        style={({ pressed }) => ({ height: ui(54), borderRadius: 999, backgroundColor: memberPalette.primary, alignItems: "center", justifyContent: "center", opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1 })}
-      >
-        <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>
-          {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? t("Set Up Weekly") : t("Set Up Monthly"))}
-        </Text>
-      </Pressable>
-            {lastGiftCard}
-            <ErrorBanner message={error} />
-          </>
-        }
-        right={
-          <>
-            {givenThisYearCard}
-            {tabletGiftList}
-            {lastGiftCard}
-          </>
-        }
-      />
+      <NL.SmallButton onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })} style={{ alignSelf: "center" }}>
+        {t("Give to another church")}
+      </NL.SmallButton>
+      <ErrorBanner message={error} />
     </Screen>
   );
 }
@@ -13049,6 +13025,9 @@ function ConfirmScreen({ navigation, route }) {
     { label: t("Church receives"), value: money(giftAmount) },
     { label: t("Total charged"), value: totalChargedLabel, total: true },
   ].filter(Boolean);
+  // founder 2026-11-11: "for churches that not paying anything by members the fees table should be invisible" —
+  // the table shows only when the member pays a fee or adds the card fee themselves
+  const showFeeTable = !pricingPreviewPending && (Number(pricing.churpayFee || 0) > 0 || coverAmount > 0);
   const selectedSavedId = usingNewCard ? "" : selectedSavedMethod?.id || selectedSavedMethodId;
   const payWithValue = hasSavedCard && selectedSavedMethod && !usingNewCard
     ? `${selectedSavedMethod.brand || t("Saved card")}${selectedSavedMethod.last4 ? ` ····${selectedSavedMethod.last4}` : ""}`
@@ -13106,7 +13085,7 @@ function ConfirmScreen({ navigation, route }) {
         <Ttl title={t("Confirm")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
         <BigObj id="il-give" />
         <Youre label={t("You're giving")} amount={money(pricing.donationAmount)} sub={givingSub} />
-        <SumRows rows={summaryRows} />
+        {showFeeTable ? <SumRows rows={summaryRows} /> : null}
         {visibilityRow}
         <Opt items={[{ label: t("Pay on"), value: recipientChurchName ? t("{recipientChurchName} · secure web checkout", { recipientChurchName }) : t("Secure web checkout") }]} />
         <ErrorBanner message={error} />
@@ -13282,7 +13261,7 @@ function ConfirmScreen({ navigation, route }) {
       />
       <BigObj id="il-give" />
       <Youre label={t("You're giving")} amount={money(giftAmount)} sub={givingSub} />
-      <SumRows rows={summaryRows} />
+      {showFeeTable ? <SumRows rows={summaryRows} /> : null}
       {canCoverCardFee ? (
         <OptToggle title={t("Add the card fee")} text={t("So the church receives the whole gift")} value={coverCardFee} onValueChange={setCoverCardFee} disabled={busy} />
       ) : null}
@@ -15284,7 +15263,7 @@ function NotificationsScreen({ navigation }) {
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
       <Ttl
-        title={t("Notifications")}
+        title={t("Alerts")}
         left={<Circ icon="refresh" label={t("Refresh")} onPress={() => load()} />}
         right={<Circ icon="checkmark-done" label={t("Mark all as read")} dot={unreadCount > 0} onPress={onMarkAllRead} />}
       />
@@ -23705,6 +23684,7 @@ function RootNavigator() {
           />
           <Stack.Screen name="MemberTabs" component={MemberTabsNavigator} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
           <Stack.Screen name="Give" component={MemberTabRedirectScreen} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
+          <Stack.Screen name="GiveForm" component={GiveScreen} />
           <Stack.Screen name="ExternalGiving" component={ExternalGivingScreen} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
           <Stack.Screen name="EventHousehold" component={EventHouseholdScreen} />
           <Stack.Screen name="GroupWorkspace" component={GroupWorkspaceScreen} />

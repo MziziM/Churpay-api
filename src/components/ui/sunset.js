@@ -1,4 +1,6 @@
-// Sunset component set — the member app's shared pieces (locked 2026-09-11).
+// Sunset component set — the member app's shared pieces. NEW LOOK 2026-11-11 (founder: "everything going forward should
+// be like artifacts with churpay teal color"): every piece now matches the member app artifact's CSS (app3): white
+// cards with hairlines, ink main buttons, teal chosen states, status as words, Plex Mono labels.
 // Tile, Row, StatusWord, Bricks, Chips, SundayCard, EmptyState, SectionLabel.
 import React from "react";
 import { BackHandler, Image, Platform, Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
@@ -8,6 +10,7 @@ import { useTheme } from "./theme";
 import { ui } from "./scale";
 import { useI18n } from "../../lib/i18n";
 import * as Illos from "../../illustrations";
+import { C as NLC, F as NLF, s as nls } from "../newlook/tokens";
 
 const ILLO_BY_ID = {
   "ob-coins": "ObCoins", "ob-gift": "ObGift", "ob-cert": "ObCert", "ob-statement": "ObStatement", "ob-bank": "ObBank", "ob-globe": "ObGlobe",
@@ -47,45 +50,36 @@ export function servingIllo({ roleName, teamName, teamIllo, fallback = "ob-shirt
 
 /** Draws one illustration by symbol id, in the church's palette. Memoised: an illustration is dozens of
     SVG paths, and a rotation or a parent re-render should not redraw every one of them. */
-export const Illo = React.memo(({ id, width = ui(56), style }) => {
+export const Illo = React.memo(({ id, width = ui(56), style, paper, ink }) => {
   const Comp = Illos[ILLO_BY_ID[id] || "ObMore"];
   if (!Comp) return null;
-  return <Comp width={width} style={style} />;
+  return <Comp width={width} style={style} paper={paper} ink={ink} />;
 });
 
-/** Fund / shortcut tile. `tone`: "default" | "action" (charcoal) | "give" (teal ring). */
-export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected = false, onPress, style, iconWidth = ui(56), disabled }) => {
-  const { palette, radius, fonts, typography } = useTheme();
+/** Fund / shortcut tile (artifact .k-tile / .k-funds div). `tone`: "default" | "action" (ink) | "give" (teal edge). */
+export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected = false, onPress, style, iconWidth = nls(42), disabled }) => {
   const isAction = tone === "action";
-  const ring = selected || tone === "give";
-  // A long single word ("Benevolence") on a narrow phone split mid-word: set it a little smaller, and let it shrink
-  // further only if it still does not fit, so the word stays whole.
-  const longestWord = String(label || "").split(/\s+/).reduce((n, w) => Math.max(n, w.length), 0);
-  const labelSize = longestWord > 9 ? Math.round(typography.tiny * 0.88 * 10) / 10 : typography.tiny;
+  const on = selected || tone === "give";
+  const bg = isAction ? NLC.ink : on ? NLC.tealPale : NLC.white;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ selected: on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
-        {
-          backgroundColor: isAction ? palette.action : selected ? palette.tealSoft : palette.card,
-          borderRadius: ui(18),
-          borderWidth: ring ? 2 : 0,
-          borderColor: ring ? palette.primary : "transparent",
-          opacity: disabled ? 0.55 : pressed ? 0.85 : 1,
-        },
+        { backgroundColor: bg, borderRadius: nls(14), borderWidth: on ? 2 : 1, borderColor: isAction ? NLC.ink : on ? NLC.teal : NLC.line, opacity: disabled ? 0.55 : pressed ? 0.85 : 1 },
         style,
       ]}
     >
-      <Illo id={icon} width={iconWidth} />
-      <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: labelSize, lineHeight: ui(14), textAlign: "center", marginTop: ui(4) }}>
+      <Illo id={icon} width={iconWidth} paper={bg} ink={isAction ? NLC.white : undefined} />
+      <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82} style={{ color: isAction ? NLC.white : NLC.ink, fontFamily: NLF.medium, fontSize: nls(12.5), lineHeight: nls(15), textAlign: "center", marginTop: nls(4) }}>
         {label}
       </Text>
       {hint ? (
-        <Text numberOfLines={1} style={{ color: isAction ? "rgba(255,255,255,0.7)" : palette.faint, fontFamily: fonts.body, fontSize: ui(10.5), marginTop: ui(1) }}>
+        <Text numberOfLines={1} style={{ color: isAction ? "rgba(255,255,255,0.7)" : NLC.muted, fontFamily: NLF.regular, fontSize: nls(11), marginTop: nls(1) }}>
           {hint}
         </Text>
       ) : null}
@@ -93,40 +87,36 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
   );
 };
 
-/** List row: illustration, title, meta, trailing status word or chevron. */
+/** List row (artifact .k-row): a drawing in a soft square, title, quiet line, a word or a chevron at the end. */
 export const Row = ({ icon = "ob-more", image, title, meta, trailing, onPress, style, selected }) => {
-  const { palette, radius, fonts, typography } = useTheme();
   const inner = (
-    <View style={[styles.row, { backgroundColor: palette.card, borderRadius: radius.md, borderWidth: selected ? 2 : 0, borderColor: palette.primary }, style]}>
-      {image ? <Image source={{ uri: image }} style={{ width: ui(40), height: ui(40), borderRadius: ui(20), backgroundColor: palette.background }} resizeMode="cover" /> : <Illo id={icon} width={ui(40)} />}
+    <View style={[styles.row, { backgroundColor: selected ? NLC.tealPale : NLC.white, borderRadius: nls(16), borderWidth: selected ? 2 : 1, borderColor: selected ? NLC.teal : NLC.line }, style]}>
+      {image ? (
+        <Image source={{ uri: image }} style={{ width: nls(40), height: nls(40), borderRadius: nls(20), backgroundColor: NLC.soft }} resizeMode="cover" />
+      ) : (
+        <View style={{ width: nls(40), height: nls(40), borderRadius: nls(12), backgroundColor: NLC.soft, alignItems: "center", justifyContent: "center" }}>
+          <Illo id={icon} width={nls(30)} paper={NLC.soft} />
+        </View>
+      )}
       <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{title}</Text>
-        {meta ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny }}>{meta}</Text> : null}
+        <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(16) }}>{title}</Text>
+        {meta ? <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5) }}>{meta}</Text> : null}
       </View>
-      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={ui(18)} color={palette.faint} /> : null}
+      {trailing !== undefined ? trailing : onPress ? <Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text> : null}
     </View>
   );
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
 };
 
-/** A mark and a word instead of an uppercase pill. kind: ok | wait | late | new | off | soft (word only) */
+/** Status as a word (artifact .k-row em): grey when fine, ink and bold when someone must act. No marks, no colours.
+    kind: ok | new | off | soft (fine) · wait | late (needs someone) */
 export const StatusWord = ({ kind = "ok", children, size }) => {
-  const { palette, fonts, typography, art } = useTheme();
-  const map = {
-    ok: { icon: "checkmark-circle", color: palette.primary },
-    wait: { icon: "time-outline", color: art.artDark },
-    late: { icon: "alert-circle", color: art.artDark },
-    new: { icon: "sparkles", color: palette.primary },
-    off: { icon: "ellipse-outline", color: palette.faint },
-    soft: { icon: null, color: palette.muted },
-  };
-  const m = map[kind] || map.ok;
+  const need = kind === "wait" || kind === "late";
   const { t } = useI18n();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(4) }}>
-      {m.icon ? <Ionicons name={m.icon} size={ui(14)} color={m.color} /> : null}
-      <Text style={{ color: m.color, fontFamily: fonts.bodyMedium, fontSize: size || typography.tiny }}>{typeof children === "string" ? t(children) : children}</Text>
-    </View>
+    <Text style={{ color: need ? NLC.ink : NLC.muted, fontFamily: need ? NLF.bold : NLF.medium, fontSize: size || nls(13.5) }}>
+      {typeof children === "string" ? t(children) : children}
+    </Text>
   );
 };
 
@@ -144,30 +134,20 @@ export const statusWordFor = (status) => {
   return { kind: "off", word: s ? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ") : "" };
 };
 
-/** Progress as ten bricks in the church's art colour. */
+/** Progress as ten bricks: teal done, soft grey to go (no slant). */
 export const Bricks = ({ pct = 0, count = 10, height = 8, style }) => {
-  const { art } = useTheme();
   const full = Math.round(Math.max(0, Math.min(100, pct)) / 100 * count);
   return (
-    <View style={[{ flexDirection: "row", gap: ui(3), height }, style]}>
+    <View style={[{ flexDirection: "row", gap: ui(4), height }, style]}>
       {Array.from({ length: count }).map((_, i) => (
-        <View
-          key={i}
-          style={{
-            flex: 1,
-            borderRadius: ui(3),
-            transform: [{ skewX: "-8deg" }],
-            backgroundColor: i < full ? (i === full - 1 ? art.artDark : art.art) : art.pale,
-          }}
-        />
+        <View key={i} style={{ flex: 1, borderRadius: ui(3), backgroundColor: i < full ? NLC.teal : NLC.soft, borderWidth: i < full ? 0 : 1, borderColor: NLC.line }} />
       ))}
     </View>
   );
 };
 
-/** Chips: one selected, or many. */
+/** Chips (artifact .k-quick): the chosen one teal-pale with a teal edge. One selected, or many. */
 export const Chips = ({ options, value, onChange, multi = false, style }) => {
-  const { palette, radius, fonts, typography } = useTheme();
   const isOn = (k) => (multi ? (value || []).includes(k) : value === k);
   return (
     <View style={[{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }, style]}>
@@ -179,9 +159,9 @@ export const Chips = ({ options, value, onChange, multi = false, style }) => {
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(multi ? (on ? (value || []).filter((k) => k !== o.key) : [...(value || []), o.key]) : o.key)}
-            style={{ paddingHorizontal: ui(12), paddingVertical: ui(8), borderRadius: radius.pill, backgroundColor: on ? palette.action : palette.card, borderWidth: on ? 0 : 1, borderColor: palette.border }}
+            style={{ height: nls(34), justifyContent: "center", paddingHorizontal: nls(13), borderRadius: 999, backgroundColor: on ? NLC.tealPale : NLC.white, borderWidth: 1, borderColor: on ? NLC.teal : NLC.line }}
           >
-            <Text style={{ color: on ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{o.label}</Text>
+            <Text style={{ color: on ? NLC.tealInk : NLC.ink, fontFamily: on ? NLF.semibold : NLF.regular, fontSize: nls(13) }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -189,54 +169,46 @@ export const Chips = ({ options, value, onChange, multi = false, style }) => {
   );
 };
 
-/** This Sunday: church, address, service pills, Directions. */
+/** This Sunday (artifact row in a card): church, place, service times (the next one teal), Directions. */
 export const SundayCard = ({ title, church, address, times = [], nextIndex = 0, onDirections, style }) => {
-  const { palette, radius, fonts, typography } = useTheme();
   const { t } = useI18n();
   return (
-    <View style={[styles.row, { backgroundColor: palette.card, borderRadius: radius.md }, style]}>
-      <Illo id="ob-church" width={ui(44)} />
+    <View style={[styles.row, { backgroundColor: NLC.white, borderRadius: nls(16), borderWidth: 1, borderColor: NLC.line }, style]}>
+      <View style={{ width: nls(40), height: nls(40), borderRadius: nls(12), backgroundColor: NLC.soft, alignItems: "center", justifyContent: "center" }}>
+        <Illo id="ob-church" width={nls(30)} paper={NLC.soft} />
+      </View>
       <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{title || t("This Sunday")}</Text>
-        {church ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny }}>{[church, address].filter(Boolean).join(", ")}</Text> : null}
+        <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(16) }}>{title || t("This Sunday")}</Text>
+        {church ? <Text numberOfLines={2} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5) }}>{[church, address].filter(Boolean).join(", ")}</Text> : null}
         {times.length ? (
           <View style={{ flexDirection: "row", gap: ui(5), marginTop: ui(6), flexWrap: "wrap" }}>
             {times.map((time, i) => (
-              <View key={`${time}-${i}`} style={{ paddingHorizontal: ui(8), paddingVertical: ui(4), borderRadius: 999, backgroundColor: i === nextIndex ? palette.action : palette.background }}>
-                <Text style={{ color: i === nextIndex ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11) }}>{time}</Text>
+              <View key={`${time}-${i}`} style={{ height: nls(30), justifyContent: "center", paddingHorizontal: nls(10), borderRadius: 999, borderWidth: 1, borderColor: i === nextIndex ? NLC.teal : NLC.line, backgroundColor: i === nextIndex ? NLC.tealPale : NLC.white }}>
+                <Text style={{ color: i === nextIndex ? NLC.tealInk : NLC.ink, fontFamily: i === nextIndex ? NLF.semibold : NLF.regular, fontSize: nls(13) }}>{time}</Text>
               </View>
             ))}
           </View>
         ) : null}
       </View>
       {onDirections ? (
-        <Pressable onPress={onDirections} accessibilityRole="button" style={{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: palette.action, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t("Directions")}</Text>
+        <Pressable onPress={onDirections} accessibilityRole="button" style={{ height: nls(30), paddingHorizontal: nls(13), borderRadius: 999, borderWidth: 1, borderColor: NLC.line, backgroundColor: NLC.white, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: NLC.ink, fontFamily: NLF.medium, fontSize: nls(13) }}>{t("Directions")}</Text>
         </Pressable>
       ) : null}
     </View>
   );
 };
 
-/** Empty state: illustration, one line, one action. Failed loads use `failed`. */
+/** Empty state (artifact): one drawing, one sentence, one next step as an ink button. Failed loads use `failed`. */
 export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onAction, failed = false, band = false, style }) => {
-  const { palette, radius, fonts, typography, art } = useTheme();
   return (
-    <View style={[{ alignItems: "center", paddingVertical: ui(18), paddingHorizontal: ui(16), gap: ui(6), borderRadius: ui(22), backgroundColor: failed ? art.pale2 : palette.card, width: "100%" }, style]}>
-      {failed ? (
-        <Ionicons name="cloud-offline-outline" size={ui(34)} color={art.artDark} />
-      ) : band ? (
-        <View style={{ width: "100%", height: ui(110), borderRadius: ui(14), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-          <Illo id={icon} width={ui(287)} />
-        </View>
-      ) : (
-        <Illo id={icon} width={ui(120)} />
-      )}
-      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14), textAlign: "center", marginTop: ui(6) }}>{title}</Text>
-      {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny, textAlign: "center", maxWidth: ui(260) }}>{text}</Text> : null}
+    <View style={[{ alignItems: "center", paddingVertical: nls(22), paddingHorizontal: nls(16), gap: nls(6), borderRadius: nls(18), borderWidth: 1, borderColor: NLC.line, backgroundColor: NLC.white, width: "100%" }, style]}>
+      <Illo id={failed ? "ob-cable" : icon} width={band ? nls(140) : nls(96)} />
+      <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(17), textAlign: "center", marginTop: nls(4) }}>{title}</Text>
+      {text ? <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5), textAlign: "center", maxWidth: nls(280) }}>{text}</Text> : null}
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button" style={{ marginTop: ui(8), height: ui(40), paddingHorizontal: ui(18), borderRadius: 999, backgroundColor: failed ? palette.card : palette.primary, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: failed ? palette.text : palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{actionLabel}</Text>
+        <Pressable onPress={onAction} accessibilityRole="button" style={{ marginTop: nls(8), height: nls(40), paddingHorizontal: nls(18), borderRadius: 999, backgroundColor: NLC.ink, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: NLC.white, fontFamily: NLF.semibold, fontSize: nls(14) }}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -244,13 +216,13 @@ export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onActio
 };
 
 export const SectionLabel = ({ children, style }) => {
-  const { palette, fonts } = useTheme();
-  return <Text style={[{ color: palette.faint, fontFamily: fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.6, textTransform: "uppercase", marginTop: ui(4) }, style]}>{children}</Text>;
+  // artifact .k-lab: IBM Plex Mono caps
+  return <Text style={[{ color: NLC.muted, fontFamily: NLF.mono, fontSize: nls(11), letterSpacing: nls(11) * 0.07, textTransform: "uppercase", marginTop: ui(4) }, style]}>{children}</Text>;
 };
 
 const styles = StyleSheet.create({
-  tile: { paddingTop: ui(12), paddingBottom: ui(10), paddingHorizontal: ui(6), alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: ui(12), paddingVertical: ui(10), paddingHorizontal: ui(14) },
+  tile: { paddingTop: nls(10), paddingBottom: nls(8), paddingHorizontal: nls(4), alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: nls(12), paddingVertical: nls(10), paddingHorizontal: nls(14) },
 });
 
 /** Fund icon resolution (spec §fund tiles): admin iconId → code → name keywords → more. */
@@ -282,33 +254,18 @@ export const fundIconId = (fund) => {
 /* A person (founder 2026-10-19: 'remove them and use our avatars'): a small drawn person in the illustration style —
    head, hair and shoulders in a round frame, the set's colours and skin tones. `name` picks the same look for the same
    person every time, so a list of people is not one face repeated; `dim` is someone not here today. */
-const AV_SKIN = ["#8A5A3B", "#6B4630", "#A9754F"];
-const AV_GROUND = ["#EAE4D9", "#F2CC8F", "#EAE4D9"];
-const AV_SHIRT = ["#E07A5F", "#3D405B", "#C25E45"];
-const avPick = (name) => { let h = 0; for (const c of String(name || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+/** A person as their initials in a soft circle (artifact .k-av): the new look draws objects, never people. */
 export const Avatar = ({ size = ui(38), dim = false, name = "", style }) => {
-  const h = avPick(name);
-  const skin = dim ? "#B9BEC4" : AV_SKIN[h % 3];
-  const ground = dim ? "#EEF0F2" : AV_GROUND[Math.floor(h / 3) % 3];
-  const shirt = dim ? "#C9CDD2" : AV_SHIRT[Math.floor(h / 9) % 3];
-  const hair = dim ? "#7C838B" : "#3D405B";
-  const longHair = Math.floor(h / 27) % 2 === 1;
+  const initials = (String(name || "").replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("") || "•").toUpperCase();
   return (
-    <View style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: "#FFFFFF", overflow: "hidden", backgroundColor: ground }, style]}>
-      <Svg width="100%" height="100%" viewBox="0 0 38 38">
-        <Circle cx="19" cy="19" r="19" fill={ground} />
-        <Path d="M5 40c0-9 6-14 14-14s14 5 14 14z" fill={shirt} />
-        {longHair ? <Path d="M10.6 24c-1.6-9 1-16.4 8.4-16.4s10 7.4 8.4 16.4z" fill={hair} /> : null}
-        <Circle cx="19" cy="15.5" r="7" fill={skin} />
-        <Path d="M11.8 14.5c0-8 14.4-8.8 14.4-.8-2.4-2.4-9-3.2-14.4.8z" fill={hair} />
-      </Svg>
+    <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: dim ? NLC.soft : NLC.tealPale, alignItems: "center", justifyContent: "center" }, style]}>
+      <Text style={{ color: dim ? NLC.faint : NLC.tealInk, fontFamily: NLF.monoMedium || NLF.mono, fontSize: Math.max(10, size * 0.34) }}>{initials}</Text>
     </View>
   );
 };
 
-/** Round 38px button (prototype .circ). `dot` shows an unread mark. */
+/** Round 38px button (artifact .k-circ): white with a hairline. `dot` shows an unread mark. */
 export const Circ = ({ icon, onPress, label, dot, style, size = 38, color, background }) => {
-  const { palette, art } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -316,13 +273,12 @@ export const Circ = ({ icon, onPress, label, dot, style, size = 38, color, backg
       onPress={onPress}
       hitSlop={ui(6)}
       style={({ pressed }) => [
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: background || palette.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
-          shadowColor: "#101828", shadowOffset: { width: ui(0), height: ui(2) }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 2 },
+        { width: nls(size), height: nls(size), borderRadius: nls(size) / 2, backgroundColor: background || NLC.white, borderWidth: 1, borderColor: NLC.line, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 },
         style,
       ]}
     >
-      <Ionicons name={icon} size={ui(17)} color={color || palette.text} />
-      {dot ? <View style={{ position: "absolute", top: ui(6), right: ui(7), width: ui(7), height: ui(7), borderRadius: ui(4), backgroundColor: art.art, borderWidth: 1.5, borderColor: palette.card }} /> : null}
+      <Ionicons name={icon} size={nls(17)} color={color || NLC.ink} />
+      {dot ? <View style={{ position: "absolute", top: ui(6), right: ui(7), width: ui(7), height: ui(7), borderRadius: ui(4), backgroundColor: NLC.teal, borderWidth: 1.5, borderColor: NLC.white }} /> : null}
     </Pressable>
   );
 };
@@ -352,55 +308,67 @@ const backActionOf = (node, icons) =>
 /** The lock's title row. The back circle stays the visible control; the platform's own back (Android button
     or gesture) drives the same action, so `onBack` is derived from the chevron on the left (or a close on the
     right) unless given explicitly. */
-export const Ttl = ({ title, left = null, right = null, onBack, style }) => {
-  const { palette, fonts } = useTheme();
+// each page's drawing in its header card (artifact .k-ah), found from its English title
+const TTL_ILLO = {
+  "Church Life": "ob-church", Projects: "ob-roof", Notifications: "ob-bell", Alerts: "ob-bell", Notification: "ob-bell", Profile: "ob-profile",
+  Transactions: "ob-statement", Confirm: "ob-statement", Give: "ob-coins", "Gift complete": "ob-heart", "Recurring plans": "ob-cal", "Monthly giving": "ob-cal",
+  "My pledges": "ob-checklist", Pledges: "ob-checklist", "What's on": "ob-tent", Events: "ob-tent", "Someone needs help": "ob-medical", Testimonies: "ob-mic",
+  "Share a testimony": "ob-mic", "My serving": "ob-badge", Serving: "ob-badge", "My team": "ob-people", Household: "ob-house", "My family": "ob-house",
+  "My Churpay pass": "ob-qr", "Checked in": "ob-phone", "Check in": "ob-phone", "Other options": "ob-machine", "Give to another church": "ob-globe",
+  Funds: "ob-coins", "Find your church": "ob-church", "Share a giving link": "ob-qr", "QR codes": "ob-qr", "Safety and collectors": "ob-child",
+  Purchase: "ob-checklist", "Ask to buy": "ob-checklist", "Reject cash": "ob-cash", "Verify email": "ob-mail", "Enter verification code": "ob-mail",
+  "Delete account": "ob-profile", "Church profile": "ob-church", "Send apologies": "ob-cal", "Can't attend": "ob-cal", Prayer: "ob-pray",
+  Children: "ob-child", Scan: "ob-qr", Language: "ob-ask", "Payment pending": "ob-coins", "Payment failed": "ob-coins", Calendar: "ob-cal",
+};
+export const Ttl = ({ title, left = null, right = null, onBack, illo, style }) => {
+  const { t } = useI18n();
+  const autoIllo = illo || TTL_ILLO[title] || Object.keys(TTL_ILLO).find((k) => t(k) === title && TTL_ILLO[k]) && TTL_ILLO[Object.keys(TTL_ILLO).find((k) => t(k) === title)];
   const systemBack = typeof onBack === "function" ? onBack : backActionOf(left, ["chevron-back"]) || backActionOf(right, ["close"]);
   useSystemBack(!!systemBack, systemBack);
+  // new look: the page's header card (artifact .k-ah) — back on the left, the page's drawing, its name in bold
   return (
-    <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, style]}>
-      <View style={{ width: ui(38) }}>{left}</View>
-      <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{title}</Text>
-      <View style={{ width: ui(38), alignItems: "flex-end" }}>{right}</View>
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: nls(12), backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(18), paddingVertical: nls(10), paddingHorizontal: nls(12) }, style]}>
+      {left}
+      {autoIllo ? <Illo id={autoIllo} width={nls(40)} paper={NLC.white} /> : null}
+      <Text numberOfLines={1} style={{ flex: 1, color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(21), letterSpacing: -nls(21) * 0.02 }}>{title}</Text>
+      {right}
     </View>
   );
 };
 
-/** Illustration stage (prototype .big-obj.sm). `wait` draws the ring, `fail` greys the object. */
+/** Illustration stage (artifact .k-c drawing). `wait` draws a teal ring, `fail` greys the object. */
 export const BigObj = ({ id = "il-give", wait = false, fail = false, height = 140, width = 150, style }) => {
-  const { palette, art } = useTheme();
   return (
-    <View style={[{ height, alignItems: "center", justifyContent: "center", borderRadius: ui(22), backgroundColor: fail ? "#FBE9E5" : "transparent" }, style]}>
-      {wait ? <View style={{ position: "absolute", width: height + 10, height: height + 10, borderRadius: (height + 10) / 2, borderWidth: 5, borderColor: art.pale, borderTopColor: palette.primary }} /> : null}
-      <View style={{ opacity: fail ? 0.55 : 1 }}>
-        <Illo id={id} width={width} />
+    <View style={[{ height, alignItems: "center", justifyContent: "center" }, style]}>
+      {wait ? <View style={{ position: "absolute", width: height + 10, height: height + 10, borderRadius: (height + 10) / 2, borderWidth: 4, borderColor: NLC.tealPale, borderTopColor: NLC.teal }} /> : null}
+      <View style={{ opacity: fail ? 0.5 : 1 }}>
+        <Illo id={id} width={width} paper={NLC.paper} />
       </View>
     </View>
   );
 };
 
-/** Centred amount block (prototype .youre): small label, big number, one line under. */
+/** Centred amount (artifact .k-c small + .k-amt): a small line, the big light number, one line under. */
 export const Youre = ({ label, amount, sub, style }) => {
-  const { palette, fonts } = useTheme();
   return (
     <View style={[{ alignItems: "center" }, style]}>
-      {label ? <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{label}</Text> : null}
-      <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(34), letterSpacing: -1, lineHeight: ui(38) }}>{amount}</Text>
-      {sub ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{sub}</Text> : null}
+      {label ? <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{label}</Text> : null}
+      <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.light, fontSize: nls(56), letterSpacing: -nls(56) * 0.04, lineHeight: nls(60) }}>{amount}</Text>
+      {sub ? <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{sub}</Text> : null}
     </View>
   );
 };
 
-/** Summary card (prototype .sum-rows). rows: [{ label, value, total }] */
+/** Summary card (artifact confirm card): each row is a bold label with its value under it, hairlines between. */
 export const SumRows = ({ rows = [], style }) => {
-  const { palette, fonts } = useTheme();
   const shown = rows.filter(Boolean);
   return (
-    <View style={[{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(6), paddingHorizontal: ui(14) }, style]}>
+    <View style={[{ backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(18), paddingVertical: nls(4), paddingHorizontal: nls(14) }, style]}>
       {shown.map((r, i) => (
-        <View key={`${r.label}-${i}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: ui(12), paddingVertical: ui(8), borderTopWidth: i === 0 ? 0 : 1, borderTopColor: palette.border }}>
-          <Text style={{ color: r.total ? palette.text : palette.muted, fontFamily: fonts.body, fontSize: ui(r.total ? 13 : 12) }}>{r.label}</Text>
+        <View key={`${r.label}-${i}`} style={{ paddingVertical: nls(10), borderTopWidth: i === 0 ? 0 : 1, borderTopColor: NLC.line }}>
+          <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(r.total ? 16 : 15) }}>{r.label}</Text>
           {typeof r.value === "string" || typeof r.value === "number" ? (
-            <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: "right", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(r.total ? 15 : 12) }}>{r.value}</Text>
+            <Text numberOfLines={2} style={{ color: r.total ? NLC.ink : NLC.muted, fontFamily: r.total ? NLF.medium : NLF.regular, fontSize: nls(r.total ? 15 : 13.5) }}>{r.value}</Text>
           ) : (
             r.value
           )}
@@ -417,51 +385,49 @@ export const CardArt = ({ kind = "card", width = ui(46) }) => {
   if (kind === "new") {
     return (
       <Svg width={width} height={h} viewBox="0 0 46 31">
-        <Rect x="1" y="1" width="44" height="29" rx="5" fill="#FBF0E6" stroke="#E07A5F" strokeWidth="1.4" strokeDasharray="3 2.5" />
-        <Path d="M23 10v11M17.5 15.5h11" stroke="#C25E45" strokeWidth="2" strokeLinecap="round" />
+        <Rect x="1" y="1" width="44" height="29" rx="5" fill="#FFFFFF" stroke="#121514" strokeWidth="1.4" strokeDasharray="3 2.5" />
+        <Path d="M23 10v11M17.5 15.5h11" stroke="#09A895" strokeWidth="2" strokeLinecap="round" />
       </Svg>
     );
   }
   return (
     <Svg width={width} height={h} viewBox="0 0 46 31">
-      <Rect x="0.5" y="0.5" width="45" height="30" rx="5" fill="#3D405B" />
-      <Rect x="6" y="9" width="9" height="7" rx="1.5" fill="#F2CC8F" />
-      <Rect x="6" y="21" width="16" height="2.4" rx="1.2" fill="#5B5F7A" />
-      {kind === "visa" ? <SvgText x="40" y="25" textAnchor="end" fontSize="8" fontWeight="700" fontStyle="italic" fill="#FBF0E6">VISA</SvgText> : null}
-      {kind === "mastercard" ? (<><Circle cx="31" cy="21.5" r="5" fill="#E07A5F" /><Circle cx="37" cy="21.5" r="5" fill="#F2CC8F" fillOpacity="0.9" /></>) : null}
+      <Rect x="0.5" y="0.5" width="45" height="30" rx="5" fill="#121514" />
+      <Rect x="6" y="9" width="9" height="7" rx="1.5" fill="#9ED9CF" />
+      <Rect x="6" y="21" width="16" height="2.4" rx="1.2" fill="#5B6360" />
+      {kind === "visa" ? <SvgText x="40" y="25" textAnchor="end" fontSize="8" fontWeight="700" fontStyle="italic" fill="#FFFFFF">VISA</SvgText> : null}
+      {kind === "mastercard" ? (<><Circle cx="31" cy="21.5" r="5" fill="#9ED9CF" /><Circle cx="37" cy="21.5" r="5" fill="#FFFFFF" fillOpacity="0.9" /></>) : null}
     </Svg>
   );
 };
 export const cardArtKind = (brand) => { const b = String(brand || "").toLowerCase(); return b.includes("visa") ? "visa" : b.includes("master") ? "mastercard" : "card"; };
 
-/** A payment card to choose (Other options): the card picture, its name and a quiet line, ticked with a teal edge. */
+/** A payment card to choose (Other options): card picture, name, quiet line; the chosen one has a teal edge. */
 export const PayCardRow = ({ art = "card", title, meta, selected = false, onPress, trailing, style }) => {
-  const { palette, fonts } = useTheme();
-  const right = trailing !== undefined ? trailing : <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={selected ? palette.primary : palette.faint} />;
+  const right = trailing !== undefined ? trailing : <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={nls(20)} color={selected ? NLC.teal : NLC.faint} />;
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} disabled={!onPress}
-      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(12), paddingHorizontal: ui(14), borderWidth: 1.5, borderColor: selected ? palette.primary : "transparent", opacity: pressed ? 0.85 : 1 }, style]}>
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: nls(12), backgroundColor: selected ? NLC.tealPale : NLC.white, borderRadius: nls(16), paddingVertical: nls(12), paddingHorizontal: nls(14), borderWidth: selected ? 2 : 1, borderColor: selected ? NLC.teal : NLC.line, opacity: pressed ? 0.85 : 1 }, style]}>
       <CardArt kind={art} />
       <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{title}</Text>
-        {meta ? <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(11.5) }}>{meta}</Text> : null}
+        <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(15) }}>{title}</Text>
+        {meta ? <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{meta}</Text> : null}
       </View>
       {right}
     </Pressable>
   );
 };
 
-/** One row of choices in a pill (the giving tab's Once / Weekly / Monthly switch). */
+/** One row of choices in a pill (artifact .k-seg): the chosen part teal. */
 export const SegRow = ({ options = [], value, onChange, style }) => {
-  const { palette, fonts } = useTheme();
   return (
-    <View accessibilityRole="tablist" style={[{ flexDirection: "row", backgroundColor: palette.card, borderRadius: 999, padding: ui(4) }, style]}>
+    <View accessibilityRole="tablist" style={[{ flexDirection: "row", backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: 999, padding: nls(3) }, style]}>
       {options.map((o) => {
         const on = o.key === value;
         return (
           <Pressable key={o.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(o.key)}
-            style={{ flex: 1, alignItems: "center", paddingVertical: ui(8), borderRadius: 999, backgroundColor: on ? palette.primary : "transparent" }}>
-            <Text numberOfLines={1} style={{ color: on ? palette.onPrimary : palette.muted, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(12) }}>{o.label}</Text>
+            style={{ flex: 1, alignItems: "center", justifyContent: "center", height: nls(34), borderRadius: 999, backgroundColor: on ? NLC.tealPale : "transparent" }}>
+            <Text numberOfLines={1} style={{ color: on ? NLC.tealInk : NLC.muted, fontFamily: on ? NLF.semibold : NLF.regular, fontSize: nls(13) }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -469,162 +435,158 @@ export const SegRow = ({ options = [], value, onChange, style }) => {
   );
 };
 
-/** Option row (prototype .opt / .opt.two): one or two label+value pairs, chevron when pressable. */
+/** Option row: one or two label + value pairs in a white card, a chevron when it opens something. */
 export const Opt = ({ items = [], onPress, trailing, style }) => {
-  const { palette, fonts } = useTheme();
   const inner = (
-    <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(24), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(9), paddingHorizontal: ui(14) }, style]}>
-      <View style={{ flex: 1, flexDirection: "row", gap: ui(24) }}>
+    <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: nls(20), backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(16), paddingVertical: nls(10), paddingHorizontal: nls(14) }, style]}>
+      <View style={{ flex: 1, flexDirection: "row", gap: nls(20) }}>
         {items.map((it, i) => (
           <View key={`${it.label}-${i}`} style={{ minWidth: ui(0), flexShrink: 1 }}>
-            <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{it.label}</Text>
-            <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{it.value}</Text>
+            <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(15) }}>{it.label}</Text>
+            <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5) }}>{it.value}</Text>
           </View>
         ))}
       </View>
-      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} /> : null}
+      {trailing !== undefined ? trailing : onPress ? <Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text> : null}
     </View>
   );
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
 };
 
-/** Toggle row (prototype .opt.tog). */
+/** Toggle row: a title, a quiet line and a switch (teal when on). */
 export const OptToggle = ({ title, text, value, onValueChange, disabled, style }) => {
-  const { palette, fonts } = useTheme();
   return (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(9), paddingHorizontal: ui(14) }, style]}>
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: nls(10), backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(16), paddingVertical: nls(10), paddingHorizontal: nls(14) }, style]}>
       <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{title}</Text>
-        {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{text}</Text> : null}
+        <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(15) }}>{title}</Text>
+        {text ? <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5) }}>{text}</Text> : null}
       </View>
-      <Switch value={!!value} onValueChange={onValueChange} disabled={disabled} trackColor={{ false: palette.border, true: palette.primary }} thumbColor="#FFFFFF" ios_backgroundColor={palette.border} />
+      <Switch value={!!value} onValueChange={onValueChange} disabled={disabled} trackColor={{ false: NLC.line, true: NLC.teal }} thumbColor="#FFFFFF" ios_backgroundColor={NLC.line} />
     </View>
   );
 };
 
-/** Centred alternatives line (prototype .alt): actions joined by a dot. */
+/** Second ways, each a small white pill (artifact .k-twin .k-b). */
 export const AltRow = ({ actions = [], style }) => {
-  const { palette, fonts } = useTheme();
   const shown = actions.filter(Boolean);
   return (
-    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(8), paddingVertical: ui(4), flexWrap: "wrap" }, style]}>
-      {/* each one a small pill, not a word between dots (founder 2026-10-21: text buttons become buttons) */}
+    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: nls(8), paddingVertical: nls(4), flexWrap: "wrap" }, style]}>
       {shown.map((a, i) => (
         <Pressable key={`${a.label}-${i}`} accessibilityRole="button" onPress={a.onPress} hitSlop={ui(4)}
-          style={({ pressed }) => ({ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
-          <Text numberOfLines={1} style={{ color: a.danger ? palette.danger || "#C25E45" : a.muted ? palette.muted : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{a.label}</Text>
+          style={({ pressed }) => ({ height: nls(32), paddingHorizontal: nls(13), borderRadius: 999, borderWidth: 1, borderColor: NLC.line, backgroundColor: NLC.white, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
+          <Text numberOfLines={1} style={{ color: a.danger ? "#B3261E" : a.muted ? NLC.muted : NLC.ink, fontFamily: NLF.medium, fontSize: nls(13) }}>{a.label}</Text>
         </Pressable>
       ))}
     </View>
   );
 };
 
-/** Wide button (prototype .btn.wide): 54px teal-deep pill. tone "action" gives charcoal. */
+/** The big pill (artifact .k-cta, 52pt): ink for the one main action; "ghost" white with a hairline. */
 export const WideButton = ({ label, onPress, disabled, icon, tone = "primary", loading = false, style }) => {
-  const { palette, fonts } = useTheme();
-  const bg = tone === "action" ? palette.action : tone === "ghost" ? palette.card : palette.primary;
-  const fg = tone === "action" ? palette.onAction : tone === "ghost" ? palette.text : palette.onPrimary;
+  const ghost = tone === "ghost";
+  const bg = ghost ? NLC.white : NLC.ink;
+  const fg = ghost ? NLC.ink : NLC.white;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [{ height: ui(54), borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(6), borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.84 : 1 }, style]}
+      style={({ pressed }) => [{ height: nls(52), borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: nls(6), borderWidth: ghost ? 1 : 0, borderColor: NLC.line, opacity: disabled ? 0.45 : pressed ? 0.84 : 1 }, style]}
     >
-      {icon ? <Ionicons name={icon} size={ui(16)} color={fg} /> : null}
-      <Text style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{loading ? "One moment…" : label}</Text>
+      {icon ? <Ionicons name={icon} size={nls(16)} color={fg} /> : null}
+      <Text style={{ color: fg, fontFamily: NLF.semibold, fontSize: nls(15.5) }}>{loading ? "One moment…" : label}</Text>
     </Pressable>
   );
 };
 
-/** Small pill button (prototype .btn.sm): tone "primary" (teal-deep) | "action" (charcoal) | "ghost". */
+/** Small pill (artifact .k-b, 30pt): white with a hairline; "primary"/"action" is ink, for the thing to do now. */
 export const SmallButton = ({ label, onPress, tone = "primary", icon, disabled, style }) => {
-  const { palette, fonts } = useTheme();
-  const bg = tone === "action" ? palette.action : tone === "ghost" ? "transparent" : palette.primary;
-  const fg = tone === "action" ? palette.onAction : tone === "ghost" ? palette.text : palette.onPrimary;
+  const solid = tone === "action" || tone === "primary";
+  const bg = solid ? NLC.ink : NLC.white;
+  const fg = solid ? NLC.white : NLC.ink;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(6), borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
+      style={({ pressed }) => [{ height: nls(30), paddingHorizontal: nls(13), borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: nls(6), borderWidth: 1, borderColor: solid ? NLC.ink : NLC.line, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
     >
-      {icon ? <Ionicons name={icon} size={ui(13)} color={fg} /> : null}
-      <Text numberOfLines={1} style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={nls(13)} color={fg} /> : null}
+      <Text numberOfLines={1} style={{ color: fg, fontFamily: NLF.medium, fontSize: nls(13) }}>{label}</Text>
     </Pressable>
   );
 };
 
-/** Field card (prototype .field): faint label over the value; editable when onChangeText is given. */
+/** Field (artifact form field): the label above, the value in a white box with a hairline; editable when onChangeText is given. */
 export const Field = ({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize, right, style, inputRef, onSubmitEditing, returnKeyType, textContentType, autoComplete, multiline = false, minHeight }) => {
-  const { palette, fonts } = useTheme();
   return (
-    <View style={[{ backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(14), gap: ui(3), flexDirection: "row", alignItems: "center" }, style]}>
-      <View style={{ flex: 1, minWidth: ui(0), gap: ui(3) }}>
-        <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{label}</Text>
-        {onChangeText ? (
-          <TextInput
-            ref={inputRef}
-            value={value}
-            onChangeText={onChangeText}
-            placeholder={placeholder}
-            placeholderTextColor={palette.faint}
-            keyboardType={keyboardType}
-            secureTextEntry={secureTextEntry}
-            autoCapitalize={autoCapitalize}
-            textContentType={textContentType}
-            autoComplete={autoComplete}
-            onSubmitEditing={onSubmitEditing}
-            returnKeyType={returnKeyType}
-            multiline={multiline}
-            textAlignVertical={multiline ? "top" : undefined}
-            style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5), padding: ui(0), margin: ui(0), lineHeight: multiline ? ui(19) : undefined, minHeight: multiline ? ui(minHeight || 96) : undefined }}
-          />
-        ) : (
-          <Text numberOfLines={1} style={{ color: value ? palette.text : palette.faint, fontFamily: fonts.bodyMedium, fontSize: ui(13.5) }}>{value || placeholder}</Text>
-        )}
+    <View style={[{ gap: nls(6) }, style]}>
+      {label ? <Text style={{ color: NLC.ink, fontFamily: NLF.medium, fontSize: nls(13.5) }}>{label}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: multiline ? "flex-start" : "center", backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(12), minHeight: nls(48), paddingHorizontal: nls(14), paddingVertical: multiline ? nls(12) : 0 }}>
+        <View style={{ flex: 1, minWidth: ui(0) }}>
+          {onChangeText ? (
+            <TextInput
+              ref={inputRef}
+              value={value}
+              onChangeText={onChangeText}
+              placeholder={placeholder}
+              placeholderTextColor={NLC.faint}
+              keyboardType={keyboardType}
+              secureTextEntry={secureTextEntry}
+              autoCapitalize={autoCapitalize}
+              textContentType={textContentType}
+              autoComplete={autoComplete}
+              onSubmitEditing={onSubmitEditing}
+              returnKeyType={returnKeyType}
+              multiline={multiline}
+              textAlignVertical={multiline ? "top" : undefined}
+              style={{ color: NLC.ink, fontFamily: NLF.regular, fontSize: nls(15), padding: ui(0), margin: ui(0), lineHeight: multiline ? nls(21) : undefined, minHeight: multiline ? ui(minHeight || 96) : undefined }}
+            />
+          ) : (
+            <Text numberOfLines={1} style={{ color: value ? NLC.ink : NLC.faint, fontFamily: NLF.regular, fontSize: nls(15) }}>{value || placeholder}</Text>
+          )}
+        </View>
+        {right || null}
       </View>
-      {right || null}
     </View>
   );
 };
 
-/** Soft banner (prototype .push): pale art surface, icon, one line, a small action. */
+/** Soft note (artifact): soft grey, an ink mark, one line, a small action. */
 export const Banner = ({ icon = "notifications-off-outline", title, text, actionLabel, onAction, style }) => {
-  const { palette, fonts, art } = useTheme();
   return (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }, style]}>
-      <Ionicons name={icon} size={ui(18)} color={art.artDark} />
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: nls(10), backgroundColor: NLC.soft, borderRadius: nls(14), paddingVertical: nls(11), paddingHorizontal: nls(13) }, style]}>
+      <Ionicons name={icon} size={nls(18)} color={NLC.ink} />
       <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{title}</Text>
-        {text ? <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{text}</Text> : null}
+        <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(14) }}>{title}</Text>
+        {text ? <Text numberOfLines={2} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{text}</Text> : null}
       </View>
-      {actionLabel && onAction ? <SmallButton label={actionLabel} onPress={onAction} /> : null}
+      {actionLabel && onAction ? <SmallButton label={actionLabel} tone="ghost" onPress={onAction} /> : null}
     </View>
   );
 };
 
-/** Two-line list card row (prototype .tx > div / .plist > div): 40px illustration, bold line, faint line, trailing. */
+/** Two-line row in its own white card (artifact .k-row in .k-card). */
 export const TxRow = ({ icon = "ob-more", title, meta, trailing, onPress, children, style }) => {
-  const { palette, fonts } = useTheme();
   const inner = (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12) }, style]}>
-      <Illo id={icon} width={ui(40)} />
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: nls(12), backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(16), paddingVertical: nls(10), paddingHorizontal: nls(14) }, style]}>
+      <View style={{ width: nls(40), height: nls(40), borderRadius: nls(12), backgroundColor: NLC.soft, alignItems: "center", justifyContent: "center" }}>
+        <Illo id={icon} width={nls(30)} paper={NLC.soft} />
+      </View>
       <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{title}</Text>
-        {meta ? <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{meta}</Text> : null}
+        <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(16) }}>{title}</Text>
+        {meta ? <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5) }}>{meta}</Text> : null}
         {children}
       </View>
-      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} /> : null}
+      {trailing !== undefined ? trailing : onPress ? <Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text> : null}
     </View>
   );
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
 };
 
-/** Chip row (prototype .chiprow): single select, teal-deep when on. */
+/** Chip row (artifact .k-quick): single select, teal when chosen. */
 export const ChipRow = ({ options = [], value, onChange, style }) => {
-  const { palette, fonts } = useTheme();
   return (
     <View style={[{ flexDirection: "row", gap: ui(6), flexWrap: "wrap" }, style]}>
       {options.map((o) => {
@@ -632,8 +594,8 @@ export const ChipRow = ({ options = [], value, onChange, style }) => {
         const label = typeof o === "string" ? o : o.label;
         const on = key === value;
         return (
-          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(key)} style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: on ? palette.primary : palette.card, borderWidth: 1, borderColor: on ? palette.primary : palette.border, opacity: pressed ? 0.85 : 1 })}>
-            <Text style={{ color: on ? palette.onPrimary : palette.text, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(12) }}>{label}</Text>
+          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(key)} style={({ pressed }) => ({ height: nls(34), justifyContent: "center", paddingHorizontal: nls(13), borderRadius: 999, backgroundColor: on ? NLC.tealPale : NLC.white, borderWidth: 1, borderColor: on ? NLC.teal : NLC.line, opacity: pressed ? 0.85 : 1 })}>
+            <Text style={{ color: on ? NLC.tealInk : NLC.ink, fontFamily: on ? NLF.semibold : NLF.regular, fontSize: nls(13) }}>{label}</Text>
           </Pressable>
         );
       })}
@@ -641,25 +603,23 @@ export const ChipRow = ({ options = [], value, onChange, style }) => {
   );
 };
 
-/** Dark member card (prototype .mcard): charcoal, sunset disc, avatar row and two stats. */
+/** Member card: an ink card with the person, their church and two facts (no warm disc). */
 export const MemberCard = ({ name, church, avatar, stats = [], footer, style }) => {
-  const { palette, fonts, art } = useTheme();
   return (
-    <View style={[{ backgroundColor: palette.action, borderRadius: ui(22), padding: ui(16), gap: ui(12), overflow: "hidden" }, style]}>
-      <View style={{ position: "absolute", right: ui(-40), top: ui(-60), width: ui(180), height: ui(180), borderRadius: ui(90), backgroundColor: art.art, opacity: 0.25 }} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
+    <View style={[{ backgroundColor: NLC.ink, borderRadius: nls(20), padding: nls(16), gap: nls(12), overflow: "hidden" }, style]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: nls(12) }}>
         {avatar}
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{name}</Text>
-          {church ? <Text numberOfLines={1} style={{ color: palette.onAction, opacity: 0.65, fontFamily: fonts.body, fontSize: ui(12) }}>{church}</Text> : null}
+          <Text numberOfLines={1} style={{ color: NLC.white, fontFamily: NLF.semibold, fontSize: nls(17) }}>{name}</Text>
+          {church ? <Text numberOfLines={1} style={{ color: NLC.darkMuted, fontFamily: NLF.regular, fontSize: nls(13) }}>{church}</Text> : null}
         </View>
       </View>
       {stats.length ? (
-        <View style={{ flexDirection: "row", gap: ui(10) }}>
-          {stats.map((s, i) => (
-            <View key={`${s.label}-${i}`} style={{ flex: 1 }}>
-              <Text style={{ color: palette.onAction, opacity: 0.55, fontFamily: fonts.body, fontSize: ui(12), letterSpacing: 0.5, textTransform: "uppercase" }}>{s.label}</Text>
-              <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{s.value}</Text>
+        <View style={{ flexDirection: "row", gap: nls(10) }}>
+          {stats.map((st, i) => (
+            <View key={`${st.label}-${i}`} style={{ flex: 1 }}>
+              <Text style={{ color: NLC.darkMuted, fontFamily: NLF.mono, fontSize: nls(11), letterSpacing: nls(11) * 0.07, textTransform: "uppercase" }}>{st.label}</Text>
+              <Text numberOfLines={1} style={{ color: NLC.white, fontFamily: NLF.medium, fontSize: nls(15) }}>{st.value}</Text>
             </View>
           ))}
         </View>

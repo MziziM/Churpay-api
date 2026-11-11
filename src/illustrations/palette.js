@@ -33,7 +33,8 @@ export function resolvePalette(name = DEFAULT_PALETTE, dark = false) {
   c.white = dark ? '#F4F1DE' : '#FFFFFF';
   // Sunday objects
   const so = dark ? SO_DARK : SO_LIGHT;
-  c.plate = PLATES[name] || PLATES[DEFAULT_PALETTE];
+  // founder 2026-11-11: "everything going forward should be like artifacts with churpay teal color" — every church is teal
+  c.plate = PLATES['churpay-teal'];
   c.soInk = so.ink;
   c.soPaper = so.paper;
   return c;
