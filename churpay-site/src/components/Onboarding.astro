@@ -56,7 +56,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
           <div class="grp">
             <span class="label">Church size</span>
             <select name="churchSizeCategory" required hidden><option value="">Choose a size</option>{sizes.map(s => <option value={s.code}>{s.label} · {s.plan} · {s.price}</option>)}</select>
-            <div class="ob-size" data-size-tiles>{sizes.map(s => <button type="button" data-size={s.code} aria-pressed="false"><Illo name={s.art} /><b>{s.label}</b><em>{s.tile}</em><span>{s.tileFee}</span></button>)}</div>
+            <div class="ob-size" data-size-tiles>{sizes.map(s => <button type="button" data-size={s.code} aria-pressed="false"><Illo name={s.art} /><b>{s.label}</b><em>{s.tile}</em></button>)}</div>
             <p class="hint" data-sizehint hidden></p>
           </div>
           <div class="grp">
@@ -463,7 +463,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
     form.elements.churchSizeCategory.addEventListener('change', () => {
       sizeTiles.forEach((t) => t.setAttribute('aria-pressed', t.dataset.size === val('churchSizeCategory') ? 'true' : 'false'));
       const s = sizes.find((x) => x.code === val('churchSizeCategory'));
-      sizeHint.textContent = s ? `${s.plan}: ${s.price}. Fee per gift ${s.fee}.` : '';
+      sizeHint.textContent = s ? `${s.plan}: ${s.price}.` : '';
       rebuildPlans();
     });
 
