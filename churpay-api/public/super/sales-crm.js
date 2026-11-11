@@ -1181,7 +1181,9 @@
       tabs.hidden=!visible;
       var hd=hero&&hero.querySelector('.page-hd');
       // Notifications stays in sight next to Add a church (founder 2026-11-11: 'i dont see notifications on crm')
-      if(hd&&visible){ if(notifBtn.parentNode!==hd||notifBtn.nextSibling!==addBtn) hd.appendChild(notifBtn); if(addBtn.parentNode!==hd||hd.lastChild!==addBtn) hd.appendChild(addBtn); }
+      // CRM Overview carries them too, as the owner demo (founder 2026-11-11: 'yes fix all')
+      var crmOverview=panel.querySelector(':scope > .section-page.active[data-page="overview"]');
+      if(hd&&(visible||crmOverview)){ if(notifBtn.parentNode!==hd||notifBtn.nextSibling!==addBtn) hd.appendChild(notifBtn); if(addBtn.parentNode!==hd||hd.lastChild!==addBtn) hd.appendChild(addBtn); }
       else { if(notifBtn.parentNode!==headActions) headActions.insertBefore(notifBtn, headActions.firstChild); if(addBtn.parentNode!==headActions) headActions.appendChild(addBtn); }
       if(hd&&visible&&!panel.querySelector(':scope > .section-tabs')){ var on=tabs.querySelector('.page-pill.on'); var h1=hd.querySelector('h1'); var word=on?on.textContent.replace(/\s*\d+\s*$/,'').trim():''; if(h1&&word&&h1.textContent!==word) h1.textContent=word; }
       if(hero&&hero!==heroSeen&&window.MutationObserver){ heroSeen=hero; new MutationObserver(function(){ window.setTimeout(dock,0); }).observe(hero,{childList:true}); }

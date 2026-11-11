@@ -2229,7 +2229,12 @@
     if (IS_ADMIN) return;
     $$('.panel[data-panel]').forEach(function (panel) {
       var hero = $(':scope > .greet.sun.page-hd-card', panel); var hd = hero && $('.page-hd', hero); if (!hd) return;
-      var rowEl = $(':scope > .page-head.lock-head .page-head-actions', panel) || $(':scope > * > .page-head.lock-head .page-head-actions', panel) || $(':scope > * > .fin-actions:first-child', panel) || $(':scope > * > .lock > .page-head.lock-head .page-head-actions', panel);
+      // the open page's own row only (founder 2026-11-11, owner demo: each page its own button; before, the first row
+      // anywhere in the tab showed on every page, e.g. Card giving's 'Switch a church on' on Payouts)
+      var page = $(':scope > .section-page.active', panel); var scope = page || panel;
+      var rowEl = page
+        ? ($(':scope > .page-head.lock-head .page-head-actions', page) || $(':scope > * > .page-head.lock-head .page-head-actions', page) || $(':scope > .lock > .page-head.lock-head .page-head-actions', page) || $(':scope > * > .lock > .page-head.lock-head .page-head-actions', page) || $(':scope > .fin-actions:first-child', page) || $(':scope > * > .fin-actions:first-child', page) || $(':scope > .row > .card > .page-head > .page-head-actions', page) || $(':scope > .row > .card > .page-actions:not(.directory-pager)', page) || $(':scope > * > section.card.sunset > .fin-actions:not(.lock-actions)', page))
+        : ($(':scope > .page-head.lock-head .page-head-actions', scope) || $(':scope > * > .page-head.lock-head .page-head-actions', scope) || $(':scope > * > .fin-actions:first-child', scope) || $(':scope > * > .lock > .page-head.lock-head .page-head-actions', scope));
       var old = $(':scope > .hd-acts', hd);
       if (!rowEl) { if (old) old.remove(); return; }
       var btns = $$('button, a.btn', rowEl).filter(function (b) { return !b.hidden && !b.classList.contains('page-pill') && b.textContent.trim(); });
