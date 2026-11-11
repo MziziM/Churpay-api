@@ -75,6 +75,13 @@
     if (panelName === 'pulse') {
       var an = anomalies().length;
       out.p = today + ' · ' + plural(s.activeChurches, 'live church', 'live churches') + ' · ' + money(s.totalProcessed) + ' processed all-time';
+      // owner demo (NuveNQ1rWVWwsxCs28VB1F): four figures under the greeting
+      out.tiles = [
+        ['Churches live', String(num(s.activeChurches)), plural(num(s.onboardingPending), 'sign-up', 'sign-ups') + ' in review'],
+        ['Paying churches', String(num(s.activeSubscriptions)), money(s.projectedMrr) + ' a month'],
+        ['Givers', String(num(s.totalDonors)), 'people who gave through Churpay'],
+        ['Given this month', money(s.monthTotal), money(s.todayTotal) + ' today']
+      ];
       out.b = 'Payouts due · ' + money(s.providerPayoutNetPayable); out.s = plural(s.providerPayoutTransactions, 'gift', 'gifts') + ' to settle · ' + (an ? plural(an, 'anomaly', 'anomalies') + ' to clear first' : 'no anomalies'); out.chip = 'Open payouts'; out.go = ['money', 'Payouts'];
     } else if (panelName === 'money') {
       out.p = K.monthName() + ' · ' + money(s.monthTotal) + ' processed · platform fee ' + money2(s.monthFeeTotal) + ' · ' + plural(s.failedPayments, 'failed payment', 'failed payments');

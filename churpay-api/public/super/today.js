@@ -39,9 +39,9 @@
     items.forEach(function(it){
       var row=make('button','today-row '+it.tone); row.type='button';
       row.appendChild(illo(ILLO[it.key]||'ob-more'));
-      var txt=make('span','today-txt'); txt.appendChild(make('b','',it.title)); txt.appendChild(make('small','',it.detail)); row.appendChild(txt);
-      row.appendChild(statusWord(it.tone==='late'?'late':'wait', it.tone==='late'?'Late':'To do'));
-      var arrow=make('span','today-go'); arrow.appendChild(icon('arrow-right')); row.appendChild(arrow);
+      // owner demo: the status word sits in the line (ink and bold), the row ends in a button — black when late
+      var txt=make('span','today-txt'); txt.appendChild(make('b','',it.title)); var sm=make('small'); sm.appendChild(make('em','',it.tone==='late'?'Late':'To do')); sm.appendChild(document.createTextNode(it.detail?' · '+it.detail:'')); txt.appendChild(sm); row.appendChild(txt);
+      var arrow=make('span','today-btn','Open'); row.appendChild(arrow);
       // the standby person's page has only Today and Alerts: a line whose tab is not there just reads
       var target=it.go; if(it.key==='alerts'&&!document.querySelector('#nav button[data-tab="admin"]')) target=['alerts',''];
       if(!document.querySelector('#nav button[data-tab="'+target[0]+'"]')){ arrow.hidden=true; row.disabled=true; row.classList.add('today-static'); }

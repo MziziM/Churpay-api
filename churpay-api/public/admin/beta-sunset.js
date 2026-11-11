@@ -380,7 +380,19 @@
       if (ownLook) html = '<div class="church-hd">' + (ownLook.cover ? '<div class="church-cover" style="background-image:url(&quot;' + esc(ownLook.cover) + '&quot;);background-position:' + esc(ownLook.focus) + '"></div>' : '') + (ownLook.logo ? '<div class="church-logo"><img alt="" src="' + esc(ownLook.logo) + '"></div>' : '') + '<b>' + esc(churchName() || 'Your church') + '</b>' + (ownLook.welcome ? '<span>' + esc(ownLook.welcome) + '</span>' : '') + '</div>' + html.replace('<div class="greet-art">' + svg(d.il, d.vb) + '</div>', '');
       // Every other page (new look, founder 2026-11-11, "Yes, it flows"): one header card — the page's drawing and its
       // name in bold — with the page pills inside the same card (CSS joins it to .section-tabs). No summary line.
-      var pageHd = IS_ADMIN && tab !== 'home';
+      // the owner, CRM, reps' and support portals use the same header card (owner demo); the owner's Pulse greets instead
+      var greetPanel = !IS_ADMIN && cfg.portal === 'super' && panelName === 'pulse';
+      var pageHd = IS_ADMIN ? tab !== 'home' : !greetPanel;
+      if (greetPanel) {
+        var whoName = String(($('[data-who-name]') || {}).textContent || '').trim().split(/\s+/)[0];
+        if (/^(churpay|owner|admin)$/i.test(whoName)) whoName = '';
+        var hr = new Date().getHours(); var hi = hr < 12 ? 'Morning' : hr < 18 ? 'Afternoon' : 'Evening';
+        var dayLabel = new Date().toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/,/g, '');
+        var line = String(d.p || '').replace(/^[A-Za-z]+ \d+ [A-Za-z]+ · /, '');
+        html = '<div class="hello-card"><span class="hello-art">' + svg('ob-heart') + '</span><div class="hello-words"><span class="hd-label">' + esc(dayLabel) + '</span><h1>' + esc(hi) + (whoName ? ', ' + esc(whoName) : '') + '.</h1><p>' + esc(line) + '</p></div>' +
+          '<div class="hello-btns"><a class="btn ghost" data-go-panel="crm" data-go-section="">Open CRM</a><a class="btn solid" data-hero-act=".rail [data-rail=&quot;ai&quot;]">Ask AI</a></div></div>' +
+          (d.tiles ? '<div class="ov-tiles">' + d.tiles.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>' : '');
+      }
       if (pageHd) {
         var on = $('.section-tabs button.active .qa-label', panel) || $('.section-tabs button.active', panel);
         var pageName = on ? on.textContent.replace(/\d[\d\s,R]*$/, '').trim() : '';
@@ -392,6 +404,7 @@
       var keys = IS_ADMIN ? sectionKeys(panel) : []; if (keys.length && hero.getAttribute('data-section-page') !== keys.join(' ')) hero.setAttribute('data-section-page', keys.join(' '));
       hero.classList.toggle('has-look', !!ownLook); hero.classList.toggle('has-cover', !!(ownLook && ownLook.cover));
       hero.classList.toggle('page-hd-card', !!pageHd);
+      hero.classList.toggle('greet-card', !!greetPanel);
       hero.hidden = false; hero.style.display = '';
       if (hero.getAttribute('data-html') !== html) { hero.innerHTML = html; hero.setAttribute('data-html', html); }
     });

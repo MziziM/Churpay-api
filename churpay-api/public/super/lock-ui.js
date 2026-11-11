@@ -39,14 +39,18 @@
   function actBtn(a){ var b=make('button',a.cls||''); b.type='button'; if(a.icon) b.appendChild(icon(a.icon)); b.appendChild(document.createTextNode((a.icon?' ':'')+a.label)); if(a.title) b.title=a.title; b.addEventListener('click',function(ev){ ev.stopPropagation(); a.onClick&&a.onClick(ev); }); if(a.hidden) b.hidden=true; return b; }
   // one row: illustration · title and line · (amount) (status word) (28px buttons). onClick makes the whole row press
   function row(o){ o=o||{}; var d=make('div',o.cls||''); d.appendChild(o.avatar?avatar(o.avatar):illo(o.illo));
-    var s=make('span','row-txt'); s.appendChild(make('b','',o.title||'')); if(o.meta) s.appendChild(make('small','',o.meta)); d.appendChild(s);
+    // new look (owner demo): a status word sits at the start of the small line — grey when fine, ink and bold when
+    // someone must act — and the row ends in a button; an action word is that button
+    var actionWord=o.kind&&o.word&&ROW_ACTION_WORD.test(String(o.word).trim());
+    var statusInLine=o.kind&&o.word&&!actionWord;
+    var need=o.kind==='wait'||o.kind==='late';
+    var s=make('span','row-txt'); s.appendChild(make('b','',o.title||''));
+    if(o.meta||statusInLine){ var sm=make('small'); if(statusInLine){ sm.appendChild(make('em','stw-in'+(need?' need':''),o.word)); if(o.meta) sm.appendChild(document.createTextNode(' · ')); } if(o.meta) sm.appendChild(document.createTextNode(o.meta)); s.appendChild(sm); }
+    d.appendChild(s);
     var end=make('span','row-end'); var any=false;
     if(o.amount!=null&&o.amount!==''){ end.appendChild(make('b','row-amt num'+(o.amountCls?' '+o.amountCls:''),o.amount)); any=true; }
-    if(o.kind&&o.word){ var pressable=!!o.onClick&&!(o.actions&&o.actions.length); var w;
-      // an action word on a row you can press is drawn as a button, a status as plain words (the lock's rule)
-      if(pressable&&ROW_ACTION_WORD.test(String(o.word).trim())){ w=make('em','rowbtn '+o.kind,o.word); w.appendChild(icon('chevron-right')); }
-      else { w=stw(o.kind,o.word); if(pressable){ var nav=icon('chevron-right'); nav.className='ti ti-chevron-right nav'; w.appendChild(nav); } }
-      end.appendChild(w); any=true; }
+    var hasActs=!!(o.actions&&o.actions.filter(Boolean).length);
+    if(o.onClick&&!hasActs){ var w=make('em','rowbtn'+(need?' solid':''),actionWord?o.word:'Open'); end.appendChild(w); any=true; }
     var acts=(o.actions||[]).filter(Boolean); if(acts.length){ var ra=make('span','row-acts'); acts.forEach(function(a){ ra.appendChild(a instanceof Element?a:actBtn(a)); }); end.appendChild(ra); any=true; }
     if(any) d.appendChild(end);
     if(o.onClick){ d.classList.add('act'); d.setAttribute('role','button'); d.tabIndex=0; d.addEventListener('click',o.onClick); d.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); o.onClick(ev); } }); }

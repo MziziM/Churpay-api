@@ -1706,4 +1706,31 @@ body.no-money [data-money]{display:none!important}
 .ov-tile span{display:block;font-size:12.5px;color:var(--muted)}
 .ov-tile b{display:block;font-size:26px;font-weight:500;letter-spacing:-.02em;margin-top:2px}
 .ov-tile small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+/* the owner's Pulse greeting (owner demo): drawing, date, "Morning, Name.", one line, Open CRM + Ask AI; figures under */
+.greet.sun.greet-card{display:block;background:transparent;padding:0;margin:0 0 16px}
+.greet.sun.greet-card .hello-card{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 24px;margin-bottom:16px}
+.greet.sun.greet-card .hello-art svg{width:72px;height:68px;display:block;--so-paper:var(--card)}
+.greet.sun.greet-card h1{font-size:30px;font-weight:600;letter-spacing:-.02em;margin:4px 0 0}
+.greet.sun.greet-card p{font-size:16px;color:var(--muted);margin:6px 0 0}
+.greet.sun.greet-card .ov-tiles{margin:0}
+.greet.sun.greet-card .hello-btns{display:flex;gap:8px}
+.greet.sun.greet-card .hello-btns .btn{height:40px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:500;display:inline-flex;align-items:center;cursor:pointer;text-decoration:none}
+.greet.sun.greet-card .hello-btns .btn.ghost{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.greet.sun.greet-card .hello-btns .btn.solid{background:var(--action);color:var(--on-action)}
+@media (max-width:760px){.greet.sun.greet-card .hello-card{grid-template-columns:1fr}.greet.sun.greet-card .hello-art{display:none}}
+/* Today and Your list side by side (owner demo) */
+#suToday.today-host{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+#suToday.today-host > *{min-width:0;margin-top:0!important}
+@media (max-width:1100px){#suToday.today-host{grid-template-columns:1fr}}
+/* Today's rows: white with hairlines, the status in the line, a button at the end */
+.today-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.today-list{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:14px;gap:0!important}
+.today-row{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 2px!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;text-align:left;cursor:pointer;width:100%}
+.today-row > svg{width:44px;height:44px;padding:6px;border-radius:12px;background:var(--line-2);--so-paper:var(--line-2);box-sizing:border-box}
+.today-row .today-txt b{display:block;font-weight:500;font-size:15px;color:var(--ink)}
+.today-row .today-txt small{display:block;color:var(--muted);font-size:13px}
+.today-row .today-txt small em{font-style:normal;color:var(--ink);font-weight:700}
+.today-row .today-btn{height:30px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13.5px;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;white-space:nowrap}
+.today-row.late .today-btn{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.today-row > .stw,.today-row > .today-go{display:none!important}
 
