@@ -59,7 +59,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
             <div class="ob-size" data-size-tiles>{sizes.map(s => <button type="button" data-size={s.code} aria-pressed="false"><Illo name={s.art} /><b>{s.label}</b><em>{s.tile}</em></button>)}</div>
             <p class="hint" data-sizehint hidden></p>
           </div>
-          <div class="grp">
+          <div class="grp" hidden>
             <span class="label">Your join code</span>
             <div class="ob-code"><Illo name="ob-qr" /><div><b data-joincode-code hidden></b><small data-joincode>Your join code is made from the church name.</small></div></div>
           </div>
