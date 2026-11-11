@@ -6,17 +6,13 @@
 import React, { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { Screen } from "../../components/ui/Screen";
-import { C, F, R, s } from "../../components/newlook/tokens";
-import { Card, Drawing, HomeCard, Row, SmallButton } from "../../components/newlook/parts";
+import { C, F, s } from "../../components/newlook/tokens";
+import { Card, Drawing, Row, SmallButton } from "../../components/newlook/parts";
+import { ChurchTop, churchTopScreenProps } from "../../components/newlook/ChurchTop";
 import { listChurchLifeServices, listChurpayProjects } from "../../api";
 import { useI18n } from "../../lib/i18n";
 
 const hit = ({ pressed }) => (pressed ? { opacity: 0.85, transform: [{ scale: 0.98 }] } : null);
-
-function initialsOf(name) {
-  const words = String(name || "").replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter(Boolean);
-  return (words.slice(0, 2).map((w) => w[0]).join("") || "C").toUpperCase();
-}
 
 // a home tile (.k-tile): drawing over a word; the main one (Give) is ink
 function Tile({ illo, label, main = false, onPress }) {
@@ -100,14 +96,13 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
   const links = Array.isArray(churchLook?.links) ? churchLook.links : [];
   const lifeTool = (openAction, extra) => navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { openAction, ...(extra || {}) } });
 
-  // the project line: how far, what is left, how many days (as the artifact: "44% · R67 700 to go · 19 days")
+  // the project line: what is left and how many days (cover artifact: "R67 700 to go · 19 days"); the bar shows how far
   const projectLine = (() => {
     if (!project) return "";
     const target = Number(project.targetAmount || project.target_amount || 0);
     const raised = Number(project.raisedAmount || project.raised_amount || project.totalRaised || 0);
     const parts = [];
     if (target > 0) {
-      parts.push(`${Math.min(100, Math.round((raised / target) * 100))}%`);
       if (target > raised) parts.push(`${money(target - raised).replace(/,00$/, "")} ${t("to go")}`);
     }
     const ends = project.endsAt || project.ends_at || project.deadline;
@@ -118,25 +113,37 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
     return parts.join(" · ");
   })();
 
+  const projectPct = (() => {
+    const target = Number(project?.targetAmount || project?.target_amount || 0);
+    if (!project || !(target > 0)) return null;
+    const raised = Number(project.raisedAmount || project.raised_amount || project.totalRaised || 0);
+    return Math.min(100, Math.round((raised / target) * 100));
+  })();
   const serviceWhere = [service?.campusName, service?.location].filter(Boolean).join(", ") || churchName;
   const directions = service?.location || churchLook?.address || "";
 
+  // The top follows the cover artifact (WhceVQUSTSDvysSkBvB1sE, founder 2026-11-11: "the church and car picture we
+  // dropped for church brand"): the church's own cover runs edge to edge under the clock, its logo sits on the cover's
+  // edge, then its name and welcome line, then the greeting on the page. No cover: the logo (or the church drawing),
+  // the name and the welcome line, on the page.
   return (
-    <Screen bottomBar={bottomBar} backgroundColor={C.paper} horizontalPadding={s(16)} verticalPadding={s(10)} sectionGap={s(12)}>
-      <HomeCard
-        coverUri={churchLook?.coverUrl || null}
-        coverFocus={churchLook?.coverFocus}
-        logoUri={logoUri || null}
-        initials={initialsOf(churchName)}
-        churchName={churchName}
-        place={churchLook?.welcomeLine || ""}
-      >
-        <Text style={{ fontFamily: F.light, fontSize: s(30), letterSpacing: -s(30) * 0.03, lineHeight: s(32), color: C.ink }}>
+    <Screen
+      bottomBar={bottomBar}
+      backgroundColor={C.paper}
+      horizontalPadding={s(16)}
+      verticalPadding={s(10)}
+      sectionGap={s(12)}
+      {...churchTopScreenProps(churchLook?.coverUrl, s(16))}
+    >
+      <ChurchTop churchName={churchName} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} logoUri={logoUri} welcomeLine={churchLook?.welcomeLine} pad={s(16)} />
+
+      <View style={{ gap: s(2) }}>
+        <Text style={{ fontFamily: F.light, fontSize: s(34), letterSpacing: -s(34) * 0.03, lineHeight: s(36), color: C.ink }}>
           {t("Welcome back,")} <Text style={{ fontFamily: F.semibold }}>{firstName ? `${firstName}.` : t("friend.")}</Text>
         </Text>
-        <Text style={{ fontFamily: F.regular, fontSize: s(13), color: C.muted }}>
-          {givenThisYear > 0 ? `${money(givenThisYear).replace(/,00$/, "")} ${t("given this year")} · ${t("18A in February")}` : t("Your gifts this year show here")}
-        </Text>
+        {givenThisYear > 0 ? (
+          <Text style={{ fontFamily: F.regular, fontSize: s(13), color: C.muted }}>{`${money(givenThisYear).replace(/,00$/, "")} ${t("given this year")} · ${t("18A in February")}`}</Text>
+        ) : null}
         {links.length ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: s(6), marginTop: s(6) }}>
             {links.map((link) => (
@@ -146,7 +153,7 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
             ))}
           </View>
         ) : null}
-      </HomeCard>
+      </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: s(8) }}>
         <Tile illo="ob-coins" label={t("Give")} main onPress={onGive} />
@@ -157,31 +164,38 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
         <Tile illo="ob-child" label={t("Children")} onPress={() => lifeTool("children")} />
       </View>
 
-      {service || project ? (
+      {/* This Sunday with its time in an ink chip; the project with what is left and its teal bar (cover artifact) */}
+      {service ? (
         <Card>
-          {service ? (
-            <Row
-              first
-              illo="ob-church"
-              title={t(dayLabel(service.startsAt || service.serviceDate) || "This Sunday")}
-              word={timeOf(service.startsAt)}
-              detail={serviceWhere}
-              right={
-                directions ? (
-                  <SmallButton onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(directions)}`).catch(() => {})}>{t("Directions")}</SmallButton>
-                ) : null
-              }
-            />
-          ) : null}
-          {project ? (
-            <Row
-              first={!service}
-              illo="ob-roof"
-              title={project.title || project.name || t("Project")}
-              detail={projectLine}
-              onPress={() => navigation.navigate("MemberTabs", { screen: "Projects", params: { projectId: project.id } })}
-              right={<Text style={{ fontSize: s(18), color: C.faint }}>›</Text>}
-            />
+          <Row
+            first
+            illo="ob-church"
+            title={t(dayLabel(service.startsAt || service.serviceDate) || "This Sunday")}
+            detail={serviceWhere}
+            onPress={directions ? () => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(directions)}`).catch(() => {}) : () => lifeTool("checkin")}
+            right={
+              timeOf(service.startsAt) ? (
+                <View style={{ height: s(30), paddingHorizontal: s(12), borderRadius: 999, backgroundColor: C.ink, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: F.medium, fontSize: s(12.5), color: C.white }}>{timeOf(service.startsAt)}</Text>
+                </View>
+              ) : null
+            }
+          />
+        </Card>
+      ) : null}
+      {project ? (
+        <Card style={{ paddingBottom: s(12) }}>
+          <Row
+            first
+            illo="ob-roof"
+            title={project.title || project.name || t("Project")}
+            detail={projectLine}
+            onPress={() => navigation.navigate("MemberTabs", { screen: "Projects", params: { projectId: project.id } })}
+          />
+          {projectPct !== null ? (
+            <View style={{ marginLeft: s(52), height: s(6), borderRadius: 999, backgroundColor: C.soft, overflow: "hidden" }}>
+              <View style={{ width: `${Math.max(projectPct ? 3 : 0, projectPct)}%`, height: "100%", borderRadius: 999, backgroundColor: C.teal }} />
+            </View>
           ) : null}
         </Card>
       ) : null}

@@ -260,8 +260,11 @@ router.get("/churches/:churchId/visit", async (req, res) => {
         limit 6`,
       [churchId]
     );
+    // the church's own look (cover, where it is held, welcome line) so the sign-in screen opens with the same
+    // church top as member Home (founder 2026-11-11: "the login screen also", "uniformity is the order of the day")
+    const look = await loadChurchLook(db, churchId).catch(() => null);
     res.set("Cache-Control", "public, max-age=300");
-    return res.json({ church, services });
+    return res.json({ church, services, look: look ? { coverUrl: look.coverUrl, coverFocus: look.coverFocus, welcomeLine: look.welcomeLine } : null });
   } catch (err) {
     console.error("[public/churches/visit] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to load church" });

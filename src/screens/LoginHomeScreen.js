@@ -10,6 +10,9 @@ import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { contentWidthFor, tabletColumns, tabletInnerWidth, tilesAcross, ui, useIsTablet, useSafeSideInset, useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
+import * as NL from "../components/newlook/parts";
+import { C as NLC, F as NLF, s as nls } from "../components/newlook/tokens";
+import { ChurchTop, churchTopScreenProps } from "../components/newlook/ChurchTop";
 import Svg, { Path, Rect } from "react-native-svg";
 import { IllustrationProvider } from "../illustrations";
 import { usePalette } from "../illustrations/palette";
@@ -209,33 +212,25 @@ export default function LoginHomeScreen({ navigation }) {
 
   return (
     <IllustrationProvider palette={church?.illustrationPalette || "churpay-teal"} dark={scheme === "dark"}>
-      <Screen tabletWide horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={palette.background}>
-        {/* hero: full bleed, outside the page padding */}
-        {/* Sideways the art is narrower than the screen: its sky and road carry on to both edges (founder 2026-09-29:
-            as a card with grey either side the picture looked small), so it stays one full-width picture. */}
-        <View>
-        <View onLayout={heroBoxed ? (e) => { const w = Math.round(e.nativeEvent.layout.width); setHeroBoxWidth((prev) => (prev === w ? prev : w)); } : undefined} style={{ backgroundColor: art.sky, overflow: "hidden", height: heroHeight, borderRadius: heroBoxed ? ui(22) : 0 }}>
-          {heroBoxed && heroBoxWidth ? <HeroRoad width={heroBoxWidth} artWidth={heroArtWidth} /> : null}
-          <View style={{ position: "absolute", left: ui(0), right: ui(0), bottom: ui(0), alignItems: heroBoxed ? "center" : undefined }}>
-            <Illo id="il-hero" width={heroArtWidth} />
+      <Screen tabletWide horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={NLC.paper} {...(church?.name ? churchTopScreenProps(visit?.look?.coverUrl) : {})}>
+        {/* the church's own top, the same piece as member Home (founder 2026-11-11: "the login screen also",
+            "uniformity is the order of the day"): its cover edge to edge, its logo, name and welcome line. The
+            street drawing (church and car) is gone. No church remembered yet: the Churpay wordmark. */}
+        {church?.name ? (
+          <ChurchTop churchName={church.name} coverUrl={visit?.look?.coverUrl} coverFocus={visit?.look?.coverFocus} logoUri={church.logoUrl} welcomeLine={visit?.look?.welcomeLine} pad={0} />
+        ) : (
+          <View style={{ alignItems: "center", paddingTop: ui(18), gap: ui(10) }}>
+            <Image source={wordmarkLight} style={{ width: ui(140), height: ui(32) }} resizeMode="contain" />
+            <Illo id="ob-church" width={ui(72)} />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: ui(16), paddingTop: ui(14) }}>
-            <View style={{ height: ui(40), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: "rgba(255,255,255,0.88)", justifyContent: "center" }}>
-              <Image source={wordmarkLight} style={{ width: ui(112), height: ui(26) }} resizeMode="contain" />
-            </View>
-            <View style={{ width: ui(48), height: ui(48), borderRadius: ui(24), backgroundColor: "rgba(255,255,255,0.94)", alignItems: "center", justifyContent: "center", overflow: "hidden" }} accessibilityLabel={church?.name || t("Your church")}>
-              {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: ui(48), height: ui(48) }} resizeMode="cover" /> : <Illo id="ob-church" width={ui(34)} />}
-            </View>
-          </View>
-        </View>
-        </View>
+        )}
 
         {/* on a tablet the page already has its margin; adding another here made the tiles too wide to fit */}
         <View onLayout={isTabletLayout ? (e) => { const h = Math.round(e.nativeEvent.layout.height); setBodyHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev)); } : undefined} style={{ paddingHorizontal: isTabletLayout ? 0 : ui(16), paddingTop: ui(12), gap: ui(12) }}>
         <TwoColumns
           left={<>
-        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(26), lineHeight: ui(31), letterSpacing: -0.5 }}>
-          {church?.name ? `${t("Welcome back to")}\n${church.name}.` : t("Welcome back to your church.")}
+        <Text style={{ color: NLC.ink, fontFamily: NLF.light, fontSize: nls(34), lineHeight: nls(36), letterSpacing: -nls(34) * 0.03 }}>
+          {church?.name ? <>{t("Welcome back to")}{"\n"}<Text style={{ fontFamily: NLF.semibold }}>{`${church.name}.`}</Text></> : t("Welcome back to your church.")}
         </Text>
 
         {/* six tiles */}
@@ -249,33 +244,44 @@ export default function LoginHomeScreen({ navigation }) {
             onPress={() => goForm({ lastMethod: last?.method })}
           />
           {tiles.map((tile) => (
-            <Tile key={tile.key} label={t(tile.label)} icon={tile.icon} tone={tile.key === "give" ? "give" : "default"} style={{ width: tileWidth }} onPress={routes[tile.key]} />
+            <Tile key={tile.key} label={t(tile.label)} icon={tile.icon} tone="default" style={{ width: tileWidth }} onPress={routes[tile.key]} />
           ))}
         </View>
 
           </>}
           right={<>
-        {/* This Sunday */}
-        <SundayCard
-          title={nextServiceTitle}
-          church={church?.name || t("Your church")}
-          address={visitAddress || church?.town}
-          times={nextServiceTimes}
-          onDirections={church?.name ? openDirections : undefined}
-        />
-
-        {/* newest live project (from the remembered church, when present) */}
-        {church?.project ? (
-          <Row
-            icon="ob-roof"
-            title={church.project.title}
-            meta={`R${church.project.toGo} to go · ${church.project.daysLeft} days`}
-            trailing={
-              <Pressable onPress={routes.give} style={{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: palette.primary, justifyContent: "center" }}>
-                <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t("Support")}</Text>
-              </Pressable>
+        {/* This Sunday with its times in ink chips, tap for directions; the project with Support (as member Home) */}
+        <NL.Card>
+          <NL.Row
+            first
+            illo="ob-church"
+            title={nextServiceTitle}
+            detail={[church?.name || t("Your church"), visitAddress || church?.town].filter(Boolean).join(" · ")}
+            onPress={church?.name ? openDirections : undefined}
+            right={
+              nextServiceTimes.length ? (
+                <View style={{ flexDirection: "row", gap: nls(4) }}>
+                  {nextServiceTimes.slice(0, 2).map((time) => (
+                    <View key={time} style={{ height: nls(30), paddingHorizontal: nls(12), borderRadius: 999, backgroundColor: NLC.ink, justifyContent: "center" }}>
+                      <Text style={{ fontFamily: NLF.medium, fontSize: nls(12.5), color: NLC.white }}>{time}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null
             }
           />
+        </NL.Card>
+
+        {church?.project ? (
+          <NL.Card>
+            <NL.Row
+              first
+              illo="ob-roof"
+              title={church.project.title}
+              detail={`R${church.project.toGo} to go · ${church.project.daysLeft} days`}
+              right={<NL.SmallButton solid onPress={routes.give}>{t("Support")}</NL.SmallButton>}
+            />
+          </NL.Card>
         ) : null}
           </>}
         />

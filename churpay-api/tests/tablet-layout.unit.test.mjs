@@ -115,9 +115,10 @@ test("the logged-out welcome screen — the first thing a tablet shows — is no
   const home = await readFile(LOGIN_HOME, "utf8");
   assert.match(home, /<Screen tabletWide/);
   assert.match(home, /<TwoColumns/);
-  // il-hero is 392 x 190: at a tablet's full width the fixed 232-point band would cut the church's roof off
-  assert.match(home, /const naturalHeroHeight = isTabletLayout \? Math\.round\(width \* \(190 \/ 392\)\) \+ ui\(34\) : ui\(232\);/);
-  assert.match(home, /height: heroHeight/);
+  // new look 2026-11-11 ("the login screen also", "uniformity is the order of the day"): the street drawing is gone;
+  // the sign-in screen opens with the church's own top, the same piece as member Home
+  assert.match(home, /<ChurchTop churchName=\{church\.name\} coverUrl=\{visit\?\.look\?\.coverUrl\}/);
+  assert.doesNotMatch(home, /<Illo id="il-hero"/);
 });
 
 test("sign-in keeps a phone-width column for its fields and says the greeting only once", async () => {
@@ -159,11 +160,9 @@ test("a camera on a tablet's long edge is kept clear on both sides, so the wide 
   assert.match(scale, /w - tabletColumns\(w\)\.pad \* 2 - safeSideInset \* 2/);
 });
 
-test("on a tablet held sideways the welcome picture fits the screen instead of filling it", async () => {
-  const login = await readFile(LOGIN_HOME, "utf8");
-  // never less than 42% of the height, and all the height the rest of the page leaves (2026-09-29)
-  assert.match(login, /const heroCap = isTabletLayout \? Math\.max\(Math\.round\(windowHeight \* 0\.42\), Math\.round\(heroRoom\)\) : 0;/);
-  assert.match(login, /<HeroRoad width=\{heroBoxWidth\} artWidth=\{heroArtWidth\} \/>/); // sky and road run to both edges
-  assert.match(login, /heroBoxed \? Math\.round\(\(heroCap - ui\(34\)\) \* \(392 \/ 190\)\) : width/); // the roof is never cut
-  assert.match(login, /windowWidth - sideInset \* 2/);
+test("the church's cover reaches both edges of the phone on Home and sign-in, and the tab bar keeps its margin", async () => {
+  const top = await readFile(new URL("../../src/components/newlook/ChurchTop.js", import.meta.url), "utf8");
+  // Screen pads outside its scroll view, where nothing can reach past: a cover page moves the padding inside it
+  assert.match(top, /horizontalPadding: 0, contentContainerStyle: \{ paddingTop: 0, paddingHorizontal: pad \}, bottomBarContainerStyle: \{ paddingHorizontal: pad \}/);
+  assert.match(top, /<CoverPhoto uri=\{cover\} focus=\{coverFocus\}/); // held where the church set it
 });
