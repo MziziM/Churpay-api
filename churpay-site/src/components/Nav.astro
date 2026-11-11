@@ -1,23 +1,18 @@
 ---
-// The same nav as the home page (website demo Vs4UANBqLzBDwxGZiwRFUM, founder 2026-11-11): the logo, the home's
-// sections, Sign in and the one black button. Phones fold every page into one menu, so nothing becomes unreachable.
+// The home page's nav on every page (website demo Vs4UANBqLzBDwxGZiwRFUM, founder 2026-11-11 "fix the pages and
+// the footer to match"): sticky on paper, a hairline once the page moves, the logo, the home's sections, Sign in
+// and the one black button. Every page is in the footer.
 const links = [['/#app', 'The app'], ['/#money', 'Your money'], ['/#portal', 'The portal'], ['/#machines', 'Card giving'], ['/#plan', 'Plans']];
-const more = [['/pricing', 'Plans and fees'], ['/projects', 'Projects'], ['/events', 'Events'], ['/security', 'Security'], ['/help', 'Help'], ['/book-demo', 'Book a demo'], ['/contact', 'Contact']];
-const PORTAL = 'https://api.churpay.com/admin/';
 ---
-<header class="snav">
-  <a class="snav-brand" href="/" aria-label="Churpay home"><img src="/assets/brand/churpay-wordmark.png?v=4" alt="Churpay" width="471" height="104" /></a>
-  <nav class="snav-links" aria-label="Sections">{links.map(([href, label]) => <a href={href}>{label}</a>)}</nav>
-  <span class="snav-sp"></span>
-  <a class="snav-signin" href={PORTAL}>Sign in</a>
-  <a class="snav-cta" href="/onboarding">Set up your church</a>
-  <details class="snav-menu">
-    <summary>Menu</summary>
-    <div class="snav-sheet">
-      {links.filter(([href]) => href !== '/#plan').map(([href, label]) => <a href={href}>{label}</a>)}
-      {more.map(([href, label]) => <a href={href}>{label}</a>)}
-      <a href={PORTAL}>Sign in</a>
-      <a class="snav-sheet-cta" href="/onboarding">Set up your church</a>
-    </div>
-  </details>
+<header class="snav" id="nav">
+  <div class="snav-in">
+    <a class="snav-brand" href="/" aria-label="Churpay home"><img src="/assets/brand/churpay-wordmark.png?v=4" alt="Churpay" width="471" height="104" /></a>
+    <nav class="snav-links" aria-label="Sections">{links.map(([href, label]) => <a href={href}>{label}</a>)}</nav>
+    <span class="snav-sp"></span>
+    <a class="snav-signin" href="https://api.churpay.com/admin/">Sign in</a>
+    <a class="snav-cta" href="/onboarding">Set up your church</a>
+  </div>
 </header>
+<script is:inline>
+(function(){var n=document.getElementById('nav');if(!n)return;function f(){n.classList.toggle('scrolled',window.scrollY>8);}window.addEventListener('scroll',f,{passive:true});f();})();
+</script>

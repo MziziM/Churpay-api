@@ -1,11 +1,9 @@
 ---
 import HomeBase from '../layouts/HomeBase.astro';
-import PhoneGive from '../components/PhoneGive.astro';
 import '../styles/app-mock.css';
 import '../styles/home.css';
-// The home page is the website demo Vs4UANBqLzBDwxGZiwRFUM (founder 2026-11-11: "copy the demo fully"); the hero
-// keeps today's picture until the founder's Sunday photo arrives. Every page stays reachable from the footer.
-const FOOT = [['/pricing', 'Plans and fees'], ['/app', 'The app'], ['/churches', 'Churches on Churpay'], ['/projects', 'Projects'], ['/events', 'Events'], ['/shop', 'Shop'], ['/jobs', 'Church jobs'], ['/security', 'Security'], ['/status', 'Status'], ['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact'], ['/book-demo', 'Book a demo'], ['https://api.churpay.com/admin/', 'Church sign in'], ['/legal/terms', 'Terms and Conditions'], ['/legal/privacy', 'Privacy Policy'], ['/#cookie-settings', 'Cookie settings']];
+// The home page is the website demo Vs4UANBqLzBDwxGZiwRFUM, hero included (founder 2026-11-11: "copy the demo
+// fully", then "give me demo everything"). Every page stays reachable from the shared footer.
 ---
 <HomeBase>
 <header class="nav" id="nav">
@@ -25,12 +23,12 @@ const FOOT = [['/pricing', 'Plans and fees'], ['/app', 'The app'], ['/churches',
       <p>Members give by phone, card or cash. The money goes straight to your church's own bank account. You get the records and the tax certificates.</p>
       <div class="ctas"><a class="nb solid" href="#plan">Find your plan <span class="arr">→</span></a><a class="nb ghost" href="#app">See the app</a></div>
     </div>
-    <div class="stage">
-      <div class="street">
-        <svg class="scene" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#il-hero" /></svg>
-        <div class="note"><b>Example church: Grace Family Church, Soweto</b><span>Sunday 14 Sep · 312 attended · 214 gifts settled before the second service</span></div>
-        <PhoneGive />
-      </div>
+    <div class="stage app">
+      <div class="cap"><b>The Churpay app and the PrintPOS</b><span>On the member's phone, and at the door</span></div>
+      <div class="prod"><div class="hero-pair" id="heroProd">
+        <img class="m-img" src="/img/home/printpos.webp" alt="The PrintPOS card machine with Churpay on screen" width="560" height="746">
+        <div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-give.jpg" alt="The Churpay app: giving R500 to the building fund"></div><div class="isl"></div></div>
+      </div></div>
       <div class="facts">
         <div><b>Give in a few taps</b><span>Tithe, offering or building fund, once or every month.</span></div>
         <div><b>Receipt and 18A, by themselves</b><span>A thank-you after every gift, and the year's 18A certificate.</span></div>
@@ -123,8 +121,6 @@ const FOOT = [['/pricing', 'Plans and fees'], ['/app', 'The app'], ['/churches',
   </div>
 </main>
 
-<footer><div class="wrap"><span>© {new Date().getFullYear()} Churpay · Johannesburg</span><span>Members' data stays in South Africa, under POPIA.</span></div>
-<div class="wrap links">{FOOT.map(([href, label]) => <a href={href}>{label}</a>)}</div></footer>
 <script is:inline>
 (function(){
   // nav hairline once the page moves
