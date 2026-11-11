@@ -2491,10 +2491,12 @@
         Array.prototype.slice.call(parts.stageRow.children).forEach(function(b){ if(/Move stage|Mark lost|Reopen/.test(b.textContent)) b.parentNode.removeChild(b); });
         parts.stageRow.className='ls-acts';
         var th=parts.timeline.querySelector(':scope > h3'); if(th) th.textContent='What happened';
-        right.appendChild(parts.timeline);
+        // 'What happened' runs the full width under both columns (founder 2026-11-11: 'CRM MODALS ARE TOO CRAMPED'); in
+        // the right column each entry wrapped its buttons over three lines beside an empty left column
+        var hist=make('div','ls-hist'); hist.appendChild(parts.timeline);
         cols.appendChild(left); cols.appendChild(right);
         var foot=make('div','ls-foot'); var close=make('button','btn ghost','Close'); close.type='button'; close.addEventListener('click',function(){ p.close(null); }); foot.appendChild(close);
-        clear(body); body.appendChild(st); body.appendChild(cols); body.appendChild(foot);
+        clear(body); body.appendChild(st); body.appendChild(cols); body.appendChild(hist); body.appendChild(foot);
       }
       /* after the sale: the church's go-live checklist and its online givers */
       function goingLiveCard(h){

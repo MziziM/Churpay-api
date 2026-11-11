@@ -1860,3 +1860,21 @@ body .beta-modal.sales-crm-modal:not(.sales-crm-lead) .sales-crm-modal-body > .s
 body .beta-modal.sales-crm-modal:not(.sales-crm-lead) .sales-crm-modal-body > section.card{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:4px 22px 22px!important;margin:0!important}
 /* stacked record cards keep the page gap (Growth › Kit stock; founder 2026-11-11: spacing) */
 .card.sales-crm-records + .card.sales-crm-records{margin-top:14px}
+/* CRM church card spacing as the CRM demo (founder 2026-11-11: 'CRM MODALS ARE TOO CRAMPED DETAILS OF CHURCHES ARE NOT
+   SHOWING AS THEY SHOULD'): every section in a column 16px apart, People / Their ideas / the delete row each under a
+   hairline, 'What did you do?' clear of the next-step box */
+body .sales-crm-lead .ls-body > div > .card{display:flex!important;flex-direction:column;gap:16px}
+body .sales-crm-lead .ls-body > div > .card > *{margin-top:0!important;margin-bottom:0!important}
+body .sales-crm-lead .ls-body > div > .card > .ls-h{margin-bottom:-6px!important}
+body .sales-crm-lead .ls-body > div > .card > .sales-crm-people,body .sales-crm-lead .ls-body > div > .card > .ls-acts{padding-top:16px;border-top:1px solid var(--line)}
+body .sales-crm-modal.sales-crm-lead .ls-dl{row-gap:10px}
+body .sales-crm-lead .ls-next{flex-wrap:wrap}
+/* 'What happened' entries compact (same card): the reaction and Edit · Delete · Comment on one line of small buttons
+   under the entry, and the comment box an outlined field */
+body .sales-crm-lead span:has(> .sales-crm-quick){display:flex!important;flex-wrap:wrap;align-items:center;gap:6px}
+body .sales-crm-lead span:has(> .sales-crm-quick) > b,body .sales-crm-lead span:has(> .sales-crm-quick) > small{flex-basis:100%}
+body .sales-crm-lead span:has(> .sales-crm-quick) > .sales-crm-reactions,body .sales-crm-lead span:has(> .sales-crm-quick) > .sales-crm-quick{margin:2px 0 0!important;gap:6px}
+body .sales-crm-lead span > .sales-crm-quick .btn{height:28px!important;min-height:28px!important;padding:0 10px!important;font-size:12.5px!important}
+body .sales-crm-lead .sales-crm-comment-box textarea{border:1px solid var(--line)!important;border-radius:14px!important;background:var(--card)!important;padding:10px 12px!important}
+body .sales-crm-lead .ls-hist{padding:20px 22px;border-top:1px solid var(--line)}
+body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:column;gap:12px;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
