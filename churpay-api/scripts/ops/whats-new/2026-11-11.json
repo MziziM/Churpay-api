@@ -1,0 +1,20 @@
+[
+  {
+    "at": "2026-11-11T15:00:00+02:00",
+    "title": "18A certificates now list every gift",
+    "body": "Each Section 18A certificate shows the giver's address and ID, every gift with its date, and SARS's 18A wording. Emails attach the PDF.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-11-11T15:01:00+02:00",
+    "title": "Payroll tax certificates: IRP5 or IT3(a)",
+    "body": "Payroll tax certificates now say IT3(a) when no PAYE was taken, use SARS's codes, and show each employee's ID and tax number.",
+    "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-11T15:02:00+02:00",
+    "title": "Your address on church invoices",
+    "body": "Invoices you print or send now show the church's address under its name, as a tax invoice needs.",
+    "audience": "PAYING"
+  }
+]
