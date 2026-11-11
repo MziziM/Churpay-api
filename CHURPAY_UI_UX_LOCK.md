@@ -119,6 +119,17 @@ Church admin portal, owner portal, CRM and the reps' portal, copied from the dem
 - Reps' portal rail: Search finds a church in the pipeline, Alerts opens the CRM's alerts, and Ask AI shows only when CHUR AI is on.
 - Guarded by `tests/newlook-portal-lock.unit.test.mjs`.
 
+### Pastor and church admin apps, new look (LOCKED 2026-11-11, tag lock-2026-11-11-newlook-staffapps)
+Replaces the pastor and admin parts of "Apps" above. Copied from the demos: pastor app 6ZCYcboMeuQZvUpgg8M6Xs, church admin app AgwFX3StRifoV5zQtgoCVS. Built from `src/components/newlook/`; the admin app uses the pastor app's pieces so both read as one app.
+- **Home is one card** in both apps: the church's cover, logo and name with the date (pastor) or welcome line (admin), then "Morning, Pastor Sam." / "Morning, Thandi." and what needs them today. Under it: This Sunday (pastor) or the week's giving (admin), Needs you, Last Sunday's figures, This month.
+- **Every other tab and page** opens with the header card: the back circle, the page's drawing, its name in bold, the page's own round button.
+- **Rows sit together in white cards** with hairlines, under a bold heading. Status is a word in the small line (bold when someone is needed). A row with something to do ends in a pill button, black when it is waiting on them; a plain way into a page ends in ›.
+- Figures are plain white boxes; a fall is warm and a rise is teal. Money is one card: the label, the amount large and light, the change, then the teal bars.
+- This Sunday: the service in bold, a teal bar for who said yes, "Open the plan". The one main action is the big black pill.
+- Pastor More and admin Setup open with their own white card (avatar or initials, name, church, Edit).
+- Everything that worked keeps working: every row, button and page goes where it went before.
+- Guarded by `tests/newlook-staffapps-lock.unit.test.mjs`.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners.
