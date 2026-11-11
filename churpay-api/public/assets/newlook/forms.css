@@ -37,12 +37,12 @@ body .beta-modal.beta-form-modal .inline-action-card.beta-form-modal__body{
 body .beta-modal.beta-form-modal .beta-form-modal__body form,
 body .beta-modal.beta-form-modal .beta-form-modal__body .drawer-form{display:grid!important;grid-template-columns:1fr 1fr!important;gap:16px 14px!important;margin:0!important;padding:0!important}
 body .beta-modal.beta-form-modal .beta-form-modal__body form > *{grid-column:1/-1}
-body .beta-modal.beta-form-modal .beta-form-modal__body form > .field:not(.field-wide):not(.checkbox-field):not(.field-custom){grid-column:auto}
-@media (max-width:640px){body .beta-modal.beta-form-modal .beta-form-modal__body form > .field{grid-column:1/-1!important}}
+body .beta-modal.beta-form-modal .beta-form-modal__body form > :is(.field,label):not(.field-wide):not(.checkbox-field):not(.field-custom):has(> :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select)){grid-column:auto}
+@media (max-width:640px){body .beta-modal.beta-form-modal .beta-form-modal__body form > :is(.field,label){grid-column:1/-1!important}}
 
 /* fields: label above, white 46px box */
-body .beta-modal.beta-form-modal .field:not(.checkbox-field){display:flex!important;flex-direction:column!important;gap:6px!important;margin:0!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0}
-body .beta-modal.beta-form-modal .field:not(.checkbox-field) > span,
+body .beta-modal.beta-form-modal :is(.field,form > label):not(.checkbox-field):not(:has(> input:is([type=checkbox],[type=radio]))){display:flex!important;flex-direction:column!important;gap:6px!important;margin:0!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0}
+body .beta-modal.beta-form-modal :is(.field,form > label):not(.checkbox-field):not(:has(> input:is([type=checkbox],[type=radio]))) > span,
 body .beta-modal.beta-form-modal .field:not(.checkbox-field) > .field-label{font-size:13.5px!important;font-weight:500!important;color:var(--ink,#121514)!important;text-transform:none!important;letter-spacing:0!important;margin:0!important}
 body .beta-modal.beta-form-modal .field :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),select){
   height:46px!important;min-height:46px!important;padding:0 14px!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:12px!important;
@@ -142,3 +142,7 @@ body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn{height:44p
 body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn.primary{background:var(--ink,#121514)!important;color:#fff!important;border:1px solid var(--ink,#121514)!important}
 body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn.ghost{background:var(--card,#fff)!important;color:var(--ink,#121514)!important;border:1px solid var(--line,#E1E4E1)!important}
 body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn.danger{background:#B3261E!important;color:#fff!important;border:1px solid #B3261E!important}
+/* a tick: box first, then its words, on one line (the demo's "Remind them the day before") */
+body .beta-modal.beta-form-modal .beta-form-modal__body form > label:has(> input:is([type=checkbox],[type=radio])),body .beta-modal.beta-form-modal .beta-form-modal__body .checkbox-field{display:flex!important;flex-direction:row-reverse!important;justify-content:flex-end!important;align-items:center!important;gap:10px!important;text-align:left!important;margin:0!important;padding:0!important;background:none!important;font-size:14.5px!important;font-weight:400!important;color:var(--ink,#121514)!important}
+body .beta-modal.beta-form-modal form > label:has(> input:is([type=checkbox],[type=radio])) > span{font-size:14.5px!important;font-weight:400!important;color:var(--ink,#121514)!important}
+body .beta-modal.beta-form-modal input[type=checkbox]{width:18px!important;height:18px!important;margin:0!important;accent-color:var(--ink,#121514);flex:none}

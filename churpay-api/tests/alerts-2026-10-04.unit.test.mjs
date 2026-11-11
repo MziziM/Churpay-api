@@ -49,7 +49,8 @@ test("portal: a help request opens in a sheet, and row actions from an overview 
   const sunset = await read("../public/admin/beta-sunset.js");
   assert.match(app, /function openHelpRequestSheet\(row\)/);
   assert.match(app, /action === 'help-open'/);
-  assert.match(app, /if\(!page\) return openActionModal\(action, \{ title:title, detail:detail/);
+  // since 2026-11-11 every row action opens as the sheet (founder: 'Yes, make them pop-ups'), overview cards included
+  assert.match(app, /function openInlineActionCard\(action, title, detail, fields\)\{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*return openActionModal\(action, \{ title:title, detail:detail/);
   assert.match(sunset, /data-beta-row-action="help-open"/);
   assert.doesNotMatch(sunset, /esc\(h\.forWhom \|\| h\.householdName/); // the card showed "COMMUNITY" as the name
 });

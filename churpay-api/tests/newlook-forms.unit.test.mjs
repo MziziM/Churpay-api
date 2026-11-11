@@ -43,3 +43,13 @@ test("form drawings cover CRM and owner titles", () => {
   assert.match(js, /\[\/call\|voicemail\|no answer\/i, 'ob-call'\]/);
   assert.match(js, /\.beta-form-panel\.is-form \.page-head:not\(\[data-art\]\)/);
 });
+
+test("church portal forms open as pop-ups, not pages (founder 2026-11-11: 'Yes, make them pop-ups')", () => {
+  const js = read("public/admin/beta-app.js");
+  assert.match(js, /var PAGE_ACTIONS = \{ importStatement:true \};/);
+  assert.match(js, /var PAGE_FIELD_TYPES = \{ formFields:true, bar:true, line:true, doughnut:true \};/);
+  assert.doesNotMatch(js, /cfg\.fields\.length > 14/, "long forms are pop-ups too");
+  const row = js.slice(js.indexOf("function openInlineActionCard("), js.indexOf("function openInlineActionCard(") + 400);
+  assert.match(row, /return openActionModal\(action,/, "row forms open as the pop-up");
+  assert.doesNotMatch(row, /row-action-panel/);
+});

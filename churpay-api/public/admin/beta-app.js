@@ -8053,30 +8053,9 @@
       return true;
     }
     function openInlineActionCard(action, title, detail, fields){
-      var page = activeGeneratedCard();
-      // a row action pressed on an overview card (no table page open) used to do nothing; it opens as the sheet
-      if(!page) return openActionModal(action, { title:title, detail:detail, fields:fields || betaActionConfig(action).fields || [] });
-      var existing = page.querySelector('.row-action-panel');
-      if(existing) existing.remove();
-      var block = make('div','inline-action-card row-action-panel');
-      block.appendChild(make('h4','', title || (betaActionConfig(action).title || 'Action')));
-      block.appendChild(make('p','', detail || (betaActionConfig(action).detail || 'Complete this action in this portal.')));
-      var form = make('form','drawer-form inline-action-form');
-      form.setAttribute('data-inline-action', action);
-      renderDrawerForm(form, fields || (betaActionConfig(action).fields || []));
-      var actions = make('div','inline-page-actions');
-      var cancel = make('button','btn ghost','Cancel');
-      cancel.type = 'button';
-      cancel.addEventListener('click', function(){ block.remove(); });
-      actions.appendChild(cancel);
-      var submit = make('button','btn primary', betaActionConfig(action).cta || 'Save');
-      submit.type = 'submit';
-      actions.appendChild(submit);
-      form.appendChild(actions);
-      block.appendChild(form);
-      page.appendChild(block);
-      block.scrollIntoView({ behavior:'smooth', block:'nearest' });
-      return block;
+      // founder 2026-11-11 ("Yes, make them pop-ups"): a row's form opens as the centred pop-up like every other form,
+      // no longer as a card under the table
+      return openActionModal(action, { title:title, detail:detail, fields:fields || betaActionConfig(action).fields || [] });
     }
     function restorePanelPage(panel){
       if(!panel) panel = document.querySelector('.panel.active');
@@ -8114,11 +8093,18 @@
     /* Big forms open as a centred modal over the page, the way the lock's modals do. */
     var MODAL_ACTIONS = { createProject:true, editProject:true, editServiceTimes:true };
     var MODAL_SIMPLE_FIELD_TYPES = { select:true, textarea:true, text:true, checkbox:true, number:true, radio:true, hidden:true, date:true, time:true, email:true, tel:true, password:true };
+    // founder 2026-11-11 ("Yes, make them pop-ups", the forms demo FGHh8ZBWc68qs4FZ3gvfuN): every form opens as the
+    // centred pop-up, however long and whatever its pickers (search, file, categories, branches, ministries); the card
+    // scrolls between its fixed header and footer. Only what builds its own page stays one: the statement import,
+    // the form-question builder, and read-only record and chart pages.
+    var PAGE_ACTIONS = { importStatement:true };
+    var PAGE_FIELD_TYPES = { formFields:true, bar:true, line:true, doughnut:true };
     function betaActionPrefersModal(action, cfg){
       if(MODAL_ACTIONS[action]) return true;
-      if(!cfg || !Array.isArray(cfg.fields) || !cfg.fields.length || cfg.fields.length > 14) return false;
+      if(PAGE_ACTIONS[action]) return false;
+      if(!cfg || !Array.isArray(cfg.fields) || !cfg.fields.length) return false;
       if(cfg.render || cfg.inlineOnly || cfg.mode === 'Live read') return false;
-      return cfg.fields.every(function(f){ return !!MODAL_SIMPLE_FIELD_TYPES[String(f && f.type || 'text')]; });
+      return !cfg.fields.some(function(f){ return !!PAGE_FIELD_TYPES[String(f && f.type || 'text')]; });
     }
     function closeActionModal(){
       var backdrop = document.getElementById('betaFormModal');

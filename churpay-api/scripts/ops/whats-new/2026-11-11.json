@@ -70,5 +70,11 @@
     "title": "Tidier forms everywhere",
     "body": "Every form now opens as one clean card: a picture and title on top, labels above the boxes, and Cancel and Save at the bottom.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-11T21:30:00+02:00",
+    "title": "Forms open on top of the page",
+    "body": "Adding a member, an expense or any record now opens in a pop-up over the page, so you never lose your place.",
+    "audience": "ALL"
   }
 ]
