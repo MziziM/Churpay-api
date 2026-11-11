@@ -130,6 +130,16 @@ Replaces the pastor and admin parts of "Apps" above. Copied from the demos: past
 - Everything that worked keeps working: every row, button and page goes where it went before.
 - Guarded by `tests/newlook-staffapps-lock.unit.test.mjs`.
 
+### Door and kids tablet, new look (LOCKED 2026-11-11, tag lock-2026-11-11-newlook-kiosk)
+Replaces the kiosk parts of "Apps" above. Copied from the kiosk demo Mk4fRsaUXSemX4Q9mPUd3e (`src/kiosk/ChurchLifeKioskRedesign.js`).
+- Colours: paper, white cards with a hairline, ink for the button that does it, teal for what was chosen; errors red.
+- **Start screen**: the church's own card (its cover, logo, name, "Welcome home.", today's services as pills) beside four big tiles (the first with an ink edge). No street drawing, no peach wash. A footer (Churpay, which tablet, how many are in, the menu button) instead of the top bar.
+- **Every other screen**: a white top bar (Churpay, the church, the service, the count, Start, the menu); each flow opens with a header card (drawing in a soft square, the question); the white panel on the right (under, upright).
+- Pieces: the 68pt black pill, choices as teal pills, tiles with a heavier foot, rows ending in "Choose" (teal with a tick once chosen), labels in mono caps, fields with the label above, a switch row for "Brought an envelope?".
+- Done screens are light, with the drawing, the words large, and what happens next in white rows. Pop-ups are white, in the middle, and never close on a tap outside.
+- Everything that worked keeps working: every tile, search, check-in, kids step, pickup, count and the tablet menu.
+- Guarded by `tests/newlook-kiosk-lock.unit.test.mjs`.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners.
