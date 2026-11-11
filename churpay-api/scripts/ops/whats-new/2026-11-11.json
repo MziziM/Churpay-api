@@ -32,7 +32,13 @@
   {
     "at": "2026-11-11T17:00:00+02:00",
     "title": "New pictures across Churpay",
-    "body": "Every picture in the portal and the app is redrawn as one clean line with a teal touch. Pick another colour in Settings › Branding.",
+    "body": "Every picture in the portal and the app is redrawn as one clean line with a Churpay teal touch.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-11-11T18:00:00+02:00",
+    "title": "A fresh look for your members' app",
+    "body": "Your members see a cleaner app. Your cover photo, logo and welcome line lead Home and Church Life, giving takes a few taps, and projects, alerts and profile sit in tidy cards.",
     "audience": "ALL"
   }
 ]
