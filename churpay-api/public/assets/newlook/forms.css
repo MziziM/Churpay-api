@@ -1,0 +1,144 @@
+/* forms.css: every pop-up form in every portal exactly as the forms demo (artifact FGHh8ZBWc68qs4FZ3gvfuN; founder
+   2026-11-11: "all forms make sure they are like demo"). Loaded last on the church admin, owner, CRM, reps', support and
+   team portals, so it wins over the older portal sheets (sales-crm.css, dashboard.css). Every form keeps its fields,
+   checks and buttons; only the look changes:
+   - a 560px white card with 24px corners (the CRM church card 920px; payslip and ticket viewers keep their width)
+   - the header: the form's drawing, bold 22px title, one muted line and a round close, ruled off below
+   - labels above white 46px fields, focus ring ink + pale teal, red only for a wrong entry
+   - the footer ruled off above: Cancel outlined, the main button black, both pills, stuck to the bottom */
+body .beta-modal.beta-form-modal:not(.team-pay-viewer):not(.ticket-sheet){
+  width:100%!important;max-width:560px!important;max-height:calc(100vh - 32px)!important;overflow:auto!important;
+  padding:0!important;border:0!important;border-radius:24px!important;background:var(--card,#fff)!important;
+  box-shadow:0 30px 80px rgba(18,21,20,.22)!important;display:block!important
+}
+body .beta-modal.beta-form-modal.sales-crm-lead:not(.team-pay-viewer):not(.ticket-sheet){max-width:920px!important}
+body .beta-modal.beta-form-modal .beta-form-modal__head{
+  display:flex!important;align-items:center!important;gap:14px!important;margin:0!important;padding:20px 22px 16px!important;
+  border-bottom:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;position:sticky;top:0;z-index:3
+}
+body .beta-modal.beta-form-modal .beta-form-modal__head .form-art svg{width:52px!important;height:52px!important;display:block}
+body .beta-modal.beta-form-modal .beta-form-modal__head > div:not(.sales-crm-modal-actions){flex:1;min-width:0}
+body .beta-modal.beta-form-modal .beta-form-modal__head h3{margin:0!important;font-size:22px!important;font-weight:600!important;letter-spacing:-.02em!important;line-height:1.2!important;color:var(--ink,#121514)!important}
+body .beta-modal.beta-form-modal .beta-form-modal__head p{margin:2px 0 0!important;font-size:14px!important;color:var(--muted,#5B6360)!important;line-height:1.4!important}
+/* the little "CRM" / "Log" / "Pay" chip beside the close: the demo has none */
+body .beta-modal.beta-form-modal .beta-form-modal__head .page-pill{display:none!important}
+body .beta-modal.beta-form-modal .sales-crm-modal-actions{display:flex;align-items:center;gap:8px;margin:0!important}
+body .beta-modal.beta-form-modal .beta-form-modal__close{
+  width:38px!important;height:38px!important;min-height:0!important;padding:0!important;flex:none;border-radius:50%!important;
+  border:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;color:var(--ink,#121514)!important;display:grid!important;place-items:center!important;box-shadow:none!important
+}
+body .beta-modal.beta-form-modal .beta-form-modal__close:hover{border-color:var(--ink,#121514)!important}
+
+/* body */
+body .beta-modal.beta-form-modal:not(.sales-crm-lead) .sales-crm-modal-body{padding:0!important;margin:0!important}
+body .beta-modal.beta-form-modal .inline-action-card.beta-form-modal__body{
+  margin:0!important;padding:20px 22px 0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important
+}
+body .beta-modal.beta-form-modal .beta-form-modal__body form,
+body .beta-modal.beta-form-modal .beta-form-modal__body .drawer-form{display:grid!important;grid-template-columns:1fr 1fr!important;gap:16px 14px!important;margin:0!important;padding:0!important}
+body .beta-modal.beta-form-modal .beta-form-modal__body form > *{grid-column:1/-1}
+body .beta-modal.beta-form-modal .beta-form-modal__body form > .field:not(.field-wide):not(.checkbox-field):not(.field-custom){grid-column:auto}
+@media (max-width:640px){body .beta-modal.beta-form-modal .beta-form-modal__body form > .field{grid-column:1/-1!important}}
+
+/* fields: label above, white 46px box */
+body .beta-modal.beta-form-modal .field:not(.checkbox-field){display:flex!important;flex-direction:column!important;gap:6px!important;margin:0!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0}
+body .beta-modal.beta-form-modal .field:not(.checkbox-field) > span,
+body .beta-modal.beta-form-modal .field:not(.checkbox-field) > .field-label{font-size:13.5px!important;font-weight:500!important;color:var(--ink,#121514)!important;text-transform:none!important;letter-spacing:0!important;margin:0!important}
+body .beta-modal.beta-form-modal .field :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),select){
+  height:46px!important;min-height:46px!important;padding:0 14px!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:12px!important;
+  background-color:var(--card,#fff)!important;font:400 15px var(--sans,"Figtree",system-ui,sans-serif)!important;color:var(--ink,#121514)!important;width:100%!important;box-shadow:none!important;box-sizing:border-box
+}
+body .beta-modal.beta-form-modal .field select{appearance:none;-webkit-appearance:none;padding-right:36px!important;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink,#121514) 50%),linear-gradient(135deg,var(--ink,#121514) 50%,transparent 50%)!important;
+  background-position:calc(100% - 20px) 20px,calc(100% - 15px) 20px!important;background-size:5px 5px!important;background-repeat:no-repeat!important}
+body .beta-modal.beta-form-modal .field textarea{min-height:92px!important;padding:12px 14px!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:12px!important;background:var(--card,#fff)!important;font:400 15px/1.45 var(--sans,"Figtree",system-ui,sans-serif)!important;color:var(--ink,#121514)!important;width:100%!important;box-shadow:none!important;resize:vertical;box-sizing:border-box}
+body .beta-modal.beta-form-modal .field :is(input,select,textarea):hover{border-color:#C9CEC9!important}
+body .beta-modal.beta-form-modal .field :is(input,select,textarea):focus{outline:none!important;border-color:var(--ink,#121514)!important;box-shadow:0 0 0 3px var(--teal-pale,#E3F4F1)!important}
+body .beta-modal.beta-form-modal .field :is(input,select,textarea):is(:invalid:not(:placeholder-shown),.is-invalid,[aria-invalid="true"]){border-color:#B3261E!important;box-shadow:0 0 0 3px #FBE9E7!important}
+body .beta-modal.beta-form-modal .field small,
+body .beta-modal.beta-form-modal .beta-form-help{font-size:12.5px!important;color:var(--muted,#5B6360)!important;margin:0!important}
+body .beta-modal.beta-form-modal .beta-form-section-title{margin:6px 0 -6px!important;font:500 12px var(--mono,"IBM Plex Mono",ui-monospace,monospace)!important;letter-spacing:.08em!important;text-transform:uppercase!important;color:var(--muted,#5B6360)!important}
+
+/* footer: ruled off, Cancel outlined, main button black */
+body .beta-modal.beta-form-modal .beta-form-modal__body .inline-page-actions{
+  position:sticky;bottom:0;z-index:2;display:flex!important;justify-content:flex-end!important;align-items:center;gap:8px!important;flex-wrap:wrap;
+  margin:4px -22px 0!important;padding:14px 22px 20px!important;border-top:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important
+}
+body .beta-modal.beta-form-modal .inline-page-actions .btn{height:44px!important;min-height:44px!important;padding:0 20px!important;border-radius:999px!important;font-size:15px!important;font-weight:600!important;letter-spacing:0!important;box-shadow:none!important}
+body .beta-modal.beta-form-modal .inline-page-actions .btn.primary{background:var(--ink,#121514)!important;color:#fff!important;border:1px solid var(--ink,#121514)!important}
+body .beta-modal.beta-form-modal .inline-page-actions .btn.primary:hover{background:#000!important}
+body .beta-modal.beta-form-modal .inline-page-actions .btn:is(.ghost,.secondary){background:var(--card,#fff)!important;color:var(--ink,#121514)!important;border:1px solid var(--line,#E1E4E1)!important}
+body .beta-modal.beta-form-modal .inline-page-actions .btn:is(.ghost,.secondary):hover{border-color:var(--ink,#121514)!important}
+body .beta-modal.beta-form-modal .inline-page-actions .btn.danger,body .beta-modal.beta-form-modal .inline-page-actions .btn.primary.danger{background:#B3261E!important;color:#fff!important;border-color:#B3261E!important}
+/* smaller buttons inside a form (Speak it, Record a voice note, Add a photo) stay small pills */
+body .beta-modal.beta-form-modal .field .btn{height:36px!important;min-height:36px!important;padding:0 14px!important;border-radius:999px!important;font-size:14px!important;font-weight:500!important}
+body .beta-form-modal-open .beta-modal-backdrop{background:rgba(18,21,20,.38)!important;backdrop-filter:blur(2px)!important}
+
+/* ===== the CRM church card (CRM demo 4kgjZmikr5tbb7EZQYmhEX): stage pills, then two columns ===== */
+body .sales-crm-lead .sales-crm-modal-body{padding:0!important}
+body .sales-crm-lead .ls-stages{display:flex;gap:6px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line,#E1E4E1)}
+body .sales-crm-lead .ls-stages button{all:unset;cursor:pointer;height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--line,#E1E4E1);font-size:13.5px;display:inline-flex;align-items:center;gap:6px;transition:background .2s,border-color .2s,color .2s}
+body .sales-crm-lead .ls-stages button:hover{border-color:var(--ink,#121514)}
+body .sales-crm-lead .ls-stages button.past{color:var(--muted,#5B6360)}
+body .sales-crm-lead .ls-stages button.past::before{content:"\2713";font-size:12px}
+body .sales-crm-lead .ls-stages button[aria-pressed="true"]{background:var(--teal-pale,#E3F4F1);color:var(--teal-ink,#067A6C);border-color:var(--teal,#09A895);font-weight:600;cursor:default}
+body .sales-crm-lead .ls-stages button:focus-visible{outline:2px solid var(--teal,#09A895);outline-offset:2px}
+body .sales-crm-lead .ls-stages .gap{flex:1}
+body .sales-crm-lead .ls-body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+body .sales-crm-lead .ls-body > div{padding:20px 22px;display:flex;flex-direction:column;gap:16px;min-width:0}
+body .sales-crm-lead .ls-body > div + div{border-left:1px solid var(--line,#E1E4E1);background:#FAFBFA}
+@media (max-width:780px){body .sales-crm-lead .ls-body{grid-template-columns:1fr}body .sales-crm-lead .ls-body > div + div{border-left:0;border-top:1px solid var(--line,#E1E4E1)}}
+body .sales-crm-lead .ls-h{margin:0;font:500 12px var(--mono,"IBM Plex Mono",ui-monospace,monospace);letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#5B6360)}
+body .sales-crm-lead .ls-next{border:1px solid var(--line,#E1E4E1);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;background:var(--card,#fff);flex-wrap:wrap}
+body .sales-crm-lead .ls-next > svg{width:40px;height:40px;flex:none}
+body .sales-crm-lead .ls-next > div{flex:1;min-width:0}
+body .sales-crm-lead .ls-next b{display:block;font-weight:500}
+body .sales-crm-lead .ls-next > div > span{font-size:13px;color:var(--muted,#5B6360)}
+body .sales-crm-lead .ls-dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;font-size:14px;margin:0}
+body .sales-crm-lead .ls-dl dt{color:var(--muted,#5B6360)}
+body .sales-crm-lead .ls-dl dd{margin:0;min-width:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+body .sales-crm-lead .ls-acts{display:flex;gap:8px;flex-wrap:wrap}
+body .sales-crm-lead .ls-acts .btn,body .sales-crm-lead .ls-acts a.btn{height:30px!important;min-height:30px!important;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;color:var(--ink,#121514)!important;font-size:13.5px!important;font-weight:500!important;box-shadow:none!important;gap:6px}
+body .sales-crm-lead .ls-acts .btn:hover{border-color:var(--ink,#121514)!important}
+body .sales-crm-lead .ls-acts .btn i,body .sales-crm-lead .ls-acts .btn .ti{display:none}
+body .sales-crm-lead .choice{display:flex;gap:6px;flex-wrap:wrap}
+body .sales-crm-lead .choice .btn{all:unset;cursor:pointer;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#E1E4E1);font-size:14px;display:inline-flex;align-items:center;gap:6px;background:var(--card,#fff);transition:border-color .2s}
+body .sales-crm-lead .choice .btn:hover{border-color:var(--ink,#121514)}
+body .sales-crm-lead .choice .btn.primary{background:var(--ink,#121514);color:#fff;border-color:var(--ink,#121514);font-weight:600}
+body .sales-crm-lead .choice .btn .ti{display:none}
+body .sales-crm-lead .ls-body .card{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;margin:0!important}
+body .sales-crm-lead .ls-body .card > h3,body .sales-crm-lead .ls-body .sales-crm-people > h3{margin:0 0 8px!important;font:500 12px var(--mono,"IBM Plex Mono",ui-monospace,monospace)!important;letter-spacing:.08em!important;text-transform:uppercase!important;color:var(--muted,#5B6360)!important}
+body .sales-crm-lead .ls-body .rows > *{background:none!important}
+body .sales-crm-lead .ls-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px 20px;border-top:1px solid var(--line,#E1E4E1);position:sticky;bottom:0;background:var(--card,#fff);z-index:2}
+body .sales-crm-lead .ls-foot .btn{height:44px!important;padding:0 20px!important;border-radius:999px!important;border:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;color:var(--ink,#121514)!important;font-size:15px!important;font-weight:600!important}
+@media (prefers-reduced-motion:reduce){body .sales-crm-lead .ls-stages button,body .sales-crm-lead .choice .btn{transition:none}}
+body .sales-crm-lead .sales-crm-lead-body{display:block!important;padding:0!important;margin:0!important;gap:0!important;background:none!important}
+body .sales-crm-lead .ls-next .lead{margin:0!important;font-size:16px!important;line-height:1.35!important}
+body .sales-crm-lead .ls-next .lead b{font-size:16px!important;font-weight:500!important;letter-spacing:0!important}
+body .sales-crm-lead .ls-next .sub{margin:4px 0 0!important;font-size:13px!important;color:var(--muted,#5B6360)!important;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+body .sales-crm-lead .ls-dl dd .sales-crm-row-actions{display:inline-flex}
+
+/* ===== the owner and support confirm panel (actionModal: "Close job", "Pause settlement" ...) as the same demo card ===== */
+body .beta-full-panel.beta-form-panel.is-form{position:fixed!important;inset:0!important;z-index:1200!important;display:grid!important;place-items:center!important;padding:16px!important;background:rgba(18,21,20,.38)!important;backdrop-filter:blur(2px)!important;overflow:auto}
+body .beta-full-panel.beta-form-panel.is-form > .beta-full-shell{width:100%!important;max-width:560px!important;max-height:calc(100vh - 32px)!important;overflow:auto!important;margin:0!important;padding:0!important;gap:0!important;display:block!important;background:var(--card,#fff)!important;border-radius:24px!important;box-shadow:0 30px 80px rgba(18,21,20,.22)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-head{margin:0!important;padding:20px 22px 16px!important;border:0!important;border-bottom:1px solid var(--line,#E1E4E1)!important;border-radius:0!important;box-shadow:none!important;background:var(--card,#fff)!important}
+body .beta-full-panel.beta-form-panel.is-form .page-head{display:flex!important;align-items:center!important;gap:14px!important;margin:0!important;padding:0!important}
+body .beta-full-panel.beta-form-panel.is-form .page-head .form-art svg{width:52px;height:52px;display:block}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-title{flex:1;min-width:0}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-title h2{margin:0!important;font-size:22px!important;font-weight:600!important;letter-spacing:-.02em!important;line-height:1.2!important;color:var(--ink,#121514)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-title p{margin:2px 0 0!important;font-size:14px!important;color:var(--muted,#5B6360)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .page-pill{display:none!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .btn{width:38px!important;height:38px!important;min-height:0!important;padding:0!important;border-radius:50%!important;border:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;font-size:0!important;display:grid!important;place-items:center!important;box-shadow:none!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .btn::before{content:"\2715";font-size:15px;color:var(--ink,#121514)}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-card{margin:0!important;padding:20px 22px 0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-card form{display:grid!important;gap:16px!important;margin:0!important}
+body .beta-full-panel.beta-form-panel.is-form .field{display:flex!important;flex-direction:column!important;gap:6px!important;padding:0!important;background:none!important;border:0!important}
+body .beta-full-panel.beta-form-panel.is-form .field > span{font-size:13.5px!important;font-weight:500!important;color:var(--ink,#121514)!important;text-transform:none!important;letter-spacing:0!important}
+body .beta-full-panel.beta-form-panel.is-form .field textarea{min-height:92px!important;padding:12px 14px!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:12px!important;background:var(--card,#fff)!important;font:400 15px/1.45 var(--sans,"Figtree",system-ui,sans-serif)!important;width:100%!important;box-sizing:border-box}
+body .beta-full-panel.beta-form-panel.is-form .field textarea:focus{outline:none!important;border-color:var(--ink,#121514)!important;box-shadow:0 0 0 3px var(--teal-pale,#E3F4F1)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-help{margin:0!important;font-size:14px!important;color:var(--muted,#5B6360)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-actions{position:sticky;bottom:0;display:flex!important;justify-content:flex-end!important;gap:8px!important;margin:20px -22px 0!important;padding:14px 22px 20px!important;border-top:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn{height:44px!important;min-height:44px!important;padding:0 20px!important;border-radius:999px!important;font-size:15px!important;font-weight:600!important;box-shadow:none!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn.primary{background:var(--ink,#121514)!important;color:#fff!important;border:1px solid var(--ink,#121514)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn.ghost{background:var(--card,#fff)!important;color:var(--ink,#121514)!important;border:1px solid var(--line,#E1E4E1)!important}
+body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn.danger{background:#B3261E!important;color:#fff!important;border:1px solid #B3261E!important}

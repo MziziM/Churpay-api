@@ -907,16 +907,20 @@
   // its title; a form whose title matches nothing keeps a plain header rather than a picture that means something else.
   var FORM_ART = [[/refund/i, 'ob-statement'], [/giv|gift|tithe|offering|cash|fund|pledge|donat/i, 'ob-coins'], [/expense|invoice|bill|payment|purchase|budget|ledger|journal/i, 'ob-statement'],
     [/child|kid/i, 'ob-child'], [/member|person|people|visitor|household|follow|admin|access|staff/i, 'ob-people'], [/service|attendance|check/i, 'ob-church'],
-    [/event|ticket|camp/i, 'ob-tent'], [/project/i, 'ob-roof'], [/prayer/i, 'ob-pray'], [/calendar|activity|date/i, 'ob-cal'], [/message|broadcast|sms|whatsapp|email/i, 'ob-mail'], [/form/i, 'ob-checklist']];
+    [/event|ticket|camp/i, 'ob-tent'], [/project/i, 'ob-roof'], [/prayer/i, 'ob-pray'], [/calendar|activity|date/i, 'ob-cal'], [/message|broadcast|sms|whatsapp|email/i, 'ob-mail'], [/form/i, 'ob-checklist'],
+    // CRM, owner and team forms (2026-11-11, 'all forms make sure they are like demo'): used only when nothing above matched
+    [/call|voicemail|no answer/i, 'ob-call'], [/reply|chat/i, 'ob-chat'], [/demo/i, 'ob-laptop'], [/visit|lead|church|stage|won\b/i, 'ob-church'], [/lost|delete|remove/i, 'ob-bell'],
+    [/idea/i, 'ob-ask'], [/proposal|rating|certificate/i, 'ob-cert'], [/note|comment/i, 'ob-statement'], [/denomination|network/i, 'ob-people'], [/rep\b|assign|give .* to/i, 'ob-globe'],
+    [/kit|hardware|device|machine/i, 'ob-tools'], [/claim|leave|hours|payslip|salary|pay\b/i, 'ob-statement'], [/sign.?up|onboard|link/i, 'ob-profile']];
   function dressFormHeads() {
-    $$('.beta-form-modal__head:not([data-art])').forEach(function (head) {
+    $$('.beta-form-modal__head:not([data-art]), .beta-form-panel.is-form .page-head:not([data-art])').forEach(function (head) {
       head.setAttribute('data-art', '1');
-      var h = $('h3', head); var title = h ? h.textContent : '';
+      var h = $('h3', head) || $('h2', head); var title = h ? h.textContent : '';
       var hit = FORM_ART.filter(function (r) { return r[0].test(title); })[0];
       if (hit) head.insertAdjacentHTML('afterbegin', '<span class="form-art">' + svg(hit[1]) + '</span>');
     });
   }
-  if (window.MutationObserver) new MutationObserver(function () { if (document.querySelector('.beta-form-modal__head:not([data-art])')) dressFormHeads(); }).observe(document.body, { childList: true, subtree: true });
+  if (window.MutationObserver) new MutationObserver(function () { if (document.querySelector('.beta-form-modal__head:not([data-art]), .beta-form-panel.is-form .page-head:not([data-art])')) dressFormHeads(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', function () { window.setTimeout(function () { try { dockActions(); } catch (_e) {} }, 250); });
   // the header card names the open page: redraw it when a page pill, a tab or a link to a page is clicked
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.section-tabs button, .nv-top .nav, [data-go-panel], [data-go-section]')) window.setTimeout(function () { try { placeHeroes(); } catch (_e) {} }, 60); });

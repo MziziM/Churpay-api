@@ -85,7 +85,7 @@ test("the portal keeps its own body size, so text that inherits is not resized b
 // in every live portal (church admin, owner, sales, support, team, the CRM's pop-ups, Reports) reads the same: column
 // heads 11.5px, cells 13px. Checked page by page in the running portals the same day. A phone-only size inside @media
 // is allowed; anything else that sizes a table head or cell differently fails here.
-const LIVE = ["admin/beta-sunset.css", "admin/beta-tables.css", "admin/dashboard.css", "admin/portal-tools.css", "super/sales-crm.css", "admin/planning.css", "admin/beta-reports.css", "brand/experience.css"];
+const LIVE = ["admin/beta-sunset.css", "admin/beta-tables.css", "admin/dashboard.css", "admin/portal-tools.css", "super/sales-crm.css", "admin/planning.css", "admin/beta-reports.css", "brand/experience.css", "assets/newlook/forms.css"];
 test("every table in every portal: column heads 11.5px, cells 13px (locked 2026-10-21)", () => {
   const wrong = [];
   for (const name of LIVE) {

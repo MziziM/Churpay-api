@@ -2287,9 +2287,13 @@
         if(['NEW','CONTACTED','DEMO'].indexOf(lead.stage)>=0) next.appendChild(signupBox(lead));
         grid.appendChild(next);
 
-        var facts=make('div','card'); facts.appendChild(make('h3','','Lead')); var lst=make('div','rows');
-        function fact(illo,title,value){ if(value) lst.appendChild(illoRow(illo,value,title)); }
-        fact('ob-cert','Stage',labelOf(STAGES,lead.stage)+(lead.stage==='LOST'&&lead.lostReason?' · '+lead.lostReason:''));
+        var facts=make('div','card'); facts.appendChild(make('h3','','The church')); var lst=make('dl','ls-dl');
+        // the church's details as the CRM demo: a plain list, the word on the left and the value on the right (2026-11-11)
+        function fact(illo,title,value,right){ if(!value) return; lst.appendChild(make('dt','',title)); var dd=make('dd'); dd.appendChild(document.createTextNode(value)); if(right) dd.appendChild(right); lst.appendChild(dd); }
+        fact('ob-profile','Speak to',[lead.contactName,lead.contactRole].filter(Boolean).join(' · '));
+        fact('ob-call','Phone',lead.phone||'');
+        fact('ob-mail','Email',lead.email||'');
+        if(lead.stage==='LOST'&&lead.lostReason) fact('ob-cert','Why lost',lead.lostReason); // the stage itself is the pills above
         fact('ob-coins','Plan interest',labelOf(INTERESTS,lead.interest));
         fact('ob-people','Size',lead.sizeBand?labelOf(SIZES,lead.sizeBand):'');
         // asked on the first call (founder 2026-10-25)
@@ -2304,7 +2308,7 @@
           prBtn.addEventListener('click',function(){ prBtn.disabled=true; request('/leads/'+lead.id+'/promising',{method:'POST',body:{promising:!lead.promisingAt}}).then(function(r){ toast(r.lead.promisingAt?'Marked promising':'No longer marked promising'); return refresh(); }).catch(function(err){ prBtn.disabled=false; toast(err.message||'Could not change it'); }); });
           prRight.appendChild(prBtn);
           var band=lead.score>=70?'Hot':lead.score>=40?'Warm':'Not yet';
-          lst.appendChild(illoRow('il-growth','How promising',band+' · '+(lead.score!=null?lead.score:0)+' of 100'+(lead.aiWarmth!=null&&lead.aiWarmth!==0?' · notes '+(lead.aiWarmth>0?'+':'')+lead.aiWarmth+(lead.aiWarmthReason?': \u201c'+lead.aiWarmthReason+'\u201d':''):'')+(lead.promisingAt?' · marked promising'+(lead.promisingBy?' by '+markerName(lead):'')+' '+whenLabel(lead.promisingAt).replace(/ \d\d:\d\d$/,''):''),prRight)); }
+          fact('il-growth','How promising',band+' · '+(lead.score!=null?lead.score:0)+' of 100'+(lead.aiWarmth!=null&&lead.aiWarmth!==0?' · notes '+(lead.aiWarmth>0?'+':'')+lead.aiWarmth+(lead.aiWarmthReason?': \u201c'+lead.aiWarmthReason+'\u201d':''):'')+(lead.promisingAt?' · marked promising'+(lead.promisingBy?' by '+markerName(lead):'')+' '+whenLabel(lead.promisingAt).replace(/ \d\d:\d\d$/,''):''),prRight); }
         fact('ob-people','Denomination or network',data.account?data.account.name:'');
         facts.appendChild(lst);
         // several people at the church (founder 2026-10-09): pastor, admin, treasurer, each with WhatsApp and call
@@ -2439,10 +2443,52 @@
           tl.appendChild(row); });
         if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps, notes and comments land here'));
         timeline.appendChild(tl); body.appendChild(timeline);
+        sheetLayout(lead,{reach:reach,grid:grid,next:next,facts:facts,stageRow:stageRow,timeline:timeline});
 
         edit.addEventListener('click',function(){
           formPanel({title:'Edit lead',detail:lead.churchName,mode:'CRM',fields:leadFields(lead,state)}).then(function(values){ if(!values) return; return patch(lead.id,leadPayload(values),'Lead saved'); }).catch(function(err){ toast(err.message||'Could not save'); });
         });
+      }
+      /* the church card laid out as the CRM demo (founder 2026-11-11: "the modal in crm when opening church we have it
+         in demo"): drawing and name on top, the stages as pills (teal = where it is, a tap moves it), then two columns:
+         the next step and what you did on the left; the buttons, the church, its people and what happened on the
+         right; Close at the bottom. Every button and card of the old layout is kept, only moved. */
+      function soSvg(id){ var s=document.createElementNS(SVGNS,'svg'); s.setAttribute('viewBox','0 0 96 96'); s.setAttribute('aria-hidden','true'); var u=document.createElementNS(SVGNS,'use'); u.setAttribute('href','#'+id); s.appendChild(u); return s; }
+      function sheetLayout(lead, parts){
+        var head=p.panel.querySelector('.beta-form-modal__head');
+        if(head&&!head.querySelector('.form-art')){ head.setAttribute('data-art','1'); var fa=make('span','form-art'); fa.appendChild(soSvg('ob-church')); head.insertBefore(fa,head.firstChild); }
+        p.detail.textContent=[lead.area,lead.province,lead.ownerName||'Nobody yet'].filter(Boolean).join(' \u00b7 ');
+        var oldPill=p.actions.querySelector('.page-pill'); if(oldPill) oldPill.parentNode.removeChild(oldPill);
+        var si=-1; STAGES.forEach(function(s,i){ if(s[0]===lead.stage) si=i; });
+        var st=make('div','ls-stages'); st.setAttribute('role','group'); st.setAttribute('aria-label','Stage');
+        STAGES.forEach(function(s,i){
+          if(s[0]==='LOST') st.appendChild(make('span','gap'));
+          var b=make('button',(i<si&&lead.stage!=='LOST'&&s[0]!=='LOST')?'past':'',s[1]); b.type='button'; b.setAttribute('aria-pressed',String(s[0]===lead.stage));
+          b.addEventListener('click',function(){ if(s[0]===lead.stage) return; if(s[0]==='LOST'){ markLost(lead); return; } patch(lead.id,{stage:s[0],lostReason:''},'Moved to '+s[1]); });
+          st.appendChild(b); });
+        // the next step as the demo's box: its drawing, the step in bold, when and who
+        var next=parts.next; var h=next.querySelector(':scope > h3'); if(h) next.removeChild(h);
+        var lead1=next.querySelector(':scope > .lead'), when=next.querySelector(':scope > .sub');
+        if(lead1&&when){ var box=make('div','ls-next'); box.appendChild(soSvg(lead.nextStep?'ob-cal':'ob-bell')); var txt=make('div'); next.insertBefore(box,lead1); txt.appendChild(lead1); txt.appendChild(when); box.appendChild(txt); }
+        // "What did you do?": the planned step first, then every other thing that can be logged, as pills
+        var quick=next.querySelector(':scope > .sales-crm-quick'), done=next.querySelector(':scope > .sales-crm-done'), help=next.querySelector(':scope > .beta-form-help');
+        if(quick){ quick.classList.add('choice'); if(done){ quick.insertBefore(done,quick.firstChild); } if(help){ help.className='ls-h'; help.textContent='What did you do?'; } }
+        var cols=make('div','ls-body'), left=make('div'), right=make('div');
+        left.appendChild(next);
+        parts.reach.classList.add('ls-acts');
+        Array.prototype.slice.call(body.children).forEach(function(n){
+          if(n===parts.reach||n===parts.grid||n===parts.timeline) return;
+          if(n.classList.contains('sales-crm-bounce')||n.classList.contains('sales-crm-proposals')) right.appendChild(n); else left.appendChild(n); });
+        right.insertBefore(parts.reach,right.firstChild);
+        right.appendChild(parts.facts);
+        // the pills above move the stage and mark it lost; Delete and Denomination stay as small buttons
+        Array.prototype.slice.call(parts.stageRow.children).forEach(function(b){ if(/Move stage|Mark lost|Reopen/.test(b.textContent)) b.parentNode.removeChild(b); });
+        parts.stageRow.className='ls-acts';
+        var th=parts.timeline.querySelector(':scope > h3'); if(th) th.textContent='What happened';
+        right.appendChild(parts.timeline);
+        cols.appendChild(left); cols.appendChild(right);
+        var foot=make('div','ls-foot'); var close=make('button','btn ghost','Close'); close.type='button'; close.addEventListener('click',function(){ p.close(null); }); foot.appendChild(close);
+        clear(body); body.appendChild(st); body.appendChild(cols); body.appendChild(foot);
       }
       /* after the sale: the church's go-live checklist and its online givers */
       function goingLiveCard(h){

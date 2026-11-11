@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+
+// Founder 2026-11-11: "all forms make sure they are like demo" (forms demo FGHh8ZBWc68qs4FZ3gvfuN, CRM demo 4kgjZmikr5tbb7EZQYmhEX).
+test("every portal loads the demo forms sheet last", () => {
+  for (const page of ["public/admin/beta.html", "public/super/beta.html", "public/super/sales-beta.html", "public/super/support-beta.html", "public/super/team-beta.html"]) {
+    const html = read(page);
+    const at = html.indexOf("/assets/newlook/forms.css?v=");
+    assert.ok(at > 0, `${page} loads forms.css`);
+    const lastSheet = html.lastIndexOf('rel="stylesheet"', html.indexOf("</head>"));
+    assert.ok(html.indexOf("/assets/newlook/forms.css", lastSheet) > 0, `${page}: forms.css is the last stylesheet`);
+  }
+});
+
+test("forms sheet: 560px card, ruled header and footer, labels above 46px fields, no mode chip", () => {
+  const css = read("public/assets/newlook/forms.css");
+  assert.match(css, /max-width:560px!important/);
+  assert.match(css, /\.sales-crm-lead:not\(\.team-pay-viewer\):not\(\.ticket-sheet\)\{max-width:920px!important\}/);
+  assert.match(css, /\.beta-form-modal__head \.page-pill\{display:none!important\}/);
+  assert.match(css, /height:46px!important/);
+  assert.match(css, /\.inline-page-actions\{\s*position:sticky;bottom:0/);
+  assert.match(css, /\.beta-full-panel\.beta-form-panel\.is-form/);
+});
+
+test("CRM church card is laid out as the demo and keeps its actions", () => {
+  const js = read("public/super/sales-crm.js");
+  assert.match(js, /function sheetLayout\(lead, parts\)/);
+  assert.match(js, /make\('div','ls-stages'\)/);
+  assert.match(js, /markLost\(lead\)/);
+  assert.match(js, /help\.textContent='What did you do\?'/);
+  assert.match(js, /make\('dl','ls-dl'\)/);
+  for (const kept of ["Sign up together", "Add a person", "Log an idea", "Add comment", "Mark promising"]) assert.match(js, new RegExp(kept), `${kept} kept`);
+});
+
+test("form drawings cover CRM and owner titles", () => {
+  const js = read("public/admin/beta-sunset.js");
+  assert.match(js, /\[\/call\|voicemail\|no answer\/i, 'ob-call'\]/);
+  assert.match(js, /\.beta-form-panel\.is-form \.page-head:not\(\[data-art\]\)/);
+});
