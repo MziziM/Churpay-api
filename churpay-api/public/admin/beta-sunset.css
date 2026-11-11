@@ -1634,4 +1634,10 @@ body.no-money [data-money]{display:none!important}
 .beta-form-modal__head h3{font-size:20px;font-weight:600;letter-spacing:-.01em}
 .beta-form-modal__head > div{flex:1;min-width:0}
 .beta-form-modal__close{width:36px;height:36px;border-radius:50%!important;border:1px solid var(--line)!important;background:var(--card)!important;display:grid;place-items:center}
+/* sub-page pills (Finance and Church Life areas): the soft bottom row of the header card (demo .pagehd .pp.has-sub) */
+.panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills){border-radius:0!important;margin-bottom:0!important}
+.panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills) button.active{background:var(--line-2);color:var(--ink);border-color:var(--ink)}
+.panel .section-tabs + .page-pills{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px;gap:6px}
+.panel .section-tabs + .page-pills .page-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:400;box-shadow:none}
+.panel .section-tabs + .page-pills .page-pill.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
 

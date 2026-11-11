@@ -94,19 +94,24 @@
     var all=make('button','bg-hide','Hide all guides'); all.type='button'; all.addEventListener('click',function(){ save(['*']); document.querySelectorAll('.beta-guide').forEach(function(n){ n.remove(); }); }); acts.appendChild(all);
     card.appendChild(acts);
     // under the pills, above the page; on Home (no pills) under the hero, above the cards
-    var tabs=panel.querySelector(':scope > .section-tabs');
+    // new look: the sub-page pills belong to the header card, so the guide goes under them when a page has them
+    var tabs=pillsEnd(panel);
     if(tabs) panel.insertBefore(card, tabs.nextSibling);
     else { var hero=panel.querySelector(':scope > .greet'); var after=hero?hero.nextSibling:panel.firstChild; panel.insertBefore(card, after); }
     hold(panel);
   }
   // Other code moves a panel's children about (the section page is re-placed on every render, the sunset layer moves
   // the pills): whatever happens, the guide goes straight back under the pills (on Home, under the hero).
+  function pillsEnd(panel){
+    var tabs=panel.querySelector(':scope > .section-tabs'); if(!tabs) return null;
+    var next=tabs.nextElementSibling; return next&&next.classList.contains('page-pills')?next:tabs;
+  }
   function hold(panel){
     if(!panel||panel.__guideHeld) return; panel.__guideHeld=true;
     var pending=false;
     new MutationObserver(function(){ if(pending) return; pending=true; window.requestAnimationFrame(function(){ pending=false;
       var g=panel.querySelector(':scope > .beta-guide'); if(!g) return;
-      var tabs=panel.querySelector(':scope > .section-tabs'), hero=panel.querySelector(':scope > .greet');
+      var tabs=pillsEnd(panel), hero=panel.querySelector(':scope > .greet');
       var want=tabs?tabs.nextSibling:(hero?hero.nextSibling:panel.firstChild);
       if(want!==g&&g.nextSibling!==want){ if(tabs&&g.previousElementSibling===tabs) return; if(hero&&!tabs&&g.previousElementSibling===hero) return; panel.insertBefore(g, want); }
     }); }).observe(panel,{childList:true});

@@ -2061,7 +2061,8 @@
     var pagesShown = group[2].filter(function (p) { return allowedKeys[p[0]] || p[0] === key; });
     if (pagesShown.length > 1 && page) {
       var html = '<div class="page-pills" data-life-group="' + group[0] + '">' + pagesShown.map(function (p) { return '<button type="button" class="page-pill' + (p[0] === key ? ' on' : '') + '" data-life-page="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
-      if (!old || old.getAttribute('data-html') !== html || old.parentNode !== page) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); page.insertBefore(node, page.firstChild); }
+      // new look: the sub-page pills are the soft bottom row of the page's header card, right under the page pills
+      if (!old || old.getAttribute('data-html') !== html || old.previousElementSibling !== tabs) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); tabs.parentNode.insertBefore(node, tabs.nextSibling); }
     } else if (old) old.remove();
   }
   /* Finance areas. The pill that stays visible for a group is its first page the viewer may open, so a role or plan
@@ -2106,7 +2107,7 @@
     var pages = current ? current[2].filter(function (p) { return finOpen(finButton(p[0])); }) : [];
     if (current && pages.length > 1 && page && !page.hidden && page.getAttribute('data-action-page') !== 'true') {
       var html = '<div class="page-pills" data-fin-group="' + current[0] + '">' + pages.map(function (p) { return '<button type="button" class="page-pill' + (p[0] === key ? ' on' : '') + '" data-fin-page="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
-      if (!old || old.getAttribute('data-html') !== html || old.parentNode !== page) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); page.insertBefore(node, page.firstChild); }
+      if (!old || old.getAttribute('data-html') !== html || old.previousElementSibling !== tabs) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); tabs.parentNode.insertBefore(node, tabs.nextSibling); }
     } else if (old) old.remove();
   }
   function lifeButton(key) { var panel = $('.panel[data-panel="life"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
