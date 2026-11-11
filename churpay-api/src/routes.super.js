@@ -4637,6 +4637,7 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
     const params = [];
     let idx = 1;
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
+    const hasOnboardingAddedBy = await hasColumn("church_onboarding_requests", "added_by").catch(() => false);
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
     const hasOnboardingSubscriptionPlan = await hasColumn("church_onboarding_requests", "subscription_plan_code").catch(() => false);
     const hasOnboardingChurchSizeCategory = await hasColumn("church_onboarding_requests", "church_size_category").catch(() => false);
@@ -4756,6 +4757,7 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
         ${hasOnboardingEmailVerification ? 'coalesce(r.admin_email_verified, false) as "adminEmailVerified",' : 'true as "adminEmailVerified",'}
         ${hasOnboardingEmailVerification ? 'r.admin_email_verified_at as "adminEmailVerifiedAt",' : 'null::timestamptz as "adminEmailVerifiedAt",'}
         r.verification_status as "verificationStatus",
+        ${hasOnboardingAddedBy ? 'r.added_by as "addedBy",' : 'null::text as "addedBy",'}
         r.verification_note as "verificationNote",
         r.verified_by as "verifiedBy",
         r.verified_at as "verifiedAt",
@@ -4860,6 +4862,7 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
     if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
+    const hasOnboardingAddedBy = await hasColumn("church_onboarding_requests", "added_by").catch(() => false);
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
     const hasOnboardingSubscriptionPlan = await hasColumn(
       "church_onboarding_requests",
@@ -4956,6 +4959,7 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
         ${hasOnboardingEmailVerification ? 'coalesce(r.admin_email_verified, false) as "adminEmailVerified",' : 'true as "adminEmailVerified",'}
         ${hasOnboardingEmailVerification ? 'r.admin_email_verified_at as "adminEmailVerifiedAt",' : 'null::timestamptz as "adminEmailVerifiedAt",'}
         r.verification_status as "verificationStatus",
+        ${hasOnboardingAddedBy ? 'r.added_by as "addedBy",' : 'null::text as "addedBy",'}
         r.verification_note as "verificationNote",
         r.verified_by as "verifiedBy",
         r.verified_at as "verifiedAt",

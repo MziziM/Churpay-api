@@ -254,7 +254,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     </div>
     <div class="section-page active" data-page="directory">
       <div class="row c-1"><div class="card"><i class="ti ti-building-church exp" aria-hidden="true"></i><h3>Church directory <span id="suChurchCount" class="sub" style="float:right"></span></h3>
-        <div class="page-actions"><button id="suNewChurchBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> Add church</button></div>
+        <div class="page-actions"><button id="suQuickChurchBtn" class="btn ghost" type="button">Quick record</button><button id="suNewChurchBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> Add a church</button></div>
         <div id="suDirectoryBody" class="beta-table-host"></div></div></div>
     </div>
     <div class="section-page" data-page="onboarding">
@@ -699,7 +699,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     suPayoutsBody:[{label:'Church',key:'church'},{label:'Provider',key:'provider'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'}],
     suTxBody:[{label:'Church',key:'church'},{label:'Giver',key:'giver'},{label:'Method',key:'method'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'},{label:'Actions',render:refundActions}],
     suFundsBody:[{label:'Fund',key:'name'},{label:'Code',key:'code'},{label:'State',key:'state',status:true}],
-    suDirectoryBody:[{label:'Church',render:txt(function(c){ return churchName(c); })},{label:'Plan',render:txt(function(c){ return churchPlan(c); })},{label:'Members',align:'right',render:txt(function(c){ return churchMembers(c); })},{label:'Payments',align:'right',render:txt(function(c){ return churchPayments(c); })},{label:'State',status:true,render:txt(function(c){ return churchState(c); })},{label:'Actions',render:directoryActions}],
+    // the owner demo's directory (founder 2026-11-11 "church directory is too plain"): each church with its logo or
+    // initials, its town and join code under the name, then plan, people, payments, state and since
+    suDirectoryBody:[{label:'Church',render:directoryChurchCell},{label:'Plan',render:txt(function(c){ return churchPlan(c); })},{label:'People',align:'right',render:txt(function(c){ return churchMembers(c); })},{label:'Payments',render:txt(function(c){ return churchPayments(c); })},{label:'State',status:true,render:txt(function(c){ return churchState(c); })},{label:'Since',render:txt(function(c){ var d=new Date(pick(c,'createdAt','created_at')||''); return isNaN(d.getTime())?'—':d.toLocaleDateString('en-ZA',{month:'short',year:'numeric'}); })},{label:'Actions',render:directoryActions}],
     suOnboardingBody:[{label:'Church',render:txt(function(r){ return onbName(r); })},{label:'Contact',render:txt(function(r){ return onbContact(r); })},{label:'Submitted',render:txt(function(r){ return onbDate(r); })},{label:'Documents',render:txt(function(r){ return onbDocsMini(r); })},{label:'Checks',render:txt(function(r){ return onbReadyWord(r); })},{label:'Status',render:txt(function(r){ return onbStatus(r); })},{label:'Actions',render:superOnbActions}],
     suMembersBody:[{label:'Member',render:memberName},{label:'Church',render:function(m){ return String(pick(m,'churchName','church_name')||'-'); }},{label:'Role',render:function(m){ return labelize(pick(m,'role','type'),'Member'); }},{label:'Last active',align:'right',render:memberLastActive}],
     suJobsBody:[{label:'Title',render:jobTitleCell},{label:'Church',render:function(job){ return pick(job,'churchId')?String(pick(job,'churchName')||'-'):'ChurPay'; }},{label:'Type',render:function(job){ return labelize(pick(job,'employmentType'),'Full Time'); }},{label:'Status',render:function(job){ return jobStatusLabel(String(pick(job,'status')||'DRAFT').toUpperCase()); }},{label:'Published',render:function(job){ return formatDateShort(pick(job,'publishedAt')); }},{label:'Expires',render:function(job){ return formatDateShort(pick(job,'expiresAt')); }},{label:'Apply',render:jobApplyCell},{label:'Actions',render:jobActions}],
@@ -730,6 +732,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   function memberName(m){ return String(pick(m,'fullName','name','email','phone')||'Member'); }
   function memberLastActive(m){ return formatDateShort(pick(m,'lastActiveAt','lastSeenAt','createdAt')); }
   function refundActions(row){ return BetaTables.actionButtons([{label:'Refund',action:'refund',cls:'ghost',disabled:!row.id,extra:{'super-refund-id':row.id}}]); }
+  function directoryChurchCell(c){
+    var name=churchName(c), id=churchId(c);
+    var ini=name.replace(/^(the|a)\s+/i,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w.charAt(0); }).join('').toUpperCase()||'C';
+    var w=make('div','dir-church'); var av=make('span','dir-av');
+    if(pick(c,'logoUrl','logo_url') && id){ var im=document.createElement('img'); im.alt=''; im.loading='lazy'; im.src='/api/public/churches/'+encodeURIComponent(id)+'/logo'; im.onerror=function(){ av.textContent=ini; }; av.appendChild(im); }
+    else av.textContent=ini;
+    var t=make('div','dir-txt'); t.appendChild(make('b','',name));
+    var sub=[pick(c,'city'),pick(c,'province')].filter(Boolean).join(', '); var code=pick(c,'joinCode','join_code');
+    t.appendChild(make('small','',[sub,code?'join code '+code:''].filter(Boolean).join(' · ')||'No town yet'));
+    w.appendChild(av); w.appendChild(t); return w;
+  }
   function directoryActions(c){
     var id=churchId(c), active=pick(c,'active','isActive')!==false, growth=churchGrowthState(c);
     function x(a){ return {'church-action':a,'church-id':id}; }
@@ -1243,6 +1256,43 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       {key:'moduleProjects',label:'Projects',type:'checkbox',value:settings.projectsEnabled!==false},
       {key:'modulePayroll',label:'Payroll',type:'checkbox',value:settings.payrollEnabled===true}
     ]);
+  }
+  // Churches › Add a church: the sign-up's five steps (/super/add-church.html, made from churpay.com/onboarding by
+  // churpay-site/scripts/export-portal-signup.py) in a window. Sent with the owner's sign-in, so Onboarding says
+  // "Added by Churpay"; the church confirms its admin email code, then the owner approves it there.
+  function openAddChurchSteps(){
+    var previousOverflow=document.body.style.overflow;
+    var panel=make('section','beta-full-panel add-church-panel');
+    panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-labelledby','addChurchTitle');
+    var shell=make('div','beta-full-shell'); var head=make('div','card beta-full-head'); var pageHead=make('div','page-head');
+    var titleWrap=make('div','beta-full-title'); var title=make('h2','','Add a church'); title.id='addChurchTitle';
+    titleWrap.appendChild(title);
+    titleWrap.appendChild(make('p','','The same five steps as churpay.com/onboarding. The church confirms its admin email code, then you approve it in Onboarding.'));
+    var actions=make('div','beta-full-actions'); var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button'; actions.appendChild(closeBtn);
+    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+    var frame=document.createElement('iframe'); frame.className='add-church-frame'; frame.title='Add a church'; frame.src='/super/add-church.html';
+    shell.appendChild(head); shell.appendChild(frame); panel.appendChild(shell); document.body.appendChild(panel);
+    document.body.style.overflow='hidden';
+    var releaseFocus=activateDialog(panel,function(){ done(); });
+    function onMessage(ev){
+      if(ev.origin!==location.origin || ev.source!==frame.contentWindow) return;
+      var d=ev.data||{}; if(d.type!=='churpay:church-added') return;
+      done();
+      toast((d.church||'The church')+' is in Onboarding. A 6-digit code went to '+(d.email||'its admin email')+'; approve it once they confirm.');
+      reloadSuperData().catch(function(){}).then(function(){
+        var bar=document.querySelector('[aria-label="Churches sections"]');
+        var pill=bar&&Array.prototype.find.call(bar.querySelectorAll('button,a,[role=tab]'),function(x){ return /^Onboarding/.test(String(x.textContent||'').trim()); });
+        if(pill) pill.click();
+      });
+    }
+    window.addEventListener('message',onMessage);
+    function done(){
+      window.removeEventListener('message',onMessage);
+      document.body.style.overflow=previousOverflow;
+      if(panel.parentNode) panel.parentNode.removeChild(panel);
+      if(releaseFocus){ releaseFocus(); releaseFocus=null; }
+    }
+    closeBtn.addEventListener('click',done);
   }
   async function showChurchProfileForm(church){
     var editing=!!(church&&church.id);
@@ -2039,7 +2089,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   ];
   function onbName(row){ return String(pick(row,'churchName','church_name','name','requestedChurchName')||'Church').trim()||'Church'; }
   function onbId(row){ return String(pick(row,'id','requestId','request_id')||''); }
-  function onbContact(row){ return String(pick(row,'adminFullName','contactName','admin_full_name','adminEmail','email')||'-').trim()||'-'; }
+  function onbContact(row){ var who=String(pick(row,'adminFullName','contactName','admin_full_name','adminEmail','email')||'-').trim()||'-'; return pick(row,'addedBy','added_by') ? who+' · Added by Churpay' : who; }
   function onbStatus(row){ return labelize(pick(row,'verificationStatus','verification_status','status','reviewStatus','state'),'Submitted')||'Submitted'; }
   function onbDate(row){ return formatDateShort(pick(row,'submittedAt','createdAt','created_at','submitted_at')); }
   function isPendingOnb(row){ var s=String(onbStatus(row)).toLowerCase(); return s.indexOf('approv')<0 && s.indexOf('reject')<0 && s.indexOf('declin')<0; }
@@ -3192,8 +3242,22 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     else if(!bodyHost.parentNode){ shell.insertBefore(bodyHost, host.nextSibling); }
     if(!h || !body){ host.innerHTML=''; bodyHost.innerHTML=''; shell.classList.remove('has-church360'); return; }
     bodyHost.innerHTML=body;
-    host.innerHTML='<div class="greet sun"><div><h1>'+kit.esc(h.h1)+'</h1><p>'+kit.esc(h.p)+'</p><div class="sun-line">'+kit.svg('ob-church')+'<div><b>'+kit.esc(h.b)+'</b><span>'+kit.esc(h.s)+'</span></div></div></div><div class="greet-art">'+kit.svg('il-sunday','0 0 392 150')+'</div></div>';
+    host.innerHTML='<div class="greet sun"><div><h1>'+kit.esc(h.h1)+'</h1><p>'+kit.esc(h.p)+'</p><div class="sun-line">'+kit.svg('ob-church')+'<div><b>'+kit.esc(h.b)+'</b><span>'+kit.esc(h.s)+'</span></div></div></div><div class="greet-art c360-look" data-c360-look></div></div>';
     shell.classList.add('has-church360');
+    // the church's own look in the corner (founder 2026-11-11: the street drawing was the old look): its cover photo
+    // where it set one, its logo on the cover's edge, its initials when it has no logo
+    var lc=(facts.detail&&facts.detail.church)||facts.detail||{}; var lookEl=host.querySelector('[data-c360-look]');
+    if(lookEl && lc.id){
+      var ini=String(lc.name||'').replace(/^(the|a)\s+/i,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){return w[0];}).join('').toUpperCase()||'C';
+      var base='/api/public/churches/'+encodeURIComponent(lc.id);
+      lookEl.innerHTML='<div class="cov"></div><span class="logo">'+(lc.logoUrl?'<img alt="" src="'+kit.esc(base)+'/logo">':kit.esc(ini))+'</span>';
+      var img=lookEl.querySelector('img'); if(img) img.onerror=function(){ img.parentNode.textContent=ini; };
+      fetch(base+'/visit').then(function(r){ return r.ok?r.json():null; }).then(function(d){
+        var look=(d&&d.look)||{}; if(!look.coverUrl) return; var fo=look.coverFocus||{};
+        var cov=lookEl.querySelector('.cov'); cov.style.backgroundImage='url("'+String(look.coverUrl).replace(/"/g,'%22')+'")';
+        cov.style.backgroundPosition=(isFinite(+fo.x)?+fo.x:50)+'% '+(isFinite(+fo.y)?+fo.y:50)+'%'; lookEl.classList.add('has-cover');
+      }).catch(function(){});
+    }
   }
   async function openChurchDetail(id){
     var panel=$('suChurchDetailPanel');
@@ -3529,7 +3593,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       var legalAction=ev.target.closest && ev.target.closest('[data-super-legal-action]');
       if(legalAction){ openLegalDocumentEditor(legalAction.getAttribute('data-doc-key')).catch(function(err){ toast(err&&err.message?err.message:'Could not edit legal document'); }); }
     });
-    var newChurch=$('suNewChurchBtn'); if(newChurch) newChurch.addEventListener('click',function(){ showChurchProfileForm(null).catch(function(err){ toast(err&&err.message?err.message:'Could not create church'); }); });
+    // Add a church = the website's own five-step sign-up (founder 2026-11-11, "Same five steps"); the old one-page
+    // form stays as Quick record for a bare church record
+    var newChurch=$('suNewChurchBtn'); if(newChurch) newChurch.addEventListener('click',function(){ openAddChurchSteps(); });
+    var quickChurch=$('suQuickChurchBtn'); if(quickChurch) quickChurch.addEventListener('click',function(){ showChurchProfileForm(null).catch(function(err){ toast(err&&err.message?err.message:'Could not create church'); }); });
     var newSupportTicket=$('suNewSupportTicketBtn'); if(newSupportTicket) newSupportTicket.addEventListener('click',function(){ showSuperTicketForm(null).catch(function(err){ toast(err&&err.message?err.message:'Could not create support ticket'); }); });
     var newJob=$('suNewJobBtn'); if(newJob) newJob.addEventListener('click',function(){ openJobEditor(null).catch(function(err){ toast(err&&err.message?err.message:'Could not create job'); }); });
     var applyJobs=$('suApplyJobFilters'); if(applyJobs) applyJobs.addEventListener('click',function(){ refreshJobs().catch(function(err){ toast(err&&err.message?err.message:'Could not load jobs'); }); });

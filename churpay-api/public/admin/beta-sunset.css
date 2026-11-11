@@ -107,6 +107,12 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .church-logo img{width:112px;height:112px;object-fit:contain}
 .church-hd b{font-size:22px;font-weight:600;margin-top:6px}.church-hd span{color:var(--muted);font-size:14px}
 .greet-art{height:132px}.greet-art svg{width:100%;height:100%;display:block}
+/* the owner's church window: the church's own look where the old street drawing was (founder 2026-11-11) */
+.greet-art.c360-look{position:relative;width:220px;height:132px;justify-self:end;border-radius:18px;overflow:hidden;background:var(--soft,#F0F2F0);display:grid;place-items:center}
+.c360-look .cov{position:absolute;inset:0 0 auto;height:84px;background:center/cover no-repeat}
+.c360-look .logo{position:relative;width:76px;height:76px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 0 0 5px var(--card,#fff);display:grid;place-items:center;overflow:hidden;font:600 22px var(--font,"Figtree",sans-serif);letter-spacing:-.02em;color:var(--ink)}
+.c360-look .logo img{width:64px;height:64px;object-fit:contain}
+.c360-look.has-cover{background:var(--card,#fff);border:1px solid var(--line);place-items:end center;padding-bottom:10px}
 .sun-line{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px;margin-top:14px}
 .sun-line svg{width:44px;height:41px;display:block}
 .sun-line b{display:block;font-weight:500;font-size:14px}.sun-line span{font-size:12.5px;color:var(--muted)}
@@ -1903,3 +1909,18 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 /* support Notes: the picker inside its card is a plain row (no card in a card); the note box the demos' field */
 .card .support-picker{border:0;background:none;padding:0!important;margin:0 0 12px}
 .panel.has-sunset .card > textarea{border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:15px;background:var(--card);color:var(--ink)}
+
+/* owner portal › Churches › Directory: the church with its logo or initials (owner demo, founder 2026-11-11) */
+.dir-church{display:flex;align-items:center;gap:12px;min-width:0}
+.dir-av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--soft,#F0F2F0);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font:600 12.5px var(--font,"Figtree",sans-serif);color:var(--ink);letter-spacing:.02em}
+.dir-av img{width:30px;height:30px;object-fit:contain}
+.dir-txt{min-width:0;display:grid;gap:1px}
+.dir-txt b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dir-txt small{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* owner portal › Churches › Add a church: the sign-up's five steps in a window (founder 2026-11-11) */
+.add-church-panel .beta-full-shell{display:flex;flex-direction:column;gap:12px;height:100%}
+.add-church-frame{flex:1;width:100%;min-height:70vh;border:0;border-radius:22px;background:#F4F5F3}
+/* stacked rows (tablets and phones): a row's buttons take the row's full width, so none slip off the card's left edge
+   (owner Directory, founder 2026-11-11) */
+@media (max-width:1100px){:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td.beta-list-actions{width:auto!important;white-space:normal!important}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td.beta-list-actions .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end}}
