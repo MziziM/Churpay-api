@@ -1758,8 +1758,8 @@ body.no-money [data-money]{display:none!important}
 /* reps' and CRM pipeline (demos): the views in the header card, Add a church on its right, the rest behind More tools */
 .panel .greet.sun.page-hd-card .page-hd{flex-wrap:wrap}
 .panel .greet.sun.page-hd-card .page-hd h1{flex:1}
-.panel .greet.sun.page-hd-card .page-hd .btn{height:40px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:500;background:var(--action);color:var(--on-action);border:0;cursor:pointer}
-.panel .greet.sun.page-hd-card .page-hd .btn .ti{display:none}
+.panel .greet.sun.page-hd-card .page-hd > .btn{height:40px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:500;background:var(--action);color:var(--on-action);border:0;cursor:pointer}
+.panel .greet.sun.page-hd-card .page-hd > .btn .ti{display:none}
 .panel .greet.sun.page-hd-card + .crm-views-bar{border-radius:0 0 22px 22px;border:1px solid var(--line);border-top:1px solid var(--line);background:var(--card);margin:0 0 18px!important;padding:12px 22px 14px;gap:6px}
 .panel .greet.sun.page-hd-card:has(+ .crm-views-bar){border-bottom:0}
 .panel .section-tabs + .crm-views-bar,.panel .page-pills + .crm-views-bar{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px!important;gap:6px}
@@ -1786,3 +1786,21 @@ body.no-money [data-money]{display:none!important}
 .sales-crm-time,.sales-crm-time *{color:var(--ink)!important}
 .sales-crm-score,.sales-crm-score.hot,.sales-crm-score.warm,.sales-crm-score.promising,.sales-crm-score.cooling,.sales-crm-agenda em[class*="new"]{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;color:var(--muted)!important;font-style:normal;font-weight:500;font-size:12.5px}
 .sales-crm-score.hot{color:var(--ink)!important;font-weight:700}
+/* a page's own buttons in its header card (owner, reps', team and support pages): the real row is tucked away */
+.hd-docked{display:none!important}
+.page-hd .hd-acts{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.page-hd .hd-acts .btn{height:40px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:500;cursor:pointer;border:0}
+.page-hd .hd-acts .btn.solid{background:var(--action)!important;color:var(--on-action)!important;box-shadow:none!important}
+.page-hd .hd-acts .btn.ghost{background:var(--card)!important;color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+/* HR pages outside the owner's lock (reps' Hours, Claims and leave): figures as hairline boxes, cards with hairlines */
+.hr .fin-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:0 0 14px}
+.hr .fin-tile{background:var(--card)!important;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:none!important;display:grid;gap:2px}
+.hr .fin-tile span{font-size:12.5px;color:var(--muted)}.hr .fin-tile b{font-size:26px;font-weight:500;letter-spacing:-.02em}
+.hr .fin-card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:none}
+#slHrMe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+#slHrMe > .fin-actions,#slHrMe > .fin-tiles{grid-column:1 / -1}
+#slHrMe > .fin-card{margin:0!important}
+@media (max-width:900px){#slHrMe{grid-template-columns:1fr}}
+/* a header card with no pills under it is a whole card of its own */
+.greet.sun.page-hd-card:not(:has(+ .section-tabs)):not(:has(+ .crm-views-bar)){border-radius:22px;border-bottom:1px solid var(--line);margin:0 0 18px}
+

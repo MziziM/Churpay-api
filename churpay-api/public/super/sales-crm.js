@@ -319,8 +319,9 @@
     return request('/commission'+qs).then(function(data){
       clear(container); state.month=data.month;
       var ended=data.month<thisMonth();
-      var grid=make('div','nv-grid hy');
-      var total=cardEl(monthLabel(data.month), data.rep.fullName+' · earned when a church’s first paid invoice clears');
+      // reps' demo: the month so far beside month by month, then what a church earns you as figures, then the churches
+      var grid=make('div','nv-grid hy2'); grid.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+      var total=cardEl(monthLabel(data.month)+' so far', data.rep.fullName+' · earned when a church’s first paid invoice clears');
       total.appendChild(bigEl(rands(data.totalCents), data.churches+' paid church'+(data.churches===1?'':'es')+(data.bonus.cents?' · bonus included':'')));
       var rows=make('div','rows');
       rows.appendChild(illoRow('ob-coins','Commission',rands(data.commissionCents)+' · '+data.churches+' church'+(data.churches===1?'':'es'),make('em','stw '+(data.churches?'ok':'off'),data.churches?'Earned':'Nothing yet')));
@@ -335,20 +336,17 @@
       var print=make('button','btn ghost'); print.type='button'; print.appendChild(icon('printer')); print.appendChild(document.createTextNode(' Print statement')); print.addEventListener('click',function(){ printStatement(data); }); actions.appendChild(print);
       total.appendChild(actions); grid.appendChild(total);
 
-      var terms=cardEl('Your terms','Per church, once');
-      if(state.canPay) terms.querySelector('h3').textContent='Terms';
-      var tr=make('div','rows');
-      tr.appendChild(illoRow('ob-church','Growth · monthly',rands(data.rep.growthCents)+' per church'));
-      tr.appendChild(illoRow('ob-church','Church+ · monthly',rands(data.rep.churchPlusCents)+' per church'));
-      tr.appendChild(illoRow('ob-cert','Any annual plan',rands(data.rep.annualCents)+' per church · paid upfront'));
-      tr.appendChild(illoRow('ob-more','Starter','No commission until the church moves to a paid plan'));
-      tr.appendChild(illoRow('ob-qr','Church kit',(data.hardwareRate!=null?data.hardwareRate:10)+'% of what Churpay keeps · when the church has paid'));
-      terms.appendChild(tr); grid.appendChild(terms);
-
-      var past=cardEl('Months','Newest first'); var pr=make('div','rows');
+      var past=cardEl('Month by month','Newest first'); var pr=make('div','rows');
       var months=data.history.slice(); if(!months.some(function(h){ return h.month===thisMonth(); })) months.unshift({month:thisMonth(),churches:0,commissionCents:0,paid:false});
       months.forEach(function(h){ var r=illoRow('ob-statement',monthLabel(h.month),h.churches+' church'+(h.churches===1?'':'es')+' · '+rands(h.commissionCents),make('em','stw '+(h.churches&&h.paid?'ok':(h.month===data.month?'new':'off')),h.churches&&h.paid?'Paid':(h.month===data.month?'Showing':'Open'))); r.className='act'; r.setAttribute('role','button'); r.setAttribute('tabindex','0'); r.addEventListener('click',function(){ state.month=h.month; renderCommission(container,state); }); r.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ r.click(); } }); pr.appendChild(r); });
       past.appendChild(pr); grid.appendChild(past); container.appendChild(grid);
+      var terms=cardEl(state.canPay?'What a church earns the rep':'What a church earns you','Paid once, when its first invoice clears');
+      terms.style.marginTop='14px';
+      var tf=make('div','ov-tiles'); tf.style.marginTop='12px'; tf.style.marginBottom='0';
+      [['Growth · monthly',rands(data.rep.growthCents)],['Church+ · monthly',rands(data.rep.churchPlusCents)],['Paid a year upfront',rands(data.rep.annualCents)]].forEach(function(x){ var t=make('div','ov-tile'); t.appendChild(make('span','',x[0])); t.appendChild(make('b','num',x[1])); tf.appendChild(t); });
+      terms.appendChild(tf);
+      terms.appendChild(make('p','sales-crm-fine','Starter: no commission until the church moves to a paid plan · Church kit: '+(data.hardwareRate!=null?data.hardwareRate:10)+'% of what Churpay keeps, when the church has paid'));
+      container.appendChild(terms);
 
       var list=make('section','card'); list.style.marginTop='14px'; list.appendChild(make('h3','','Churches')); list.appendChild(make('div','sub','Each church earns once, when its first paid invoice clears'));
       var wrap=make('div'); wrap.style.overflowX='auto'; var table=make('table','tbl full'); var thead=make('thead'); var hr=make('tr'); [['Church',''],['Plan',''],['First invoice cleared',''],['Commission','r'],['Status','r']].forEach(function(h){ var th=make('th',h[1],h[0]); hr.appendChild(th); }); thead.appendChild(hr); table.appendChild(thead);

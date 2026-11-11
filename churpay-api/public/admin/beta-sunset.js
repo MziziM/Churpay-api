@@ -31,6 +31,10 @@
       pipeline: { il: 'il-growth', vb: '0 0 150 104', h1: 'Pipeline', p: 'Your churches, from the first call to live on Churpay', ob: 'ob-cal', b: 'This week', s: 'Steps that are due and demos that are booked.', chip: '', go: ['pipeline', ''] },
       found: { il: 'il-notes', vb: '0 0 150 104', h1: 'Found', p: 'Churches from your screenshots and searches, waiting to be checked', ob: 'ob-church', b: 'Check, then move', s: 'Fix anything read wrongly, then move each church to your pipeline.', chip: '', go: ['found', ''] },
       commission: { il: 'il-give', vb: '0 0 160 150', h1: 'Commission', p: 'A flat amount per church, earned when its first paid invoice clears', ob: 'ob-coins', b: 'Month by month', s: 'A month is paid after it ends, so a payment on the last day is not missed.', chip: '', go: ['commission', ''] },
+      // reps' demo: every tab opens with its header card (Hours, Demo done and Card giving prices had none)
+      hours: { il: 'il-builder', vb: '0 0 150 104', h1: 'Hours', p: '', ob: 'ob-clock', b: '', s: '', chip: '', go: ['hours', ''] },
+      demodone: { il: 'il-notes', vb: '0 0 150 104', h1: 'Demo done', p: '', ob: 'ob-laptop', b: '', s: '', chip: '', go: ['demodone', ''] },
+      cardgiving: { il: 'il-give', vb: '0 0 160 150', h1: 'Card giving prices', p: '', ob: 'ob-machine', b: '', s: '', chip: '', go: ['cardgiving', ''] },
       me: { il: 'il-camper', vb: '0 0 150 104', h1: 'Claims and leave', p: 'Money you spent for Churpay, and time off', ob: 'ob-coins', b: 'Paid back with your pay', s: 'Send a claim with a photo of the slip; approved claims come with your next pay.', chip: '', go: ['me', ''] },
       account: { il: 'il-keys', vb: '0 0 150 104', h1: 'Account', p: 'Your sign-in', ob: 'ob-cert', b: 'Password', s: 'Replace a temporary password with your own.', chip: '', go: ['account', ''] }
     },
@@ -913,6 +917,7 @@
     });
   }
   if (window.MutationObserver) new MutationObserver(function () { if (document.querySelector('.beta-form-modal__head:not([data-art])')) dressFormHeads(); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', function () { window.setTimeout(function () { try { dockActions(); } catch (_e) {} }, 250); });
   // the header card names the open page: redraw it when a page pill, a tab or a link to a page is clicked
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.section-tabs button, .nv-top .nav, [data-go-panel], [data-go-section]')) window.setTimeout(function () { try { placeHeroes(); } catch (_e) {} }, 60); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-branch-clear]')) { var h = window.betaBranchHelpers; if (h && h.set) h.set(''); } });
@@ -2212,7 +2217,32 @@
       if (img.complete && img.naturalWidth === 0) swap(); else img.addEventListener('error', swap, { once: true });
     });
   }
-  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); rewordAll(); markFailures(); dressTables(); }
+  /* The demos put a page's own buttons in its header card. The owner, reps', team and support pages draw them in a
+     row at the top of the page; the header shows a button for each that presses the real one (nothing is moved, so
+     every handler keeps working — founder 2026-11-11: what works must keep working), and the row is tucked away.
+     Rows with more than three buttons stay where they are. */
+  function dockActions() {
+    if (IS_ADMIN) return;
+    $$('.panel[data-panel]').forEach(function (panel) {
+      var hero = $(':scope > .greet.sun.page-hd-card', panel); var hd = hero && $('.page-hd', hero); if (!hd) return;
+      var rowEl = $(':scope > .page-head.lock-head .page-head-actions', panel) || $(':scope > * > .page-head.lock-head .page-head-actions', panel) || $(':scope > * > .fin-actions:first-child', panel) || $(':scope > * > .lock > .page-head.lock-head .page-head-actions', panel);
+      var old = $(':scope > .hd-acts', hd);
+      if (!rowEl) { if (old) old.remove(); return; }
+      var btns = $$('button, a.btn', rowEl).filter(function (b) { return !b.hidden && !b.classList.contains('page-pill') && b.textContent.trim(); });
+      if (!btns.length || btns.length > 3) { if (old) old.remove(); rowEl.classList.remove('hd-docked'); return; }
+      var sig = btns.map(function (b) { return (b.classList.contains('primary') ? '*' : '') + b.textContent.trim(); }).join('|');
+      rowEl.classList.add('hd-docked');
+      if (old && old.getAttribute('data-sig') === sig) return;
+      if (old) old.remove();
+      var box = document.createElement('div'); box.className = 'hd-acts'; box.setAttribute('data-sig', sig);
+      btns.forEach(function (b) {
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'btn ' + (b.classList.contains('primary') ? 'solid' : 'ghost');
+        x.textContent = b.textContent.trim(); x.addEventListener('click', function () { b.click(); }); box.appendChild(x);
+      });
+      hd.appendChild(box);
+    });
+  }
+  function renderAll() { refreshWho(); placeHeroes(); dockActions(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); rewordAll(); markFailures(); dressTables(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar(); watchPwEyes();
     document.documentElement.classList.add('sunset-ready');

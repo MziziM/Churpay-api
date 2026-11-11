@@ -55,6 +55,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   .panel > .page-head:not(:has(> :nth-child(2))){display:none}
   .panel > .page-head{justify-content:flex-end}
   /* Account (reps' demo): the cards two across, the wrappers dissolve into the grid; buttons are small pills */
+  /* the clock (reps' demo): one row in its card — status, when the day ends, the button — no title over it */
+  #slClock .card > h3,#slClock .card > .sub,#slClock .card > p.sub{display:none}
+  #slClock .card .rows{border-top:0;margin-top:0}
+  #slClock .card .rows > div{border-bottom:0;padding:4px 2px}
   .panel[data-panel="account"] .nv-grid.hy{grid-template-columns:repeat(2,minmax(0,1fr))}
   .panel[data-panel="account"] .nv-grid.hy > div{display:contents}
   .panel[data-panel="account"] .nv-grid.hy section.card{grid-column:auto!important;margin:0!important;min-width:0}
