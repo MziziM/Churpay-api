@@ -78,37 +78,6 @@
   function renderStrategy(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/strategy-plan',title:'Strategy',sub:'How Churpay lasts for generations serving God\'s people · draft 1 · 6 decisions for you'}); }
   function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); renderLaunch(hosts.launch); renderShares(hosts.shares); renderStrategy(hosts.strategy); }
 
-  /* ---- the lock's three blocks at the top of the tab: the record, the policies, the goals ---- */
-  function overviewBlocks(){
-    var grid=LockUI.grid(); var today=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE}));
-    var items=data.record||[]; var done=items.filter(function(i){ return i.status==='DONE'||i.status==='NOT_NEEDED'; }).length;
-    var rc=LockUI.card('Company record','What a registered company must have',{label:'Record',onClick:function(){ LockUI.go('company','Record'); }});
-    rc.appendChild(LockUI.big(done+' of '+items.length,'in place')); rc.appendChild(LockUI.bricks(items.length?Math.round(done/items.length*100):0,12));
-    var next=items.filter(function(i){ return i.renewsOn; }).sort(function(a,b){ return String(a.renewsOn).localeCompare(String(b.renewsOn)); }).slice(0,3);
-    var rr=LockUI.rows();
-    next.forEach(function(i){ var days=Math.round((new Date(i.renewsOn+'T12:00:00')-today)/86400000); rr.appendChild(LockUI.row({illo:ITEM_ILLO[i.deadlineKind]||'ob-cert',title:i.title,meta:'renews '+day(i.renewsOn),kind:days<0?'late':days<=30?'wait':'ok',word:days<0?'Late':days<=30?'Due soon':'On time'})); });
-    var todo=items.filter(function(i){ return i.status==='TODO'; }).length; if(todo) rr.appendChild(LockUI.row({illo:'ob-cert',title:todo+' still to fill in',meta:'Numbers, documents and renewal dates',kind:'wait',word:'Fill in',onClick:function(){ LockUI.go('company','Record'); }}));
-    if(!rr.childNodes.length) rr.appendChild(LockUI.row({illo:'ob-cert',title:'Everything is in place',meta:'No renewals coming up',kind:'ok',word:'Complete'}));
-    rc.appendChild(rr); grid.appendChild(rc);
-    var pols=data.policies||[]; var pub=pols.filter(function(p){ return p.status==='PUBLISHED'; }); var drafts=pols.filter(function(p){ return p.status==='DRAFT'; });
-    var pc=LockUI.card('Policies','Published for the team to read and accept',{label:'Policies',onClick:function(){ LockUI.go('company','Policies'); }});
-    pc.appendChild(LockUI.big(String(pub.length),pub.length===1?'policy published':'policies published'));
-    var pr=LockUI.rows(); var waiting=pub.filter(function(p){ return p.waiting.length; });
-    waiting.slice(0,3).forEach(function(p){ pr.appendChild(LockUI.row({illo:'ob-cert',title:p.title,meta:'waiting: '+p.waiting.join(', '),kind:'wait',word:p.accepted+' of '+(p.accepted+p.waiting.length)})); });
-    if(pub.length&&!waiting.length) pr.appendChild(LockUI.row({illo:'ob-cert',title:'Everyone has accepted',meta:'All '+pub.length+' published polic'+(pub.length===1?'y':'ies'),kind:'ok',word:'Accepted'}));
-    if(drafts.length) pr.appendChild(LockUI.row({illo:'ob-statement',title:drafts.length+' draft'+(drafts.length===1?'':'s'),meta:'Nobody sees a draft until you publish it',kind:'wait',word:'Publish',onClick:function(){ LockUI.go('company','Policies'); }}));
-    if(!pr.childNodes.length) pr.appendChild(LockUI.row({illo:'ob-cert',title:'No policies yet',meta:'Start with the code of conduct and handling church money',kind:'off',word:'Write',onClick:function(){ LockUI.go('company','Policies'); }}));
-    pc.appendChild(pr); grid.appendChild(pc);
-    var goals=data.goals||[]; var reached=goals.filter(function(g){ return g.progress>=100; }).length;
-    var gc=LockUI.card('Goals '+data.year,'What Churpay aims for this year',{label:'Goals',onClick:function(){ LockUI.go('company','Goals'); }});
-    gc.appendChild(LockUI.big(reached+' of '+goals.length,'reached'));
-    var gr=LockUI.rows();
-    goals.slice(0,4).forEach(function(g){ gr.appendChild(LockUI.row({illo:g.measure==='INCOME'?'ob-coins':/PAYING|LIVE|CHURCH/.test(String(g.measure))?'ob-church':'ob-globe',title:g.title,meta:fmtGoal(g,g.current||0)+' of '+fmtGoal(g,g.target)+(g.dueOn?' · by '+day(g.dueOn):''),kind:g.progress>=100?'ok':g.progress>=50?'wait':'late',word:g.progress+'%'})); });
-    if(!goals.length) gr.appendChild(LockUI.row({illo:'ob-globe',title:'No goals for '+data.year+' yet',meta:'Take them from your plan under Goals',kind:'off',word:'Add',onClick:function(){ LockUI.go('company','Goals'); }}));
-    gc.appendChild(gr); grid.appendChild(gc);
-    return grid;
-  }
-
   /* ---- Who we are ---- */
   var VALUE_ILLO=[/church|first/i,'ob-church',/account|money|rand/i,'ob-statement',/respect|people|member/i,'ob-people',/ethic|honest|data/i,'ob-cert'];
   function valueIllo(v, i){ for(var k=0;k<VALUE_ILLO.length;k+=2){ if(VALUE_ILLO[k].test(String(v.title||''))) return VALUE_ILLO[k+1]; } return ['ob-church','ob-statement','ob-people','ob-cert'][i%4]; }
@@ -116,7 +85,7 @@
     if(!host) return; clear(host); var id=data.identity||{mission:'',vision:'',values:[]};
     var edit=btn('Edit','pencil','primary'); edit.addEventListener('click',editIdentity);
     host.appendChild(head('Who we are','Churpay’s mission, vision and values. Your team reads them on their own page: the sales app and the staff page, under Account.',[edit]));
-    host.appendChild(overviewBlocks());
+    // owner demo (2026-11-11): Who we are shows only who we are; the record, policies and goals have their own pills
     var draft=!id.approvedAt;
     // mission and vision: a card each, the statement in the lock's note block
     var grid=LockUI.grid('two');
