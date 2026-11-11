@@ -159,6 +159,7 @@ import { inflateRawSync } from "node:zlib";
 import PDFParser from "pdf2json";
 import PDFDocument from "pdfkit";
 import { PRINT_SHEET_CSS } from "./print-doc-html.js";
+import { buildEventTicketEmail } from "./ticket-email.js";
 import { DOC, docFonts, docMoney, docDay, docText, drawDocHead, drawDocFacts, drawDocNote, drawDocFooters, drawDocSectionTitle } from "./print-doc-pdf.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -9885,7 +9886,36 @@ function buildChurchEventTicketEmailContent(ticket) {
     .filter(Boolean)
     .join("");
 
-  return { textLines, html };
+  // the same facts for the new-look ticket email (src/ticket-email.js)
+  const card = {
+    title: eventTitle,
+    starts: eventStarts,
+    venue: eventVenue,
+    type: ticketType,
+    row: displayRow,
+    seat: seatCode,
+    status,
+    statusWord: status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()),
+    holder: holderName,
+    checkedInAt,
+    qrImageUrl,
+    code: ticketCode,
+    posterUrl: /^https?:\/\//i.test(posterUrl) ? posterUrl : "",
+    webTicketUrl,
+  };
+  return { textLines, html, card };
+}
+
+// the church's name for the top of the ticket emails
+async function churchNameForEventEmail(eventRow) {
+  const id = eventRow?.church_id || eventRow?.churchId;
+  if (!id) return "";
+  try {
+    const row = await db.oneOrNone("select name from churches where id = $1", [id]);
+    return String(row?.name || "").trim();
+  } catch (_err) {
+    return "";
+  }
 }
 
 async function sendChurchEventRegistrationEmail({
@@ -9903,9 +9933,15 @@ async function sendChurchEventRegistrationEmail({
   const whenLabel = formatChurchEventWhenLabel(eventRow);
   const venue = String(eventRow?.venue || "").trim();
   const greetingName = String(fullName || "there").trim();
-  const amountLabel = Number.isFinite(Number(amount)) ? `R ${toCurrencyNumber(amount).toFixed(2)}` : null;
+  const amountLabel = Number.isFinite(Number(amount)) ? docMoney(toCurrencyNumber(amount)) : null;
   const ticketEmail = buildChurchEventTicketEmailContent(ticket);
-  const mail = buildBrandedInfoEmail({
+  // new look (founder 2026-11-11: "Yes, do the email"): same words, facts and links
+  const mail = buildEventTicketEmail({
+    kind: "confirm",
+    churchName: await churchNameForEventEmail(eventRow),
+    ticket: ticketEmail.card || null,
+    textLines: ticketEmail.textLines,
+    appUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
     subject: isTicketed ? `Ticket confirmation: ${eventTitle}` : `Registration confirmed: ${eventTitle}`,
     recipientName: greetingName,
     headline: isTicketed ? "Ticket Registration Confirmed" : "Registration Confirmed",
@@ -9949,7 +9985,12 @@ async function sendChurchEventCheckInEmail({
   const greetingName = String(fullName || "there").trim();
   const checkedInLabel = formatChurchEventDateTimeLabel(checkedInAt || new Date());
   const ticketEmail = buildChurchEventTicketEmailContent(ticket);
-  const mail = buildBrandedInfoEmail({
+  const mail = buildEventTicketEmail({
+    kind: "checkin",
+    churchName: await churchNameForEventEmail(eventRow),
+    ticket: ticketEmail.card || null,
+    textLines: ticketEmail.textLines,
+    appUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
     subject: `Check-in confirmed: ${eventTitle}`,
     recipientName: greetingName,
     headline: "Check-in Confirmed",
