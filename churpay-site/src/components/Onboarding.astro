@@ -39,12 +39,12 @@ const imgs = 'image/jpeg,image/png,image/webp';
 ---
 <section class="ob" data-onboarding>
   <nav class="ob-rail" aria-label="Sign-up steps">
-    {steps.map((s, i) => <button type="button" class:list={["ob-stop", { on: i === 0 }]} data-stop={i + 1} aria-current={i === 0 ? 'step' : undefined}><span class="art"><Illo name={s.art} /></span><span><b>{s.h}</b><small>{s.p}</small></span></button>)}
+    {steps.map((s, i) => <button type="button" class:list={["ob-stop", { on: i === 0 }]} data-stop={i + 1} aria-current={i === 0 ? 'step' : undefined}><span class="art"><Illo name={s.art} /></span><span><b>{s.h}</b></span></button>)}
   </nav>
 
   <div class="ob-main">
     <form class="ob-card ob-form" data-ob-form novalidate>
-      <div class="ob-hd"><span class="art"><svg viewBox="0 0 64 60" aria-hidden="true"><use data-hd-use href="#ob-church" /></svg></span><div><h2 data-hd-title>Church</h2><p data-hd-sub>Name, size and your join code</p></div><span class="ob-bar" aria-hidden="true">{steps.map((_, i) => <i class:list={[{ on: i === 0 }]} />)}</span></div>
+      <div class="ob-hd"><span class="art"><svg viewBox="0 0 64 60" aria-hidden="true"><use data-hd-use href="#ob-church" /></svg></span><div><h2 data-hd-title>Church</h2></div><span class="ob-bar" aria-hidden="true">{steps.map((_, i) => <i class:list={[{ on: i === 0 }]} />)}</span></div>
 
       <!-- Step 1 · Church -->
       <fieldset class="ob-step" data-step="1">
@@ -435,7 +435,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
     const show = (n, stay) => {
       step = n; stepEls.forEach((el, i) => { el.hidden = i !== n - 1; });
       stops.forEach((el, i) => { el.classList.toggle('on', i === n - 1); el.classList.toggle('done', i < n - 1); if (i === n - 1) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current'); });
-      const s = steps[n - 1]; hdUse.setAttribute('href', '#' + s.art); hdTitle.textContent = s.h; hdSub.textContent = s.p;
+      const s = steps[n - 1]; hdUse.setAttribute('href', '#' + s.art); hdTitle.textContent = s.h; if (hdSub) hdSub.textContent = s.p;
       bars.forEach((b, i) => b.classList.toggle('on', i < n));
       if (n === 5) { rebuildPlans(); summary(); }
       if (!stay) window.scrollTo({ top: root.getBoundingClientRect().top + window.scrollY - 84, behavior: 'smooth' });
