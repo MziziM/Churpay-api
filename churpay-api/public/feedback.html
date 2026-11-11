@@ -65,6 +65,32 @@
     .done .tick svg{width:28px;height:28px;stroke:var(--teal-deep)}
     .done p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:8px 0 0}
     [hidden]{display:none!important}
+    /* ===== new look (public pages demo BYrtXLFuHsi46SqeyeFgJq, founder 2026-11-11): paper, white cards with a hairline,
+       the website's bar on top, a light headline with its last words bold, numbered boxes, teal for what is chosen ===== */
+    @font-face{font-family:"IBM Plex Mono";src:url("/assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+    @media not (prefers-color-scheme:dark){:root{
+      --bg:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--ink:#121514;--muted:#5B6360;--faint:#666E6B;
+      --teal-deep:#067A6C;--teal-soft:#E3F4F1;--action:#121514;--pale2:transparent;--bad:#B3261E;--bad-bg:#FBE9E7;--shadow:none}}
+    :root{--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+    .wrap{max-width:480px;gap:14px}
+    .hd{background:transparent;border-radius:0;box-shadow:none;padding:6px 0 14px;border-bottom:1px solid var(--line)}
+    .hd span{font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .intro{background:transparent;padding:10px 0 4px;border-radius:0}
+    h1{font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.1}
+    h1 b{font-weight:600}
+    .intro p{font-size:16px}
+    .q{border:1px solid var(--line);border-radius:22px;padding:18px 18px 20px;box-shadow:none}
+    .chips span{background:var(--card);border-color:var(--line)}
+    .stars{gap:6px}
+    .stars span{height:52px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-size:16px;font-weight:500;color:var(--ink)}
+    .stars input:checked+span{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-deep);font-weight:600}
+    .scale span{background:var(--card);border:1.5px solid var(--line);height:44px;border-radius:12px}
+    .scale input:checked+span{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-deep)}
+    textarea,input[type=text]{background:var(--card);border-color:var(--line)}
+    textarea:focus,input[type=text]:focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--teal-soft)}
+    .send{height:52px}
+    .done{border:1px solid var(--line);box-shadow:none}
+    .done h1{font-weight:600}
     @media (prefers-reduced-motion:reduce){*{transition:none!important}}
   </style>
 </head>
@@ -73,7 +99,7 @@
   <header class="hd"><img src="/assets/brand/churpay-wordmark.png?v=20260926a" alt="Churpay" /><span>Takes about a minute</span></header>
 
   <section class="intro" id="intro">
-    <h1 id="title">How did we do?</h1>
+    <h1 id="title">How did <b>we do?</b></h1>
     <p id="lead">Your honest answer helps us serve churches better. Only the Churpay team reads it.</p>
   </section>
 
@@ -138,7 +164,6 @@
   var api = '/api/public/feedback/' + encodeURIComponent(token);
   var $ = function (id) { return document.getElementById(id); };
   var WORDS = ['', 'Poor', 'Not good', 'Okay', 'Good', 'Excellent'];
-  var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>';
   function showError(msg) { var e = $('error'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'center' }); }
 
   // five stars as radio buttons, so they work with a keyboard and a screen reader
@@ -146,7 +171,7 @@
     var name = box.getAttribute('data-name');
     for (var i = 1; i <= 5; i++) {
       var l = document.createElement('label');
-      l.innerHTML = '<input type="radio" name="' + name + '" value="' + i + '" aria-label="' + i + ' out of 5, ' + WORDS[i] + '" /><span>' + STAR + '</span>';
+      l.innerHTML = '<input type="radio" name="' + name + '" value="' + i + '" aria-label="' + i + ' out of 5, ' + WORDS[i] + '" /><span>' + i + '</span>';
       box.appendChild(l);
     }
     box.addEventListener('change', function () {
@@ -174,7 +199,7 @@
   fetch(api).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); }).then(function (res) {
     if (!res.ok) { showError(res.d.error || 'This rating link is not valid.'); return; }
     var church = res.d.churchName, rep = res.d.repFirstName;
-    $('title').textContent = 'How did we do for ' + church + '?';
+    $('title').innerHTML = 'How did <b>we do</b> for ' + String(church).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) + '?';
     $('lead').textContent = (rep ? rep + ' from Churpay asked' : 'Churpay asked') + ' for your honest view. It takes a minute, and only the Churpay team reads it.';
     if (rep) $('repQ').textContent = 'How was ' + rep + '?'; else $('repBlock').hidden = true;
     $('churpayQ').textContent = 'How is Churpay working for ' + church + '?';

@@ -79,9 +79,12 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     [hidden]{display:none!important}
     @media (prefers-reduced-motion:reduce){*{transition:none!important}}
   </style>
+  <link rel="stylesheet" href="/assets/newlook/public-pages.css?v=c5e49a822995" />
+  <script src="/assets/newlook/church-card.js?v=6ba23f57cef4"></script>
 </head>
 <body>
 <main class="wrap">
+  <div id="churchCard" hidden></div>
   <header class="hd"><img src="/assets/brand/churpay-wordmark.png?v=20260926a" alt="Churpay" /><span>Online check-in</span></header>
 
   <section class="intro">
@@ -181,6 +184,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     fetch('/api/public/church-life/services/'+encodeURIComponent(serviceId)+'/stream-checkin-context').then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d&&d.error||'This service could not be found.'); return d; }); })
       .then(function(d){
         var service=d.service||{}; church={name:String(d.church&&d.church.name||'your church'), joinCode:d.church&&d.church.joinCode||''};
+        if(window.ChurpayChurchCard&&d.church&&d.church.id) ChurpayChurchCard.mount($('churchCard'),d.church.id,{replace:document.querySelector('.hd')});
         $('title').textContent=church.name; $('meta').textContent=[service.serviceName,when(service)].filter(Boolean).join(' · ');
         document.title=church.name+' · Online check-in | Churpay';
         $('memberChip').textContent='Yes, I belong to '+church.name; $('whoQ').textContent='Are you a member of '+church.name+'?';

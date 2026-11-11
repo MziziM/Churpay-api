@@ -1,0 +1,45 @@
+/* Churpay's public pages in the new look (public pages demo BYrtXLFuHsi46SqeyeFgJq, founder 2026-11-11).
+   Loaded after a page's own styles on check-in, stream check-in, supplier and proposal (they share these class
+   names): paper, white cards with a hairline, the website's bar on Churpay's own pages, the church's own card on a
+   church's pages, labels in mono caps, teal for what is chosen, the one black button. Only the look changes; every
+   field, word and step stays the page's own. */
+@font-face{font-family:"IBM Plex Mono";src:url("/assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@media not (prefers-color-scheme:dark){:root{
+  --bg:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--ink:#121514;--muted:#5B6360;--faint:#666E6B;
+  --teal:#09A895;--teal-deep:#067A6C;--teal-soft:#E3F4F1;--action:#121514;--on-action:#FFFFFF;
+  --pale2:transparent;--bad:#B3261E;--bad-bg:#FBE9E7;--shadow:none}}
+:root{--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+
+.wrap{max-width:480px;gap:14px}
+/* the website's bar (Churpay's own pages) */
+.hd{background:transparent;border-radius:0;box-shadow:none;padding:6px 0 14px;border-bottom:1px solid var(--line)}
+.hd span{font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+/* the opening words: a mono label, a large title */
+.eyebrow{font:12px var(--mono)!important;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)!important}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:none}
+.intro h1,h1{font-weight:600;letter-spacing:-.03em}
+/* cards */
+.q,.card,.app,.ask,.doc,.done{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:none}
+/* choices: white pills with a hairline; the chosen one teal */
+.chips span{background:var(--card)!important;border:1.5px solid var(--line)!important}
+.chips input:checked+span{background:var(--teal-soft)!important;border-color:var(--teal)!important;color:var(--teal-deep)!important}
+.scale span,.stars span{background:var(--card);border:1.5px solid var(--line)}
+/* fields: white, a hairline, ink with a teal glow when typing */
+input[type=text],input[type=tel],input[type=email],input[type=number],textarea,select{background:var(--card)!important;border:1.5px solid var(--line)!important;border-radius:14px}
+input[type=text]:focus,input[type=tel]:focus,input[type=email]:focus,input[type=number]:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)!important;box-shadow:0 0 0 3px var(--teal-soft)}
+/* the one black button; a second way is white with a hairline */
+.send,.btn{background:var(--action);color:var(--on-action);border-radius:999px}
+.btn2,.again,.open{border-radius:999px}
+.err{border-radius:16px}
+
+/* the church's own card (church pages): its cover edge to edge, its logo on the edge, its name and town */
+.nl-church{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;text-align:center}
+.nl-church .cov{height:150px;background:var(--bg) center/cover no-repeat}
+.nl-church .logo{width:84px;height:84px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 0 0 5px var(--card);margin:-42px auto 0;position:relative;display:grid;place-items:center;overflow:hidden;font:600 22px var(--font,system-ui)}
+.nl-church .logo img{width:72px;height:72px;object-fit:contain}
+.nl-church:not(.has-cover) .logo{margin-top:18px}
+.nl-church b{display:block;font-size:17px;margin-top:8px}
+.nl-church span{display:block;font-size:12.5px;color:var(--muted);padding:0 16px 16px}
+@media (prefers-color-scheme:dark){.nl-church .logo{background:#fff}}
+/* "Check in with the app" is a second way: white with a hairline (the demo), the page's one black button is Check in */
+.app a{background:var(--card)!important;color:var(--ink)!important;border:1.5px solid var(--line)!important}
