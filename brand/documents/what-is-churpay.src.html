@@ -1,18 +1,133 @@
 <title>What Is Churpay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-{{CSS}}
-{{DECK_CSS}}
+/* What is Churpay, in the 2027 new look: paper + ink, teal only for what is chosen, Figtree + IBM Plex Mono labels,
+   black pill buttons, Sunday objects drawings (one black line + one flat plate). Built by build.py (logo sprite + the shared deck controller). Drawings are inlined from the Sunday objects set. */
+:root{
+  --paper:#F4F5F3;--white:#FFFFFF;--ink:#121514;--muted:#5B6360;--faint:#8A918E;--line:#E1E4E1;--soft:#F0F2F0;
+  --teal:#09A895;--teal-ink:#067A6C;--teal-pale:#E3F4F1;--plate:#9ED9CF;--w:1.5px;
+  --sans:"Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --paper:#0F1110;--white:#181B1A;--ink:#ECEFED;--muted:#A3ABA8;--faint:#727A77;--line:#2A2F2D;--soft:#1E2221;--teal-ink:#5FD3C0;--teal-pale:#12302C;--plate:#2F6B62}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --paper:#0F1110;--white:#181B1A;--ink:#ECEFED;--muted:#A3ABA8;--faint:#727A77;--line:#2A2F2D;--soft:#1E2221;--teal-ink:#5FD3C0;--teal-pale:#12302C;--plate:#2F6B62}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:500;letter-spacing:-.03em;text-wrap:balance}
+p{margin:0}
+.num,table{font-variant-numeric:tabular-nums}
+.logo{display:block;color:var(--ink)}
+.logo svg{display:block;height:100%;width:auto;fill:currentColor}
+.label,.eyebrow{font:500 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* Sunday objects */
+svg.o{display:block;overflow:visible}
+svg.o .plate{fill:var(--plate);transform:translate(3.5px,3.5px)}
+svg.o .ink{fill:none;stroke:var(--ink);stroke-width:var(--w);vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+svg.o .paper{fill:var(--white)}
+svg.o .solid{fill:var(--ink)}
+
+/* deck shell */
+.deck{padding:16px 16px 24px;display:grid;gap:12px;max-width:1280px;margin:0 auto}
+.bar-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bar-top .logo{height:22px}
+.ctrl{display:flex;gap:6px;align-items:center}
+.ctrl .count{font:12.5px var(--mono);color:var(--muted);min-width:56px;text-align:center}
+.btn{all:unset;cursor:pointer;height:34px;padding:0 16px;border-radius:999px;font:500 14px var(--sans);display:inline-flex;align-items:center}
+.btn.solid{background:var(--ink);color:var(--white)}
+.btn.line{box-shadow:inset 0 0 0 1px var(--line);background:var(--white);color:var(--ink)}
+.btn:focus-visible,.dots button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.stage{position:relative;width:100%;aspect-ratio:16/9}
+.slide{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:var(--white);border:1px solid var(--line);border-radius:28px;padding:56px 64px;display:none;flex-direction:column;gap:24px;overflow:hidden}
+.slide.on{display:flex}
+.slide.warm{background:var(--paper)}
+.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.dots button{all:unset;cursor:pointer;width:30px;height:30px;border-radius:999px;display:grid;place-items:center;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font:12px var(--mono)}
+.dots button.on{background:var(--ink);color:var(--white);box-shadow:none}
+
+/* slide parts */
+.slide h2{font-size:48px;line-height:1.04;max-width:22ch;font-weight:400;letter-spacing:-.04em}
+.slide .lede{font-size:20px;color:var(--muted);max-width:60ch;line-height:1.45}
+.foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font:13px var(--mono);color:var(--faint)}
+.foot .logo{height:18px;color:var(--muted)}
+.cols{display:grid;gap:16px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--paper);border-radius:22px;padding:24px 24px 26px}
+.warm .card{background:var(--white);border:1px solid var(--line)}
+.card h3{font-size:20px;font-weight:600;letter-spacing:-.015em}
+.card p{font-size:15.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+.card .o{width:76px;height:76px;margin-bottom:14px}
+.card .o.big{width:150px;height:104px}
+.card .o.big.sq{width:104px;height:104px}
+
+/* rows */
+.rows{display:grid;gap:10px}
+.rows>div{display:grid;grid-template-columns:64px 1fr auto;gap:18px;align-items:center;background:var(--paper);border-radius:18px;padding:12px 22px 12px 14px}
+.rows .o{width:58px;height:58px}
+.rows b{display:block;font-weight:600;font-size:18px;letter-spacing:-.01em}
+.rows small{display:block;font-size:15px;color:var(--muted)}
+.word{font:500 13px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+
+.notes>div{background:var(--paper);border-radius:18px;padding:16px 20px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.notes b{font-weight:600;font-size:16px}
+.notes span{font-size:15.5px;color:var(--muted)}
+
+/* cover */
+.cover{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:center;flex:1}
+.cover .logo{height:36px;margin-bottom:40px}
+.cover h1{font-size:72px;line-height:.98;letter-spacing:-.05em;font-weight:300;margin-top:14px}
+.cover h1 b{font-weight:600}
+.cover .art{background:var(--white);border:1px solid var(--line);border-radius:24px;display:grid;place-items:center;aspect-ratio:1/1}
+.cover .art .o{width:72%;height:auto}
+
+/* churches */
+.mono{width:60px;height:60px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink);display:grid;place-items:center;font:500 18px var(--mono);margin-bottom:16px}
+.card .tag{display:block;margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.stats>div{padding:22px 0 0}
+.stats>div+div{padding-left:24px;border-left:1px solid var(--line)}
+.stats b{display:block;font-size:56px;font-weight:300;letter-spacing:-.04em;line-height:1}
+.stats span{display:block;font:13px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+
+/* pricing */
+.tbl{width:100%;border-collapse:collapse;font-size:16px;background:var(--white);border:1px solid var(--line);border-radius:20px;overflow:hidden;border-spacing:0}
+.tbl th{text-align:left;font:500 12.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 18px;border-bottom:1px solid var(--line)}
+.tbl th:not(:first-child){color:var(--ink);font:600 19px var(--sans);letter-spacing:-.01em;text-transform:none}
+.tbl td{padding:13px 18px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.4}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td:first-child{width:190px}
+.tbl td b{font-weight:600}
+.tbl small{font-size:13px;color:var(--muted)}
+.fine{font-size:15px;color:var(--muted)}
+
+/* steps */
+.steps{display:flex;gap:4px;margin-bottom:16px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--ink)}
+.step{font:500 12.5px var(--mono);color:var(--faint);letter-spacing:.06em}
+
+@media print{
+  @page{size:1280px 720px;margin:0}
+  body{background:#fff;margin:0}
+  .bar-top,.dots{display:none}
+  .deck{padding:0;max-width:none;gap:0}
+  .stage{aspect-ratio:auto}
+  .slide{position:relative;display:flex!important;transform:none!important;border-radius:0;border:0;break-after:page}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 {{SPRITE}}
 <div class="deck">
   <div class="bar-top">
     <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
     <div class="ctrl">
-      <button class="page-pill" id="prev" type="button">Back</button>
+      <button class="btn line" id="prev" type="button">Back</button>
       <span class="count num" id="count">1 / 1</span>
-      <button class="page-pill" id="next" type="button">Next</button>
+      <button class="btn solid" id="next" type="button">Next</button>
     </div>
   </div>
   <div class="stage" id="stage">
@@ -22,10 +137,10 @@
         <div>
           <span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
           <div class="eyebrow">What is Churpay</div>
-          <h1 style="margin-top:12px">Church giving, and the whole church, in one place.</h1>
-          <p class="lede" style="margin-top:18px">Built in South Africa for South African churches · churpay.com</p>
+          <h1>Church giving, and the whole church, <b>in one place.</b></h1>
+          <p class="lede" style="margin-top:22px">Built in South Africa for South African churches · churpay.com</p>
         </div>
-        <svg class="il" aria-hidden="true"><use href="#il-give"/></svg>
+        <div class="art"><svg class="o" viewBox="0 0 150 104" role="img" aria-label="Thank you"><path class="plate" d="M75 84C45 66 41 44 55 35c8-6 16-2 20 6 4-8 12-12 20-6 14 9 10 31-20 49z"/><path class="ink" d="M75 84C45 66 41 44 55 35c8-6 16-2 20 6 4-8 12-12 20-6 14 9 10 31-20 49zM75 20v-7M55 24l-5-6M95 24l5-6M42 40h-7M108 40h7"/></svg></div>
       </div>
     </article>
 
@@ -33,9 +148,9 @@
       <div class="eyebrow">The problem</div>
       <h2>Most Sundays still run on cash, WhatsApp and a spreadsheet.</h2>
       <div class="cols c3">
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-coins"/></svg><h3>Giving is hard to see</h3><p>Cash in envelopes, EFTs with no reference, and a treasurer who reconciles late on Sunday night.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-people"/></svg><h3>People live in lists</h3><p>Members, visitors and children spread across notebooks, phones and old spreadsheets.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-cert"/></svg><h3>Reports take weeks</h3><p>Tax certificates, statements and council reports put together by hand.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Tithe"><rect class="paper ink" x="24" y="24" width="60" height="36" rx="4"/><rect class="paper ink" x="12" y="36" width="60" height="36" rx="4"/><circle class="plate" cx="42" cy="54" r="9"/><circle class="ink" cx="42" cy="54" r="9"/><path class="ink" d="M20 44h6M58 64h6"/></svg><h3>Giving is hard to see</h3><p>Cash in envelopes, EFTs with no reference, and a treasurer who reconciles late on Sunday night.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Groups"><circle class="plate" cx="48" cy="48" r="15"/><circle class="ink" cx="48" cy="48" r="15"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(0 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(72 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(144 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(216 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(288 48 48)"/><path class="ink" d="M42 46h12M42 51h8"/></svg><h3>People live in lists</h3><p>Members, visitors and children spread across notebooks, phones and old spreadsheets.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="18A certificate"><circle class="plate" cx="62" cy="64" r="9"/><rect class="ink" x="24" y="14" width="48" height="66" rx="3"/><path class="ink" d="M34 28h28M34 37h28M34 46h18M57 71l-3 13 6-4 4 5 2-14"/><circle class="paper ink" cx="62" cy="64" r="9"/><path class="ink" d="M59 64l2 2 4-4"/></svg><h3>Reports take weeks</h3><p>Tax certificates, statements and council reports put together by hand.</p></div>
       </div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>2</span></div>
     </article>
@@ -44,9 +159,9 @@
       <div class="eyebrow">What Churpay is</div>
       <h2>Three parts that share one set of records.</h2>
       <div class="cols c3">
-        <div class="card"><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><h3>Member app</h3><p>Give by card or QR, see every gift, family, calendar and RSVPs. English, isiZulu and Sesotho.</p></div>
-        <div class="card"><svg class="il" aria-hidden="true"><use href="#il-greeter"/></svg><h3>Kiosk</h3><p>Sunday check-in, children's drop-off and pickup with labels, visitors and cash counts.</p></div>
-        <div class="card"><svg class="il" aria-hidden="true"><use href="#il-counter"/></svg><h3>Church portal</h3><p>People, giving, finance and church life for pastors, admins and treasurers.</p></div>
+        <div class="card"><svg class="o big sq" viewBox="0 0 150 104" role="img" aria-label="Thank you"><path class="plate" d="M75 84C45 66 41 44 55 35c8-6 16-2 20 6 4-8 12-12 20-6 14 9 10 31-20 49z"/><path class="ink" d="M75 84C45 66 41 44 55 35c8-6 16-2 20 6 4-8 12-12 20-6 14 9 10 31-20 49zM75 20v-7M55 24l-5-6M95 24l5-6M42 40h-7M108 40h7"/></svg><h3>Member app</h3><p>Give by card or QR, see every gift, family, calendar and RSVPs. English, isiZulu and Sesotho.</p></div>
+        <div class="card"><svg class="o big" viewBox="0 0 150 104" role="img" aria-label="Welcome"><rect class="plate" x="44" y="22" width="34" height="60"/><path class="ink" d="M40 84V18h42v66M30 84h96"/><path class="paper ink" d="M82 18l-22 8v62l22-4z"/><circle class="solid" cx="66" cy="56" r="1.8"/><rect class="ink" x="88" y="84" width="28" height="6" rx="1"/><path class="paper ink" d="M104 70h14l-3 14h-8z"/><path class="ink" d="M111 70c-6-8-2-16 0-20 2 4 6 12 0 20M111 70c4-6 10-8 12-8"/></svg><h3>Kiosk</h3><p>Sunday check-in, children's drop-off and pickup with labels, visitors and cash counts.</p></div>
+        <div class="card"><svg class="o big" viewBox="0 0 150 104" role="img" aria-label="Counting the cash"><rect class="plate" x="88" y="40" width="26" height="30" rx="3"/><path class="ink" d="M8 72h134M18 72v24M132 72v24"/><g transform="rotate(-6 52 60)"><rect class="paper ink" x="18" y="40" width="68" height="40" rx="3"/><rect class="ink" x="23" y="45" width="58" height="30" rx="2"/></g><rect class="paper ink" x="24" y="46" width="56" height="24" rx="3"/><circle class="ink" cx="52" cy="58" r="6"/><rect class="ink" x="88" y="40" width="26" height="30" rx="3"/><rect class="ink" x="92" y="44" width="18" height="7" rx="1"/><path class="ink" d="M93 57h3M99 57h3M105 57h3M93 63h3M99 63h3M105 63h3"/><ellipse class="paper ink" cx="128" cy="66" rx="10" ry="3"/><ellipse class="paper ink" cx="128" cy="61" rx="10" ry="3"/><ellipse class="paper ink" cx="128" cy="56" rx="10" ry="3"/></svg><h3>Church portal</h3><p>People, giving, finance and church life for pastors, admins and treasurers.</p></div>
       </div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>3</span></div>
     </article>
@@ -55,10 +170,10 @@
       <div class="eyebrow">Giving</div>
       <h2>Every gift lands in the right fund, with a receipt.</h2>
       <div class="rows">
-        <div><svg class="il" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>QR codes and the app</b><small>One code per fund: tithe, offering, building, a project or camp</small></span><span class="stw ok">Card</span></div>
-        <div><svg class="il" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Paid to the church's bank</b><small>Through Paystack; the member sees the fee before paying</small></span><span class="stw ok">Paystack</span></div>
-        <div><svg class="il" aria-hidden="true"><use href="#il-counter"/></svg><span><b>Cash counted and approved</b><small>Counts from the kiosk are approved, then matched to the bank deposit</small></span><span class="stw ok">No fee on cash</span></div>
-        <div><svg class="il" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Receipts and 18A certificates</b><small>Sent by WhatsApp or email; statements for every member</small></span><span class="stw ok">Automatic</span></div>
+        <div><svg class="o" viewBox="0 0 96 96" role="img" aria-label="QR code"><rect class="plate" x="24" y="24" width="16" height="16" rx="2"/><rect class="ink" x="18" y="18" width="60" height="60" rx="4"/><rect class="ink" x="24" y="24" width="16" height="16" rx="2"/><rect class="ink" x="56" y="24" width="16" height="16" rx="2"/><rect class="ink" x="24" y="56" width="16" height="16" rx="2"/><rect class="solid" x="29" y="29" width="6" height="6"/><rect class="solid" x="61" y="29" width="6" height="6"/><rect class="solid" x="29" y="61" width="6" height="6"/><path class="ink" d="M48 24v8M48 40h6M56 48v6M64 56h8M56 64v8M48 48v20M66 66h6"/></svg><span><b>QR codes and the app</b><small>One code per fund: tithe, offering, building, a project or camp</small></span><span class="word">Card</span></div>
+        <div><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Tithe"><rect class="paper ink" x="24" y="24" width="60" height="36" rx="4"/><rect class="paper ink" x="12" y="36" width="60" height="36" rx="4"/><circle class="plate" cx="42" cy="54" r="9"/><circle class="ink" cx="42" cy="54" r="9"/><path class="ink" d="M20 44h6M58 64h6"/></svg><span><b>Paid to the church's bank</b><small>Through Paystack; the member sees the fee before paying</small></span><span class="word">Paystack</span></div>
+        <div><svg class="o" viewBox="0 0 150 104" role="img" aria-label="Counting the cash"><rect class="plate" x="88" y="40" width="26" height="30" rx="3"/><path class="ink" d="M8 72h134M18 72v24M132 72v24"/><g transform="rotate(-6 52 60)"><rect class="paper ink" x="18" y="40" width="68" height="40" rx="3"/><rect class="ink" x="23" y="45" width="58" height="30" rx="2"/></g><rect class="paper ink" x="24" y="46" width="56" height="24" rx="3"/><circle class="ink" cx="52" cy="58" r="6"/><rect class="ink" x="88" y="40" width="26" height="30" rx="3"/><rect class="ink" x="92" y="44" width="18" height="7" rx="1"/><path class="ink" d="M93 57h3M99 57h3M105 57h3M93 63h3M99 63h3M105 63h3"/><ellipse class="paper ink" cx="128" cy="66" rx="10" ry="3"/><ellipse class="paper ink" cx="128" cy="61" rx="10" ry="3"/><ellipse class="paper ink" cx="128" cy="56" rx="10" ry="3"/></svg><span><b>Cash counted and approved</b><small>Counts from the kiosk are approved, then matched to the bank deposit</small></span><span class="word">No fee on cash</span></div>
+        <div><svg class="o" viewBox="0 0 96 96" role="img" aria-label="18A certificate"><circle class="plate" cx="62" cy="64" r="9"/><rect class="ink" x="24" y="14" width="48" height="66" rx="3"/><path class="ink" d="M34 28h28M34 37h28M34 46h18M57 71l-3 13 6-4 4 5 2-14"/><circle class="paper ink" cx="62" cy="64" r="9"/><path class="ink" d="M59 64l2 2 4-4"/></svg><span><b>Receipts and 18A certificates</b><small>Sent by WhatsApp or email; statements for every member</small></span><span class="word">Automatic</span></div>
       </div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4</span></div>
     </article>
@@ -67,10 +182,10 @@
       <div class="eyebrow">Running the church</div>
       <h2>After giving, the rest of the week.</h2>
       <div class="cols c4">
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-people"/></svg><h3>People</h3><p>Members, households, visitors, new converts and follow-up.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><h3>Church life</h3><p>Calendar, service plans, serving teams, groups and forms.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-coins"/></svg><h3>Finance</h3><p>Bank statements, expenses, payroll and payslips.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#il-support"/></svg><h3>Messages</h3><p>WhatsApp to members and groups, reminders the day before.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Groups"><circle class="plate" cx="48" cy="48" r="15"/><circle class="ink" cx="48" cy="48" r="15"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(0 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(72 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(144 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(216 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(288 48 48)"/><path class="ink" d="M42 46h12M42 51h8"/></svg><h3>People</h3><p>Members, households, visitors, new converts and follow-up.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Church"><path class="plate" d="M26 78V46l22-20 22 20v32z"/><path class="ink" d="M26 78V46l22-20 22 20v32M42 78V65a6 6 0 0 1 12 0v13M48 12v14M42 18h12M12 78h72"/><circle class="ink" cx="48" cy="46" r="5"/></svg><h3>Church life</h3><p>Calendar, service plans, serving teams, groups and forms.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Tithe"><rect class="paper ink" x="24" y="24" width="60" height="36" rx="4"/><rect class="paper ink" x="12" y="36" width="60" height="36" rx="4"/><circle class="plate" cx="42" cy="54" r="9"/><circle class="ink" cx="42" cy="54" r="9"/><path class="ink" d="M20 44h6M58 64h6"/></svg><h3>Finance</h3><p>Bank statements, expenses, payroll and payslips.</p></div>
+        <div class="card"><svg class="o sq" viewBox="0 0 150 104" role="img" aria-label="Help desk"><path class="plate" d="M84 24h44a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-10a6 6 0 0 1-6-6V30a6 6 0 0 1 6-6z"/><path class="ink" d="M28 62V52a26 26 0 0 1 52 0v10"/><rect class="paper ink" x="20" y="56" width="14" height="22" rx="5"/><rect class="paper ink" x="74" y="56" width="14" height="22" rx="5"/><path class="ink" d="M81 78c0 10-10 14-22 14"/><rect class="ink" x="50" y="88" width="10" height="7" rx="3"/><path class="ink" d="M84 24h44a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-10a6 6 0 0 1-6-6V30a6 6 0 0 1 6-6zM90 34h36M90 42h24"/></svg><h3>Messages</h3><p>WhatsApp to members and groups, reminders the day before.</p></div>
       </div>
       <div class="notes"><div><b>One head office, many branches.</b><span>Denominations and multi-site churches see every branch's giving and people, each branch runs its own Sunday.</span></div></div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5</span></div>
@@ -80,10 +195,10 @@
       <div class="eyebrow">Why Churpay</div>
       <h2>Made for how South African churches actually work.</h2>
       <div class="cols c4">
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-coins"/></svg><h3>Cash counts</h3><p>Cash giving is first class, not an afterthought.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-people"/></svg><h3>Our languages</h3><p>English, isiZulu and Sesotho in the app and kiosk.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-church"/></svg><h3>Networks</h3><p>Branches, denominations and levies from one office.</p></div>
-        <div class="card"><svg class="il sm" aria-hidden="true"><use href="#ob-globe"/></svg><h3>Local support</h3><p>Hosted in Johannesburg, supported by our own team.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Tithe"><rect class="paper ink" x="24" y="24" width="60" height="36" rx="4"/><rect class="paper ink" x="12" y="36" width="60" height="36" rx="4"/><circle class="plate" cx="42" cy="54" r="9"/><circle class="ink" cx="42" cy="54" r="9"/><path class="ink" d="M20 44h6M58 64h6"/></svg><h3>Cash counts</h3><p>Cash giving is first class, not an afterthought.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Groups"><circle class="plate" cx="48" cy="48" r="15"/><circle class="ink" cx="48" cy="48" r="15"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(0 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(72 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(144 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(216 48 48)"/><rect class="ink" x="43" y="16" width="10" height="8" rx="2.5" transform="rotate(288 48 48)"/><path class="ink" d="M42 46h12M42 51h8"/></svg><h3>Our languages</h3><p>English, isiZulu and Sesotho in the app and kiosk.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Church"><path class="plate" d="M26 78V46l22-20 22 20v32z"/><path class="ink" d="M26 78V46l22-20 22 20v32M42 78V65a6 6 0 0 1 12 0v13M48 12v14M42 18h12M12 78h72"/><circle class="ink" cx="48" cy="46" r="5"/></svg><h3>Networks</h3><p>Branches, denominations and levies from one office.</p></div>
+        <div class="card"><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Missions"><circle class="plate" cx="48" cy="48" r="26"/><circle class="ink" cx="48" cy="48" r="26"/><ellipse class="ink" cx="48" cy="48" rx="11" ry="26"/><path class="ink" d="M22 48h52M26 35c14 5 30 5 44 0M26 61c14-5 30-5 44 0"/></svg><h3>Local support</h3><p>Hosted in Johannesburg, supported by our own team.</p></div>
       </div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div>
     </article>
@@ -92,10 +207,10 @@
       <div class="eyebrow">Churches on Churpay</div>
       <h2>Already giving on Sundays.</h2>
       <div class="cols c2">
-        <div class="card"><div class="mono">NT</div><h3>NewLife Tabernacle</h3><p>Benoni, Gauteng</p><span class="stw ok tag">Verified · giving on Sundays</span></div>
-        <div class="card"><div class="mono">GC</div><h3>The Great Commission Church of Christ</h3><p>Westonaria, Gauteng</p><span class="stw ok tag">Verified · giving on Sundays</span></div>
+        <div class="card"><div class="mono">NT</div><h3>NewLife Tabernacle</h3><p>Benoni, Gauteng</p><span class="word tag">Verified · giving on Sundays</span></div>
+        <div class="card"><div class="mono">GC</div><h3>The Great Commission Church of Christ</h3><p>Westonaria, Gauteng</p><span class="word tag">Verified · giving on Sundays</span></div>
       </div>
-      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stats">
         <div><b class="num">R160k+</b><span>giving processed</span></div>
         <div><b class="num">156</b><span>members managed</span></div>
         <div><b class="num">73</b><span>average weekly attendance</span></div>
@@ -106,7 +221,7 @@
     <article class="slide">
       <div class="eyebrow">Pricing</div>
       <h2>Start free. Grow when the church grows.</h2>
-      <div class="tbl-wrap"><table class="tbl">
+      <table class="tbl">
         <thead><tr><th></th><th>Starter</th><th>Growth</th><th>Church+</th></tr></thead>
         <tbody>
           <tr><td><b>Monthly</b></td><td>Free</td><td>R749 · or R7,499 a year</td><td>R2,249 · or R22,499 a year</td></tr>
@@ -115,8 +230,8 @@
           <tr><td><b>WhatsApp and SMS</b></td><td>50 a month</td><td>300 a month</td><td>1,000 a month</td></tr>
           <tr><td><b>Fee per gift</b><br><small>No R2,50 under R50 · never more than R25</small></td><td>R2,50 + 1,5%</td><td>None</td><td>None</td></tr>
         </tbody>
-      </table></div>
-      <p class="fine" style="font-size:15px">The fee is added on top of the gift and shown to the member first. Cash recorded in Churpay has no fee. 30-day trial on Growth and Church+.</p>
+      </table>
+      <p class="fine">The fee is added on top of the gift and shown to the member first. Cash recorded in Churpay has no fee. 30-day trial on Growth and Church+.</p>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div>
     </article>
 
@@ -124,10 +239,10 @@
       <div class="eyebrow">Getting started</div>
       <h2>Live in an afternoon.</h2>
       <div class="cols c4">
-        <div class="card"><div class="bricks"><i class="on"></i><i></i><i></i><i></i></div><h3 style="margin-top:14px">Tell us about your church</h3><p>Details, admin team and a join code for members.</p></div>
-        <div class="card"><div class="bricks"><i class="on"></i><i class="on"></i><i></i><i></i></div><h3 style="margin-top:14px">Name your funds</h3><p>Tithe, offering, building, any project or camp.</p></div>
-        <div class="card"><div class="bricks"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><h3 style="margin-top:14px">Print your QR codes</h3><p>On the screen, the foyer poster and the WhatsApp group.</p></div>
-        <div class="card"><div class="bricks"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><h3 style="margin-top:14px">See every gift</h3><p>By fund and date, ready for the treasurer and auditor.</p></div>
+        <div class="card"><div class="steps"><i class="on"></i><i></i><i></i><i></i></div><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Church"><path class="plate" d="M26 78V46l22-20 22 20v32z"/><path class="ink" d="M26 78V46l22-20 22 20v32M42 78V65a6 6 0 0 1 12 0v13M48 12v14M42 18h12M12 78h72"/><circle class="ink" cx="48" cy="46" r="5"/></svg><h3>Tell us about your church</h3><p>Details, admin team and a join code for members.</p></div>
+        <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Tithe"><rect class="paper ink" x="24" y="24" width="60" height="36" rx="4"/><rect class="paper ink" x="12" y="36" width="60" height="36" rx="4"/><circle class="plate" cx="42" cy="54" r="9"/><circle class="ink" cx="42" cy="54" r="9"/><path class="ink" d="M20 44h6M58 64h6"/></svg><h3>Name your funds</h3><p>Tithe, offering, building, any project or camp.</p></div>
+        <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><svg class="o" viewBox="0 0 96 96" role="img" aria-label="QR code"><rect class="plate" x="24" y="24" width="16" height="16" rx="2"/><rect class="ink" x="18" y="18" width="60" height="60" rx="4"/><rect class="ink" x="24" y="24" width="16" height="16" rx="2"/><rect class="ink" x="56" y="24" width="16" height="16" rx="2"/><rect class="ink" x="24" y="56" width="16" height="16" rx="2"/><rect class="solid" x="29" y="29" width="6" height="6"/><rect class="solid" x="61" y="29" width="6" height="6"/><rect class="solid" x="29" y="61" width="6" height="6"/><path class="ink" d="M48 24v8M48 40h6M56 48v6M64 56h8M56 64v8M48 48v20M66 66h6"/></svg><h3>Print your QR codes</h3><p>On the screen, the foyer poster and the WhatsApp group.</p></div>
+        <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><svg class="o" viewBox="0 0 96 96" role="img" aria-label="Statement"><rect class="plate" x="48" y="62" width="20" height="10" rx="1"/><path class="ink" d="M24 12h36l12 12v62H24zM60 12v12h12M32 34h32M32 42h32M32 50h24M32 67h10"/><rect class="ink" x="48" y="62" width="20" height="10" rx="1"/></svg><h3>See every gift</h3><p>By fund and date, ready for the treasurer and auditor.</p></div>
       </div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div>
     </article>
@@ -136,10 +251,10 @@
       <div class="cover">
         <div>
           <div class="eyebrow">Next step</div>
-          <h1 style="margin-top:12px;font-size:56px">See it with your church's own funds.</h1>
-          <p class="lede" style="margin-top:18px">Book a demo at churpay.com/book-demo, or start free at churpay.com.</p>
+          <h1 style="font-size:60px">See it with your church's own funds.</h1>
+          <p class="lede" style="margin-top:22px">Book a demo at churpay.com/book-demo, or start free at churpay.com.</p>
         </div>
-        <svg class="il" aria-hidden="true"><use href="#il-support"/></svg>
+        <div class="art"><svg class="o" viewBox="0 0 150 104" role="img" aria-label="Help desk"><path class="plate" d="M84 24h44a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-10a6 6 0 0 1-6-6V30a6 6 0 0 1 6-6z"/><path class="ink" d="M28 62V52a26 26 0 0 1 52 0v10"/><rect class="paper ink" x="20" y="56" width="14" height="22" rx="5"/><rect class="paper ink" x="74" y="56" width="14" height="22" rx="5"/><path class="ink" d="M81 78c0 10-10 14-22 14"/><rect class="ink" x="50" y="88" width="10" height="7" rx="3"/><path class="ink" d="M84 24h44a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-10a6 6 0 0 1-6-6V30a6 6 0 0 1 6-6zM90 34h36M90 42h24"/></svg></div>
       </div>
     </article>
 
