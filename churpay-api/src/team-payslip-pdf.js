@@ -6,7 +6,7 @@ import PDFDocument from "pdfkit";
 import { docFonts, docMoney, drawChurpayMark, DOC } from "./print-doc-pdf.js";
 
 // the new look (founder 2026-11-11: "reports and payslips tickets take this ui/ux"): the shared printed-document kit
-// (print-doc-pdf.js): Figtree, IBM Plex Mono for small labels, ink on white, hairlines, one big number
+// (print-doc-pdf.js): Figtree (small caps for labels), ink on white, hairlines, one big number
 const TONE = DOC;
 const rands = (cents) => docMoney(Number(cents || 0) / 100);
 const monthLabel = (ym) => (ym ? new Date(`${String(ym).slice(0, 7)}-01T12:00:00Z`).toLocaleDateString("en-ZA", { month: "long", year: "numeric", timeZone: "UTC" }) : "");
@@ -55,7 +55,7 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
   const tax = taxYearOf(run.month);
 
   const mark = (x, y, size) => drawChurpayMark(doc, x, y, size);
-  // this IBM Plex Mono file has no usable space glyph for fontkit, so mono text is set word by word with a
+  // labels is set word by word with a
   // one-character gap (the width of "0" in a monospace face), left or right aligned in its box
   const mono = (text, x, y, { size = 7, width = 0, align = "left", color = TONE.muted, spacing = 0.6 } = {}) => {
     const words = String(text).split(/\s+/).filter(Boolean);

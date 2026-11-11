@@ -1,6 +1,6 @@
 // Sunset component set — the member app's shared pieces. NEW LOOK 2026-11-11 (founder: "everything going forward should
 // be like artifacts with churpay teal color"): every piece now matches the member app artifact's CSS (app3): white
-// cards with hairlines, ink main buttons, teal chosen states, status as words, Plex Mono labels.
+// cards with hairlines, ink main buttons, teal chosen states, status as words, small caps labels.
 // Tile, Row, StatusWord, Bricks, Chips, SundayCard, EmptyState, SectionLabel.
 import React from "react";
 import { BackHandler, Image, Platform, Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
@@ -220,7 +220,7 @@ export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onActio
 };
 
 export const SectionLabel = ({ children, style }) => {
-  // artifact .k-lab: IBM Plex Mono caps
+  // artifact .k-lab: small caps (Figtree since 2026-11-11)
   return <Text style={[{ color: NLC.muted, fontFamily: NLF.mono, fontSize: nls(11), letterSpacing: nls(11) * 0.07, textTransform: "uppercase", marginTop: ui(4) }, style]}>{children}</Text>;
 };
 

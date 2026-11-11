@@ -70,7 +70,7 @@ const C = {
   artPale2: "#F0F2F0",
   artSky: "#F0F2F0",
 };
-const MONO = "IBMPlexMono_400Regular";
+const MONO = Brand.fonts.medium; // small caps labels in Figtree (founder 2026-11-11: no IBM Plex Mono)
 const F = { medium: Brand.fonts.medium, regular: Brand.fonts.regular, semi: Brand.fonts.semiBold };
 
 /* ---------- scale: the lock is 1200 wide ---------- */

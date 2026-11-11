@@ -1,10 +1,10 @@
 // The new look for the print pages that use the card layout (giving statement, month-end summary):
 // founder 2026-11-11 "reports and payslips tickets take this ui/ux". Same class names as before, so the
-// markup and every figure stay; only the look changes: paper and ink, hairlines, IBM Plex Mono labels,
+// markup and every figure stay; only the look changes: paper and ink, hairlines, small caps labels,
 // status as a word (no coloured pills), no warm art colours.
 export const PRINT_SHEET_CSS = `
-@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
-:root{--page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--ink:#121514;--muted:#5B6360;--faint:#8A918E;--tint:#F0F2F0;--teal:#09A895;--teal-ink:#067A6C;--teal-pale:#E3F4F1;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--r:16px;color-scheme:light}
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap");
+:root{--page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--ink:#121514;--muted:#5B6360;--faint:#8A918E;--tint:#F0F2F0;--teal:#09A895;--teal-ink:#067A6C;--teal-pale:#E3F4F1;--mono:"Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--r:16px;color-scheme:light}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 html,body{margin:0;background:var(--page);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased}
 b,strong,h1,h2,h3{font-weight:500}

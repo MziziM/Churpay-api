@@ -30,7 +30,7 @@ test("drawings are Sunday objects: ink, plate and paper follow --so-* with the n
 test("the new-look sheet only touches pages that opt in with .nl", () => {
   const css = fs.readFileSync(path.join(pub, "assets/newlook/newlook.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(css, /:root/, "tokens must live on .nl, not :root (they would change the old pages)");
-  const flat = css.replace(/@media[^{]*\{/g, "").replace(/@import[^;]*;/g, "");
+  const flat = css.replace(/@media[^{]*\{/g, "").replace(/@import[^\n]*\n/g, "");
   for (const m of flat.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
     const sel = m[1].trim();
     if (!sel || /^(from|to|\d+%)$/.test(sel)) continue;

@@ -1,7 +1,7 @@
 // Printed PDFs in the new look (founder 2026-11-11: "reports and payslips tickets take this ui/ux").
 // The same page as public/assets/print-doc.css and the emails-and-documents demo: Figtree, ink on white,
 // hairlines, small letter-spaced labels, one big number, a soft note box, "Made with Churpay" at the foot.
-// Small labels are IBM Plex Mono caps (public/assets/fonts, OFL), as on the portals.
+// Small labels are Figtree Medium caps, as on the portals (founder 2026-11-11: no IBM Plex Mono).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,9 +11,7 @@ const FONT_DIR = path.resolve(__dirname, "../public/assets/fonts");
 const FONT_FILES = {
   R: path.join(FONT_DIR, "Figtree-Regular.ttf"),
   M: path.join(FONT_DIR, "Figtree-Medium.ttf"),
-  X: path.join(FONT_DIR, "IBMPlexMono-Regular.ttf"),
 };
-const HAS_MONO = fs.existsSync(FONT_FILES.X);
 const HAS_FIGTREE = fs.existsSync(FONT_FILES.R) && fs.existsSync(FONT_FILES.M);
 
 export const DOC = {
@@ -37,10 +35,6 @@ export function docFonts(doc) {
       doc._docFonts = { R: "DocR", M: "DocM", X: "DocM" };
     } else {
       doc._docFonts = { R: "Helvetica", M: "Helvetica-Bold", X: "Helvetica" };
-    }
-    if (HAS_MONO) {
-      doc.registerFont("DocX", FONT_FILES.X);
-      doc._docFonts.X = "DocX";
     }
   }
   return doc._docFonts;

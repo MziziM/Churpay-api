@@ -21637,7 +21637,7 @@ router.get(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(row.certificateNumber)} · Section 18A Certificate</title>
-  <link rel="stylesheet" href="/assets/print-doc.css?v=9205ab069e96" />
+  <link rel="stylesheet" href="/assets/print-doc.css?v=74869bbbdf42" />
 </head>
 <body class="doc-body">
   <div class="doc-bar"><span>Section 18A certificate for ${escapeHtml(row.donorName || "the donor")}</span><button type="button" onclick="window.print()">Print certificate</button></div>
@@ -49600,7 +49600,7 @@ router.get(
       return res.send(`<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Payslip - ${escapeHtml(item.employeeName)}</title>
-<link rel="stylesheet" href="/assets/print-doc.css?v=9205ab069e96" />
+<link rel="stylesheet" href="/assets/print-doc.css?v=74869bbbdf42" />
 </head><body class="doc-body"><div class="doc-bar"><span>Payslip for ${escapeHtml(item.employeeName)}</span><button type="button" onclick="window.print()">Print or save PDF</button></div><main class="doc">
 <header class="doc-head"><div class="doc-org">${logoHtml}<div><b>${escapeHtml(church?.name || "Church")}</b><span>${escapeHtml(employerAddress || employerContact || "Employer details can be completed in church setup.")}</span></div></div><div class="doc-what"><div class="doc-kind">Payslip</div><div class="doc-title">${escapeHtml(run.title || "Payslip")}</div><div class="doc-meta">Pay date ${escapeHtml(docDay(run.payDate))} · Tax year ${escapeHtml(String(run.taxYear || ""))}</div></div></header>
 <div class="doc-hero"><div><span>Net pay · ${escapeHtml(item.employeeName)}</span><b>${escapeHtml(docMoney(item.netPay))}</b></div></div>
@@ -50019,7 +50019,7 @@ router.get(
       const line2 = (label, value) => `<div class="line"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value || "-")}</strong></div>`;
       return res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>${escapeHtml(type)} - ${escapeHtml(cert.employee_name)}</title>
-<link rel="stylesheet" href="/assets/print-doc.css?v=9205ab069e96" />
+<link rel="stylesheet" href="/assets/print-doc.css?v=74869bbbdf42" />
 </head><body class="doc-body"><div class="doc-bar"><span>${escapeHtml(type)} for ${escapeHtml(cert.employee_name)}</span><button type="button" onclick="window.print()">Print or save PDF</button></div><main class="doc">
 <header class="doc-head"><div class="doc-org"><span class="doc-mark">${escapeHtml(printDocInitials(church?.name))}</span><div><b>${escapeHtml(church?.name || "Church")}</b><span>${escapeHtml(church?.address || "Address not on record")}</span></div></div>
 <div class="doc-what"><div class="doc-kind">Employee tax certificate</div><div class="doc-title">${escapeHtml(type)}</div><div class="doc-meta">${escapeHtml(cert.certificate_number)} · Tax year ${escapeHtml(String(cert.tax_year))}</div></div></header>

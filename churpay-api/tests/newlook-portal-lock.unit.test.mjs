@@ -14,10 +14,11 @@ const css = read("admin/beta-sunset.css");
 const shell = read("admin/beta-sunset.js");
 const crm = read("super/sales-crm.js");
 
-test("the new look's colours and type: paper, ink, IBM Plex Mono for figures and column heads", () => {
+test("the new look's colours and type: paper, ink, Figtree everywhere (no IBM Plex Mono since 2026-11-11)", () => {
   assert.match(css, /--page:#F4F5F3;--card:#FFFFFF;/);
-  assert.match(css, /--mono:"IBM Plex Mono",ui-monospace/);
-  assert.match(css, /@font-face\{font-family:"IBM Plex Mono"/);
+  // founder 2026-11-11: "ibm font i dont think we need it at all" — small labels are Figtree caps
+  assert.match(css, /--mono:"Figtree",/);
+  assert.doesNotMatch(css, /IBM Plex Mono/);
 });
 
 test("every page opens with one header card naming the open page, its pills joined underneath", () => {

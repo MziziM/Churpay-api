@@ -1,8 +1,8 @@
 /* Printed documents in the new look (founder 2026-11-11: "reports and payslips tickets take this ui/ux").
    One sheet for every page the platforms print: payslips, reports, statements, certificates, invoices.
-   Paper white, ink text, hairlines, Figtree with IBM Plex Mono for small labels, status as a word,
+   Paper white, ink text, hairlines, Figtree, small caps for labels, status as a word,
    one big number, a soft note box, "Made with Churpay" at the foot. Design: emails and documents demo. */
-@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&display=swap");
 
 :root {
   --doc-paper: #f4f5f3;
@@ -16,7 +16,7 @@
   --doc-teal-ink: #067a6c;
   --doc-teal-pale: #e3f4f1;
   --doc-sans: "Figtree", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --doc-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --doc-mono: "Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   color-scheme: light;
 }
 @page { size: A4; margin: 14mm; }
