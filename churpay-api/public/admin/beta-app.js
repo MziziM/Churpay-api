@@ -2554,7 +2554,7 @@
       live.signedOut = false;
       live.errors = [];
       live.planGates = {};
-      liveStatus('Admin · connecting to live Churpay data...');
+      liveStatus('');
       var year = new Date().getFullYear();
       Promise.all([
         workspaceRequest('/api/auth/me', {}),
@@ -2861,7 +2861,7 @@
         }else{
           applyLoadFailureUi();
           var churchName = live.church && live.church.name ? live.church.name : 'your church';
-          liveStatus('Admin · live data from ' + churchName + '.');
+          liveStatus(''); // founder 2026-11-11: no 'live data from …' line
         }
       }).catch(function(err){
         liveStatus('Admin · could not load live data: ' + (err && err.message ? err.message : 'unknown error'));

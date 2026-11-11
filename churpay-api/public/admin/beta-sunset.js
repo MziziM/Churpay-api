@@ -749,7 +749,7 @@
     return '<div class="sunset-overview" data-sunset="home">' + html + homeCustomiser(lay) + '</div>';
   }
   function homeCustomiser(lay) {
-    if (!homeEditing) return '<div class="home-custom"><a class="btn ghost" data-home-customise><i class="ti ti-adjustments"></i> Customise Home</a>' + (lay.custom ? '<span class="fine">Your layout · other admins keep the standard one</span>' : '') + '</div>';
+    if (!homeEditing) return '<div class="home-custom"><a class="btn ghost" data-home-customise><i class="ti ti-adjustments"></i> Customise Home</a></div>';
     var d = homeDraft || (homeDraft = { order: lay.order.slice(), on: Object.assign({}, lay.on) });
     var rows = d.order.map(function (k, i) {
       if (noMoney() && MONEY_BLOCKS.indexOf(k) !== -1) return '';
