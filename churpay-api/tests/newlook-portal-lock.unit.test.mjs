@@ -92,3 +92,14 @@ test("every portal table is the demos' table: one box, grey caps headings, hairl
   assert.match(block, /\.beta-row-status::before,[^{]*\{content:none!important;display:none!important\}/);
   assert.match(block, /\.page-table-actions\.beta-row-actions \.btn\.beta-row-primary,[^{]*\{background:var\(--ink\)!important;color:#fff!important/);
 });
+
+test("Finance › Transactions is the portal demo's page: chips, round search and pickers, the demo's columns, Refund kept", () => {
+  const app = read("admin/beta-app.js");
+  assert.match(app, /var TX_CHANNELS = \[\['', 'All'\], \['app', 'App'\], \['web', 'Giving link'\], \['card_machine', 'Card machine'\], \['cash', 'Cash'\], \['manual', 'Manual'\]\];/);
+  assert.match(app, /\{label:'When', render:/);
+  assert.match(app, /\{label:'Member', render:function\(row\)\{ return two\(payerName\(row\), row\.reference \|\| row\.providerPaymentId \|\| ''\); \}\}/);
+  assert.match(app, /\{label:'', render:transactionExplorerActions\}/);
+  assert.match(app, /channel:String\(state\.channel \|\| ''\)\.trim\(\),/);
+  assert.match(app, /function appendTransactionExplorerFoot\(card, rows\)\{/);
+  assert.doesNotMatch(app, /'Transaction filters'/);
+});

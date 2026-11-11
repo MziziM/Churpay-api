@@ -1984,3 +1984,19 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 .beta-table-foot select{height:32px;border:1px solid var(--line);border-radius:999px;padding:0 10px;background:var(--card,#fff);font:inherit;color:var(--ink)}
 .beta-table-foot .btn{height:32px!important;min-height:0!important;padding:0 14px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;color:var(--ink)!important;box-shadow:none!important;font:500 13.5px var(--font,"Figtree",sans-serif)!important}
 .beta-table-foot .btn:hover{border-color:var(--ink)!important}
+/* Finance › Transactions toolbar as the portal demo (founder 2026-11-11): chips for how the gift came in (the chosen
+   one black, its count beside it), the round search box, the other filters as small round pickers */
+.toolbar.tx-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.toolbar .chip{all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);font:400 14px var(--font,"Figtree",sans-serif);color:var(--ink);display:inline-flex;align-items:center;gap:6px;transition:background .2s,color .2s,border-color .2s}
+.toolbar .chip:hover{border-color:var(--ink)}
+.toolbar.tx-toolbar .chip[aria-pressed="true"],.toolbar.tx-toolbar .chip[aria-pressed="true"] em{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}
+.toolbar .chip em{font-size:12px;font-style:normal;opacity:.7}
+.toolbar .chip:focus-visible,.toolbar .search:focus-visible,.toolbar .pick:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.toolbar .search{flex:1;min-width:160px;height:38px;border:1px solid var(--line);border-radius:999px;padding:0 16px;font:14.5px var(--font,"Figtree",sans-serif);background:var(--card,#fff);color:var(--ink);box-sizing:border-box}
+.toolbar .pick{height:34px;min-width:0;border:1px solid var(--line);border-radius:999px;padding:0 12px;font:14px var(--font,"Figtree",sans-serif);background:var(--card,#fff);color:var(--ink);box-sizing:border-box;max-width:200px}
+.toolbar .pick:hover{border-color:var(--ink)}
+.toolbar input[type=date].pick{width:138px}
+.toolbar.tx-toolbar .chip em{background:transparent!important}
+.tx-cell small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.tx-foot{display:flex;align-items:center;gap:10px}.tx-foot .tx-foot-sp{flex:1}
+@media (max-width:640px){.toolbar .search{flex-basis:100%}.toolbar .pick{flex:1 1 40%;max-width:none}}

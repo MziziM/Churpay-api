@@ -4552,7 +4552,7 @@
     window.betaExpenseNeedsOther = expenseNeedsOther;
     function expenseRowsAll(){ return firstArrayValue(live.expenses, ['expenses']).concat(arrayOf(live.expenses && live.expenses.pending)); }
     function transactionExplorerState(){
-      if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', fundId:'', from:'', to:'', loaded:false, loading:false };
+      if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', fundId:'', channel:'', from:'', to:'', loaded:false, loading:false };
       if(!live.transactionExplorer.limit) live.transactionExplorer.limit = 25;
       return live.transactionExplorer;
     }
@@ -4564,6 +4564,7 @@
         search:String(state.search || '').trim(),
         status:String(state.status || '').trim(),
         fundId:String(state.fundId || '').trim(),
+        channel:String(state.channel || '').trim(),
         from:String(state.from || '').trim(),
         to:String(state.to || '').trim()
       });
@@ -4615,113 +4616,76 @@
       wrap.appendChild(refund);
       return wrap;
     }
+    // Finance › Transactions as the portal demo (founder 2026-11-11: "transactions in admin portal uses old tables …
+    // the whole page is using old ux/ui"): one row of chips for how the gift came in, the round search box and the
+    // other filters as small round pickers, then the table, then the count with Rows and Previous / Next. Every
+    // filter works as before (search, status, fund, from, to, page size, paging) and reloads on change.
+    var TX_CHANNELS = [['', 'All'], ['app', 'App'], ['web', 'Giving link'], ['card_machine', 'Card machine'], ['cash', 'Cash'], ['manual', 'Manual']];
     function appendTransactionExplorerControls(card, rows){
       var state = transactionExplorerState();
-      var meta = state.meta || {};
-      var count = Number(meta.count || 0) || 0;
+      var count = Number((state.meta || {}).count || 0) || 0;
       if(!state.loaded && !count) count = Number((live.recentMeta && live.recentMeta.count) || rows.length || 0) || 0;
-      var end = rows.length ? state.offset + rows.length : state.offset;
-      var block = make('div','inline-action-card');
-      block.appendChild(make('h4','','Transaction filters'));
-      if(state.error) block.appendChild(make('p','finance-report-note is-error', state.error));
-      block.appendChild(make('p','', state.loading ? 'Loading the current transaction page.' : (rows.length ? 'Showing ' + formatCount(state.offset + 1) + '-' + formatCount(end) + (count ? ' of ' + formatCount(count) : '') + '.' : 'No transactions match these filters.')));
-      var form = make('form','drawer-form inline-action-form');
-      form.setAttribute('aria-label','Transaction filters');
-      form.setAttribute('data-inline-search','1');
-      var searchLabel = make('label','field field-wide');
-      searchLabel.appendChild(make('span','','Search'));
+      var bar = make('div','toolbar tx-toolbar');
+      bar.setAttribute('role','group'); bar.setAttribute('aria-label','Filter transactions');
+      TX_CHANNELS.forEach(function(c){
+        var on = String(state.channel || '') === c[0];
+        var chip = make('button','chip'); chip.type = 'button'; chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        chip.appendChild(document.createTextNode(c[1]));
+        if(on && count) chip.appendChild(make('em','num', formatCount(count)));
+        chip.addEventListener('click', function(){ if(state.loading || on) return; state.channel = c[0]; loadTransactionExplorer(0); });
+        bar.appendChild(chip);
+      });
       var search = document.createElement('input');
-      search.type = 'search';
-      search.value = state.search || '';
-      search.placeholder = 'Giver, phone, email, reference or fund';
-      searchLabel.appendChild(search);
-      var statusLabel = make('label','field');
-      statusLabel.appendChild(make('span','','Status'));
-      var status = document.createElement('select');
-      [
-        ['','All statuses'],
-        ['PAID','Paid'],
-        ['CONFIRMED','Confirmed'],
-        ['PENDING','Pending'],
-        ['RECORDED','Recorded'],
-        ['FAILED','Failed'],
-        ['REJECTED','Rejected']
-      ].forEach(function(option){
-        var opt = document.createElement('option');
-        opt.value = option[0];
-        opt.textContent = option[1];
-        status.appendChild(opt);
-      });
-      status.value = state.status || '';
-      statusLabel.appendChild(status);
+      search.type = 'search'; search.className = 'search'; search.value = state.search || '';
+      search.placeholder = 'Search a name, phone, email, reference or fund'; search.setAttribute('aria-label','Search transactions');
+      bar.appendChild(search);
+      function pick(label, options, value){
+        var sel = document.createElement('select'); sel.className = 'pick'; sel.setAttribute('aria-label', label);
+        options.forEach(function(o){ var opt = document.createElement('option'); opt.value = o[0]; opt.textContent = o[1]; sel.appendChild(opt); });
+        sel.value = value || ''; return sel;
+      }
+      var status = pick('Status', [['','All statuses'],['PAID','Paid'],['CONFIRMED','Confirmed'],['PENDING','Pending'],['RECORDED','Recorded'],['FAILED','Failed'],['REJECTED','Rejected']], state.status);
       // founder 2026-10-02: "transactions we can't search using fund"
-      var fundLabel = make('label','field');
-      fundLabel.appendChild(make('span','','Fund'));
-      var fund = document.createElement('select');
-      var allFunds = document.createElement('option'); allFunds.value = ''; allFunds.textContent = 'All funds'; fund.appendChild(allFunds);
-      arrayOf(live.funds).filter(function(row){ return row && row.id; }).sort(function(a,b){ return String(a.name || '').localeCompare(String(b.name || '')); }).forEach(function(row){
-        var opt = document.createElement('option'); opt.value = String(row.id); opt.textContent = String(row.name || row.code || 'Fund') + (row.active === false ? ' (closed)' : ''); fund.appendChild(opt);
-      });
-      fund.value = state.fundId || '';
-      fundLabel.appendChild(fund);
-      var fromLabel = make('label','field');
-      fromLabel.appendChild(make('span','','From'));
-      var from = document.createElement('input');
-      from.type = 'date';
-      from.value = state.from || '';
-      fromLabel.appendChild(from);
-      var toLabel = make('label','field');
-      toLabel.appendChild(make('span','','To'));
-      var to = document.createElement('input');
-      to.type = 'date';
-      to.value = state.to || '';
-      toLabel.appendChild(to);
-      [searchLabel,statusLabel,fundLabel,fromLabel,toLabel].forEach(function(node){ form.appendChild(node); });
-      var actions = make('div','inline-page-actions');
-      var apply = make('button','btn primary','Apply');
-      apply.type = 'submit';
-      var clearFilters = make('button','btn ghost','Clear');
-      clearFilters.type = 'button';
-      var previous = make('button','btn ghost','Previous');
-      previous.type = 'button';
-      var next = make('button','btn ghost','Next');
-      next.type = 'button';
-      var rowsLabel = make('label','beta-table-size');
-      rowsLabel.appendChild(make('span','','Rows'));
-      var rowsSel = document.createElement('select');
-      BETA_PAGE_SIZES.forEach(function(n){ var o = document.createElement('option'); o.value = String(n); o.textContent = String(n); if(n === state.limit) o.selected = true; rowsSel.appendChild(o); });
-      rowsSel.setAttribute('data-table-size','true');
-      rowsLabel.appendChild(rowsSel);
-      actions.appendChild(rowsLabel);
-      previous.disabled = state.loading || state.offset <= 0;
-      next.disabled = state.loading || (count ? state.offset + rows.length >= count : rows.length < state.limit);
-      actions.appendChild(apply);
-      actions.appendChild(clearFilters);
-      actions.appendChild(previous);
-      actions.appendChild(next);
-      form.appendChild(actions);
-      block.appendChild(form);
-      card.appendChild(block);
+      var fundOptions = [['','All funds']].concat(arrayOf(live.funds).filter(function(row){ return row && row.id; }).sort(function(a,b){ return String(a.name || '').localeCompare(String(b.name || '')); }).map(function(row){ return [String(row.id), String(row.name || row.code || 'Fund') + (row.active === false ? ' (closed)' : '')]; }));
+      var fund = pick('Fund', fundOptions, state.fundId);
+      function day(label, value){ var d = document.createElement('input'); d.type = 'date'; d.className = 'pick'; d.value = value || ''; d.setAttribute('aria-label', label); d.title = label; return d; }
+      var from = day('From', state.from), to = day('To', state.to);
+      [status, fund, from, to].forEach(function(n){ bar.appendChild(n); });
+      var filtered = !!(state.search || state.status || state.fundId || state.channel || state.from || state.to);
+      if(filtered){ var clear = make('button','chip','Clear'); clear.type = 'button'; bar.appendChild(clear);
+        clear.addEventListener('click', function(){ state.search = ''; state.status = ''; state.fundId = ''; state.channel = ''; state.from = ''; state.to = ''; loadTransactionExplorer(0); }); }
+      card.appendChild(bar);
+      if(state.error) card.appendChild(make('p','finance-report-note is-error', state.error));
       function applyFilters(){
-        state.search = String(search.value || '').trim();
-        state.status = String(status.value || '').trim();
-        state.fundId = String(fund.value || '').trim();
-        state.from = String(from.value || '').trim();
-        state.to = String(to.value || '').trim();
+        if(state.loading) return;
+        var next = { search:String(search.value || '').trim(), status:String(status.value || '').trim(), fundId:String(fund.value || '').trim(), from:String(from.value || '').trim(), to:String(to.value || '').trim() };
+        if(next.search === (state.search || '') && next.status === (state.status || '') && next.fundId === (state.fundId || '') && next.from === (state.from || '') && next.to === (state.to || '')) return;
+        Object.keys(next).forEach(function(k){ state[k] = next[k]; });
         loadTransactionExplorer(0);
       }
-      form.addEventListener('submit',function(ev){ ev.preventDefault(); applyFilters(); });
-      search.addEventListener('keydown',function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); applyFilters(); } });
-      clearFilters.addEventListener('click',function(){
-        state.search = '';
-        state.status = '';
-        state.fundId = '';
-        state.from = '';
-        state.to = '';
-        loadTransactionExplorer(0);
-      });
-      previous.addEventListener('click',function(){ loadTransactionExplorer(Math.max(0, state.offset - state.limit)); });
-      next.addEventListener('click',function(){ loadTransactionExplorer(state.offset + state.limit); });
+      search.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); applyFilters(); } });
+      search.addEventListener('search', applyFilters);
+      [status, fund, from, to].forEach(function(n){ n.addEventListener('change', applyFilters); });
+    }
+    function appendTransactionExplorerFoot(card, rows){
+      var state = transactionExplorerState();
+      var count = Number((state.meta || {}).count || 0) || 0;
+      var end = rows.length ? state.offset + rows.length : state.offset;
+      var foot = make('div','beta-table-foot tx-foot');
+      foot.appendChild(make('span','', state.loading ? 'Loading…' : rows.length ? 'Showing ' + formatCount(state.offset + 1) + '–' + formatCount(end) + (count ? ' of ' + formatCount(count) : '') : 'No transactions match these filters'));
+      var sp = make('span','tx-foot-sp'); foot.appendChild(sp);
+      var rowsLabel = make('label','beta-table-size'); rowsLabel.appendChild(make('span','','Rows'));
+      var rowsSel = document.createElement('select');
+      BETA_PAGE_SIZES.forEach(function(n){ var o = document.createElement('option'); o.value = String(n); o.textContent = String(n); if(n === state.limit) o.selected = true; rowsSel.appendChild(o); });
+      rowsSel.setAttribute('data-table-size','true'); rowsLabel.appendChild(rowsSel); foot.appendChild(rowsLabel);
+      var previous = make('button','btn ghost','Previous'); previous.type = 'button';
+      var next = make('button','btn ghost','Next'); next.type = 'button';
+      previous.disabled = state.loading || state.offset <= 0;
+      next.disabled = state.loading || (count ? state.offset + rows.length >= count : rows.length < state.limit);
+      previous.addEventListener('click', function(){ loadTransactionExplorer(Math.max(0, state.offset - state.limit)); });
+      next.addEventListener('click', function(){ loadTransactionExplorer(state.offset + state.limit); });
+      foot.appendChild(previous); foot.appendChild(next);
+      card.appendChild(foot);
     }
     /* shared: admin/beta-tables.js */
     function appendPageSubhead(card, title, detail){ return BetaTables.appendPageSubhead(card, title, detail); }
@@ -4741,8 +4705,9 @@
         ['Cash needing approval', formatCount(pendingCashRows.length)],
         ['Giving links', formatCount(linkRows.length)]
       ]);
-      appendPageSubhead(card, 'Cash needing approval', 'Approve or reject pending cash giving before it becomes cleared finance.');
-      appendGeneratedTable(card, [
+      // cash waiting for approval: shown only when there is some (the Needs you card above says how many)
+      if(pendingCashRows.length) appendPageSubhead(card, 'Cash needing approval', '');
+      if(pendingCashRows.length) appendGeneratedTable(card, [
         {label:'Giver', render:function(row){ return row.donorName || row.memberName || row.payerName || 'Cash giver'; }},
         {label:'Fund', render:function(row){ return row.fundName || row.fundCode || '-'; }},
         {label:'Amount', align:'right', render:function(row){ return formatMoney(firstNumber([row.amount, row.amountGross],0)); }},
@@ -4753,21 +4718,22 @@
         ]); }}
       ], pendingCashRows, 'No cash giving needs approval.');
       appendTransactionExplorerControls(card, rows);
-      appendPageSubhead(card, 'Transactions', 'Filter and page through giving records for this church.');
+      // the demo's table: When · Member · Fund · How · Status · Amount; the reference sits under the name and what
+      // the church gets under the amount, so nothing the old columns showed is lost
+      function two(main, sub){ var w = make('div','tx-cell'); w.appendChild(make('span','', main)); if(sub) w.appendChild(make('small','', sub)); return w; }
       appendGeneratedTable(card, [
-        {label:'Giver', render:payerName},
-        {label:'Reference', render:function(row){ return row.reference || row.providerPaymentId || '-'; }},
+        {label:'When', render:function(row){ return formatDateTime(row.createdAt || row.created_at || row.paidAt || row.paid_at); }},
+        {label:'Member', render:function(row){ return two(payerName(row), row.reference || row.providerPaymentId || ''); }},
         {label:'Fund', render:fundName},
-        {label:'Amount', align:'right', render:function(row){ return formatMoney(txAmount(row)); }},
-        {label:'Gross charged', align:'right', render:function(row){ return formatMoney(firstNumber([row.amountGross, row.amount_gross], txAmount(row))); }},
-        {label:'Fees', align:'right', render:function(row){ return formatMoney(txFeeAmount(row)); }},
-        {label:'Net to church', align:'right', render:function(row){ return formatMoney(firstNumber([row.churchNetAmount, row.church_net_amount], txAmount(row))); }},
-        {label:'Method', render:methodName},
-        {label:'Channel', render:function(row){ return labelize(row.channel || row.paymentSource || '-'); }},
-        {label:'Status', render:function(row){ return statusKind(row).label; }},
-        {label:'Date', render:function(row){ return formatDateTime(row.createdAt || row.created_at || row.paidAt || row.paid_at); }},
-        {label:'Actions', render:transactionExplorerActions}
-      ], rows, txState.loading ? 'Loading transactions…' : 'No transactions match these filters.');
+        {label:'How', render:function(row){ var ch = labelize(row.channel || row.paymentSource || ''); var m = methodName(row); var k = function(x){ return String(x || '').toLowerCase().replace(/[^a-z]/g, ''); }; return ch && ch !== '-' && k(ch) !== k(m) ? two(m, ch) : m; }},
+        {label:'Status', status:true, render:function(row){ return statusKind(row).label; }},
+        {label:'Amount', align:'right', render:function(row){
+          var amount = txAmount(row), fee = txFeeAmount(row), net = firstNumber([row.churchNetAmount, row.church_net_amount], amount), gross = firstNumber([row.amountGross, row.amount_gross], amount);
+          var sub = fee > 0 ? 'fee ' + formatMoney(fee) + ' · church ' + formatMoney(net) : (gross !== amount ? 'charged ' + formatMoney(gross) : '');
+          return two(formatMoney(amount), sub); }},
+        {label:'', render:transactionExplorerActions}
+      ], rows, txState.loading ? 'Loading transactions…' : 'No transactions match these filters.', {noPaging:true});
+      appendTransactionExplorerFoot(card, rows);
       /* Classic's "Church donors": who gives, how much, last gift. */
       appendPageSubhead(card, 'Church donors', 'Every giver with what they have given in total, how many gifts, and when they last gave.');
       appendGeneratedTable(card, [
