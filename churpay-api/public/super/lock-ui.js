@@ -22,7 +22,8 @@
     var puff=hair===1?'<circle cx="20" cy="12" r="9.5" fill="#3D405B"/>':'';
     return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="'+bg+'"/>'+puff+'<path d="M6 41c0-9 6-14 14-14s14 5 14 14z" fill="'+shirt+'"/><circle cx="20" cy="17" r="8" fill="'+skin+'"/>'+hairSvg+'</svg>';
   }
-  function avatar(name){ var av=make('span','av ill'); av.innerHTML=avatarSvg(name); return av; }
+  // the demo's people avatar (founder 2026-11-11): initials in a soft grey circle, no drawn faces
+  function avatar(name){ var av=make('span','av ini'); av.textContent=String(name||'').replace(/^(the|a)\s+/i,'').split(/\s+/).filter(function(w){ return /[a-z0-9]/i.test(w); }).slice(0,2).map(function(w){ return w.charAt(0); }).join('').toUpperCase() || '?'; return av; }
   // the lock's big number with its note under a card's title
   function big(value, note){ var d=make('div','close-num'); d.appendChild(make('b','num',value)); d.appendChild(make('span','',note||'')); return d; }
   // open a tab's pill by its label (the corner chip of an overview card)

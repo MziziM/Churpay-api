@@ -124,3 +124,13 @@ test("tables never scroll sideways: they fit their box and long text wraps (foun
   assert.match(css, /\.beta-app-list tbody td\{white-space:normal!important;overflow-wrap:anywhere\}/);
   assert.match(read("admin/beta-app.js"), /donors = donors\.slice\(\)\.sort\(/);
 });
+
+test("tables show ten rows as standard, and people show initials (or their photo), not drawn faces", () => {
+  const tables = read("admin/beta-tables.js");
+  assert.match(tables, /localStorage\.getItem\('churpay\.beta\.pageSize\.v2'\)\); return BETA_PAGE_SIZES\.indexOf\(v\) >= 0 \? v : 10; \}catch\(_err\)\{ return 10; \}/);
+  const app = read("admin/beta-app.js");
+  assert.match(app, /var av=make\('span','av ini'\);/);
+  assert.doesNotMatch(app, /make\('span','av ill'\)/);
+  assert.match(read("super/lock-ui.js"), /function avatar\(name\)\{ var av=make\('span','av ini'\);/);
+  assert.match(css, /\.av\.ini,\.beta-person \.av\.ini\{/);
+});

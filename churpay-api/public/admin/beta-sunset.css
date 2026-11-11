@@ -2043,3 +2043,7 @@ body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[t
 .beta-app-list thead th{white-space:normal!important}
 .beta-app-list td.beta-list-actions,.beta-app-list td:has(> .page-table-actions),.beta-app-list td:has(> .beta-row-actions){white-space:nowrap!important;overflow-wrap:normal}
 :is(.panel.has-sunset,.beta-full-panel,body) .beta-app-list tbody td:first-child{font-weight:400!important}
+
+/* people avatars as the demo's: initials in a soft grey circle (a photo where the person has one); the drawn faces
+   are retired (founder 2026-11-11) */
+.av.ini,.beta-person .av.ini{display:inline-grid!important;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--soft,#F0F2F0)!important;color:var(--ink)!important;font:600 11px var(--font,"Figtree",sans-serif)!important;letter-spacing:.02em;padding:0!important;overflow:hidden}

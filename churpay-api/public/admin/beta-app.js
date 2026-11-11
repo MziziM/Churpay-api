@@ -200,7 +200,7 @@
       funds:[],
       recent:[],
       recentMeta:{},
-      transactionExplorer:{ rows:[], meta:{}, limit:20, offset:0, search:'', status:'', from:'', to:'', loaded:false, loading:false },
+      transactionExplorer:{ rows:[], meta:{}, limit:(window.BetaTables && BetaTables.betaTablePageSize ? BetaTables.betaTablePageSize() : 10), offset:0, search:'', status:'', from:'', to:'', loaded:false, loading:false },
       donors:{ donors:[], meta:{} },
       givingLinks:{ givingLinks:[], links:[], meta:{} },
       statementSummary:{ summary:{}, expenses:{ summary:{} } },
@@ -824,7 +824,9 @@
       return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="'+bg+'"/>'+puff+'<path d="M6 41c0-9 6-14 14-14s14 5 14 14z" fill="'+shirt+'"/><circle cx="20" cy="17" r="8" fill="'+skin+'"/>'+hairSvg+'</svg>';
     }
     function personAvatar(row, name){
-      var av=make('span','av ill'); av.innerHTML=avatarSvg(name);
+      // the demo's people avatar (founder 2026-11-11: "Church donors old table and illustrations"): the person's photo
+      // where they have one, otherwise their initials in a soft grey circle; the old drawn faces are retired
+      var av=make('span','av ini'); av.textContent=String(name||'').replace(/^(the|a)\s+/i,'').split(/\s+/).filter(function(w){ return /[a-z0-9]/i.test(w); }).slice(0,2).map(function(w){ return w.charAt(0); }).join('').toUpperCase() || '?';
       var id=String((row&&(row.memberPk||row.member_pk||row.id))||'');
       if(row && row.hasPhoto && /^[0-9a-f-]{36}$/i.test(id)){
         av.setAttribute('data-photo-id', id);
@@ -4553,7 +4555,7 @@
     function expenseRowsAll(){ return firstArrayValue(live.expenses, ['expenses']).concat(arrayOf(live.expenses && live.expenses.pending)); }
     function transactionExplorerState(){
       if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', fundId:'', channel:'', from:'', to:'', loaded:false, loading:false };
-      if(!live.transactionExplorer.limit) live.transactionExplorer.limit = 25;
+      if(!live.transactionExplorer.limit) live.transactionExplorer.limit = 10;
       return live.transactionExplorer;
     }
     function transactionExplorerQuery(offset){
@@ -9526,9 +9528,9 @@
     document.addEventListener('change', function(ev){
       var sizeSel = ev.target && ev.target.closest ? ev.target.closest('[data-table-size]') : null;
       if(!sizeSel) return;
-      try{ window.localStorage.setItem('churpay.beta.pageSize', String(sizeSel.value)); }catch(_err){}
+      try{ window.localStorage.setItem('churpay.beta.pageSize.v2', String(sizeSel.value)); }catch(_err){}
       Object.keys(betaTablePages).forEach(function(k){ betaTablePages[k] = 0; });
-      var tx = transactionExplorerState(); tx.limit = Number(sizeSel.value) || 20; if(tx.loaded) loadTransactionExplorer(0);
+      var tx = transactionExplorerState(); tx.limit = Number(sizeSel.value) || 10; if(tx.loaded) loadTransactionExplorer(0);
       refreshActiveSectionPage();
     });
     document.addEventListener('input', function(ev){

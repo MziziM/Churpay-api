@@ -25,7 +25,9 @@
   }
 
   function betaTablePageSize(){
-    try{ var v = Number(window.localStorage.getItem('churpay.beta.pageSize')); return BETA_PAGE_SIZES.indexOf(v) >= 0 ? v : 20; }catch(_err){ return 20; }
+    // ten rows as standard (founder 2026-11-11: "tables show only ten lines as standard"); a size someone picks after
+    // that is kept (new key, so earlier picks of 20 do not override the standard)
+    try{ var v = Number(window.localStorage.getItem('churpay.beta.pageSize.v2')); return BETA_PAGE_SIZES.indexOf(v) >= 0 ? v : 10; }catch(_err){ return 10; }
   }
   function betaTableKey(card, columns, options){
     if(options && options.key) return String(options.key);
@@ -293,7 +295,7 @@
     root.addEventListener('change', function(ev){
       var sizeSel = ev.target && ev.target.closest ? ev.target.closest('[data-table-size]') : null;
       if(!sizeSel) return;
-      try{ window.localStorage.setItem('churpay.beta.pageSize', String(sizeSel.value)); }catch(_err){}
+      try{ window.localStorage.setItem('churpay.beta.pageSize.v2', String(sizeSel.value)); }catch(_err){}
       Object.keys(pages).forEach(function(k){ pages[k] = 0; });
       Array.prototype.slice.call(root.querySelectorAll('.beta-table-host')).forEach(rerender);
     });
