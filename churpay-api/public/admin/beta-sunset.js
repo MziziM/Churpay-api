@@ -2208,7 +2208,7 @@
   // only when it carries a figure (a count, an amount, a date: "2 waiting", "R3 593 · 17 Sept"); a sentence that
   // explains the card is not shown. Cards are drawn and redrawn by many pages, so this runs on every change.
   (function () {
-    var SEL = '.card > .sub, .card > h3 + p.sub, .page-subhead > p';
+    var SEL = '.card > .sub, .card > h3 + p.sub, .page-subhead > p, .inline-action-card > h4 + p';
     var queued = false;
     function sweep() {
       queued = false;
@@ -2246,9 +2246,46 @@
      every handler keeps working — founder 2026-11-11: what works must keep working), and the row is tucked away.
      Rows with more than three buttons stay where they are. */
   function dockActions() {
-    if (IS_ADMIN) return;
     $$('.panel[data-panel]').forEach(function (panel) {
       var hero = $(':scope > .greet.sun.page-hd-card', panel); var hd = hero && $('.page-hd', hero); if (!hd) return;
+      // church portal (founder 2026-11-11, portal demo: "Start a count" on the header card): the open page's own
+      // button row (Record giving, Approve pending cash...) moves onto the header card too
+      if (IS_ADMIN) {
+        var oldA = $(':scope > .hd-acts', hd);
+        var rowA = $$('.section-page-generated > .card > .page-actions', panel).filter(function (r) { var sec = r.closest('.section-page-generated'); return sec && sec.offsetParent !== null && !sec.hidden; })[0];
+        if (!rowA) { if (oldA) oldA.parentNode.removeChild(oldA); return; }
+        var btnsA = $$('button, a.btn', rowA).filter(function (b) { return !b.hidden && b.textContent.trim(); });
+        if (!btnsA.length) { if (oldA) oldA.parentNode.removeChild(oldA); rowA.classList.remove('hd-docked'); return; }
+        var sigA = btnsA.map(function (b) { return (b.classList.contains('primary') ? '*' : '') + b.textContent.trim(); }).join('|');
+        rowA.classList.add('hd-docked');
+        if (oldA && oldA.getAttribute('data-sig') === sigA) return;
+        if (oldA) oldA.parentNode.removeChild(oldA);
+        var boxA = document.createElement('div'); boxA.className = 'hd-acts'; boxA.setAttribute('data-sig', sigA);
+        // more than three: the main one (and the next) on the card, every other one under More, as the demo keeps one
+        // or two buttons on a page's header
+        var mainA = btnsA.filter(function (b) { return b.classList.contains('primary'); }).concat(btnsA.filter(function (b) { return !b.classList.contains('primary'); }));
+        var shownA = btnsA.length > 3 ? mainA.slice(0, 2) : btnsA;
+        var restA = btnsA.length > 3 ? mainA.slice(2) : [];
+        shownA.forEach(function (b) {
+          var x = document.createElement('button'); x.type = 'button'; x.className = 'btn ' + (b.classList.contains('primary') ? 'solid' : 'ghost');
+          x.textContent = b.textContent.trim(); x.addEventListener('click', function () { b.click(); }); boxA.appendChild(x);
+        });
+        if (restA.length) {
+          var more = document.createElement('div'); more.className = 'hd-more';
+          var mBtn = document.createElement('button'); mBtn.type = 'button'; mBtn.className = 'btn ghost'; mBtn.textContent = 'More'; mBtn.setAttribute('aria-expanded', 'false'); mBtn.setAttribute('aria-haspopup', 'true');
+          var menu = document.createElement('div'); menu.className = 'hd-more-menu'; menu.hidden = true; menu.setAttribute('role', 'menu');
+          restA.forEach(function (b) {
+            var it = document.createElement('button'); it.type = 'button'; it.setAttribute('role', 'menuitem'); it.textContent = b.textContent.trim();
+            it.addEventListener('click', function () { menu.hidden = true; mBtn.setAttribute('aria-expanded', 'false'); b.click(); }); menu.appendChild(it);
+          });
+          mBtn.addEventListener('click', function (ev) { ev.stopPropagation(); var open = menu.hidden; menu.hidden = !open; mBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+          document.addEventListener('click', function (ev) { if (!more.contains(ev.target)) { menu.hidden = true; mBtn.setAttribute('aria-expanded', 'false'); } });
+          more.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { menu.hidden = true; mBtn.setAttribute('aria-expanded', 'false'); mBtn.focus(); } });
+          more.appendChild(mBtn); more.appendChild(menu); boxA.appendChild(more);
+        }
+        hd.appendChild(boxA);
+        return;
+      }
       // the open page's own row only (founder 2026-11-11, owner demo: each page its own button; before, the first row
       // anywhere in the tab showed on every page, e.g. Card giving's 'Switch a church on' on Payouts)
       var page = $(':scope > .section-page.active', panel); var scope = page || panel;

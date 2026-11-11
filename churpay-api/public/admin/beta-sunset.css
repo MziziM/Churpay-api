@@ -1927,7 +1927,7 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 .panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head:has(.hd-docked){margin:0!important;padding:0!important;min-height:0!important}
 
 /* no explanation lines under card titles (founder 2026-11-11); beta-sunset.js marks a line with no figure in it */
-.card > .sub.sub-explain,.card > h3 + p.sub.sub-explain,.page-subhead > p.sub-explain{display:none!important}
+.card > .sub.sub-explain,.card > h3 + p.sub.sub-explain,.page-subhead > p.sub-explain,.inline-action-card > h4 + p.sub-explain{display:none!important}
 
 /* ===== Tables as the portal and owner demos (founder 2026-11-11: "fix the portals table to use our demo tables, move
    away from old ones"). Every portal table: one white box with a hairline and 22px corners (the cards' corner) (inside a card, the card
@@ -2000,3 +2000,25 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 .tx-cell small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .tx-foot{display:flex;align-items:center;gap:10px}.tx-foot .tx-foot-sp{flex:1}
 @media (max-width:640px){.toolbar .search{flex-basis:100%}.toolbar .pick{flex:1 1 40%;max-width:none}}
+/* Church portal sections in the demo's way (founder 2026-11-11: "upgrading to demo standard"): a titled section with
+   nothing in it stays out of the way until it has rows (the demo shows panels with something in them), and a
+   section's own buttons ("Deposit selected counts") sit inside its box between the title and the table. */
+.panel.has-sunset .section-page-generated .page-subhead:has(+ .page-table-wrap tbody tr.is-empty:only-child),
+.panel.has-sunset .section-page-generated .page-subhead + .page-table-wrap:has(tbody tr.is-empty:only-child),
+.panel.has-sunset .section-page-generated .page-subhead:has(+ .inline-page-actions + .page-table-wrap tbody tr.is-empty:only-child),
+.panel.has-sunset .section-page-generated .page-subhead + .inline-page-actions:has(+ .page-table-wrap tbody tr.is-empty:only-child),
+.panel.has-sunset .section-page-generated .page-subhead + .inline-page-actions + .page-table-wrap:has(tbody tr.is-empty:only-child){display:none!important}
+.panel.has-sunset .section-page-generated .page-subhead + .inline-page-actions{margin:0!important;padding:4px 16px 12px!important;background:var(--card,#fff);border:1px solid var(--line);border-top:0;border-bottom:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+:is(.panel.has-sunset,.beta-full-panel,body) .section-page-generated .page-subhead + .inline-page-actions + .page-table-wrap.beta-app-list{border-top:0!important;border-radius:0 0 22px 22px!important;box-shadow:none!important;margin-top:0!important}
+.panel.has-sunset .section-page-generated .page-subhead + .inline-page-actions .btn{height:32px!important;min-height:0!important;padding:0 14px!important;border-radius:999px!important;font:500 13.5px var(--font,"Figtree",sans-serif)!important;box-shadow:none!important}
+
+/* the header card's More: the page's other buttons in a small white menu under it */
+.page-hd .hd-acts .hd-more{position:relative}
+.page-hd .hd-acts .hd-more-menu{position:absolute;right:0;top:46px;z-index:40;min-width:240px;display:grid;background:var(--card,#fff);border:1px solid var(--line);border-radius:18px;padding:6px;box-shadow:0 18px 40px rgba(18,21,20,.12)}
+.page-hd .hd-acts .hd-more-menu[hidden]{display:none}
+.page-hd .hd-acts .hd-more-menu button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:12px;font:400 14.5px var(--font,"Figtree",sans-serif);color:var(--ink);white-space:nowrap}
+.page-hd .hd-acts .hd-more-menu button:hover,.page-hd .hd-acts .hd-more-menu button:focus-visible{background:var(--soft,#F0F2F0)}
+/* the church portal's in-page cards (Recurring expenses, Event ticket refunds, Payment settings…) as the demo's
+   panels: white with a hairline, the title 17px, no shadow */
+.panel.has-sunset .inline-action-card{background:var(--card,#fff)!important;border:1px solid var(--line)!important;border-radius:22px!important;box-shadow:none!important;padding:18px 16px!important}
+.panel.has-sunset .inline-action-card > h4{font-size:17px!important;font-weight:600!important;letter-spacing:-.02em!important;margin:0 0 10px!important}

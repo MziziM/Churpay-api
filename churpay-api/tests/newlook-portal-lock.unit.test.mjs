@@ -76,9 +76,9 @@ test("reps' portal rail: Search and Alerts, Ask AI only when CHUR AI is on", () 
 
 test("no explanation lines under card titles or on Pulse's Today rows: only lines with a figure stay (founder 2026-11-11)", () => {
   const kit = read("admin/beta-sunset.js");
-  assert.match(kit, /var SEL = '\.card > \.sub, \.card > h3 \+ p\.sub, \.page-subhead > p';/);
+  assert.match(kit, /var SEL = '\.card > \.sub, \.card > h3 \+ p\.sub, \.page-subhead > p, \.inline-action-card > h4 \+ p';/);
   assert.match(kit, /var explain = !\/\\d\/\.test\(el\.textContent \|\| ''\);/);
-  assert.match(css, /\.card > \.sub\.sub-explain,\.card > h3 \+ p\.sub\.sub-explain,\.page-subhead > p\.sub-explain\{display:none!important\}/);
+  assert.match(css, /\.card > \.sub\.sub-explain,\.card > h3 \+ p\.sub\.sub-explain,\.page-subhead > p\.sub-explain,\.inline-action-card > h4 \+ p\.sub-explain\{display:none!important\}/);
   const today = fs.readFileSync(path.join(pub, "..", "src", "routes.super-today.js"), "utf8");
   assert.match(today, /detail: \/\\d\/\.test\(String\(detail \|\| ""\)\) \? detail : ""/);
 });
@@ -102,4 +102,12 @@ test("Finance › Transactions is the portal demo's page: chips, round search an
   assert.match(app, /channel:String\(state\.channel \|\| ''\)\.trim\(\),/);
   assert.match(app, /function appendTransactionExplorerFoot\(card, rows\)\{/);
   assert.doesNotMatch(app, /'Transaction filters'/);
+});
+
+test("church portal: a page's buttons sit on its header card (the rest under More); empty titled sections stay hidden", () => {
+  const kit = read("admin/beta-sunset.js");
+  assert.doesNotMatch(kit, /function dockActions\(\) \{\n    if \(IS_ADMIN\) return;/);
+  assert.match(kit, /var rowA = \$\$\('\.section-page-generated > \.card > \.page-actions', panel\)/);
+  assert.match(kit, /mBtn\.textContent = 'More';/);
+  assert.match(css, /\.page-subhead \+ \.page-table-wrap:has\(tbody tr\.is-empty:only-child\)/);
 });
