@@ -475,7 +475,7 @@
       return row(c.churchId ? 'ob-church' : 'ob-profile', c.churchName + (c.isDemo ? ' · demo' : ''), (lim ? count(c.thisMonth) + ' of ' + count(lim) + ' this month' : count(c.thisMonth) + ' this month · no cap') + ' · ' + count(c.lastMonth) + ' last month', kind, lim ? (p >= 100 ? 'At limit' : p + '%') : 'Team');
     }).join('') || row('ob-more', 'No answers yet', 'Each CHUR AI answer is recorded from today', 'off', 'Quiet');
     return '<div class="nv-grid hy2" style="margin-top:14px;grid-template-columns:1fr">' +
-      card('', 'CHUR AI use', 'Answers by church · Starter 50, Growth 300, Church+ 1,000 a month', kpis([['This month', count(t.thisMonth)], ['Last month', count(t.lastMonth)], ['Tokens per answer', perAnswer ? count(perAnswer) : '-']]) + '<div class="rows">' + rows + '</div>') +
+      card('', 'CHUR AI use', '', kpis([['This month', count(t.thisMonth)], ['Last month', count(t.lastMonth)], ['Tokens per answer', perAnswer ? count(perAnswer) : '-']]) + '<div class="rows">' + rows + '</div>') +
       '</div>';
   }
 
@@ -573,7 +573,7 @@
      Mark one fixed and you are emailed if it ever returns. */
   function errorsCard() {
     var list = appErrors(); if (!list.length) return '';
-    return '<section class="card" style="margin-top:16px"><h3>Errors the platform noticed</h3><div class="sub">Grouped · newest first · one quiet for 3 days clears itself · mark one fixed sooner, and you are told if it comes back</div><div class="rows">' + list.slice(0, 30).map(function (e) {
+    return '<section class="card" style="margin-top:16px"><h3>Errors the platform noticed</h3><div class="rows">' + list.slice(0, 30).map(function (e) {
       var acts = '<span class="row-acts"><button type="button" data-error-act="resolve" data-id="' + esc(e.id) + '">Mark fixed</button></span>';
       return row('ob-more', String(e.tag || e.source || 'Error'), [String(e.message || '').slice(0, 160), e.route, plural(e.occurrences, 'time', 'times'), 'last ' + K.dayShort(e.lastSeenAt), e.churchName].filter(Boolean).join(' · '), 'late', e.status ? String(e.status) : 'Error').replace(/<\/div>$/, acts + '</div>');
     }).join('') + '</div></section>';

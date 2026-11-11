@@ -73,3 +73,12 @@ test("reps' portal rail: Search and Alerts, Ask AI only when CHUR AI is on", () 
   assert.match(read("super/sales-beta.html"), /body:not\(:has\(\[data-crm="ask"\]:not\(\[hidden\]\)\)\) \.rail \[data-rail="ai"\]\{display:none\}/);
   assert.match(shell, /if \(cfg\.portal === 'sales' && \(k === 'search' \|\| k === 'bell' \|\| k === 'ai'\)\)/);
 });
+
+test("no explanation lines under card titles or on Pulse's Today rows: only lines with a figure stay (founder 2026-11-11)", () => {
+  const kit = read("admin/beta-sunset.js");
+  assert.match(kit, /var SEL = '\.card > \.sub, \.card > h3 \+ p\.sub';/);
+  assert.match(kit, /var explain = !\/\\d\/\.test\(el\.textContent \|\| ''\);/);
+  assert.match(css, /\.card > \.sub\.sub-explain,\.card > h3 \+ p\.sub\.sub-explain\{display:none!important\}/);
+  const today = fs.readFileSync(path.join(pub, "..", "src", "routes.super-today.js"), "utf8");
+  assert.match(today, /detail: \/\\d\/\.test\(String\(detail \|\| ""\)\) \? detail : ""/);
+});

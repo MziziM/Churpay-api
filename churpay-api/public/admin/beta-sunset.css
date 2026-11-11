@@ -1928,3 +1928,6 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
    already names it and the pill counts it (owner demo: no repeated titles; founder 2026-11-11). Add church stays in the header. */
 .panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head h3{display:none!important}
 .panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head:has(.hd-docked){margin:0!important;padding:0!important;min-height:0!important}
+
+/* no explanation lines under card titles (founder 2026-11-11); beta-sunset.js marks a line with no figure in it */
+.card > .sub.sub-explain,.card > h3 + p.sub.sub-explain{display:none!important}

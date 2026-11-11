@@ -1344,7 +1344,7 @@
         [['Signups',d.me.signups,d.targets.signups],['Demos booked',d.me.demos,d.targets.demos],['Church visits',d.me.visits,d.targets.visits]].forEach(function(w){ var t=make('div','ov-tile'); t.appendChild(make('span','',w[0])); t.appendChild(make('b','num',String(w[1]))); t.appendChild(make('small','','target '+w[2])); figsEl.appendChild(t); });
         mine.appendChild(figsEl);
       } else {
-        mine.appendChild(make('h3','','Team · '+monthName)); mine.appendChild(make('div','sub','Each rep against 10 paying churches, 15 signups, 20 demos booked, 60 visits'));
+        mine.appendChild(make('h3','','Team · '+monthName)); 
         var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos booked','r'],['Visits','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');
         d.leaderboard.forEach(function(r){ var tr=make('tr'); tr.appendChild(make('td','',r.name)); tr.appendChild(make('td','r',r.paying+' / '+r.payingTarget)); tr.appendChild(make('td','r',r.signups+' / '+d.targets.signups)); tr.appendChild(make('td','r',(r.demos||0)+' / '+d.targets.demos+(r.demosHeld?' · '+r.demosHeld+' held':''))); tr.appendChild(make('td','r',(r.visits||0)+' / '+d.targets.visits)); bd.appendChild(tr); });
         if(!d.leaderboard.length){ var er=make('tr'); var ec=make('td','','No reps yet'); ec.colSpan=5; er.appendChild(ec); bd.appendChild(er); }
@@ -1937,7 +1937,7 @@
         c.appendChild(bars([['Calls',ch.callRate,pc(ch.callRate)+' · '+ch.callsReached+'/'+ch.calls],['WhatsApp',ch.whatsappRate,pc(ch.whatsappRate)+' · '+ch.whatsappReplies+'/'+ch.whatsapp],['Email',ch.emailRate,pc(ch.emailRate)+' · '+ch.emailReplies+'/'+ch.emails,true],['Notes',ch.noteRate,pc(ch.noteRate)+' written',true]]));
         g2.appendChild(c); out.appendChild(g2);
         if((n.hours||[]).length||(n.days||[]).length){ var g3=make('div','sales-crm-rgrid two');
-          var h=make('section','card'); h.appendChild(make('h3','','When churches answer · by hour')); h.appendChild(make('div','sub','Hours with 5 calls or more'));
+          var h=make('section','card'); h.appendChild(make('h3','','When churches answer · by hour')); 
           var best=(n.hours||[]).slice().sort(function(a,b){ return b.rate-a.rate; })[0];
           h.appendChild(bars((n.hours||[]).map(function(x){ return [String(x.h).padStart(2,'0')+':00',x.rate,x.rate+'% · '+x.calls,best&&x.rate<best.rate-15]; })));
           if(!(n.hours||[]).length) h.appendChild(make('p','beta-form-help','Not enough calls in this period yet to compare hours.'));

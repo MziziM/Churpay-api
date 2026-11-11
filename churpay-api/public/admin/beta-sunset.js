@@ -2203,6 +2203,26 @@
   function lifeButton(key) { var panel = $('.panel[data-panel="life"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
 
   /* ---------- boot ---------- */
+  // No explanation lines under card titles, in every portal (founder 2026-11-11: "Needs someone before Sunday or
+  // before money moves — these explanations in portals remove them everywhere"). A card's line under its title stays
+  // only when it carries a figure (a count, an amount, a date: "2 waiting", "R3 593 · 17 Sept"); a sentence that
+  // explains the card is not shown. Cards are drawn and redrawn by many pages, so this runs on every change.
+  (function () {
+    var SEL = '.card > .sub, .card > h3 + p.sub';
+    var queued = false;
+    function sweep() {
+      queued = false;
+      var list = document.querySelectorAll(SEL);
+      for (var i = 0; i < list.length; i += 1) {
+        var el = list[i]; var explain = !/\d/.test(el.textContent || '');
+        if (el.classList.contains('sub-explain') !== explain) el.classList.toggle('sub-explain', explain);
+      }
+    }
+    function later() { if (queued) return; queued = true; (window.requestAnimationFrame || setTimeout)(sweep); }
+    try { new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); } catch (_e) {}
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
+  })();
+
   window.BetaSunsetKit = {
     esc: esc, num: num, first: first, arr: arr, live: live, money: money, money2: money2, pct: pct, initials: initials, shortName: shortName,
     dt: dt, dayShort: dayShort, dayWeek: dayWeek, hhmm: hhmm, ago: ago, monthName: monthName, daysUntil: function (v) { return daysUntil(v); },
