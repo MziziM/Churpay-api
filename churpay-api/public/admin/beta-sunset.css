@@ -1878,3 +1878,28 @@ body .sales-crm-lead span > .sales-crm-quick .btn{height:28px!important;min-heig
 body .sales-crm-lead .sales-crm-comment-box textarea{border:1px solid var(--line)!important;border-radius:14px!important;background:var(--card)!important;padding:10px 12px!important}
 body .sales-crm-lead .ls-hist{padding:20px 22px;border-top:1px solid var(--line)}
 body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:column;gap:12px;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+/* reps' portal: the views row's pills keep their hairline (sales-crm.css took it away there) */
+.crm-views-bar.sales-crm-views .page-pill{border:1px solid var(--line)}
+.crm-views-bar.sales-crm-views .page-pill.on{border-color:var(--action)}
+/* a row button with an icon keeps the space before its word (reps' Clock in read "⊕Clock in") */
+.row-acts .btn{gap:6px}
+/* support (and any owner/team list not yet redrawn): the old grey boxed rows as the demos' rows — white, a hairline
+   between, the drawing on a soft square, the name 15px with its line under (founder 2026-11-11: 'check reps portals
+   and support'). The church admin portal never gets .sunset-rows. */
+.lst.sunset-rows{gap:0!important;margin-top:8px;border-top:1px solid var(--line)}
+.lst.sunset-rows > .it{background:transparent!important;border-radius:0!important;border-bottom:1px solid var(--line)!important;padding:12px 2px!important;grid-template-columns:44px minmax(0,1fr) auto auto;gap:12px}
+.lst.sunset-rows > .it > .ic{width:44px!important;height:44px!important;border-radius:12px!important;background:var(--line-2)!important;display:grid!important;place-items:center}
+.lst.sunset-rows > .it > .ic svg{width:32px;height:30px}
+.lst.sunset-rows > .it .tx b{font-size:15px}
+.lst.sunset-rows > .it .tx span{font-size:13px}
+.lst.sunset-rows > .it .meta{font-size:13px}
+/* support's church picker: a white card with the demos' 46px field */
+.support-picker{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:12px 16px!important;margin:0 0 16px}
+.support-picker > i{color:var(--muted);font-size:20px}
+.support-picker select{flex:1;max-width:460px;height:46px;border:1px solid var(--line);border-radius:14px;padding:0 14px;font:inherit;font-size:15px;background:var(--card);color:var(--ink)}
+/* a card's corner word (Refresh, Full view…) as the round outlined button the redrawn pages use, not a faint icon */
+.panel.has-sunset .card > .exp[data-word]{top:12px;right:14px;height:30px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:14px;display:inline-flex;align-items:center}
+.panel.has-sunset .card > .exp[data-word]:hover{border-color:var(--ink)}
+/* support Notes: the picker inside its card is a plain row (no card in a card); the note box the demos' field */
+.card .support-picker{border:0;background:none;padding:0!important;margin:0 0 12px}
+.panel.has-sunset .card > textarea{border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:15px;background:var(--card);color:var(--ink)}
