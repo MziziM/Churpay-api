@@ -11,7 +11,7 @@ const ART = {
 };
 const C = { paper: "#F4F5F3", white: "#FFFFFF", ink: "#121514", muted: "#5B6360", faint: "#8A918E", line: "#E1E4E1", soft: "#F0F2F0", tealPale: "#E3F4F1", tealInk: "#067A6C" };
 const SANS = "Figtree,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
-const MONO = "'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace";
+const MONO = "Figtree,-apple-system,'Segoe UI',Roboto,Arial,sans-serif"; // no IBM Plex Mono (founder 2026-11-11)
 
 function esc(value) {
   return String(value == null ? "" : value)
@@ -79,7 +79,7 @@ function shell({ churchName, kind, headline, intro, art, body, buttonLabel, butt
       ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 4px;"><tr><td style="border-radius:999px;background:${C.ink};"><a href="${esc(buttonUrl)}" style="display:inline-block;padding:13px 24px;font-family:${SANS};font-size:14px;font-weight:600;color:${C.white};text-decoration:none;border-radius:999px;">${esc(buttonLabel)}</a></td></tr></table>`
       : "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet"><title>${esc(headline)}</title></head>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet"><title>${esc(headline)}</title></head>
 <body style="margin:0;padding:0;background:${C.paper};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.paper};"><tr><td align="center" style="padding:28px 12px 36px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">

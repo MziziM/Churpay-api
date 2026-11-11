@@ -5,7 +5,7 @@
    Shared by beta-app.js, beta-reports.js, beta-purchase.js, beta-pass-it-on.js and beta-child-safety.js. The page prints
    itself once the sheet and fonts are in, so the first print is never unstyled. */
 (function(){
-  var V = '9205ab069e96'; // sha1 of public/assets/print-doc.css (first 12); change with the sheet
+  var V = '74869bbbdf42'; // sha1 of public/assets/print-doc.css (first 12); change with the sheet
   function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function href(){ return location.origin + '/assets/print-doc.css?v=' + V; }
   function initials(name){ return String(name || 'C').split(/\s+/).filter(Boolean).map(function(w){ return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || 'C'; }

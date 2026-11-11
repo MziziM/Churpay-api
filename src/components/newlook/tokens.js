@@ -22,15 +22,16 @@ export const C = {
   darkMuted: "#AEB6B2",
 };
 
-// Figtree is loaded in App.js already; IBM Plex Mono comes from ./fonts.js (NEWLOOK_FONTS) once App.js loads it.
+// Figtree is loaded in App.js; the new look uses no other face.
 export const F = {
   light: "Figtree_300Light",
   regular: "Figtree_400Regular",
   medium: "Figtree_500Medium",
   semibold: "Figtree_600SemiBold",
   bold: "Figtree_700Bold",
-  mono: "IBMPlexMono_400Regular",
-  monoMedium: "IBMPlexMono_500Medium",
+  // small caps labels: Figtree (founder 2026-11-11: "ibm font i dont think we need it at all")
+  mono: "Figtree_500Medium",
+  monoMedium: "Figtree_600SemiBold",
 };
 
 const DEMO_WIDTH = 393;

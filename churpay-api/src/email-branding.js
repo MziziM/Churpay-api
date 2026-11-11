@@ -50,7 +50,7 @@ const EMAIL_ILLUSTRATIONS = Object.freeze({
 // style after the font (headings, buttons and colours in every email lost their styling)
 const FONT_BODY = "Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
 const FONT_DISPLAY = FONT_BODY;
-const FONT_MONO = "'IBM Plex Mono', Menlo, Consolas, 'Courier New', monospace";
+const FONT_MONO = FONT_BODY; // small labels in Figtree caps (founder 2026-11-11: no IBM Plex Mono)
 
 function normalize(value) {
   return String(value || "").trim();

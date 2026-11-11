@@ -2,13 +2,12 @@
    built onto the beta. Loads after dashboard.css. Every beta panel, id and data-tab stays; beta-sunset.js
    builds the Nova rail, the pill tab bar, the sunset hero, the pill sub-nav and the locked overview cards. */
 @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
-@font-face{font-family:"IBM Plex Mono";src:url("/assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
 
 /* ---------- tokens (nexa.css + nova.css + sunset.css) ---------- */
 :root{
   --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   /* new look (founder 2026-11-11, portal artifacts): paper, ink, teal for what is chosen; the old sunset colours retire */
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --mono:"Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   --page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--line-2:#F0F2F0;--line2:#F0F2F0;
   --ink:#121514;--muted:#5B6360;--faint:#666E6B; /* faint: the demo's #8A918E is too pale for text (4.5:1, tests/error-tracking) */
   --action:#121514;--action-hi:#2B302E;--on-action:#FFFFFF;
@@ -1587,7 +1586,7 @@ body.no-money [data-money]{display:none!important}
 
 /* ---------- new look, the portal (founder 2026-11-11: build it as the portal artifacts) ----------
    Status is a word: grey when fine, ink and bold when someone must act — no coloured pills, no icons in them.
-   The top navigation is words only, as the demo (black shows where you are). Labels in IBM Plex Mono. */
+   The top navigation is words only, as the demo (black shows where you are). Labels in small caps. */
 .st i,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st i{display:none!important}
 .st,.st.ok,.st.muted,.st.neutral{color:var(--muted);background:transparent!important;border:0!important;padding:0!important;font-weight:500}
 .st.warn,.st.bad{color:var(--ink);font-weight:700}

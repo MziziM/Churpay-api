@@ -146,7 +146,7 @@
     try{ new window.Chart(canvas,{type:'bar',data:{labels:labels,datasets:[
       {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),backgroundColor:ms.map(function(_m,i){ return i===ms.length-1?'#09A895':'#9ED9CF'; }),borderRadius:4,maxBarThickness:36}
     ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){ return c.dataset.label+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
-      scales:{x:{grid:{display:false},ticks:{color:ink,font:{family:'IBM Plex Mono'}}},y:{ticks:{color:ink,font:{family:'IBM Plex Mono'},callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:'#F0F2F0'},border:{display:false}}}}}); }catch(_e){}
+      scales:{x:{grid:{display:false},ticks:{color:ink,font:{family:'Figtree'}}},y:{ticks:{color:ink,font:{family:'Figtree'},callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:'#F0F2F0'},border:{display:false}}}}}); }catch(_e){}
   }
 
   /* ---- Income ---- */

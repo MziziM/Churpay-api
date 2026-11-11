@@ -18,7 +18,7 @@ export function Drawing({ id, width, paper, ink, style }) {
 
 const hit = ({ pressed }) => (pressed ? { opacity: 0.85, transform: [{ scale: 0.98 }] } : null);
 
-/** Small letter-spaced caps in IBM Plex Mono. */
+/** Small letter-spaced caps (Figtree). */
 export function Label({ children, style }) {
   return (
     <Text style={[{ fontFamily: F.mono, fontSize: s(12), letterSpacing: s(12) * 0.08, textTransform: "uppercase", color: C.muted }, style]}>
