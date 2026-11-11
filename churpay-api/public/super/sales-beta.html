@@ -49,7 +49,20 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   @media (max-width:760px){.beta-full-panel{padding:8px}.beta-full-head .page-head{display:block}.beta-full-actions{justify-content:flex-start;margin-top:12px}.beta-form-card{padding:14px}}
   /* a rep has no classic portal, church search, notifications or assistant to go to */
   .nv-top [data-week]{display:none} /* the pipeline is not a weekly report; its own pills say what is due */
-  .rail [data-rail="back"],.rail [data-rail="search"],.rail [data-rail="bell"],.rail [data-rail="ai"]{display:none}
+  .rail [data-rail="back"]{display:none}
+  /* reps' demo: the header card names each page, so a page's own title and line go; a head with no buttons goes too */
+  .panel > .page-head > div:first-child:has(> h3){display:none}
+  .panel > .page-head:not(:has(> :nth-child(2))){display:none}
+  .panel > .page-head{justify-content:flex-end}
+  /* Account (reps' demo): the cards two across, the wrappers dissolve into the grid; buttons are small pills */
+  .panel[data-panel="account"] .nv-grid.hy{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .panel[data-panel="account"] .nv-grid.hy > div{display:contents}
+  .panel[data-panel="account"] .nv-grid.hy section.card{grid-column:auto!important;margin:0!important;min-width:0}
+  .panel[data-panel="account"] .btn.block{display:inline-flex;width:auto;height:32px;padding:0 14px;margin-top:12px;font-size:13px;border-radius:999px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+  .panel[data-panel="account"] #slCopyLinkBtn.btn.block{background:var(--action);color:var(--on-action);box-shadow:none}
+  @media (max-width:900px){.panel[data-panel="account"] .nv-grid.hy{grid-template-columns:1fr}}
+  /* Ask AI only when the CRM has CHUR AI on (its Ask button shows) */
+  body:not(:has([data-crm="ask"]:not([hidden]))) .rail [data-rail="ai"]{display:none}
 </style>
 <link rel="stylesheet" href="/admin/beta-tables.css?v=20260917tables3" />
 <link rel="stylesheet" href="/brand/tokens.css" />

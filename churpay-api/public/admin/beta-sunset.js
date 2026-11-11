@@ -232,6 +232,14 @@
     rail.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var k = b.getAttribute('data-rail');
+      // the reps' portal (reps' demo): Search finds a church in the pipeline, Alerts opens the CRM's notifications,
+      // Ask AI opens the CRM's Ask (shown only when CHUR AI is on)
+      if (cfg.portal === 'sales' && (k === 'search' || k === 'bell' || k === 'ai')) {
+        if (k === 'search') { goTab('pipeline'); window.setTimeout(function () { var i = $('.sales-crm-card .beta-tools input'); if (i) { i.focus(); i.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 150); }
+        if (k === 'bell') { var nb = $('.sales-crm-notif-btn'); if (nb) nb.click(); }
+        if (k === 'ai') { var ab = $('[data-crm="ask"]'); if (ab) ab.click(); }
+        return;
+      }
       if (k === 'search') { var s = $('#portalSearchBtn'); if (s) { s.click(); } else { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true })); } }
       if (k === 'bell') {
         var n = $('.topnav [data-action="notifications"]'); if (n) { n.click(); return; }
@@ -306,7 +314,7 @@
       // the Alerts button: a count from the portal's own alerts, and no button where there is nowhere to go (sales)
       var railBell = $('.rail [data-rail="bell"]'); var al = EXT.alerts;
       // owner portal: the bell is the CRM's notifications (sales-crm.js paints its count and label), not the alerts
-      if (railBell && cfg.portal === 'super' && window.SalesCrm) { railBell.hidden = false; }
+      if (railBell && (cfg.portal === 'super' || cfg.portal === 'sales') && window.SalesCrm) { railBell.hidden = false; }
       else if (railBell) {
         railBell.hidden = !(al && al.go);
         var dot = railBell.querySelector('b'); var n0 = 0; try { n0 = al && al.count ? Number(al.count()) || 0 : 0; } catch (err) {}
