@@ -153,7 +153,7 @@ router.get("/setup", async (req, res) => {
         name: church.name,
         initials: initialsFor(church.name),
         logoUrl: church.logoUrl || null,
-        illustrationPalette: ["soweto-sunset", "highveld", "jozi-market", "black-white"].includes(palette) ? palette : "soweto-sunset",
+        illustrationPalette: ["churpay-teal", "soweto-sunset", "highveld", "jozi-market", "black-white"].includes(palette) ? palette : "churpay-teal",
         coverUrl: look?.coverUrl || null,
         coverFocus: look?.coverFocus || null,
         welcomeLine: look?.welcomeLine || null,

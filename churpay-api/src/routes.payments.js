@@ -20475,7 +20475,8 @@ router.post("/churches/paystack/disconnect", requireAdmin, async (req, res) => {
 const CHURCH_OPTION_KEYS = ["quickAmounts", "guestGiving", "anonymousGiving", "illustrationPalette", "loginShortcuts", "kioskLanguage"];
 // The language the church's kiosk tablets show (founder 2026-09-28): a shared tablet has no language setting of its own.
 const CHURCH_KIOSK_LANGUAGES = new Set(["en", "zu", "st"]);
-const CHURCH_ILLUSTRATION_PALETTES = new Set(["soweto-sunset", "highveld", "jozi-market", "black-white"]);
+// new look 2026-11-11: Churpay teal is the default picture colour (the demos' plate #9ED9CF)
+const CHURCH_ILLUSTRATION_PALETTES = new Set(["churpay-teal", "soweto-sunset", "highveld", "jozi-market", "black-white"]);
 const CHURCH_LOGIN_SHORTCUTS = new Set(["give", "scan", "apologies", "checkin", "prayer", "events"]);
 function normalizeChurchOptions(body, existing = {}) {
   const values = {};
@@ -20511,7 +20512,7 @@ function serializeChurchOptions(settings = {}) {
     quickAmounts: Array.isArray(settings?.quickAmounts) && settings.quickAmounts.length ? settings.quickAmounts.map(Number) : [50, 100, 200, 500],
     guestGiving: settings?.guestGiving !== false,
     anonymousGiving: settings?.anonymousGiving !== false,
-    illustrationPalette: CHURCH_ILLUSTRATION_PALETTES.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "soweto-sunset",
+    illustrationPalette: CHURCH_ILLUSTRATION_PALETTES.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "churpay-teal",
     loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
     kioskLanguage: CHURCH_KIOSK_LANGUAGES.has(String(settings?.kioskLanguage || "")) ? settings.kioskLanguage : "en",
   };

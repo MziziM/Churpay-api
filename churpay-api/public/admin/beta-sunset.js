@@ -3,7 +3,7 @@
    Nova rail + pill tab bar + sunset hero + pill sub-nav, and draws the locked overview cards for each tab. */
 (function () {
   var cfg = window.BETA_SUNSET || { portal: 'admin' };
-  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20261019ask';
+  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20261111so';
   var TAB_BY_PANEL = { home: 'home', giving: 'finance', people: 'people', life: 'life', forms: 'forms', admin: 'admin' };
   var IS_ADMIN = (cfg.portal || 'admin') === 'admin';
   // super and support betas share the shell; their heroes are fixed copy (their data lives in their own engines)
@@ -1086,7 +1086,7 @@
   function actBtn(label, action, tab, sub) { return '<a class="btn block"' + jump(action, tab, sub) + '>' + esc(label) + '</a>'; }
   function goBtn(label, panel, section) { return '<a class="btn block"' + go(panel, section) + '>' + esc(label) + '</a>'; }
   function kioskLanguageName(code) { return ({ en: 'English', zu: 'isiZulu', st: 'Sesotho' })[String(code || 'en').toLowerCase()] || 'English'; }
-  function paletteName(key) { return ({ 'soweto-sunset': 'Soweto sunset', highveld: 'Highveld', 'jozi-market': 'Jozi market', 'black-white': 'Black and white' })[String(key || '').toLowerCase()] || 'Soweto sunset'; }
+  function paletteName(key) { return ({ 'churpay-teal': 'Churpay teal', 'soweto-sunset': 'Soweto sunset', highveld: 'Highveld', 'jozi-market': 'Jozi market', 'black-white': 'Black and white' })[String(key || '').toLowerCase()] || 'Churpay teal'; }
   function shortcutsLine() { var names = { give: 'Give', scan: 'Scan', apologies: 'Apologies', checkin: 'Check in', prayer: 'Prayer', events: 'Events' }; var keys = arr(live().portalSettings && live().portalSettings.loginShortcuts); return (keys.length ? keys : ['give', 'scan', 'apologies', 'checkin', 'prayer']).map(function (k) { return names[k] || k; }).join(', '); }
   function setupTarget(title) {
     var t = String(title || '');

@@ -3561,7 +3561,7 @@
         {label:'Anonymous option on the Give screen', name:'anonymousGiving', inputType:'checkbox', value:function(){ return !(live.portalSettings && live.portalSettings.anonymousGiving === false); }}
       ] },
       saveBranding:{ title:'Edit branding', detail:'The illustration palette and the login shortcuts members see in the app.', cta:'Save branding', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
+        {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Churpay teal', value:'churpay-teal'}, {label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
         {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
       ] },
       // the church's own look on member Home (founder 2026-10-27): cover photo, welcome line, links
@@ -7744,7 +7744,7 @@
       ], counters.slice(0,120), 'No personal church members are available for counter access.');
     }
     function paletteWord(key){
-      return ({ 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String(key || 'soweto-sunset').toLowerCase()] || 'Soweto sunset';
+      return ({ 'churpay-teal':'Churpay teal', 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String(key || 'churpay-teal').toLowerCase()] || 'Churpay sunset';
     }
     function renderBrandingPage(card){
       var church = live.church || {};
@@ -12810,7 +12810,7 @@
           .then(function(){ return refreshLiveResult('Giving options saved.'); });
       },
       saveBranding:function(payload){
-        return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'soweto-sunset'), loginShortcuts:String(payload.loginShortcuts || '') } })
+        return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'churpay-teal'), loginShortcuts:String(payload.loginShortcuts || '') } })
           .then(function(){ return refreshLiveResult('Branding saved.'); });
       },
       saveChurchLook:function(payload){

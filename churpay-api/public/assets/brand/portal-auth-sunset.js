@@ -1,7 +1,7 @@
 /* portal-auth-sunset.js — dresses the portal sign-in view in the locked sunset language: the illustration
    sprite, the wordmark, the church circle and the art panel. It never touches the ids the login scripts use. */
 (function () {
-  var SPRITE_URL = '/admin/illustrations-sunset.svg.html';
+  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20261111so';
   function $(s, r) { return (r || document).querySelector(s); }
   function svg(id, vb) { return '<svg viewBox="' + (vb || '0 0 64 60') + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
   function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }

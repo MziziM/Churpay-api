@@ -2,7 +2,7 @@
    (wordmark + the church's logo), fund chips with illustrations, quick amounts, the amount with cents, and the
    "ways to pay" line. It never replaces the page script: chips drive #fundSelect, quick amounts drive #amount. */
 (function () {
-  var SPRITE_URL = '/admin/illustrations-sunset.svg.html';
+  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20261111so';
   var FUND_ILLOS = [[/tithe/i, 'ob-coins'], [/offering|general/i, 'ob-gift'], [/build|church|campus|venue/i, 'ob-church'], [/mission|outreach|global|world/i, 'ob-globe'], [/youth|kids|children|camp/i, 'ob-tent'], [/benevolence|welfare|care|love|need/i, 'il-give'], [/project/i, 'ob-cert'], [/event|conference/i, 'ob-cal']];
   var QUICK = [50, 100, 200, 500];
   var state = { church: null };

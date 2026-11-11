@@ -807,12 +807,12 @@ function requiresAdminTwoFactor(role) {
 
 // Options the church sets in the beta Admin tab (Settings › Giving, Branding); the app reads them from here.
 function churchOptionsFromSettings(settings = {}) {
-  const palettes = new Set(["soweto-sunset", "highveld", "jozi-market", "black-white"]);
+  const palettes = new Set(["churpay-teal", "soweto-sunset", "highveld", "jozi-market", "black-white"]);
   return {
     quickAmounts: Array.isArray(settings?.quickAmounts) && settings.quickAmounts.length ? settings.quickAmounts.map(Number) : [50, 100, 200, 500],
     guestGiving: settings?.guestGiving !== false,
     anonymousGiving: settings?.anonymousGiving !== false,
-    illustrationPalette: palettes.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "soweto-sunset",
+    illustrationPalette: palettes.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "churpay-teal",
     loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
     kioskLanguage: ["en", "zu", "st"].includes(String(settings?.kioskLanguage || "")) ? settings.kioskLanguage : "en",
   };

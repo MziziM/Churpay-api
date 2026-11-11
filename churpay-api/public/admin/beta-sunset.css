@@ -27,6 +27,11 @@
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);--grp:#141518;--field:#1A1B1F;--chip:#1F2126;
   --chart-data:#E38A70;--chart-data-soft:#3A2E2A;--chart-data-mid:#B8735E;--chart-data-dark:#F0A98C;--chart-fill:#2A2320;--coral:#F0A98C;
 }
+/* Sunday objects drawings (new look foundation, founder 2026-11-11): one ink line, one teal plate, paper. The picture
+   sheet reads these; paper matches whatever the drawing sits on, the line turns light in dark mode. */
+:root{--so-plate:#9ED9CF;--so-ink:#121514;--so-paper:var(--card)}
+:root[data-theme="dark"]{--so-plate:#3F8C82;--so-ink:rgba(255,255,255,.92);--so-paper:var(--card)}
+.it .ic{--so-paper:var(--art-pale2)}
 /* the page stays still when pulled hard down or up: no stretch and spring back (founder 2026-10-19: "make them static when one pulls them hard down") */
 html,body{background:var(--page);color:var(--ink);overscroll-behavior:none}
 .beta-full-panel,.beta-full-shell{overscroll-behavior:none}
