@@ -96,6 +96,18 @@ The founder asked for the UI/UX to be checked for consistency and then locked "s
 - Something only the portal can do (staff roles, kiosk logins, counter PINs, bank statements) opens a note saying where in the portal, never a page that cannot do it.
 - Guarded by `tests/ui-lock.unit.test.mjs`.
 
+### Member app, new look (LOCKED 2026-11-11, tag lock-2026-11-11-newlook-member)
+Replaces the member parts of "Apps" above. Built to the member app artifacts (6CubUAhqeX4yPBzB1ov6u8, cover artifact WhceVQUSTSDvysSkBvB1sE) with the founder's changes on the day.
+- Pieces: `src/components/newlook/` (tokens, parts: Card, Row, Label, Button, SmallButton, Chips, Seg, HeaderCard; ChurchTop). Paper #F4F5F3, ink #121514, teal #09A895 for what is chosen; Figtree and IBM Plex Mono.
+- **The church's branding stays** ("on member app we should not strip away church branding"): `ChurchTop` opens member Home, the sign-in screen and the sign-in form — the church's cover edge to edge under the clock (held at its focus point), its logo on the cover's edge, its name and welcome line. No cover: logo or the church drawing. Uniform everywhere ("uniformity is the order of the day").
+- **Home is giving only**: ChurchTop, Given this year, funds, amount, Once / Weekly / Monthly, Confirm gift. No welcome line, no tiles on Home.
+- **Sign-in screen**: ChurchTop, "Welcome back to <church>.", Login (ink) and Give (teal) tiles, This Sunday with its times in ink chips. The street drawing (church and car) is retired.
+- **Sign-in form**: ChurchTop and just "Sign in".
+- Church Life: the church's top with this Sunday inside it; tool pages keep the tab bar. What's on: Next up card, one card per month, the church's photos and posters on the rows.
+- Transactions, thank-you, Monthly giving, Pledges, Projects, Alerts and Profile: rows grouped in white cards, status as a word, one button per row.
+- Every church's drawings are Churpay teal. No explanation lines under tabs, pills or buttons. The fees table only shows when a member pays a fee.
+- Guarded by `tests/newlook-member-lock.unit.test.mjs`.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners.
