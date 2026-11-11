@@ -1858,3 +1858,5 @@ body .command-palette-backdrop .command-result.is-active em{color:var(--ink);fon
 .sales-crm-modal .beta-form-modal__head p{font-size:14px;color:var(--muted);margin-top:2px}
 body .beta-modal.sales-crm-modal:not(.sales-crm-lead) .sales-crm-modal-body > .sales-crm-head{padding:14px 22px 0!important;margin:0!important}
 body .beta-modal.sales-crm-modal:not(.sales-crm-lead) .sales-crm-modal-body > section.card{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:4px 22px 22px!important;margin:0!important}
+/* stacked record cards keep the page gap (Growth › Kit stock; founder 2026-11-11: spacing) */
+.card.sales-crm-records + .card.sales-crm-records{margin-top:14px}

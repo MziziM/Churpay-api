@@ -270,7 +270,7 @@
     var churches = arr(a.churches).map(function (c) { var share = c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0; return row('ob-church', c.name, count(c.onApp) + ' of ' + plural(c.people, 'person', 'people') + ' on the app', share >= 50 ? 'ok' : share >= 20 ? 'wait' : 'off', share + '%'); }).join('');
     return subview('<style>.wks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}.wk{background:var(--card);border-radius:16px;padding:12px 14px}.wk b{display:block;font-size:24px}.wk span{color:var(--muted);font-size:12px}</style>' +
       kpiRow +
-      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
+      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr;margin-bottom:14px">' +
       card('', 'Downloads each week', 'Last 12 weeks · Google Play and the App Store together', barsCard(weeks, count) + '<div class="fine" style="margin-top:8px">' + esc('Google Play ' + count(p.last30) + ' · App Store ' + count(s.last30) + ' in the last 30 days') + '</div>') +
       card('', 'People on the app', 'Churpay accounts, demo church left out', '<div class="rows">' + people + '</div>') +
       card('', 'Google Play', 'Android', '<div class="rows">' + play + '</div>') +
