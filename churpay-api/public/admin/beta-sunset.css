@@ -1832,3 +1832,29 @@ body.no-money [data-money]{display:none!important}
 /* CRM Notifications in the header card: the light button beside the black Add a church, as the owner demo (founder 2026-11-11) */
 .panel .page-hd .btn.sales-crm-notif-btn{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:none!important}
 .panel .page-hd .btn.sales-crm-notif-btn:hover{border-color:var(--ink)!important}
+/* Search (rail Search, Cmd+K) as the owner demo (founder 2026-11-11: 'search modal and alerts are not working properly
+   with ui/ux'): the demo's pop-up (24px corners, soft backdrop) and its rows: white with hairlines, the name above its
+   line, the kind as a plain word at the end, the picked row on soft grey. */
+body .command-palette-backdrop{background:rgba(18,21,20,.38);backdrop-filter:blur(2px)}
+body .command-palette-backdrop .command-palette{border:0;border-radius:24px;box-shadow:0 30px 80px rgba(18,21,20,.22)}
+body .command-palette-backdrop .command-palette__field{padding:18px 22px}
+body .command-palette-backdrop .command-palette__field i{color:var(--muted)}
+body .command-palette-backdrop .command-results{display:block;padding:4px 22px 12px}
+body .command-palette-backdrop .command-result{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:transparent;border-radius:0;padding:12px 2px;border-bottom:1px solid var(--line)}
+body .command-palette-backdrop .command-result:last-child{border-bottom:0}
+body .command-palette-backdrop .command-result:hover,body .command-palette-backdrop .command-result.is-active{background:var(--line-2);border-radius:12px;border-bottom-color:transparent}
+body .command-palette-backdrop .command-result .ic{width:44px;height:44px;border-radius:12px;background:var(--line-2);box-shadow:none;display:grid;place-items:center}
+body .command-palette-backdrop .command-result.is-active .ic,body .command-palette-backdrop .command-result:hover .ic{background:var(--card)}
+body .command-palette-backdrop .command-result > div{min-width:0}
+body .command-palette-backdrop .command-result > div b{display:block;font-size:15px;font-weight:500;color:var(--ink)}
+body .command-palette-backdrop .command-result > div span{display:block;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body .command-palette-backdrop .command-result em,body .command-palette-backdrop .command-result.is-active em{font-style:normal;font-size:13px;font-weight:500;color:var(--muted);background:none;box-shadow:none;padding:0;border-radius:0}
+body .command-palette-backdrop .command-result.is-active em{color:var(--ink);font-weight:600}
+/* CRM pop-ups (Alerts / Notifications, Team activity, My history…) as the demo's pop-up: the title block takes the
+   width with × at the right, the body padded, the list on white (no grey band) */
+.sales-crm-modal .beta-form-modal__head > div:first-child{flex:1;min-width:0}
+.sales-crm-modal .beta-form-modal__head .sales-crm-modal-actions{flex:none}
+.sales-crm-modal .beta-form-modal__head h3{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.sales-crm-modal .beta-form-modal__head p{font-size:14px;color:var(--muted);margin-top:2px}
+body .beta-modal.sales-crm-modal:not(.sales-crm-lead) .sales-crm-modal-body > .sales-crm-head{padding:14px 22px 0!important;margin:0!important}
+body .beta-modal.sales-crm-modal:not(.sales-crm-lead) .sales-crm-modal-body > section.card{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:4px 22px 22px!important;margin:0!important}
