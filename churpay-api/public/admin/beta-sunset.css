@@ -2022,3 +2022,15 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
    panels: white with a hairline, the title 17px, no shadow */
 .panel.has-sunset .inline-action-card{background:var(--card,#fff)!important;border:1px solid var(--line)!important;border-radius:22px!important;box-shadow:none!important;padding:18px 16px!important}
 .panel.has-sunset .inline-action-card > h4{font-size:17px!important;font-weight:600!important;letter-spacing:-.02em!important;margin:0 0 10px!important}
+/* People › Members and Visitors: the demo's wide round search box (Enter searches; the form's own Search button is
+   not needed for that), and the paging line under the list as the tables' foot (founder 2026-11-11, People tab) */
+.panel.has-sunset .drawer-form.directory-search{margin:16px 0!important}
+.panel.has-sunset .directory-search label{flex:1 1 auto!important;height:38px!important;padding:0 16px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;box-shadow:none!important}
+.panel.has-sunset .directory-search label:focus-within{border-color:var(--ink)!important;box-shadow:0 0 0 3px var(--teal-pale,#E3F4F1)!important}
+.panel.has-sunset .directory-search label input{border:0!important;background:transparent!important;box-shadow:none!important;height:36px!important;min-height:0!important;font:14.5px var(--font,"Figtree",sans-serif)!important;outline:none!important;padding:0!important;flex:1;min-width:0}
+.panel.has-sunset .directory-search > .btn{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;border:0!important}
+.panel.has-sunset .page-actions.directory-pager{display:flex!important;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0 0!important;margin:0!important;font-size:13px;color:var(--muted)}
+.panel.has-sunset .page-actions.directory-pager > p{margin:0 auto 0 0!important;font-size:13px!important;color:var(--muted)!important}
+.panel.has-sunset .page-actions.directory-pager .btn{height:32px!important;min-height:0!important;padding:0 14px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;color:var(--ink)!important;box-shadow:none!important;font:500 13.5px var(--font,"Figtree",sans-serif)!important}
+.panel.has-sunset .page-actions.directory-pager .btn:hover{border-color:var(--ink)!important}
+body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[type="search"]{border:0!important;background:transparent!important;box-shadow:none!important;height:36px!important;min-height:0!important;border-radius:0!important;padding:0!important;font:14.5px var(--font,"Figtree",sans-serif)!important;outline:none!important;flex:1;min-width:0}

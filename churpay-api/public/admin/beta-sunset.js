@@ -2252,7 +2252,7 @@
       // button row (Record giving, Approve pending cash...) moves onto the header card too
       if (IS_ADMIN) {
         var oldA = $(':scope > .hd-acts', hd);
-        var rowA = $$('.section-page-generated > .card > .page-actions', panel).filter(function (r) { var sec = r.closest('.section-page-generated'); return sec && sec.offsetParent !== null && !sec.hidden; })[0];
+        var rowA = $$('.section-page-generated > .card > .page-actions:not(.directory-pager):not(.beta-table-foot)', panel).filter(function (r) { var sec = r.closest('.section-page-generated'); return sec && sec.offsetParent !== null && !sec.hidden; })[0];
         if (!rowA) { if (oldA) oldA.parentNode.removeChild(oldA); return; }
         var btnsA = $$('button, a.btn', rowA).filter(function (b) { return !b.hidden && b.textContent.trim(); });
         if (!btnsA.length) { if (oldA) oldA.parentNode.removeChild(oldA); rowA.classList.remove('hd-docked'); return; }

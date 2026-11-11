@@ -107,7 +107,13 @@ test("Finance › Transactions is the portal demo's page: chips, round search an
 test("church portal: a page's buttons sit on its header card (the rest under More); empty titled sections stay hidden", () => {
   const kit = read("admin/beta-sunset.js");
   assert.doesNotMatch(kit, /function dockActions\(\) \{\n    if \(IS_ADMIN\) return;/);
-  assert.match(kit, /var rowA = \$\$\('\.section-page-generated > \.card > \.page-actions', panel\)/);
+  assert.match(kit, /var rowA = \$\$\('\.section-page-generated > \.card > \.page-actions:not\(\.directory-pager\):not\(\.beta-table-foot\)', panel\)/);
   assert.match(kit, /mBtn\.textContent = 'More';/);
   assert.match(css, /\.page-subhead \+ \.page-table-wrap:has\(tbody tr\.is-empty:only-child\)/);
+});
+
+test("People: the demo's wide round search on Members and Visitors, the pager stays out of the header buttons", () => {
+  assert.match(css, /form\.drawer-form\.directory-search:not\(#_\) label > input\[type="search"\]\{border:0!important/);
+  assert.match(read("admin/beta-sunset.js"), /\.page-actions:not\(\.directory-pager\):not\(\.beta-table-foot\)/);
+  assert.match(read("admin/beta-app.js"), /appendPageSubhead\(card, 'First-time visitors to follow up', ''\);/);
 });

@@ -6816,6 +6816,8 @@
           {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'CLOSED'}
         ]); }}
       ], rows, 'No follow-ups yet.');
+      // the first-time visitors list gets its own title, as every list in the demo has one (hidden while empty)
+      appendPageSubhead(card, 'First-time visitors to follow up', '');
       appendGeneratedTable(card, [
         {label:'Visitor', render:function(row){ return personName(row); }},
         {label:'First seen', render:function(row){ return formatDateOnly(row.firstSeenAt || row.serviceDate || row.lastSeenAt); }},
