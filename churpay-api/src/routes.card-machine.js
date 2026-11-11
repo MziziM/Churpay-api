@@ -153,7 +153,7 @@ router.get("/setup", async (req, res) => {
         name: church.name,
         initials: initialsFor(church.name),
         logoUrl: church.logoUrl || null,
-        illustrationPalette: ["churpay-teal", "soweto-sunset", "highveld", "jozi-market", "black-white"].includes(palette) ? palette : "churpay-teal",
+        illustrationPalette: "churpay-teal", // founder 2026-11-11: every church is Churpay teal
         coverUrl: look?.coverUrl || null,
         coverFocus: look?.coverFocus || null,
         welcomeLine: look?.welcomeLine || null,

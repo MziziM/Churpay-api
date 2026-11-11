@@ -812,7 +812,7 @@ function churchOptionsFromSettings(settings = {}) {
     quickAmounts: Array.isArray(settings?.quickAmounts) && settings.quickAmounts.length ? settings.quickAmounts.map(Number) : [50, 100, 200, 500],
     guestGiving: settings?.guestGiving !== false,
     anonymousGiving: settings?.anonymousGiving !== false,
-    illustrationPalette: palettes.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "churpay-teal",
+    illustrationPalette: "churpay-teal", // founder 2026-11-11: every church is Churpay teal
     loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
     kioskLanguage: ["en", "zu", "st"].includes(String(settings?.kioskLanguage || "")) ? settings.kioskLanguage : "en",
   };

@@ -20491,7 +20491,7 @@ function normalizeChurchOptions(body, existing = {}) {
   if (Object.prototype.hasOwnProperty.call(body, "illustrationPalette")) {
     const palette = String(body.illustrationPalette || "").trim().toLowerCase();
     if (!CHURCH_ILLUSTRATION_PALETTES.has(palette)) return { error: "Choose one of the illustration palettes." };
-    values.illustrationPalette = palette;
+    values.illustrationPalette = "churpay-teal"; // founder 2026-11-11: Churpay teal for every church
   }
   if (Object.prototype.hasOwnProperty.call(body, "loginShortcuts")) {
     const raw = Array.isArray(body.loginShortcuts) ? body.loginShortcuts : String(body.loginShortcuts || "").split(/[,\s]+/);
@@ -20512,7 +20512,7 @@ function serializeChurchOptions(settings = {}) {
     quickAmounts: Array.isArray(settings?.quickAmounts) && settings.quickAmounts.length ? settings.quickAmounts.map(Number) : [50, 100, 200, 500],
     guestGiving: settings?.guestGiving !== false,
     anonymousGiving: settings?.anonymousGiving !== false,
-    illustrationPalette: CHURCH_ILLUSTRATION_PALETTES.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "churpay-teal",
+    illustrationPalette: "churpay-teal", // founder 2026-11-11: every church is Churpay teal (artifacts)
     loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
     kioskLanguage: CHURCH_KIOSK_LANGUAGES.has(String(settings?.kioskLanguage || "")) ? settings.kioskLanguage : "en",
   };
