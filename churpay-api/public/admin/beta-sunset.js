@@ -764,6 +764,12 @@
   }
 
   /* ---------- overview: Finance ---------- */
+  // A row of figures (portal demo, founder 2026-11-11 "see how minimal"): the word, the number, one quiet line
+  function figTiles(items) { return '<div class="ov-tiles">' + items.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
+  function barsOf(series, label, value) {
+    var max = Math.max.apply(null, series.map(value).concat([1]));
+    return '<div class="bars">' + (series.length ? series.map(function (x, i) { return '<i style="height:' + Math.max(4, Math.round((value(x) / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' data-l="' + esc(label(x)) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + '</div><div class="bars-l">' + series.map(function (x) { return '<span>' + esc(label(x)) + '</span>'; }).join('') + '</div>';
+  }
   function financeOverview() {
     var l = live(); var ts = l.totalsSummary || {}; var ov = (l.growth && l.growth.overview) || {};
     var total = first([ts.currentMonthTotal, ov.thisMonthAmount], 0), gifts = first([ts.currentMonthCount, ov.thisMonthCount], arr(l.recent).length), avg = gifts ? Math.round(total / gifts) : 0;
@@ -787,18 +793,26 @@
     });
     var txTab = function (key, label) { return '<span role="tab" tabindex="0" data-tx-tab="' + key + '"' + (tab === key ? ' class="on"' : '') + '>' + label + '<b>' + counts[key] + '</b></span>'; };
     var filtered = tab !== 'all' || q || brPick;
+    // portal demo: four figures, then Giving by week and By fund; Transactions and Recurring have pages of their own
+    void counts; void txTab; void filtered; void recent; void rails; void railsTotal; void monthly; void nextRun; void failing; void paused;
+    var monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+    var paidOut = arr(l.payouts && l.payouts.payouts).filter(function (r) { var d = dt(r.paidAt || r.settledAt || r.createdAt); return d && d >= monthStart && !/fail|pending|queued|processing/i.test(String(r.status || '')); });
+    var paidOutTotal = paidOut.reduce(function (t, r) { return t + num(r.amount || r.netAmount || r.total); }, 0);
+    var cashWait = pendingCash(); var cashWaitTotal = cashWait.reduce(function (t, r) { return t + num(r.amount); }, 0);
+    var weeks = arr(l.growth && l.growth.weeklyTrend).slice(-8).map(function (w) { var d = dt(w.weekStart || w.week_start); return { label: d ? d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) : 'Week', value: num(w.amount) }; });
     return '<div class="sunset-overview" data-sunset="finance">' +
       '<div class="sunset-page-head"><div><h3>Finance overview</h3><p>Live totals, trends, giving methods and month checks.</p></div><div class="acts"><a class="chip"' + jump('recordGiving', 'giving', 'Transactions') + '>Record giving</a><a class="chip"' + go('giving', 'Reports') + '>Reports</a></div></div>' +
-      '<div class="nv-grid hy">' +
-      card('', 'Total giving', monthName() + ' · ' + gifts + ' gift' + (gifts === 1 ? '' : 's') + ' · average ' + money(avg) + (firstTime ? ' · ' + firstTime + ' first-time giver' + (firstTime === 1 ? '' : 's') : ''), '<div class="close-num"><b class="num">' + money(total) + '</b><span>' + (prev ? 'vs ' + money(prev) + ' last month' : 'this month') + (d1 ? ' · <em class="' + (d1 > 0 ? 'up' : 'dn') + '">' + (d1 > 0 ? '+' : '') + d1 + '%</em>' : '') + '</span></div><div class="rails">' + (rails.length ? rails.map(function (r) { var p = pct(r.total, railsTotal); return '<div><div class="h"><b>' + esc(r.name) + '</b><span class="num">' + money(r.total) + ' · ' + p + '%</span></div>' + bricks(p, 12, 'sm') + '</div>'; }).join('') : '<div><div class="h"><b>No gifts yet this month</b><span class="num">R0 · 0%</span></div>' + bricks(0, 12, 'sm') + '</div>') + '</div>', go('giving', 'Transactions').trim()) +
-      card('', 'By fund', 'Target progress this month', '<div class="rows">' + (funds.length ? funds.map(function (f) { var pace = targetPace(f.got, f.target); var kind = f.target ? pace.kind : 'ok'; var word = f.target ? pace.word : 'Received'; return row(fundIllo(f.name), f.name, f.target ? money(f.got) + ' of ' + money(f.target) + ' · ' + money(Math.max(f.target - f.got, 0)) + ' to go' : money(f.got) + ' this month', kind, word); }).join('') : row('ob-coins', 'No funds yet', 'Add Tithe, Offering, Building, Missions', 'off', 'Not yet')) + '</div>', go('giving', 'Funds').trim()) +
-      card('', 'Recurring plans', 'Cards on a repeat, collected monthly', '<div class="kpis two"><div><span>Active plans</span><b class="num">' + active.length + '</b></div><div><span>Monthly value</span><b class="num">' + money(monthly) + '</b></div></div><div class="rows">' + row('ob-gift', failing.length + ' plan' + (failing.length === 1 ? '' : 's') + ' failing', failing.length ? 'Card expired or declined · retry due' : 'Every card charged on time', failing.length ? 'late' : 'ok', failing.length ? 'Contact' : 'Clear', failing.length ? go('giving', 'Recurring') : '') + row('ob-cal', paused.length + ' plan' + (paused.length === 1 ? '' : 's') + ' paused', 'Member-initiated · reminders sent', paused.length ? 'wait' : 'ok', paused.length ? 'Paused' : 'None') + row('ob-coins', 'Next run' + (nextRun ? ' · ' + dayShort(nextRun) : ''), active.length + ' debit orders · ' + money(monthly) + ' expected', 'new', 'Preview', go('giving', 'Recurring')) + '</div>', go('giving', 'Recurring').trim()) +
+      figTiles([
+        ['Given in ' + monthName(), money(total), gifts + ' gift' + (gifts === 1 ? '' : 's') + (d1 ? ' · ' + (d1 > 0 ? '+' : '') + d1 + '% on last month' : '')],
+        ['Paid out to the bank', money(paidOutTotal), paidOut.length + ' payout' + (paidOut.length === 1 ? '' : 's')],
+        ['Waiting to be counted', money(cashWaitTotal), cashWait.length + ' cash gift' + (cashWait.length === 1 ? '' : 's')],
+        ['Average gift', money(avg), firstTime ? firstTime + ' first-time giver' + (firstTime === 1 ? '' : 's') : 'this month']
+      ]) +
+      '<div class="nv-grid hy2">' +
+      card('', 'Giving by week', 'Settled to the church\'s bank, all channels', barsOf(weeks, function (w) { return w.label; }, function (w) { return w.value; })) +
+      card('', 'By fund', monthName() + ' so far', '<div class="rows">' + (funds.length ? funds.map(function (f) { return row(fundIllo(f.name), f.name, (f.target ? Math.min(100, pct(f.got, f.target)) + '% · ' + money(f.got) + ' of ' + money(f.target) : money(f.got) + ' this month')); }).join('') : row('ob-coins', 'No funds yet', 'Add a fund so members can give to it', 'off', 'Add', go('giving', 'Funds'))) + '</div>') +
       '</div>' +
       (br ? byBranchSection() : '') +
-      '<section class="card sunset" style="margin-top:14px"><h3>Transactions</h3><div class="sub">Every gift with its reference and where it is</div><div class="tabs" role="tablist">' + txTab('all', 'All') + txTab('ok', 'Received') + txTab('wait', 'On its way') + txTab('counted', 'Counted') + txTab('refunds', 'Refunds') + '</div>' +
-      '<div class="toolbar"><label class="search"><i class="ti ti-search"></i><input placeholder="Search giver, reference, amount" data-tx-search value="' + esc(txState.q || '') + '"></label>' + (br ? branchSelect(brPick) : '') + '<button class="btn ghost" type="button" data-go-panel="giving" data-go-section="Transactions"><i class="ti ti-filter"></i> Fund · Method · Date</button><span class="sp"></span><button class="btn ghost" type="button" data-go-panel="giving" data-go-section="Transactions"><i class="ti ti-download"></i> Export</button></div>' +
-      '<div class="tx-wrap"><table class="tbl full"><thead><tr><th>Giver</th><th>Fund</th>' + (br ? '<th>Branch</th>' : '') + '<th>Method</th><th>Reference</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody>' + (recent.length ? recent.slice(0, 6).map(function (t) { var k = txKind(t); var nm = t.payerName || t.memberName || t.giverName || 'Anonymous'; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(shortName(nm)) + '</span></td><td>' + esc(t.fundName || t.fund || '—') + '</td>' + (br ? '<td>' + esc(branchLabel(t.campusId)) + '</td>' : '') + '<td>' + esc(methodName(t) + paidOutText(t)) + '</td><td class="num">' + esc(t.reference || t.providerReference || t.mPaymentId || String(t.id || '').slice(0, 8).toUpperCase()) + '</td><td class="num">' + esc(dayShort(t.createdAt || t.paidAt) + (t.createdAt ? ' · ' + hhmm(t.createdAt) : '')) + '</td><td class="r num">' + money2(t.amount) + '</td><td class="r">' + stw(k.kind, k.word) + '</td></tr>'; }).join('') : '<tr><td colspan="' + (br ? 8 : 7) + '" style="color:var(--muted)">' + (filtered ? 'No transactions match. <a href="#" data-tx-clear>Show all</a>' : 'No transactions yet.') + '</td></tr>') + '</tbody></table></div>' +
-      '<div class="pager"><span>Showing ' + (recent.length ? 1 : 0) + ' to ' + Math.min(6, recent.length) + ' of ' + (filtered ? recent.length : first([l.recentMeta && l.recentMeta.total], recent.length)) + '</span><span class="sp"></span><button type="button" data-go-panel="giving" data-go-section="Transactions" class="pager-all">See all <i class="ti ti-chevron-right"></i></button></div></section>' +
       '</div>';
   }
   /* Branches on money (stage 1): money in and out per branch this month; only when a church has two or more. */
@@ -1028,10 +1042,19 @@
   function peopleOverview() {
     var l = live(); var p = peopleCounts(); var care = careCounts(); var profiles = arr(l.profiles).slice(0, 6);
     var joinPct = p.visitorsMonth ? pct(p.joined60, p.visitorsMonth) : 0;
-    return '<div class="sunset-overview" data-sunset="people"><div class="nv-grid hy">' +
-      card('', 'Congregation', 'This quarter', '<div class="close-num"><b class="num">' + p.members.toLocaleString('en-ZA').replace(/,/g, ' ') + '</b><span>members</span></div><div class="kpis two" style="grid-template-columns:1fr 1fr 1fr"><div><span>Households</span><b class="num">' + p.households + '</b></div><div><span>Children</span><b class="num">' + p.children + '</b></div><div><span>Volunteers</span><b class="num">' + p.volunteers + '</b></div></div>') +
-      peopleSideCards(p, care) +
-      '</div></div>';
+    void profiles; void joinPct;
+    var followRows = care.open.slice(0, 5).map(function (r) { var d = dt(r.dueAt); var overdue = d && d < new Date(); return row('ob-people', shortName(r.personName || r.memberName || 'Member'), (r.title || String(r.followupType || 'Follow-up').replace(/_/g, ' ').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); })), overdue ? 'late' : 'wait', overdue ? 'Overdue' : d ? dayShort(d) : 'Open', go('people', 'Follow-ups')); });
+    if (!followRows.length) followRows.push(row('ob-people', 'Nobody waiting', 'New visitors and care needs land here', 'ok', 'Clear'));
+    // portal demo: the figures, then who needs someone; the member list follows on the page
+    return '<div class="sunset-overview" data-sunset="people">' +
+      figTiles([
+        ['Members', p.members.toLocaleString('en-ZA').replace(/,/g, ' '), p.volunteers + ' serving'],
+        ['Households', String(p.households), ''],
+        ['Children', String(p.children), ''],
+        ['Visitors this month', String(p.visitorsMonth), p.joined60 + ' joined within 60 days']
+      ]) +
+      '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>') + '</div>' +
+      '</div>';
   }
 
   /* ---------- overview: Church Life ---------- */
@@ -1066,13 +1089,19 @@
     var broadcast = arr(l.broadcasts).filter(function (b) { return /scheduled|queued/i.test(String(b.status || '')); })[0];
     // Church Life on Starter (2026-11-10): no children's check-in or serving cards (they are Growth)
     var starterLife = !!((l.portalAccess || {}).churchOperations || {}).starter;
-    return '<div class="sunset-overview" data-sunset="life"><div class="nv-grid ' + (starterLife ? 'hy2' : 'hy') + '">' +
-      card('', 'Attendance', 'By Sunday, last nine weeks', '<div class="close-num"><b class="num">' + (last ? last.total : 0) + '</b><span>last Sunday' + (delta ? ' · <em class="up">' + (delta > 0 ? '+' : '') + delta + '%</em>' : '') + '</span></div><div class="bars">' + (series.length ? series.map(function (s, i) { return '<i style="height:' + Math.max(4, Math.round((s.total / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' data-l="' + esc(dayShort(s.date)) + '" data-v="' + s.total + '"></i>'; }).join('') + (last ? '<span class="tip num">' + last.total + '</span>' : '') : '<i style="height:4%"></i>') + '</div><div class="bars-x"><span>' + (series.length > 1 ? dayShort(series[0].date) : '') + '</span><span>' + (last ? dayShort(last.date) : '') + '</span></div>', 'data-life-records') +
-      (starterLife ? '' : card('', "Children's check-in", (next ? serviceTime(next) + ' service · ' : '') + (seats ? seats + ' seats' : 'seats not set'), '<div class="close-num"><b class="num">' + kids.present + '</b><span>in rooms' + (seats ? ' · ' + Math.max(seats - kids.present, 0) + ' seats left' : '') + '</span></div>' + bricks(seats ? pct(kids.present, seats) : (kids.present ? 100 : 0), 10) + '<div class="rows">' + roomRows.join('') + '</div>')) +
-      card('', 'Services and events', PERIOD ? PERIOD.label : 'Next seven days', '<div class="rows">' + upcoming.map(function (u) { return row(u.illo, u.title, u.meta, u.kind, u.word); }).join('') + '</div>' + (broadcast ? '<div class="band">' + esc(broadcast.title || 'Sunday reminder') + ' · ' + esc(dayWeek(broadcast.scheduledFor || broadcast.sendAt)) + '</div>' : '<a class="band" data-go-panel="life" data-go-section="Broadcasts">Send a Sunday reminder</a>')) +
-      '</div><div class="nv-grid hy2" style="grid-template-columns:' + (starterLife ? '1fr' : '1.6fr 1fr') + '">' +
-      (starterLife ? '' : '<section class="card sunset"><h3>Serving' + (next ? ' · ' + dayWeek(serviceDate(next)) : '') + '</h3><div class="sub">Teams rostered and confirmed</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Serving"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Serving</em></span></div><table class="tbl full"><thead><tr><th>Team</th><th>Lead</th><th>Rostered</th><th>Confirmed</th><th class="r">Status</th></tr></thead><tbody>' + teamRows.join('') + '</tbody></table></section>') +
-      card('', 'Care', 'Prayer and follow-ups this week', '<div class="rows">' + row('ob-pray', 'Prayer requests', care.newPrayer + ' new · ' + care.answered + ' answered this year', care.newPrayer ? 'new' : 'ok', care.newPrayer + ' new') + row('ob-cal', 'Apologies', care.apologies + ' sent for Sunday', care.apologies ? 'wait' : 'ok', 'See who', go('life', 'Care')) + row('ob-people', 'New converts', care.newConverts + ' from the kiosk' + (care.openFollowups ? ' · ' + care.openFollowups + ' follow-ups open' : ''), care.newConverts ? 'new' : 'ok', care.newConverts ? 'Today' : 'None yet') + '</div>') +
+    void teamRows; void broadcast; void roomRows; void max; void delta; void care;
+    var avgSunday = series.length ? Math.round(series.reduce(function (t, x) { return t + x.total; }, 0) / series.length) : 0;
+    var lastDelta = last && avgSunday ? Math.round(((last.total - avgSunday) / avgSunday) * 100) : 0;
+    // portal demo: the figures, then Sunday attendance and what is on in the next seven days
+    return '<div class="sunset-overview" data-sunset="life">' +
+      figTiles([
+        ['Last Sunday', String(last ? last.total : 0), lastDelta ? (lastDelta > 0 ? '+' : '') + lastDelta + '% on the average' : (last ? dayShort(last.date) : 'No register yet')],
+        ['Average a Sunday', String(avgSunday), 'last ' + series.length + ' Sundays'],
+        starterLife ? ['Services this week', String(servicesThisWeek().length), ''] : ['Kids in rooms', String(kids.present), (rooms.length ? rooms.length + ' room' + (rooms.length === 1 ? '' : 's') : 'no rooms yet')]
+      ]) +
+      '<div class="nv-grid hy2">' +
+      card('', 'Sunday attendance', 'Last ' + series.length + ' Sundays', barsOf(series, function (x) { return dayShort(x.date); }, function (x) { return x.total; }), 'data-life-records') +
+      card('', 'Services and events', PERIOD ? PERIOD.label : 'Next seven days', '<div class="rows">' + upcoming.slice(0, 5).map(function (u) { return row(u.illo, u.title, u.meta, u.kind, u.word); }).join('') + '</div>') +
       '</div></div>';
   }
 

@@ -1700,4 +1700,10 @@ body.no-money [data-money]{display:none!important}
 .close-num b,.big.num{font-size:56px;font-weight:300;letter-spacing:-.04em;line-height:1}
 .greet.sun.has-look .hello-in{border-top:1px solid var(--line);margin-top:22px;padding-top:24px}
 .greet.sun .hello-in h1 b{font-weight:600}
+/* overview figures (portal demo .tiles.pg) */
+.ov-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:0 0 16px}
+.ov-tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.ov-tile span{display:block;font-size:12.5px;color:var(--muted)}
+.ov-tile b{display:block;font-size:26px;font-weight:500;letter-spacing:-.02em;margin-top:2px}
+.ov-tile small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 
