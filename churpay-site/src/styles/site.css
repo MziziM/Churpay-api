@@ -482,3 +482,39 @@ footer.foot .foot-apps{width:auto;margin:0}
 .cardg-shots img.m,.cardg-opt img.dev{animation:cardg-float 7s ease-in-out infinite;transform-origin:50% 60%;will-change:transform}
 .cardg-opt:nth-child(3) img.dev{animation-delay:-2.3s}.cardg-opt:nth-child(4) img.dev{animation-delay:-4.6s}
 @media (prefers-reduced-motion:reduce){.cardg-shots img.m,.cardg-opt img.dev{animation:none}}
+
+/* ===== new look (website demo Vs4UANBqLzBDwxGZiwRFUM, founder 2026-11-11): every page on the home page's paper,
+   ink and teal; Figtree only; the Sunday objects drawings; the home's nav; the main action black ===== */
+:root{
+  --ink:#121514; --muted:#5B6360; --faint:#666E6B; --line:#E1E4E1; --page:#F4F5F3; --card:#FFFFFF;
+  --action:#121514; --teal:#09A895; --teal-deep:#067A6C; --teal-text:#067A6C;
+  /* the old sunset art names now point at the new look: cream cards become white on paper, warm tints become teal */
+  --art:#09A895; --art-light:#9ED9CF; --art-dark:#067A6C; --art-pale:#E3F4F1; --art-pale2:#FFFFFF; --art-sky:#E3F4F1; --art-ink:#121514;
+  --font:"Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+body{background:var(--page)}
+.btn.teal{background:var(--ink)!important;color:#fff}
+.btn.teal:hover{background:#000!important}
+/* the home's nav */
+.snav{display:flex;align-items:center;gap:28px;height:68px}
+.snav-brand img{height:30px;width:auto;display:block}
+.snav-links{display:flex;gap:24px}
+.snav-links a,.snav-signin{font-size:15px;color:var(--muted);text-decoration:none}
+.snav-links a:hover,.snav-signin:hover{color:var(--ink)}
+.snav-sp{flex:1}
+.snav-cta{height:40px;padding:0 18px;border-radius:999px;background:var(--ink);color:#fff;font-size:15px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.snav-cta:hover{background:#000}
+.snav-menu{display:none;position:relative}
+.snav-menu summary{list-style:none;cursor:pointer;height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;font-size:14px;font-weight:500;color:var(--ink)}
+.snav-menu summary::-webkit-details-marker{display:none}
+.snav-menu[open] summary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.snav-sheet{position:absolute;right:0;top:50px;z-index:60;min-width:230px;display:grid;background:#fff;border:1px solid var(--line);border-radius:22px;padding:10px}
+.snav-sheet a{padding:12px 14px;border-radius:14px;font-size:16px;color:var(--ink);text-decoration:none}
+.snav-sheet a:hover{background:var(--page)}
+@media (max-width:900px){.snav{gap:10px}.snav-links,.snav-signin{display:none}.snav-menu{display:block}.snav-brand img{height:26px}.snav-cta{padding:0 14px;font-size:14px}}
+@media (max-width:400px){.snav-cta{display:none}}
+/* the footer on the home page's paper, a hairline above it, the group names in small grey caps */
+.foot{border-top:1px solid var(--line)}
+.foot-cols b{color:var(--muted)}
+.snav-sheet-cta{display:none}
+@media (max-width:400px){.snav-sheet .snav-sheet-cta{display:block;background:var(--ink);color:#fff;text-align:center;margin-top:6px;border-radius:999px}.snav-sheet .snav-sheet-cta:hover{background:#000}}
