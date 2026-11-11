@@ -1277,18 +1277,16 @@ const StaffPillBar = ({ tabs, active, onChange }) => {
   return (
     <View
       style={{
-        height: ui(62),
+        // new look (artifact .k-tab): the member bar's white pill with a hairline
+        height: ui(60),
         borderRadius: 999,
         backgroundColor: palette.card,
-        padding: ui(4),
+        borderWidth: 1,
+        borderColor: palette.border,
+        padding: ui(5),
         flexDirection: "row",
         alignItems: "center",
         gap: ui(2),
-        shadowColor: "#101828",
-        shadowOffset: { width: ui(0), height: ui(12) },
-        shadowOpacity: scheme === "dark" ? 0.4 : 0.14,
-        shadowRadius: 34,
-        elevation: 8,
       }}
     >
       {tabs.map((tab) => {
@@ -1301,8 +1299,8 @@ const StaffPillBar = ({ tabs, active, onChange }) => {
             accessibilityState={{ selected }}
             onPress={() => { if (!selected) onChange(tab.key); }}
             style={({ pressed }) => ({
-              flex: selected ? 1.3 : 1,
-              height: ui(54),
+              flex: selected ? 1.2 : 1,
+              height: ui(48),
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",

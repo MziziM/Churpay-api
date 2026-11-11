@@ -54,6 +54,6 @@ test("Find church is not a login shortcut and church logos appear where the lock
   assert.doesNotMatch(loginPrefs, /key: "find"/);
   assert.match(loginPrefs, /DEFAULT_SHORTCUTS = \["give", "scan", "apologies", "checkin", "prayer"\]/);
   assert.match(loginHome, /<Illo id="ob-church" width=\{ui\(34\)\} \/>/);
-  assert.match(sunsetUi, /image \? <Image source=\{\{ uri: image \}\}/);
+  assert.match(sunsetUi, /image \? \(\s*<Image source=\{\{ uri: image \}\}/); // new look 2026-11-11: the photo in a row
   assert.match(publicRoutes, /nullif\(trim\(coalesce\(logo_url, ''\)\), ''\) as "logoUrl"/);
 });

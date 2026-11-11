@@ -70,15 +70,17 @@ test("hosted giving uses the same light and dark colour tokens as Android", asyn
     readFile(APP_BRAND, "utf8"),
   ]);
 
+  // new look 2026-11-11: the app is on the artifacts' paper, ink, hairline and teal. The hosted give page keeps
+  // its own tokens below until the public pages are rebuilt (then this test checks both against the same list).
   for (const token of [
     "#FFFFFF",
-    "#141B22",
-    "#5C6670",
-    "#E8EBEE",
+    "#121514",
+    "#5B6360",
+    "#E1E4E1",
     "#09A895",
-    "#0E0F11",
-    "#A7AEB5",
-    "#262A30",
+    "#F4F5F3",
+    "#AEB6B2",
+    "#2B302E",
   ]) {
     assert.match(brand.replaceAll(" ", ""), new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
   }

@@ -42,7 +42,8 @@ test("six-tab pill bar: Home, Services, Finance, Care, Comms, More", () => {
   // founder 2026-09-23: the pastor bar must be the member app's bar, not the lock's taller floating one
   const bar = between("const StaffPillBar", "const PastorHeaderRow"); // the pastor bar is StaffPillBar
   const member = appSource.slice(appSource.indexOf("const MemberTabBar"), appSource.indexOf("const GivingFlowProgress"));
-  for (const measure of ["height: ui(62)", "padding: ui(4)", "height: ui(54)", "gap: ui(3)", "fontSize: ui(10), letterSpacing: -0.1", "elevation: 8"]) {
+  // new look 2026-11-11 (artifact .k-tab): 60 high, hairline, the chosen tab 48 high
+  for (const measure of ["height: ui(60)", "padding: ui(5)", "height: ui(48)", "gap: ui(3)", "fontSize: ui(10), letterSpacing: -0.1", "borderWidth: 1"]) {
     assert.ok(member.includes(measure), `member bar lost ${measure}`);
     assert.ok(bar.includes(measure), `pastor bar differs from the member bar at ${measure}`);
   }

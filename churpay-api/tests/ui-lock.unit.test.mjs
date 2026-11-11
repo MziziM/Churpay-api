@@ -103,8 +103,9 @@ test("apps: a fall is warm and a rise is teal; summary rows scale with the phone
   assert.match(admin, /color: change < 0 \? palette\.danger : "#087F73"/, "admin Money pill");
   assert.doesNotMatch(admin, /navigate\("AdminChurch", \{ focus: "(team|devices)" \}\)/, "Team & roles and Devices are set in the portal, not on the church profile page");
   const sunset = await read("../../src/components/ui/sunset.js");
-  assert.match(sunset, /fontSize: ui\(r\.total \? 13 : 12\)/);
-  assert.match(sunset, /fontSize: ui\(r\.total \? 15 : 12\)/);
+  // new look 2026-11-11: summary rows are the artifact's (bold label, value under it), sized with the phone
+  assert.match(sunset, /fontSize: nls\(r\.total \? 16 : 15\)/);
+  assert.match(sunset, /fontSize: nls\(r\.total \? 15 : 13\.5\)/);
 });
 
 test("CRM Found: Waiting and Given to reps each have the CRM's Search field, kept apart", async () => {
@@ -114,11 +115,11 @@ test("CRM Found: Waiting and Given to reps each have the CRM's Search field, kep
   assert.match(src, /row\.setAttribute\('data-q',foundQ\(f\)\);[\s\S]*row\.setAttribute\('data-q',foundQ\(f\)\);/);
 });
 
-test("apps: a person is our drawn person (head, hair, shoulders in the set's colours), the same look for the same name", async () => {
+test("apps: a person is their initials in a soft circle (new look 2026-11-11: objects, never drawn people), named everywhere", async () => {
   const sunset = await read("../../src/components/ui/sunset.js");
   const av = sunset.slice(sunset.indexOf("export const Avatar"), sunset.indexOf("/** Round 38px button"));
-  assert.match(av, /<Svg[\s\S]*<Circle cx="19" cy="15\.5" r="7" fill=\{skin\}/, "drawn head");
-  assert.doesNotMatch(av, /#2B1B12|#C98A5B/, "not the old brown circle with the dark shape");
+  assert.match(av, /initials/, "initials, not a drawn person");
+  assert.doesNotMatch(av, /<Svg/, "no drawn head");
   for (const f of ["../../App.js", "../../src/screens/PastorScreens.js", "../../src/screens/ChurpayPassScreen.js"]) {
     const src = await read(f);
     for (const m of src.matchAll(/<(?:Sunset)?Avatar\b[^>]*\/>/g)) assert.match(m[0], /name=\{/, `${m[0]} in ${f.split("/").pop()} gets the person's name`);
@@ -189,7 +190,7 @@ test("a word that does something is a button in every portal and app; a word tha
   assert.match(await read("../public/admin/beta-reports.js"), /'<em class="rowbtn">' \+ esc\(word\)/);
   const ui = await read("../../src/components/ui/sunset.js");
   const altRow = ui.slice(ui.indexOf("export const AltRow"), ui.indexOf("export const WideButton"));
-  assert.match(altRow, /borderRadius: 999, borderWidth: 1, borderColor: palette\.border/, "the links under a screen are pills");
+  assert.match(altRow, /borderRadius: 999, borderWidth: 1, borderColor: NLC\.line/, "the links under a screen are pills");
   assert.doesNotMatch(altRow, />·<\/Text>/, "no dots between words any more");
   const pastor = await read("../../src/screens/PastorScreens.js");
   const pAlt = pastor.slice(pastor.indexOf("const PAlt"), pastor.indexOf("\n);\n", pastor.indexOf("const PAlt")) + 3);
@@ -197,9 +198,10 @@ test("a word that does something is a button in every portal and app; a word tha
   assert.doesNotMatch(pAlt, /·/, "no dots between words on the pastor app either");
   const app = await read("../../App.js");
   assert.doesNotMatch(app, /<Text style=\{\{ color: art\.artDark, fontFamily: Brand\.fonts\.bodyMedium, fontSize: ui\(12\) \}\}>\{t\("Change"\)\}<\/Text>/, "Change is a pill");
-  // 4: member Home has one in the church-look header and one in the plain header (only one shows; 2026-10-27);
-  // the giving screens say "Switch church", not "Change" (founder 2026-10-28)
-  assert.equal((app.match(/<SmallButton tone="ghost" label=\{t\("Switch church"\)\}/g) || []).length, 4);
+  // new look 2026-11-11: Home is the church card (no switch there); the Give screen carries "Give to another church"
+  // as a pill; the other giving screens still say "Switch church", never "Change" (founder 2026-10-28)
+  assert.equal((app.match(/<SmallButton tone="ghost" label=\{t\("Switch church"\)\}/g) || []).length, 2);
+  assert.match(app, /<NL\.SmallButton onPress=\{\(\) => switchGivingMode\(navigation, "EXTERNAL"/);
   assert.doesNotMatch(app, /label=\{t\("Change"\)\}/, "giving screens say Switch church");
 });
 

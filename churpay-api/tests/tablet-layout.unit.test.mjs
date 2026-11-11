@@ -92,10 +92,11 @@ test("every member page with the tab bar is laid out in two columns", async () =
   // Guest giving is deliberately left out: it builds its body as one variable across several picker states.
   // + the admin pages (Funds, Transactions, QR, Church profile) since 2026-09-23
   // + Forgot password since 2026-09-30, laid out like sign-in
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 14); // still used; on a tablet it is one column now
+  // new look 2026-11-11: the Give tab is Home (one card) and GiveForm a single column, as the artifact
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 13); // still used; on a tablet it is one column now
   // seven opt in outright (the tool pages are the seventh); Profile only in its overview, not in its forms
   // + the four admin pages since 2026-09-23
-  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 11);
+  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 10);
   assert.match(app, /tabletWide=\{profileWorkspace === "overview" && !requireCompletion\}/);
 });
 
@@ -103,7 +104,7 @@ test("the cards the old side column carried are placed inline, so nothing goes m
   const app = await readFile(APP, "utf8");
   // Give, Your giving and Notifications keep a tablet-only right column that TwoColumns now leaves out, so the
   // cards in it must render inline on every device — or a tablet would lose them.
-  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 3);
+  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 2);
   for (const card of ["givenThisYearCard", "lastGiftCard", "givenThisYearPanel", "notificationStatusPanel"]) {
     assert.doesNotMatch(app, new RegExp(`\\{isTabletLayout \\? null : ${card}\\}`), `${card} is hidden on a tablet`);
   }
