@@ -509,6 +509,22 @@ export function requireStaff(req, res, next) {
   });
 }
 
+// An owner-portal sign-in on a request that does not need one (the church sign-up opened from Churches › Add a church,
+// founder 2026-11-11): the owner's email when the bearer is a full super sign-in, otherwise null. Never throws.
+export function superEmailFromRequest(req) {
+  try {
+    const token = extractAuthToken(req?.headers?.["authorization"]);
+    if (!token) return null;
+    const payload = jwt.verify(token, JWT_SECRET);
+    if (!payload || payload.id || !payload.email || (payload.role !== "super" && payload.role !== "super_admin")) return null;
+    const role = normalizeSuperRole(payload.superRole || payload.super_role);
+    if (LIMITED_SUPER_ROLES.has(role) && role !== "SALES") return null;
+    return String(payload.email).toLowerCase().trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export function requireSuperAdmin(req, res, next) {
   return authenticateSuperRequest(req, res, next, { allowSales: false });
 }

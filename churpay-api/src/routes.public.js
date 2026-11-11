@@ -6,7 +6,7 @@ import { db } from "./db.js";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { ensureUniqueJoinCode, joinCodePrefixFromChurchName, normalizeJoinCode } from "./join-code.js";
-import { verifyGivingHandoffToken } from "./auth.js";
+import { superEmailFromRequest, verifyGivingHandoffToken } from "./auth.js";
 import { sendEmail } from "./email-delivery.js";
 import { createNotification } from "./notifications.js";
 import {
@@ -3330,6 +3330,12 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       const salesRepCode = String(req.body?.salesRepCode || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
       if (salesRepCode && (await hasColumn("church_onboarding_requests", "sales_rep_code").catch(() => false))) {
         await t.none(`update church_onboarding_requests set sales_rep_code = $2 where id = $1`, [inserted.id, salesRepCode]);
+      }
+      // Churches › Add a church in the owner portal sends this same sign-up with the owner's sign-in: Onboarding shows
+      // "Added by Churpay" (founder 2026-11-11). Nothing else about the application changes.
+      const addedBy = superEmailFromRequest(req);
+      if (addedBy && (await hasColumn("church_onboarding_requests", "added_by").catch(() => false))) {
+        await t.none(`update church_onboarding_requests set added_by = $2 where id = $1`, [inserted.id, addedBy]);
       }
       // the code of a sign-up started together in the CRM: the CRM ties this application to that church's lead
       const salesSignupRef = String(req.body?.salesSignupRef || "").trim();
