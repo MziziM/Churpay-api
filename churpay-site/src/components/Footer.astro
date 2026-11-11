@@ -1,9 +1,19 @@
 ---
 // The home page's footer on every page, the home page included (website demo Vs4UANBqLzBDwxGZiwRFUM): the demo's
-// one line, then every page of the site so nothing is unreachable.
-const FOOT = [['/pricing', 'Plans and fees'], ['/app', 'The app'], ['/churches', 'Churches on Churpay'], ['/projects', 'Projects'], ['/events', 'Events'], ['/shop', 'Shop'], ['/jobs', 'Church jobs'], ['/security', 'Security'], ['/status', 'Status'], ['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact'], ['/book-demo', 'Book a demo'], ['https://api.churpay.com/admin/', 'Church sign in'], ['/legal/terms', 'Terms and Conditions'], ['/legal/privacy', 'Privacy Policy'], ['/#cookie-settings', 'Cookie settings']];
+// one line, then every page of the site so nothing is unreachable — in four groups so the pages read in order
+// (founder 2026-11-11: 'fix the footer the pages below are not in order'; it was one run of 17 links).
+const GROUPS = [
+  ['Product', [['/pricing', 'Plans and fees'], ['/app', 'The app'], ['/book-demo', 'Book a demo'], ['https://api.churpay.com/admin/', 'Church sign in']]],
+  ['Churches', [['/churches', 'Churches on Churpay'], ['/projects', 'Projects'], ['/events', 'Events'], ['/shop', 'Shop'], ['/jobs', 'Church jobs']]],
+  ['Company', [['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact'], ['/security', 'Security'], ['/status', 'Status']]],
+  ['Legal', [['/legal/terms', 'Terms and Conditions'], ['/legal/privacy', 'Privacy Policy'], ['/#cookie-settings', 'Cookie settings']]],
+];
 ---
 <footer class="sfoot">
   <div class="sfoot-in"><span>© {new Date().getFullYear()} Churpay · Johannesburg</span><span>Members' data stays in South Africa, under POPIA.</span></div>
-  <div class="sfoot-in sfoot-links">{FOOT.map(([href, label]) => <a href={href}>{label}</a>)}</div>
+  <nav class="sfoot-in sfoot-groups" aria-label="Every page">
+    {GROUPS.map(([title, links]) => (
+      <div class="sfoot-group"><b>{title}</b>{links.map(([href, label]) => <a href={href}>{label}</a>)}</div>
+    ))}
+  </nav>
 </footer>
