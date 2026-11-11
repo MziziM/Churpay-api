@@ -137,7 +137,7 @@ export default function LoginHomeScreen({ navigation }) {
     const primaryLabel = lastIsApple ? "Sign in with Apple" : lastIsGoogle ? "Sign in with Google" : "Sign in";
     const awayLine = ended?.minutes ? `You were away for ${ended.minutes} minutes, so we closed your session. Your giving history is waiting.` : "We closed your session while you were away. Your giving history is waiting.";
     return (
-      <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
+      <IllustrationProvider palette={church?.illustrationPalette || "churpay-teal"} dark={scheme === "dark"}>
         <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: ui(6), paddingHorizontal: ui(2) }}>
             <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: ui(118), height: ui(26) }} resizeMode="contain" />
@@ -208,7 +208,7 @@ export default function LoginHomeScreen({ navigation }) {
   };
 
   return (
-    <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
+    <IllustrationProvider palette={church?.illustrationPalette || "churpay-teal"} dark={scheme === "dark"}>
       <Screen tabletWide horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={palette.background}>
         {/* hero: full bleed, outside the page padding */}
         {/* Sideways the art is narrower than the screen: its sky and road carry on to both edges (founder 2026-09-29:

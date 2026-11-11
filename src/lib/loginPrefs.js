@@ -76,7 +76,7 @@ export async function rememberChurch(church) {
     logoUrl: church.logoUrl || church.churchLogoUrl || "",
     town: church.city || church.town || church.address?.city || "",
     serviceSchedule: Array.isArray(church.serviceSchedule) ? church.serviceSchedule.slice(0, 6) : [],
-    illustrationPalette: church.illustrationPalette || "soweto-sunset",
+    illustrationPalette: church.illustrationPalette || "churpay-teal",
   };
   await AsyncStorage.setItem(KEY_LAST_CHURCH, JSON.stringify(slim));
 }

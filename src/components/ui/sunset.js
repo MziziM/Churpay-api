@@ -10,11 +10,21 @@ import { useI18n } from "../../lib/i18n";
 import * as Illos from "../../illustrations";
 
 const ILLO_BY_ID = {
-  "il-hero": "IlHero", "il-sunday": "IlSunday", "il-usher": "IlUsher", "il-camper": "IlCamper", "il-builder": "IlBuilder", "il-give": "IlGive",
-  "ob-coins": "ObCoins", "ob-gift": "ObGift", "ob-church": "ObChurch", "ob-globe": "ObGlobe", "ob-cal": "ObCal", "ob-people": "ObPeople",
-  "ob-qr": "ObQr", "ob-more": "ObMore", "ob-tent": "ObTent", "ob-roof": "ObRoof", "ob-shirt": "ObShirt", "ob-bowl": "ObBowl", "ob-cert": "ObCert", "ob-checklist": "ObChecklist",
-  "ob-house": "ObHouse", "ob-pray": "ObPray", "ob-child": "ObChild", "ob-plate": "ObPlate", "ob-clothes": "ObClothes", "ob-medical": "ObMedical", "ob-candle": "ObCandle", "ob-bell": "ObBell", "ob-chat": "ObChat", "ob-statement": "ObStatement", "ob-window": "ObWindow", "il-greeter": "IlGreeter", "il-clerk": "IlClerk", "il-keys": "IlKeys", "il-support": "IlSupport", "il-growth": "IlGrowth", "il-notes": "IlNotes", "il-counter": "IlCounter", "ob-profile": "ObProfile",
-  "ob-speaker": "ObSpeaker", "ob-cable": "ObCable", "ob-mic": "ObMic", "ob-mixer": "ObMixer", "ob-piano": "ObPiano", "ob-guitar": "ObGuitar", "ob-drum": "ObDrum", "ob-bass": "ObBass", "ob-eguitar": "ObEguitar", "ob-keyboard": "ObKeyboard", "ob-drumkit": "ObDrumkit", "ob-organ": "ObOrgan", "ob-violin": "ObViolin", "ob-trumpet": "ObTrumpet", "ob-trombone": "ObTrombone", "ob-sax": "ObSax", "ob-djembe": "ObDjembe", "ob-tambourine": "ObTambourine", "ob-marimba": "ObMarimba", "ob-hymnal": "ObHymnal", "ob-stand": "ObStand", "ob-chair": "ObChair", "ob-projector": "ObProjector", "ob-laptop": "ObLaptop", "ob-switch": "ObSwitch", "ob-lights": "ObLights", "ob-bus": "ObBus", "ob-car": "ObCar", "ob-fridge": "ObFridge", "ob-generator": "ObGenerator", "ob-camera": "ObCamera", "ob-tools": "ObTools", "ob-bank": "ObBank",
+  "ob-coins": "ObCoins", "ob-gift": "ObGift", "ob-cert": "ObCert", "ob-statement": "ObStatement", "ob-bank": "ObBank", "ob-globe": "ObGlobe",
+  "ob-qr": "ObQr", "il-counter": "IlCounter", "il-give": "IlGive", "ob-church": "ObChurch", "ob-house": "ObHouse", "ob-cal": "ObCal",
+  "ob-clock": "ObClock", "ob-checklist": "ObChecklist", "ob-people": "ObPeople", "ob-child": "ObChild", "ob-pray": "ObPray", "ob-candle": "ObCandle",
+  "ob-bell": "ObBell", "ob-greeter": "ObGreeter", "ob-profile": "ObProfile", "ob-avatar": "ObAvatar", "ob-ask": "ObAsk", "ob-more": "ObMore",
+  "ob-hymnal": "ObHymnal", "il-greeter": "IlGreeter", "il-notes": "IlNotes", "il-support": "IlSupport", "il-growth": "IlGrowth", "il-clerk": "IlClerk",
+  "il-keys": "IlKeys", "il-camper": "IlCamper", "il-builder": "IlBuilder", "ob-tent": "ObTent", "ob-roof": "ObRoof", "ob-window": "ObWindow",
+  "ob-bowl": "ObBowl", "ob-plate": "ObPlate", "ob-clothes": "ObClothes", "ob-shirt": "ObShirt", "ob-medical": "ObMedical", "ob-laptop": "ObLaptop",
+  "ob-projector": "ObProjector", "ob-camera": "ObCamera", "ob-lights": "ObLights", "ob-speaker": "ObSpeaker", "ob-mic": "ObMic", "ob-cable": "ObCable",
+  "ob-mixer": "ObMixer", "ob-switch": "ObSwitch", "ob-generator": "ObGenerator", "ob-fridge": "ObFridge", "ob-tools": "ObTools", "ob-bus": "ObBus",
+  "ob-car": "ObCar", "ob-piano": "ObPiano", "ob-keyboard": "ObKeyboard", "ob-organ": "ObOrgan", "ob-guitar": "ObGuitar", "ob-bass": "ObBass",
+  "ob-eguitar": "ObEguitar", "ob-violin": "ObViolin", "ob-trumpet": "ObTrumpet", "ob-trombone": "ObTrombone", "ob-sax": "ObSax", "ob-drum": "ObDrum",
+  "ob-drumkit": "ObDrumkit", "ob-djembe": "ObDjembe", "ob-tambourine": "ObTambourine", "ob-marimba": "ObMarimba", "ob-stand": "ObStand", "ob-chair": "ObChair",
+  "il-hero": "IlHero", "ob-call": "ObCall", "ob-chat": "ObChat", "ob-mail": "ObMail", "il-usher": "IlUsher", "ob-envelope": "ObEnvelope",
+  "ob-blocks": "ObBlocks", "ob-phone": "ObPhone", "ob-calendar": "ObCalendar", "ob-machine": "ObMachine", "ob-chairs": "ObChairs", "ob-badge": "ObBadge",
+  "ob-heart": "ObHeart", "ob-truss": "ObTruss", "ob-cash": "ObCash", "il-sunday": "IlSunday",
 };
 
 /* Serving pictures — the same rules as the portal (churpay-api/public/admin/beta-illo.js ROLE and TEAM), so a person

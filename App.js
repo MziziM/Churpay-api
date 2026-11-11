@@ -7,6 +7,7 @@ import { ChurchHeader, useChurchLook } from "./src/components/ui/ChurchHeader";
 import { CardArt, cardArtKind, PayCardRow, SegRow, Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider, resolvePalette } from "./src/illustrations";
+import { NEWLOOK_FONTS } from "./src/components/newlook/fonts";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
 import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
@@ -4447,15 +4448,16 @@ function BootScreen() {
   const bootWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
   const heroWidth = Math.min(bootWidth, Math.max(392, Math.round(bootHeight * 0.62)));
   const heroHeight = Math.round(heroWidth / 392 * 190);
-  const groundColor = bootScheme === "dark" ? "#232220" : "#DAD5C8";
+  // new look (founder 2026-11-11): the line drawing sits on the paper, no painted sky or ground
+  const groundColor = bootScheme === "dark" ? "#121514" : "#F4F5F3";
   const groundHeight = Math.max(48, Math.round(bootHeight * 0.16));
   // The hero's own sky runs edge to edge behind it, so a wide screen never shows the artwork as a boxed picture.
-  const skyColor = resolvePalette("soweto-sunset", bootScheme === "dark").sky;
+  const skyColor = bootScheme === "dark" ? "#121514" : "#F4F5F3";
   return (
-    <View style={{ flex: 1, backgroundColor: bootScheme === "dark" ? "#2A2320" : "#FBF0E6" }}>
+    <View style={{ flex: 1, backgroundColor: bootScheme === "dark" ? "#121514" : "#F4F5F3" }}>
       <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" }}>
         <View style={{ width: "100%", height: heroHeight, backgroundColor: skyColor, alignItems: "center" }}>
-          <IllustrationProvider palette="soweto-sunset" dark={bootScheme === "dark"}>
+          <IllustrationProvider palette="churpay-teal" dark={bootScheme === "dark"}>
             <SunsetIllo id="il-hero" width={heroWidth} />
           </IllustrationProvider>
         </View>
@@ -4599,7 +4601,7 @@ function AuthProvider({ children }) {
           logoUrl: normalized?.churchLogoUrl || normalized?.church?.logoUrl || normalized?.organization?.logoUrl || "",
           town: normalized?.church?.city || normalized?.organization?.city || "",
           serviceSchedule: normalized?.church?.serviceSchedule || normalized?.organization?.serviceSchedule || [],
-          illustrationPalette: normalized?.church?.illustrationPalette || normalized?.organization?.illustrationPalette || "soweto-sunset",
+          illustrationPalette: normalized?.church?.illustrationPalette || normalized?.organization?.illustrationPalette || "churpay-teal",
         }).catch(() => {});
       }
     } catch (_err) {
@@ -5433,7 +5435,7 @@ function LoginScreen({ navigation, route }) {
           logoUrl: nextMember?.churchLogoUrl || nextMember?.church?.logoUrl || nextMember?.organization?.logoUrl || "",
           town: nextMember?.church?.city || nextMember?.organization?.city || "",
           serviceSchedule: nextMember?.church?.serviceSchedule || nextMember?.organization?.serviceSchedule || [],
-          illustrationPalette: nextMember?.church?.illustrationPalette || nextMember?.organization?.illustrationPalette || "soweto-sunset",
+          illustrationPalette: nextMember?.church?.illustrationPalette || nextMember?.organization?.illustrationPalette || "churpay-teal",
         });
       } catch (_prefErr) {}
       await promptEnableBiometricsIfAvailable(nextMember);
@@ -22763,17 +22765,17 @@ function RootNavigator() {
   const sessionToken = token || getToken();
   // The church's illustration palette from Admin › Branding. The member record carries no church details, so it is
   // read from /auth/church/me once a church member is signed in; Soweto sunset until then and for everyone else.
-  const [churchPalette, setChurchPalette] = useState("soweto-sunset");
+  const [churchPalette, setChurchPalette] = useState("churpay-teal");
   const paletteChurchId = profile?.organizationId || profile?.churchId || null;
   useEffect(() => {
     let cancelled = false;
     if (!token || !paletteChurchId) {
-      setChurchPalette("soweto-sunset");
+      setChurchPalette("churpay-teal");
       return undefined;
     }
     getMyChurchProfile()
       .then((res) => {
-        const next = res?.church?.illustrationPalette || res?.organization?.illustrationPalette || "soweto-sunset";
+        const next = res?.church?.illustrationPalette || res?.organization?.illustrationPalette || "churpay-teal";
         if (!cancelled) setChurchPalette(next);
       })
       .catch(() => {});
@@ -23888,6 +23890,7 @@ export default function App() {
     Figtree_500Medium,
     Figtree_600SemiBold,
     Figtree_700Bold,
+    ...NEWLOOK_FONTS,
     CodecPro_100Thin: require("./assets/fonts/CodecPro-Thin.ttf"),
     CodecPro_100ThinItalic: require("./assets/fonts/CodecPro-ThinItalic.ttf"),
     CodecPro_200ExtraLight: require("./assets/fonts/CodecPro-ExtraLight.ttf"),
