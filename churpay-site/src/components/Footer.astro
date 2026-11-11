@@ -10,10 +10,10 @@ const GROUPS = [
 ];
 ---
 <footer class="sfoot">
-  <div class="sfoot-in"><span>© {new Date().getFullYear()} Churpay</span></div>
   <nav class="sfoot-in sfoot-groups" aria-label="Every page">
     {GROUPS.map(([title, links]) => (
       <div class="sfoot-group"><b>{title}</b>{links.map(([href, label]) => <a href={href}>{label}</a>)}</div>
     ))}
   </nav>
+  <div class="sfoot-in sfoot-copy"><span>© {new Date().getFullYear()} Churpay</span></div>
 </footer>

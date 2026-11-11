@@ -19,8 +19,9 @@
 .sfoot{display:block;margin:0;border-top:1px solid #E1E4E1;padding:28px 0 40px;font-size:14px;color:#5B6360;line-height:1.5}
 .sfoot-in{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
 .sfoot .sfoot-links{justify-content:flex-start;gap:6px 18px;margin-top:14px}
-.sfoot .sfoot-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:24px;justify-content:stretch}
+.sfoot .sfoot-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:0;justify-content:stretch}
 @media (max-width:700px){.sfoot .sfoot-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sfoot .sfoot-copy{margin-top:28px}
 .sfoot-group{display:flex;flex-direction:column;gap:8px;min-width:0}
 .sfoot-group b{font:500 12px 'IBM Plex Mono',ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:#121514;margin-bottom:2px}
 .sfoot a{color:#5B6360;text-decoration:none}.sfoot a:hover{color:#121514}
