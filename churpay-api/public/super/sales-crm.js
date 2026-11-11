@@ -1705,7 +1705,7 @@
       liveFlush();
     });
     function openNotifications(){
-      var p=openPanel('Notifications',IS_OWNER_PORTAL?'Every update from the team, comments and churches given to you. Open one to see that rep’s activity, or the church.':'Comments on your churches and churches given to you. Open one to see it on the timeline.','CRM'); p.focus();
+      var p=openPanel('Notifications',IS_OWNER_PORTAL?'Every update from the team, comments and churches given to you. Open one to see the church, or that rep’s activity.':'Comments on your churches and churches given to you. Open one to see it on the timeline.','CRM'); p.focus();
       var tools=make('div','sales-crm-head'); var all=make('button','btn ghost','Mark all read'); all.type='button'; tools.appendChild(make('span','')); tools.appendChild(all); p.shell.appendChild(tools);
       var card=make('section','card'); var rows=make('div','rows'); card.appendChild(rows); p.shell.appendChild(card);
       function paint(d){
@@ -1716,9 +1716,10 @@
           if(!n.readAt) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
           var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
-            // a rep's update opens that rep's Team activity for the week (founder 2026-10-09); a comment or a handed-over church opens the church
-            if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); openActivity({rep:n.actorEmail,when:'week',leadId:n.leadId}); return; }
+            // any notification about a church opens that church (founder 2026-11-11: 'when i open church it should go the church
+            // in question not to all churches'); a rep's update with no church opens that rep's Team activity for the week
             if(n.leadId){ p.close(null); openLead(n.leadId); return; }
+            if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); openActivity({rep:n.actorEmail,when:'week'}); return; }
             // churches given to the rep: open their Found tab (the rep's page has a Found tab, the owner's CRM a Found pill)
             // a rep asks for extra hours or a Sunday swap: HR › Hours (founder 2026-10-19)
             if(n.kind==='HOURS'){ p.close(null); if(window.LockUI) LockUI.go('hr','Hours'); return; }
