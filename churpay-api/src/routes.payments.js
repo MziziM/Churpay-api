@@ -13618,15 +13618,73 @@ async function buildPayrollPayslipPdf({ church, run, item, employee, employerAdd
   return finished;
 }
 
-async function buildPayrollTaxCertificatePdf({ church, cert }) {
+// IRP5 or IT3(a): an IRP5 when tax was taken, an IT3(a) when none was (SARS). The SARS codes as the certificate
+// prints them: 3601 income, 3699 gross remuneration, 4102 PAYE, 4141 UIF (employee and employer together),
+// 4142 SDL, 4149 the total of the three. (Founder 2026-11-11: fix the documents the platforms print.)
+function payrollTaxCertificateType(cert) {
+  return Number(cert?.paye_total || 0) > 0 ? "IRP5" : "IT3(a)";
+}
+
+function payrollTaxCertificateLines(cert) {
+  const n = (v) => Number(v || 0);
+  const uif = n(cert?.employee_uif_total) + n(cert?.employer_uif_total);
+  const total = n(cert?.paye_total) + uif + n(cert?.sdl_total);
+  return {
+    income: [
+      { code: "3601", description: "Income (taxable)", amount: n(cert?.gross_income) },
+      { code: "3699", description: "Gross remuneration", amount: n(cert?.gross_income) },
+    ],
+    deductions: [
+      { code: "4102", description: "PAYE", amount: n(cert?.paye_total) },
+      { code: "4141", description: "UIF contributions (employee and employer)", amount: uif },
+      { code: "4142", description: "SDL", amount: n(cert?.sdl_total) },
+      { code: "4149", description: "Total tax, SDL and UIF", amount: total },
+    ],
+  };
+}
+
+function payrollTaxCertificateNote(type) {
+  return `These are the ${type} figures for the tax year. The official ${type} is issued through SARS e@syFile under the church's PAYE reference; use these figures for it and give the employee a copy.`;
+}
+
+async function loadPayrollTaxCertificateDocument(churchId, certificateId) {
+  const cert = await db.oneOrNone(`select * from church_payroll_tax_certificates where id=$1 and church_id=$2`, [certificateId, churchId]);
+  if (!cert) return null;
+  const church = await db.oneOrNone(
+    `select name, address_line1, address_line2, city, province, postal_code from churches where id=$1`,
+    [churchId]
+  );
+  const employee = cert.employee_id
+    ? await db.oneOrNone(
+        `select id_number, tax_number, role_title, start_date::text as start_date, end_date::text as end_date
+           from church_payroll_employees where id=$1 and church_id=$2`,
+        [cert.employee_id, churchId]
+      )
+    : null;
+  const churchAddress = [church?.address_line1, church?.address_line2, church?.city, church?.province, church?.postal_code]
+    .map((x) => String(x || "").trim())
+    .filter(Boolean)
+    .join(", ");
+  // the period of employment inside the tax year (1 March to the end of February)
+  const yearStart = `${Number(cert.tax_year) - 1}-03-01`;
+  const yearEnd = section18aPeriodForTaxYear(cert.tax_year).periodEnd;
+  const from = employee?.start_date && employee.start_date > yearStart ? employee.start_date : yearStart;
+  const to = employee?.end_date && employee.end_date < yearEnd ? employee.end_date : yearEnd;
+  return { church: { ...(church || {}), address: churchAddress }, cert, employee: employee || {}, period: { from, to } };
+}
+
+async function buildPayrollTaxCertificatePdf({ church, cert, employee = {}, period = {} }) {
+  const type = payrollTaxCertificateType(cert);
+  const lines = payrollTaxCertificateLines(cert);
+  const notOnRecord = "Not on record";
   const { doc, finished } = createAdminPdfDocument({
-    Title: `${adminPdfText(cert?.certificate_type, "IRP5")} - ${adminPdfText(cert?.employee_name, "Employee")}`,
-    Subject: "Payroll tax certificate",
+    Title: `${type} - ${adminPdfText(cert?.employee_name, "Employee")}`,
+    Subject: "Employee tax certificate",
     Author: adminPdfText(church?.name, "Churpay"),
   });
   let y = drawAdminPdfHeader(doc, {
     eyebrow: "Employee tax certificate",
-    title: `${adminPdfText(cert?.certificate_type, "IRP5")} / IT3(a)`,
+    title: type,
     subtitle: adminPdfText(church?.name, "Church"),
     metaLabel: "Certificate",
     metaValue: `${adminPdfText(cert?.certificate_number)} / ${adminPdfText(cert?.tax_year)}`,
@@ -13636,9 +13694,9 @@ async function buildPayrollTaxCertificatePdf({ church, cert }) {
     doc,
     [
       { label: "Employee", value: cert?.employee_name, large: true },
-      { label: "Status", value: cert?.status },
       { label: "Tax year", value: cert?.tax_year },
-      { label: "Gross income", value: formatMoneyZar(cert?.gross_income), large: true },
+      { label: "Status", value: cert?.status },
+      { label: "Gross remuneration", value: formatMoneyZar(cert?.gross_income), large: true },
       { label: "Taxable income", value: formatMoneyZar(cert?.taxable_income), large: true },
       { label: "PAYE withheld", value: formatMoneyZar(cert?.paye_total), large: true },
     ],
@@ -13646,35 +13704,153 @@ async function buildPayrollTaxCertificatePdf({ church, cert }) {
     { columns: 3 }
   );
 
-  y = drawAdminPdfTable(doc, {
-    title: "Source code totals",
-    y,
-    columns: [
-      { label: "Code", width: 0.9, value: (row) => row.code, bold: true },
-      { label: "Description", width: 2.2, value: (row) => row.description },
-      { label: "Amount", width: 1, align: "right", value: (row) => formatMoneyZar(row.amount), bold: true },
-    ],
-    rows: [
-      { code: "3601", description: "Income", amount: cert?.gross_income },
-      { code: "Taxable", description: "Taxable income", amount: cert?.taxable_income },
-      { code: "4102", description: "PAYE", amount: cert?.paye_total },
-      { code: "4141", description: "Employee UIF", amount: cert?.employee_uif_total },
-    ],
-  });
+  const fieldTable = (title, rows) =>
+    drawAdminPdfTable(doc, {
+      title,
+      y,
+      columns: [
+        { label: "Field", width: 1, value: (item) => item.label, bold: true },
+        { label: "Value", width: 2.6, value: (item) => item.value },
+      ],
+      rows,
+    });
+  y = fieldTable("Employer", [
+    { label: "Name", value: adminPdfText(church?.name) },
+    { label: "Address", value: adminPdfText(church?.address, notOnRecord) },
+  ]);
+  y = fieldTable("Employee", [
+    { label: "Name", value: adminPdfText(cert?.employee_name) },
+    { label: "ID number", value: adminPdfText(employee?.id_number, notOnRecord) },
+    { label: "Income tax number", value: adminPdfText(employee?.tax_number, notOnRecord) },
+    { label: "Position", value: adminPdfText(employee?.role_title, notOnRecord) },
+    { label: "Employed in the tax year", value: `${formatDateOnly(period?.from)} to ${formatDateOnly(period?.to)}` },
+  ]);
 
-  drawAdminPdfNote(
-    doc,
-    "Use this as a Churpay payroll certificate pack. Final SARS e@syFile submission must still be checked against the current SARS BRS before filing.",
-    y
-  );
+  const codeColumns = [
+    { label: "Code", width: 0.7, value: (row) => row.code, bold: true },
+    { label: "Description", width: 2.4, value: (row) => row.description },
+    { label: "Amount", width: 1, align: "right", value: (row) => formatMoneyZar(row.amount), bold: true },
+  ];
+  y = drawAdminPdfTable(doc, { title: "Income", y, columns: codeColumns, rows: lines.income });
+  y = drawAdminPdfTable(doc, { title: "Deductions and contributions", y, columns: codeColumns, rows: lines.deductions });
+
+  drawAdminPdfNote(doc, payrollTaxCertificateNote(type), y);
   addAdminPdfFooters(doc, "Generated by Churpay payroll");
   doc.end();
   return finished;
 }
 
+// Section 18A: the gifts a certificate covers. Issuing totals them per donor; the certificate lists each one with
+// the date it was received ($1 church, $2 statuses, $3 period start, $4 day after the period ends).
+const SECTION18A_ELIGIBLE_GIFTS_SQL = `
+          select
+            coalesce(
+              nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
+              nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
+              nullif(lower(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, ''))), '')
+            ) as donor_key,
+            coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
+            nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
+            nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
+            nullif(coalesce(pi.metadata->>'memberId', ''), '') as member_ref,
+            t.amount,
+            t.reference,
+            ${TX_EFFECTIVE_DATE_SQL} as effective_date
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_STATUS_EXPR} = any($2)
+            and ${NON_TICKET_INTENT_SQL}
+            and ${TX_EFFECTIVE_DATE_SQL} >= $3::date
+            and ${TX_EFFECTIVE_DATE_SQL} < $4::date
+            and lower(coalesce(t.payer_type, pi.payer_type, '')) not in ('anonymous', 'unattributed')
+`;
+
+// Everything one certificate prints (PDF, print page and email read the same row). SARS's section 18A(2)(a) receipt
+// needs the donor's name and address and the date each donation was received, so the certificate carries the donor
+// details saved when it was issued (or the donor's profile now, for certificates issued before they were captured)
+// and the list of gifts. (Founder 2026-11-11: "fix it".)
+async function loadSection18aCertificateDocument(churchId, certificateId) {
+  const row = await db.oneOrNone(
+    `
+    select
+      cert.id,
+      cert.tax_year as "taxYear",
+      cert.donor_key as "donorKey",
+      cert.donor_name as "donorName",
+      cert.donor_email as "donorEmail",
+      cert.donor_phone as "donorPhone",
+      cert.donor_tax_reference as "donorTaxReference",
+      cert.donor_identification_number as "donorIdentificationNumber",
+      cert.donor_address as "donorAddress",
+      cert.total_amount as "totalAmount",
+      cert.giving_count as "givingCount",
+      cert.period_start as "periodStart",
+      cert.period_end as "periodEnd",
+      cert.period_start::text as "periodStartIso",
+      (cert.period_end + 1)::text as "periodEndExclusiveIso",
+      cert.certificate_number as "certificateNumber",
+      cert.status,
+      cert.issued_at as "issuedAt",
+      cert.voided_at as "voidedAt",
+      cert.void_reason as "voidReason",
+      c.name as "churchName",
+      s.legal_name as "legalName",
+      s.pbo_number as "pboNumber",
+      s.tax_reference as "taxReference",
+      s.registered_address as "registeredAddress",
+      s.signatory_name as "signatoryName",
+      s.signatory_title as "signatoryTitle"
+    from church_tax_certificates cert
+    join churches c on c.id = cert.church_id
+    left join church_tax_settings s on s.church_id = cert.church_id
+    where cert.id = $1 and cert.church_id = $2
+    `,
+    [certificateId, churchId]
+  );
+  if (!row) return null;
+  if (!row.donorAddress || !row.donorIdentificationNumber || !row.donorTaxReference) {
+    const profile = await loadSection18aDonorTaxProfile(churchId, row.donorEmail, row.donorPhone).catch(() => null);
+    if (profile) {
+      row.donorAddress = row.donorAddress || profile.donorAddress || null;
+      row.donorIdentificationNumber = row.donorIdentificationNumber || profile.identificationNumber || null;
+      row.donorTaxReference = row.donorTaxReference || profile.taxReference || null;
+    }
+  }
+  row.donations = row.donorKey
+    ? await db.manyOrNone(
+        `
+        with eligible_transactions as (${SECTION18A_ELIGIBLE_GIFTS_SQL})
+        select effective_date::text as "receivedOn", amount, reference
+        from eligible_transactions
+        where donor_key = $5
+        order by effective_date asc, reference asc nulls last
+        `,
+        [churchId, STATEMENT_DEFAULT_STATUSES, row.periodStartIso, row.periodEndExclusiveIso, row.donorKey]
+      )
+    : [];
+  return row;
+}
+
+function section18aInstitutionName(row) {
+  return String(row?.legalName || row?.churchName || "the church").trim();
+}
+
+// the words section 18A(2)(a) asks for, in place of the old "the church is responsible" note
+function section18aCertificationText(row) {
+  const name = section18aInstitutionName(row);
+  return (
+    `This receipt is issued for the purposes of section 18A of the Income Tax Act, 1962. ` +
+    `The donations listed were received by ${name}, a public benefit organisation approved by SARS ` +
+    `(PBO number ${row?.pboNumber || "-"}), and have been or will be used exclusively for the object of ${name} ` +
+    `in carrying on its public benefit activities. All donations were made in money; nothing was given in return.`
+  );
+}
+
 async function buildSection18aCertificatePdf(row) {
   const isVoided = String(row?.status || "").toUpperCase() === "VOIDED";
   const donorContact = [row?.donorEmail, row?.donorPhone].filter(Boolean).join(" / ");
+  const notOnRecord = "Not on record";
   const { doc, finished } = createAdminPdfDocument({
     Title: `${adminPdfText(row?.certificateNumber)} - Section 18A Certificate`,
     Subject: "Section 18A tax certificate",
@@ -13683,7 +13859,7 @@ async function buildSection18aCertificatePdf(row) {
   let y = drawAdminPdfHeader(doc, {
     eyebrow: "Section 18A tax certificate",
     title: adminPdfText(row?.legalName || row?.churchName, "Church"),
-    subtitle: `Certificate ${adminPdfText(row?.certificateNumber)} / Tax year ${adminPdfText(row?.taxYear)}`,
+    subtitle: `Receipt number ${adminPdfText(row?.certificateNumber)} / Tax year ${adminPdfText(row?.taxYear)}`,
     metaLabel: "Issued",
     metaValue: formatDateOnly(row?.issuedAt),
   });
@@ -13700,8 +13876,8 @@ async function buildSection18aCertificatePdf(row) {
     doc,
     [
       { label: "Donor", value: row?.donorName, large: true },
-      { label: "Eligible donations", value: formatMoneyZar(row?.totalAmount), large: true },
-      { label: "Gift count", value: String(row?.givingCount || 0) },
+      { label: "Total donations", value: formatMoneyZar(row?.totalAmount), large: true },
+      { label: "Donations", value: String(row?.givingCount || 0) },
       { label: "Period start", value: formatDateOnly(row?.periodStart) },
       { label: "Period end", value: formatDateOnly(row?.periodEnd) },
       { label: "PBO number", value: row?.pboNumber },
@@ -13711,25 +13887,50 @@ async function buildSection18aCertificatePdf(row) {
   );
 
   y = drawAdminPdfTable(doc, {
-    title: "Certificate details",
+    title: "Received by",
     y,
     columns: [
       { label: "Field", width: 1, value: (item) => item.label, bold: true },
       { label: "Value", width: 2.6, value: (item) => item.value },
     ],
     rows: [
-      { label: "Donor contact", value: donorContact || "No contact captured" },
-      { label: "Tax reference", value: row?.taxReference || "-" },
-      { label: "Registered address", value: row?.registeredAddress || "-" },
-      { label: "Authorised signatory", value: [row?.signatoryName || "Authorised signatory", row?.signatoryTitle].filter(Boolean).join(" / ") },
+      { label: "Organisation", value: adminPdfText(row?.legalName || row?.churchName) },
+      { label: "PBO number", value: adminPdfText(row?.pboNumber) },
+      { label: "Registered address", value: adminPdfText(row?.registeredAddress) },
+      { label: "Tax reference", value: adminPdfText(row?.taxReference) },
     ],
   });
 
-  y = drawAdminPdfNote(
-    doc,
-    "This certificate confirms donations recorded through Churpay for the period shown above. The church is responsible for confirming Section 18A eligibility and statutory compliance.",
-    y
-  );
+  y = drawAdminPdfTable(doc, {
+    title: "Donor",
+    y,
+    columns: [
+      { label: "Field", width: 1, value: (item) => item.label, bold: true },
+      { label: "Value", width: 2.6, value: (item) => item.value },
+    ],
+    rows: [
+      { label: "Name", value: adminPdfText(row?.donorName) },
+      { label: "Address", value: adminPdfText(row?.donorAddress, notOnRecord) },
+      { label: "ID or registration number", value: adminPdfText(row?.donorIdentificationNumber, notOnRecord) },
+      { label: "Income tax number", value: adminPdfText(row?.donorTaxReference, notOnRecord) },
+      { label: "Contact", value: donorContact || notOnRecord },
+    ],
+  });
+
+  const donations = Array.isArray(row?.donations) ? row.donations : [];
+  y = drawAdminPdfTable(doc, {
+    title: "Donations received",
+    y,
+    emptyLabel: "The gift list is not available for this certificate. The total above is the amount certified.",
+    columns: [
+      { label: "Date received", width: 1.2, value: (d) => formatDateOnly(d.receivedOn) },
+      { label: "Reference", width: 2.2, value: (d) => adminPdfText(d.reference) },
+      { label: "Amount", width: 1, align: "right", value: (d) => formatMoneyZar(d.amount), bold: true },
+    ],
+    rows: donations,
+  });
+
+  y = drawAdminPdfNote(doc, section18aCertificationText(row), y);
 
   const margin = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
@@ -21125,28 +21326,7 @@ router.post(
       const period = section18aPeriodForTaxYear(taxYear);
       const donor = await db.oneOrNone(
         `
-        with eligible_transactions as (
-          select
-            coalesce(
-              nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
-              nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
-              nullif(lower(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, ''))), '')
-            ) as donor_key,
-            coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
-            nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
-            nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
-            nullif(coalesce(pi.metadata->>'memberId', ''), '') as member_ref,
-            t.amount,
-            ${TX_EFFECTIVE_DATE_SQL} as effective_date
-          from transactions t
-          left join payment_intents pi on pi.id = t.payment_intent_id
-          where t.church_id = $1
-            and ${TX_STATUS_EXPR} = any($2)
-            and ${NON_TICKET_INTENT_SQL}
-            and ${TX_EFFECTIVE_DATE_SQL} >= $3::date
-            and ${TX_EFFECTIVE_DATE_SQL} < $4::date
-            and lower(coalesce(t.payer_type, pi.payer_type, '')) not in ('anonymous', 'unattributed')
-        )
+        with eligible_transactions as (${SECTION18A_ELIGIBLE_GIFTS_SQL})
         select
           donor_key as "donorKey",
           max(donor_name) as "donorName",
@@ -21431,37 +21611,7 @@ router.post(
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!certificateId) return res.status(400).json({ error: "Missing certificate id." });
 
-      const row = await db.oneOrNone(
-        `
-        select
-          cert.id,
-          cert.tax_year as "taxYear",
-          cert.donor_name as "donorName",
-          cert.donor_email as "donorEmail",
-          cert.donor_phone as "donorPhone",
-          cert.total_amount as "totalAmount",
-          cert.giving_count as "givingCount",
-          cert.period_start as "periodStart",
-          cert.period_end as "periodEnd",
-          cert.certificate_number as "certificateNumber",
-          cert.status,
-          cert.issued_at as "issuedAt",
-          cert.voided_at as "voidedAt",
-          cert.void_reason as "voidReason",
-          c.name as "churchName",
-          s.legal_name as "legalName",
-          s.pbo_number as "pboNumber",
-          s.tax_reference as "taxReference",
-          s.registered_address as "registeredAddress",
-          s.signatory_name as "signatoryName",
-          s.signatory_title as "signatoryTitle"
-        from church_tax_certificates cert
-        join churches c on c.id = cert.church_id
-        left join church_tax_settings s on s.church_id = cert.church_id
-        where cert.id = $1 and cert.church_id = $2
-        `,
-        [certificateId, churchId]
-      );
+      const row = await loadSection18aCertificateDocument(churchId, certificateId);
       if (!row) return res.status(404).json({ error: "Certificate not found." });
       if (String(row.status || "").toUpperCase() === "VOIDED") {
         return res.status(409).json({ error: "Voided certificates cannot be emailed. Reissue first if needed." });
@@ -21489,11 +21639,16 @@ router.post(
           ["Issued", formatDateOnly(row.issuedAt)],
         ],
         notes: [
-          "Keep this email with your tax records. The issuing church remains responsible for confirming Section 18A eligibility and statutory compliance.",
+          "Your certificate is attached as a PDF, with each donation and the date it was received. Keep it with your tax records.",
         ],
         footerText: row.churchName || "Churpay",
       });
-      const delivery = await sendEmail({ to: row.donorEmail, ...payload });
+      const pdf = await buildSection18aCertificatePdf(row);
+      const delivery = await sendEmail({
+        to: row.donorEmail,
+        ...payload,
+        attachments: [{ filename: `section-18a-${safeAdminPdfFilename(row.certificateNumber || certificateId)}.pdf`, content: pdf }],
+      });
       return res.json({ ok: true, to: row.donorEmail, delivery });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -21521,37 +21676,7 @@ router.get(
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!certificateId) return res.status(400).send("Missing certificate id.");
 
-      const row = await db.oneOrNone(
-        `
-        select
-          cert.id,
-          cert.tax_year as "taxYear",
-          cert.donor_name as "donorName",
-          cert.donor_email as "donorEmail",
-          cert.donor_phone as "donorPhone",
-          cert.total_amount as "totalAmount",
-          cert.giving_count as "givingCount",
-          cert.period_start as "periodStart",
-          cert.period_end as "periodEnd",
-          cert.certificate_number as "certificateNumber",
-          cert.status,
-          cert.issued_at as "issuedAt",
-          cert.voided_at as "voidedAt",
-          cert.void_reason as "voidReason",
-          c.name as "churchName",
-          s.legal_name as "legalName",
-          s.pbo_number as "pboNumber",
-          s.tax_reference as "taxReference",
-          s.registered_address as "registeredAddress",
-          s.signatory_name as "signatoryName",
-          s.signatory_title as "signatoryTitle"
-        from church_tax_certificates cert
-        join churches c on c.id = cert.church_id
-        left join church_tax_settings s on s.church_id = cert.church_id
-        where cert.id = $1 and cert.church_id = $2
-        `,
-        [certificateId, churchId]
-      );
+      const row = await loadSection18aCertificateDocument(churchId, certificateId);
       if (!row) return res.status(404).send("Certificate not found.");
 
       const pdf = await buildSection18aCertificatePdf(row);
@@ -21583,35 +21708,7 @@ router.get(
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!certificateId) return res.status(400).send("Missing certificate id.");
 
-      const row = await db.oneOrNone(
-        `
-        select
-          cert.id,
-          cert.tax_year as "taxYear",
-          cert.donor_name as "donorName",
-          cert.donor_email as "donorEmail",
-          cert.donor_phone as "donorPhone",
-          cert.total_amount as "totalAmount",
-          cert.giving_count as "givingCount",
-          cert.period_start as "periodStart",
-          cert.period_end as "periodEnd",
-          cert.certificate_number as "certificateNumber",
-          cert.status,
-          cert.issued_at as "issuedAt",
-          c.name as "churchName",
-          s.legal_name as "legalName",
-          s.pbo_number as "pboNumber",
-          s.tax_reference as "taxReference",
-          s.registered_address as "registeredAddress",
-          s.signatory_name as "signatoryName",
-          s.signatory_title as "signatoryTitle"
-        from church_tax_certificates cert
-        join churches c on c.id = cert.church_id
-        left join church_tax_settings s on s.church_id = cert.church_id
-        where cert.id = $1 and cert.church_id = $2
-        `,
-        [certificateId, churchId]
-      );
+      const row = await loadSection18aCertificateDocument(churchId, certificateId);
       if (!row) return res.status(404).send("Certificate not found.");
 
       const donorContact = [row.donorEmail, row.donorPhone].filter(Boolean).join(" · ");
@@ -21637,6 +21734,11 @@ router.get(
     .amount { font-size: 44px; }
     .signature { margin-top: 54px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
     .line { border-top: 1px solid #111; padding-top: 10px; }
+    .gifts { width: 100%; border-collapse: collapse; margin: 10px 0 22px; font-size: 14px; }
+    .gifts th, .gifts td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e1e7e5; }
+    .gifts th { color: #777; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .gifts .num { text-align: right; white-space: nowrap; }
+    .gifts tfoot td { border-bottom: 0; }
     .voided { margin: 22px 0; border: 1px solid #f0b7b2; background: #fff0ef; color: #9f241a; border-radius: 18px; padding: 16px; font-weight: 800; }
     @media print {
       body { background: #fff; }
@@ -21649,7 +21751,7 @@ router.get(
   <main>
     <div class="eyebrow">Section 18A tax certificate</div>
     <h1>${escapeHtml(row.legalName || row.churchName || "Church")}</h1>
-    <p class="muted">Certificate ${escapeHtml(row.certificateNumber)} · Tax year ${escapeHtml(String(row.taxYear || ""))}</p>
+    <p class="muted">Receipt number ${escapeHtml(row.certificateNumber)} · Tax year ${escapeHtml(String(row.taxYear || ""))}</p>
     ${
       isVoided
         ? `<div class="voided">VOIDED · ${escapeHtml(formatDateOnly(row.voidedAt))}${row.voidReason ? ` · ${escapeHtml(row.voidReason)}` : ""}</div>`
@@ -21662,9 +21764,9 @@ router.get(
         <div class="muted">${escapeHtml(donorContact || "No contact captured")}</div>
       </div>
       <div class="box">
-        <div class="label">Eligible donations</div>
+        <div class="label">Total donations</div>
         <div class="value amount">${escapeHtml(formatMoneyZar(row.totalAmount))}</div>
-        <div class="muted">${escapeHtml(String(row.givingCount || 0))} gift(s)</div>
+        <div class="muted">${escapeHtml(String(row.givingCount || 0))} donation${Number(row.givingCount) === 1 ? "" : "s"}</div>
       </div>
       <div class="box">
         <div class="label">Period</div>
@@ -21676,11 +21778,31 @@ router.get(
         <div class="muted">${escapeHtml(row.taxReference || "")}</div>
       </div>
     </div>
-    <p>This certificate confirms donations recorded through ChurPay for the period shown above. The church is responsible for confirming Section 18A eligibility and statutory compliance.</p>
-    <div class="box">
-      <div class="label">Registered address</div>
-      <div class="value">${escapeHtml(row.registeredAddress || "-")}</div>
+    <div class="meta">
+      <div class="box">
+        <div class="label">Received by</div>
+        <div class="value">${escapeHtml(row.legalName || row.churchName || "Church")}</div>
+        <div class="muted">PBO number ${escapeHtml(row.pboNumber || "-")}</div>
+        <div class="muted">${escapeHtml(row.registeredAddress || "-")}</div>
+      </div>
+      <div class="box">
+        <div class="label">Donor address and ID</div>
+        <div class="value">${escapeHtml(row.donorAddress || "Address not on record")}</div>
+        <div class="muted">ID or registration number: ${escapeHtml(row.donorIdentificationNumber || "not on record")}</div>
+        ${row.donorTaxReference ? `<div class="muted">Income tax number: ${escapeHtml(row.donorTaxReference)}</div>` : ""}
+      </div>
     </div>
+    <div class="label">Donations received</div>
+    <table class="gifts">
+      <thead><tr><th>Date received</th><th>Reference</th><th class="num">Amount</th></tr></thead>
+      <tbody>${
+        (row.donations || []).length
+          ? row.donations.map((d) => `<tr><td>${escapeHtml(formatDateOnly(d.receivedOn))}</td><td>${escapeHtml(d.reference || "-")}</td><td class="num">${escapeHtml(formatMoneyZar(d.amount))}</td></tr>`).join("")
+          : `<tr><td colspan="3" class="muted">The gift list is not available for this certificate. The total above is the amount certified.</td></tr>`
+      }</tbody>
+      <tfoot><tr><td colspan="2"><strong>Total</strong></td><td class="num"><strong>${escapeHtml(formatMoneyZar(row.totalAmount))}</strong></td></tr></tfoot>
+    </table>
+    <p>${escapeHtml(section18aCertificationText(row))}</p>
     <div class="signature">
       <div class="line">
         <strong>${escapeHtml(row.signatoryName || "Authorised signatory")}</strong><br />
@@ -49890,14 +50012,16 @@ router.post(
       );
       const certificates = [];
       for (const item of rows) {
-        const certificateNumber = `IRP5-${taxYear}-${String(item.employeeId || item.employeeKey).replace(/[^a-z0-9]/gi, "").slice(0, 10).toUpperCase()}`;
+        const certificateType = Number(item.payeTotal || 0) > 0 ? "IRP5" : "IT3(a)";
+        const certificateNumber = `${certificateType === "IRP5" ? "IRP5" : "IT3A"}-${taxYear}-${String(item.employeeId || item.employeeKey).replace(/[^a-z0-9]/gi, "").slice(0, 10).toUpperCase()}`;
         const cert = await db.one(
           `
           insert into church_payroll_tax_certificates (
             church_id, employee_id, tax_year, certificate_type, certificate_number, employee_name,
             gross_income, taxable_income, paye_total, employee_uif_total, employer_uif_total, sdl_total, data
-          ) values ($1,$2,$3,'IRP5',$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
+          ) values ($1,$2,$3,$13,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
           on conflict (church_id, employee_id, tax_year) do update set
+            certificate_type=excluded.certificate_type,
             certificate_number=excluded.certificate_number,
             employee_name=excluded.employee_name,
             gross_income=excluded.gross_income,
@@ -49922,7 +50046,8 @@ router.post(
             toCurrencyNumber(item.employeeUifTotal),
             toCurrencyNumber(item.employerUifTotal),
             toCurrencyNumber(item.sdlTotal),
-            JSON.stringify({ sourceCodes: { income: "3601", paye: "4102", uif: "4141" } }),
+            JSON.stringify({ sourceCodes: { income: "3601", gross: "3699", paye: "4102", uif: "4141", sdl: "4142", total: "4149" } }),
+            certificateType,
           ]
         );
         certificates.push(cert);
@@ -49993,10 +50118,10 @@ router.get(
       if (!churchId) return;
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!UUID_REGEX.test(certificateId)) return res.status(400).send("Invalid certificate.");
-      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
-      const cert = await db.oneOrNone(`select * from church_payroll_tax_certificates where id=$1 and church_id=$2`, [certificateId, churchId]);
-      if (!cert) return res.status(404).send("Certificate was not found.");
-      const pdf = await buildPayrollTaxCertificatePdf({ church, cert });
+      const docData = await loadPayrollTaxCertificateDocument(churchId, certificateId);
+      if (!docData) return res.status(404).send("Certificate was not found.");
+      const { cert } = docData;
+      const pdf = await buildPayrollTaxCertificatePdf(docData);
       const filename = `payroll-tax-certificate-${safeAdminPdfFilename(cert.certificate_number || cert.employee_name || certificateId)}.pdf`;
       return sendInlinePdf(res, pdf, filename);
     } catch (err) {
@@ -50017,17 +50142,22 @@ router.get(
       if (!churchId) return;
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!UUID_REGEX.test(certificateId)) return res.status(400).send("Invalid certificate.");
-      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
-      const cert = await db.oneOrNone(`select * from church_payroll_tax_certificates where id=$1 and church_id=$2`, [certificateId, churchId]);
-      if (!cert) return res.status(404).send("Certificate was not found.");
+      const docData = await loadPayrollTaxCertificateDocument(churchId, certificateId);
+      if (!docData) return res.status(404).send("Certificate was not found.");
+      const { church, cert, employee, period } = docData;
+      const type = payrollTaxCertificateType(cert);
+      const lines = payrollTaxCertificateLines(cert);
+      const codeLine = (l) => `<div class="line"><span>${escapeHtml(l.code)} · ${escapeHtml(l.description)}</span><strong>${escapeHtml(formatMoneyZar(l.amount))}</strong></div>`;
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(`<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>${escapeHtml(cert.certificate_type)} - ${escapeHtml(cert.employee_name)}</title>
-<style>body{font-family:Inter,Arial,sans-serif;background:#f7f7f5;margin:0;color:#111}.sheet{max-width:820px;margin:32px auto;background:#fff;border:1px solid #ddd;border-radius:18px;padding:32px}.head{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:18px}.k{color:#777;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.v{font-weight:800}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:22px 0}.box{border:1px solid #eee;border-radius:14px;padding:14px}.line{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:9px 0}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;border-radius:0}}</style>
-</head><body><main class="sheet"><div class="head"><div><div class="k">Employee tax certificate</div><h1>${escapeHtml(cert.certificate_type)} / IT3(a)</h1><p>${escapeHtml(church?.name || "Church")}</p></div><div><div class="k">Certificate no.</div><div class="v">${escapeHtml(cert.certificate_number)}</div><div>Tax year ${escapeHtml(cert.tax_year)}</div></div></div>
-<div class="grid"><div class="box"><div class="k">Employee</div><div class="v">${escapeHtml(cert.employee_name)}</div></div><div class="box"><div class="k">Status</div><div class="v">${escapeHtml(cert.status)}</div></div></div>
-<div class="box"><div class="line"><span>Income source 3601</span><strong>${escapeHtml(formatMoneyZar(cert.gross_income))}</strong></div><div class="line"><span>Taxable income</span><strong>${escapeHtml(formatMoneyZar(cert.taxable_income))}</strong></div><div class="line"><span>PAYE source 4102</span><strong>${escapeHtml(formatMoneyZar(cert.paye_total))}</strong></div><div class="line"><span>UIF source 4141</span><strong>${escapeHtml(formatMoneyZar(cert.employee_uif_total))}</strong></div></div>
-<p class="k">Use this as a Churpay payroll certificate pack. Final SARS e@syFile submission must still be checked against the current SARS BRS before filing.</p>
+<title>${escapeHtml(type)} - ${escapeHtml(cert.employee_name)}</title>
+<style>body{font-family:Inter,Arial,sans-serif;background:#f7f7f5;margin:0;color:#111}.sheet{max-width:820px;margin:32px auto;background:#fff;border:1px solid #ddd;border-radius:18px;padding:32px}.head{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:18px}.k{color:#777;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.v{font-weight:800}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:22px 0}.box{border:1px solid #eee;border-radius:14px;padding:14px}.line{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #eee;padding:9px 0}.box .line:last-child{border-bottom:0}h2{font-size:15px;margin:22px 0 8px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;border-radius:0}}</style>
+</head><body><main class="sheet"><div class="head"><div><div class="k">Employee tax certificate</div><h1>${escapeHtml(type)}</h1><p>${escapeHtml(church?.name || "Church")}</p></div><div><div class="k">Certificate no.</div><div class="v">${escapeHtml(cert.certificate_number)}</div><div>Tax year ${escapeHtml(cert.tax_year)}</div></div></div>
+<div class="grid"><div class="box"><div class="k">Employer</div><div class="v">${escapeHtml(church?.name || "Church")}</div><div>${escapeHtml(church?.address || "Address not on record")}</div></div>
+<div class="box"><div class="k">Employee</div><div class="v">${escapeHtml(cert.employee_name)}</div><div>ID number: ${escapeHtml(employee?.id_number || "not on record")}</div><div>Income tax number: ${escapeHtml(employee?.tax_number || "not on record")}</div><div>Employed ${escapeHtml(formatDateOnly(period?.from))} to ${escapeHtml(formatDateOnly(period?.to))}</div></div></div>
+<h2>Income</h2><div class="box">${lines.income.map(codeLine).join("")}<div class="line"><span>Taxable income</span><strong>${escapeHtml(formatMoneyZar(cert.taxable_income))}</strong></div></div>
+<h2>Deductions and contributions</h2><div class="box">${lines.deductions.map(codeLine).join("")}</div>
+<p class="k">${escapeHtml(payrollTaxCertificateNote(type))}</p>
 </main></body></html>`);
     } catch (err) {
       console.error("[admin/payroll/tax-certificates] print error", err?.message || err, err?.stack);
@@ -60608,6 +60738,13 @@ router.post(
 );
 
 export {
+  buildSection18aCertificatePdf,
+  loadSection18aCertificateDocument,
+  loadPayrollTaxCertificateDocument,
+  section18aCertificationText,
+  buildPayrollTaxCertificatePdf,
+  payrollTaxCertificateLines,
+  payrollTaxCertificateType,
   extractStatementPdfText,
   parseStatementPdfText,
   buildSection18aIt3dBRSFile,

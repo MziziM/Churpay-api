@@ -514,7 +514,9 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
     res.json({ ok: true });
   }));
   const invoiceHtml = async (inv) => {
-    const c = await db.oneOrNone("select name, contact_email from churches where id=$1", [inv.church_id]);
+    // the church's address under its name: a tax invoice must show the supplier's name, address and VAT number (founder 2026-11-11)
+    const c = await db.oneOrNone("select name, contact_email, address_line1, address_line2, city, province, postal_code from churches where id=$1", [inv.church_id]);
+    const churchAddress = c ? [c.address_line1, c.address_line2, c.city, c.province, c.postal_code].map((x) => String(x || "").trim()).filter(Boolean).join(", ") : "";
     const vat = await vatSettings(inv.church_id);
     const lines = await db.manyOrNone("select description, quantity::float as q, unit_price::float as p, vat_rate::float as r, line_total::float as t, line_vat::float as v from church_sales_invoice_lines where invoice_id=$1", [inv.id]);
     const day = (iso) => new Date(String(iso) + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" });
@@ -523,7 +525,7 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
 <style>body{font-family:Arial,Helvetica,sans-serif;color:#141B22;margin:32px;font-size:13px}h1{font-size:22px;margin:0}.top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}.muted{color:#6B7580}
 table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border-bottom:1px solid #E7ECEA;padding:7px 6px;text-align:left}th{font-weight:normal;color:#6B7580;font-size:12px}.num{text-align:right;white-space:nowrap}
 .tot td{border:0}.tot .big{font-size:16px;font-weight:bold}@media print{body{margin:14mm}}</style></head><body>
-<div class="top"><div><h1>${vat.registered ? "Tax invoice" : "Invoice"} ${htmlEsc(inv.number)}</h1><p class="muted">${htmlEsc(c?.name || "")}${vat.registered && vat.vatNumber ? ` · VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</p></div>
+<div class="top"><div><h1>${vat.registered ? "Tax invoice" : "Invoice"} ${htmlEsc(inv.number)}</h1><p class="muted">${htmlEsc(c?.name || "")}${churchAddress ? `<br>${htmlEsc(churchAddress)}` : ""}${vat.registered && vat.vatNumber ? ` · VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</p></div>
 <div><b>To</b><br>${htmlEsc(inv.customer_name)}${inv.customer_address ? `<br>${htmlEsc(inv.customer_address)}` : ""}${inv.customer_vat ? `<br>VAT ${htmlEsc(inv.customer_vat)}` : ""}</div>
 <div><b>Date</b> ${day(inv.issue_iso)}<br><b>Due</b> ${day(inv.due_iso)}</div></div>
 <table><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Price</th>${vat.registered ? '<th class="num">VAT</th>' : ""}<th class="num">Amount</th></tr></thead><tbody>
