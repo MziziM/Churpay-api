@@ -134,3 +134,8 @@ test("tables show ten rows as standard, and people show initials (or their photo
   assert.match(read("super/lock-ui.js"), /function avatar\(name\)\{ var av=make\('span','av ini'\);/);
   assert.match(css, /\.av\.ini,\.beta-person \.av\.ini\{/);
 });
+
+test("nothing sits awkwardly: empty rows are plain rows, a lone page button is a round button (founder 2026-11-11)", () => {
+  assert.match(css, /\.rows > div\.quiet\{box-shadow:none!important;border-radius:0!important\}/);
+  assert.match(css, /\.panel\.has-sunset \.section-page-generated > \.card > button\.btn\{align-self:flex-start!important;width:auto!important;/);
+});

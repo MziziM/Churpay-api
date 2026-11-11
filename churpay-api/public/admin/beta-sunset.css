@@ -2047,3 +2047,9 @@ body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[t
 /* people avatars as the demo's: initials in a soft grey circle (a photo where the person has one); the drawn faces
    are retired (founder 2026-11-11) */
 .av.ini,.beta-person .av.ini{display:inline-grid!important;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--soft,#F0F2F0)!important;color:var(--ink)!important;font:600 11px var(--font,"Figtree",sans-serif)!important;letter-spacing:.02em;padding:0!important;overflow:hidden}
+/* things that did not fit (founder 2026-11-11, Groups screenshot: "check in all tabs why somethings are fitting like
+   here"): an empty row ("No groups yet · Not yet") is a plain row as the demo's, not a box whose words touch its
+   edge; a lone button placed straight in a page is a normal round button, never a full-width bar */
+.rows > div.quiet{box-shadow:none!important;border-radius:0!important}
+.panel.has-sunset .section-page-generated > .card > button.btn{align-self:flex-start!important;width:auto!important;max-width:100%;height:40px!important;min-height:0!important;padding:0 18px!important;margin:0 0 14px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;color:var(--ink)!important;box-shadow:none!important;font:500 14.5px var(--font,"Figtree",sans-serif)!important;display:inline-flex!important;align-items:center}
+.panel.has-sunset .section-page-generated > .card > button.btn:hover{border-color:var(--ink)!important}
