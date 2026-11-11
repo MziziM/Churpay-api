@@ -2208,7 +2208,7 @@
   // only when it carries a figure (a count, an amount, a date: "2 waiting", "R3 593 · 17 Sept"); a sentence that
   // explains the card is not shown. Cards are drawn and redrawn by many pages, so this runs on every change.
   (function () {
-    var SEL = '.card > .sub, .card > h3 + p.sub';
+    var SEL = '.card > .sub, .card > h3 + p.sub, .page-subhead > p';
     var queued = false;
     function sweep() {
       queued = false;

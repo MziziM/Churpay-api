@@ -302,7 +302,7 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .toolbar .sp{flex:1}
 .toolbar .dir-min{height:32px;padding:0 28px 0 11px;font:inherit;font-size:11.5px;border-radius:9px;border:1px solid var(--line);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2398a2b3' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;color:var(--muted);cursor:pointer;appearance:none;-webkit-appearance:none;max-width:180px}
 .btn.ghost.sm,.toolbar .btn{height:32px;padding:0 11px;font-size:11.5px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
 .tbl th{text-align:left;font-weight:500;font-size:11.5px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:transparent}
 .tbl td{padding:10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
 .tbl tr:hover td{background:var(--page)}
@@ -340,7 +340,7 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .st.muted,.st.neutral{color:var(--faint)}.st.muted i::before{content:"\ea6b"}
 .lst .it,.attn .a{background:var(--page);border-radius:14px;padding:9px 12px;margin-bottom:8px;align-items:center}
 .lst .it .ic{width:36px;height:36px;border-radius:10px;background:var(--art-pale2);color:var(--art-dark)}
-table{font-size:13px}
+table{font-size:14.5px}
 th{font-weight:500;color:var(--muted);font-size:11.5px;letter-spacing:0;text-transform:none}
 .page-table-wrap thead th{background:var(--card)}
 tbody tr:hover td{background:var(--page)}
@@ -663,7 +663,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child{font-weight:500!important;color:var(--ink);box-shadow:none!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line)!important;box-shadow:none!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list td.beta-list-number{font-weight:500;font-variant-numeric:tabular-nums}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tr.is-empty td{color:var(--muted);font-size:13px;padding:18px 0!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tr.is-empty td{color:var(--muted);font-size:14.5px;padding:18px 0!important}
 .panel.has-sunset .section-page-generated .page-table-actions{gap:4px}
 .panel.has-sunset .section-page-generated .page-table-actions .btn{height:28px;padding:0 11px;font-size:11.5px}
 .panel.has-sunset .section-page-generated .pip,.panel.has-sunset .section-page-generated .badge,.panel.has-sunset .section-page-generated .status-pill,.panel.has-sunset .section-page-generated .tag{display:inline-flex;align-items:center;gap:5px;height:auto;padding:0;border:0;border-radius:0;background:transparent!important;font-size:12px;font-weight:500;text-transform:none!important;letter-spacing:0!important;color:var(--muted)}
@@ -1504,10 +1504,10 @@ body.beta-form-modal-open{overflow:hidden}
 /* Lists read like the CRM (founder 2026-10-06), at the portal's own 13px with 11.5px grey headings (founder 2026-10-21:
    the 14.5px/15.5px bold was bigger than every other line). Columns stay, so amounts still line up. */
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{font-size:11.5px!important;font-weight:500!important;color:var(--muted)!important;padding-bottom:10px!important}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{padding:12px 10px!important;font-size:13px!important;line-height:1.4;color:var(--ink)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{padding:12px 10px!important;font-size:14.5px!important;line-height:1.4;color:var(--ink)}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child,
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child .name,
-:is(.panel.has-sunset,.beta-full-panel) .beta-person .name{font-size:13px!important;font-weight:500!important;color:var(--ink)}
+:is(.panel.has-sunset,.beta-full-panel) .beta-person .name{font-size:14.5px!important;font-weight:500!important;color:var(--ink)}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:rgba(9,168,149,.04)!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .btn{height:28px;min-height:28px;border-radius:999px;padding:0 11px;font-size:11.5px}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .beta-person .av{width:30px;height:30px;font-size:10.5px}
@@ -1921,13 +1921,66 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 /* owner portal › Churches › Add a church: the sign-up's five steps in a window (founder 2026-11-11) */
 .beta-full-panel.add-church-panel{padding:0!important;background:#F4F5F3;overflow:hidden}
 .add-church-frame{display:block;width:100%;height:100%;border:0;background:#F4F5F3}
-/* stacked rows (tablets and phones): a row's buttons take the row's full width, so none slip off the card's left edge
-   (owner Directory, founder 2026-11-11) */
-@media (max-width:1100px){:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td.beta-list-actions{width:auto!important;white-space:normal!important}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td.beta-list-actions .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end}}
 /* Churches › Directory: the card's old "Church directory · N total" heading went loose above the table; the page header
    already names it and the pill counts it (owner demo: no repeated titles; founder 2026-11-11). Add church stays in the header. */
 .panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head h3{display:none!important}
 .panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head:has(.hd-docked){margin:0!important;padding:0!important;min-height:0!important}
 
 /* no explanation lines under card titles (founder 2026-11-11); beta-sunset.js marks a line with no figure in it */
-.card > .sub.sub-explain,.card > h3 + p.sub.sub-explain{display:none!important}
+.card > .sub.sub-explain,.card > h3 + p.sub.sub-explain,.page-subhead > p.sub-explain{display:none!important}
+
+/* ===== Tables as the portal and owner demos (founder 2026-11-11: "fix the portals table to use our demo tables, move
+   away from old ones"). Every portal table: one white box with a hairline and 22px corners (the cards' corner) (inside a card, the card
+   is the box), small grey caps headings, 14.5px rows on hairlines with a soft hover, figures right-aligned, status as
+   a plain word, row buttons as 28px pills (the main one black). Phones keep the table and scroll it inside its box,
+   as the demos do; rows no longer turn into stacked cards. ===== */
+:is(.panel.has-sunset,.beta-full-panel,body) .page-table-wrap.beta-app-list{max-width:100%!important;min-width:0!important;max-height:none!important;overflow-x:auto!important;overflow-y:hidden!important;margin:0!important;padding:0!important;border:1px solid var(--line)!important;border-radius:22px!important;background:var(--card,#fff)!important;box-shadow:none!important}
+/* a table inside a white card is not a second box */
+:is(.panel.has-sunset,.beta-full-panel,body) .card.sunset .page-table-wrap.beta-app-list,:is(.panel.has-sunset,.beta-full-panel,body) .lock-card .page-table-wrap.beta-app-list{border:0!important;border-radius:0!important;background:transparent!important}
+/* church portal: a section's title and its table are one box, the title on top (no shadow, a hairline) */
+.panel.has-sunset .section-page-generated .page-subhead{border:1px solid var(--line)!important;border-bottom:0!important;box-shadow:none!important;border-radius:22px 22px 0 0!important;padding:18px 16px 6px!important}
+.panel.has-sunset .section-page-generated .page-subhead h4{font-size:17px!important;font-weight:600!important;letter-spacing:-.02em!important}
+:is(.panel.has-sunset,.beta-full-panel,body) .section-page-generated .page-subhead + .page-table-wrap.beta-app-list{border-top:0!important;border-radius:0 0 22px 22px!important;box-shadow:none!important}
+.beta-app-list table, table.tbl, table.opt-tbl, table.fin-pnl, .sales-crm-modal .tbl{width:100%!important;min-width:720px!important;border-collapse:collapse!important;border-spacing:0!important;font-size:14.5px!important;display:table!important}
+.beta-app-list table th, table.tbl th, table.opt-tbl th, table.fin-pnl th, .sales-crm-modal .tbl th{font:400 11.5px var(--font,"Figtree",sans-serif)!important;letter-spacing:.07em!important;text-transform:uppercase!important;color:var(--muted)!important;text-align:left;padding:14px 16px!important;border:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;box-shadow:none!important;white-space:nowrap;position:static!important}
+.beta-app-list table td, table.tbl td, table.opt-tbl td, table.fin-pnl td, .sales-crm-modal .tbl td{padding:13px 16px!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--ink)!important;font-size:14.5px!important;font-weight:400!important;height:auto!important;vertical-align:middle;display:table-cell!important}
+.beta-app-list table tbody tr:last-child td, table.tbl tbody tr:last-child td, table.opt-tbl tbody tr:last-child td, table.fin-pnl tbody tr:last-child td, .sales-crm-modal .tbl tbody tr:last-child td{border-bottom:0!important}
+.beta-app-list tbody tr,table.tbl tbody tr{filter:none!important;animation:none!important;display:table-row!important;transition:background .15s}
+.beta-app-list table tbody tr:not(.is-empty):hover td, table.tbl tbody tr:not(.is-empty):hover td, table.opt-tbl tbody tr:not(.is-empty):hover td, table.fin-pnl tbody tr:not(.is-empty):hover td, .sales-crm-modal .tbl tbody tr:not(.is-empty):hover td{background:var(--soft,#F0F2F0)!important}
+.beta-app-list thead{display:table-header-group!important}.beta-app-list tbody{display:table-row-group!important}
+.beta-app-list tbody td::before{display:none!important;content:none!important}
+.beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none!important}
+.beta-app-list th.r,.beta-app-list td.r,.beta-app-list td.beta-list-number,table.tbl th.r,table.tbl td.r,table.tbl .r{text-align:right!important;font-variant-numeric:tabular-nums}
+.beta-app-list tbody tr.is-empty td{text-align:center!important;color:var(--muted)!important;padding:22px 16px!important}
+.beta-app-list td small,.beta-app-list td .g,table.tbl td small{display:block;color:var(--muted);font-size:12.5px}
+/* inside a card the table lines up with the card's title */
+/* the box keeps 16px inside its edges (an older rule set the first and last cells flush) */
+:is(.panel.has-sunset,.beta-full-panel,body) .beta-app-list thead th:first-child,:is(.panel.has-sunset,.beta-full-panel,body) .beta-app-list tbody td:first-child{padding-left:16px!important}
+:is(.panel.has-sunset,.beta-full-panel,body) .beta-app-list thead th:last-child,:is(.panel.has-sunset,.beta-full-panel,body) .beta-app-list tbody td:last-child{padding-right:16px!important}
+/* a table inside a white card lines up with the card's title */
+:is(.panel.has-sunset,.beta-full-panel,body) :is(.card.sunset,.lock-card) .beta-app-list thead th:first-child,:is(.panel.has-sunset,.beta-full-panel,body) :is(.card.sunset,.lock-card) .beta-app-list tbody td:first-child,.card table.tbl th:first-child,.card table.tbl td:first-child{padding-left:0!important}
+:is(.panel.has-sunset,.beta-full-panel,body) :is(.card.sunset,.lock-card) .beta-app-list thead th:last-child,:is(.panel.has-sunset,.beta-full-panel,body) :is(.card.sunset,.lock-card) .beta-app-list tbody td:last-child,.card table.tbl th:last-child,.card table.tbl td:last-child{padding-right:0!important}
+/* one line per row: a wide table scrolls inside its box instead of wrapping names and amounts */
+.beta-app-list tbody td{white-space:nowrap}
+/* status: a plain word, not a pill; the one that needs someone in ink */
+.beta-row-status,:is(.panel.has-sunset,.beta-full-panel) .beta-row-status{display:inline!important;min-height:0!important;padding:0!important;border-radius:0!important;background:transparent!important;color:var(--muted)!important;font-size:13px!important;font-weight:500!important;white-space:nowrap}
+.beta-row-status::before,:is(.panel.has-sunset,.beta-full-panel) .beta-row-status::before{content:none!important;display:none!important}
+.beta-row-status.is-attention,.beta-row-status.is-negative{color:var(--ink)!important;font-weight:600!important}
+.beta-app-list .st,table.tbl .st{font-size:13px!important;font-weight:500!important;color:var(--muted)!important}
+.beta-app-list .st i,table.tbl .st i{display:none!important}
+.beta-app-list .st.warn,.beta-app-list .st.bad,table.tbl .st.warn,table.tbl .st.bad{color:var(--ink)!important;font-weight:600!important}
+/* row buttons: the demo's pills */
+.beta-app-list td.beta-list-actions{width:1%!important;white-space:nowrap!important;text-align:right!important}
+.page-table-actions.beta-row-actions{display:inline-flex!important;gap:6px!important;flex-wrap:nowrap!important;justify-content:flex-end!important;width:auto!important}
+.page-table-actions.beta-row-actions .btn,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn{height:28px!important;min-height:0!important;width:auto!important;padding:0 14px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;color:var(--ink)!important;box-shadow:none!important;font:500 13.5px var(--font,"Figtree",sans-serif)!important;letter-spacing:0!important;transform:none!important}
+.page-table-actions.beta-row-actions .btn:hover,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn:hover{border-color:var(--ink)!important;box-shadow:none!important}
+.page-table-actions.beta-row-actions .btn.beta-row-primary,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}
+.page-table-actions.beta-row-actions .btn.beta-row-primary:hover,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:hover{background:#000!important}
+.page-table-actions.beta-row-actions .btn.danger,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:#B3261E!important;background:var(--card,#fff)!important}
+.page-table-actions.beta-row-actions .btn i{display:none!important}
+@media (pointer:coarse){.page-table-actions.beta-row-actions .btn,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn{height:34px!important}}
+/* the foot: Showing 1–20 of 57, rows, Previous / Next as the demo's quiet pills */
+.beta-table-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0 0;font-size:13px;color:var(--muted)}
+.beta-table-foot select{height:32px;border:1px solid var(--line);border-radius:999px;padding:0 10px;background:var(--card,#fff);font:inherit;color:var(--ink)}
+.beta-table-foot .btn{height:32px!important;min-height:0!important;padding:0 14px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;color:var(--ink)!important;box-shadow:none!important;font:500 13.5px var(--font,"Figtree",sans-serif)!important}
+.beta-table-foot .btn:hover{border-color:var(--ink)!important}

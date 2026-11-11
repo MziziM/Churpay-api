@@ -86,7 +86,7 @@ test("the portal keeps its own body size, so text that inherits is not resized b
 // heads 11.5px, cells 13px. Checked page by page in the running portals the same day. A phone-only size inside @media
 // is allowed; anything else that sizes a table head or cell differently fails here.
 const LIVE = ["admin/beta-sunset.css", "admin/beta-tables.css", "admin/dashboard.css", "admin/portal-tools.css", "super/sales-crm.css", "admin/planning.css", "admin/beta-reports.css", "brand/experience.css", "assets/newlook/forms.css"];
-test("every table in every portal: column heads 11.5px, cells 13px (locked 2026-10-21)", () => {
+test("every table in every portal: column heads 11.5px, cells 14.5px (the demos' tables, founder 2026-11-11; was 13px since 2026-10-21)", () => {
   const wrong = [];
   for (const name of LIVE) {
     const css = read(name);
@@ -98,11 +98,11 @@ test("every table in every portal: column heads 11.5px, cells 13px (locked 2026-
         const isHead = /^th(\b|:|\.|\[)/.test(last) || /(^|\s|>)th$/.test(one);
         const isCell = /^td(\b|:|\.|\[)/.test(last) || /(^|\s|>)td$/.test(one) || one === "table" || one === ".tbl";
         if (isHead && size[1] !== "11.5") wrong.push(`${size[1]}px  ${name}  ${one} (heads are 11.5px)`);
-        if (isCell && !isHead && size[1] !== "13") wrong.push(`${size[1]}px  ${name}  ${one} (cells are 13px)`);
+        if (isCell && !isHead && size[1] !== "14.5") wrong.push(`${size[1]}px  ${name}  ${one} (cells are 14.5px)`);
       }
     }
   }
-  assert.deepEqual(wrong, [], `table text is locked at 11.5px heads and 13px cells:\n${wrong.join("\n")}`);
+  assert.deepEqual(wrong, [], `table text is locked at 11.5px heads and 14.5px cells:\n${wrong.join("\n")}`);
 });
 
 test("the live portals load only these stylesheets for tables, so the lock covers every table", () => {

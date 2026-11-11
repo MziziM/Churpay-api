@@ -76,9 +76,19 @@ test("reps' portal rail: Search and Alerts, Ask AI only when CHUR AI is on", () 
 
 test("no explanation lines under card titles or on Pulse's Today rows: only lines with a figure stay (founder 2026-11-11)", () => {
   const kit = read("admin/beta-sunset.js");
-  assert.match(kit, /var SEL = '\.card > \.sub, \.card > h3 \+ p\.sub';/);
+  assert.match(kit, /var SEL = '\.card > \.sub, \.card > h3 \+ p\.sub, \.page-subhead > p';/);
   assert.match(kit, /var explain = !\/\\d\/\.test\(el\.textContent \|\| ''\);/);
-  assert.match(css, /\.card > \.sub\.sub-explain,\.card > h3 \+ p\.sub\.sub-explain\{display:none!important\}/);
+  assert.match(css, /\.card > \.sub\.sub-explain,\.card > h3 \+ p\.sub\.sub-explain,\.page-subhead > p\.sub-explain\{display:none!important\}/);
   const today = fs.readFileSync(path.join(pub, "..", "src", "routes.super-today.js"), "utf8");
   assert.match(today, /detail: \/\\d\/\.test\(String\(detail \|\| ""\)\) \? detail : ""/);
+});
+
+test("every portal table is the demos' table: one box, grey caps headings, hairline rows, status words, pill buttons", () => {
+  const block = css.slice(css.indexOf("/* ===== Tables as the portal and owner demos"));
+  assert.ok(block.length > 2000);
+  assert.match(block, /:is\(\.panel\.has-sunset,\.beta-full-panel,body\) \.page-table-wrap\.beta-app-list\{[^}]*overflow-x:auto!important;[^}]*border:1px solid var\(--line\)!important;border-radius:22px!important/);
+  assert.match(block, /th, table\.tbl th, table\.opt-tbl th, table\.fin-pnl th, \.sales-crm-modal \.tbl th\{font:400 11\.5px [^}]*text-transform:uppercase!important/);
+  assert.match(block, /\.beta-app-list thead\{display:table-header-group!important\}/);
+  assert.match(block, /\.beta-row-status::before,[^{]*\{content:none!important;display:none!important\}/);
+  assert.match(block, /\.page-table-actions\.beta-row-actions \.btn\.beta-row-primary,[^{]*\{background:var\(--ink\)!important;color:#fff!important/);
 });
