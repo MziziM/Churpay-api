@@ -3561,7 +3561,79 @@
         {label:'Anonymous option on the Give screen', name:'anonymousGiving', inputType:'checkbox', value:function(){ return !(live.portalSettings && live.portalSettings.anonymousGiving === false); }}
       ] },
       saveBranding:{ title:'Edit branding', detail:'The illustration palette and the login shortcuts members see in the app.', cta:'Save branding', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Churpay teal', value:'churpay-teal'}]}
+        {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Churpay teal', value:'churpay-teal'}], value:function(){ return 'churpay-teal'; }, required:true},
+        {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
+      ] },
+      // the church's own look on member Home (founder 2026-10-27): cover photo, welcome line, links
+      saveChurchLook:{ title:'Your church in the app', detail:'A cover photo across the top of member Home, one welcome line and your links. Your logo shows large on the photo.', cta:'Save', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Cover photo (your building or your people)', name:'coverFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'},
+        {label:'Remove the cover photo', name:'removeCover', inputType:'checkbox', value:false},
+        {label:'Welcome line (up to 140 letters)', name:'welcomeLine', placeholder:'Welcome home. Sunday service at 09:00.', value:function(){ return (live.church && live.church.look && live.church.look.welcomeLine) || ''; }},
+        {label:'Watch live link (YouTube or Facebook live)', name:'live', placeholder:'youtube.com/@yourchurch/live', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('live')},
+        {label:'Website', name:'website', placeholder:'yourchurch.co.za', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('website')},
+        {label:'Facebook', name:'facebook', placeholder:'facebook.com/yourchurch', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('facebook')},
+        {label:'Instagram', name:'instagram', placeholder:'instagram.com/yourchurch', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('instagram')},
+        {label:'YouTube', name:'youtube', placeholder:'youtube.com/@yourchurch', value:(function(k){ return function(){ var l = live.church && live.church.look; var hit = l && arrayOf(l.links).filter(function(x){ return x.kind === k; })[0]; return hit ? hit.url : ''; }; })('youtube')}
+      ] },
+      saveKioskLanguage:{ title:'Kiosk language', detail:'The language your door and kids tablets show. The tablets change the next time they load; members still choose their own language in the app.', cta:'Save kiosk language', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Kiosk language', name:'kioskLanguage', type:'select', options:[{label:'English', value:'en'}, {label:'isiZulu', value:'zu'}, {label:'Sesotho', value:'st'}], value:function(){ return (live.portalSettings && live.portalSettings.kioskLanguage) || 'en'; }}
+      ] },
+      createNetwork:{ title:'Start a network', detail:'Your church becomes head office. Invite assemblies by their join code; each one accepts before head office sees anything, and only its totals are shared (giving, members, last Sunday), never member details. Set a levy to 0% if you do not use one.', cta:'Start the network', mode:'Live posting', modeClass:'live', when:function(){ return !(live.networks && live.networks.headOf); }, fields:[
+        {label:'Network name', name:'name', placeholder:'e.g. Grace Fellowship of Churches', required:true},
+        {label:'Levy (% a month)', name:'levyPct', placeholder:'0', inputmode:'decimal', value:'0'},
+        {label:'Levy is worked out from', name:'levyBasis', type:'select', options:[{label:'Tithes and offerings', value:'TITHES_OFFERINGS'}, {label:'All giving', value:'ALL_GIVING'}], value:'TITHES_OFFERINGS'}
+      ] },
+      editNetwork:{ when:function(){ return !!(live.networks && live.networks.headOf); }, title:'Network settings', detail:'Change the name or the levy. New levies use the new rate; levies already worked out keep theirs until you work them out again.', cta:'Save settings', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Network name', name:'name', value:function(){ return live.networks && live.networks.headOf && live.networks.headOf.name || ''; }, required:true},
+        {label:'Levy (% a month)', name:'levyPct', inputmode:'decimal', value:function(){ return String(live.networks && live.networks.headOf ? live.networks.headOf.levyPct : 0); }},
+        {label:'Levy is worked out from', name:'levyBasis', type:'select', options:[{label:'Tithes and offerings', value:'TITHES_OFFERINGS'}, {label:'All giving', value:'ALL_GIVING'}], value:function(){ return live.networks && live.networks.headOf ? live.networks.headOf.levyBasis : 'TITHES_OFFERINGS'; }}
+      ] },
+      // Church logins (founder 2026-10-14): Admin and Finance access belong to the church, with the church's email
+      addChurchLogin:{ title:'Add a church login', detail:'Use an email only the church uses, like admin@ or office@ your church. Churpay emails it a link to set the password. The person keeps their own account for giving and the app.', cta:'Add the login and send the link', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Church email', name:'email', inputType:'email', placeholder:'admin@yourchurch.org', required:true},
+        {label:'Access', name:'role', type:'select', options:function(){ return CHURCH_LOGIN_ACCESS.map(function(c){ return { label:c[1], value:c[0] }; }); }, value:'admin', required:true},
+        {label:'Who uses it', name:'usedBy', placeholder:'Their name, phone, email or member ID', required:true},
+        {label:'usedByMemberPk', name:'usedByMemberPk', inputType:'hidden'},
+        {label:'Take Admin and Finance off their own account', name:'removePersonalAccess', inputType:'checkbox', value:true}
+      ] },
+      handOverChurchLogin:{ title:'Hand over this login', detail:'The new person gets an email to set a new password. The old password stops working, everyone signed in with it is signed out and its passkeys are removed.', cta:'Hand it over', mode:'Live posting', modeClass:'live', fields:[
+        {label:'loginId', name:'loginId', inputType:'hidden'},
+        {label:'Who uses it now', name:'usedBy', placeholder:'Their name, phone, email or member ID', required:true}
+      ] },
+      changeChurchLoginAccess:{ title:'Change access', detail:'Saving ends the sessions signed in with this login.', cta:'Save', mode:'Live posting', modeClass:'live', fields:[
+        {label:'loginId', name:'loginId', inputType:'hidden'},
+        {label:'Access', name:'role', type:'select', options:function(){ return CHURCH_LOGIN_ACCESS.map(function(c){ return { label:c[1], value:c[0] }; }); }, required:true}
+      ] },
+      inviteAssembly:{ when:function(){ return !!(live.networks && live.networks.headOf); }, title:'Invite an assembly', detail:'Ask the assembly for the join code on its Church profile. Its admins get an email and accept or decline in their portal.', cta:'Send the invitation', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Join code', name:'joinCode', placeholder:'e.g. GFC-00002', required:true}
+      ] },
+      generateLevies:{ when:function(){ return !!(live.networks && live.networks.headOf && Number(live.networks.headOf.levyPct) > 0); }, title:'Work out levies', detail:'Works out each assembly\'s levy for the month from its giving in Churpay. Levies already marked paid or waived are not changed.', cta:'Work out levies', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Month', name:'month', inputType:'month', value:function(){ return new Date().toISOString().slice(0, 7); }, required:true}
+      ] },
+      sendLevyStatements:{ when:function(){ return !!(live.networks && live.networks.headOf && Number(live.networks.headOf.levyPct) > 0); }, title:'Email levy statements', detail:'Emails each assembly that still owes its statement for the month: what it received, the rate and what is due.', cta:'Email statements', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Month', name:'month', inputType:'month', value:function(){ return new Date().toISOString().slice(0, 7); }, required:true}
+      ] },
+      connectBranchBank:{ title:'Branch bank account', detail:'For a branch that banks separately. Gifts to this branch then settle into this account; payouts and reconciliation show per branch. Paystack checks the account, and the account holder must be the church (not a person). Other branches keep the church account.', cta:'Connect the account', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Branch', name:'campusId', type:'hidden', required:true},
+        {label:'Bank', name:'bankCode', type:'select', options:function(){ return [{label:'Choose the bank', value:''}].concat(arrayOf(live.paystackBanks).map(function(b){ return { label:b.name, value:b.code }; })); }, required:true},
+        {label:'Account type', name:'accountType', type:'select', options:[{label:'Current / cheque', value:'current'}, {label:'Savings', value:'savings'}], value:'current'},
+        {label:'Account number', name:'accountNumber', placeholder:'Branch account number', inputmode:'numeric', required:true},
+        {label:'Account holder', name:'accountName', value:function(){ return live.church && live.church.name || ''; }, required:true},
+        {label:'Church registration number (NPO or company)', name:'documentNumber', placeholder:'e.g. 123-456 NPO or 2015/123456/08', required:true}
+      ] },
+      setStaffBranches:{ title:'Branch access', detail:'Pick the branches this person works in. They then see and act on those branches only: their people, services, giving, spending and cash counts. Pick none to give them the whole church again. Payroll and the church bank account stay with admins who are not limited.', cta:'Save branch access', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Person', name:'memberId', type:'hidden', required:true},
+        {label:'Branches', name:'campusIds', type:'branchPicker'}
+      ] },
+      saveCampus:{ title:'Add campus', detail:'A campus is a second site with its own services and check-in.', cta:'Save campus', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Campus id', name:'campusId', type:'hidden'},
+        {label:'Campus name', name:'name', placeholder:'e.g. Soweto campus', required:true},
+        {label:'Code', name:'code', placeholder:'SOWETO'},
+        {label:'Status', name:'status', type:'select', options:[{label:'Active', value:'ACTIVE'}, {label:'Inactive', value:'INACTIVE'}], value:'ACTIVE'},
+        {label:'Main branch (money without a branch counts here)', name:'isMain', inputType:'checkbox', value:false}
+      ] },
+      exportTransactions:{ title:'Export transactions', detail:'Download live finance transaction rows as CSV.', cta:'Download transactions', mode:'Live export', modeClass:'live', fields:[
+        {label:'Scope', name:'scope', type:'select', options:[{label:'Current live export', value:'current'}]}
       ] },
       exportMembers:{ title:'Export people', detail:'Download the current people list as CSV.', cta:'Download people CSV', mode:'Live export', modeClass:'live', fields:[
         {label:'People', name:'profileType', type:'select', options:[{label:'All people', value:'ALL'}, {label:'Members', value:'MEMBER'}, {label:'Visitors', value:'VISITOR'}], required:true}
