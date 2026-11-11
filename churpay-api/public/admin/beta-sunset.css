@@ -1926,4 +1926,5 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 @media (max-width:1100px){:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td.beta-list-actions{width:auto!important;white-space:normal!important}:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td.beta-list-actions .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end}}
 /* Churches › Directory: the card's old "Church directory · N total" heading went loose above the table; the page header
    already names it and the pill counts it (owner demo: no repeated titles; founder 2026-11-11). Add church stays in the header. */
-.panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head{display:none!important}
+.panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head h3{display:none!important}
+.panel[data-panel="churches"] > .section-page[data-page="directory"] > .row > .card > .page-head:has(.hd-docked){margin:0!important;padding:0!important;min-height:0!important}
