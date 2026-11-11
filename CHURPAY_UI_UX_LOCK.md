@@ -108,6 +108,17 @@ Replaces the member parts of "Apps" above. Built to the member app artifacts (6C
 - Every church's drawings are Churpay teal. No explanation lines under tabs, pills or buttons. The fees table only shows when a member pays a fee.
 - Guarded by `tests/newlook-member-lock.unit.test.mjs`.
 
+### Portals, new look (LOCKED 2026-11-11, tag lock-2026-11-11-newlook-portal)
+Church admin portal, owner portal, CRM and the reps' portal, copied from the demos: portal AW1BooH4eCb3PteUtWSkrC, owner NuveNQ1rWVWwsxCs28VB1F, CRM 4kgjZmikr5tbb7EZQYmhEX, reps 9XFzFTgxHucdRsSe2RrR9F ("you must copy the demos please so that no back and forth").
+- **Everything that worked keeps working** ("what is working should work with new ui/ux"): when a demo shows less than the live page, the extra tools fold behind one button (More tools) or stay below the demo's layout; nothing is dropped.
+- Colours and type: paper #F4F5F3, white cards with hairlines, ink #121514, teal for what is chosen and for charts; IBM Plex Mono for figures and column heads. Status is a word; a word that acts is a pill button.
+- Every page opens with one header card that names the open page, with its pills joined underneath. A page's own buttons (up to three) sit on the header card's right. They press the real buttons, so every handler stays. Guide boxes stay, after the pills.
+- Church portal Home: the demo's five cards (Sunday, Waiting on you, Close the month, Performance, Church life) and the welcome with Change the look and Service plan. Overviews: figures, then one or two cards. Reports keeps its trend charts.
+- Owner portal: Pulse greets with four figures and Today. Every other tab shows figures first, then one card or table. No summary cards that repeat another pill (HR › Team is one Team card; Who we are is mission, vision and values).
+- CRM and the reps' pipeline: views under the header, Add a church on it, the other tools behind More tools. The pipeline is a table (Church, Stage, Next step, When) with Call, WhatsApp and Done on every row. On phones each row stacks and the page never scrolls sideways.
+- Reps' portal rail: Search finds a church in the pipeline, Alerts opens the CRM's alerts, and Ask AI shows only when CHUR AI is on.
+- Guarded by `tests/newlook-portal-lock.unit.test.mjs`.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners.

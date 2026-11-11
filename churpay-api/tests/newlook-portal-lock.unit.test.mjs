@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+// LOCK 2026-11-11 (founder: "Yes, lock it"): the portals' new look — church admin portal, owner portal, CRM and
+// the reps' portal — copied from the demos (portal AW1BooH4eCb3PteUtWSkrC, owner NuveNQ1rWVWwsxCs28VB1F,
+// CRM 4kgjZmikr5tbb7EZQYmhEX, reps 9XFzFTgxHucdRsSe2RrR9F). Tag lock-2026-11-11-newlook-portal.
+// See CHURPAY_UI_UX_LOCK.md › "Portals, new look". Change any of this only when the founder asks.
+const pub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+const read = (p) => fs.readFileSync(path.join(pub, p), "utf8");
+const css = read("admin/beta-sunset.css");
+const shell = read("admin/beta-sunset.js");
+const crm = read("super/sales-crm.js");
+
+test("the new look's colours and type: paper, ink, IBM Plex Mono for figures and column heads", () => {
+  assert.match(css, /--page:#F4F5F3;--card:#FFFFFF;/);
+  assert.match(css, /--mono:"IBM Plex Mono",ui-monospace/);
+  assert.match(css, /@font-face\{font-family:"IBM Plex Mono"/);
+});
+
+test("every page opens with one header card naming the open page, its pills joined underneath", () => {
+  assert.match(shell, /var greetPanel = !IS_ADMIN && cfg\.portal === 'super' && panelName === 'pulse';/);
+  assert.match(shell, /var pageHd = IS_ADMIN \? tab !== 'home' : !greetPanel;/);
+  assert.match(read("admin/beta-reports.js"), /<div class="greet sun page-hd-card" data-rp-hero>/);
+  // the guide boxes stay (founder: "Keep them"), after the pills
+  assert.match(read("admin/beta-guide.js"), /function pillsEnd\(panel\)\{/);
+});
+
+test("a page's own buttons sit in its header card; the real buttons are pressed, so every action keeps working", () => {
+  assert.match(shell, /function dockActions\(\) \{/);
+  assert.match(shell, /x\.addEventListener\('click', function \(\) \{ b\.click\(\); \}\)/);
+  assert.match(css, /\.hd-docked\{display:none!important\}/);
+});
+
+test("church portal Home: the demo's five cards", () => {
+  assert.match(shell, /var HOME_DEFAULT = \['sunday', 'awaiting', 'close', 'performance', 'life'\];/);
+});
+
+test("owner portal: figures first, one card or table — no summary cards repeating other pills", () => {
+  assert.match(read("super/super-sunset.js"), /function churchesOverview\(\) \{\s*\/\/[^\n]*\n\s*return '';/);
+  assert.match(read("super/today.js"), /make\('span','today-btn','Open'\)/);
+  assert.doesNotMatch(read("super/company.js"), /overviewBlocks/);
+  const team = read("super/team-pay.js");
+  assert.match(team, /teamCard\.appendChild\(make\('h3','',split\?'Team':'Your team'\)\)/);
+  assert.doesNotMatch(team, /LockUI\.card\('Needs you'/);
+});
+
+test("CRM and the reps' pipeline: views under the header, Add a church on it, the rest behind More tools", () => {
+  assert.match(crm, /tabs\.classList\.add\('crm-views-bar'\);/);
+  assert.match(crm, /addBtn\.appendChild\(document\.createTextNode\('Add a church'\)\);/);
+  assert.match(crm, /toolsBtn\.textContent='More tools';/);
+});
+
+test("the pipeline is the demos' table, with Call, WhatsApp and Done kept on every row", () => {
+  assert.match(crm, /\['Church','Stage','Next step','When',''\]/);
+  assert.match(crm, /var STAGE_WORD=\{NEW:'New',CONTACTED:'Contacted',DEMO:'Demo',ONBOARDING:'Signing up',TRIAL:'On trial',WON:'Paying',LOST:'Lost'\};/);
+  const row = crm.slice(crm.indexOf("function agendaRow(l, g){"), crm.indexOf("var repCount=0;"));
+  assert.match(row, /r\.appendChild\(timeNode\(l,g\)\);\s*r\.appendChild\(rowButtons\(l\)\);/);
+  const btns = crm.slice(crm.indexOf("function rowButtons(l){"), crm.indexOf("function rowButtons(l){") + 2500);
+  assert.match(btns, /'tel:'/);
+  assert.match(btns, /openMessagePicker\(state,l,'WHATSAPP'/);
+  assert.match(btns, /'Done'/);
+  assert.match(css, /grid-template-columns:minmax\(0,1\.7fr\) 100px minmax\(0,1\.6fr\) 110px 190px!important/);
+  // phones: the row stacks and the page never scrolls sideways
+  assert.match(read("super/sales-crm.css"), /grid-template-areas:"who time" "stage stage" "step step" "btns btns"/);
+  assert.match(css, /\.sales-crm-score-grid>section\.card\{min-width:0;overflow-x:auto\}/);
+});
+
+test("reps' portal rail: Search and Alerts, Ask AI only when CHUR AI is on", () => {
+  assert.match(read("super/sales-beta.html"), /body:not\(:has\(\[data-crm="ask"\]:not\(\[hidden\]\)\)\) \.rail \[data-rail="ai"\]\{display:none\}/);
+  assert.match(shell, /if \(cfg\.portal === 'sales' && \(k === 'search' \|\| k === 'bell' \|\| k === 'ai'\)\)/);
+});
