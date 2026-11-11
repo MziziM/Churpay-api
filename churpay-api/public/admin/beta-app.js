@@ -6937,6 +6937,8 @@
         ['Open follow-ups', formatCount(followups.filter(function(row){ return String(row.status || '').toUpperCase() !== 'CLOSED'; }).length)],
         ['Pending apologies', formatCount(apologies.filter(function(row){ return String(row.status || '').toUpperCase() !== 'ACKNOWLEDGED'; }).length)]
       ]);
+      // every list with its own title, as the demo's panels (founder 2026-11-11: all tabs to the demo standard)
+      appendPageSubhead(card, 'Apologies', '');
       appendGeneratedTable(card, [
         {label:'Person', render:function(row){ return row.memberName || row.fullName || personName(row); }},
         {label:'Service', render:function(row){ return row.serviceName || '-'; }},
@@ -6947,6 +6949,7 @@
           {label:'Acknowledge', action:'apology-ack', id:row.id, hidden:String(row.status || '').toUpperCase() === 'ACKNOWLEDGED'}
         ]); }}
       ], apologies, 'No apologies yet.');
+      appendPageSubhead(card, 'Care follow-ups', '');
       appendGeneratedTable(card, [
         {label:'Follow-up', render:function(row){ return row.title || row.visitorName || row.memberName || 'Care case'; }},
         {label:'Person', render:function(row){ return row.memberName || row.visitorName || personName(row); }},
@@ -6997,13 +7000,13 @@
       // for anyone except the person who reported it and the person assigned.
       var helpRows = arrayOf(live.helpRequests && live.helpRequests.requests);
       var helpCounts = (live.helpRequests && live.helpRequests.counts) || {};
-      appendPageSubhead(card, 'Someone needs help', 'Reported by members, about families who mostly do not come here yet.');
       renderMiniCard(card, [
         ['Waiting for you', formatCount(firstNumber([helpCounts['new']], 0))],
         ['Urgent', formatCount(firstNumber([helpCounts.urgent], 0))],
         ['Someone is going', formatCount(firstNumber([helpCounts.inHand], 0))],
         ['Helped', formatCount(firstNumber([helpCounts.helped], 0))]
       ]);
+      appendPageSubhead(card, 'Someone needs help', 'Reported by members, about families who mostly do not come here yet.');
       appendGeneratedTable(card, [
         {label:'Need', render:function(row){ var b = make('button','table-link', row.title || labelize(row.needType)); b.type = 'button'; b.setAttribute('data-beta-row-action','help-open'); b.setAttribute('data-id', row.id); return b; }},
         {label:'Who', render:function(row){ return row.householdName || (row.forWhom === 'SELF' ? 'Themselves' : 'Not given'); }},
@@ -7030,6 +7033,7 @@
         ['Templates', formatCount(templates.length)],
         ['Messages used', formatCount(firstNumber([usage.used, usage.sent, usage.totalSent],0))]
       ]);
+      appendPageSubhead(card, 'Broadcasts', '');
       appendGeneratedTable(card, [
         {label:'Broadcast', render:function(row){ return row.title || row.subject || '-'; }},
         {label:'Audience', render:function(row){ return labelize(row.segmentKey || row.audienceName || 'Members'); }},
@@ -7037,11 +7041,13 @@
         {label:'Status', render:function(row){ return labelize(row.status || 'Sent'); }},
         {label:'Sent', render:function(row){ return formatDateTime(row.sentAt || row.createdAt); }}
       ], broadcasts, 'No broadcasts yet.');
+      appendPageSubhead(card, 'Audiences', '');
       appendGeneratedTable(card, [
         {label:'Audience', render:function(row){ return row.name || '-'; }},
         {label:'Segment', render:function(row){ return labelize(row.segmentKey || '-'); }},
         {label:'Description', render:function(row){ return row.description || '-'; }}
       ], audiences, 'No broadcast audiences yet.');
+      appendPageSubhead(card, 'Templates', '');
       appendGeneratedTable(card, [
         {label:'Template', render:function(row){ return row.name || row.title || '-'; }},
         {label:'Title', render:function(row){ return row.title || '-'; }},
@@ -7152,6 +7158,7 @@
         ['Avg attendance', formatCount(firstNumber([overview.averageAttendance, overview.avgAttendance],0))],
         ['First-time avg', formatCount(firstNumber([overview.averageFirstTime, overview.avgFirstTime],0))]
       ]);
+      appendPageSubhead(card, 'Week by week', '');
       appendGeneratedTable(card, [
         {label:'Week', render:function(row){ return formatDateOnly(row.weekStart || row.week || row.serviceDate); }},
         {label:'Attendees', align:'right', render:function(row){ return formatCount(firstNumber([row.attendees, row.totalAttendance, row.total],0)); }},
@@ -7159,6 +7166,7 @@
         {label:'Donors', align:'right', render:function(row){ return formatCount(firstNumber([row.donorCount, row.donors],0)); }},
         {label:'Giving', align:'right', render:function(row){ return formatMoney(firstNumber([row.givingAmount, row.giving],0)); }}
       ], trend, 'No insights trend yet.');
+      appendPageSubhead(card, 'Members going quiet', '');
       appendGeneratedTable(card, [
         {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); cell.appendChild(personAvatar(row, nm)); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Last seen', render:function(row){ return formatDateOnly(row.lastServiceDate || row.lastSeenAt || row.lastSeen || row.lastAttendanceDate || row.updatedAt || row.createdAt); }},
@@ -7191,6 +7199,7 @@
         {label:'Per attendee', align:'right', render:function(r){ return formatMoney(firstNumber([r.givingPerAttendee],0)); }}
       ], byService, 'No closed services in this period yet.');
       var byCampus = arrayOf(live.insights && live.insights.byCampus);
+      if(byCampus.length > 1) appendPageSubhead(card, 'By campus', '');
       if(byCampus.length > 1) appendGeneratedTable(card, [
         {label:'Campus', render:function(r){ return r.campus || '-'; }},
         {label:'Services', align:'right', render:function(r){ return formatCount(firstNumber([r.servicesCount],0)); }},
@@ -7229,6 +7238,7 @@
         ['Closed', formatCount(requests.filter(function(row){ return String(row.status || '').toUpperCase() === 'CLOSED'; }).length)],
         ['Teams', formatCount(assignments.length)]
       ]);
+      appendPageSubhead(card, 'Prayer requests', '');
       appendGeneratedTable(card, [
         {label:'Member', render:function(row){ return row.memberName || personName(row); }},
         {label:'Subject', render:function(row){ return row.subject || row.category || 'Prayer request'; }},
@@ -7244,6 +7254,7 @@
           {label:'Close', action:'prayer-close', id:row.id}
         ]); }}
       ], requests, 'No prayer requests yet.');
+      appendPageSubhead(card, 'Prayer team', '');
       appendGeneratedTable(card, [
         {label:'Team', render:function(row){ return labelize(row.team || row.assignedTeam || row.role || 'Prayer team'); }},
         {label:'Member', render:function(row){ return row.memberName || row.fullName || '-'; }},
