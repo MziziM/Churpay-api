@@ -1,23 +1,23 @@
 ---
-import Button from './Button.astro';
-const links = [['/#sunday', 'A Sunday'], ['/pricing', 'Plans'], ['/projects', 'Projects'], ['/events', 'Events'], ['/security', 'Security'], ['/help', 'Help']];
+// The same nav as the home page (website demo Vs4UANBqLzBDwxGZiwRFUM, founder 2026-11-11): the logo, the home's
+// sections, Sign in and the one black button. Phones fold every page into one menu, so nothing becomes unreachable.
+const links = [['/#app', 'The app'], ['/#money', 'Your money'], ['/#portal', 'The portal'], ['/#machines', 'Card giving'], ['/#plan', 'Plans']];
+const more = [['/pricing', 'Plans and fees'], ['/projects', 'Projects'], ['/events', 'Events'], ['/security', 'Security'], ['/help', 'Help'], ['/book-demo', 'Book a demo'], ['/contact', 'Contact']];
 const PORTAL = 'https://api.churpay.com/admin/';
 ---
-<nav class="nav">
-  <a href="/" aria-label="Churpay home"><img class="logo-img" src="/assets/brand/churpay-wordmark.png?v=4" alt="Churpay" width="471" height="104" /></a>
-  <span class="nav-links">{links.map(([href, label]) => <a href={href}>{label}</a>)}</span>
-  <span class="sp"></span>
-  <a class="nav-signin" href={PORTAL}>Sign in</a>
-  <Button href="/book-demo" kind="outl" class="nav-demo">Book a demo</Button>
-  <Button href="/onboarding" kind="teal">Start free</Button>
-  <!-- phones: the links fold into one menu (styles in site.css) -->
-  <details class="nav-menu">
+<header class="snav">
+  <a class="snav-brand" href="/" aria-label="Churpay home"><img src="/assets/brand/churpay-wordmark.png?v=4" alt="Churpay" width="471" height="104" /></a>
+  <nav class="snav-links" aria-label="Sections">{links.map(([href, label]) => <a href={href}>{label}</a>)}</nav>
+  <span class="snav-sp"></span>
+  <a class="snav-signin" href={PORTAL}>Sign in</a>
+  <a class="snav-cta" href="/onboarding">Set up your church</a>
+  <details class="snav-menu">
     <summary>Menu</summary>
-    <div class="nav-sheet">
-      {links.map(([href, label]) => <a href={href}>{label}</a>)}
-      <a href="/book-demo">Book a demo</a>
-      <a href="/contact">Contact</a>
+    <div class="snav-sheet">
+      {links.filter(([href]) => href !== '/#plan').map(([href, label]) => <a href={href}>{label}</a>)}
+      {more.map(([href, label]) => <a href={href}>{label}</a>)}
       <a href={PORTAL}>Sign in</a>
+      <a class="snav-sheet-cta" href="/onboarding">Set up your church</a>
     </div>
   </details>
-</nav>
+</header>
