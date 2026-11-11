@@ -92,7 +92,7 @@ export function PersonRow({ name, meta, trailing, onPress, selected }) {
 }
 
 /** Number keys as white keys with a hairline (radius 14). `comma` adds the cents key. */
-export function Keypad({ onKey, comma = true }) {
+export function Keypad({ onKey, comma = true, fill = false }) {
   const { palette, fonts } = useTheme();
   const rows = [
     ["1", "2", "3"],
@@ -101,9 +101,11 @@ export function Keypad({ onKey, comma = true }) {
     [comma ? "," : "", "0", "back"],
   ];
   return (
-    <View style={{ gap: ui(8) }}>
+    // fill: the keys share the height the screen has left, so the keypad fills a POS machine or phone exactly
+    // without running under the button (founder 2026-11-11: "bigger, to take up the space")
+    <View style={fill ? { flex: 1, minHeight: ui(4 * 38 + 3 * 8), maxHeight: ui(4 * 74 + 3 * 8), gap: ui(8), justifyContent: "flex-end" } : { gap: ui(8) }}>
       {rows.map((row, i) => (
-        <View key={i} style={{ flexDirection: "row", gap: ui(8) }}>
+        <View key={i} style={fill ? { flex: 1, flexDirection: "row", gap: ui(8) } : { flexDirection: "row", gap: ui(8) }}>
           {row.map((k, j) =>
             k ? (
               <Pressable
@@ -113,7 +115,7 @@ export function Keypad({ onKey, comma = true }) {
                 onPress={() => onKey(k)}
                 style={({ pressed }) => ({
                   flex: 1,
-                  height: ui(50),
+                  ...(fill ? { minHeight: ui(38) } : { height: ui(58) }),
                   borderRadius: ui(14),
                   backgroundColor: pressed ? palette.tealSoft : palette.card,
                   // the demo's keys (.k-keys span): white with a hairline
@@ -123,7 +125,7 @@ export function Keypad({ onKey, comma = true }) {
                   justifyContent: "center",
                 })}
               >
-                <Text style={{ fontFamily: fonts.bodyMedium, fontSize: ui(20), color: palette.text }}>{k === "back" ? "⌫" : k}</Text>
+                <Text style={{ fontFamily: fonts.bodyMedium, fontSize: ui(24), color: palette.text }}>{k === "back" ? "⌫" : k}</Text>
               </Pressable>
             ) : (
               <View key={j} style={{ flex: 1 }} />

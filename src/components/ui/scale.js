@@ -126,7 +126,16 @@ export const uiScaleForWidth = (width) => {
   const most = isTabletWindow() ? UI_TABLET_MAX_SCALE : isShortWindow() ? 1 : UI_MAX_SCALE;
   return Math.min(most, Math.max(UI_MIN_SCALE, column / UI_BASE_WIDTH));
 };
-export const uiScale = () => uiScaleForWidth(windowWidth());
+// An app may grow everything by one factor (the card machine app, founder 2026-11-11: "bigger, to take up the space on
+// the phone and the POS machine"). The member, pastor and admin apps never set it, so they stay exactly as they are.
+let scaleBoost = 1;
+export const setScaleBoost = (value) => {
+  const next = Math.max(0.8, Math.min(1.6, Number(value) || 1));
+  if (next === scaleBoost) return;
+  scaleBoost = next;
+  listeners.forEach((listener) => listener());
+};
+export const uiScale = () => uiScaleForWidth(windowWidth()) * scaleBoost;
 export const ui = (n) => (typeof n === "number" ? Math.round(n * uiScale() * 2) / 2 : n);
 
 /** The width a screen's content really has: the centred column on an unfolded phone, the window everywhere else.

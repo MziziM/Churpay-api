@@ -39,6 +39,9 @@ import {
   ui,
   useTheme,
 } from "./src/ui";
+import { setScaleBoost } from "../src/components/ui/scale";
+// everything a fifth bigger, so the screens fill a POS machine or phone (founder 2026-11-11)
+setScaleBoost(1.2);
 
 const NEXT_GIFT_SECONDS = 8;
 // The live Churpay logo (founder's Canva master, assets/brand/churpay-wordmark.png in the main app), placed as-is.
@@ -102,10 +105,9 @@ function LinkScreen({ note, onLinked }) {
       <Logo />
       <BigObj id="il-keys" height={ui(130)} width={ui(150)} />
       <Title>Link this device to your church</Title>
-      <Line>Use the device login your church office made in Churpay. You do this once.</Line>
       {note ? <Banner icon="information-circle-outline" title="Not linked" text={note} /> : null}
-      <Field label="Device username" value={username} onChangeText={setUsername} autoCapitalize="none" placeholder="e.g. mainhall-card" />
-      <Field label="Device PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D+/g, "").slice(0, 6))} keyboardType="number-pad" secureTextEntry placeholder="4 to 6 digits" />
+      <Field label="Device username" value={username} onChangeText={setUsername} autoCapitalize="none" />
+      <Field label="Device PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D+/g, "").slice(0, 6))} keyboardType="number-pad" secureTextEntry />
       <Line tone="danger">{error}</Line>
     </Screen>
   );
@@ -114,8 +116,8 @@ function LinkScreen({ note, onLinked }) {
 // ---- 1 Start ----------------------------------------------------------------------------------------------
 // How this device takes cards: a WAPPoint card machine (WiseCashier) or this phone (Tap on Phone through Halo).
 const ROUTES = {
-  wisecashier: { title: "Card machine", meta: "WAPPoint card machine · tap, insert or swipe" },
-  halo: { title: "This phone (Tap on Phone)", meta: "Tap the card on the back" },
+  wisecashier: { title: "Card machine", meta: "" },
+  halo: { title: "This phone (Tap on Phone)", meta: "" },
 };
 function routeReady(setup, route) {
   return route === "halo" ? setup?.halo?.ready === true : setup?.payment?.ready === true;
@@ -135,7 +137,7 @@ function StartScreen({ setup, service, usher, route, onChangeRoute, onChangeServ
       }
     >
       <Logo />
-      <ChurchHeader name={c.name} logoUri={c.logoUrl} coverUrl={c.coverUrl} coverFocus={c.coverFocus} welcomeLine="This device is linked to your church" />
+      <ChurchHeader name={c.name} logoUri={c.logoUrl} coverUrl={c.coverUrl} coverFocus={c.coverFocus} />
       <SectionLabel>Service</SectionLabel>
       <Row
         icon="ob-cal"
@@ -145,9 +147,9 @@ function StartScreen({ setup, service, usher, route, onChangeRoute, onChangeServ
       />
       <SectionLabel>Usher</SectionLabel>
       {usher ? (
-        <PersonRow name={usher.fullName} meta="Signed in with usher PIN" trailing={<SmallButton label="Change" tone="ghost" onPress={onUsher} />} />
+        <PersonRow name={usher.fullName} trailing={<SmallButton label="Change" tone="ghost" onPress={onUsher} />} />
       ) : (
-        <Row icon="il-usher" title="No usher signed in" meta="Sign in with your counter PIN" trailing={<SmallButton label="Sign in" onPress={onUsher} />} />
+        <Row icon="il-usher" title="No usher signed in" trailing={<SmallButton label="Sign in" onPress={onUsher} />} />
       )}
       <SectionLabel>Takes cards with</SectionLabel>
       <Row
@@ -157,7 +159,7 @@ function StartScreen({ setup, service, usher, route, onChangeRoute, onChangeServ
         trailing={<SmallButton label="Change" tone="ghost" onPress={onChangeRoute} />}
       />
       {!routeReady(setup, route) ? (
-        <Banner icon="school-outline" title="Practice mode" text="Card payments are not switched on yet. No card is charged and nothing is recorded." />
+        <Banner icon="school-outline" title="Practice mode" />
       ) : null}
     </Screen>
   );
@@ -203,10 +205,10 @@ function UsherScreen({ onSignedIn, onBack }) {
         <SectionLabel>Who is serving?</SectionLabel>
         {ushers === null && !error ? <ActivityIndicator color={palette.primary} /> : null}
         {(ushers || []).map((u) => (
-          <PersonRow key={u.id} name={u.fullName} meta="Counter PIN" onPress={() => setPicked(u)} />
+          <PersonRow key={u.id} name={u.fullName} onPress={() => setPicked(u)} />
         ))}
         {ushers && !ushers.length ? (
-          <EmptyState icon="il-usher" title="No ushers yet" text="The office gives ushers a counter PIN in Churpay (People › the person › Counter PIN)." />
+          <EmptyState icon="il-usher" title="No ushers yet" />
         ) : null}
         <Line tone="danger">{error}</Line>
       </Screen>
@@ -215,7 +217,7 @@ function UsherScreen({ onSignedIn, onBack }) {
   return (
     <Screen gap={12}>
       <Ttl title="Your PIN" left={back(() => { setPicked(null); setPin(""); setError(""); })} />
-      <PersonRow name={picked.fullName} meta="Type your 4-digit counter PIN" />
+      <PersonRow name={picked.fullName} />
       <View style={{ flexDirection: "row", justifyContent: "center", gap: ui(14), paddingVertical: ui(16) }}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={{ width: ui(14), height: ui(14), borderRadius: ui(7), backgroundColor: i < pin.length ? palette.primary : art.pale }} />
@@ -244,21 +246,20 @@ function AmountScreen({ setup, service, usher, giver, typed, fundId, giftsSoFar,
       <Line tone="faint">{`${firstName(usher.fullName)} · ${giftsSoFar} gift${giftsSoFar === 1 ? "" : "s"} so far`}</Line>
       {giver ? (
         giver.withoutName ? (
-          <Row icon="ob-gift" title="No name" meta="Counts for the church · no receipt" trailing={<SmallButton label="Change" tone="ghost" onPress={onWho} />} />
+          <Row icon="ob-gift" title="No name" trailing={<SmallButton label="Change" tone="ghost" onPress={onWho} />} />
         ) : (
           <PersonRow name={giver.name} meta={giver.detail} trailing={<SmallButton label="Change" tone="ghost" onPress={onWho} />} />
         )
       ) : (
-        <Row icon="ob-people" title="Who is giving?" meta="A member, a visitor, or no name" trailing={<SmallButton label="Choose" onPress={onWho} />} />
+        <Row icon="ob-people" title="Who is giving?" trailing={<SmallButton label="Choose" onPress={onWho} />} />
       )}
       <Youre label="Giving" amount={formatRand(amount)} sub={fund ? fund.name : "Choose a fund"} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: ui(-18) }} contentContainerStyle={{ gap: ui(8), paddingHorizontal: ui(18) }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginHorizontal: ui(-18) }} contentContainerStyle={{ gap: ui(8), paddingHorizontal: ui(18), alignItems: "center" }}>
         {(setup.funds || []).map((f) => (
           <Tile key={f.id} label={f.name} icon={fundIconId(f)} selected={f.id === fundId} onPress={() => onFund(f.id)} iconWidth={ui(40)} style={{ width: ui(84) }} />
         ))}
       </ScrollView>
-      <View style={{ flex: 1, minHeight: ui(4) }} />
-      <Keypad onKey={onKey} />
+      <Keypad fill onKey={onKey} />
     </Screen>
   );
 }
@@ -304,28 +305,27 @@ function WhoScreen({ onPick, onBack }) {
       >
         <Ttl title="Add a visitor" left={back(() => setVisitor(null))} />
         <BigObj id="il-greeter" height={ui(110)} width={ui(130)} />
-        <Field label="Name and surname" value={visitor.name} onChangeText={(v) => setVisitor({ ...visitor, name: v })} placeholder="e.g. Thandi Nkosi" />
-        <Field label="Phone for the receipt (optional)" value={visitor.phone} onChangeText={(v) => setVisitor({ ...visitor, phone: v })} keyboardType="phone-pad" placeholder="e.g. 082 123 4567" />
-        <Field label="Email for the receipt (optional)" value={visitor.email || ""} onChangeText={(v) => setVisitor({ ...visitor, email: v })} keyboardType="email-address" autoCapitalize="none" placeholder="e.g. thandi@gmail.com" />
+        <Field label="Name and surname" value={visitor.name} onChangeText={(v) => setVisitor({ ...visitor, name: v })} />
+        <Field label="Phone for the receipt (optional)" value={visitor.phone} onChangeText={(v) => setVisitor({ ...visitor, phone: v })} keyboardType="phone-pad" />
+        <Field label="Email for the receipt (optional)" value={visitor.email || ""} onChangeText={(v) => setVisitor({ ...visitor, email: v })} keyboardType="email-address" autoCapitalize="none" />
       </Screen>
     );
   }
   return (
     <Screen scroll gap={10}>
       <Ttl title="Who is giving?" left={back(onBack)} />
-      <Field label="Search by phone or name" value={q} onChangeText={setQ} placeholder="082 44… or Sipho" autoCapitalize="words" />
+      <Field label="Search by phone or name" value={q} onChangeText={setQ} autoCapitalize="words" />
       {people.map((p) => {
         const detail = [p.phoneMasked, "member"].filter(Boolean).join(" · ");
         return <PersonRow key={p.id} name={p.fullName} meta={detail} onPress={() => onPick({ memberId: p.id, name: p.fullName, detail })} />;
       })}
-      {searched && !people.length ? <Line>No one found. Try the phone number, or add them as a visitor.</Line> : null}
+      {searched && !people.length ? <Line>No one found.</Line> : null}
       <Line tone="danger">{error}</Line>
       <SectionLabel>No name?</SectionLabel>
       <View style={{ backgroundColor: art.pale2, borderRadius: ui(18), padding: ui(14), gap: ui(4), flexDirection: "row", alignItems: "center" }}>
         <Illo id="ob-gift" width={ui(48)} />
         <View style={{ flex: 1, gap: ui(2) }}>
           <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>Visitor or prefers not to say</Text>
-          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>Gift counts for the church. No receipt.</Text>
         </View>
       </View>
       <AltRow
@@ -335,7 +335,6 @@ function WhoScreen({ onPick, onBack }) {
         ]}
       />
       <View style={{ flex: 1 }} />
-      <Line tone="faint">Phone numbers stay hidden: last 4 digits only</Line>
     </Screen>
   );
 }
@@ -356,7 +355,7 @@ function TapScreen({ label, amount, state, message, onCancel, onRetry }) {
           <Line>
             {unclear
               ? "Don't take the card again. Ask the giver to check their banking app. If the money left their account, the gift is recorded by itself when WAPPoint confirms it."
-              : "The machine lost its connection during the payment. This takes up to a minute."}
+              : ""}
           </Line>
         </View>
       </Screen>
@@ -386,7 +385,6 @@ function TapScreen({ label, amount, state, message, onCancel, onRetry }) {
         ) : (
           <>
             <Title>{state === "working" ? "Getting ready for the card" : "Tap, insert or swipe"}</Title>
-            <Line>Visa · Mastercard · Apple Pay · Google Pay</Line>
           </>
         )}
       </View>
@@ -479,7 +477,7 @@ function DoneScreen({ gift, giver, fundName, practice, onNext }) {
           { label: "18A", value: practice ? "Practice" : named && giver.memberId ? "Counts on the year's certificate" : "Not on a certificate" },
         ]}
       />
-      {practice ? <Banner icon="school-outline" title="Practice" text="No card was charged. Real gifts start once WAPPoint switches this device on." /> : null}
+      {practice ? <Banner icon="school-outline" title="Practice" /> : null}
     </Screen>
   );
 }
@@ -529,12 +527,12 @@ function CloseScreen({ setup, service, usher, onBack, onClosed }) {
           </View>
         </View>
       ))}
-      {sum && !sum.funds.length ? <EmptyState icon="ob-coins" title="No card gifts yet" text="Confirmed card gifts from this device show here." /> : null}
+      {sum && !sum.funds.length ? <EmptyState icon="ob-coins" title="No card gifts yet" /> : null}
       {sum && sum.waitingForBank ? (
-        <Banner icon="time-outline" title={`${sum.waitingForBank} gift${sum.waitingForBank === 1 ? "" : "s"} waiting for the bank`} text="Added here as soon as WAPPoint confirms them." />
+        <Banner icon="time-outline" title={`${sum.waitingForBank} gift${sum.waitingForBank === 1 ? "" : "s"} waiting for the bank`} />
       ) : null}
       <Line tone="danger">{error}</Line>
-      <Banner icon="business-outline" title={`Money lands in ${setup.church.name}'s bank in 1–2 days`} text="These gifts show in Churpay › Giving as Card machine." />
+      <Banner icon="business-outline" title={`Money lands in ${setup.church.name}'s bank in 1–2 days`} />
     </Screen>
   );
 }
