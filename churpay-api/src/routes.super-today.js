@@ -73,17 +73,19 @@ export function createTodayRouter({ db, requireSuperRole }) {
                      where e.status = 'ACTIVE' and d.expires_on between current_date and current_date + 30`), { n: 0 }),
       ]);
       const items = [];
-      const add = (tone, key, title, detail, go) => items.push({ tone, key, title, detail, go });
+      // the second line states a figure (an amount, a date, how late) or is left out: no explanation lines in the
+      // portals (founder 2026-11-11: "these explanations in portals remove them everywhere")
+      const add = (tone, key, title, detail, go) => items.push({ tone, key, title, detail: /\d/.test(String(detail || "")) ? detail : "", go });
       if (signups.n) add("wait", "signups", plural(signups.n, "church sign-up to review", "church sign-ups to review"), "Approve them so they can start receiving gifts", ["churches", "Onboarding"]);
       if (lateInvoices.n) add("late", "invoices", plural(lateInvoices.n, "invoice is late", "invoices are late"), `R ${(Number(lateInvoices.cents) / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2 })} owed${lateInvoices.maxDays ? ` · up to ${plural(lateInvoices.maxDays, "day", "days")} late` : ""}`, ["finance", "Overview"]);
       if (payouts.failed) add("late", "payouts", plural(payouts.failed, "payout to a church failed", "payouts to churches failed"), "A church is waiting for its money: check its bank details", ["money", "Payouts"]);
       if (payouts.stuck) add("wait", "payouts-stuck", plural(payouts.stuck, "payout has been pending over 3 days", "payouts have been pending over 3 days"), "Check them with Paystack", ["money", "Payouts"]);
       if (crm.demosToday) add("wait", "demos", plural(crm.demosToday, "demo today", "demos today"), "In the CRM pipeline under Booked", ["crm", "Pipeline"]);
       if (crm.overdue) add("late", "crm-overdue", plural(crm.overdue, "sales step is overdue", "sales steps are overdue"), "Calls, visits or messages the reps planned and have not done", ["crm", "Pipeline"]);
-      if (crm.noStep) add("wait", "crm-nostep", plural(crm.noStep, "lead has no next step", "leads have no next step"), "They get a first call planned at 07:00 tomorrow; CRM › Pipeline › Plan first steps does it now", ["crm", "Pipeline"]);
+      if (crm.noStep) add("wait", "crm-nostep", plural(crm.noStep, "lead has no next step", "leads have no next step"), "", ["crm", "Pipeline"]);
       if (crm.onboardingStuck) add("late", "crm-onboarding", plural(crm.onboardingStuck, "church has been signing up for over three days", "churches have been signing up for over three days"), "Help them finish: a church that stalls in sign-up rarely comes back by itself", ["crm", "Pipeline"]);
       if (crm.unassigned) add("wait", "crm-unassigned", plural(crm.unassigned, "lead has no rep", "leads have no rep"), "Give them to a rep so someone calls", ["crm", "Pipeline"]);
-      if (alerts.n) add("wait", "alerts", plural(alerts.n, "error the platform noticed", "errors the platform noticed"), "Most clear by themselves; the morning check looks at them at 06:00", ["admin", "Alerts"]);
+      if (alerts.n) add("wait", "alerts", plural(alerts.n, "error the platform noticed", "errors the platform noticed"), "", ["admin", "Alerts"]);
       if (tickets.unanswered) add("late", "tickets-late", plural(tickets.unanswered, "church has waited over a day for a first answer", "churches have waited over a day for a first answer"), "Answer them first: a church that hears nothing phones the pastor", ["admin", "Support"]);
       if (tickets.n - tickets.unanswered > 0) add("wait", "tickets", plural(tickets.n - tickets.unanswered, "support question is open", "support questions are open"), "Churches waiting for an answer", ["admin", "Support"]);
       if (projects.n) add("wait", "projects", plural(projects.n, "church project to review", "church projects to review"), "Approve them before they show to members", ["growth", "Projects"]);
@@ -107,7 +109,7 @@ export function createTodayRouter({ db, requireSuperRole }) {
       // the runway (money batch): red under 6 months, and a month that cost more than it earned
       if (fin.runway != null && fin.runway < 6) add("late", "runway", `Runway is ${plural(fin.runway, "month", "months")}`, `R ${(Number(fin.cash) / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 })} in the bank at the current loss: cut costs or bring money in`, ["finance", "Overview"]);
       else if (fin.lastMonth && fin.lastMonth.profit < 0 && fin.lastMonth.income.total > 0 && -fin.lastMonth.profit > 0.2 * fin.lastMonth.income.total) add("wait", "loss", `${monthName(Number(fin.lastMonth.month.slice(0, 4)), Number(fin.lastMonth.month.slice(5, 7)))} cost R ${(-fin.lastMonth.profit / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 })} more than it earned`, "Look at Finance › Costs", ["finance", "Costs"]);
-      if (company.goalsBehind.length) add("wait", "goals", company.goalsBehind.length === 1 ? `Behind on a goal: ${company.goalsBehind[0]}` : plural(company.goalsBehind.length, "goal is behind pace", "goals are behind pace"), "Under 80% of where an even pace would put it", ["company", "Goals"]);
+      if (company.goalsBehind.length) add("wait", "goals", company.goalsBehind.length === 1 ? `Behind on a goal: ${company.goalsBehind[0]}` : plural(company.goalsBehind.length, "goal is behind pace", "goals are behind pace"), "", ["company", "Goals"]);
       if (company.reviewsDue) add("wait", "reviews", plural(company.reviewsDue, "staff review is due", "staff reviews are due"), "A check-in: what went well, what to improve, goals until the next one", ["hr", "Team"]);
       if (company.policyWaiting) add("wait", "policies", plural(company.policyWaiting, "policy acceptance is waiting", "policy acceptances are waiting"), "Published over three days ago; press Remind", ["company", "Policies"]);
       if (company.recordTodo) add("wait", "record", plural(company.recordTodo, "company record line to fill in", "company record lines to fill in"), "Numbers and documents: CIPC, SARS, POPIA, B-BBEE…", ["company", "Record"]);

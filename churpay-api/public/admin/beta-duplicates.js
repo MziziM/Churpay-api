@@ -102,7 +102,7 @@
       var d = res[0], merges = (res[1] && res[1].merges) || [];
       var groups = (d && d.groups) || [];
       // Merges from the last 30 days, each with Undo (both people back with their own logins)
-      var mergesCard = merges.length ? '<section class="card sunset" style="margin-bottom:14px"><h3>Recent merges</h3><div class="sub">Undo within 30 days · both people come back with their own logins</div><div class="rows">' +
+      var mergesCard = merges.length ? '<section class="card sunset" style="margin-bottom:14px"><h3>Recent merges</h3><div class="rows">' +
         merges.map(function (m) {
           return '<div>' + svg('ob-people') + '<span><b>' + esc(m.mergedName || 'Someone') + ' into ' + esc(m.keptName || 'someone') + '</b><small>' + esc([dayWord2(m.createdAt), m.mergedPhone, m.mergedEmail, m.mergedBy ? 'by ' + m.mergedBy : null].filter(Boolean).join(' · ')) + '</small></span>' +
             '<span class="row-acts"><button type="button" data-dup-undo="' + esc(m.id) + '" data-name="' + esc(m.mergedName || '') + '"' + (m.canUndo ? '' : ' data-older="1"') + '>' + (m.canUndo ? 'Undo' : 'Separate') + '</button></span></div>';
