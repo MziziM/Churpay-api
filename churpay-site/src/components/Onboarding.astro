@@ -68,13 +68,13 @@ const imgs = 'image/jpeg,image/png,image/webp';
             <span class="label">Have these papers ready</span>
             <p class="hint">You upload them in step 4. A photo or scan is fine: PDF, JPG, PNG or WEBP, up to 10 MB each.</p>
             <ul>
-              <li><strong>CIPC or NPO registration</strong><small>The certificate, with the registration number on it.</small></li>
-              <li><strong>Representative's ID</strong><small>The person accountable for this application.</small></li>
-              <li><strong>Proof of bank account</strong><small>Bank letter or stamped statement in the church's name, not older than three months.</small></li>
-              <li><strong>Proof of address</strong><small>Recent proof for the church address or the representative.</small></li>
-              <li><strong>Authorisation letter or church resolution</strong><small>Only when the representative is not on the registration papers.</small></li>
-              <li class="opt"><strong>Church logo <em>optional</em></strong><small>Square PNG, JPG or WEBP. You can add it after activation.</small></li>
-              <li class="opt"><strong>Cover photo <em>optional</em></strong><small>A wide photo of your building or your people for the top of the app. You can add it after activation.</small></li>
+              <li><strong>CIPC or NPO registration</strong></li>
+              <li><strong>Representative's ID</strong></li>
+              <li><strong>Proof of bank account</strong></li>
+              <li><strong>Proof of address</strong></li>
+              <li><strong>Authorisation letter or church resolution</strong></li>
+              <li class="opt"><strong>Church logo <em>optional</em></strong></li>
+              <li class="opt"><strong>Cover photo <em>optional</em></strong></li>
             </ul>
             <p class="hint">Identity and bank-proof review happens before Paystack settlement is switched on.</p>
           </div>
@@ -170,8 +170,8 @@ const imgs = 'image/jpeg,image/png,image/webp';
           <div class="grp">
             <span class="label">How members see you</span>
             <div class="f2">
-              <label class="ob-file"><span>Church logo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add your logo</b><small>Square PNG, JPG or WEBP for the app, portal and website. You can add it after activation.</small></span><input name="churchLogoDocument" type="file" accept={imgs} /></span></label>
-              <label class="ob-file"><span>Cover photo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add a cover photo</b><small>A wide photo of your building or your people. It sits across the top of the app, with your logo on it.</small></span><input name="churchCoverPhoto" type="file" accept={imgs} /></span></label>
+              <label class="ob-file"><span>Church logo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add your logo</b></span><input name="churchLogoDocument" type="file" accept={imgs} /></span></label>
+              <label class="ob-file"><span>Cover photo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add a cover photo</b></span><input name="churchCoverPhoto" type="file" accept={imgs} /></span></label>
             </div>
             <label><span>Welcome line <em class="opt">optional</em></span><input name="welcomeLine" type="text" maxlength="140" autocomplete="off" placeholder="Welcome home. Sunday service at 09:00." /><small>One line members read under your church's name in the app.</small></label>
             <div class="ob-look" data-ob-look hidden>
@@ -182,7 +182,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
           </div>
           <div class="grp">
             <span class="label">Registration</span>
-            <label class="ob-file">CIPC or NPO registration<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the certificate</b><small>PDF or photo, up to 10 MB.</small></span><input name="cipcDocument" type="file" accept={accept} required /></span></label>
+            <label class="ob-file">CIPC or NPO registration<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the certificate</b></span><input name="cipcDocument" type="file" accept={accept} required /></span></label>
             <div class="f2">
               <label>Registration number<input name="registrationNumber" type="text" autocomplete="off" required placeholder="2019/123456/08 or 123-456 NPO" /><small>As printed on the CIPC or NPO certificate.</small></label>
               <label><span>Representative's SA ID number <em class="opt">optional</em></span><input name="representativeIdNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="13 digits" /><small>Leave it blank if the representative has a passport.</small></label>
@@ -191,16 +191,16 @@ const imgs = 'image/jpeg,image/png,image/webp';
           <div class="grp">
             <span class="label">Papers</span>
             <div class="f3">
-              <label class="ob-file">Representative's ID<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add ID</b><small>The person accountable for this application.</small></span><input name="representativeIdDocument" type="file" accept={accept} required /></span></label>
-              <label class="ob-file">Proof of bank account<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b><small>Bank letter or stamped statement in the church's name, not older than three months.</small></span><input name="bankProofDocument" type="file" accept={accept} required /></span></label>
-              <label class="ob-file">Proof of address<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b><small>Recent proof for the church address or the representative.</small></span><input name="proofOfAddressDocument" type="file" accept={accept} required /></span></label>
+              <label class="ob-file">Representative's ID<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add ID</b></span><input name="representativeIdDocument" type="file" accept={accept} required /></span></label>
+              <label class="ob-file">Proof of bank account<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="bankProofDocument" type="file" accept={accept} required /></span></label>
+              <label class="ob-file">Proof of address<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="proofOfAddressDocument" type="file" accept={accept} required /></span></label>
             </div>
             <span class="label">Your authority to act for the church</span>
             <div class="ob-choice">
               <label><input type="radio" name="representativeAuthorityType" value="listed_on_registration" checked /><b>Listed on the registration papers</b><span>You appear on the church's CIPC or NPO documents.</span></label>
               <label><input type="radio" name="representativeAuthorityType" value="authorized_by_resolution" /><b>Authorised by church resolution</b><span>You are not on the papers; the church resolved that you act for it.</span></label>
             </div>
-            <label class="ob-file" data-resolution hidden>Authorisation letter or church resolution<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the letter</b><small>Signed by the church leadership. Needed when the representative is not on the registration papers.</small></span><input name="representativeAuthorizationDocument" type="file" accept={accept} /></span></label>
+            <label class="ob-file" data-resolution hidden>Authorisation letter or church resolution<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the letter</b></span><input name="representativeAuthorizationDocument" type="file" accept={accept} /></span></label>
             <label class="ob-check"><input type="checkbox" name="bankProofFreshnessConfirmed" required /><span>The bank proof is in the church's name and not older than three months.</span></label>
             <label class="ob-check"><input type="checkbox" name="representativeAuthorityConfirmed" required /><span>I am authorised to act for this church.</span></label>
           </div>
