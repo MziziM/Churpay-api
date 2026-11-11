@@ -10,7 +10,7 @@ import {
   StaffPillBar,
   PMon,
   PTtl,
-  PChurchHd,
+  PGroup,
   PRow,
   PPersonRow,
   PTwo,
@@ -46,6 +46,8 @@ import {
 // tr() reads the language in use; every component here calls useI18n() so it redraws when the language changes.
 import { tr as t, tk, useI18n } from "../lib/i18n";
 import { appAlert } from "../components/ui/notice";
+import * as NL from "../components/newlook";
+import { useChurchLook } from "../components/ui/ChurchHeader";
 
 const CLOSED = new Set(["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"]);
 const ATTENDANCE_KEYS = ["attendanceTotal", "totalAttendance", "totalCheckInsCount", "checkInsCount", "attendanceCount"];
@@ -113,34 +115,29 @@ const greetingWord = () => {
 const delta = (value) => `${value >= 0 ? "\u25b2" : "\u25bc"}${Math.abs(value)}%`;
 
 function Quiet({ children }) {
-  const { palette, fonts } = useTheme();
   useI18n();
   return (
-    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14) }}>
-      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{children}</Text>
-    </View>
+    <NL.Card style={{ paddingVertical: NL.s(12) }}>
+      <Text style={{ color: NL.C.muted, fontFamily: NL.F.regular, fontSize: NL.s(13) }}>{children}</Text>
+    </NL.Card>
   );
 }
 
-function MoneyFigure({ eyebrow, amount, change, changeLabel }) {
-  const { palette, fonts } = useTheme();
+function MoneyFigure({ eyebrow, amount, change, changeLabel, note, children }) {
   useI18n();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
-      <Illo id="ob-coins" width={ui(40)} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{eyebrow}</Text>
-        <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(24) }}>{formatPastorMoney(amount)}</Text>
-      </View>
-      {change !== undefined ? (
-        <View style={{ alignItems: "flex-end" }}>
-          <View style={{ paddingVertical: ui(4), paddingHorizontal: ui(9), borderRadius: 999, backgroundColor: change < 0 ? "rgba(168,75,52,0.12)" : "#E3F5F2" }}>
-            <Text style={{ color: change < 0 ? palette.danger : "#087F73", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{delta(change)}</Text>
-          </View>
-          {changeLabel ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), marginTop: ui(2) }}>{changeLabel}</Text> : null}
-        </View>
+    <NL.Card style={{ paddingTop: NL.s(12), paddingBottom: children ? NL.s(4) : NL.s(12) }}>
+      <NL.Label>{eyebrow}</NL.Label>
+      <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: NL.C.ink, fontFamily: NL.F.light, fontSize: NL.s(40), letterSpacing: -NL.s(40) * 0.04 }}>{formatPastorMoney(amount)}</Text>
+      {change !== undefined || note ? (
+        <Text style={{ color: NL.C.muted, fontFamily: NL.F.regular, fontSize: NL.s(13) }}>
+          {/* a fall is warm and a rise is teal */}
+          {change !== undefined ? <Text style={{ color: change < 0 ? "#B3261E" : NL.C.tealInk, fontFamily: NL.F.medium }}>{delta(change)}</Text> : null}
+          {[change !== undefined && changeLabel ? ` ${changeLabel}` : null, note ? ` · ${note}` : null].filter(Boolean).join("")}
+        </Text>
       ) : null}
-    </View>
+      {children}
+    </NL.Card>
   );
 }
 
@@ -159,19 +156,25 @@ function HomeTab({ navigation, data, profile }) {
   const first = String(profile?.fullName || profile?.name || "").trim().split(/\s+/)[0] || "there";
   const waiting = [data.cashCounts[0] ? cashRow(navigation, data.cashCounts[0]) : null, data.payout ? payoutRow(navigation, data.payout) : null].filter(Boolean).slice(0, 2);
   const monthName = new Date().toLocaleDateString("en-ZA", { month: "long" });
+  const look = useChurchLook(profile, getMyChurchProfile);
+  const churchName = data.church?.name || profile?.churchName || t("Your church");
+  const logo = String(data.church?.logoUrl || profile?.churchLogoUrl || profile?.organizationLogoUrl || "").trim();
+  const summary = waiting.map((row) => row.title).join(" \u00b7 ");
   return (
     <>
-      <PChurchHd eyebrow={formatPastorLongDate()} name={profile?.fullName || profile?.name} title={`${greetingWord()}, ${first}.`} />
-      <PMon>{t("This week")}</PMon>
+      {/* church admin app demo (founder 2026-11-11): Home is one card — the church's cover, logo and name, then
+          the greeting and what is waiting */}
+      <NL.HomeCard coverUri={look?.coverUrl} coverFocus={look?.coverFocus} logoUri={logo} initials={initials(churchName)} churchName={churchName} place={look?.welcomeLine || formatPastorLongDate()} greeting={`${greetingWord()}, ${first}.`}>
+        {summary ? <Text style={{ color: NL.C.muted, fontFamily: NL.F.regular, fontSize: NL.s(13) }}>{summary}</Text> : null}
+      </NL.HomeCard>
       <MoneyFigure eyebrow={t(data.weekGiftCount === 1 ? tk("Given since Sunday · 1 gift") : tk("Given since Sunday · {n} gifts"), { n: data.weekGiftCount })} amount={data.weekGiving} />
-      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>{t("Nothing is waiting on you.")}</Quiet>}
+      {waiting.length ? <PGroup title={t("Needs you")}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} status={row.kind === "wait" ? t("Waiting") : row.status} action={row.kind === "wait" ? row.status : undefined} />)}</PGroup> : <Quiet>{t("Nothing is waiting on you.")}</Quiet>}
       <PMon>{t("Last Sunday")}</PMon>
       <PTrio attendance={data.lastSunday.attendance} delta={data.lastSunday.attendanceDelta} visitors={data.lastSunday.visitors} converts={data.lastSunday.newConverts} onPressConverts={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
-      <PMon>{t("This month")}</PMon>
-      <PTwo items={[
-        { value: formatPastorCurrency(data.monthGiving), label: t("Given \u00b7 "), em: delta(data.monthChange), down: data.monthChange < 0, tail: ` in ${monthName}` },
-        data.membersJoinedAvailable ? { value: String(data.membersJoined), label: t("New members") } : { value: String(data.totalMembers), label: t("Members") },
-      ]} />
+      <PGroup title={t("This month")}>
+        <PRow icon="ob-coins" title={t("Given in {month}", { month: monthName })} status={formatPastorCurrency(data.monthGiving)} meta={`${delta(data.monthChange)} ${t("vs last month")}`} onPress={() => navigation.navigate("AdminTransactions")} />
+        {data.membersJoinedAvailable ? <PRow icon="ob-people" title={t("New members")} status={String(data.membersJoined)} /> : <PRow icon="ob-people" title={t("Members")} status={String(data.totalMembers)} />}
+      </PGroup>
     </>
   );
 }
@@ -183,16 +186,14 @@ function MoneyTab({ navigation, data }) {
   return (
     <>
       <PTtl title={t("Money")} />
-      <PMon>{t("This month")}</PMon>
-      <MoneyFigure eyebrow={t("Given so far")} amount={data.monthGiving} change={data.monthChange} changeLabel={t("vs last month")} />
-      {data.monthlyGiving.length ? <PMonthBars data={data.monthlyGiving} currentIndex={currentIndex} /> : null}
-      <PMon>{t("Waiting on you")}</PMon>
-      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>{t("You’re all caught up.")}</Quiet>}
-      <PMon>{t("More")}</PMon>
-      <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-coins" title={t("All transactions")} meta={t("Giving, cash and reconciliation")} onPress={() => navigation.navigate("AdminTransactions")} />
-        <PRow icon="il-give" title={t("Funds")} meta={t("{n} active", { n: data.activeFunds })} onPress={() => navigation.navigate("AdminFunds")} />
-      </View>
+      <MoneyFigure eyebrow={t("Given so far")} amount={data.monthGiving} change={data.monthChange} changeLabel={t("vs last month")}>
+        {data.monthlyGiving.length ? <PMonthBars data={data.monthlyGiving} currentIndex={currentIndex} /> : null}
+      </MoneyFigure>
+      {waiting.length ? <PGroup title={t("Waiting on you")}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} status={row.kind === "wait" ? t("Waiting") : row.status} action={row.kind === "wait" ? row.status : undefined} />)}</PGroup> : <Quiet>{t("You’re all caught up.")}</Quiet>}
+      <PGroup title={t("More")}>
+        <PRow icon="ob-statement" title={t("All transactions")} meta={t("Giving, cash and reconciliation")} onPress={() => navigation.navigate("AdminTransactions")} />
+        <PRow icon="ob-coins" title={t("Funds")} meta={t("{n} active", { n: data.activeFunds })} onPress={() => navigation.navigate("AdminFunds")} />
+      </PGroup>
     </>
   );
 }
@@ -216,7 +217,6 @@ function PeopleTab({ navigation, data }) {
   return (
     <>
       <PTtl title={t("People")} />
-      <PMon>{t("This month")}</PMon>
       <PTwo items={[
         { value: String(data.totalMembers), label: t("Members") },
         data.membersJoinedAvailable ? { value: String(data.membersJoined), label: t("Joined this month") } : null,
@@ -224,7 +224,7 @@ function PeopleTab({ navigation, data }) {
       <Field value={query} onChangeText={setQuery} placeholder={t("Search a member")} autoCapitalize="words" returnKeyType="search" />
       {searching ? <ActivityIndicator color="#087F73" /> : null}
       {results.length ? (
-        <View style={{ gap: ui(8) }}>
+        <PGroup>
           {results.map((row, index) => (
             <PPersonRow
               key={row?.id || row?.memberPk || index}
@@ -233,15 +233,14 @@ function PeopleTab({ navigation, data }) {
               onPress={() => navigation.navigate("AdminCheckIns", { mode: "members", memberId: row?.id || row?.memberPk, search: query })}
             />
           ))}
-        </View>
+        </PGroup>
       ) : null}
-      <PMon>{t("This week")}</PMon>
       {data.arrivals.length ? (
-        <View style={{ gap: ui(8) }}>
+        <PGroup title={t("This week")}>
           {data.arrivals.map((row, index) => (
             <PPersonRow key={row.id || index} name={row.name} meta={row.meta} status={row.right} kind={row.right === "Done" ? "ok" : "wait"} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
           ))}
-        </View>
+        </PGroup>
       ) : <Quiet>{t("No new arrivals need attention this week.")}</Quiet>}
     </>
   );
@@ -259,27 +258,25 @@ function SundayTab({ navigation, data }) {
         { value: String(checked), label: t("Checked in") },
         data.kidsAvailable ? { value: String(kids), label: live ? t("Kids still in") : t("Kids checked in") } : null,
       ].filter(Boolean)} />
-      <PMon>{t("Desks")}</PMon>
-      <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-people" title={t("Door desk")} meta={t("Members and visitors")} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
-        <PRow icon="ob-cert" title={t("Kids desk")} meta={t("Check-in, labels and pickup")} onPress={() => navigation.navigate("AdminCheckIns", { mode: "children" })} />
+      <PGroup title={t("Desks")}>
+        <PRow icon="ob-phone" title={t("Door desk")} meta={t("Members and visitors")} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
+        <PRow icon="ob-child" title={t("Kids desk")} meta={t("Check-in, labels and pickup")} onPress={() => navigation.navigate("AdminCheckIns", { mode: "children" })} />
         <PRow icon="ob-qr" title={t("QR posters")} meta={t("Service check-in links")} onPress={() => navigation.navigate("AdminQr", { mode: "checkin", serviceId: live?.id || data.nextService?.id })} />
-      </View>
+      </PGroup>
       {data.devicesAvailable && data.devices.length ? (
         <>
-          <PMon>{t("Tablets")}</PMon>
-          <View style={{ gap: ui(8) }}>
+          <PGroup title={t("Tablets")}>
             {data.devices.map((device, index) => (
               <PRow
                 key={device.id || index}
-                icon="ob-church"
+                icon="ob-phone"
                 title={device.fullName || device.username || t("Church tablet")}
                 meta={[device.deviceMode ? t({ DOOR: tk("Door desk"), KIDS: tk("Kids desk"), VISITOR: tk("Visitor desk") }[String(device.deviceMode).toUpperCase()] || tk("Church tablet")) : null, device.username].filter(Boolean).join(" \u00b7 ")}
                 status={device.online ? t("Online") : undefined}
                 kind="ok"
               />
             ))}
-          </View>
+          </PGroup>
         </>
       ) : null}
     </>
@@ -295,27 +292,28 @@ function SetupTab({ navigation, data }) {
   return (
     <>
       <PTtl title={t("Setup")} />
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("AdminChurch")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}>
-        <Illo id="ob-church" width={ui(52)} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{church.name || t("Your church")}</Text>
-          {location ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{location}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: NL.s(12), backgroundColor: NL.C.white, borderWidth: 1, borderColor: NL.C.line, borderRadius: NL.s(20), padding: NL.s(14) }}>
+        <View style={{ width: NL.s(52), height: NL.s(52), borderRadius: NL.s(26), backgroundColor: NL.C.soft, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontFamily: NL.F.monoMedium, fontSize: NL.s(15), color: NL.C.ink }}>{initials(church.name || t("Your church"))}</Text>
         </View>
-        <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint || palette.muted} />
-      </Pressable>
-      <PMon>{t("Money")}</PMon>
-      <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-coins" title={t("Get paid")} meta={`Paystack${bankLast4 ? ` \u00b7 \u00b7\u00b7\u00b7\u00b7 ${bankLast4}` : ""}`} status={data.paystack?.connected ? t("Connected") : t("Not connected")} kind={data.paystack?.connected ? "ok" : "wait"} onPress={() => navigation.navigate("AdminChurch", { focus: "paystack" })} />
-        <PRow icon="il-give" title={t("Funds")} meta={t("{n} active", { n: data.activeFunds })} onPress={() => navigation.navigate("AdminFunds")} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: NL.C.ink, fontFamily: NL.F.bold, fontSize: NL.s(17) }}>{church.name || t("Your church")}</Text>
+          {location ? <Text numberOfLines={1} style={{ color: NL.C.muted, fontFamily: NL.F.regular, fontSize: NL.s(12.5) }}>{location}</Text> : null}
+        </View>
+        <NL.SmallButton onPress={() => navigation.navigate("AdminChurch")}>{t("Edit")}</NL.SmallButton>
       </View>
-      <PMon>{t("Church")}</PMon>
-      <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-cert" title={t("Profile & logo")} meta={t("Name, join code and identity")} onPress={() => navigation.navigate("AdminChurch", { focus: "profile" })} />
+      <PGroup title={t("Money")}>
+        <PRow icon="ob-bank" title={t("Get paid")} meta={`Paystack${bankLast4 ? ` \u00b7 \u00b7\u00b7\u00b7\u00b7 ${bankLast4}` : ""}`} status={data.paystack?.connected ? t("Connected") : t("Not connected")} kind={data.paystack?.connected ? "ok" : "wait"} onPress={() => navigation.navigate("AdminChurch", { focus: "paystack" })} />
+        <PRow icon="ob-coins" title={t("Funds")} meta={t("{n} active", { n: data.activeFunds })} onPress={() => navigation.navigate("AdminFunds")} />
+      </PGroup>
+      <PGroup title={t("Church")}>
+        <PRow icon="ob-camera" title={t("Profile & logo")} meta={t("Name, join code and identity")} onPress={() => navigation.navigate("AdminChurch", { focus: "profile" })} />
         <PRow icon="ob-people" title={t("Team & roles")} meta={t("Staff access and permissions")} onPress={() => appAlert(t("Team & roles"), t("Staff roles are given in the Churpay portal on a computer: Admin \u203a Access \u203a Staff access."), undefined, { illo: "ob-people" })} />
-        <PRow icon="ob-qr" title={t("Devices & access")} meta={t("Kiosk logins and counter PINs")} onPress={() => appAlert(t("Devices & access"), t("Kiosk and children logins and offering counter PINs are set in the Churpay portal on a computer: Admin \u203a Access."), undefined, { illo: "ob-qr" })} />
-      </View>
-      <PMon>{t("You")}</PMon>
-      <PRow icon="ob-more" title={t("My profile")} meta={t("Your details, sign-in and app settings")} onPress={() => navigation.navigate("Profile")} />
+        <PRow icon="ob-switch" title={t("Devices & access")} meta={t("Kiosk logins and counter PINs")} onPress={() => appAlert(t("Devices & access"), t("Kiosk and children logins and offering counter PINs are set in the Churpay portal on a computer: Admin \u203a Access."), undefined, { illo: "ob-qr" })} />
+      </PGroup>
+      <PGroup title={t("You")}>
+        <PRow icon="ob-profile" title={t("My profile")} meta={t("Your details, sign-in and app settings")} onPress={() => navigation.navigate("Profile")} />
+      </PGroup>
     </>
   );
 }

@@ -55,18 +55,21 @@ test("six-tab pill bar: Home, Services, Finance, Care, Comms, More", () => {
   assert.match(appSource, /<Stack\.Screen name="ServiceComposerScreen" component=\{ServiceComposerScreen\}/);
 });
 
-test("home: greeting card, Sunday card with bricks and readiness, illustrated attention rows, trio, month pair", () => {
+// new look 2026-11-11 (pastor app demo 6ZCYcboMeuQZvUpgg8M6Xs): Home is one card, then This Sunday, Needs you,
+// Last Sunday's figures and This month — the same data and the same ways in
+test("home: one Home card, This Sunday, Needs you, figures, This month", () => {
   const home = between("function PastorHomeScreen", "function PastorServicesScreen");
-  assert.match(home, /<PChurchHd eyebrow=\{formatPastorLongDate\(\)\}/);
+  assert.match(home, /<NL\.HomeCard/);
   assert.match(home, /"Evening, Pastor \{name\}\.", \{ name: pastorFirstName \}\)/);
-  assert.match(home, /<PSundayCard/);
-  assert.match(source, /<Bricks pct=\{pct\} height=\{ui\(9\)\}/);
-  assert.match(home, /t\("\{a\} of \{b\} confirmed", \{ a: nextServiceSchedule\.confirmed, b: nextServiceSchedule\.assignments \}\) \+ \(nextServiceSchedule\.gaps/);
-  assert.match(home, /icon=\{item\.key === "overdue" \? "ob-people" : "il-give"\}/);
+  assert.match(home, /<PGroup title="This Sunday">/);
+  assert.match(home, /<PGroup title="Needs you">/);
+  assert.match(home, /<PPurchaseWaiting navigation=\{navigation\} \/>/);
+  assert.match(home, /"\{a\} of \{b\} confirmed", \{ a: nextServiceSchedule\.confirmed, b: nextServiceSchedule\.assignments \}\) \+ \(nextServiceSchedule\.gaps/);
   assert.match(home, /status=\{item\.key === "overdue" \? "Overdue" : "New"\}/);
   assert.match(home, /<PTrio attendance=\{lastAttendance\} delta=\{attendanceDelta\} visitors=\{lastVisitors\} converts=\{lastConverts\}/);
-  assert.match(home, /label: "Given · ", em:/);
-  assert.match(home, /label: "First-time visitors"/);
+  assert.match(home, /"Given in \{month\}", \{ month: monthName \}\)/);
+  assert.match(home, /title="First-time visitors"/);
+  assert.match(source, /const PSundayCard = /);
   assert.match(paymentRoutesSource, /newConvertsThisSunday:/);
 });
 
@@ -110,7 +113,7 @@ test("finance: given card with delta, 12-bar chart, cash count Approve, biggest 
   assert.match(finance, /t\("Given in \{month\}", \{ month: monthName \}\)/);
   assert.match(finance, /formatPastorMoney\(currentMonth\)/);
   assert.match(finance, /<PMonthBars data=\{monthlyData\} currentIndex=\{currentIndex\} \/>/);
-  assert.match(source, /backgroundColor: isOn\(index\) \? PASTOR_TEAL : art\.pale/);
+  assert.match(source, /backgroundColor: isOn\(index\) \? NL\.C\.teal : NL\.C\.plate/);
   assert.match(finance, /title="Sunday's cash count"/);
   assert.match(finance, /<SmallButton label=\{approvingId \? "Approving…" : "Approve"\} tone="teal" onPress=\{approvePending\}/);
   assert.match(finance, /title="Biggest gift this week"/);
@@ -121,9 +124,10 @@ test("finance: given card with delta, 12-bar chart, cash count Approve, biggest 
   assert.match(paymentRoutesSource, /thisWeekGiving: Number\(results\.weekRow\?\.total \|\| 0\)/);
 });
 
-test("more: charcoal profile card, four illustrated rows, Sign out in art-dark", () => {
+test("more: the pastor's own white card with Edit, the rows in one card, Sign out", () => {
   const more = between("function PastorMoreScreen", "const todayISO");
-  assert.match(more, /<Avatar size=\{ui\(56\)\}/);
+  assert.match(more, /<Avatar size=\{NL\.s\(52\)\}/);
+  assert.match(more, /<NL\.SmallButton onPress=\{\(\) => switchToMember\("Profile"\)\}>Edit</);
   // 2026-09-23 (founder): the check-ins desk is gone from the pastors app; Volunteers opens a real volunteers
   // screen instead of Church settings; the church and the pastor's own profile are two rows, not one row that
   // opened the personal profile.

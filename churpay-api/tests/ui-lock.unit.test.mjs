@@ -95,12 +95,13 @@ test("apps: the lock is written down", async () => {
 
 test("apps: a fall is warm and a rise is teal; summary rows scale with the phone like every other line", async () => {
   const pastor = await read("../../src/screens/PastorScreens.js");
-  assert.match(pastor, /color: item\.down \? palette\.danger : P_TEAL_DEEP/, "PTwo colours a fall warm");
-  assert.match(pastor, /color: Number\(delta\) < 0 \? palette\.danger : P_TEAL_DEEP/, "attendance fall is warm");
-  assert.match(pastor, /color: givingDelta < 0 \? palette\.danger : P_TEAL_DEEP/, "Finance giving pill");
+  // new look 2026-11-11: the figures' small line keeps it
+  assert.match(pastor, /const P_FALL = "#B3261E";/);
+  assert.match(pastor, /smallColor=\{item\.em \? \(item\.down \? P_FALL : NL\.C\.tealInk\) : undefined\}/, "PTwo colours a fall warm");
+  assert.match(pastor, /smallColor=\{d < 0 \? P_FALL : NL\.C\.tealInk\}/, "attendance fall is warm");
+  assert.match(pastor, /color: givingDelta < 0 \? P_FALL : NL\.C\.tealInk/, "Finance giving change");
   const admin = await read("../../src/screens/AdminWorkspaceScreens.js");
-  assert.match(admin, /down: data\.monthChange < 0/);
-  assert.match(admin, /color: change < 0 \? palette\.danger : "#087F73"/, "admin Money pill");
+  assert.match(admin, /color: change < 0 \? "#B3261E" : NL\.C\.tealInk/, "admin Money change");
   assert.doesNotMatch(admin, /navigate\("AdminChurch", \{ focus: "(team|devices)" \}\)/, "Team & roles and Devices are set in the portal, not on the church profile page");
   const sunset = await read("../../src/components/ui/sunset.js");
   // new look 2026-11-11: summary rows are the artifact's (bold label, value under it), sized with the phone

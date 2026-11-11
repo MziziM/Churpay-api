@@ -46,5 +46,11 @@
     "title": "A cleaner portal",
     "body": "Every page now opens with one card: its picture, its name and its pages. Rows are tidier, and what needs you is in bold.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-11T20:00:00+02:00",
+    "title": "A fresh look for the pastor and admin apps",
+    "body": "Pastors and admins open on one card with your cover and logo, then what needs them today. Everything else sits in tidy cards.",
+    "audience": "ALL"
   }
 ]
