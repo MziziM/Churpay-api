@@ -396,7 +396,7 @@
       if (pageHd) {
         var on = $('.section-tabs button.active .qa-label', panel) || $('.section-tabs button.active', panel);
         var pageName = on ? on.textContent.replace(/\d[\d\s,R]*$/, '').trim() : '';
-        if (!pageName || /^overview$/i.test(pageName)) pageName = d.h1;
+        if (!pageName) pageName = d.h1; // the demos name the open pill, Overview included
         html = '<div class="page-hd">' + svg(d.ob || 'ob-more') + '<h1>' + esc(pageName) + '</h1></div>';
       }
       if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab || panelName); panel.insertBefore(hero, panel.firstChild); }

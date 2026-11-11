@@ -1733,4 +1733,20 @@ body.no-money [data-money]{display:none!important}
 .today-row .today-btn{height:30px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13.5px;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;white-space:nowrap}
 .today-row.late .today-btn{background:var(--action);color:var(--on-action);border-color:var(--action)}
 .today-row > .stw,.today-row > .today-go{display:none!important}
+/* CRM overview (CRM demo): the month's target, the funnel, the team */
+.crm-target{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center;margin:0 0 16px}
+.crm-target .hd-label{display:block;font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.crm-big{display:flex;align-items:baseline;gap:10px;margin:8px 0 10px}
+.crm-big b{font-size:56px;font-weight:300;letter-spacing:-.04em;line-height:1}
+.crm-big span{font-size:20px;color:var(--muted)}
+.crm-target .bricks{height:22px}.crm-target .bricks i{border-radius:4px;transform:none}
+.crm-target-figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.crm-funnel{display:grid;gap:10px;margin-top:14px}
+.crm-funnel>div{display:grid;grid-template-columns:130px minmax(0,1fr) 40px;gap:12px;align-items:center;font-size:14.5px}
+.crm-funnel i{display:block;height:14px}.crm-funnel i b{display:block;height:100%;border-radius:4px;background:var(--art-light)}.crm-funnel i b.on{background:var(--teal)}
+.crm-funnel em{font-style:normal;text-align:right}
+.crm-reps{margin-top:16px;padding:0!important;overflow:hidden}
+.crm-reps .av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--line-2);font:500 11px var(--mono);margin-right:10px;vertical-align:middle}
+.crm-reps .stw-in{color:var(--muted);font-weight:500}.crm-reps .stw-in.need{color:var(--ink);font-weight:700}
+@media (max-width:1000px){.crm-target{grid-template-columns:1fr}}
 

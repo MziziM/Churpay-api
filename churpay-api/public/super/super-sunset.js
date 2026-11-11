@@ -310,16 +310,34 @@
       ? big(count(t.won), 'of ' + plural(t.target, 'paid church', 'paid churches') + ' this month') + bricks(pct(t.won, t.target), 10) + kpis2([['Likely by month end', String(t.forecast != null ? t.forecast : t.won)], ['Still to win', count(t.gap)]])
       : big(count(t.won), plural(t.won, 'paid church', 'paid churches').replace(/^\S+ /, '') + ' this month') + '<div class="rows">' + row('ob-cert', 'No monthly target yet', 'Give each rep a target under Sales team', 'off', 'Not set') + '</div>';
     var conv = r.conversion || {};
+    void monthCard; void series; void demos;
+    // CRM demo (4kgjZmikr5tbb7EZQYmhEX): the month's target with three figures, Today and the funnel side by side,
+    // then the team as a table
+    var end = new Date(); end = new Date(end.getFullYear(), end.getMonth() + 1, 0); var daysLeft = Math.max(0, Math.ceil((end.getTime() - now) / 864e5));
+    var notes30 = reps.reduce(function (n, p) { return n + num(p.activities30d); }, 0);
+    var target = num(t.target);
+    var targetCard = '<section class="card sunset crm-target"><div class="crm-target-main"><span class="hd-label">' + esc(K.monthName()) + ' · ' + plural(daysLeft, 'day left', 'days left') + '</span>' +
+      '<div class="crm-big"><b class="num">' + count(t.won) + '</b><span>' + (target ? 'of ' + plural(target, 'paying church', 'paying churches') : plural(t.won, 'paying church', 'paying churches').replace(/^\S+ /, '') + ' this month') + '</span></div>' +
+      (target ? bricks(pct(t.won, target), 10) : '') +
+      '<p class="fine">' + esc(target ? 'Likely ' + count(t.forecast != null ? t.forecast : t.won) + ' by month end · ' + count(t.gap) + ' still to win' + (conv.rate != null ? ' · win rate ' + conv.rate + '%' : '') : 'No monthly target yet · give each rep a target under Sales team') + '</p></div>' +
+      '<div class="crm-target-figs">' +
+      '<div class="ov-tile"><span>Calls and notes</span><b class="num">' + count(notes30) + '</b><small>last 30 days</small></div>' +
+      '<div class="ov-tile"><span>Demos booked</span><b class="num">' + count(booked().length) + '</b><small>' + plural(num(st.DEMO), 'church', 'churches') + ' at demo</small></div>' +
+      '<div class="ov-tile"><span>Signing up</span><b class="num">' + count(st.ONBOARDING) + '</b><small>' + plural(num(st.TRIAL), 'church', 'churches') + ' on trial</small></div>' +
+      '</div></section>';
+    var todayRows = needs.slice(0, 7).map(function (l) { var late = overdue.indexOf(l) >= 0; return row(late ? 'ob-call' : 'ob-people', l.churchName || 'Lead', late ? (l.nextStep || 'Next step') + ' · was due ' + when(l.nextStepAt) + (l.ownerName ? ' · ' + l.ownerName : '') : 'No rep yet · ' + label(l.source), late ? 'late' : 'wait', late ? 'Late' : 'No rep', leadAttr(l)); }).join('') || row('ob-cal', 'Nothing due', 'Every next step is in the future', 'ok', 'Clear');
+    var funnel = STAGES.map(function (s) { return [s[1], num(st[s[0]])]; }).concat([['Paying this month', num(t.won)]]);
+    var fMax = Math.max.apply(null, funnel.map(function (f) { return f[1]; }).concat([1]));
+    var funnelHtml = '<div class="crm-funnel">' + funnel.map(function (f, i) { return '<div><span>' + esc(f[0]) + '</span><i><b style="width:' + Math.max(f[1] ? 3 : 0, Math.round((f[1] / fMax) * 100)) + '%"' + (i === funnel.length - 1 ? ' class="on"' : '') + '></b></i><em class="num">' + count(f[1]) + '</em></div>'; }).join('') + '</div>';
+    var repTable = reps.length ? '<section class="card sunset crm-reps"><table class="tbl full"><thead><tr><th>Rep</th><th class="r">Open leads</th><th class="r">Calls and notes · 30 days</th><th class="r">Won · 30 days</th><th>Status</th><th></th></tr></thead><tbody>' +
+      reps.map(function (p) { var won = num(p.won30d); return '<tr><td><span class="av">' + esc(String(p.name || p.email || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase()) + '</span>' + esc(p.name || p.email) + '</td><td class="r num">' + count(p.open) + '</td><td class="r num">' + count(p.activities30d) + '</td><td class="r num">' + count(won) + '</td><td>' + (won ? '<span class="stw-in">On track</span>' : '<span class="stw-in need">No wins</span>') + '</td><td class="r"><a class="rowbtn" ' + act('[data-crm="team"]', 'Team') + '>Sales team</a></td></tr>'; }).join('') +
+      '</tbody></table></section>' : '';
     return overview(
-      '<div class="nv-grid hy">' +
-      card('', K.monthName() + ' so far', 'Paid churches against the target', monthCard + (conv.rate != null ? '<div class="rows">' + row('ob-coins', 'Win rate ' + conv.rate + '%', plural(conv.won, 'church won', 'churches won') + ' of ' + count(conv.total) + (conv.avgDaysToWon ? ' · about ' + plural(conv.avgDaysToWon, 'day', 'days') + ' to win' : ''), 'ok', 'Rate') + '</div>' : ''), act('[data-crm="report"]', 'Report')) +
-      card('', 'Pipeline', 'Every open lead, by stage', big(count(open), open === 1 ? 'open lead' : 'open leads') + '<div class="rows">' + STAGES.map(function (s) { var n = num(st[s[0]]); return row(s[3], s[1], s[2], n ? s[4] : 'off', count(n)); }).join('') + '</div>', act('[data-view="followup"]', 'Follow up')) +
-      card('', 'Needs you', 'Overdue next steps and leads with no rep', big(count(needs.length), needs.length === 1 ? 'lead waiting' : 'leads waiting') + '<div class="rows">' + (needs.slice(0, 4).map(function (l) { var late = overdue.indexOf(l) >= 0; return row(late ? 'ob-cal' : 'ob-people', l.churchName || 'Lead', late ? (l.nextStep || 'Next step') + ' · was due ' + when(l.nextStepAt) : 'No owner yet · ' + label(l.source), late ? 'late' : 'new', late ? 'Overdue' : 'Assign', leadAttr(l)); }).join('') || row('ob-people', 'Nothing waiting', 'Every lead has an owner and a next step on time', 'ok', 'Clear')) + '</div>', act('[data-crm="assign"]', 'Assign')) +
-      '</div><div class="nv-grid hy2">' +
-      card('', 'Demos coming up', demos.length ? plural(demos.length, 'demo', 'demos') + ' booked' : 'None booked', '<div class="rows">' + (demos.slice(0, 5).map(function (l) { return row('ob-cal', l.churchName || 'Demo', [when(l.nextStepAt), l.ownerName ? 'with ' + l.ownerName : 'no rep yet'].filter(Boolean).join(' · '), 'new', K.dayWeek(l.nextStepAt).split(' ')[0] || 'Demo', leadAttr(l)); }).join('') || row('ob-cal', 'No demo booked', 'Bookings from the website and the reps land here', 'off', 'Quiet')) + '</div>', act('[data-view="booked"]', 'Booked')) +
-      card('', 'Sales team', reps.length ? plural(reps.length, 'rep', 'reps') + ' · last 30 days' : 'No reps yet', '<div class="rows">' + (reps.map(function (p) { return row('ob-people', p.name || p.email, plural(p.open, 'open lead', 'open leads') + ' · ' + plural(p.activities30d, 'call or note', 'calls and notes'), num(p.won30d) ? 'ok' : num(p.open) ? 'wait' : 'off', num(p.won30d) ? plural(p.won30d, 'win', 'wins') : 'No wins'); }).join('') || row('ob-people', 'Nobody on the team yet', 'Add a rep so leads have an owner', 'off', 'Add')) + '</div>', act('[data-crm="team"]', 'Team')) +
-      card('', 'Won by month', 'Paid churches, last ' + plural(monthly.length || 6, 'month', 'months'), big(count(series.reduce(function (n, s) { return n + s.value; }, 0)), 'won in ' + plural(monthly.length || 6, 'month', 'months')) + (series.length ? barsCard(series, count) : '') + kpis2([['Leads in', count(monthly.reduce(function (n, m) { return n + num(m.created); }, 0))], ['Lost', count(monthly.reduce(function (n, m) { return n + num(m.lost); }, 0))]]), act('[data-view="won"]', 'Won')) +
-      '</div>');
+      targetCard +
+      '<div class="nv-grid hy2">' +
+      card('', 'Today', needs.length ? plural(needs.length, 'step due', 'steps due') + ', late ones first' : 'Nothing due', '<div class="rows">' + todayRows + '</div>', act('[data-view="followup"]', 'This week')) +
+      card('', 'From lead to paying', 'Every open church, by stage', funnelHtml, act('[data-crm="report"]', 'Report')) +
+      '</div>' + repTable);
   }
   /* ---------- plan vs actual: the growth plan's monthly figures against what really happened ---------- */
   // From the 2027 growth plan (brand/documents, 29 Sep 2026, reps at 10 paying + 5 free churches a month): churches and
