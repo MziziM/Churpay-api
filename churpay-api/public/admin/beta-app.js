@@ -6474,7 +6474,8 @@
       });
     }
     function renderChurchLogins(card){
-      appendPageSubhead(card, 'Church logins', 'Admin and Finance access belong to the church: a login with the church\u2019s email, used by the person you choose. They keep their own account for giving and the app. When someone hands over, choose the new person and the password is reset.');
+      // the title sits with its list (below), so title and list are one box as the demo's (founder 2026-11-11)
+      if(false) appendPageSubhead(card, 'Church logins', 'Admin and Finance access belong to the church: a login with the church\u2019s email, used by the person you choose. They keep their own account for giving and the app. When someone hands over, choose the new person and the password is reset.');
       var host = make('div',''); card.appendChild(host);
       var acts = make('div','page-actions');
       var add = make('button','btn primary','Add a church login'); add.type = 'button';
@@ -6486,12 +6487,14 @@
         host.replaceChildren();
         var personal = arrayOf(data && data.personalAdmins);
         if(personal.length){
+          appendPageSubhead(host, 'On their own accounts', '');
           appendGeneratedTable(host, [
             {label:'On their own account', render:function(row){ return row.fullName || row.email || '-'; }},
             {label:'Access', render:function(row){ return row.role === 'admin' ? 'Admin' : 'Finance'; }},
             {label:'Actions', render:function(row){ return actionButtons([{label:'Move to a church login', action:'church-login-move', id:row.id}]); }}
           ], personal, '');
         }
+        appendPageSubhead(host, 'Church logins', '');
         appendGeneratedTable(host, [
           {label:'Login', render:function(row){ return row.email + (row.label ? ' · ' + row.label : ''); }},
           {label:'Access', render:function(row){ return String(row.roleLabel || row.role || '').split(' · ')[0]; }},
@@ -7458,6 +7461,7 @@
         ['Applications', formatCount(applications.length)],
         ['Closed', formatCount(jobs.filter(function(row){ return String(row.status || '').toUpperCase() === 'CLOSED'; }).length)]
       ]);
+      appendPageSubhead(card, 'Jobs', '');
       appendGeneratedTable(card, [
         {label:'Job', render:function(row){ return row.title || '-'; }},
         {label:'Type', render:function(row){ return formatJobEmploymentType(row.employmentType); }},
@@ -7471,6 +7475,7 @@
           {label:'Close', action:'job-close', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'CLOSED'}
         ]); }}
       ], jobs.slice(0,40), 'No church jobs submitted yet.');
+      appendPageSubhead(card, 'Applications', '');
       appendGeneratedTable(card, [
         {label:'Applicant', render:function(row){ return row.fullName || '-'; }},
         {label:'Job', render:function(row){ return row.jobTitle || '-'; }},
@@ -7627,6 +7632,7 @@
       appendProfileActions(card, 'Edit profile details');
       appendChurchAppLink(card, church);
       appendLogoPreview(card, church, 'Edit logo');
+      appendPageSubhead(card, 'Church details', '');
       appendGeneratedTable(card, [
         {label:'Field', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value || '-'; }}
@@ -7738,6 +7744,7 @@
         ['Login shortcuts', formatCount(shortcuts.length || 5)]
       ]);
       appendLogoPreview(card, church, 'Change logo');
+      appendPageSubhead(card, 'Brand details', '');
       appendGeneratedTable(card, [
         {label:'Brand item', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value || '-'; }}
@@ -7864,6 +7871,7 @@
         ['Price', price ? formatMoney(price) + (/ANNUAL/i.test(String(sub.planCode || '')) ? ' a year' : ' a month') : 'Not on file'],
         ['Per gift', (fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%, at most R25' : 'Platform fee']
       ]);
+      appendPageSubhead(card, 'Your plan', '');
       appendGeneratedTable(card, [
         {label:'Setting', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value; }}
@@ -7881,6 +7889,7 @@
       var invoices = arrayOf(invoiceData.invoices);
       card.appendChild(make('h4','','Invoice history'));
       card.appendChild(make('p','sub','Every payment for your Churpay plan, by card or by EFT, with its invoice. Newest first.'));
+      appendPageSubhead(card, 'Invoices', '');
       appendGeneratedTable(card, [
         {label:'Invoice', render:function(row){ return row.invoiceNumber; }},
         {label:'Plan', render:function(row){ return String(row.planLabel || '').replace('Churpay ', ''); }},
