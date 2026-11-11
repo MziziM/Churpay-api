@@ -1989,7 +1989,7 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 .toolbar.tx-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}
 .toolbar .chip{all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);font:400 14px var(--font,"Figtree",sans-serif);color:var(--ink);display:inline-flex;align-items:center;gap:6px;transition:background .2s,color .2s,border-color .2s}
 .toolbar .chip:hover{border-color:var(--ink)}
-.toolbar.tx-toolbar .chip[aria-pressed="true"],.toolbar.tx-toolbar .chip[aria-pressed="true"] em{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}
+.toolbar.tx-toolbar .chip[aria-pressed="true"],.toolbar.tx-toolbar .chip[aria-pressed="true"] em{background:var(--ink)!important;color:var(--card)!important;border-color:var(--ink)!important}
 .toolbar .chip em{font-size:12px;font-style:normal;opacity:.7}
 .toolbar .chip:focus-visible,.toolbar .search:focus-visible,.toolbar .pick:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .toolbar .search{flex:1;min-width:160px;height:38px;border:1px solid var(--line);border-radius:999px;padding:0 16px;font:14.5px var(--font,"Figtree",sans-serif);background:var(--card,#fff);color:var(--ink);box-sizing:border-box}
@@ -2046,10 +2046,20 @@ body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[t
 
 /* people avatars as the demo's: initials in a soft grey circle (a photo where the person has one); the drawn faces
    are retired (founder 2026-11-11) */
-.av.ini,.beta-person .av.ini{display:inline-grid!important;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--soft,#F0F2F0)!important;color:var(--ink)!important;font:600 11px var(--font,"Figtree",sans-serif)!important;letter-spacing:.02em;padding:0!important;overflow:hidden}
+.av.ini,.beta-person .av.ini{display:inline-grid!important;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--line-2,#F0F2F0)!important;color:var(--ink)!important;font:600 11px var(--font,"Figtree",sans-serif)!important;letter-spacing:.02em;padding:0!important;overflow:hidden}
 /* things that did not fit (founder 2026-11-11, Groups screenshot: "check in all tabs why somethings are fitting like
    here"): an empty row ("No groups yet · Not yet") is a plain row as the demo's, not a box whose words touch its
    edge; a lone button placed straight in a page is a normal round button, never a full-width bar */
 .rows > div.quiet{box-shadow:none!important;border-radius:0!important}
 .panel.has-sunset .section-page-generated > .card > button.btn{align-self:flex-start!important;width:auto!important;max-width:100%;height:40px!important;min-height:0!important;padding:0 18px!important;margin:0 0 14px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;color:var(--ink)!important;box-shadow:none!important;font:500 14.5px var(--font,"Figtree",sans-serif)!important;display:inline-flex!important;align-items:center}
 .panel.has-sunset .section-page-generated > .card > button.btn:hover{border-color:var(--ink)!important}
+
+/* dark mode readability (founder 2026-11-11: 'on dark mode texts dont appear … check other apps and portals'):
+   the count in the selected pill follows the pill's own text colour; black row buttons keep the button text colour
+   (they turn light in dark mode, so white text vanished); initials circles use the theme's soft grey (above). */
+.section-tabs button.active b.sunset-count{color:inherit!important}
+.page-table-actions.beta-row-actions .btn.beta-row-primary,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{color:var(--on-action)!important}
+/* church admin Home in dark mode: the Sunday figure tiles were 74% white with light text; Customise Home kept a dark
+   text colour from an older rule */
+:root[data-theme="dark"] .home-sunday-stat{background:var(--card)!important}
+.home-custom .btn{color:var(--ink)!important}

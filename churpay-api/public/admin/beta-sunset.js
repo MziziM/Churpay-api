@@ -255,7 +255,7 @@
         var al = EXT.alerts; if (al && al.go) { goTab(al.go[0]); if (al.go[1]) window.setTimeout(function () { goSection(al.go[0], al.go[1]); }, 60); }
       }
       if (k === 'ai') { var a = $('#churAiLauncher'); if (a) a.click(); }
-      if (k === 'theme') { var root = document.documentElement; var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', next); try { localStorage.setItem('churpay.admin.theme', next); } catch (err) {} b.querySelector('i').className = 'ti ' + (next === 'dark' ? 'ti-moon' : 'ti-sun'); }
+      if (k === 'theme') { var root = document.documentElement; var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', next); try { localStorage.setItem('churpay.admin.theme', next); } catch (err) {} var ic = b.querySelector('i'); if (ic) ic.className = 'ti ' + (next === 'dark' ? 'ti-moon' : 'ti-sun'); }
       if (k === 'signout') { adminSignOut(); return; }
       if (k === 'back') { var portal = window.BETA_SUNSET && window.BETA_SUNSET.portal; location.href = (portal === 'super' || portal === 'support') ? '/super/?classic=1' : '/admin/home?classic=1'; }
     });

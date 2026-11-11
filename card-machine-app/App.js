@@ -40,12 +40,16 @@ import {
   useTheme,
 } from "./src/ui";
 import { setScaleBoost } from "../src/components/ui/scale";
-import { Appearance } from "react-native";
+import { Appearance, Dimensions } from "react-native";
 // the card machine is light only (app.json userInterfaceStyle "light"); a phone or POS in dark mode turned the shared
 // kit's colours dark and left dark text on a dark screen (founder 2026-11-11). Hold the whole app in light.
 try { if (Appearance && typeof Appearance.setColorScheme === "function") Appearance.setColorScheme("light"); } catch (_e) {}
-// everything a fifth bigger, so the screens fill a POS machine or phone (founder 2026-11-11)
-setScaleBoost(1.2);
+// bigger so the screens fill a POS machine or phone (founder 2026-11-11), by the height the app really has: a fifth
+// bigger from 720 points up, nothing extra at 600 or less. On the machine Android's own bars take some of the screen, and
+// a fixed fifth pushed the keypad under "Take R…" (founder: "keypad buttons hide behind take r0,00").
+const boostFor = (h) => Math.max(1, Math.min(1.2, 1 + ((Number(h) || 0) - 600) / 600));
+setScaleBoost(boostFor(Dimensions.get("window").height));
+try { Dimensions.addEventListener("change", ({ window }) => setScaleBoost(boostFor(window && window.height))); } catch (_e) {}
 
 const NEXT_GIFT_SECONDS = 8;
 // The live Churpay logo (founder's Canva master, assets/brand/churpay-wordmark.png in the main app), placed as-is.
@@ -240,6 +244,7 @@ function AmountScreen({ setup, service, usher, giver, typed, fundId, giftsSoFar,
   const fund = (setup.funds || []).find((f) => f.id === fundId);
   return (
     <Screen
+      scroll
       gap={10}
       footer={<WideButton tone="action" label={amount > 0 ? `Take ${formatRand(amount)}` : "Type an amount"} disabled={!(amount > 0) || !giver || !fundId} onPress={onTake} />}
     >
