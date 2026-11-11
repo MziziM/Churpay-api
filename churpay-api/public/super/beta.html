@@ -1261,22 +1261,20 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   // churpay-site/scripts/export-portal-signup.py) in a window. Sent with the owner's sign-in, so Onboarding says
   // "Added by Churpay"; the church confirms its admin email code, then the owner approves it there.
   function openAddChurchSteps(){
+    // the window is the website's page itself (header card "Add a church" with its Close, the steps, the form): the
+    // portal adds nothing around it (founder 2026-11-11: "add church form should be like on web")
     var previousOverflow=document.body.style.overflow;
     var panel=make('section','beta-full-panel add-church-panel');
-    panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-labelledby','addChurchTitle');
-    var shell=make('div','beta-full-shell'); var head=make('div','card beta-full-head'); var pageHead=make('div','page-head');
-    var titleWrap=make('div','beta-full-title'); var title=make('h2','','Add a church'); title.id='addChurchTitle';
-    titleWrap.appendChild(title);
-    titleWrap.appendChild(make('p','','The same five steps as churpay.com/onboarding. The church confirms its admin email code, then you approve it in Onboarding.'));
-    var actions=make('div','beta-full-actions'); var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button'; actions.appendChild(closeBtn);
-    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+    panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label','Add a church');
     var frame=document.createElement('iframe'); frame.className='add-church-frame'; frame.title='Add a church'; frame.src='/super/add-church.html';
-    shell.appendChild(head); shell.appendChild(frame); panel.appendChild(shell); document.body.appendChild(panel);
+    panel.appendChild(frame); document.body.appendChild(panel);
     document.body.style.overflow='hidden';
     var releaseFocus=activateDialog(panel,function(){ done(); });
     function onMessage(ev){
       if(ev.origin!==location.origin || ev.source!==frame.contentWindow) return;
-      var d=ev.data||{}; if(d.type!=='churpay:church-added') return;
+      var d=ev.data||{};
+      if(d.type==='churpay:add-church-close'){ done(); return; }
+      if(d.type!=='churpay:church-added') return;
       done();
       toast((d.church||'The church')+' is in Onboarding. A 6-digit code went to '+(d.email||'its admin email')+'; approve it once they confirm.');
       reloadSuperData().catch(function(){}).then(function(){
@@ -1292,7 +1290,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       if(panel.parentNode) panel.parentNode.removeChild(panel);
       if(releaseFocus){ releaseFocus(); releaseFocus=null; }
     }
-    closeBtn.addEventListener('click',done);
+    frame.addEventListener('load',function(){ try{ frame.contentWindow.focus(); }catch(_e){} });
   }
   async function showChurchProfileForm(church){
     var editing=!!(church&&church.id);

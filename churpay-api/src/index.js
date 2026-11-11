@@ -47,6 +47,7 @@ import { authRateLimitSubject, shouldSkipAuthRateLimit } from "./auth-rate-limit
 import { errorTrackingMiddleware, installErrorTracking } from "./error-tracking.js";
 import { periodLockAnswers } from "./finance-close.js";
 import { renderPortalHtml, stampPortalAssets } from "./portal-asset-stamp.js";
+import { addChurchPage } from "./portal-signup-mirror.js";
 
 process.on("unhandledRejection", (e) => console.error("UNHANDLED REJECTION", e));
 process.on("uncaughtException", (e) => console.error("UNCAUGHT EXCEPTION", e));
@@ -1165,6 +1166,17 @@ app.get("/admin/portal", async (req, res, next) => {
 const SUPER_CLASSIC_PAGE = /^\/super(?:\/(?:index\.html|dashboard|overview|analytics|revenue(?:\/analytics|\/funds)?|churches(?:\/[^/]+)?|church-portfolio(?:\/[^/]+)?|organizations(?:\/[^/]+)?|projects|onboarding|activation|bookings|growth-ops(?:\/jobs)?|jobs|transactions|funds|members|settings|audit-logs|platform-control(?:\/members)?|compliance)?)?\/?$/;
 app.get(SUPER_CLASSIC_PAGE, (req, res) => {
   res.redirect(302, "/super/login/");
+});
+
+// Owner portal › Churches › Add a church: churpay.com/onboarding as the website has it (src/portal-signup-mirror.js)
+app.get("/super/add-church.html", async (_req, res, next) => {
+  try {
+    const html = await addChurchPage(PUBLIC_DIR);
+    res.setHeader("Cache-Control", "no-store");
+    return res.type("html").send(html);
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // Portal pages (/admin/*.html, /super/**/*.html and their directory index pages) are sent with every local
