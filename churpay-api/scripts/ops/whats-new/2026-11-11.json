@@ -28,5 +28,11 @@
     "title": "Event tickets have a new look",
     "body": "Members' tickets show one clear card with the QR code and ticket code, and print one ticket per page.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-11T17:00:00+02:00",
+    "title": "New pictures across Churpay",
+    "body": "Every picture in the portal and the app is redrawn as one clean line with a teal touch. Pick another colour in Settings › Branding.",
+    "audience": "ALL"
   }
 ]
