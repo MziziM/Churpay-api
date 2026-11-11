@@ -380,9 +380,11 @@
     var d = state.data, g = d && d.giving, s = d && d.services;
     var line = d ? [g ? 'Giving ' + short(g.total) + (g.change != null ? ' (' + pctText(g.change) + ' on last year)' : '') : '', s ? count(s.average) + ' a Sunday' : '', d.people ? count(d.people.everyone) + ' people' : ''].filter(Boolean).join(' · ') : '';
     var eye = d ? (d.attention || []).reduce(function (acc, x) { return acc + ((x.key === 'quiet' || x.key === 'missed') && x.count ? 1 : 0); }, 0) : 0;
-    return '<div class="greet sun" data-rp-hero><div><h1>Reports</h1><p>' + esc([(d && d.churchName) || '', periodWords(), a.plan ? ({ STARTER: 'Starter', GROWTH: 'Growth', CHURCH_PLUS: 'Church+', ENTERPRISE: 'Enterprise' }[a.plan] || a.plan) + ' plan' : ''].filter(Boolean).join(' · ')) + '</p>' +
-      '<div class="sun-line">' + svg('ob-statement') + '<div><b>' + esc(line || 'Your church in numbers') + '</b><span>' + (eye ? eye + ' thing' + (eye === 1 ? '' : 's') + ' need the pastor\'s eye' : 'Trends for giving, people, services and groups') + '</span></div></div></div>' +
-      '<div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-growth"/></svg></div></div>' +
+    // new look (portal demo): one header card — the report's drawing and the open report's name — with the report
+    // pills inside it (beta-sunset.css joins .page-hd-card to the .section-tabs after it)
+    var openPage = pages.filter(function (p) { return p.key === state.page; })[0];
+    void line; void eye;
+    return '<div class="greet sun page-hd-card" data-rp-hero><div class="page-hd">' + svg('ob-statement') + '<h1>' + esc(openPage ? openPage.label : 'Reports') + '</h1></div></div>' +
       '<div class="section-tabs rp-tabs" role="tablist" aria-label="Report sections">' + pages.map(function (p) {
         return '<button type="button" data-section="' + p.key + '" data-rp-page="' + p.key + '" class="' + (p.key === state.page ? 'active sunset-on' : '') + '"><span class="ci"><i class="ti ti-' + (locked(p.key) ? 'lock' : p.icon) + '"></i></span><span class="qa-label">' + esc(p.label) + '</span></button>';
       }).join('') + '</div>' +

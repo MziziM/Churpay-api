@@ -2,6 +2,7 @@
    built onto the beta. Loads after dashboard.css. Every beta panel, id and data-tab stays; beta-sunset.js
    builds the Nova rail, the pill tab bar, the sunset hero, the pill sub-nav and the locked overview cards. */
 @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url("/assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
 
 /* ---------- tokens (nexa.css + nova.css + sunset.css) ---------- */
 :root{
@@ -1640,4 +1641,20 @@ body.no-money [data-money]{display:none!important}
 .panel .section-tabs + .page-pills{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px;gap:6px}
 .panel .section-tabs + .page-pills .page-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:400;box-shadow:none}
 .panel .section-tabs + .page-pills .page-pill.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
+/* row buttons (portal demo): a 32px pill, outlined; black when the row needs you; the status word sits in the line */
+.rowbtn{height:32px;padding:0 14px;font-size:12.5px;font-weight:500;color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.rowbtn i{display:none}
+.rowbtn.solid{background:var(--action);color:var(--on-action);box-shadow:none}
+.rows small .stw-in{font-style:normal;color:var(--muted)}
+.rows small .stw-in.need{color:var(--ink);font-weight:700}
+.greet.sun .hd-label{display:block;font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 
+/* tables (portal demo): column heads in small mono caps; status a plain word (grey when fine, ink and bold when
+   someone must act); Remove/Reject in red only, as an outlined button */
+:is(.panel.has-sunset,.beta-full-panel,.beta-app-list) thead th{font-family:var(--mono)!important;text-transform:uppercase!important;letter-spacing:.07em!important;font-weight:400!important;color:var(--muted)!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status::before,:is(.panel.has-sunset,.beta-full-panel) .beta-row-status i{display:none!important;content:none!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status,:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-positive{color:var(--muted)!important;font-weight:500}
+:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-attention,:is(.panel.has-sunset,.beta-full-panel) .beta-row-status.is-negative{color:var(--ink)!important;font-weight:700}
+.btn.danger,.rowbtn.danger,.beta-row-actions .btn.danger{color:var(--bad)!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{text-transform:uppercase!important;letter-spacing:.07em!important;font-family:var(--mono)!important;font-weight:400!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--bad)!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important}

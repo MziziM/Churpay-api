@@ -20,7 +20,8 @@ test("rows choose button or status from the word and whether the row can be pres
 });
 
 test("Awaiting you rows use the same ends, and the button style exists", () => {
-  assert.match(sunset, /class="act" role="button" tabindex="0" data-go-panel="' \+ a\.go\[0\][\s\S]{0,200}rowEnd\(a\.kind, a\.word, true\)/);
+  // new look 2026-11-11: Awaiting you rows go through row(), like every other row (status in the line, a button at the end)
+  assert.match(sunset, /awaiting\.map\(function \(a\) \{ return row\(a\.illo, a\.title, a\.meta, a\.kind, a\.word, ' data-go-panel="' \+ a\.go\[0\]/);
   assert.match(css, /\.rowbtn\{display:inline-flex/);
   assert.match(css, /\.rows>div\.act:hover \.rowbtn/);
 });
