@@ -52,5 +52,11 @@
     "title": "A fresh look for the pastor and admin apps",
     "body": "Pastors and admins open on one card with your cover and logo, then what needs them today. Everything else sits in tidy cards.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-11T20:30:00+02:00",
+    "title": "A simpler sign-in page",
+    "body": "The portal sign-in now shows just your sign-in details and two buttons, with the same Forgot password, code and passkey as before.",
+    "audience": "ALL"
   }
 ]

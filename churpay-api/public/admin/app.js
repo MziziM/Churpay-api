@@ -27110,7 +27110,7 @@
           title: "Reset admin password",
           body: "Enter the email or phone number you use to sign in. We’ll send password reset instructions if the account exists.",
           label: "Phone or email",
-          placeholder: "admin@church.org or 0712345678",
+          placeholder: "",
           value: fallbackIdentifier,
           okLabel: "Send reset",
           cancelLabel: "Cancel",

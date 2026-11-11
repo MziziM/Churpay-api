@@ -1,0 +1,147 @@
+/* sign-in.css: the portal sign-in pages in the new look (founder 2026-11-11: "building them for real", from the
+   sign-in demo artifact 7GsUuGgtnHtqbA1gZxCscD). Used by /admin/ (church admin) and /super/login/ (owner, support,
+   sales, staff). Wordmark on paper + the workspace's own words and drawing on the left, the form on white.
+   No sub-lines, no workspace label, no placeholders, no "protected" line (founder: bare sign-in screens).
+   Every id the login scripts use is kept; styles.css (Classic) uses !important, so the key rules do too. */
+@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url("/assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");font-weight:400 500;font-display:swap}
+html,body{overscroll-behavior:none}
+:root{
+  --si-paper:#F4F5F3;--si-white:#FFFFFF;--si-ink:#121514;--si-muted:#5B6360;--si-faint:#8A918E;--si-line:#E1E4E1;
+  --si-teal:#09A895;--si-teal-pale:#E3F4F1;--si-red:#B3261E;
+  --si-sans:"Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --si-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+
+/* ---------- page and shell ---------- */
+:is(#authView,#workspaceAuthView).nl-auth.portal-auth.auth-view{
+  position:fixed!important;inset:0!important;z-index:50;display:block!important;padding:0!important;margin:0!important;
+  background:var(--si-paper)!important;color:var(--si-ink)!important;font-family:var(--si-sans)!important;-webkit-font-smoothing:antialiased;
+  overflow:auto!important;min-height:100vh;animation:none!important;isolation:auto
+}
+:is(#authView,#workspaceAuthView).nl-auth.portal-auth.auth-view.hidden{display:none!important}
+:is(#authView,#workspaceAuthView).nl-auth.portal-auth.auth-view::before,:is(#authView,#workspaceAuthView).nl-auth.portal-auth.auth-view::after{content:none!important;display:none!important}
+:is(#authView,#workspaceAuthView).nl-auth *{font-family:var(--si-sans);box-sizing:border-box}
+:is(#authView,#workspaceAuthView).nl-auth .portal-auth-shell{
+  display:grid!important;grid-template-columns:1fr 1fr;min-height:100vh;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;
+  background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible
+}
+
+/* ---------- paper half: wordmark, the workspace's words, its drawing ---------- */
+:is(#authView,#workspaceAuthView).nl-auth .portal-auth-visual{
+  position:relative;display:flex!important;flex-direction:column;gap:18px;min-height:0!important;min-width:0;
+  background:var(--si-paper)!important;padding:40px 48px 36px!important;border:0!important;overflow:hidden
+}
+:is(#authView,#workspaceAuthView).nl-auth img.nl-auth-wordmark{display:block!important;height:28px!important;width:auto!important;max-width:none!important;min-width:0!important;margin:0!important;align-self:flex-start!important;object-fit:contain;filter:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .portal-auth-visual-copy{position:static!important;margin:auto 0 0!important;padding:0!important;display:grid;gap:12px;color:var(--si-ink)!important;text-shadow:none!important;max-width:30ch}
+:is(#authView,#workspaceAuthView).nl-auth .portal-auth-visual-kicker{margin:0!important;font:500 12.5px var(--si-mono)!important;letter-spacing:.08em!important;text-transform:uppercase!important;color:var(--si-muted)!important;display:block}
+:is(#authView,#workspaceAuthView).nl-auth .portal-auth-visual-kicker::before{content:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .portal-auth-visual-copy h2{margin:0!important;font-family:var(--si-sans)!important;font-size:clamp(40px,4.4vw,60px)!important;font-weight:300!important;line-height:.98!important;letter-spacing:-.05em!important;color:var(--si-ink)!important;text-wrap:balance}
+:is(#authView,#workspaceAuthView).nl-auth .nl-auth-art svg{display:block;width:min(240px,60%);height:auto}
+:is(#authView,#workspaceAuthView).nl-auth .nl-auth-foot{margin:0;font:12px var(--si-mono);color:var(--si-faint)}
+
+/* ---------- white half: the form ---------- */
+:is(#authView,#workspaceAuthView).nl-auth .auth-card{
+  position:relative;display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:18px!important;min-width:0;min-height:0!important;
+  margin:0!important;padding:40px 48px!important;width:auto!important;max-width:none!important;background:var(--si-white)!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;backdrop-filter:none!important;text-align:left!important;animation:none!important
+}
+:is(#authView,#workspaceAuthView).nl-auth .auth-card::after{content:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .auth-card > *{width:100%!important;max-width:400px!important;opacity:1!important;transform:none!important;animation:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .auth-copy{display:grid!important;grid-template-columns:1fr;gap:16px!important;align-items:center;margin:0!important;padding:0!important;text-align:left!important;justify-items:start!important}
+:is(#authView,#workspaceAuthView).nl-auth .nl-auth-head-art{display:none}
+:is(#authView,#workspaceAuthView).nl-auth .nl-auth-head-art svg{display:block;width:58px;height:58px}
+:is(#authView,#workspaceAuthView).nl-auth .auth-card h1{
+  margin:0!important;max-width:none!important;font-family:var(--si-sans)!important;font-size:32px!important;font-weight:600!important;line-height:1.05!important;
+  letter-spacing:-.035em!important;color:var(--si-ink)!important;text-align:left!important;text-shadow:none!important
+}
+:is(#authView,#workspaceAuthView).nl-auth .form-grid,:is(#authView,#workspaceAuthView).nl-auth form{display:grid!important;gap:14px!important;margin:0!important;width:100%!important;text-align:left!important}
+:is(#authView,#workspaceAuthView).nl-auth .hidden{display:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .field{display:grid!important;gap:6px!important;margin:0!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;text-align:left!important}
+:is(#authView,#workspaceAuthView).nl-auth .field > span{font-size:13.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--si-ink)!important;margin:0!important;text-align:left!important}
+:is(#authView,#workspaceAuthView).nl-auth.auth-view .field input{
+  width:100%!important;height:46px!important;min-height:46px!important;margin:0!important;padding:0 14px!important;border:1px solid var(--si-line)!important;border-radius:12px!important;
+  background:var(--si-white)!important;color:var(--si-ink)!important;font:400 16px var(--si-sans)!important;box-shadow:none!important;outline:0!important;
+  transition:border-color .15s,box-shadow .15s
+}
+:is(#authView,#workspaceAuthView).nl-auth.auth-view .field input:focus{border-color:var(--si-ink)!important;box-shadow:0 0 0 4px var(--si-teal-pale)!important}
+:is(#authView,#workspaceAuthView).nl-auth.auth-view .field input::placeholder{color:transparent!important}
+:is(#authView,#workspaceAuthView).nl-auth.auth-view #twoFactorCodeInput{height:54px!important;font:500 22px var(--si-mono)!important;letter-spacing:.5em!important;padding-left:18px!important}
+:is(#authView,#workspaceAuthView).nl-auth #twoFactorHint{margin:0!important;padding:0!important;background:none!important;font-size:14px!important;color:var(--si-muted)!important;display:block!important}
+:is(#authView,#workspaceAuthView).nl-auth #twoFactorHint::before{content:none!important}
+
+/* wrong entry: red outline on the fields and a plain red line, nothing else red */
+:is(#authView,#workspaceAuthView).nl-auth form:has(#authError:not(.hidden)) #credentialFields .field input,
+:is(#authView,#workspaceAuthView).nl-auth form:has(#authError:not(.hidden)) #twoFactorFields .field input{border-color:var(--si-red)!important}
+:is(#authView,#workspaceAuthView).nl-auth .inline-error{margin:0!important;padding:0!important;background:none!important;border:0!important;color:var(--si-red)!important;font-size:14px!important;font-weight:500!important;text-align:left!important}
+:is(#authView,#workspaceAuthView).nl-auth .inline-note{margin:0!important;padding:0!important;background:none!important;border:0!important;color:var(--si-muted)!important;font-size:14px!important;font-weight:400!important;text-align:left!important}
+
+/* buttons: black pill acts, outlined pill for the passkey, small pills for Forgot password / Resend code */
+:is(#authView,#workspaceAuthView).nl-auth .btn{font-family:var(--si-sans)!important;cursor:pointer;transition:background .15s,border-color .15s}
+:is(#authView,#workspaceAuthView).nl-auth .btn.primary.auth-submit{
+  display:flex!important;align-items:center;justify-content:center;width:100%!important;height:48px!important;min-height:48px!important;margin:4px 0 0!important;padding:0 22px!important;
+  border:0!important;border-radius:999px!important;background:var(--si-ink)!important;color:var(--si-white)!important;font-size:15.5px!important;font-weight:600!important;letter-spacing:0!important;box-shadow:none!important
+}
+:is(#authView,#workspaceAuthView).nl-auth .btn.primary.auth-submit:hover{background:#2A2F2D!important}
+:is(#authView,#workspaceAuthView).nl-auth .btn.primary.auth-submit:disabled{opacity:.55;cursor:wait}
+:is(#authView,#workspaceAuthView).nl-auth .btn.ghost.full.auth-passkey{
+  display:flex!important;align-items:center;justify-content:center;width:100%!important;height:48px!important;min-height:48px!important;margin:0!important;padding:0 22px!important;
+  border:1px solid var(--si-line)!important;border-radius:999px!important;background:var(--si-white)!important;color:var(--si-ink)!important;font-size:15.5px!important;font-weight:600!important;box-shadow:none!important
+}
+:is(#authView,#workspaceAuthView).nl-auth .btn.ghost.full.auth-passkey[hidden]{display:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .btn.ghost.full.auth-passkey::before{content:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .btn.ghost.full.auth-passkey:hover{border-color:var(--si-ink)!important}
+:is(#authView,#workspaceAuthView).nl-auth :is(#forgotPasswordBtn,#forgotPasswordLink,#twoFactorResendBtn).btn{
+  display:inline-flex!important;align-items:center;width:max-content!important;height:30px!important;min-height:30px!important;margin:0!important;padding:0 12px!important;
+  border:1px solid var(--si-line)!important;border-radius:999px!important;background:var(--si-white)!important;color:var(--si-ink)!important;
+  font-size:13.5px!important;font-weight:500!important;letter-spacing:0!important;text-decoration:none!important;box-shadow:none!important
+}
+:is(#authView,#workspaceAuthView).nl-auth :is(#forgotPasswordBtn,#forgotPasswordLink).btn{justify-self:end}
+:is(#authView,#workspaceAuthView).nl-auth #twoFactorResendBtn.btn{justify-self:start}
+:is(#authView,#workspaceAuthView).nl-auth :is(#forgotPasswordBtn,#forgotPasswordLink,#twoFactorResendBtn).btn:hover{border-color:var(--si-ink)!important;background:var(--si-white)!important}
+:is(#authView,#workspaceAuthView).nl-auth :focus-visible{outline:2px solid var(--si-teal)!important;outline-offset:2px!important}
+
+/* show/hide password: a plain eye inside the field, no circle */
+:is(#authView,#workspaceAuthView).nl-auth .pw-eye,body:has(.nl-auth) dialog .pw-eye{color:var(--si-muted)!important;opacity:1!important;background:transparent!important;border:0!important;box-shadow:none!important}
+:is(#authView,#workspaceAuthView).nl-auth .pw-eye:hover,body:has(.nl-auth) dialog .pw-eye:hover{color:var(--si-ink)!important}
+
+/* ---------- phone: the paper half folds to the wordmark, the drawing sits by "Welcome back." ---------- */
+@media (max-width:760px){
+  :is(#authView,#workspaceAuthView).nl-auth .portal-auth-shell{grid-template-columns:1fr;min-height:0}
+  :is(#authView,#workspaceAuthView).nl-auth .portal-auth-visual{padding:24px 22px 4px!important}
+  :is(#authView,#workspaceAuthView).nl-auth .portal-auth-visual-copy,:is(#authView,#workspaceAuthView).nl-auth .nl-auth-art,:is(#authView,#workspaceAuthView).nl-auth .nl-auth-foot{display:none!important}
+  :is(#authView,#workspaceAuthView).nl-auth .auth-card{justify-content:flex-start;padding:20px 22px 40px!important;background:var(--si-paper)!important}
+  :is(#authView,#workspaceAuthView).nl-auth .auth-copy{grid-template-columns:auto 1fr}
+  :is(#authView,#workspaceAuthView).nl-auth .nl-auth-head-art{display:block}
+  :is(#authView,#workspaceAuthView).nl-auth .auth-card h1{font-size:30px!important}
+}
+
+/* ---------- pop-ups on the sign-in pages: centred white card, drawing + title + ✕, field, Cancel and the black button ---------- */
+body:has(.nl-auth) dialog.workspace-prompt-dialog{border:0!important;padding:0!important;background:transparent!important;width:min(440px,calc(100vw - 32px))!important;max-width:none!important;box-shadow:none!important;overflow:visible!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog::backdrop{background:rgba(18,21,20,.32);backdrop-filter:none}
+body:has(.nl-auth) dialog.workspace-prompt-dialog *{font-family:var(--si-sans)!important;box-sizing:border-box}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .confirm-card{display:grid!important;gap:18px!important;margin:0!important;padding:24px!important;border:0!important;border-radius:24px!important;background:var(--si-white)!important;box-shadow:0 24px 60px rgba(0,0,0,.18)!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .dialog-head{display:grid!important;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:0!important;margin:0!important;border:0!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .dialog-head.no-art{grid-template-columns:1fr auto}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .dialog-head > .confirm-copy{grid-column:1/-1}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .nl-dlg-art svg{display:block;width:56px;height:56px}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .nl-dlg-x{all:unset;cursor:pointer;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--si-line);color:var(--si-ink)}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .nl-dlg-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .nl-dlg-x:focus-visible{outline:2px solid var(--si-teal);outline-offset:2px}
+body:has(.nl-auth) dialog.workspace-prompt-dialog h3{margin:0!important;font-size:22px!important;font-weight:600!important;letter-spacing:-.02em!important;line-height:1.2!important;color:var(--si-ink)!important;text-transform:none!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .confirm-copy{margin:0!important;font-size:15px!important;line-height:1.5!important;color:var(--si-muted)!important}
+body:has(.nl-auth:not(.hidden)) #promptBody{display:none!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .dialog-body{padding:0!important;margin:0!important;border:0!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .field{display:grid!important;gap:6px!important;margin:0!important;padding:0!important;border:0!important;background:none!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .field span{font-size:13.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--si-ink)!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .field input{width:100%!important;height:46px!important;min-height:46px!important;padding:0 14px!important;border:1px solid var(--si-line)!important;border-radius:12px!important;background:var(--si-white)!important;color:var(--si-ink)!important;font:400 16px var(--si-sans)!important;box-shadow:none!important;outline:0!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .field input:focus{border-color:var(--si-ink)!important;box-shadow:0 0 0 4px var(--si-teal-pale)!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .field input::placeholder{color:transparent!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .dialog-foot{display:flex!important;justify-content:flex-end!important;gap:10px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .btn{height:44px!important;min-height:44px!important;padding:0 20px!important;border-radius:999px!important;font-size:15px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .btn.primary{background:var(--si-ink)!important;color:var(--si-white)!important;border:0!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .btn.danger{background:var(--si-red)!important;color:var(--si-white)!important;border:0!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .btn.ghost{background:var(--si-white)!important;color:var(--si-ink)!important;border:1px solid var(--si-line)!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .btn.hidden{display:none!important}
+body:has(.nl-auth) dialog.workspace-prompt-dialog .btn:focus-visible{outline:2px solid var(--si-teal)!important;outline-offset:2px!important}
+@media (prefers-reduced-motion:reduce){:is(#authView,#workspaceAuthView).nl-auth *,body:has(.nl-auth) dialog *{transition:none!important}}

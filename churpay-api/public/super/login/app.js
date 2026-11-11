@@ -156,7 +156,7 @@
         title: "Set a new password",
         body: loginContext === "support" ? "Enter your new password to finish resetting your support account." : loginContext === "sales" ? "Enter your new password for the Churpay CRM." : "Enter your new password to finish resetting your owner account.",
         label: "New password",
-        placeholder: "Minimum 8 characters",
+        placeholder: "",
         okLabel: "Reset password",
         cancelLabel: "Cancel",
         okVariant: "primary",
@@ -219,6 +219,7 @@
 
     if (!form || !identifierInput || !passwordInput || !loginBtn || !authError) return;
 
+    if (authView) authView.setAttribute("data-for", loginContext); // picks the drawing (new look, 2026-11-11)
     if (loginContext === "support") {
       if (authView) {
         authView.classList.remove("portal-auth--super");
@@ -233,7 +234,6 @@
       if (portalVisualKicker) portalVisualKicker.textContent = "Church support";
       if (portalVisualTitle) portalVisualTitle.textContent = "Help churches move forward.";
       if (portalVisualBody) portalVisualBody.textContent = "Resolve onboarding, verification and account issues with clarity and care.";
-      identifierInput.placeholder = "support@churpay.com";
       loginBtn.textContent = signInLabel();
     } else if (loginContext === "sales") {
       if (authView) {
@@ -249,7 +249,6 @@
       if (portalVisualKicker) portalVisualKicker.textContent = "Church growth";
       if (portalVisualTitle) portalVisualTitle.textContent = "Every church, one next step.";
       if (portalVisualBody) portalVisualBody.textContent = "Your leads, your follow-ups and what happens next, in one place.";
-      identifierInput.placeholder = "you@churpay.com";
       loginBtn.textContent = signInLabel();
       // Reps reset their own password by email (founder 2026-10-14, 'add it'); the owner can still issue one from
       // CRM › Sales team.
@@ -257,7 +256,6 @@
       if (authContextChip) authContextChip.textContent = "Owner workspace";
       if (authTitle) authTitle.textContent = "Welcome back.";
       if (authSub) authSub.textContent = "Sign in to manage churches and platform settings.";
-      identifierInput.placeholder = "super@churpay.com";
       loginBtn.textContent = signInLabel();
     }
 
@@ -384,7 +382,7 @@
           title: loginContext === "support" ? "Reset support password" : loginContext === "sales" ? "Reset your CRM password" : "Reset owner password",
           body: "Enter the email you use to sign in. We’ll send password reset instructions if the account exists.",
           label: "Email",
-          placeholder: loginContext === "sales" ? "you@churpay.com" : "super@churpay.com",
+          placeholder: "",
           value: identifierInput.value || "",
           okLabel: "Send reset",
           cancelLabel: "Cancel",
