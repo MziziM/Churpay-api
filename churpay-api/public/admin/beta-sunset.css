@@ -2034,3 +2034,12 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 .panel.has-sunset .page-actions.directory-pager .btn{height:32px!important;min-height:0!important;padding:0 14px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--card,#fff)!important;color:var(--ink)!important;box-shadow:none!important;font:500 13.5px var(--font,"Figtree",sans-serif)!important}
 .panel.has-sunset .page-actions.directory-pager .btn:hover{border-color:var(--ink)!important}
 body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[type="search"]{border:0!important;background:transparent!important;box-shadow:none!important;height:36px!important;min-height:0!important;border-radius:0!important;padding:0!important;font:14.5px var(--font,"Figtree",sans-serif)!important;outline:none!important;flex:1;min-width:0}
+/* No sideways scrolling in tables (founder 2026-11-11: "remove that thing that made us to scroll tables cos its
+   blocking now"): a table fits its box, long text wraps onto a second line, only the row buttons stay on one line.
+   Names in the first column are the regular weight, as the demo's tables. */
+:is(.panel.has-sunset,.beta-full-panel,body) .page-table-wrap.beta-app-list{overflow:visible!important}
+.beta-app-list table, table.tbl, table.opt-tbl, table.fin-pnl, .sales-crm-modal .tbl{min-width:0!important}
+.beta-app-list tbody td{white-space:normal!important;overflow-wrap:anywhere}
+.beta-app-list thead th{white-space:normal!important}
+.beta-app-list td.beta-list-actions,.beta-app-list td:has(> .page-table-actions),.beta-app-list td:has(> .beta-row-actions){white-space:nowrap!important;overflow-wrap:normal}
+:is(.panel.has-sunset,.beta-full-panel,body) .beta-app-list tbody td:first-child{font-weight:400!important}

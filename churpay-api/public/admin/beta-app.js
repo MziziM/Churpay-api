@@ -4736,8 +4736,11 @@
       appendTransactionExplorerFoot(card, rows);
       /* Classic's "Church donors": who gives, how much, last gift. */
       appendPageSubhead(card, 'Church donors', 'Every giver with what they have given in total, how many gifts, and when they last gave.');
+      // as the demo's people tables (founder 2026-11-11: "top donors still uses old table"): the biggest givers first,
+      // each with their picture or initials, the name in the regular weight
+      donors = donors.slice().sort(function(a,b){ return firstNumber([b.totalGivenAmount, b.totalGiven, b.total],0) - firstNumber([a.totalGivenAmount, a.totalGiven, a.total],0); });
       appendGeneratedTable(card, [
-        {label:'Donor', render:function(row){ return row.fullName || row.name || row.email || row.phone || 'Donor'; }},
+        {label:'Donor', render:function(row){ var nm = row.fullName || row.name || row.email || row.phone || 'Donor'; var cell = make('span','beta-person'); cell.appendChild(personAvatar(row, nm)); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Total given', align:'right', render:function(row){ return formatMoney(firstNumber([row.totalGivenAmount, row.totalGiven, row.total],0)); }},
         {label:'Gifts', align:'right', render:function(row){ return formatCount(firstNumber([row.givingCount, row.count],0)); }},
         {label:'Last source', render:function(row){ return labelize(row.lastSource || '-'); }},

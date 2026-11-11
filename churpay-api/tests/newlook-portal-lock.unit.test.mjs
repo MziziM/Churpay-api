@@ -117,3 +117,10 @@ test("People: the demo's wide round search on Members and Visitors, the pager st
   assert.match(read("admin/beta-sunset.js"), /\.page-actions:not\(\.directory-pager\):not\(\.beta-table-foot\)/);
   assert.match(read("admin/beta-app.js"), /appendPageSubhead\(card, 'First-time visitors to follow up', ''\);/);
 });
+
+test("tables never scroll sideways: they fit their box and long text wraps (founder 2026-11-11)", () => {
+  assert.match(css, /:is\(\.panel\.has-sunset,\.beta-full-panel,body\) \.page-table-wrap\.beta-app-list\{overflow:visible!important\}/);
+  assert.match(css, /\.sales-crm-modal \.tbl\{min-width:0!important\}/);
+  assert.match(css, /\.beta-app-list tbody td\{white-space:normal!important;overflow-wrap:anywhere\}/);
+  assert.match(read("admin/beta-app.js"), /donors = donors\.slice\(\)\.sort\(/);
+});
