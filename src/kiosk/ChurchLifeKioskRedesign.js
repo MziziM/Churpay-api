@@ -9,6 +9,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { IlHeroRatio } from "../illustrations/IlHero";
 import { Brand } from "../../brand/brand";
 import { Illo, servingIllo } from "../components/ui/sunset";
+import { CoverPhoto } from "../components/ui/ChurchHeader";
 import { useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import {
   askVisitingMember,
@@ -16,6 +17,7 @@ import {
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
   getChurchLifeDoorEnvelopes,
+  getPublicChurchVisit,
   listCashCountEnvelopes,
   getVisitingAsk,
   listChurchLifeCashCounters,
@@ -46,24 +48,29 @@ const looksLikePhone = (value) => String(value || "").replace(/\D/g, "").length 
 
 const wordmark = require("../../assets/brand/churpay-wordmark.png");
 
+// new look (door and kids kiosk demo Mk4fRsaUXSemX4Q9mPUd3e, founder 2026-11-11): paper, white cards with a hairline,
+// ink for the button that does it, teal for what was chosen. The old peach "art" names now point at quiet greys,
+// and artDark (a problem to read) at the red the demo uses for errors.
 const C = {
-  ink: "#141B22",
-  muted: "#5C6670",
-  faint: "#626B74",
-  line: "#E8EBEE",
-  page: "#F7F8F8",
+  ink: "#121514",
+  muted: "#5B6360",
+  faint: "#666E6B",
+  line: "#E1E4E1",
+  page: "#F4F5F3",
   card: "#FFFFFF",
-  action: "#1B2430",
+  soft: "#F0F2F0",
+  action: "#121514",
   teal: "#09A895",
-  tealDeep: "#087F73",
-  tealSoft: "rgba(9,168,149,0.14)",
-  tealTint: "rgba(9,168,149,0.06)",
-  art: "#E07A5F",
-  artDark: "#A84B34",
-  artPale: "#F6DCC8",
-  artPale2: "#FBF0E6",
-  artSky: "#CFE5F2",
+  tealDeep: "#067A6C",
+  tealSoft: "#E3F4F1",
+  tealTint: "#E3F4F1",
+  art: "#09A895",
+  artDark: "#B3261E",
+  artPale: "#F0F2F0",
+  artPale2: "#F0F2F0",
+  artSky: "#F0F2F0",
 };
+const MONO = "IBMPlexMono_400Regular";
 const F = { medium: Brand.fonts.medium, regular: Brand.fonts.regular, semi: Brand.fonts.semiBold };
 
 /* ---------- scale: the lock is 1200 wide ---------- */
@@ -168,81 +175,92 @@ const joinNames = (names) => {
 /* ---------- primitives (prototype classes) ---------- */
 function Chip({ children, neutral = false, dot = false }) {
   const k = useK();
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: k(8), paddingVertical: k(8), paddingHorizontal: k(14), borderRadius: 999, backgroundColor: neutral ? "transparent" : C.tealSoft, borderWidth: neutral ? 1 : 0, borderColor: C.line }}>
-      {dot ? <View style={{ width: k(7), height: k(7), borderRadius: k(4), backgroundColor: C.teal }} /> : null}
-      <Text style={{ color: neutral ? C.muted : C.tealDeep, fontFamily: neutral ? F.regular : F.medium, fontSize: k(13) }}>{children}</Text>
-    </View>
-  );
+  // the demo's top bar says it as plain words ("184 checked in", "Door tablet")
+  return <Text numberOfLines={1} style={{ color: neutral ? C.muted : C.ink, fontFamily: neutral ? F.regular : F.medium, fontSize: k(16) }}>{children}</Text>;
 }
 
-function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMenu }) {
+function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMenu, onStart }) {
   const k = useK();
   const logo = profile?.churchLogoUrl || profile?.organizationLogoUrl || "";
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), paddingVertical: k(18), paddingHorizontal: k(30), backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
+    <View style={{ height: k(72), flexDirection: "row", alignItems: "center", gap: k(18), paddingHorizontal: k(24), backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
       <Pressable onPress={onRefresh} accessibilityRole="button" accessibilityLabel={t("Refresh")}>
-        <Image source={wordmark} resizeMode="contain" style={{ height: k(30), width: k(118) }} accessibilityLabel={t("Churpay")} />
+        <Image source={wordmark} resizeMode="contain" style={{ height: k(26), width: k(104) }} accessibilityLabel={t("Churpay")} />
       </Pressable>
-      {logo ? <Image source={{ uri: logo }} style={{ width: k(34), height: k(32), borderRadius: k(8) }} /> : <Illo id="ob-church" width={k(34)} />}
-      {/* a long church name gives way ("…"), never the chips and the menu button (founder 2026-10-04) */}
-      <Text numberOfLines={1} style={{ flexShrink: 1, color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{profile?.churchName || profile?.organizationName || t("Your church")}</Text>
-      <Text numberOfLines={1} style={{ flexShrink: 2, color: C.muted, fontFamily: F.regular, fontSize: k(14), paddingLeft: k(14), borderLeftWidth: 1, borderLeftColor: C.line }}>{serviceText}</Text>
+      {logo ? <Image source={{ uri: logo }} style={{ width: k(32), height: k(32), borderRadius: k(16) }} /> : null}
+      {/* a long church name gives way ("…"), never the count and the buttons (founder 2026-10-04) */}
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: k(16) }}>{profile?.churchName || profile?.organizationName || t("Your church")}</Text>
+      <Text numberOfLines={1} style={{ flexShrink: 2, color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{serviceText}</Text>
       <View style={{ flex: 1, minWidth: k(8) }} />
-      {countText ? <Chip dot>{countText}</Chip> : null}
-      <Chip neutral>{deviceLabel}</Chip>
+      {countText ? <Chip>{countText}</Chip> : null}
+      {deviceLabel ? <Chip neutral>{deviceLabel}</Chip> : null}
+      {onStart ? <KB label={t("Start")} onPress={onStart} /> : null}
       {onMenu ? (
-        // The tablet menu used to open only by holding the top bar, which nobody discovers. A visible button now
-        // opens the same sheet; the long press still works for anyone who learned it.
-        <Pressable
-          onPress={onMenu}
-          accessibilityRole="button"
-          accessibilityLabel={t("Tablet menu")}
-          hitSlop={10}
-          style={({ pressed }) => ({ width: k(44), height: k(44), borderRadius: k(22), alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.line : C.page })}
-        >
-          <Ionicons name="ellipsis-horizontal" size={k(22)} color={C.ink} />
+        // the tablet menu: a visible button (the long press on the bar still works for anyone who learned it)
+        <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={t("Tablet menu")} hitSlop={10} style={({ pressed }) => ({ width: k(44), height: k(44), borderRadius: k(22), alignItems: "center", justifyContent: "center", backgroundColor: C.card, borderWidth: 1, borderColor: pressed ? C.ink : C.line })}>
+          <Ionicons name="ellipsis-horizontal" size={k(20)} color={C.ink} />
         </Pressable>
       ) : null}
     </View>
   );
 }
 
+// the demo's small pill button (.kb): white with a hairline, or solid ink
+function KB({ label, onPress, solid = false, disabled = false }) {
+  const k = useK();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={({ pressed }) => ({ height: k(44), paddingHorizontal: k(20), borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: solid ? C.ink : C.card, borderWidth: 1, borderColor: solid ? C.ink : pressed ? C.ink : C.line, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+      <Text numberOfLines={1} style={{ color: solid ? "#FFFFFF" : C.ink, fontFamily: F.medium, fontSize: k(17) }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Big({ label, onPress, tone = "action", icon, disabled, style }) {
   const k = useK();
-  const bg = tone === "teal" ? C.tealDeep : tone === "ghost" ? C.card : C.action;
-  const fg = tone === "ghost" ? C.ink : "#FFFFFF";
+  // the demo's big pill (.kcta): ink for the button that does it, white with a hairline for a second way
+  const ghost = tone === "ghost";
+  const fg = ghost ? C.ink : "#FFFFFF";
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [{ height: k(66), borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: k(10), paddingHorizontal: k(24), backgroundColor: bg, borderWidth: tone === "ghost" ? 1 : 0, borderColor: C.line, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }, style]}
+      style={({ pressed }) => [{ height: k(68), borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: k(10), paddingHorizontal: k(24), backgroundColor: ghost ? C.card : C.ink, borderWidth: ghost ? 1.5 : 0, borderColor: pressed && ghost ? C.ink : C.line, opacity: disabled ? 0.32 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}
     >
       {icon ? <Ionicons name={icon} size={k(20)} color={fg} /> : null}
-      <Text numberOfLines={1} style={{ color: fg, fontFamily: F.medium, fontSize: k(20) }}>{label}</Text>
+      <Text numberOfLines={1} style={{ color: fg, fontFamily: F.semi, fontSize: k(21) }}>{label}</Text>
     </Pressable>
   );
 }
 
-function H2({ children }) {
+function H2({ children, icon, sub }) {
   const k = useK();
-  return <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(34), lineHeight: k(36), letterSpacing: -0.6 }}>{children}</Text>;
+  // every flow opens with the demo's header card (.khd): the drawing in a soft square, the question, one line
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: k(16), backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: k(24), paddingVertical: k(16), paddingHorizontal: k(20) }}>
+      {icon ? <View style={{ width: k(60), height: k(60), borderRadius: k(18), backgroundColor: C.soft, alignItems: "center", justifyContent: "center" }}><Illo id={icon} width={k(44)} /></View> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(32), lineHeight: k(36), letterSpacing: -k(32) * 0.03 }}>{children}</Text>
+        {sub ? <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(17), marginTop: k(2) }}>{sub}</Text> : null}
+      </View>
+    </View>
+  );
 }
 function Lab({ children }) {
   const k = useK();
-  return <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13), marginTop: k(6) }}>{children}</Text>;
+  return <Text style={{ color: C.muted, fontFamily: MONO, fontSize: k(14), letterSpacing: k(14) * 0.07, textTransform: "uppercase", marginTop: k(4) }}>{children}</Text>;
 }
 
 function ChipsRow({ options, value, onChange, seg = false }) {
   const k = useK();
+  // choices (.kchip): the chosen one is teal-pale with a teal edge
   return (
     <View style={{ flexDirection: "row", gap: k(8), flexWrap: seg ? "nowrap" : "wrap" }}>
       {options.map((o) => {
         const on = Array.isArray(value) ? value.includes(o.key) : String(value) === String(o.key);
         return (
-          <Pressable key={o.key} accessibilityRole="button" onPress={() => onChange && onChange(o.key)} style={{ flex: seg ? 1 : undefined, alignItems: "center", paddingVertical: k(10), paddingHorizontal: k(14), borderRadius: 999, backgroundColor: on ? C.action : C.page, borderWidth: on ? 0 : 1, borderColor: C.line }}>
-            <Text numberOfLines={1} style={{ color: on ? "#FFFFFF" : C.ink, fontFamily: F.medium, fontSize: k(15) }}>{o.label}</Text>
+          <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(o.key)} style={({ pressed }) => ({ flex: seg ? 1 : undefined, height: k(52), justifyContent: "center", alignItems: "center", paddingHorizontal: k(22), borderRadius: 999, backgroundColor: on ? C.tealSoft : C.card, borderWidth: 1.5, borderColor: on ? C.teal : pressed ? C.ink : C.line })}>
+            <Text numberOfLines={1} style={{ color: on ? C.tealDeep : C.ink, fontFamily: on ? F.semi : F.medium, fontSize: k(18) }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -253,14 +271,17 @@ function ChipsRow({ options, value, onChange, seg = false }) {
 function Switch44({ on, onPress }) {
   const k = useK();
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!on }} onPress={onPress} style={{ width: k(44), height: k(26), borderRadius: 999, backgroundColor: on ? C.tealDeep : C.line, justifyContent: "center" }}>
-      <View style={{ position: "absolute", left: on ? k(21) : k(3), width: k(20), height: k(20), borderRadius: k(10), backgroundColor: "#FFFFFF" }} />
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!on }} onPress={onPress} style={{ width: k(56), height: k(32), borderRadius: 999, backgroundColor: on ? C.teal : "#D7DBD8", justifyContent: "center" }}>
+      <View style={{ position: "absolute", left: on ? k(28) : k(4), width: k(24), height: k(24), borderRadius: k(12), backgroundColor: "#FFFFFF" }} />
     </Pressable>
   );
 }
 
 function Tile({ icon, title, sub, selected, ring, soft, lg, dashed, off, onPress, check, children }) {
   const k = useK();
+  // the demo's big tiles (.ktile): white, a hairline with a heavier foot, the drawing on top, the word at the bottom;
+  // the first tile has an ink edge, a chosen one is teal
+  const edge = selected ? C.teal : ring ? C.ink : C.line;
   return (
     <Pressable
       accessibilityRole="button"
@@ -269,25 +290,25 @@ function Tile({ icon, title, sub, selected, ring, soft, lg, dashed, off, onPress
       style={({ pressed }) => ({
         flex: 1,
         minHeight: lg ? k(196) : undefined,
-        backgroundColor: dashed ? "transparent" : selected ? C.tealTint : soft ? C.artPale2 : C.card,
-        borderRadius: k(22),
-        paddingTop: k(18),
-        paddingHorizontal: k(16),
-        paddingBottom: k(16),
-        gap: k(2),
-        borderWidth: selected || ring ? 2 : dashed ? 1.5 : 0,
+        backgroundColor: dashed ? "transparent" : selected ? C.tealSoft : soft ? C.soft : C.card,
+        borderRadius: k(30),
+        padding: k(24),
+        gap: k(4),
+        borderWidth: 1.5,
+        borderBottomWidth: dashed ? 1.5 : 4,
         borderStyle: dashed ? "dashed" : "solid",
-        borderColor: selected || ring ? C.teal : C.faint,
-        opacity: off ? 0.55 : pressed ? 0.88 : 1,
-        justifyContent: dashed ? "center" : "flex-start",
+        borderColor: pressed ? C.ink : edge,
+        opacity: off ? 0.55 : 1,
+        transform: [{ scale: pressed ? 0.98 : 1 }],
+        justifyContent: dashed ? "center" : "flex-end",
         alignItems: dashed ? "center" : "flex-start",
       })}
     >
-      {check || selected ? <Ionicons name="checkmark-circle" size={k(24)} color={C.tealDeep} style={{ position: "absolute", right: k(14), top: k(14) }} /> : null}
-      {dashed ? <Ionicons name="add" size={k(24)} color={C.tealDeep} style={{ position: "absolute", right: k(14), top: k(14) }} /> : null}
-      {icon ? <View style={{ height: k(68), marginBottom: k(6), justifyContent: "center" }}><Illo id={icon} width={k(72)} /></View> : null}
-      <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{title}</Text>
-      {sub ? <Text numberOfLines={2} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{sub}</Text> : null}
+      {check || selected ? <Ionicons name="checkmark-circle" size={k(26)} color={C.tealDeep} style={{ position: "absolute", right: k(18), top: k(18) }} /> : null}
+      {dashed ? <Ionicons name="add" size={k(26)} color={C.ink} style={{ position: "absolute", right: k(18), top: k(18) }} /> : null}
+      {icon ? <View style={{ marginBottom: "auto", paddingBottom: k(10) }}><Illo id={icon} width={k(lg ? 96 : 72)} /></View> : null}
+      <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.semi, fontSize: k(lg ? 28 : 22), letterSpacing: -0.4 }}>{title}</Text>
+      {sub ? <Text numberOfLines={2} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(17) }}>{sub}</Text> : null}
       {children}
     </Pressable>
   );
@@ -295,30 +316,31 @@ function Tile({ icon, title, sub, selected, ring, soft, lg, dashed, off, onPress
 
 function Row({ icon, title, meta, pill, selected, onPress, trailing }) {
   const k = useK();
+  // a row (.krow): the drawing in a soft square, the name, a small line; the demo's "Choose" button, or a tick once chosen
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(16), borderWidth: selected ? 2 : 0, borderColor: C.teal, opacity: pressed ? 0.88 : 1 })}>
-      <Illo id={icon} width={k(56)} />
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: selected ? C.tealSoft : pressed ? C.soft : C.card, borderRadius: k(20), paddingVertical: k(13), paddingHorizontal: k(16), borderWidth: 1, borderColor: selected ? C.teal : C.line })}>
+      <View style={{ width: k(60), height: k(60), borderRadius: k(18), backgroundColor: selected ? C.card : C.soft, alignItems: "center", justifyContent: "center" }}><Illo id={icon} width={k(42)} /></View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{title}</Text>
-        {meta ? <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{meta}</Text> : null}
+        <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(20) }}>{title}</Text>
+        {meta || pill ? <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{[pill, meta].filter(Boolean).join(" · ")}</Text> : null}
       </View>
-      {pill ? <View style={{ paddingVertical: k(5), paddingHorizontal: k(10), borderRadius: 999, backgroundColor: C.artPale2 }}><Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(12) }}>{pill}</Text></View> : null}
-      {trailing !== undefined ? trailing : <Ionicons name={selected ? "checkmark-circle" : "chevron-forward"} size={k(22)} color={selected ? C.tealDeep : C.faint} />}
+      {trailing !== undefined ? trailing : selected ? <Ionicons name="checkmark-circle" size={k(28)} color={C.tealDeep} /> : onPress ? <View style={{ height: k(44), paddingHorizontal: k(20), borderRadius: 999, backgroundColor: C.ink, justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontFamily: F.medium, fontSize: k(17) }}>{t("Choose")}</Text></View> : null}
     </Pressable>
   );
 }
 
 function Split({ landscape, main, side, mainFooter, scrollingMain = false }) {
   const k = useK();
-  // portrait (an upright tablet): a main area that scrolls has no height of its own, so give it the larger share
+  // the demo's two parts (.ksplit): the work on the left, a white panel on the right (upright: one under the other)
+  const panel = { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: k(28), padding: k(22), gap: k(14) };
   return (
-    <View style={{ flex: 1, flexDirection: landscape ? "row" : "column", minHeight: 0 }}>
-      <View style={{ flex: landscape ? 1.45 : scrollingMain ? 1.6 : undefined, minHeight: 0, paddingVertical: k(34), paddingHorizontal: k(40), gap: k(14) }}>{main}{mainFooter}</View>
+    <View style={{ flex: 1, flexDirection: landscape ? "row" : "column", minHeight: 0, paddingVertical: k(24), paddingHorizontal: k(28), gap: k(22) }}>
+      <View style={{ flex: landscape ? 1 : scrollingMain ? 1.6 : undefined, minHeight: 0, gap: k(16) }}>{main}{mainFooter}</View>
       {!landscape && scrollingMain ? (
-        // upright with a long form above: the side panel scrolls too, so its button is never pushed off the screen
-        <ScrollView style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderTopWidth: 1, borderColor: C.line }} contentContainerStyle={{ flexGrow: 1, paddingVertical: k(30), paddingHorizontal: k(32), gap: k(12) }} keyboardShouldPersistTaps="handled">{side}</ScrollView>
+        // upright with a long form above: the panel scrolls too, so its button is never pushed off the screen
+        <ScrollView style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: k(28) }} contentContainerStyle={{ flexGrow: 1, padding: k(22), gap: k(14) }} keyboardShouldPersistTaps="handled">{side}</ScrollView>
       ) : (
-        <View style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderLeftWidth: landscape ? 1 : 0, borderTopWidth: landscape ? 0 : 1, borderColor: C.line, paddingVertical: k(30), paddingHorizontal: k(32), gap: k(12) }}>{side}</View>
+        <View style={[panel, { width: landscape ? k(430) : undefined, flex: landscape ? undefined : 1, minHeight: 0 }]}>{side}</View>
       )}
     </View>
   );
@@ -326,70 +348,62 @@ function Split({ landscape, main, side, mainFooter, scrollingMain = false }) {
 
 function Field({ label, value, onChangeText, placeholder, keyboardType, autoCapitalize = "words" }) {
   const k = useK();
+  const [focus, setFocus] = useState(false);
+  // the demo's fields (.kf): the label above, a tall white field with a hairline, ink and a teal glow when typing
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(16), gap: k(3) }}>
-      <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{label}</Text>
-      <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={C.faint} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(22), padding: 0 }} />
+    <View style={{ gap: k(7), minWidth: 0 }}>
+      <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{label}</Text>
+      <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={C.faint} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} style={{ height: k(62), borderWidth: 1.5, borderColor: focus ? C.ink : C.line, borderRadius: k(16), backgroundColor: C.card, paddingHorizontal: k(18), color: C.ink, fontFamily: F.regular, fontSize: k(20) }} />
     </View>
   );
 }
 
 function OkScreen({ light = false, art, artIcon, ring = true, title, line, amount, status, minis = [], footer, autoLine }) {
   const k = useK();
-  const fg = light ? C.ink : "#FFFFFF";
+  // the demo's done screens (.kok): on paper, the drawing, the words large, what happens next in white rows
   return (
-    <View style={{ flex: 1, backgroundColor: light ? C.page : C.action, alignItems: "center", justifyContent: "center", padding: k(40), gap: k(10) }}>
-      <View style={{ width: k(220), height: k(200), borderRadius: k(40), backgroundColor: C.artPale2, alignItems: "center", justifyContent: "center", marginBottom: k(6) }}>
-        <Illo id={art} width={k(artIcon || 180)} />
-      </View>
-      {ring ? (
-        <View style={{ width: k(64), height: k(64), borderRadius: k(32), backgroundColor: C.teal, alignItems: "center", justifyContent: "center", marginTop: k(-38), marginBottom: k(8), borderWidth: k(6), borderColor: light ? C.page : C.action }}>
-          <Ionicons name="checkmark" size={k(30)} color="#FFFFFF" />
-        </View>
-      ) : null}
-      <Text style={{ color: fg, fontFamily: F.semi, fontSize: k(52), letterSpacing: -1, textAlign: "center" }}>{title}</Text>
-      {amount ? <Text style={{ color: fg, fontFamily: F.semi, fontSize: k(64), letterSpacing: -1.5 }}>{amount}</Text> : null}
+    <View style={{ flex: 1, backgroundColor: C.page, alignItems: "center", justifyContent: "center", padding: k(40), gap: k(10) }}>
+      <Illo id={art} width={k(150)} />
+      <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(52), letterSpacing: -k(52) * 0.03, textAlign: "center", marginTop: k(6) }}>{title}</Text>
+      {amount ? <Text style={{ color: C.ink, fontFamily: F.light || F.regular, fontSize: k(64), letterSpacing: -1.5 }}>{amount}</Text> : null}
       {status ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: k(8) }}>
-          <Ionicons name="time-outline" size={k(18)} color={C.artDark} />
-          <Text style={{ color: C.artDark, fontFamily: F.medium, fontSize: k(18) }}>{status}</Text>
+          <Ionicons name="time-outline" size={k(18)} color={C.ink} />
+          <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(18) }}>{status}</Text>
         </View>
       ) : null}
-      {line ? <Text style={{ color: fg, opacity: 0.8, fontFamily: F.regular, fontSize: k(18), textAlign: "center" }}>{line}</Text> : null}
+      {line ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(20), textAlign: "center" }}>{line}</Text> : null}
       {minis.length ? (
-        <View style={{ flexDirection: "row", gap: k(12), marginTop: k(22), flexWrap: "wrap", justifyContent: "center" }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: k(12), marginTop: k(14), marginBottom: k(4), justifyContent: "center", maxWidth: k(860) }}>
           {minis.map((m, i) => (
-            <View key={`${m.title}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: light ? C.card : "rgba(255,255,255,0.08)", borderRadius: k(18), paddingVertical: k(14), paddingHorizontal: k(18), minWidth: light ? undefined : k(280) }}>
-              {m.icon ? <Illo id={m.icon} width={k(48)} /> : null}
-              <View>
-                {light && m.label ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{m.label}</Text> : null}
-                <Text style={{ color: fg, fontFamily: F.medium, fontSize: k(16) }}>{m.title}</Text>
-                {!light && m.sub ? <Text style={{ color: fg, opacity: 0.75, fontFamily: F.regular, fontSize: k(13) }}>{m.sub}</Text> : null}
+            <View key={`${m.title}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: k(20), paddingVertical: k(14), paddingHorizontal: k(16), width: k(420) }}>
+              {m.icon ? <View style={{ width: k(52), height: k(52), borderRadius: k(16), backgroundColor: C.soft, alignItems: "center", justifyContent: "center" }}><Illo id={m.icon} width={k(36)} /></View> : null}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{m.title}</Text>
+                {m.sub || m.label ? <Text numberOfLines={2} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{m.sub || m.label}</Text> : null}
               </View>
             </View>
           ))}
         </View>
       ) : null}
-      {footer}
-      {autoLine ? <Text style={{ position: "absolute", bottom: k(26), color: fg, opacity: 0.6, fontFamily: F.regular, fontSize: k(14) }}>{autoLine}</Text> : null}
+      {autoLine ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15), marginTop: k(4) }}>{autoLine}</Text> : null}
+      {footer ? <View style={{ width: "100%", maxWidth: k(320), marginTop: k(10) }}>{footer}</View> : null}
     </View>
   );
 }
 
 function Steps({ active = 1 }) {
   const k = useK();
+  // the demo's steps (.ksteps): small pills, the open one teal, the done ones ticked
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: k(10) }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: k(8) }}>
       {[t("Parent"), t("Children"), t("Done")].map((label, index) => {
         const n = index + 1;
         const done = n < active;
         const on = n === active;
         return (
-          <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: k(8) }}>
-            <View style={{ width: k(28), height: k(28), borderRadius: k(14), alignItems: "center", justifyContent: "center", backgroundColor: done ? C.tealDeep : on ? C.action : C.card, borderWidth: done || on ? 0 : 1, borderColor: C.line }}>
-              {done ? <Ionicons name="checkmark" size={k(14)} color="#FFFFFF" /> : <Text style={{ color: on ? "#FFFFFF" : C.faint, fontFamily: F.medium, fontSize: k(13) }}>{n}</Text>}
-            </View>
-            <Text style={{ color: done ? C.tealDeep : on ? C.ink : C.faint, fontFamily: F.medium, fontSize: k(15) }}>{label}</Text>
+          <View key={label} style={{ height: k(38), paddingHorizontal: k(16), borderRadius: 999, borderWidth: 1.5, borderColor: on ? C.teal : C.line, backgroundColor: on ? C.tealSoft : C.card, justifyContent: "center" }}>
+            <Text style={{ color: on ? C.tealDeep : done ? C.ink : C.muted, fontFamily: on ? F.semi : F.regular, fontSize: k(16) }}>{done ? `✓ ${label}` : label}</Text>
           </View>
         );
       })}
@@ -419,20 +433,19 @@ function PinPad({ value, onChange, disabled = false }) {
 
 function Sheet({ visible, onClose, children, width = 520 }) {
   const k = useK();
+  // pop-ups sit in the middle, white, and never close on a tap outside (founder rule)
   return (
     <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: k(24), backgroundColor: "rgba(20,27,34,0.5)" }}>
-        <View style={{ width: "100%", maxWidth: k(width), backgroundColor: C.page, borderRadius: k(26), padding: k(28), gap: k(14) }}>{children}</View>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: k(24), backgroundColor: "rgba(18,21,20,0.38)" }}>
+        <View style={{ width: "100%", maxWidth: k(Math.max(width, 600)), backgroundColor: C.card, borderRadius: k(30), padding: k(28), gap: k(14) }}>{children}</View>
       </View>
     </Modal>
   );
 }
 
 /* ---------- 1. Idle ---------- */
-function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
+function IdleScreen({ landscape, deviceMode, service, services, onPick, profile, look }) {
   const k = useK();
-  const width = useWindowWidth(); // live on a turn or a fold
-  const height = useWindowHeight();
   const tiles = [
     deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: t("Check in"), sub: t("Members and families"), first: true } : { key: "children", icon: "ob-child", title: t("Kids church"), sub: t("Drop off and pick up"), first: true },
     deviceMode !== "KIDS" ? { key: "children", icon: "ob-child", title: t("Kids church"), sub: t("Drop off and pick up") } : { key: "pickup", icon: "ob-qr", title: t("Pickup"), sub: t("Release to a guardian") },
@@ -442,87 +455,48 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const today = new Date().toDateString();
   const dayServices = (services || []).filter((s) => new Date(s?.startsAt || s?.startTime || 0).toDateString() === today);
   const pills = (dayServices.length ? dayServices : service ? [service] : []).slice(0, 3);
-  // Stage size: estimate from the window straight away (window minus the top bar) so a rotation paints the
-  // full stage in the same frame; the measured size only replaces it when it differs for this orientation.
-  const stageKey = `${Math.round(width)}x${Math.round(height)}`;
-  const [measured, setMeasured] = useState(null);
-  const stageW = measured && measured.key === stageKey ? measured.w : width;
-  const stageH = measured && measured.key === stageKey ? measured.h : Math.max(1, Math.round(height - k(70)));
-  const heroH = Math.round(stageH * (landscape ? 0.52 : 0.4)); // upright, the tiles need the middle of the screen
-  const heroW = Math.min(width, heroH * IlHeroRatio);
-  const hero = useMemo(() => <Illo id="il-hero" width={heroW} />, [heroW]);
-  const onStageLayout = (e) => {
-    const { width: w, height: h } = e.nativeEvent.layout;
-    if (measured && measured.key === stageKey && Math.abs(measured.w - w) < 1 && Math.abs(measured.h - h) < 1) return;
-    if (Math.abs(w - stageW) < 1 && Math.abs(h - stageH) < 1) { if (!measured || measured.key !== stageKey) setMeasured({ key: stageKey, w, h }); return; }
-    setMeasured({ key: stageKey, w, h });
-  };
+  const churchName = profile?.churchName || profile?.organizationName || t("Your church");
+  const logo = String(profile?.churchLogoUrl || profile?.organizationLogoUrl || "").trim();
+  const cover = String(look?.coverUrl || "").trim();
+  const coverH = k(landscape ? 300 : 280);
+  // kiosk demo (founder 2026-11-11): the start screen is the church's own card — its cover, logo and name, "Welcome
+  // home." and today's services — beside four big tiles. The street drawing and the peach wash are gone.
+  const churchCard = (
+    <View style={{ width: landscape ? "52%" : undefined, flexShrink: 0, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: k(30), overflow: "hidden" }}>
+      {cover ? <CoverPhoto uri={cover} focus={look?.coverFocus} height={coverH} /> : <View style={{ height: coverH, backgroundColor: C.tealSoft, alignItems: "center", justifyContent: "center" }}><Illo id="ob-church" width={k(170)} /></View>}
+      <View style={{ position: "absolute", left: k(28), top: coverH - k(48), width: k(88), height: k(88), borderRadius: k(24), backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+        {logo ? <Image source={{ uri: logo }} style={{ width: k(76), height: k(76) }} resizeMode="contain" accessibilityLabel={churchName} /> : <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(30) }}>{churchName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</Text>}
+      </View>
+      <View style={{ paddingTop: k(56), paddingHorizontal: k(30), paddingBottom: k(28), gap: k(6) }}>
+        <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.semi, fontSize: k(20) }}>{churchName}</Text>
+        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(64), lineHeight: k(68), letterSpacing: -k(64) * 0.04 }}>{t("Welcome home.")}</Text>
+        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(18) }}>{t("Tap what you're here for.")}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: k(8), marginTop: k(14) }}>
+          {pills.map((item) => {
+            const on = String(item?.id || "") === String(service?.id || "");
+            return (
+              <View key={String(item?.id || serviceName(item))} style={{ height: k(52), justifyContent: "center", paddingHorizontal: k(22), borderRadius: 999, borderWidth: 1.5, borderColor: on ? C.teal : C.line, backgroundColor: on ? C.tealSoft : C.card }}>
+                <Text style={{ color: on ? C.tealDeep : C.ink, fontFamily: on ? F.semi : F.medium, fontSize: k(18) }}>{serviceLabel(item) || serviceName(item)}</Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+  const tileGrid = (
+    <View style={{ flex: 1, gap: k(16), minHeight: 0 }}>
+      {[tiles.slice(0, 2), tiles.slice(2, 4)].map((pair, i) => (
+        <View key={i} style={{ flex: 1, flexDirection: "row", gap: k(16) }}>
+          {pair.map((tile) => <Tile key={tile.key} icon={tile.icon} title={tile.title} sub={tile.sub} lg ring={!!tile.first} soft={!!tile.soft} onPress={() => onPick(tile.key)} />)}
+        </View>
+      ))}
+    </View>
+  );
   return (
-    <View style={{ flex: 1, overflow: "hidden" }} onLayout={onStageLayout}>
-      <Svg width={stageW} height={stageH} style={StyleSheet.absoluteFillObject}>
-        <Defs>
-          <LinearGradient id="stage" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#FFFFFF" />
-            <Stop offset="0.55" stopColor={C.artPale2} />
-            <Stop offset="1" stopColor={C.artPale} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width={stageW} height={stageH} fill="url(#stage)" />
-      </Svg>
-      {heroH > 0 ? (
-        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: heroH, alignItems: "center", justifyContent: "flex-end" }}>
-          {hero}
-        </View>
-      ) : null}
-      {landscape ? (
-        <>
-      <View style={{ position: "absolute", left: k(64), top: k(56), maxWidth: k(520), gap: 0 }}>
-        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(72), lineHeight: k(76), letterSpacing: -2 }}>{t("Welcome home.")}</Text>
-        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(22), marginTop: k(14) }}>{t("Tap what you're here for.")}</Text>
-        <View style={{ flexDirection: "row", gap: k(8), marginTop: k(22) }}>
-          {pills.map((item) => {
-            const on = String(item?.id || "") === String(service?.id || "");
-            return (
-              <View key={String(item?.id || serviceName(item))} style={{ paddingVertical: k(12), paddingHorizontal: k(18), borderRadius: 999, backgroundColor: on ? C.action : "#FFFFFF", shadowColor: "#101828", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: on ? 0 : 2 }}>
-                <Text style={{ color: on ? "#FFFFFF" : C.ink, fontFamily: F.medium, fontSize: k(16) }}>{serviceLabel(item) || serviceName(item)}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-      <View style={{ position: "absolute", right: k(56), top: k(56), width: landscape ? k(440) : k(320), gap: k(12) }}>
-        {[tiles.slice(0, 2), tiles.slice(2, 4)].map((pair, i) => (
-          <View key={i} style={{ flexDirection: "row", gap: k(12) }}>
-            {pair.map((tile) => <Tile key={tile.key} icon={tile.icon} title={tile.title} sub={tile.sub} lg ring={!!tile.first} soft={!!tile.soft} onPress={() => onPick(tile.key)} />)}
-          </View>
-        ))}
-      </View>
-        </>
-      ) : (
-        <View style={{ position: "absolute", left: k(56), right: k(56), top: k(48), gap: k(32) }}>
-          <View style={{ gap: 0 }}>
-        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(72), lineHeight: k(76), letterSpacing: -2 }}>{t("Welcome home.")}</Text>
-        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(22), marginTop: k(14) }}>{t("Tap what you're here for.")}</Text>
-        <View style={{ flexDirection: "row", gap: k(8), marginTop: k(22) }}>
-          {pills.map((item) => {
-            const on = String(item?.id || "") === String(service?.id || "");
-            return (
-              <View key={String(item?.id || serviceName(item))} style={{ paddingVertical: k(12), paddingHorizontal: k(18), borderRadius: 999, backgroundColor: on ? C.action : "#FFFFFF", shadowColor: "#101828", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: on ? 0 : 2 }}>
-                <Text style={{ color: on ? "#FFFFFF" : C.ink, fontFamily: F.medium, fontSize: k(16) }}>{serviceLabel(item) || serviceName(item)}</Text>
-              </View>
-            );
-          })}
-        </View>
-          </View>
-          <View style={{ gap: k(14) }}>
-            {[tiles.slice(0, 2), tiles.slice(2, 4)].map((pair, i) => (
-              <View key={i} style={{ flexDirection: "row", gap: k(14) }}>
-                {pair.map((tile) => <Tile key={tile.key} icon={tile.icon} title={tile.title} sub={tile.sub} lg ring={!!tile.first} soft={!!tile.soft} onPress={() => onPick(tile.key)} />)}
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
+    <View style={{ flex: 1, flexDirection: landscape ? "row" : "column", gap: k(24), paddingTop: k(28), paddingHorizontal: k(28), minHeight: 0 }}>
+      {churchCard}
+      {tileGrid}
     </View>
   );
 }
@@ -570,8 +544,8 @@ function DoorScreen(props) {
         landscape={landscape}
         main={
           <>
-            <H2>{t("Who's checking in?")}</H2>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(20), paddingHorizontal: k(22) }}>
+            <H2 icon="ob-people">{t("Who's checking in?")}</H2>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), borderWidth: 1.5, borderColor: C.line, height: k(76), paddingHorizontal: k(20) }}>
               <Ionicons name="search-outline" size={k(24)} color={C.muted} />
               <TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder={t("Name")} placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
               {memberSearchLoading ? <ActivityIndicator color={C.teal} /> : <Text style={{ color: C.faint, fontFamily: F.regular, fontSize: k(13) }}>{t("Phone or surname works too")}</Text>}
@@ -616,15 +590,15 @@ function DoorScreen(props) {
             {qrError || visitingError ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{qrError || visitingError}</Text> : null}
             {onScanPass ? (
               <Pressable onPress={onScanPass} style={{ marginTop: "auto" }}>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Have the Churpay app?")} <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{t("Scan their pass")}</Text></Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Have the Churpay app?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Scan their pass")}</Text></Text>
               </Pressable>
             ) : null}
             <Pressable onPress={onRegister} style={{ marginTop: onScanPass ? 0 : "auto" }}>
-              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Can't find them?")} <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{t("Register a new person")}</Text></Text>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Can't find them?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Register a new person")}</Text></Text>
             </Pressable>
             {/* a long queue: members scan the service QR with their own phones instead */}
             <Pressable onPress={() => void openQr()}>
-              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Long queue?")} <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{t("Show the check-in QR")}</Text></Text>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Long queue?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Show the check-in QR")}</Text></Text>
             </Pressable>
           </>
         }
@@ -652,13 +626,13 @@ function DoorScreen(props) {
                 else toggleKid(key);
               }}
             />
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: envelope }} onPress={() => setDoorGivingMode(envelope ? "none" : "cash")} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14), borderWidth: envelope ? 2 : 0, borderColor: C.teal }}>
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: envelope }} onPress={() => setDoorGivingMode(envelope ? "none" : "cash")} style={{ flexDirection: "row", alignItems: "center", gap: k(16), backgroundColor: envelope ? C.tealSoft : C.card, borderRadius: k(20), paddingVertical: k(16), paddingHorizontal: k(18), borderWidth: 1.5, borderColor: envelope ? C.teal : C.line }}>
               <Illo id="ob-gift" width={k(44)} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(15) }}>{t("Brought an envelope?")}</Text>
                 <Text numberOfLines={2} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{t("Note it for the count. Nothing is booked here.")}</Text>
               </View>
-              {envelope ? <Ionicons name="checkmark-circle" size={k(22)} color={C.tealDeep} /> : null}
+              <View pointerEvents="none"><Switch44 on={envelope} /></View>
             </Pressable>
             {envelope ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(6), backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14) }}>
@@ -734,8 +708,9 @@ function KidsScreen(props) {
         main={
           <>
             <Steps active={parent ? 2 : 1} />
+            <H2 icon="ob-child">{parent ? t("Who's staying with us today?") : matches.length ? t("Which family?") : t("Find the parent")}</H2>
             {parent ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: 2, borderColor: C.teal }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: 2, borderColor: C.teal }}>
                 <Illo id="ob-people" width={k(52)} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{childrenHouseholdAdult?.fullName || parentName(parent)}</Text>
@@ -746,7 +721,7 @@ function KidsScreen(props) {
                 <Pressable accessibilityRole="button" onPress={resetKioskChildren} style={({ pressed }) => ({ height: k(44), paddingHorizontal: k(18), borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}><Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(15) }}>{t("Change parent")}</Text></Pressable>
               </View>
             ) : (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(20), paddingHorizontal: k(22) }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), borderWidth: 1.5, borderColor: C.line, height: k(76), paddingHorizontal: k(20) }}>
                 <Ionicons name="search-outline" size={k(24)} color={C.muted} />
                 <TextInput value={childrenParentRef} onChangeText={setChildrenParentRef} placeholder={t("Parent's name or phone")} placeholderTextColor={C.faint} autoCorrect={false} onSubmitEditing={() => onFindChildrenHousehold("HOUSEHOLD")} returnKeyType="search" style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
                 <Pressable onPress={() => onFindChildrenHousehold("HOUSEHOLD")} disabled={childrenRosterLoading || !String(childrenParentRef || "").trim()} style={{ paddingVertical: k(10), paddingHorizontal: k(16), borderRadius: 999, backgroundColor: C.action, opacity: childrenRosterLoading ? 0.6 : 1 }}>
@@ -754,7 +729,6 @@ function KidsScreen(props) {
                 </Pressable>
               </View>
             )}
-            <H2>{parent ? t("Who's staying with us today?") : matches.length ? t("Which family?") : t("Find the parent")}</H2>
             <ScrollView contentContainerStyle={{ gap: k(12) }} keyboardShouldPersistTaps="handled">
               {matches.map((m) => (
                 <Pressable
@@ -762,7 +736,7 @@ function KidsScreen(props) {
                   accessibilityRole="button"
                   disabled={childrenRosterLoading}
                   onPress={() => onPickHouseholdMatch && onPickHouseholdMatch(m.memberPk)}
-                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(14), paddingHorizontal: k(16), opacity: pressed ? 0.85 : 1 })}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, paddingVertical: k(14), paddingHorizontal: k(16), opacity: pressed ? 0.85 : 1 })}
                 >
                   <Illo id="ob-people" width={k(44)} />
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -815,7 +789,7 @@ function KidsScreen(props) {
             </View>
             <Lab>{t("Checked in by")}</Lab>
             <ChipsRow seg options={[{ key: "USHER", label: t("Usher") }, { key: "TEACHER", label: t("Teacher") }]} value={childrenMethod} onChange={setChildrenMethod} />
-            <Pressable onPress={onPickup}><Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Collecting instead?")} <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{t("Pickup and release")}</Text></Text></Pressable>
+            <Pressable onPress={onPickup}><Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Collecting instead?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Pickup and release")}</Text></Text></Pressable>
             <View style={{ flex: 1 }} />
             <Big tone="teal" label={childrenSubmitting ? t("Checking in…") : t(selected.length === 1 ? tk("Check in 1 child") : selected.length ? tk("Check in {n} children") : tk("Check in children"), { n: selected.length })} onPress={onChildrenCheckIn} disabled={childrenSubmitting || !selected.length} />
           </>
@@ -857,7 +831,7 @@ function BandRow({ row, onAttach }) {
     if (next.length === 6) void save(next);
   };
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: k(16), paddingVertical: k(16), paddingHorizontal: k(18), gap: k(10), borderWidth: 1, borderColor: row.bandCode ? C.tealSoft : C.line }}>
+    <View style={{ backgroundColor: C.card, borderRadius: k(16), borderWidth: 1, borderColor: C.line, paddingVertical: k(16), paddingHorizontal: k(18), gap: k(10), borderWidth: 1, borderColor: row.bandCode ? C.tealSoft : C.line }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: k(10) }}>
         <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontFamily: F.semi, fontSize: k(22) }}>{row.childName || t("Child")}</Text>
         {row.bandCode ? <Ionicons name="checkmark-circle" size={k(24)} color={C.tealDeep} /> : busy ? <ActivityIndicator color={C.tealDeep} /> : null}
@@ -943,7 +917,7 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
         <>
           <Lab>{t("What prints")}</Lab>
           {(names.length ? names : [t("Child")]).slice(0, 3).map((name, i) => (
-            <View key={`${name}-${i}`} style={{ backgroundColor: C.card, borderRadius: k(16), paddingVertical: k(18), paddingHorizontal: k(20), transform: [{ rotate: i % 2 ? "1deg" : "-1deg" }], shadowColor: "#101828", shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>
+            <View key={`${name}-${i}`} style={{ backgroundColor: C.card, borderRadius: k(16), borderWidth: 1, borderColor: C.line, paddingVertical: k(18), paddingHorizontal: k(20), transform: [{ rotate: i % 2 ? "1deg" : "-1deg" }], shadowColor: "#101828", shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>
               <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(24) }}>{name}</Text>
               <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{[labelParent ? t("Parent {labelParent}", { labelParent: firstName(labelParent) }) : null, labelPhone || null, labelAllergy || null].filter(Boolean).join(" · ") || serviceLabel(service)}</Text>
               <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(40), letterSpacing: k(4), marginTop: k(8) }}>{token || "—"}</Text>
@@ -994,7 +968,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
       landscape={landscape}
       main={
         <>
-          <H2>{t("Enter the pickup code")}</H2>
+          <H2 icon="ob-qr">{t("Enter the pickup code")}</H2>
           <Pressable onPress={() => inputRef.current?.focus()} style={{ flexDirection: "row", gap: k(12) }}>
             {Array.from({ length: boxes }, (_, i) => (
               <View key={i} style={[{ width: k(92), height: k(112), borderRadius: k(20), backgroundColor: C.card, alignItems: "center", justifyContent: "center", borderWidth: code[i] ? 2 : 1.5, borderColor: code[i] ? C.action : C.line }, boxes > 5 ? { width: k(74) } : null]}>
@@ -1022,7 +996,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
           {pickupResult ? (
             <View style={{ backgroundColor: C.page, borderRadius: k(22), padding: k(14), gap: k(8), borderWidth: 2, borderColor: C.teal }}>
               {matches.map((m, i) => (
-                <View key={m?.checkinId || `${m?.childName}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), paddingVertical: k(10), paddingHorizontal: k(12) }}>
+                <View key={m?.checkinId || `${m?.childName}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), borderWidth: 1, borderColor: C.line, paddingVertical: k(10), paddingHorizontal: k(12) }}>
                   <Illo id={roomIllo(m)} width={k(52)} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{m?.childName || t("Child")}</Text>
@@ -1043,7 +1017,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
                         accessibilityState={{ selected: on, disabled: !c.allowed }}
                         disabled={!c.allowed || childrenSubmitting}
                         onPress={() => onChooseCollector && onChooseCollector(c.memberPk)}
-                        style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), paddingVertical: k(10), paddingHorizontal: k(12), borderWidth: 2, borderColor: on ? C.tealDeep : "transparent", opacity: c.allowed ? 1 : 0.55 }}
+                        style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), borderWidth: 1, borderColor: C.line, paddingVertical: k(10), paddingHorizontal: k(12), borderWidth: 2, borderColor: on ? C.tealDeep : "transparent", opacity: c.allowed ? 1 : 0.55 }}
                       >
                         <View style={{ width: k(40), height: k(40), borderRadius: k(20), backgroundColor: "#8A5A3B" }} />
                         <View style={{ flex: 1, minWidth: 0 }}>
@@ -1066,7 +1040,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
                     accessibilityState={{ checked: !!pickupResult?.guardianConfirmed }}
                     disabled={childrenSubmitting}
                     onPress={() => onConfirmGuardian && onConfirmGuardian()}
-                    style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), paddingVertical: k(10), paddingHorizontal: k(12), borderWidth: 2, borderColor: pickupResult?.guardianConfirmed ? C.tealDeep : "transparent" }}
+                    style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), borderWidth: 1, borderColor: C.line, paddingVertical: k(10), paddingHorizontal: k(12), borderWidth: 2, borderColor: pickupResult?.guardianConfirmed ? C.tealDeep : "transparent" }}
                   >
                     <View style={{ width: k(40), height: k(40), borderRadius: k(20), backgroundColor: "#8A5A3B" }} />
                     <View style={{ flex: 1, minWidth: 0 }}>
@@ -1177,10 +1151,10 @@ function VisitorScreen(props) {
       main={
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(14), flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           <ChipsRow seg options={[{ key: "new", label: t("New here") }, { key: "decision", label: t("Made a decision today") }]} value={mode} onChange={switchMode} />
-          <H2>{mode === "decision" ? (formForDecision ? t("Their details") : t("Who made a decision?")) : t("Welcome. Tell us who you are.")}</H2>
+          <H2 icon="ob-cert">{mode === "decision" ? (formForDecision ? t("Their details") : t("Who made a decision?")) : t("Welcome. Tell us who you are.")}</H2>
           {mode === "decision" && !formForDecision ? (
             <View style={{ gap: k(10) }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(18), paddingHorizontal: k(20) }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), borderWidth: 1, borderColor: C.line, paddingVertical: k(18), paddingHorizontal: k(20) }}>
                 <Ionicons name="search-outline" size={k(22)} color={C.muted} />
                 <TextInput value={query} onChangeText={(text) => void search(text)} placeholder={t("Name or phone")} placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(22), padding: 0 }} />
                 {searching ? <ActivityIndicator color={C.teal} /> : null}
@@ -1204,7 +1178,7 @@ function VisitorScreen(props) {
                 <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Nobody by that name yet.")}</Text>
               ) : null}
               <Pressable onPress={() => { setFormForDecision(true); setChosen(null); setRegisterNewConvert && setRegisterNewConvert(true); if (!registerFullName && query && !/\d/.test(query)) setRegisterFullName(query); }}>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Not on the list?")} <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{t("Fill in their details")}</Text></Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Not on the list?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Fill in their details")}</Text></Text>
               </Pressable>
             </View>
           ) : null}
@@ -1225,7 +1199,7 @@ function VisitorScreen(props) {
           {showForm && hasPhone && setRegisterKeepInTouch ? (
             // Stay in touch (founder 2026-10-19): asked on its own, in plain words, off until the visitor says yes. The words
             // shown here are the words kept with their yes (POPIA s69: a WhatsApp inviting someone back needs their yes).
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerKeepInTouch }} onPress={() => { const on = !registerKeepInTouch; setRegisterKeepInTouch(on); if (!on && setRegisterAppInvite) setRegisterAppInvite(false); }} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), padding: k(14), borderWidth: registerKeepInTouch ? 2 : 1, borderColor: registerKeepInTouch ? C.tealDeep : C.line }}>
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerKeepInTouch }} onPress={() => { const on = !registerKeepInTouch; setRegisterKeepInTouch(on); if (!on && setRegisterAppInvite) setRegisterAppInvite(false); }} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, padding: k(14), borderWidth: registerKeepInTouch ? 2 : 1, borderColor: registerKeepInTouch ? C.tealDeep : C.line }}>
               <Illo id="ob-chat" width={k(56)} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{t("May {church} stay in touch on WhatsApp?", { church })}</Text>
@@ -1236,7 +1210,7 @@ function VisitorScreen(props) {
             </Pressable>
           ) : null}
           {showForm && hasPhone && registerKeepInTouch && setRegisterAppInvite ? (
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerAppInvite }} onPress={() => setRegisterAppInvite(!registerAppInvite)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), padding: k(14), marginLeft: k(24), borderWidth: 1, borderColor: C.line }}>
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerAppInvite }} onPress={() => setRegisterAppInvite(!registerAppInvite)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, padding: k(14), marginLeft: k(24), borderWidth: 1, borderColor: C.line }}>
               <Illo id="ob-qr" width={k(48)} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{t("And send me the Churpay app link")}</Text>
@@ -1249,7 +1223,7 @@ function VisitorScreen(props) {
           <View style={{ flex: 1 }} />
           {showForm ? (
           <Pressable onPress={() => setMore((v) => !v)}>
-            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}><Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{more ? t("Fewer details") : t("More details")}</Text> {t("· email, birthday, address")}</Text>
+            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}><Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{more ? t("Fewer details") : t("More details")}</Text> {t("· email, birthday, address")}</Text>
           </Pressable>
           ) : null}
         </ScrollView>
@@ -1403,7 +1377,7 @@ function VisitingPassScreen({ landscape, pass, service, churchName, busy, error,
       landscape={landscape}
       main={
         <>
-          <H2>{t("{first} is visiting today.", { first })}</H2>
+          <H2 icon="ob-globe">{t("{first} is visiting today.", { first })}</H2>
           <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.artPale2, borderRadius: k(22), paddingVertical: k(14), paddingHorizontal: k(16) }}>
             <Illo id="il-usher" width={k(120)} />
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -1413,7 +1387,7 @@ function VisitingPassScreen({ landscape, pass, service, churchName, busy, error,
             </View>
           </View>
           <Lab>{t("What {church} sees", { church })}</Lab>
-          <View style={{ backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(6), paddingHorizontal: k(14) }}>
+          <View style={{ backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, paddingVertical: k(6), paddingHorizontal: k(14) }}>
             {trail.map(([label, value], i) => (
               <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: k(12), paddingVertical: k(10), borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
                 <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{label}</Text>
@@ -1493,8 +1467,8 @@ function VisitingAskScreen({ landscape, ask, churchName, busy, error, onConfirme
       landscape={landscape}
       main={
         <>
-          <H2>{t("Who's checking in?")}</H2>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(20), paddingHorizontal: k(22) }}>
+          <H2 icon="ob-people">{t("Who's checking in?")}</H2>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), borderWidth: 1.5, borderColor: C.line, height: k(76), paddingHorizontal: k(20) }}>
             <Ionicons name="search-outline" size={k(24)} color={C.muted} />
             <Text style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24) }}>{formatPhone(ask?.phone || "")}</Text>
           </View>
@@ -1508,7 +1482,7 @@ function VisitingAskScreen({ landscape, ask, churchName, busy, error, onConfirme
           />
           {error ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{error}</Text> : null}
           <Pressable onPress={onCancel} style={{ marginTop: "auto" }}>
-            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Wrong number?")} <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{t("Search again")}</Text></Text>
+            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Wrong number?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Search again")}</Text></Text>
           </Pressable>
         </>
       }
@@ -1703,14 +1677,14 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
         scrollingMain
         main={
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(10), flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-            <H2>{t("Count today's offering")}</H2>
+            <H2 icon="ob-coins">{t("Count today's offering")}</H2>
             <Lab>{t("Counted by")}</Lab>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: k(10) }}>
               {counters.map((counter) => {
                 const role = recorder?.id === counter.id ? t("Recorder") : witness?.id === counter.id ? t("Witness") : t("Approved counter");
                 const on = role !== t("Approved counter");
                 return (
-                  <Pressable key={counter.id} onPress={() => pick(counter)} style={{ flexBasis: "48%", flexGrow: 1, flexDirection: "row", alignItems: "center", gap: k(10), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: on ? 2 : 0, borderColor: C.teal }}>
+                  <Pressable key={counter.id} onPress={() => pick(counter)} style={{ flexBasis: "48%", flexGrow: 1, flexDirection: "row", alignItems: "center", gap: k(10), backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: on ? 2 : 0, borderColor: C.teal }}>
                     <Illo id="ob-people" width={k(48)} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(12) }}>{role}</Text>
@@ -1728,7 +1702,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
                 {envelopeList.map((env) => {
                   const on = !!found[env.id];
                   return (
-                    <Pressable key={env.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setFound((prev) => ({ ...prev, [env.id]: !prev[env.id] }))} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: on ? 2 : 0, borderColor: C.teal }}>
+                    <Pressable key={env.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setFound((prev) => ({ ...prev, [env.id]: !prev[env.id] }))} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: on ? 2 : 0, borderColor: C.teal }}>
                       <Illo id="ob-gift" width={k(44)} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(18) }}>{env.giverName}</Text>
@@ -1745,7 +1719,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
             {(funds || []).map((fund) => {
               const filled = Number(String(amounts[fund.id] || "0").replace(",", ".")) > 0;
               return (
-                <View key={fund.id} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14) }}>
+                <View key={fund.id} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), borderWidth: 1, borderColor: C.line, paddingVertical: k(10), paddingHorizontal: k(14) }}>
                   <Illo id={/tithe|offering/i.test(fund.name || "") ? "ob-coins" : /build/i.test(fund.name || "") ? "ob-church" : /mission/i.test(fund.name || "") ? "ob-globe" : "ob-gift"} width={k(48)} />
                   <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(18) }}>{fund.name || fund.code}</Text>
                   <View style={{ minWidth: k(190), flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: k(4), paddingVertical: k(10), paddingHorizontal: k(16), borderRadius: k(14), backgroundColor: C.page, borderWidth: filled ? 1.5 : 1, borderColor: filled ? C.action : C.line }}>
@@ -1906,8 +1880,16 @@ export function ChurchLifeKioskRedesign(props) {
     return () => clearTimeout(timer);
   }, [visitorSaved]);
 
+  const [churchLook, setChurchLook] = useState(null);
+  const lookChurchId = profile?.churchId || profile?.church?.id || "";
+  useEffect(() => {
+    let alive = true;
+    if (!lookChurchId) return undefined;
+    getPublicChurchVisit(lookChurchId).then((res) => { if (alive) setChurchLook(res?.look || null); }).catch(() => {});
+    return () => { alive = false; };
+  }, [lookChurchId]);
   let body = null;
-  if (idle) body = <IdleScreen landscape={landscape} deviceMode={deviceMode} service={selectedService} services={props.kioskServices} onPick={onPick} />;
+  if (idle) body = <IdleScreen landscape={landscape} deviceMode={deviceMode} service={selectedService} services={props.kioskServices} onPick={onPick} profile={profile} look={churchLook} />;
   else if (kioskDoorConfirmation && kioskDoorConfirmation.kind === "visitor") body = <VisitorOk saved={kioskDoorConfirmation} onDone={clearDoorConfirmation} />;
   else if (kioskDoorConfirmation) body = <DoorOk confirmation={kioskDoorConfirmation} service={selectedService} onDone={clearDoorConfirmation} />;
   else if (visitorSaved) body = <VisitorOk saved={visitorSaved} onDone={() => setVisitorSaved(null)} />;
@@ -1936,9 +1918,11 @@ export function ChurchLifeKioskRedesign(props) {
     <ScaleContext.Provider value={scale}>
       <StatusBar hidden />
       <View style={{ flex: 1, backgroundColor: C.page }}>
-        <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
-          <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" && !idle ? "" : countText} deviceLabel={deviceLabel} onRefresh={idle ? props.onRefresh : backToIdle} onMenu={() => setMenuOpen(true)} />
-        </Pressable>
+        {idle ? null : (
+          <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
+            <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" ? "" : countText} deviceLabel="" onRefresh={backToIdle} onStart={backToIdle} onMenu={() => setMenuOpen(true)} />
+          </Pressable>
+        )}
         {props.error && !idle && !kioskDoorConfirmation && !visitorSaved && !visiting && !visitingDone ? (
           <View style={{ paddingVertical: 10, paddingHorizontal: 40, backgroundColor: C.artPale2 }}>
             <Text style={{ color: C.artDark, fontFamily: F.medium, fontSize: 15 }}>{String(props.error)}</Text>
@@ -1952,6 +1936,19 @@ export function ChurchLifeKioskRedesign(props) {
           </View>
         ) : null}
         <View style={{ flex: 1, minHeight: 0 }}>{body}</View>
+        {idle ? (
+          // the start screen's footer (.kfoot): Churpay, which tablet and how many are in, and the tablet menu
+          <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600} style={{ height: 64, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 30 }}>
+            <Pressable onPress={props.onRefresh} accessibilityRole="button" accessibilityLabel={t("Refresh")}>
+              <Image source={wordmark} resizeMode="contain" style={{ height: 22, width: 88 }} accessibilityLabel={t("Churpay")} />
+            </Pressable>
+            <View style={{ flex: 1, minWidth: 8 }} />
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: C.muted, fontFamily: F.regular, fontSize: 15 }}>{[deviceLabel, countText].filter(Boolean).join(" · ")}</Text>
+            <Pressable onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel={t("Tablet menu")} hitSlop={10} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.card, borderWidth: 1, borderColor: pressed ? C.ink : C.line })}>
+              <Ionicons name="ellipsis-horizontal" size={18} color={C.ink} />
+            </Pressable>
+          </Pressable>
+        ) : null}
         <PassScanner visible={passScannerOpen} onClose={() => setPassScannerOpen(false)} onScanned={(token) => void onPassScanned(token)} />
         <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} width={440}>
           <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: 24 }}>{t("Tablet")}</Text>

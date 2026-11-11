@@ -62,10 +62,11 @@ export function PersonRow({ name, meta, trailing, onPress, selected }) {
         gap: ui(12),
         paddingVertical: ui(10),
         paddingHorizontal: ui(14),
-        backgroundColor: palette.card,
-        borderRadius: radius.md,
-        borderWidth: selected ? 2 : 0,
-        borderColor: palette.primary,
+        backgroundColor: selected ? palette.tealSoft : palette.card,
+        borderRadius: ui(16),
+        // new look (card machine demo QcqRevpay9BkddJLda5Epd, 2026-11-11): white with a hairline, teal once chosen
+        borderWidth: 1,
+        borderColor: selected ? palette.brand : palette.border,
       }}
     >
       <Avatar name={name} size={ui(40)} />
@@ -90,7 +91,7 @@ export function PersonRow({ name, meta, trailing, onPress, selected }) {
   );
 }
 
-/** Number keys as app cards (radius 16, no border). `comma` adds the cents key. */
+/** Number keys as white keys with a hairline (radius 14). `comma` adds the cents key. */
 export function Keypad({ onKey, comma = true }) {
   const { palette, fonts } = useTheme();
   const rows = [
@@ -113,8 +114,11 @@ export function Keypad({ onKey, comma = true }) {
                 style={({ pressed }) => ({
                   flex: 1,
                   height: ui(50),
-                  borderRadius: ui(16),
+                  borderRadius: ui(14),
                   backgroundColor: pressed ? palette.tealSoft : palette.card,
+                  // the demo's keys (.k-keys span): white with a hairline
+                  borderWidth: 1,
+                  borderColor: palette.border,
                   alignItems: "center",
                   justifyContent: "center",
                 })}

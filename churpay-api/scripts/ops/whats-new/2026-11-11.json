@@ -58,5 +58,11 @@
     "title": "A simpler sign-in page",
     "body": "The portal sign-in now shows just your sign-in details and two buttons, with the same Forgot password, code and passkey as before.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-11T21:00:00+02:00",
+    "title": "A new look for the door and kids tablets",
+    "body": "The tablet now opens on your church's cover, logo and name beside four big buttons. Check-in, kids church and the offering count look cleaner and work as before.",
+    "audience": "ALL"
   }
 ]
