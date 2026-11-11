@@ -2307,16 +2307,34 @@
       var old = $(':scope > .hd-acts', hd);
       if (!rowEl) { if (old) old.remove(); return; }
       var btns = $$('button, a.btn', rowEl).filter(function (b) { return !b.hidden && !b.classList.contains('page-pill') && b.textContent.trim(); });
-      if (!btns.length || btns.length > 3) { if (old) old.remove(); rowEl.classList.remove('hd-docked'); return; }
+      if (!btns.length) { if (old) old.remove(); rowEl.classList.remove('hd-docked'); return; }
       var sig = btns.map(function (b) { return (b.classList.contains('primary') ? '*' : '') + b.textContent.trim(); }).join('|');
       rowEl.classList.add('hd-docked');
       if (old && old.getAttribute('data-sig') === sig) return;
       if (old) old.remove();
       var box = document.createElement('div'); box.className = 'hd-acts'; box.setAttribute('data-sig', sig);
-      btns.forEach(function (b) {
+      // more than three (owner Finance: Add a cost, Our subscriptions, Money in, Import bank statement, Bank balance):
+      // two on the card and the rest under More, as in the church portal (founder 2026-11-11: owner portal check)
+      var mainO = btns.filter(function (b) { return b.classList.contains('primary'); }).concat(btns.filter(function (b) { return !b.classList.contains('primary'); }));
+      var shownO = btns.length > 3 ? mainO.slice(0, 2) : btns;
+      var restO = btns.length > 3 ? mainO.slice(2) : [];
+      shownO.forEach(function (b) {
         var x = document.createElement('button'); x.type = 'button'; x.className = 'btn ' + (b.classList.contains('primary') ? 'solid' : 'ghost');
         x.textContent = b.textContent.trim(); x.addEventListener('click', function () { b.click(); }); box.appendChild(x);
       });
+      if (restO.length) {
+        var moreO = document.createElement('div'); moreO.className = 'hd-more';
+        var mBtnO = document.createElement('button'); mBtnO.type = 'button'; mBtnO.className = 'btn ghost'; mBtnO.textContent = 'More'; mBtnO.setAttribute('aria-expanded', 'false'); mBtnO.setAttribute('aria-haspopup', 'true');
+        var menuO = document.createElement('div'); menuO.className = 'hd-more-menu'; menuO.hidden = true; menuO.setAttribute('role', 'menu');
+        restO.forEach(function (b) {
+          var it = document.createElement('button'); it.type = 'button'; it.setAttribute('role', 'menuitem'); it.textContent = b.textContent.trim();
+          it.addEventListener('click', function () { menuO.hidden = true; mBtnO.setAttribute('aria-expanded', 'false'); b.click(); }); menuO.appendChild(it);
+        });
+        mBtnO.addEventListener('click', function (ev) { ev.stopPropagation(); var open = menuO.hidden; menuO.hidden = !open; mBtnO.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+        document.addEventListener('click', function (ev) { if (!moreO.contains(ev.target)) { menuO.hidden = true; mBtnO.setAttribute('aria-expanded', 'false'); } });
+        moreO.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { menuO.hidden = true; mBtnO.setAttribute('aria-expanded', 'false'); mBtnO.focus(); } });
+        moreO.appendChild(mBtnO); moreO.appendChild(menuO); box.appendChild(moreO);
+      }
       hd.appendChild(box);
     });
   }

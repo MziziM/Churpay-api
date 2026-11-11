@@ -139,3 +139,10 @@ test("nothing sits awkwardly: empty rows are plain rows, a lone page button is a
   assert.match(css, /\.rows > div\.quiet\{box-shadow:none!important;border-radius:0!important\}/);
   assert.match(css, /\.panel\.has-sunset \.section-page-generated > \.card > button\.btn\{align-self:flex-start!important;width:auto!important;/);
 });
+
+test("owner portal: a page with more than three buttons keeps two on its header card and the rest under More", () => {
+  const kit = read("admin/beta-sunset.js");
+  assert.doesNotMatch(kit, /if \(!btns\.length \|\| btns\.length > 3\)/);
+  assert.match(kit, /var shownO = btns\.length > 3 \? mainO\.slice\(0, 2\) : btns;/);
+  assert.match(kit, /mBtnO\.textContent = 'More';/);
+});
