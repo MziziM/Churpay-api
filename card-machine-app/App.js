@@ -40,6 +40,10 @@ import {
   useTheme,
 } from "./src/ui";
 import { setScaleBoost } from "../src/components/ui/scale";
+import { Appearance } from "react-native";
+// the card machine is light only (app.json userInterfaceStyle "light"); a phone or POS in dark mode turned the shared
+// kit's colours dark and left dark text on a dark screen (founder 2026-11-11). Hold the whole app in light.
+try { if (Appearance && typeof Appearance.setColorScheme === "function") Appearance.setColorScheme("light"); } catch (_e) {}
 // everything a fifth bigger, so the screens fill a POS machine or phone (founder 2026-11-11)
 setScaleBoost(1.2);
 
