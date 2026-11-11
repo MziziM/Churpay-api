@@ -221,6 +221,7 @@ export function CalendarScreen({ navigation, route }) {
                 <NL.Row
                   first={idx === 0}
                   illo={item.illo || KIND_ICON[item.kind] || "ob-cal"}
+                  image={item.imageUrl || undefined}
                   title={`${dayOf(item.date)} · ${item.title}`}
                   word={item.isOnline ? t("Online") : undefined}
                   detail={metaFor(item)}

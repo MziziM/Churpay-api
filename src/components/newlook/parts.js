@@ -55,7 +55,7 @@ export function Card({ children, style, dark = false }) {
 }
 
 /** A row: drawing in a soft square, title and detail, then a status word or a button. `first` drops the top line. */
-export function Row({ illo, title, detail, word, need = false, right, onPress, first = false, style }) {
+export function Row({ illo, image, title, detail, word, need = false, right, onPress, first = false, style }) {
   const body = (
     <View
       style={[
@@ -63,7 +63,10 @@ export function Row({ illo, title, detail, word, need = false, right, onPress, f
         style,
       ]}
     >
-      {illo ? (
+      {/* the church's own photo (a calendar activity, an event poster) takes the drawing's place, a little larger */}
+      {image ? (
+        <Image source={{ uri: image }} style={{ width: s(56), height: s(56), borderRadius: s(12), backgroundColor: C.soft }} resizeMode="cover" accessibilityIgnoresInvertColors />
+      ) : illo ? (
         <View style={{ width: s(40), height: s(40), borderRadius: s(12), backgroundColor: C.soft, alignItems: "center", justifyContent: "center" }}>
           <Drawing id={illo} width={s(32)} paper={C.soft} />
         </View>
