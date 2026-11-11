@@ -1755,3 +1755,34 @@ body.no-money [data-money]{display:none!important}
 .page-head.lock-head{justify-content:flex-end}
 .page-head.lock-head > div:first-child:has(> h3){display:none}
 .page-head.lock-head:not(:has(> :nth-child(2))){display:none}
+/* reps' and CRM pipeline (demos): the views in the header card, Add a church on its right, the rest behind More tools */
+.panel .greet.sun.page-hd-card .page-hd{flex-wrap:wrap}
+.panel .greet.sun.page-hd-card .page-hd h1{flex:1}
+.panel .greet.sun.page-hd-card .page-hd .btn{height:40px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:500;background:var(--action);color:var(--on-action);border:0;cursor:pointer}
+.panel .greet.sun.page-hd-card .page-hd .btn .ti{display:none}
+.panel .greet.sun.page-hd-card + .crm-views-bar{border-radius:0 0 22px 22px;border:1px solid var(--line);border-top:1px solid var(--line);background:var(--card);margin:0 0 18px!important;padding:12px 22px 14px;gap:6px}
+.panel .greet.sun.page-hd-card:has(+ .crm-views-bar){border-bottom:0}
+.panel .section-tabs + .crm-views-bar,.panel .page-pills + .crm-views-bar{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px!important;gap:6px}
+.panel .greet.sun.page-hd-card + .section-tabs:has(+ .crm-views-bar){border-radius:0!important;margin-bottom:0!important}
+.panel .section-tabs + .page-pills:has(+ .crm-views-bar){border-radius:0;margin-bottom:0}
+.crm-views-bar .page-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:400;box-shadow:none}
+.crm-views-bar .page-pill.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.crm-views-bar .page-pill b,.crm-views-bar .page-pill em{font-family:var(--mono);font-style:normal;font-weight:400;opacity:.7;margin-left:4px}
+.sales-crm-card > .page-head > div:first-child{display:none}
+.sales-crm-card > .page-head{justify-content:flex-end}
+.sales-crm-card:not(.tools-open) > .page-head .page-head-actions > .btn:not(.crm-more):not(.primary){display:none!important}
+.panel[data-panel="pipeline"] > .page-head[data-sunset-head]{display:none}
+/* the filters: a round search box, the province and city as quiet selects */
+.sales-crm-card > .beta-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important;margin:0 0 12px}
+.sales-crm-card > .beta-tools label > span{display:none}
+.sales-crm-card > .beta-tools label.field-wide{flex:1;min-width:240px;max-width:420px}
+.sales-crm-card > .beta-tools input,.sales-crm-card > .beta-tools select{height:38px!important;border-radius:999px!important}
+.sales-crm-card > .beta-tools label.field:not(.field-wide){flex:0 0 200px}
+
+/* the pipeline diary (CRM and reps' demos): group labels in mono ink caps, the time in ink, warm/hot/new/promising as
+   plain words — grey, or ink and bold when it is hot */
+.sales-crm-group,.sales-crm-group.is-late,.sales-crm-group *{color:var(--ink)!important;background:transparent!important}
+.sales-crm-group{font-family:var(--mono)!important;font-size:12px!important;letter-spacing:.08em;text-transform:uppercase}
+.sales-crm-time,.sales-crm-time *{color:var(--ink)!important}
+.sales-crm-score,.sales-crm-score.hot,.sales-crm-score.warm,.sales-crm-score.promising,.sales-crm-score.cooling,.sales-crm-agenda em[class*="new"]{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;color:var(--muted)!important;font-style:normal;font-weight:500;font-size:12.5px}
+.sales-crm-score.hot{color:var(--ink)!important;font-weight:700}

@@ -1162,6 +1162,32 @@
     card.appendChild(head); card.appendChild(scoreHost); card.appendChild(tools); card.appendChild(records);
     host.appendChild(card);
 
+    // New look (reps' and CRM demos, founder 2026-11-11 "copy the demos"): the view pills sit in the page's header
+    // card, under its page pills; Add a church goes on the header's right; the other tools wait behind More tools; on
+    // a page with no page pills (the reps' portal) the header names the open view.
+    clear(addBtn); addBtn.appendChild(document.createTextNode('Add a church'));
+    var toolsBtn=make('button','btn ghost crm-more'); toolsBtn.type='button'; toolsBtn.textContent='More tools';
+    toolsBtn.addEventListener('click',function(){ var open=card.classList.toggle('tools-open'); toolsBtn.textContent=open?'Fewer tools':'More tools'; });
+    headActions.insertBefore(toolsBtn, addBtn);
+    tabs.classList.add('crm-views-bar');
+    var heroSeen=null;
+    function dock(){
+      var panel=host.closest('.panel'); if(!panel||!host.isConnected) return;
+      var hero=panel.querySelector(':scope > .greet.sun'); var anchor=panel.querySelector(':scope > .section-tabs')||hero; if(!anchor) return;
+      var nx=anchor.nextElementSibling; if(nx&&nx!==tabs&&nx.classList.contains('page-pills')&&!nx.classList.contains('crm-views-bar')) anchor=nx;
+      var visible=!(host.hidden||host.style.display==='none'||(host.parentElement&&host.parentElement.hidden));
+      if(anchor.nextElementSibling!==tabs) anchor.parentNode.insertBefore(tabs, anchor.nextSibling);
+      tabs.hidden=!visible;
+      var hd=hero&&hero.querySelector('.page-hd');
+      if(hd&&visible){ if(addBtn.parentNode!==hd) hd.appendChild(addBtn); }
+      else if(addBtn.parentNode!==headActions) headActions.appendChild(addBtn);
+      if(hd&&visible&&!panel.querySelector(':scope > .section-tabs')){ var on=tabs.querySelector('.page-pill.on'); var h1=hd.querySelector('h1'); var word=on?on.textContent.replace(/\s*\d+\s*$/,'').trim():''; if(h1&&word&&h1.textContent!==word) h1.textContent=word; }
+      if(hero&&hero!==heroSeen&&window.MutationObserver){ heroSeen=hero; new MutationObserver(function(){ window.setTimeout(dock,0); }).observe(hero,{childList:true}); }
+    }
+    if(window.MutationObserver){ var dockMo=new MutationObserver(function(){ window.setTimeout(dock,0); }); dockMo.observe(host,{attributes:true,attributeFilter:['hidden','style']}); var dockPanel=host.closest('.panel'); if(dockPanel) dockMo.observe(dockPanel,{childList:true,attributes:true,attributeFilter:['class','hidden','style']}); }
+    document.addEventListener('click',function(){ window.setTimeout(dock,120); });
+    window.setTimeout(dock,0);
+
     // The pipeline as a diary (founder 2026-10-05, option A + C): leads grouped Overdue / Today / Tomorrow / later,
     // the time on the left, and Call, WhatsApp and Done on every row so a rep works the list without opening each lead.
     var agendaPage={key:'',index:0}, AGENDA_SIZES=[10,20,50,100];
@@ -1279,7 +1305,7 @@
       EXTRA().forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); if(state.extraCounts&&state.extraCounts[v[0]]!=null) s.appendChild(make('b','',String(state.extraCounts[v[0]]))); tabs.appendChild(s); });
     }
     function renderTable(){
-      renderTabs();
+      renderTabs(); if(typeof dock==='function') window.setTimeout(dock,0);
       var n=state.leads.length;
       meta.textContent=state.search ? n+' lead'+(n===1?'':'s')+' match “'+state.search+'”' : (state.role==='OWNER'&&state.counts.unassigned ? state.counts.unassigned+' open lead'+(state.counts.unassigned===1?' has':'s have')+' no rep yet' : n+' lead'+(n===1?'':'s'));
       renderAgenda();
@@ -1295,16 +1321,18 @@
       var grid=make('div','sales-crm-score-grid');
       var mine=make('section','card'); var monthName=monthLabel(d.month);
       if(d.me){
-        // the portal's close card: the month's number big, one brick per paying church, then the work that gets there
+        // reps' demo: "YOUR NOVEMBER · 20 DAYS LEFT", the paying churches big, one block each, one line; the work beside it
         var left=daysLeftInMonth(); var toGo=Math.max(0,d.me.payingTarget-d.me.paying);
-        mine.appendChild(make('h3','','Your '+monthName)); mine.appendChild(make('div','sub',left+' day'+(left===1?'':'s')+' left · the bonus line is '+d.me.payingTarget+' paying churches'));
-        var big=make('div','close-num'); big.appendChild(make('b','num',String(d.me.paying))); var bs=make('span','','of '+d.me.payingTarget+' paying churches'); if(!toGo){ bs.appendChild(document.createTextNode(' · ')); bs.appendChild(make('em','up','bonus reached')); } big.appendChild(bs); mine.appendChild(big);
-        mine.appendChild(bricksEl(d.me.paying/Math.max(1,d.me.payingTarget)*100, d.me.payingTarget>0&&d.me.payingTarget<=20?d.me.payingTarget:10));
-        var work=make('div','rows sales-crm-work');
-        [['ob-cert','Signups',d.me.signups,d.targets.signups,'churches that signed up'],['ob-laptop','Demos booked',d.me.demos,d.targets.demos,(d.me.demosHeld||0)+' held so far'],['ob-house','Church visits',d.me.visits,d.targets.visits,'in person']].forEach(function(w){
-          var done=w[2]>=w[3]; work.appendChild(illoRow(w[0],w[1],w[2]+' of '+w[3]+' · '+w[4],make('em','stw '+(done?'ok':(w[2]?'wait':'off')),done?'Done':(w[3]-w[2])+' to go')));
-        });
-        mine.appendChild(work);
+        mine.className='card crm-target';
+        var lm=make('div','crm-target-main');
+        lm.appendChild(make('span','hd-label','Your '+monthName+' · '+left+' day'+(left===1?'':'s')+' left'));
+        var big=make('div','crm-big'); big.appendChild(make('b','num',String(d.me.paying))); big.appendChild(make('span','','of '+d.me.payingTarget+' paying churches')); lm.appendChild(big);
+        lm.appendChild(bricksEl(d.me.paying/Math.max(1,d.me.payingTarget)*100, d.me.payingTarget>0&&d.me.payingTarget<=20?d.me.payingTarget:10));
+        lm.appendChild(make('p','fine',toGo?toGo+' to go for the bonus.':'Bonus reached this month.'));
+        mine.appendChild(lm);
+        var figsEl=make('div','crm-target-figs');
+        [['Signups',d.me.signups,d.targets.signups],['Demos booked',d.me.demos,d.targets.demos],['Church visits',d.me.visits,d.targets.visits]].forEach(function(w){ var t=make('div','ov-tile'); t.appendChild(make('span','',w[0])); t.appendChild(make('b','num',String(w[1]))); t.appendChild(make('small','','target '+w[2])); figsEl.appendChild(t); });
+        mine.appendChild(figsEl);
       } else {
         mine.appendChild(make('h3','','Team · '+monthName)); mine.appendChild(make('div','sub','Each rep against 10 paying churches, 15 signups, 20 demos booked, 60 visits'));
         var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos booked','r'],['Visits','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');

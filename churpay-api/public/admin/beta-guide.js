@@ -104,7 +104,7 @@
   // the pills): whatever happens, the guide goes straight back under the pills (on Home, under the hero).
   function pillsEnd(panel){
     var tabs=panel.querySelector(':scope > .section-tabs'); if(!tabs) return null;
-    var next=tabs.nextElementSibling; return next&&next.classList.contains('page-pills')?next:tabs;
+    var end=tabs, next=tabs.nextElementSibling; while(next&&(next.classList.contains('page-pills')||next.classList.contains('crm-views-bar'))){ end=next; next=next.nextElementSibling; } return end;
   }
   function hold(panel){
     if(!panel||panel.__guideHeld) return; panel.__guideHeld=true;
