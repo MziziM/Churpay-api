@@ -32,7 +32,7 @@ export function churchTopScreenProps(coverUrl, pad = 0) {
  * churchName, coverUrl, coverFocus ({ x, y } percent), logoUri, welcomeLine; pad = the page's side padding (the cover
  * reaches past it to both edges).
  */
-export function ChurchTop({ churchName, coverUrl, coverFocus, logoUri, welcomeLine, pad = s(16) }) {
+export function ChurchTop({ churchName, coverUrl, coverFocus, logoUri, welcomeLine, pad = s(16), topLeft = null }) {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const cover = String(coverUrl || "").trim();
@@ -57,12 +57,17 @@ export function ChurchTop({ churchName, coverUrl, coverFocus, logoUri, welcomeLi
       {cover ? (
         <View style={{ marginHorizontal: -pad, height: coverHeight, marginBottom: logoSize / 2 - s(4) }}>
           <CoverPhoto uri={cover} focus={coverFocus} height={coverHeight} />
+          {/* a back button (sign-in form) sits on the cover's corner, under the clock */}
+          {topLeft ? <View style={{ position: "absolute", top: insets.top + s(8), left: pad }}>{topLeft}</View> : null}
           <View style={{ position: "absolute", left: 0, right: 0, bottom: -logoSize / 2, alignItems: "center" }}>
             <View style={{ padding: 5, borderRadius: logoSize, backgroundColor: C.paper }}>{logoMark}</View>
           </View>
         </View>
       ) : (
-        <View style={{ alignItems: "center", paddingTop: s(6) }}>{logo ? logoMark : <Drawing id="ob-church" width={s(72)} paper={C.paper} />}</View>
+        <View style={{ alignItems: "center", paddingTop: s(6) }}>
+          {topLeft ? <View style={{ position: "absolute", top: 0, left: 0 }}>{topLeft}</View> : null}
+          {logo ? logoMark : <Drawing id="ob-church" width={s(72)} paper={C.paper} />}
+        </View>
       )}
       {churchName ? (
         <View style={{ alignItems: "center", paddingHorizontal: s(16) }}>

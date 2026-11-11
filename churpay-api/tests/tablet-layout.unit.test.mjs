@@ -129,7 +129,9 @@ test("sign-in keeps a phone-width column for its fields and says the greeting on
   assert.match(home, /Welcome back to your church\./);
   assert.doesNotMatch(app, /\{t\("Welcome back"\)\}/);
   assert.doesNotMatch(app, /Sign in to your church\./);
-  assert.match(app, /loginChurchName \? t\("Sign in to \{loginChurchName\}\.", \{ loginChurchName \}\) : t\("Sign in\."\)/);
+  // founder 2026-11-11: "needs church branding also and just say sign in" — the church's top, then just Sign in
+  assert.match(app, /fontSize: nls\(34\)[^>]*>\{t\("Sign in"\)\}<\/Text>/);
+  assert.match(app, /<ChurchTop\s+churchName=\{loginChurchName\}/);
 });
 
 test("sign-up asks only for what it needs; the rest waits for the profile, which already collects it", async () => {

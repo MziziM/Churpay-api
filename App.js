@@ -213,6 +213,7 @@ import {
   unlockSessionWithBiometrics,
   lockSessionForBiometricUnlock,
   getMyHousehold,
+  getPublicChurchVisit,
 } from "./src/api";
 import { requestPhonePushToken } from "./src/hms-push";
 import {
@@ -5305,16 +5306,21 @@ function LoginScreen({ navigation, route }) {
   const { t } = useI18n();
   const [loginChurchName, setLoginChurchName] = useState("");
   const [loginChurchLogo, setLoginChurchLogo] = useState("");
-  const [loginChurchTown, setLoginChurchTown] = useState("");
+  const [loginChurchLook, setLoginChurchLook] = useState(null);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   useEffect(() => {
+    let alive = true;
     getRememberedChurch()
       .then((c) => {
+        if (!alive) return;
         setLoginChurchName(String(c?.name || "").trim());
         setLoginChurchLogo(String(c?.logoUrl || "").trim());
-        setLoginChurchTown(String(c?.town || "").trim());
+        // the church's cover and welcome line, as on the sign-in screen (founder 2026-11-11: "sign in to your church
+        // page needs church branding also")
+        if (c?.id) getPublicChurchVisit(c.id).then((res) => { if (alive) setLoginChurchLook(res?.look || null); }).catch(() => {});
       })
       .catch(() => {});
+    return () => { alive = false; };
   }, []);
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const isTabletLayout = useIsTablet();
@@ -5731,35 +5737,25 @@ function LoginScreen({ navigation, route }) {
   };
 
   return (
-    <Screen tabletWide tabletCenter horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title="" left={navigation.canGoBack() ? <Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} /> : null} />
-      {/* Sunset sign-in (2026-09-12): one warm card, two fields, the buttons, one line of links.
-          On a tablet the card and the usher take the left, the fields keep a phone-width column on the right:
-          an input stretched across an iPad is worse to use, not better. */}
+    <Screen tabletWide tabletCenter horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={NLC.paper} contentContainerStyle={{ flexGrow: 1 }} {...(loginChurchName ? churchTopScreenProps(loginChurchLook?.coverUrl, 16) : {})}>
+      {/* the church's own top, the same piece as Home and the sign-in screen; the heading just says Sign in
+          (founder 2026-11-11: "needs church branding also and just say sign in") */}
+      {loginChurchName ? (
+        <ChurchTop
+          churchName={loginChurchName}
+          coverUrl={loginChurchLook?.coverUrl}
+          coverFocus={loginChurchLook?.coverFocus}
+          logoUri={loginChurchLogo}
+          welcomeLine={loginChurchLook?.welcomeLine}
+          pad={16}
+          topLeft={navigation.canGoBack() ? <Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} /> : null}
+        />
+      ) : (
+        <Ttl title="" left={navigation.canGoBack() ? <Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} /> : null} />
+      )}
       <TwoColumns
         left={<>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(14), backgroundColor: sunsetArt.pale2, borderRadius: ui(22), paddingVertical: ui(18), paddingHorizontal: ui(18) }}>
-        <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
-          {loginChurchTown ? (
-            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{loginChurchTown}</Text>
-          ) : null}
-          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22), lineHeight: ui(27), letterSpacing: -0.4 }}>
-            {loginChurchName ? t("Sign in to {loginChurchName}.", { loginChurchName }) : t("Sign in.")}
-          </Text>
-        </View>
-        <View style={{ width: ui(56), height: ui(56), borderRadius: ui(28), backgroundColor: palette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-          {loginChurchLogo ? (
-            <Image source={{ uri: loginChurchLogo }} style={{ width: ui(56), height: ui(56) }} accessibilityLabel={loginChurchName} />
-          ) : (
-            <SunsetIllo id="ob-church" width={ui(40)} />
-          )}
-        </View>
-      </View>
-      {isTabletLayout ? (
-        <View style={{ alignItems: "center", paddingTop: ui(18) }}>
-          <SunsetIllo id="il-usher" width={ui(220)} />
-        </View>
-      ) : null}
+      <Text style={{ color: NLC.ink, fontFamily: NLF.light, fontSize: nls(34), lineHeight: nls(38), letterSpacing: -nls(34) * 0.03 }}>{t("Sign in")}</Text>
         </>}
         right={<>
       <SunsetField
@@ -5801,8 +5797,8 @@ function LoginScreen({ navigation, route }) {
       ) : null}
       <WideButton tone="ghost" icon="logo-google" label={googleLoading ? t("Opening Google…") : t("Sign in with Google")} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
       <AltRow actions={[{ label: t("Forgot password?"), onPress: onForgotPassword }, { label: t("Create an account"), onPress: () => navigation.navigate("Register") }, { label: t("Join with a code"), onPress: () => navigation.navigate("Register", { step: "church" }) }]} />
-      {isTabletLayout ? null : <View style={{ flex: 1 }} />}
-      {isTabletLayout ? null : (
+      {isTabletLayout || loginChurchName ? null : <View style={{ flex: 1 }} />}
+      {isTabletLayout || loginChurchName ? null : (
         <View style={{ alignItems: "center" }}>
           <SunsetIllo id="il-usher" width={ui(150)} />
         </View>
