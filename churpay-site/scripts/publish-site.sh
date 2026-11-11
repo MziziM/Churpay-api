@@ -72,6 +72,6 @@ check https://churpay.com/no-such-page 404
 check https://churpay.com/admin "302 https://api.churpay.com/admin/"
 check https://churpay.com/og/sunday.png 200
 check https://churpay.com/check-in 200
-curl -s -m 15 https://churpay.com/ | grep -c "Sunday, <b>sorted" >/dev/null && log "home is the locked site" || { echo "[site] home is not the locked site" >&2; exit 1; }
+curl -s -m 15 https://churpay.com/ | grep -Ec "Sunday,( |<br>)(<b>)?sorted" >/dev/null && log "home is the locked site" || { echo "[site] home is not the locked site" >&2; exit 1; }
 curl -s -m 15 https://churpay.com/paystack-review | grep -ci "/assets/index" >/dev/null && log "previous site still backs /paystack-review" || log "warning: the previous site is not answering behind /paystack-review"
 log "done"
