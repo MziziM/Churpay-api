@@ -19,7 +19,7 @@ test("cards use one corner: 22px (dashboard.css reads --r for .card)", () => {
 
 test("buttons inside a card row are the table row's 28px pill, main action teal, destructive warm", () => {
   assert.match(sunset, /\.row-acts button\{display:inline-flex;align-items:center;justify-content:center;height:28px;[^}]*border-radius:999px/);
-  assert.match(sunset, /\.row-acts button:first-child:not\(\.danger\):not\(\.ghost\),\.row-acts button\.primary\{background:var\(--teal-deep\)/);
+  assert.match(sunset, /\.row-acts button:first-child:not\(\.danger\):not\(\.ghost\),\.row-acts button\.primary\{background:var\(--action\)/); // new look 2026-11-11: the main action is black, teal is for what is chosen
   assert.doesNotMatch(sunset, /\.row-acts button\{[^}]*font-size:11\.5px/);
 });
 

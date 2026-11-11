@@ -349,10 +349,20 @@
       // Home carries the same church header as the member app (founder 2026-10-28): cover photo, logo centred on it, name, welcome line
       var ownLook = IS_ADMIN && tab === 'home' ? heroLook() : null;
       if (ownLook) html = '<div class="church-hd">' + (ownLook.cover ? '<div class="church-cover" style="background-image:url(&quot;' + esc(ownLook.cover) + '&quot;);background-position:' + esc(ownLook.focus) + '"></div>' : '') + (ownLook.logo ? '<div class="church-logo"><img alt="" src="' + esc(ownLook.logo) + '"></div>' : '') + '<b>' + esc(churchName() || 'Your church') + '</b>' + (ownLook.welcome ? '<span>' + esc(ownLook.welcome) + '</span>' : '') + '</div>' + html.replace('<div class="greet-art">' + svg(d.il, d.vb) + '</div>', '');
+      // Every other page (new look, founder 2026-11-11, "Yes, it flows"): one header card — the page's drawing and its
+      // name in bold — with the page pills inside the same card (CSS joins it to .section-tabs). No summary line.
+      var pageHd = IS_ADMIN && tab !== 'home';
+      if (pageHd) {
+        var on = $('.section-tabs button.active .qa-label', panel) || $('.section-tabs button.active', panel);
+        var pageName = on ? on.textContent.replace(/\d[\d\s,R]*$/, '').trim() : '';
+        if (!pageName || /^overview$/i.test(pageName)) pageName = d.h1;
+        html = '<div class="page-hd">' + svg(d.ob || 'ob-more') + '<h1>' + esc(pageName) + '</h1></div>';
+      }
       if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab || panelName); panel.insertBefore(hero, panel.firstChild); }
       // the beta shows blocks per section page; the hero belongs to every section of its tab
       var keys = IS_ADMIN ? sectionKeys(panel) : []; if (keys.length && hero.getAttribute('data-section-page') !== keys.join(' ')) hero.setAttribute('data-section-page', keys.join(' '));
       hero.classList.toggle('has-look', !!ownLook); hero.classList.toggle('has-cover', !!(ownLook && ownLook.cover));
+      hero.classList.toggle('page-hd-card', !!pageHd);
       hero.hidden = false; hero.style.display = '';
       if (hero.getAttribute('data-html') !== html) { hero.innerHTML = html; hero.setAttribute('data-html', html); }
     });
@@ -823,6 +833,8 @@
   document.addEventListener('beta:live-rendered', function () { try { syncMessageBar(); } catch (_e) {} });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.nv-top .nav, [data-go-panel], .rail')) window.setTimeout(function () { try { syncMessageBar(); } catch (_e) {} }, 80); });
   window.addEventListener('hashchange', function () { try { syncMessageBar(); } catch (_e) {} });
+  // the header card names the open page: redraw it when a page pill, a tab or a link to a page is clicked
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.section-tabs button, .nv-top .nav, [data-go-panel], [data-go-section]')) window.setTimeout(function () { try { placeHeroes(); } catch (_e) {} }, 60); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-branch-clear]')) { var h = window.betaBranchHelpers; if (h && h.set) h.set(''); } });
   document.addEventListener('beta:live-rendered', function () { try { syncBranchSwitch(); } catch (_e) {} });
   document.addEventListener('change', function (e) { var sel = e.target.closest && e.target.closest('[data-branch-switch]'); if (!sel) return; var h = window.betaBranchHelpers; if (h && h.set) h.set(sel.value); });

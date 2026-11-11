@@ -6,26 +6,28 @@
 /* ---------- tokens (nexa.css + nova.css + sunset.css) ---------- */
 :root{
   --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --page:#F1F2F3;--card:#FFFFFF;--line:#E7ECEA;--line-2:#F0F3F2;--line2:#F0F3F2;
-  --ink:#141B22;--muted:#525C66;--faint:#636D78;
-  --action:#1B2430;--action-hi:#2A3646;--on-action:#FFFFFF;
-  --tint:#EEF1F4;--tint-2:#DCE2E9;--tint-3:#B9C3CF;--tint-4:#8D9BAC;
-  --ok:#1D9E75;--warn:#C78312;--bad:#D85A30;
-  --art:#E07A5F;--art-light:#F2CC8F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2;
-  --teal:#09A895;--teal-deep:#087F73;--data:#E07A5F;--data-soft:#F6DCC8;
-  --r:22px;--r-sm:12px;--r-grp:26px;--shadow:0 2px 10px rgba(16,24,40,.04);
-  --grp:#F1F3F3;--field:#F7F8F8;--chip:#EEF1F2;--icon:#6B7580;
-  /* graphs read the art colour, never teal (lock rule) */
-  --chart-data:#E07A5F;--chart-data-soft:#F6DCC8;--chart-data-mid:#EFA98F;--chart-data-dark:#A84B34;--chart-fill:#FBF0E6;--coral:#A84B34;--amber:#C78312;
+  /* new look (founder 2026-11-11, portal artifacts): paper, ink, teal for what is chosen; the old sunset colours retire */
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--line-2:#F0F2F0;--line2:#F0F2F0;
+  --ink:#121514;--muted:#5B6360;--faint:#666E6B; /* faint: the demo's #8A918E is too pale for text (4.5:1, tests/error-tracking) */
+  --action:#121514;--action-hi:#2B302E;--on-action:#FFFFFF;
+  --tint:#F0F2F0;--tint-2:#E1E4E1;--tint-3:#C9CECB;--tint-4:#8A918E;
+  --ok:#067A6C;--warn:#9A6400;--bad:#B3261E;
+  --art:#09A895;--art-light:#9ED9CF;--art-dark:#067A6C;--art-pale:#E3F4F1;--art-pale2:#F0F2F0;--art-sky:#F4F5F3;
+  --teal:#09A895;--teal-deep:#067A6C;--teal-pale:#E3F4F1;--data:#09A895;--data-soft:#E3F4F1;
+  --r:22px;--r-sm:12px;--r-grp:26px;--shadow:none;
+  --grp:#F0F2F0;--field:#F4F5F3;--chip:#F0F2F0;--icon:#5B6360;
+  /* graphs: teal on soft grey (new look) */
+  --chart-data:#09A895;--chart-data-soft:#E3F4F1;--chart-data-mid:#9ED9CF;--chart-data-dark:#067A6C;--chart-fill:#F0F2F0;--coral:#067A6C;--amber:#9A6400;
 }
 :root[data-theme="dark"]{
   --page:#0B0C0E;--card:#141518;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.06);--line2:rgba(255,255,255,.06);
   --ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.58);--faint:rgba(255,255,255,.38);
   --action:#E8ECEF;--action-hi:#FFFFFF;--on-action:#111827;--tint:rgba(255,255,255,.08);--tint-2:rgba(255,255,255,.14);--tint-3:rgba(255,255,255,.26);--tint-4:rgba(255,255,255,.4);
   --ok:#2FBF8A;--warn:#F2A93B;--bad:#F0705A;
-  --art:#E38A70;--art-light:#F0C98A;--art-dark:#F0A98C;--art-pale:#3A2E2A;--art-pale2:#2A2320;--art-sky:#22303A;--data:#E38A70;--data-soft:#3A2E2A;--teal-deep:#5FD3C0;
+  --art:#3FC2AF;--art-light:#3F8C82;--art-dark:#7FD9CB;--art-pale:#1D2B29;--art-pale2:#1D211F;--art-sky:#121514;--data:#3FC2AF;--data-soft:#1D2B29;--teal-deep:#5FD3C0;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);--grp:#141518;--field:#1A1B1F;--chip:#1F2126;
-  --chart-data:#E38A70;--chart-data-soft:#3A2E2A;--chart-data-mid:#B8735E;--chart-data-dark:#F0A98C;--chart-fill:#2A2320;--coral:#F0A98C;
+  --chart-data:#3FC2AF;--chart-data-soft:#1D2B29;--chart-data-mid:#3F8C82;--chart-data-dark:#7FD9CB;--chart-fill:#1D211F;--coral:#7FD9CB;
 }
 /* Sunday objects drawings (new look foundation, founder 2026-11-11): one ink line, one teal plate, paper. The picture
    sheet reads these; paper matches whatever the drawing sits on, the line turns light in dark mode. */
@@ -911,10 +913,10 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* 2026-10-02: the same pill as a table row's buttons (28px, 12px/600). The first plain button is the row's main
    action (solid teal), the others are outlined, and a destructive one (Reject, Close) is warm. */
 .rows>div .row-acts button,.row-acts button{display:inline-flex;align-items:center;justify-content:center;height:28px;border:0;border-radius:999px;padding:0 12px;font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
-.rows>div .row-acts button:first-child:not(.danger):not(.ghost),.row-acts button.primary{background:var(--teal-deep);color:var(--card);box-shadow:none}
+.rows>div .row-acts button:first-child:not(.danger):not(.ghost),.row-acts button.primary{background:var(--action);color:var(--card);box-shadow:none}
 .rows>div .row-acts button.danger,.row-acts button.danger{background:var(--card);color:var(--art-dark);box-shadow:inset 0 0 0 1px var(--art-pale)}
 .row-acts button:hover,.row-acts button:focus-visible{box-shadow:inset 0 0 0 1.5px var(--teal-deep);color:var(--teal-deep)}
-.row-acts button:first-child:not(.danger):not(.ghost):hover,.row-acts button.primary:hover{background:var(--teal);color:var(--card);box-shadow:none}
+.row-acts button:first-child:not(.danger):not(.ghost):hover,.row-acts button.primary:hover{background:var(--action-hi);color:var(--card);box-shadow:none}
 .row-acts button.danger:hover{background:var(--art-pale2);color:var(--art-dark);box-shadow:inset 0 0 0 1.5px var(--art-dark)}
 .rows>div:has(.row-acts){grid-template-columns:40px 1fr auto auto}
 .rows>div:has(.row-acts) .stw{display:none}
@@ -1041,7 +1043,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* Table actions are buttons, not coloured words (founder 2026-09-24): the row's main action solid, the rest outlined,
    destructive ones in the warm tone. Compact so a row's actions still sit on one line. */
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0!important;height:28px!important;padding:0 12px!important;border:0!important;border-radius:999px!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--ink)!important;font-size:12px!important;font-weight:600!important;transform:none!important;width:auto!important;display:inline-flex!important;align-items:center;gap:4px;cursor:pointer;transition:background .12s,color .12s,box-shadow .12s}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{background:var(--teal-deep)!important;color:var(--card)!important;box-shadow:none!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{background:var(--action)!important;color:var(--card)!important;box-shadow:none!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--art-dark)!important;box-shadow:inset 0 0 0 1px var(--art-pale)!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn:hover,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn:focus-visible{box-shadow:inset 0 0 0 1.5px var(--teal-deep)!important;color:var(--teal-deep)!important;text-decoration:none}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:hover,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:focus-visible{background:var(--teal)!important;color:var(--card)!important;box-shadow:none!important}
@@ -1315,7 +1317,7 @@ body.beta-form-modal-open{overflow:hidden}
 .rowbtn{display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 7px 0 12px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--teal-deep);font-size:12px;font-weight:600;font-style:normal;white-space:nowrap;transition:background .12s,color .12s,box-shadow .12s}
 .rowbtn i{font-size:14px}
 .rowbtn.wait,.rowbtn.late{color:var(--art-dark);background:var(--art-pale2);box-shadow:inset 0 0 0 1px var(--art-pale)}
-.rows>div.act:hover .rowbtn,.rows>div.act:focus-visible .rowbtn{background:var(--teal-deep);color:var(--card);box-shadow:none}
+.rows>div.act:hover .rowbtn,.rows>div.act:focus-visible .rowbtn{background:var(--action);color:var(--card);box-shadow:none}
 .rows>div.act:hover .rowbtn.wait,.rows>div.act:hover .rowbtn.late,.rows>div.act:focus-visible .rowbtn.wait,.rows>div.act:focus-visible .rowbtn.late{background:var(--art-dark);color:var(--card)}
 .stw i.nav{font-size:14px;color:var(--faint);margin-left:2px;transition:transform .12s}
 .rows>div.act:hover .stw i.nav{transform:translateX(2px);color:var(--muted)}
@@ -1581,3 +1583,43 @@ body.beta-form-modal-open{overflow:hidden}
 /* Home's giving cards are for the admin, finance and the pastor; other Home roles see Home without money
    (founder 2026-11-03: 'limit finance to pastor, accountant and admin'). beta-app.js sets .no-money on <body>. */
 body.no-money [data-money]{display:none!important}
+
+/* ---------- new look, the portal (founder 2026-11-11: build it as the portal artifacts) ----------
+   Status is a word: grey when fine, ink and bold when someone must act — no coloured pills, no icons in them.
+   The top navigation is words only, as the demo (black shows where you are). Labels in IBM Plex Mono. */
+.st i,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .st i{display:none!important}
+.st,.st.ok,.st.muted,.st.neutral{color:var(--muted);background:transparent!important;border:0!important;padding:0!important;font-weight:500}
+.st.warn,.st.bad{color:var(--ink);font-weight:700}
+.nv-top .nav button i,.nv-top .nav button .ti{display:none}
+.nv-top .nav{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.nv-top .nav button{border:0;background:transparent;color:var(--muted);font-size:13.5px;height:34px;padding:0 15px}
+@media (max-width:860px),(pointer:coarse){.nv-top .nav button{height:40px}}
+.nv-top .nav button.active,.nv-top .nav button.is-parent{background:var(--action);color:var(--on-action)}
+.beta-guide{background:var(--card);border:1px solid var(--line)}
+
+/* status words in rows (.stw): no icons (the chevron that says "opens" stays) */
+.stw i:not(.nav){display:none!important}
+.stw.ok,.stw.new,.stw.off{color:var(--muted);font-weight:500}
+.stw.wait,.stw.late{color:var(--ink);font-weight:700}
+/* buttons that do something are black pills; teal is only for what is chosen */
+.btn.primary,.btn-primary,.btn.teal,.btn.block:not(.ghost){background:var(--action);color:var(--on-action);border:0}
+.btn.block{border-radius:999px;height:44px;font-size:14px}
+/* rows inside a card: white, hairlines between, the drawing in a soft square (the demo's .k-row) */
+.rows{gap:0}
+.rows>div{background:transparent;border-radius:0;padding:12px 0;border-top:1px solid var(--line)}
+.rows>div:first-child{border-top:0}
+.rows>div>svg:first-child{width:40px;height:40px;padding:5px;border-radius:12px;background:var(--line-2);--so-paper:var(--line-2);box-sizing:border-box}
+/* every page but Home: one header card (drawing, the page's name) with its page pills inside (demo .pagehd) */
+.greet.sun.page-hd-card{display:block;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;padding:18px 22px;margin:0}
+.greet.sun.page-hd-card .page-hd{display:flex;align-items:center;gap:18px}
+.greet.sun.page-hd-card .page-hd svg{width:64px;height:64px;flex:none;--so-paper:var(--card)}
+.greet.sun.page-hd-card .page-hd h1{font-size:32px;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin:0}
+.panel .greet.sun.page-hd-card + .section-tabs{border-radius:0 0 22px 22px!important;border:1px solid var(--line)!important;margin:0 0 18px!important;padding:12px 22px 14px!important;gap:6px!important;flex-wrap:wrap;overflow:visible;background:var(--card)!important}
+.panel .greet.sun.page-hd-card + .section-tabs button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px}
+.panel .greet.sun.page-hd-card + .section-tabs button.active{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.greet.sun.page-hd-card + .section-tabs button .ti{display:none}
+@media (max-width:640px){.greet.sun.page-hd-card .page-hd h1{font-size:26px}}
+/* the page's own buttons stay (Record giving, Reports); its second heading and line go — the header card names the page */
+.greet.sun.page-hd-card ~ * .sunset-page-head h3,.greet.sun.page-hd-card ~ * .sunset-page-head > div > p,.greet.sun.page-hd-card ~ .sunset-page-head h3{display:none}
+.sunset-page-head{justify-content:flex-end}
+

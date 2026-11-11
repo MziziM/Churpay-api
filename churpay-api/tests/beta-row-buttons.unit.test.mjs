@@ -28,7 +28,7 @@ test("Awaiting you rows use the same ends, and the button style exists", () => {
 test("table actions are buttons again, not underlined coloured words", () => {
   const rule = css.slice(css.indexOf("Table actions are buttons, not coloured words"));
   assert.match(rule, /\.beta-row-actions \.btn\{min-height:0!important;height:28px!important;padding:0 12px!important;border:0!important;border-radius:999px!important;background:var\(--card\)!important;box-shadow:inset 0 0 0 1px var\(--line\)!important/);
-  assert.match(rule, /\.btn\.beta-row-primary\{background:var\(--teal-deep\)!important/);
+  assert.match(rule, /\.btn\.beta-row-primary\{background:var\(--action\)!important/); // new look 2026-11-11: buttons that do something are black
   assert.doesNotMatch(css, /beta-row-actions \.btn\{[^}]*background:transparent!important/);
   assert.doesNotMatch(css, /beta-row-actions \.btn:hover\{text-decoration:underline\}/);
 });
