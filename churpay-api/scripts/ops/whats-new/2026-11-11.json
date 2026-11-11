@@ -16,5 +16,17 @@
     "title": "Your address on church invoices",
     "body": "Invoices you print or send now show the church's address under its name, as a tax invoice needs.",
     "audience": "PAYING"
+  },
+  {
+    "at": "2026-11-11T16:00:00+02:00",
+    "title": "A clean new look for printed documents",
+    "body": "Payslips, reports, statements, 18A certificates and invoices now print on one clean page, with money written R1 500,50.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-11-11T16:01:00+02:00",
+    "title": "Event tickets have a new look",
+    "body": "Members' tickets show one clear card with the QR code and ticket code, and print one ticket per page.",
+    "audience": "PAYING"
   }
 ]
