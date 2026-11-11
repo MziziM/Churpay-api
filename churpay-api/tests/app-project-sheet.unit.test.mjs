@@ -12,15 +12,14 @@ const projects = app.slice(app.indexOf("function ProjectsScreen"), app.indexOf("
 
 test("tapping a project opens it, rather than jumping straight to giving", () => {
   assert.match(projects, /const \[openProject, setOpenProject\] = useState\(null\);/);
-  // the featured card and every other project open the sheet
-  assert.ok((projects.match(/setOpenProject\(heroProject\)/g) || []).length >= 1, "the featured project does not open");
+  // new look 2026-11-11 (artifact "projects"): no featured card any more; every project card opens the sheet
   assert.match(projects, /onPress=\{\(\) => \{ setOpenProjectPage\(0\); setOpenProject\(project\); \}\}/);
   assert.doesNotMatch(projects, /onPress=\{\(\) => supportProject\(project\)\}/);
 });
 
 test("the project sheet shows the whole project and gives from there", () => {
   const sheet = projects.slice(projects.indexOf('<Modal visible={!!openProject}'));
-  for (const bit of ["pagingEnabled", "openProject?.story", "openProject?.summary", "openProject?.giverCount", "openProject?.endsAt", "SunsetBricks", "supportProject(p)", "shareProject(openProject)"]) {
+  for (const bit of ["pagingEnabled", "openProject?.story", "openProject?.summary", "openProject?.giverCount", "openProject?.endsAt", "backgroundColor: NLC.teal", "supportProject(p)", "shareProject(openProject)"]) {
     assert.ok(sheet.includes(bit), `the sheet is missing ${bit}`);
   }
 });
@@ -36,7 +35,8 @@ test("project pictures can be opened full screen from the card and from the proj
   // so members could no longer see a project's pictures at all
   const app = fs.readFileSync(path.join(root, "App.js"), "utf8");
   const screen = app.slice(app.indexOf("function ProjectsScreen"));
-  assert.match(screen, /heroImages\.length \? openGallery\(heroImages, 0\)/, "the card's photo opens the gallery again");
+  // new look 2026-11-11: the card shows the church's first photo and opens the sheet, where every photo enlarges
+  assert.match(screen, /images\.length \? <Image source=\{\{ uri: images\[0\] \}\}/, "the card shows the project's photo");
   assert.match(screen, /onPress=\{\(\) => setProjectPhotoAt\(index\)\}/, "each sheet photo opens full screen");
   assert.match(screen, /projectPhotoAt !== null && images\.length \? \(\s*<View style=\{\[StyleSheet\.absoluteFillObject/, "the viewer is drawn inside the sheet, not a second modal");
   assert.match(screen, /resizeMode="contain"/, "full-screen pictures are shown whole, not cropped");

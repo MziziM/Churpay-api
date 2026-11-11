@@ -88,9 +88,13 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
 };
 
 /** List row (artifact .k-row): a drawing in a soft square, title, quiet line, a word or a chevron at the end. */
-export const Row = ({ icon = "ob-more", image, title, meta, trailing, onPress, style, selected }) => {
+// `flat` = a row inside a card (NL.Card): no box of its own, a hairline above unless it is the first
+export const Row = ({ icon = "ob-more", image, title, meta, trailing, onPress, style, selected, flat = false, first = false }) => {
+  const box = flat
+    ? { paddingHorizontal: 0, borderTopWidth: first ? 0 : 1, borderTopColor: NLC.line }
+    : { backgroundColor: selected ? NLC.tealPale : NLC.white, borderRadius: nls(16), borderWidth: selected ? 2 : 1, borderColor: selected ? NLC.teal : NLC.line };
   const inner = (
-    <View style={[styles.row, { backgroundColor: selected ? NLC.tealPale : NLC.white, borderRadius: nls(16), borderWidth: selected ? 2 : 1, borderColor: selected ? NLC.teal : NLC.line }, style]}>
+    <View style={[styles.row, box, style]}>
       {image ? (
         <Image source={{ uri: image }} style={{ width: nls(40), height: nls(40), borderRadius: nls(20), backgroundColor: NLC.soft }} resizeMode="cover" />
       ) : (
@@ -312,7 +316,7 @@ const backActionOf = (node, icons) =>
 const TTL_ILLO = {
   "Church Life": "ob-church", Projects: "ob-roof", Notifications: "ob-bell", Alerts: "ob-bell", Notification: "ob-bell", Profile: "ob-profile",
   Transactions: "ob-statement", Confirm: "ob-statement", Give: "ob-coins", "Gift complete": "ob-heart", "Recurring plans": "ob-cal", "Monthly giving": "ob-cal",
-  "My pledges": "ob-checklist", Pledges: "ob-checklist", "What's on": "ob-tent", Events: "ob-tent", "Someone needs help": "ob-medical", Testimonies: "ob-mic",
+  "My pledges": "ob-checklist", Pledges: "ob-checklist", Volunteer: "ob-badge", "What's on": "ob-tent", Events: "ob-tent", "Someone needs help": "ob-medical", Testimonies: "ob-mic",
   "Share a testimony": "ob-mic", "My serving": "ob-badge", Serving: "ob-badge", "My team": "ob-people", Household: "ob-house", "My family": "ob-house",
   "My Churpay pass": "ob-qr", "Checked in": "ob-phone", "Check in": "ob-phone", "Other options": "ob-machine", "Give to another church": "ob-globe",
   Funds: "ob-coins", "Find your church": "ob-church", "Share a giving link": "ob-qr", "QR codes": "ob-qr", "Safety and collectors": "ob-child",

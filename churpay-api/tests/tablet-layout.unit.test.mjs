@@ -93,7 +93,8 @@ test("every member page with the tab bar is laid out in two columns", async () =
   // + the admin pages (Funds, Transactions, QR, Church profile) since 2026-09-23
   // + Forgot password since 2026-09-30, laid out like sign-in
   // new look 2026-11-11: the Give tab is Home (one card) and GiveForm a single column, as the artifact
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 13); // still used; on a tablet it is one column now
+  // new look 2026-11-11 (later): Monthly giving and Projects are one column of cards, as the artifact
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 11); // still used; on a tablet it is one column now
   // seven opt in outright (the tool pages are the seventh); Profile only in its overview, not in its forms
   // + the four admin pages since 2026-09-23
   assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 10);

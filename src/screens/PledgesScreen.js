@@ -3,7 +3,9 @@ import { RefreshControl, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { ui } from "../components/ui/scale";
-import { Ttl, Circ, StatusWord, SectionLabel as Mon, EmptyState, SumRows, Bricks, SmallButton, WideButton, Field, Chips, Illo, fundIconId } from "../components/ui/sunset";
+import { Ttl, Circ, EmptyState, Field, fundIconId } from "../components/ui/sunset";
+import * as NL from "../components/newlook/parts";
+import { C as NLC, F as NLF, s as nls } from "../components/newlook/tokens";
 import { getMyPledges, listFunds, makePledge } from "../api";
 import { tr as t, useI18n } from "../lib/i18n";
 import { readMoney } from "../utils/money";
@@ -14,7 +16,7 @@ import { readMoney } from "../utils/money";
 const money = (n) => {
   const value = Number(n || 0);
   const [whole, cents] = Math.abs(value).toFixed(2).split(".");
-  return `${value < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`;
+  return `${value < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0")},${cents}`; // no-break space: an amount never splits over two lines
 };
 const dayWord = (iso) => {
   const d = new Date(`${String(iso || "").slice(0, 10)}T12:00:00`);
@@ -75,79 +77,68 @@ export function PledgesScreen({ navigation }) {
 
   const pledges = Array.isArray(data?.pledges) ? data.pledges : [];
   const summary = data?.summary || {};
-  const card = { backgroundColor: palette.card, borderRadius: ui(18), padding: ui(12), gap: ui(8) };
   const statusOf = (p) => {
     if (p.status === "FULFILLED" || Number(p.remainingAmount) <= 0) return { kind: "ok", word: t("Fulfilled") };
     if (p.targetDate && new Date(`${String(p.targetDate).slice(0, 10)}T23:59:59`) < new Date()) return { kind: "late", word: t("Past due date") };
     return { kind: "wait", word: t("In progress") };
   };
 
+  // artifact "pledges": each pledge its own card — fund drawing, name, status word with what came in of what was
+  // pledged and the date, Give on the right while it is open, the teal bar underneath
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}>
-      <Ttl title={t("My pledges")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+    <Screen horizontalPadding={nls(16)} verticalPadding={nls(12)} sectionGap={nls(12)} backgroundColor={NLC.paper}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={NLC.teal} />}>
+      <Ttl title={t("Pledges")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
 
       {making ? (
-        <View style={card}>
-          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{t("Make a pledge")}</Text>
-          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Which fund")}</Text>
-          <Chips options={funds.map((f) => ({ key: f.id, label: f.name }))} value={fundId} onChange={setFundId} />
+        <NL.Card style={{ paddingVertical: nls(14), gap: nls(10) }}>
+          <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(16) }}>{t("Make a pledge")}</Text>
+          <NL.Label>{t("Which fund")}</NL.Label>
+          <NL.Chips options={funds.map((f) => ({ value: f.id, label: f.name }))} value={fundId} onChange={setFundId} />
           <Field label={t("Amount you pledge (R)")} value={amount} onChangeText={setAmount} placeholder="5000" keyboardType="numeric" />
-          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Give it by")}</Text>
-          <Chips options={[{ key: "3", label: t("3 months") }, { key: "6", label: t("6 months") }, { key: "12", label: t("12 months") }, { key: "none", label: t("No date") }]} value={months} onChange={setMonths} />
-          <View style={{ flexDirection: "row", gap: ui(8) }}>
-            <SmallButton label={t("Cancel")} tone="ghost" onPress={() => { setMaking(false); setError(""); }} disabled={busy} />
-            <View style={{ flex: 1 }}><WideButton label={busy ? t("Saving…") : t("Make my pledge")} icon="heart-outline" onPress={submit} disabled={busy} /></View>
+          <NL.Label>{t("Give it by")}</NL.Label>
+          <NL.Chips options={[{ value: "3", label: t("3 months") }, { value: "6", label: t("6 months") }, { value: "12", label: t("12 months") }, { value: "none", label: t("No date") }]} value={months} onChange={setMonths} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: nls(8) }}>
+            <NL.SmallButton onPress={() => { if (busy) return; setMaking(false); setError(""); }}>{t("Cancel")}</NL.SmallButton>
+            <View style={{ flex: 1 }}><NL.Button onPress={submit} disabled={busy}>{busy ? t("Saving…") : t("Make my pledge")}</NL.Button></View>
           </View>
-        </View>
+        </NL.Card>
       ) : (
-        <WideButton label={t("Make a pledge")} icon="add" tone="ghost" onPress={() => { setMaking(true); setNotice(""); }} />
+        <NL.Button ghost onPress={() => { setMaking(true); setNotice(""); }}>{t("Make a pledge")}</NL.Button>
       )}
-      {notice ? <Text style={{ color: palette.primary, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{notice}</Text> : null}
+      {notice ? <Text style={{ color: NLC.tealInk, fontFamily: NLF.medium, fontSize: nls(13) }}>{notice}</Text> : null}
+      {error ? <Text style={{ color: NLC.ink, fontFamily: NLF.medium, fontSize: nls(13) }}>{error}</Text> : null}
 
       {data === null ? (
-        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Loading…")}</Text>
+        <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{t("Loading…")}</Text>
       ) : pledges.length ? (
-        <>
-          <SumRows rows={[
-            { label: t("Pledged"), value: money(summary.pledged) },
-            { label: t("Given so far"), value: money(summary.received) },
-            { label: t("Still to give"), value: money(summary.remaining), total: true },
-          ]} />
-          <Mon>{t("Your pledges")}</Mon>
-          {pledges.map((p) => {
-            const pledged = Number(p.pledgedAmount || 0);
-            const received = Number(p.receivedAmount || 0);
-            const pct = pledged > 0 ? Math.min(100, Math.round((received / pledged) * 100)) : 0;
-            const st = statusOf(p);
-            const open = st.kind !== "ok" && p.status === "ACTIVE";
-            return (
-              <View key={p.id} style={card}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-                  <Illo id={fundIconId({ name: p.fundName, code: p.fundCode })} width={ui(40)} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5) }}>{p.fundName || t("Any fund")}</Text>
-                    <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>
-                      {p.targetDate ? t("{received} of {pledged} · by {date}", { received: money(received), pledged: money(pledged), date: dayWord(p.targetDate) }) : t("{received} of {pledged}", { received: money(received), pledged: money(pledged) })}
-                    </Text>
-                  </View>
-                  <StatusWord kind={st.kind} size={ui(11.5)}>{st.word}</StatusWord>
-                </View>
-                <Bricks pct={pct} />
-                {open ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(10) }}>
-                    <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("{amount} left", { amount: money(p.remainingAmount) })}</Text>
-                    <SmallButton label={t("Give")} onPress={() => navigation.navigate("MemberTabs", { screen: "Give", params: { fundCode: p.fundCode || undefined } })} />
-                  </View>
-                ) : null}
+        pledges.map((p) => {
+          const pledged = Number(p.pledgedAmount || 0);
+          const received = Number(p.receivedAmount || 0);
+          const pct = pledged > 0 ? Math.min(100, Math.round((received / pledged) * 100)) : 0;
+          const st = statusOf(p);
+          const open = st.kind !== "ok" && p.status === "ACTIVE";
+          return (
+            <NL.Card key={p.id} style={{ paddingBottom: nls(14) }}>
+              <NL.Row
+                first
+                illo={fundIconId({ name: p.fundName, code: p.fundCode })}
+                title={p.fundName || t("Any fund")}
+                word={st.word}
+                need={st.kind === "late"}
+                detail={p.targetDate ? t("{received} of {pledged} · by {date}", { received: money(received), pledged: money(pledged), date: dayWord(p.targetDate) }) : t("{received} of {pledged}", { received: money(received), pledged: money(pledged) })}
+                right={open ? <NL.SmallButton onPress={() => navigation.navigate("MemberTabs", { screen: "Give", params: { fundCode: p.fundCode || undefined } })}>{t("Give")}</NL.SmallButton> : null}
+              />
+              <View style={{ marginLeft: nls(52), height: nls(6), borderRadius: 999, backgroundColor: NLC.soft, overflow: "hidden" }}>
+                <View style={{ width: `${Math.max(pct ? 3 : 0, pct)}%`, height: "100%", borderRadius: 999, backgroundColor: NLC.teal }} />
               </View>
-            );
-          })}
-        </>
+            </NL.Card>
+          );
+        })
       ) : (
-        <EmptyState icon="ob-coins" title={t("No pledges yet")} text={t("Make a pledge above, or ask your church to record one. It shows here with what you have given toward it.")} />
+        <EmptyState icon="ob-checklist" title={t("No pledges yet")} text={t("Make a pledge above, or ask your church to record one. It shows here with what you have given toward it.")} />
       )}
-      {error ? <Text style={{ color: palette.danger || palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{error}</Text> : null}
+
     </Screen>
   );
 }

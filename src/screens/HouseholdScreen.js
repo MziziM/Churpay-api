@@ -8,6 +8,7 @@ import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, AltRow, Illo } from "../components/ui/sunset";
+import * as NL from "../components/newlook/parts";
 import { getMyHousehold, createMyHousehold, updateMyHouseholdAddress, inviteToMyHousehold, confirmHousehold, removeFromMyHousehold, cancelHouseholdInvite, searchHouseholdPeople } from "../api";
 import { appAlert } from "../components/ui/notice";
 
@@ -199,8 +200,11 @@ export function HouseholdScreen({ navigation }) {
           </View>
 
           <SectionLabel>{t("Who lives here")}</SectionLabel>
-          {roster.map((p) => (
+          <NL.Card>
+          {roster.map((p, i) => (
             <Row
+              flat
+              first={i === 0}
               key={p.key}
               icon={p.role === "CHILD" ? "ob-child" : "ob-people"}
               title={p.name}
@@ -217,8 +221,9 @@ export function HouseholdScreen({ navigation }) {
             />
           ))}
           {pending.map((m) => (
-            <Row key={m.memberPk} icon="ob-people" title={m.name} meta={m.reason === "invited" ? t("Invited, waiting for their yes") : t("Suggested from the address")} trailing={<StatusWord kind="wait">{t("Waiting")}</StatusWord>} />
+            <Row flat key={m.memberPk} icon="ob-people" title={m.name} meta={m.reason === "invited" ? t("Invited, waiting for their yes") : t("Suggested from the address")} trailing={<StatusWord kind="wait">{t("Waiting")}</StatusWord>} />
           ))}
+          </NL.Card>
           {onlyMe ? (
             <EmptyState
               icon="ob-people"

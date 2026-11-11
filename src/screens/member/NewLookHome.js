@@ -125,6 +125,7 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
     <Screen bottomBar={bottomBar} backgroundColor={C.paper} horizontalPadding={s(16)} verticalPadding={s(10)} sectionGap={s(12)}>
       <HomeCard
         coverUri={churchLook?.coverUrl || null}
+        coverFocus={churchLook?.coverFocus}
         logoUri={logoUri || null}
         initials={initialsOf(churchName)}
         churchName={churchName}

@@ -161,7 +161,7 @@ test("your own home never renders as a bare heading with nobody under it", () =>
   // means the roster lost everyone including you — which reads as "the app does not show my household"
   assert.match(screen, /const roster = household && !confirmed\.length/);
   assert.match(screen, /name: t\("You"\), role: household\.myRole \|\| "MEMBER"/);
-  assert.match(screen, /\{roster\.map\(\(p\) => \(/);
+  assert.match(screen, /\{roster\.map\(\(p, i\) => \(/); // new look 2026-11-11: one card, the first row has no hairline
   assert.doesNotMatch(screen, /\{people\.map\(\(p\) => \(/);
 });
 

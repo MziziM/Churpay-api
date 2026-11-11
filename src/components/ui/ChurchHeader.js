@@ -10,7 +10,7 @@ import { ui } from "./scale";
 
 // The cover fills the header and is held where the church dragged it in the portal (coverFocus: percent across and
 // down, 50/50 = the middle, the same as CSS background-position on the portal and the web give page).
-function CoverPhoto({ uri, focus, height }) {
+export function CoverPhoto({ uri, focus, height }) {
   const [box, setBox] = React.useState(0);
   const [size, setSize] = React.useState(null);
   React.useEffect(() => {

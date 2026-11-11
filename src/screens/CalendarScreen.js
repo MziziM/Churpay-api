@@ -6,9 +6,11 @@ import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
-import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo } from "../components/ui/sunset";
+import { Ttl, Circ, EmptyState } from "../components/ui/sunset";
 import { getChurchCalendar, getPublicPastorDiary, rsvpToService } from "../api";
 import { appAlert } from "../components/ui/notice";
+import * as NL from "../components/newlook/parts";
+import { C as NLC, F as NLF, s as nls } from "../components/newlook/tokens";
 
 const KIND_ICON = { SERVICE: "ob-church", EVENT: "ob-tent", MEETING: "ob-house", OUTREACH: "ob-more", CAMP: "ob-tent", CONFERENCE: "ob-people", HOLIDAY: "ob-cal", OTHER: "ob-cal" };
 const KIND_WORD = { SERVICE: "Service", EVENT: "Event", MEETING: "Meeting", OUTREACH: "Outreach", CAMP: "Camp", CONFERENCE: "Conference", HOLIDAY: "Holiday", OTHER: "On at church" };
@@ -111,7 +113,6 @@ export function CalendarScreen({ navigation, route }) {
   const nextWithPhoto = useMemo(() => shown.find((i) => i.imageUrl && String(i.date || "") >= today) || null, [shown, today]);
 
   const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
-  const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(10) };
 
   const metaFor = (item) => {
     const bits = [KIND_WORD[item.kind] || t("On at church")];
@@ -132,72 +133,44 @@ export function CalendarScreen({ navigation, route }) {
     return Number.isFinite(h) && (now.getHours() > h || (now.getHours() === h && now.getMinutes() >= (m || 0)));
   };
 
-  const answerStrip = (item) => {
-    if (!item.serviceId) return null;
-    if (hasStarted(item)) return null;
+  // the answer as one button on the row (artifact "calendar": Remind me / Going): not answered = I'm coming; answered
+  // = what you said, tap to change it
+  const answerButton = (item) => {
+    if (!item.serviceId || hasStarted(item)) return null;
     const mine = item.myResponse;
+    if (!mine) return <NL.SmallButton solid onPress={() => answer(item, "COMING")}>{busyId === item.serviceId ? "…" : t("I'm coming")}</NL.SmallButton>;
     return (
-      <View style={{ gap: ui(8) }}>
-        {mine ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8) }}>
-            <StatusWord kind={mine === "COMING" ? "ok" : "off"}>
-              {mine === "COMING"
-                ? (item.myGuests > 0 ? `${t("You are coming, with")} ${item.myGuests}` : t("You are coming"))
-                : t("You said you can't make it")}
-            </StatusWord>
-            <Text
-              onPress={() => answer(item, mine === "COMING" ? "NOT_COMING" : "COMING")}
-              style={{ ...label, color: palette.primary, textDecorationLine: "underline" }}
-            >
-              {t("Change")}
-            </Text>
-          </View>
-        ) : (
-          <View style={{ flexDirection: "row", gap: ui(8) }}>
-            <WideButton label={t("I'm coming")} onPress={() => answer(item, "COMING")} loading={busyId === item.serviceId} style={{ flex: 1 }} />
-            <WideButton label={t("Can't make it")} tone="ghost" onPress={() => answer(item, "NOT_COMING")} disabled={!!busyId} style={{ flex: 1 }} />
-          </View>
-        )}
-      </View>
+      <NL.SmallButton onPress={() => answer(item, mine === "COMING" ? "NOT_COMING" : "COMING")}>
+        {busyId === item.serviceId ? "…" : mine === "COMING" ? (item.myGuests > 0 ? `${t("Going")} +${item.myGuests}` : t("Going")) : t("Not going")}
+      </NL.SmallButton>
     );
   };
+  const nextUp = nextWithPhoto || shown.find((i) => String(i.date || "") >= today) || null;
 
+  // artifact "calendar": Next up in its own card (the church's photo on top when it gave one), then each month one
+  // card with the month's name and a row per activity
   return (
-    <Screen>
+    <Screen backgroundColor={NLC.paper} horizontalPadding={nls(16)} verticalPadding={nls(12)} sectionGap={nls(12)}>
       <Ttl title={t("What's on")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {error ? <EmptyState icon="ob-cal" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
-      {notice ? <Text style={{ color: palette.primary, fontFamily: fonts.body, fontSize: typography.small, textAlign: "center" }}>{notice}</Text> : null}
+      {notice ? <Text style={{ color: NLC.tealInk, fontFamily: NLF.medium, fontSize: nls(13), textAlign: "center" }}>{notice}</Text> : null}
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-        <Chips
-          options={[{ key: "ahead", label: t("Still to come") }, { key: "all", label: t("Whole year") }]}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: nls(8) }}>
+        <NL.Chips
+          options={[{ value: "ahead", label: t("Still to come") }, { value: "all", label: t("Whole year") }]}
           value={range}
           onChange={setRange}
           style={{ flex: 1 }}
         />
         <Circ icon="chevron-back" label={t("Previous year")} size={32} onPress={() => setYear((y) => y - 1)} />
-        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{year}</Text>
+        <Text style={{ color: NLC.ink, fontFamily: NLF.medium, fontSize: nls(13) }}>{year}</Text>
         <Circ icon="chevron-forward" label={t("Next year")} size={32} onPress={() => setYear((y) => y + 1)} />
       </View>
 
-      {pastorItems.length ? (
-        <View style={{ gap: ui(8) }}>
-          <SectionLabel>{t("Your pastors")}</SectionLabel>
-          {pastorItems.map((e) => (
-            <Row
-              key={String(e.id)}
-              icon={/wedding|marriage/i.test(e.title) ? "ob-gift" : /radio|tv|interview|online/i.test(e.title) || e.isOnline ? "ob-globe" : /funeral|memorial/i.test(e.title) ? "ob-pray" : "ob-church"}
-              title={e.title}
-              meta={[/pastor/i.test(e.pastorName || "") ? e.pastorName : [e.pastorTitle || "Pastor", e.pastorName].filter(Boolean).join(" "), `${dayOf(e.date)} ${t(MONTHS[monthOf(e.date)]).slice(0, 3)}`, e.startTime, e.isOnline ? t("Online") : e.venue].filter(Boolean).join(" · ")}
-            />
-          ))}
-        </View>
-      ) : null}
-
       {loading ? (
         <View style={{ paddingVertical: ui(26), alignItems: "center", gap: ui(8) }}>
-          <ActivityIndicator color={palette.primary} />
-          <Text style={label}>{t("Loading the church calendar…")}</Text>
+          <ActivityIndicator color={NLC.teal} />
+          <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{t("Loading the church calendar…")}</Text>
         </View>
       ) : null}
 
@@ -210,58 +183,57 @@ export function CalendarScreen({ navigation, route }) {
         />
       ) : null}
 
-      {/* the next activity the church gave a photo or poster shows it large (founder 2026-10-27) */}
-      {!loading && loadedYear === year && nextWithPhoto ? (
-        <View style={[cardStyle, { padding: 0, overflow: "hidden" }]}>
-          <Image source={{ uri: nextWithPhoto.imageUrl }} style={{ width: "100%", height: ui(180) }} resizeMode="cover" accessibilityLabel={nextWithPhoto.title} />
-          <View style={{ paddingHorizontal: ui(14), paddingBottom: ui(14), gap: ui(2) }}>
-            <Text style={label}>{t("Next up")}</Text>
-            <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(17) }}>{nextWithPhoto.title}</Text>
-            <Text style={label}>{`${dayOf(nextWithPhoto.date)} ${t(MONTHS[monthOf(nextWithPhoto.date)])} · ${metaFor(nextWithPhoto)}`}</Text>
+      {!loading && loadedYear === year && nextUp && range === "ahead" ? (
+        <NL.Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: "hidden" }}>
+          {nextUp.imageUrl ? <Image source={{ uri: nextUp.imageUrl }} style={{ width: "100%", height: nls(170) }} resizeMode="cover" accessibilityLabel={nextUp.title} /> : null}
+          <View style={{ paddingHorizontal: nls(14), paddingVertical: nls(14), gap: nls(4) }}>
+            <NL.Label>{t("Next up")}</NL.Label>
+            <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(22), letterSpacing: -nls(22) * 0.02 }}>{nextUp.title}</Text>
+            <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{`${dayOf(nextUp.date)} ${t(MONTHS[monthOf(nextUp.date)])} · ${metaFor(nextUp)}`}</Text>
+            {answerButton(nextUp) ? <View style={{ flexDirection: "row", marginTop: nls(8) }}>{answerButton(nextUp)}</View> : null}
           </View>
-        </View>
+        </NL.Card>
+      ) : null}
+
+      {pastorItems.length ? (
+        <NL.Card>
+          <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(16), paddingTop: nls(10) }}>{t("Your pastors")}</Text>
+          {pastorItems.map((e, idx) => (
+            <NL.Row
+              key={String(e.id)}
+              first={idx === 0}
+              illo={/wedding|marriage/i.test(e.title) ? "ob-gift" : /radio|tv|interview|online/i.test(e.title) || e.isOnline ? "ob-globe" : /funeral|memorial/i.test(e.title) ? "ob-pray" : "ob-church"}
+              title={e.title}
+              detail={[/pastor/i.test(e.pastorName || "") ? e.pastorName : [e.pastorTitle || "Pastor", e.pastorName].filter(Boolean).join(" "), `${dayOf(e.date)} ${t(MONTHS[monthOf(e.date)]).slice(0, 3)}`, e.startTime, e.isOnline ? t("Online") : e.venue].filter(Boolean).join(" · ")}
+            />
+          ))}
+        </NL.Card>
       ) : null}
 
       {!loading && loadedYear === year ? months.map(([m, list]) => (
-        <View key={m} style={{ gap: ui(8) }}>
-          <SectionLabel>{t(MONTHS[m])}</SectionLabel>
+        <NL.Card key={m}>
+          <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(16), paddingTop: nls(10) }}>{t(MONTHS[m])}</Text>
           {list.map((item, idx) => {
             const key = `${item.date}-${item.serviceId || item.eventId || item.title}-${idx}`;
             const focused = focusServiceId && item.serviceId === focusServiceId;
-            const strip = answerStrip(item);
-            const needsCard = !!strip || item.isOnline || focused;
-            const head = (
-              <Row
-                icon={item.illo || KIND_ICON[item.kind] || "ob-cal"}
-                image={item.imageUrl || undefined}
-                title={`${dayOf(item.date)} · ${item.title}`}
-                meta={metaFor(item)}
-                trailing={item.isOnline ? <StatusWord kind="new">{t("Online")}</StatusWord> : undefined}
-              />
-            );
-            if (!needsCard) return <View key={key}>{head}</View>;
             return (
-              <View key={key} style={[cardStyle, focused ? { borderWidth: 1, borderColor: palette.primary } : null, item.isOnline ? { backgroundColor: art.pale2 } : null]}>
-                {head}
+              <View key={key} style={focused ? { backgroundColor: NLC.tealPale, marginHorizontal: -nls(14), paddingHorizontal: nls(14) } : null}>
+                <NL.Row
+                  first={idx === 0}
+                  illo={item.illo || KIND_ICON[item.kind] || "ob-cal"}
+                  title={`${dayOf(item.date)} · ${item.title}`}
+                  word={item.isOnline ? t("Online") : undefined}
+                  detail={metaFor(item)}
+                  right={answerButton(item)}
+                />
                 {item.isOnline && item.onlineUrl ? (
-                  <WideButton label={t("Join online")} icon="videocam-outline" tone="ghost" onPress={() => openLink(item.onlineUrl)} />
+                  <NL.SmallButton style={{ alignSelf: "flex-start", marginLeft: nls(52), marginBottom: nls(10) }} onPress={() => openLink(item.onlineUrl)}>{t("Join online")}</NL.SmallButton>
                 ) : null}
-                {item.isOnline && !item.onlineUrl ? <Text style={label}>{t("Your church will share the link closer to the time.")}</Text> : null}
-                {strip}
               </View>
             );
           })}
-        </View>
+        </NL.Card>
       )) : null}
-
-      {!loading && loadedYear === year && months.length ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8), paddingVertical: ui(6) }}>
-          <Illo id="ob-cal" width={ui(28)} />
-          <Text style={[label, { flex: 1 }]}>
-            {t("Saying you are coming helps your church set out enough chairs, and tells them who to expect.")}
-          </Text>
-        </View>
-      ) : null}
     </Screen>
   );
 }

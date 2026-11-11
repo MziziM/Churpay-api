@@ -8,6 +8,7 @@ import React from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import * as Illos from "../../illustrations";
 import { C, F, R, s } from "./tokens";
+import { CoverPhoto } from "../ui/ChurchHeader";
 
 /** One Sunday objects drawing by id; `paper` matches the surface it sits on (soft square, card, chosen teal). */
 export function Drawing({ id, width, paper, ink, style }) {
@@ -255,29 +256,31 @@ export function HeaderCard({ illo, title, onBack, right, pills, pill, onPill, da
  * Home: one card (.k-hc). A: the church's cover with its logo on the edge. B (no cover): the church's name with a
  * drawing. Under a hairline: the greeting and one button.
  */
-export function HomeCard({ coverUri, logoUri, initials, churchName, place, greeting, children, illo = "ob-church", style }) {
+export function HomeCard({ coverUri, coverFocus, logoUri, initials, churchName, place, greeting, children, illo = "ob-church", style }) {
+  // the church's own branding stays (founder 2026-11-11: "on member app we should not strip away church branding"):
+  // its cover (held where the church set it in the portal), its logo large and centred, its welcome line. The drawing
+  // only stands in when the church has neither a cover nor a logo.
   const hasCover = Boolean(coverUri);
+  const hasLogo = Boolean(String(logoUri || "").trim());
   return (
     <View style={[{ backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: s(R.home), overflow: "hidden", alignItems: "center" }, style]}>
-      {hasCover ? (
-        <Image source={{ uri: coverUri }} style={{ alignSelf: "stretch", height: s(118) }} resizeMode="cover" accessibilityIgnoresInvertColors />
+      {hasCover ? <CoverPhoto uri={coverUri} focus={coverFocus} height={s(140)} /> : null}
+      {hasLogo ? (
+        <View
+          style={{ marginTop: hasCover ? -s(48) : s(18), width: s(96), height: s(96), borderRadius: s(48), backgroundColor: C.white, borderWidth: 4, borderColor: C.white, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
+        >
+          <Image source={{ uri: logoUri }} style={{ width: s(80), height: s(80) }} resizeMode="contain" accessibilityLabel={churchName} />
+        </View>
+      ) : hasCover ? (
+        <View style={{ marginTop: -s(34), width: s(68), height: s(68), borderRadius: s(34), backgroundColor: C.white, borderWidth: 4, borderColor: C.white, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontFamily: F.semibold, fontSize: s(20), color: C.ink }}>{initials}</Text>
+        </View>
       ) : (
         <View style={{ paddingTop: s(18) }}>
           <Drawing id={illo} width={s(72)} />
         </View>
       )}
-      {hasCover ? (
-        <View
-          style={{ marginTop: -s(34), width: s(68), height: s(68), borderRadius: s(34), backgroundColor: C.white, borderWidth: 4, borderColor: C.white, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
-        >
-          {logoUri ? (
-            <Image source={{ uri: logoUri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-          ) : (
-            <Text style={{ fontFamily: F.semibold, fontSize: s(20), color: C.ink }}>{initials}</Text>
-          )}
-        </View>
-      ) : null}
-      <View style={{ paddingTop: s(6), paddingHorizontal: s(16), alignItems: "center" }}>
+      <View style={{ paddingTop: s(6), paddingBottom: greeting || children ? 0 : s(16), paddingHorizontal: s(16), alignItems: "center" }}>
         <Text style={{ fontFamily: F.bold, fontSize: s(17), color: C.ink, textAlign: "center" }}>{churchName}</Text>
         {place ? <Text style={{ fontFamily: F.regular, fontSize: s(12.5), color: C.muted }}>{place}</Text> : null}
       </View>

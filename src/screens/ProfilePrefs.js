@@ -6,6 +6,7 @@ import { useTheme } from "../components/ui/theme";
 import { ui } from "../components/ui/scale";
 import { Row } from "../components/ui/sunset";
 import { LANGUAGES, useI18n } from "../lib/i18n";
+import { C as NLC, F as NLF, s as nls } from "../components/newlook/tokens";
 import { SHORTCUT_OPTIONS, MAX_SHORTCUTS, getShortcuts, setShortcuts } from "../lib/loginPrefs";
 
 const Radio = ({ on }) => {
@@ -20,18 +21,22 @@ export function LanguageWorkspace() {
   return (
     <View style={{ gap: ui(8) }}>
       <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>{t("Amounts and dates stay in South African format.")}</Text>
-      {LANGUAGES.map((l) => (
-        <Pressable
-          key={l.code}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: lang === l.code }}
-          onPress={() => setLang(l.code)}
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: palette.card, borderRadius: radius.md, paddingVertical: ui(14), paddingHorizontal: ui(16) }}
-        >
-          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.body }}>{l.label}</Text>
-          <Radio on={lang === l.code} />
-        </Pressable>
-      ))}
+      {/* artifact "language": the chosen one teal (pale fill, teal border, teal tick), the others white */}
+      {LANGUAGES.map((l) => {
+        const on = lang === l.code;
+        return (
+          <Pressable
+            key={l.code}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            onPress={() => setLang(l.code)}
+            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: nls(10), backgroundColor: on ? NLC.tealPale : NLC.white, borderWidth: 1, borderColor: on ? NLC.teal : NLC.line, borderRadius: nls(14), paddingVertical: nls(13), paddingHorizontal: nls(14), opacity: pressed ? 0.85 : 1 })}
+          >
+            <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(15) }}>{l.label}</Text>
+            <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={nls(22)} color={on ? NLC.teal : NLC.line} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

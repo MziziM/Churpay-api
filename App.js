@@ -1,7 +1,7 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
 import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth, tileRowWidth, tilesAcross, useIsTablet } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
-import { I18nProvider, useI18n, tk, tr } from "./src/lib/i18n";
+import { I18nProvider, useI18n, tk, tr, LANGUAGES } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
 import { ChurchHeader, useChurchLook } from "./src/components/ui/ChurchHeader";
 import { CardArt, cardArtKind, PayCardRow, SegRow, Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
@@ -1027,7 +1027,8 @@ const summarizeMemberGivingTransactions = (transactions = []) => {
 const money = (n) => {
   const value = Number(n || 0);
   const [whole, cents] = Math.abs(value).toFixed(2).split(".");
-  return `${value < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`;
+  // no-break space between thousands: an amount never splits over two lines (new look, 2026-11-11)
+  return `${value < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0")},${cents}`;
 };
 const PLATFORM_FEE_TIERS = Object.freeze({
   STARTER: { fixed: 2.5, pct: 0.015, label: "Starter" },
@@ -4162,7 +4163,7 @@ const resolveBroadcastChannel = (row) => {
 
 
 
-const MemberTabBar = ({ navigation, activeTab, profile }) => {
+const MemberTabBar = ({ navigation, activeTab, profile, onActivePress }) => {
   const { palette, fonts, scheme } = useTheme();
   const { t } = useI18n();
   const { unreadNotificationCount, refreshUnreadNotificationCount } = useContext(AuthContext);
@@ -4208,6 +4209,8 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => {
+              // inside a tab's own page (a Church Life tool), its tab takes you back to that tab's first page
+              if (active && onActivePress) return onActivePress();
               switchMemberRootTab(navigation, tab.key, activeTab);
             }}
             style={({ pressed }) => ({
@@ -9477,8 +9480,11 @@ function ChurchLifeScreen({ navigation, route }) {
       (action) => String(action?.key || "").trim().toLowerCase() === targetAction
     );
     if (hasTargetAction) {
-      let nextFeedback =
-        targetAction === "apologies"
+      // a note only when a link or QR opened it, not when the member tapped a tile on Home
+      const openedFromLink = !!deepLinkServiceId || !!deepLinkChurchId || !!deepLinkCampusId || requestedCheckInMethod === "QR" || !!route?.params?.source;
+      let nextFeedback = !openedFromLink
+        ? ""
+        : targetAction === "apologies"
           ? t("Opened from service apology reminder.")
           : deepLinkServiceId
             ? t("Opened from service check-in QR.")
@@ -10728,9 +10734,10 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? t("Away") : reason === "Sick" ? t("Not well") : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
-  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate", testimony: "ob-mic", purchase: "ob-checklist" };
-  const lifeToolsAcross = tilesAcross(4, viewportWidth);
-  const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - ui(9) * (lifeToolsAcross - 1)) / lifeToolsAcross);
+  // the artifact's drawings for each Church Life tool
+  const lifeToolIcons = { checkin: "ob-phone", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-badge", family: "ob-house", household: "ob-profile", calendar: "ob-calendar", help: "ob-medical", testimony: "ob-mic", purchase: "ob-checklist" };
+  const lifeToolsAcross = tilesAcross(3, viewportWidth); // new look: three across, as the artifact
+  const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - nls(8) * (lifeToolsAcross - 1)) / lifeToolsAcross);
   const openLifeTool = (key) => {
     if (key === "family") {
       navigation.navigate("Household");
@@ -11089,16 +11096,12 @@ function ChurchLifeScreen({ navigation, route }) {
       </View>
     );
   };
+  // new look (artifact Church Life): a titled card ("Your next assignment", "My groups") with one row inside
   const renderLifeCard = ({ key, eyebrow, title, icon, onPress, trailing }) => (
-    <Pressable key={key} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
-        <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase", marginBottom: ui(3) }}>{t(eyebrow)}</Text>
-          <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{title}</Text>
-        </View>
-        {trailing !== undefined ? trailing : <SunsetIllo id={icon} width={ui(44)} />}
-      </View>
-    </Pressable>
+    <NL.Card key={key} style={{ paddingTop: nls(10) }}>
+      <Text style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(15) }}>{t(eyebrow)}</Text>
+      <NL.Row first illo={icon} title={title} onPress={onPress} right={trailing !== undefined ? trailing : <Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+    </NL.Card>
   );
   const renderLifeFamilyCard = () => {
     const people = (lifeHousehold?.household?.members || []).filter((m) => m.status === "CONFIRMED");
@@ -11113,16 +11116,16 @@ function ChurchLifeScreen({ navigation, route }) {
     });
   };
   const renderLifePerson = ({ key, name, sub, on, trailing, onPress }) => {
-    const initials = String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("") || "?";
+    // new look (artifact Check in): a chosen person is teal-pale with a teal edge and a teal tick
     const inner = (
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12), opacity: on ? 1 : 0.6 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: nls(12), backgroundColor: on ? NLC.tealPale : NLC.white, borderWidth: on ? 2 : 1, borderColor: on ? NLC.teal : NLC.line, borderRadius: nls(16), paddingVertical: nls(10), paddingHorizontal: nls(14), opacity: on === false ? 0.85 : 1 }}>
         <SunsetAvatar dim={on === false} name={name} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{name}</Text>
-          {sub ? <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{sub}</Text> : null}
+          <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(16) }}>{name}</Text>
+          {sub ? <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5) }}>{sub}</Text> : null}
         </View>
         {trailing || null}
-        <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={on ? memberPalette.primary : memberPalette.faint} />
+        <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={nls(22)} color={on ? NLC.teal : NLC.faint} />
       </View>
     );
     return onPress ? (
@@ -11487,6 +11490,7 @@ function ChurchLifeScreen({ navigation, route }) {
     return (
       <Screen
         tabletWide
+        bottomBar={showMemberTabs && !lifeDoneState ? <MemberTabBar navigation={navigation} activeTab="ChurchLife" profile={profile} onActivePress={closeLifeTool} /> : null}
         backgroundColor={memberPalette.background}
         horizontalPadding={16}
         verticalPadding={12}
@@ -11505,7 +11509,7 @@ function ChurchLifeScreen({ navigation, route }) {
           }
         />
         {!lifeDoneState && (activeAction === "checkin" || activeAction === "children") && (lifeLook?.coverUrl || lifeLogoUri) ? (
-          <ChurchHeader name={profile?.churchName || profile?.organization?.name || t("Your church")} logoUri={lifeLogoUri} coverUrl={lifeLook?.coverUrl} coverFocus={lifeLook?.coverFocus} welcomeLine={lifeLook?.welcomeLine} />
+          <NL.HomeCard coverUri={lifeLook?.coverUrl || null} coverFocus={lifeLook?.coverFocus} logoUri={lifeLogoUri || null} initials={String(profile?.churchName || "C").slice(0, 1).toUpperCase()} churchName={profile?.churchName || profile?.organization?.name || t("Your church")} place={lifeLook?.welcomeLine || ""} />
         ) : null}
 
         {hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
@@ -11533,16 +11537,16 @@ function ChurchLifeScreen({ navigation, route }) {
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
                         onPress={() => setSelectedServiceId(String(service?.id || ""))}
-                        style={{ paddingVertical: ui(5), paddingHorizontal: ui(9), borderRadius: 999, backgroundColor: on ? memberPalette.action : memberPalette.background }}
+                        style={{ height: nls(34), justifyContent: "center", paddingHorizontal: nls(12), borderRadius: 999, borderWidth: 1, borderColor: on ? NLC.teal : NLC.line, backgroundColor: on ? NLC.tealPale : NLC.white }}
                       >
-                        <Text style={{ color: on ? memberPalette.onAction : memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(11) }}>{lifeServicePill(service)}</Text>
+                        <Text style={{ color: on ? NLC.tealInk : NLC.ink, fontFamily: on ? NLF.semibold : NLF.regular, fontSize: nls(13) }}>{lifeServicePill(service)}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
               </View>
             ) : (
-              <SunsetEmpty band icon="il-sunday" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
+              <SunsetEmpty band icon="ob-church" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
             )}
 
             <Mon>{t("Who's here today?")}</Mon>
@@ -11689,7 +11693,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 }}
               />
             ) : (
-              <SunsetEmpty icon="il-sunday" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
+              <SunsetEmpty icon="ob-church" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
             )}
             {lifeApologyLonger ? (
               <SunsetField label={t("Back on \u00b7 YYYY-MM-DD")} value={lifeApologyUntil} onChangeText={(v) => setLifeApologyUntil(typeIsoDate(v))} placeholder={formatDateInput(new Date(Date.now() + 14 * 86400000))} keyboardType="numbers-and-punctuation" autoCapitalize="none" />
@@ -12429,11 +12433,7 @@ function ChurchLifeScreen({ navigation, route }) {
       verticalPadding={12}
       sectionGap={12}
     >
-      <Ttl
-        title={t("Church Life")}
-        left={<Circ icon="refresh" label={t("Refresh")} onPress={onRefresh} />}
-        right={<Circ icon="qr-code-outline" label={t("Kids QR")} onPress={openKidsQr} />}
-      />
+      <Ttl title={t("Church Life")} right={<Circ icon="refresh" label={t("Refresh")} onPress={onRefresh} />} />
 
       {legacyOfflineRecovery ? (
         <SunsetBanner icon="archive-outline" title={t("Older saved work needs recovery")} text={t("Saved by an older app version. Ask church support before recovering; do not clear app data.")} />
@@ -12462,52 +12462,47 @@ function ChurchLifeScreen({ navigation, route }) {
       {!loading && status?.active ? (
         <TwoColumns
           left={<>
-          {lifeLook?.coverUrl || lifeLogoUri ? (
-            <ChurchHeader
-              name={profile?.churchName || profile?.organization?.name || t("Your church")}
-              logoUri={lifeLogoUri}
-              coverUrl={lifeLook?.coverUrl} coverFocus={lifeLook?.coverFocus}
-              welcomeLine={lifeLook?.welcomeLine}
-              detail={selectedService ? (
-                <View style={{ alignItems: "center", gap: ui(2) }}>
-                  <Text numberOfLines={1} style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase" }}>{lifeServiceEyebrow(selectedService)}</Text>
-                  <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{lifeServiceTitle(selectedService)}</Text>
+          {(() => {
+            // the church's header (cover, logo, welcome line) holds this Sunday when the church has a look: its
+            // branding stays in the new look (founder 2026-11-11); without one, the plain Sunday card
+            const sunday = selectedService ? (
+              <>
+                <NL.Label>{lifeServiceEyebrow(selectedService)}</NL.Label>
+                <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(22), letterSpacing: -nls(22) * 0.02 }}>{lifeServiceTitle(selectedService)}</Text>
+                <View style={{ flexDirection: "row", gap: nls(6), marginTop: nls(8) }}>
+                  {canCheckInFromHome ? <NL.SmallButton solid={!lifeMemberCheckedIn} onPress={() => openLifeTool("checkin")}>{t(lifeMemberCheckedIn ? t("Checked in") : t("Check in"))}</NL.SmallButton> : null}
+                  {lifeHasChildrenTool ? <NL.SmallButton onPress={openKidsQr}>{t("Kids QR")}</NL.SmallButton> : null}
                 </View>
-              ) : null}
-            >
-              {selectedService && canCheckInFromHome ? <SmallButton label={t(lifeMemberCheckedIn ? t("Checked in") : t("Check in"))} onPress={() => openLifeTool("checkin")} /> : null}
-              {selectedService && lifeHasChildrenTool ? <SmallButton label={t("Kids QR")} tone="ghost" onPress={openKidsQr} /> : null}
-            </ChurchHeader>
-          ) : selectedService ? (
-            <View style={{ overflow: "hidden", borderRadius: ui(22), backgroundColor: art.sky, minHeight: ui(132), flexDirection: "row", alignItems: "center" }}>
-              <View style={{ flex: 1, minWidth: ui(0), paddingTop: ui(14), paddingBottom: ui(14), paddingLeft: ui(16) }}>
-                <Text numberOfLines={1} style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase", marginBottom: ui(2) }}>
-                  {lifeServiceEyebrow(selectedService)}
-                </Text>
-                <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{lifeServiceTitle(selectedService)}</Text>
-                <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(10) }}>
-                  {canCheckInFromHome ? (
-                    <SmallButton label={t(lifeMemberCheckedIn ? t("Checked in") : t("Check in"))} onPress={() => openLifeTool("checkin")} />
-                  ) : null}
-                  {lifeHasChildrenTool ? <SmallButton label={t("Kids QR")} tone="ghost" onPress={openKidsQr} /> : null}
-                </View>
-              </View>
-              <View style={{ width: ui(150), alignSelf: "stretch", alignItems: "center", justifyContent: "center" }}>
-                <SunsetIllo id="il-sunday" width={ui(150)} />
-              </View>
-            </View>
-          ) : (
-            <SunsetEmpty icon="il-sunday" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
+              </>
+            ) : null;
+            if (lifeLook?.coverUrl || lifeLogoUri) {
+              return (
+                <NL.HomeCard
+                  coverUri={lifeLook?.coverUrl || null}
+                  coverFocus={lifeLook?.coverFocus}
+                  logoUri={lifeLogoUri || null}
+                  initials={String(profile?.churchName || "C").slice(0, 1).toUpperCase()}
+                  churchName={profile?.churchName || profile?.organization?.name || t("Your church")}
+                  place={lifeLook?.welcomeLine || ""}
+                >
+                  {sunday}
+                </NL.HomeCard>
+              );
+            }
+            return sunday ? <NL.Card style={{ paddingVertical: nls(14), gap: nls(4) }}>{sunday}</NL.Card> : null;
+          })()}
+          {selectedService ? null : (
+            <SunsetEmpty icon="ob-church" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
           )}
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(9) }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: nls(8) }}>
             {churchLifeHomeActions.map((item) => (
               <SunsetTile
                 key={item.key}
                 label={t(item.label)}
                 icon={lifeToolIcons[item.key] || "ob-more"}
-                iconWidth={ui(54)}
-                style={[{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: ui(4), paddingTop: ui(12), paddingBottom: ui(10) }, selectedService ? null : { opacity: 0.55 }]}
+                iconWidth={nls(42)}
+                style={[{ width: lifeToolWidth, minHeight: 0 }, selectedService ? null : { opacity: 0.55 }]}
                 onPress={() => openLifeTool(item.key)}
               />
             ))}
@@ -13896,30 +13891,29 @@ function SuccessScreen({ navigation, route }) {
   };
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title={isEventTicket ? t("Ticket complete") : t("Gift complete")} right={<Circ icon="share-outline" label={t("Share receipt")} onPress={onShareReceipt} />} />
-      <BigObj id={isEventTicket ? "ob-tent" : "il-give"} />
-      <Youre
-        label={firstName ? t("Thank you, {name}", { name: firstName }) : t("Thank you")}
-        amount={money(intent?.amount || 0)}
-        sub={[isEventTicket ? eventTitle : fundName, recipientChurchName].filter(Boolean).join(" · ")}
-      />
-      <SumRows
-        rows={[
-          { label: t("Amount"), value: money(intent?.amount || 0) },
-          !isEventTicket ? { label: t("Fee"), value: money(fee) } : null,
-          { label: isEventTicket ? t("Event") : t("Fund"), value: isEventTicket ? eventTitle : fundName || "-" },
-          paidAt ? { label: t("Date"), value: formatDateLabel(paidAt) } : null,
-          { label: isEventTicket ? t("Total paid") : t("Total charged"), value: money(total), total: true },
-          paymentRef ? { label: t("Reference"), value: paymentRef } : null,
-        ]}
-      />
+    // artifact "done": the heart, thank you, the amount large, then Receipt / Total / Date as rows in one card, Back home
+    <Screen horizontalPadding={nls(16)} verticalPadding={nls(12)} sectionGap={nls(12)} backgroundColor={NLC.paper} contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={{ alignItems: "center", paddingTop: nls(28), gap: nls(4) }}>
+        <NL.Drawing id={isEventTicket ? "ob-tent" : "ob-heart"} width={nls(120)} paper={NLC.paper} />
+        <Text style={{ marginTop: nls(14), fontFamily: NLF.medium, fontSize: nls(14), color: NLC.ink }}>{firstName ? t("Thank you, {name}", { name: firstName }) : t("Thank you")}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: NLF.light, fontSize: nls(56), letterSpacing: -nls(56) * 0.03, color: NLC.ink }}>{money(intent?.amount || 0)}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted, textAlign: "center" }}>{[isEventTicket ? eventTitle : fundName, recipientChurchName].filter(Boolean).join(" · ")}</Text>
+      </View>
+      <NL.Card>
+        <NL.Row first title={t("Receipt")} word={isPaid ? t("Paid") : t("Pending")} detail={paymentRef || undefined} />
+        {Number(fee || 0) > 0 ? <NL.Row title={isEventTicket ? t("Total paid") : t("Total charged")} word={money(total)} detail={`${t("Fee")} ${money(fee)}`} /> : null}
+        {isEventTicket ? <NL.Row title={t("Event")} detail={eventTitle} /> : null}
+        {paidAt ? <NL.Row title={t("Date")} detail={formatDateLabel(paidAt)} /> : null}
+      </NL.Card>
       {!isPaid ? (
-        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Payment created. It shows in your transactions once it clears.")}</Text>
+        <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(12.5), textAlign: "center" }}>{t("Payment created. It shows in your transactions once it clears.")}</Text>
       ) : null}
       <View style={{ flex: 1 }} />
-      <WideButton label={isEventTicket ? t("Back to events") : t("Back home")} onPress={returnToPaymentContext} />
-      <AltRow actions={[{ label: t("View transactions"), onPress: goTransactions }, { label: t("Share receipt"), onPress: onShareReceipt }]} />
+      <NL.Button onPress={returnToPaymentContext}>{isEventTicket ? t("Back to events") : t("Back home")}</NL.Button>
+      <View style={{ flexDirection: "row", justifyContent: "center", gap: nls(8) }}>
+        <NL.SmallButton onPress={goTransactions}>{t("View transactions")}</NL.SmallButton>
+        <NL.SmallButton onPress={onShareReceipt}>{t("Share receipt")}</NL.SmallButton>
+      </View>
     </Screen>
   );
 }
@@ -14073,15 +14067,11 @@ function MemberTransactionsScreen({ navigation }) {
     return provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : t("Card");
   };
 
+  // artifact Transactions: "Given this year" as a row in a card, with the 18A month under it
   const givenThisYearPanel = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
-      <SunsetIllo id="ob-cert" width={ui(40)} />
-      <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
-        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(givenThisYear)}</Text>
-      </View>
-      {givenThisYear > 0 ? <SunsetStatus kind="soft">{t("18A in Feb")}</SunsetStatus> : null}
-    </View>
+    <NL.Card>
+      <NL.Row first illo="ob-cert" title={t("Given this year")} detail={givenThisYear > 0 ? `${money(givenThisYear)} · ${t("18A in February")}` : money(givenThisYear)} />
+    </NL.Card>
   );
   const whereItWentPanel = fundTotals.length ? (
     <View style={{ backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(12), paddingHorizontal: ui(14), gap: ui(10) }}>
@@ -14119,9 +14109,11 @@ function MemberTransactionsScreen({ navigation }) {
       {loading ? <LoadingCards count={3} /> : null}
       {!loading
         ? groups.map((group) => (
-            <View key={group.key} style={{ gap: ui(8) }}>
+            <View key={group.key} style={{ gap: nls(8) }}>
               <Mon>{group.key}</Mon>
-              {group.items.map((tx) => {
+              {/* new look (artifact Transactions): a month's gifts in one card, the status word leading the line under */}
+              <NL.Card>
+              {group.items.map((tx, txIndex) => {
                 const persona = resolveTransactionPersona(tx);
                 const word = statusWordFor(tx?.status);
                 const fundLabel = tx?.fundName || tx?.fundCode || t("Gift");
@@ -14132,15 +14124,18 @@ function MemberTransactionsScreen({ navigation }) {
                 if ((String(tx?.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" || elsewhere) && tx?.churchName) extra.push(`to ${tx.churchName}`);
                 if (persona.onBehalf) extra.push(t("for {beneficiaryLabel}", { beneficiaryLabel: persona.beneficiaryLabel }));
                 return (
-                  <TxRow
+                  <NL.Row
                     key={tx.id}
-                    icon={fundIconId({ name: tx?.fundName, code: tx?.fundCode })}
+                    first={txIndex === 0}
+                    illo={fundIconId({ name: tx?.fundName, code: tx?.fundCode })}
                     title={`${fundLabel} · ${money(tx?.amount || 0)}`}
-                    meta={[formatDateLabel(tx?.serviceDate || tx?.createdAt), providerWord(tx), ...extra].join(" · ")}
-                    trailing={word.word ? <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus> : null}
+                    word={word.word ? t(word.word) : undefined}
+                    need={word.kind === "wait" || word.kind === "late"}
+                    detail={[formatDateLabel(tx?.serviceDate || tx?.createdAt), providerWord(tx), ...extra].join(" · ")}
                   />
                 );
               })}
+              </NL.Card>
             </View>
           ))
         : null}
@@ -14279,60 +14274,53 @@ function RecurringGivingsScreen({ navigation }) {
       contentContainerStyle={{ flexGrow: 1 }}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
     >
-      <Ttl title={t("Recurring plans")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
-      <TwoColumns
-        left={<>
+      <Ttl title={t("Monthly giving")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      {/* artifact "recurring": every plan a row in one card (fund drawing, "Fund · monthly", status word, amount, next
+          date, how it is paid) with its button on the right; Set up monthly giving at the foot */}
       {loading ? <LoadingCards count={3} /> : null}
-      {!loading
-        ? visibleItems.map((row) => {
+      {!loading && visibleItems.length ? (
+        <NL.Card>
+          {visibleItems.map((row, index) => {
             const status = String(row?.status || "").toUpperCase();
             const canCancel = status === "ACTIVE" || status === "PENDING_SETUP" || status === "PAUSED";
             const nextChargeDate = row?.nextBillingDate || row?.billingDate;
             const providerRaw = String(row?.provider || row?.paymentProvider || "").trim().toLowerCase();
             const provider = providerRaw === "cash" ? t("Cash") : providerRaw === "eft" ? "EFT" : providerRaw === "payshap" ? "PayShap" : t("Card");
             const word = planWord(status);
-            const off = status !== "ACTIVE";
+            const detail = [
+              money(row?.donationAmount || 0),
+              status === "ACTIVE" && nextChargeDate ? t("next {nextChargeDate}", { nextChargeDate: formatDateLabel(nextChargeDate) }) : null,
+              status === "PAUSED" || status === "CANCELLED" ? `${status === "PAUSED" ? "paused" : "stopped"} ${formatDateLabel(row?.updatedAt || row?.cancelledAt || nextChargeDate)}` : null,
+              provider,
+              row?.notes || null,
+            ].filter(Boolean).join(" · ");
             return (
-              <View key={row.id} style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12), gap: ui(8) }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-                  <View style={{ opacity: off ? 0.6 : 1 }}>
-                    <SunsetIllo id={fundIconId({ name: row?.fundName, code: row?.fundCode })} width={ui(44)} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: ui(0) }}>
-                    <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>
-                      {row?.fundName || row?.fundCode || t("Fund")} · {recurringFrequencyLabel(row?.frequency)}
-                    </Text>
-                    <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
-                      {[money(row?.donationAmount || 0), status === "ACTIVE" && nextChargeDate ? t("next {nextChargeDate}", { nextChargeDate: formatDateLabel(nextChargeDate) }) : null, status === "PAUSED" || status === "CANCELLED" ? `${status === "PAUSED" ? "paused" : "stopped"} ${formatDateLabel(row?.updatedAt || row?.cancelledAt || nextChargeDate)}` : null, provider].filter(Boolean).join(" · ")}
-                    </Text>
-                  </View>
-                  <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus>
-                </View>
-                {row?.notes ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{row.notes}</Text> : null}
-                {status === "PENDING_SETUP" || canCancel ? (
-                  <View style={{ flexDirection: "row", gap: ui(6), justifyContent: "flex-end" }}>
-                    {status === "PENDING_SETUP" ? <SmallButton label={t("Finish setup")} onPress={() => navigation.navigate("Give")} disabled={!!cancelingId} /> : null}
-                    {canCancel ? <SmallButton tone="ghost" label={cancelingId === row.id ? t("Stopping…") : t("Stop")} onPress={() => onCancel(row)} disabled={!!cancelingId} /> : null}
-                  </View>
-                ) : null}
-              </View>
+              <NL.Row
+                key={row.id}
+                first={index === 0}
+                illo={fundIconId({ name: row?.fundName, code: row?.fundCode })}
+                title={`${row?.fundName || row?.fundCode || t("Fund")} · ${String(recurringFrequencyLabel(row?.frequency) || "").toLowerCase()}`}
+                word={word.word}
+                need={status === "FAILED" || status === "PENDING_SETUP"}
+                detail={detail}
+                right={
+                  status === "PENDING_SETUP" ? (
+                    <NL.SmallButton solid onPress={() => navigation.navigate("Give")}>{t("Finish setup")}</NL.SmallButton>
+                  ) : canCancel ? (
+                    <NL.SmallButton onPress={() => (cancelingId ? null : onCancel(row))}>{cancelingId === row.id ? t("Stopping…") : t("Stop")}</NL.SmallButton>
+                  ) : null
+                }
+              />
             );
-          })
-        : null}
+          })}
+        </NL.Card>
+      ) : null}
       {!loading && !visibleItems.length && !error ? (
-        <SunsetEmpty icon="ob-coins" title={t("No recurring plans yet")} text={t("A monthly or weekly gift runs on its own. You can stop it any time.")} />
+        <SunsetEmpty icon="ob-cal" title={t("No recurring plans yet")} text={t("A monthly or weekly gift runs on its own. You can stop it any time.")} />
       ) : null}
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your plans")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
-      {isTabletLayout ? null : <View style={{ flex: 1 }} />}
-        </>}
-        right={<>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-        <SunsetIllo id="il-counter" width={ui(90)} />
-        <Text style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Set the amount once. It goes out on the same day each time.")}</Text>
-      </View>
-      <WideButton icon="add" label={t("Create new setup")} onPress={() => navigation.navigate("Give", { frequency: "monthly", frequencyAt: Date.now() })} />
-        </>}
-      />
+      <View style={{ flex: 1 }} />
+      <NL.Button onPress={() => navigation.navigate("Give", { frequency: "monthly", frequencyAt: Date.now() })}>{t("Set up monthly giving")}</NL.Button>
     </Screen>
   );
 }
@@ -14541,82 +14529,55 @@ function ProjectsScreen({ navigation, route }) {
       tabletWide
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Projects" profile={profile} />}
-      backgroundColor={palette.background}
+      backgroundColor={NLC.paper}
       horizontalPadding={16}
       verticalPadding={12}
       sectionGap={12}
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
-      <Ttl title={t("Projects")} right={heroProject ? <Circ icon="share-outline" label={t("Share project")} onPress={() => shareProject(heroProject)} /> : null} />
+      <Ttl title={t("Projects")} />
 
       {loading ? <LoadingCards count={3} /> : null}
 
-      <TwoColumns
-        left={<>
-      {!loading && heroProject ? (
-        <Pressable accessibilityRole="button" onPress={() => { setOpenProjectPage(0); setOpenProject(heroProject); }} style={({ pressed }) => ({ backgroundColor: palette.card, borderRadius: ui(20), padding: ui(10), opacity: pressed ? 0.92 : 1 })}>
-          <Pressable
-            accessibilityRole={heroImages.length ? "imagebutton" : "button"}
-            accessibilityLabel={heroImages.length ? t("View pictures") : undefined}
-            onPress={() => (heroImages.length ? openGallery(heroImages, 0) : (setOpenProjectPage(0), setOpenProject(heroProject)))}
-            style={{ height: ui(120), borderRadius: ui(14), overflow: "hidden", backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}
-          >
-            {heroImages.length ? (
-              <Image source={{ uri: heroImages[0] }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-            ) : (
-              <SunsetIllo id="il-builder" width={heroIlloWidth} />
-            )}
-            {heroImages.length > 1 ? (
-              <View style={{ position: "absolute", right: ui(8), bottom: ui(8), paddingHorizontal: ui(8), paddingVertical: ui(3), borderRadius: 999, backgroundColor: "rgba(27,36,48,0.85)" }}>
-                <Text style={{ color: "#fff", fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{`1 of ${heroImages.length}`}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-          <Text numberOfLines={2} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13.5), marginTop: ui(10) }}>{heroProject.title}</Text>
-          <SunsetBricks pct={heroFigures.pct} height={ui(9)} style={{ marginTop: ui(8) }} />
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: ui(8), marginTop: ui(6) }}>
-            <Text numberOfLines={1} style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>
-              {`${rands(heroFigures.raised)} ${t("raised")} · `}
-              <Text style={{ color: palette.text }}>{`${rands(heroFigures.toGo)} ${t("to go")}`}</Text>
-            </Text>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{`${heroFigures.pct}% ${t("there")}`}</Text>
-          </View>
-          <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(10) }}>
-            <SmallButton label={supportLabel} onPress={() => supportProject(heroProject)} />
-            <SmallButton label={t("Share")} icon="share-outline" tone="ghost" onPress={() => shareProject(heroProject)} />
-          </View>
-        </Pressable>
-      ) : null}
-
-        </>}
-        right={<>
-      {!loading && liveProjects.length > 1 ? (
-        <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Also being raised for")}</Text>
-      ) : null}
+      {/* artifact "projects": each project its own card (the church's photo on top when it added one), name, how far
+          it is, the teal bar; then Your pledges */}
       {!loading
-        ? liveProjects.slice(1).map((project) => {
+        ? liveProjects.map((project) => {
             const figures = projectFigures(project);
+            const images = projectImagesFor(project);
             return (
               <Pressable
                 key={String(project.id || project.title)}
                 accessibilityRole="button"
                 onPress={() => { setOpenProjectPage(0); setOpenProject(project); }}
-                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(20), padding: ui(10), opacity: pressed ? 0.85 : 1 })}
+                style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
               >
-                <View style={{ width: ui(72), height: ui(64), borderRadius: ui(14), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
-                  <SunsetIllo id={fundIconId({ name: project?.title })} width={ui(56)} />
-                </View>
-                <View style={{ flex: 1, minWidth: ui(0) }}>
-                  <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{project.title}</Text>
-                  <SunsetBricks pct={figures.pct} height={ui(7)} style={{ marginTop: ui(5) }} />
-                  <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), marginTop: ui(4) }}>
-                    {`${rands(figures.raised)} ${t("raised")} · ${rands(figures.toGo)} ${t("to go")}`}
-                  </Text>
-                </View>
+                <NL.Card style={{ paddingHorizontal: images.length ? 0 : nls(14), paddingVertical: images.length ? 0 : nls(4), overflow: "hidden", paddingBottom: nls(14) }}>
+                  {images.length ? <Image source={{ uri: images[0] }} style={{ width: "100%", height: nls(140) }} resizeMode="cover" /> : null}
+                  <View style={images.length ? { paddingHorizontal: nls(14), paddingTop: nls(4) } : null}>
+                    <NL.Row
+                      first
+                      illo={images.length ? undefined : fundIconId({ name: project?.title })}
+                      title={project.title}
+                      detail={[figures.target > 0 ? `${figures.pct}%` : null, `${rands(figures.raised)} ${t("raised")}`, figures.toGo > 0 ? `${rands(figures.toGo)} ${t("to go")}` : null].filter(Boolean).join(" · ")}
+                      right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>}
+                    />
+                    {figures.target > 0 ? (
+                      <View style={{ marginLeft: images.length ? 0 : nls(52), height: nls(6), borderRadius: 999, backgroundColor: NLC.soft, overflow: "hidden" }}>
+                        <View style={{ width: `${Math.max(figures.pct ? 3 : 0, figures.pct)}%`, height: "100%", borderRadius: 999, backgroundColor: NLC.teal }} />
+                      </View>
+                    ) : null}
+                  </View>
+                </NL.Card>
               </Pressable>
             );
           })
         : null}
+      {!loading ? (
+        <NL.Card>
+          <NL.Row first illo="ob-checklist" title={t("Your pledges")} onPress={() => navigation.navigate("Pledges")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+        </NL.Card>
+      ) : null}
 
       {!loading && !error && !heroProject ? (
         <SunsetEmpty
@@ -14627,8 +14588,6 @@ function ProjectsScreen({ navigation, route }) {
           onAction={() => supportProject(null)}
         />
       ) : null}
-        </>}
-      />
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load projects")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
       <Modal visible={!!openProject} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => (projectPhotoAt !== null ? setProjectPhotoAt(null) : closeProjectSheet())}>
         {openProject ? (() => {
@@ -14647,14 +14606,14 @@ function ProjectsScreen({ navigation, route }) {
           const story = String(openProject?.story || "").trim();
           const summary = String(openProject?.summary || "").trim();
           return (
-            <View onLayout={(e) => setProjectSheetWidth(Math.round(e.nativeEvent.layout.width))} style={{ flex: 1, backgroundColor: palette.background }}>
+            <View onLayout={(e) => setProjectSheetWidth(Math.round(e.nativeEvent.layout.width))} style={{ flex: 1, backgroundColor: NLC.paper }}>
               <ScrollView contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(24), gap: ui(12) }}>
                 <Ttl
                   title={t("Project")}
                   left={<Circ icon="close" label={t("Close")} onPress={closeProjectSheet} />}
                   right={<Circ icon="share-outline" label={t("Share project")} onPress={() => shareProject(openProject)} />}
                 />
-                <View style={{ borderRadius: ui(20), overflow: "hidden", backgroundColor: art.pale2 }}>
+                <View style={{ borderRadius: ui(20), overflow: "hidden", backgroundColor: images.length ? art.pale2 : "transparent" }}>
                   {images.length ? (
                     <>
                       <ScrollView
@@ -14675,8 +14634,8 @@ function ProjectsScreen({ navigation, route }) {
                       </View>
                     </>
                   ) : (
-                    <View style={{ height: ui(180), alignItems: "center", justifyContent: "flex-end" }}>
-                      <SunsetIllo id="il-builder" width={Math.round((150 * 392) / 150)} />
+                    <View style={{ height: nls(160), alignItems: "center", justifyContent: "center", backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(20) }}>
+                      <NL.Drawing id={fundIconId({ name: openProject?.title }) === "ob-church" ? "ob-roof" : fundIconId({ name: openProject?.title })} width={nls(110)} />
                     </View>
                   )}
                 </View>
@@ -14686,33 +14645,32 @@ function ProjectsScreen({ navigation, route }) {
                     <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12.5) }}>{[openProject?.churchName, openProject?.fundName].filter(Boolean).join(" \u00b7 ")}</Text>
                   ) : null}
                 </View>
-                <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(12), gap: ui(6) }}>
-                  <SunsetBricks pct={figures.pct} height={ui(10)} />
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: ui(8) }}>
-                    <Text numberOfLines={1} style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>
-                      {`${rands(figures.raised)} ${t("raised")} \u00b7 `}
-                      <Text style={{ color: palette.text }}>{`${rands(figures.toGo)} ${t("to go")}`}</Text>
-                    </Text>
-                    <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{`${figures.pct}% ${t("there")}`}</Text>
-                  </View>
+                {/* artifact "project": the raised amount large, the teal bar, then what is left, days and givers in one line */}
+                <View style={{ gap: nls(8) }}>
+                  <Text style={{ color: NLC.ink }}>
+                    <Text style={{ fontFamily: NLF.light, fontSize: nls(44), letterSpacing: -nls(44) * 0.03 }}>{rands(figures.raised)}</Text>
+                    <Text style={{ fontFamily: NLF.regular, fontSize: nls(15), color: NLC.muted }}>{` ${t("raised")}`}</Text>
+                  </Text>
+                  {figures.target > 0 ? (
+                    <View style={{ height: nls(8), borderRadius: 999, backgroundColor: NLC.soft, overflow: "hidden" }}>
+                      <View style={{ width: `${Math.max(figures.pct ? 3 : 0, figures.pct)}%`, height: "100%", borderRadius: 999, backgroundColor: NLC.teal }} />
+                    </View>
+                  ) : null}
+                  <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>
+                    {[
+                      figures.toGo > 0 ? `${rands(figures.toGo)} ${t("to go")}` : null,
+                      daysLeft !== null ? `${daysLeft} ${daysLeft === 1 ? t("day left") : t("days left")}` : null,
+                      `${givers} ${givers === 1 ? t("person has given") : t("people have given")}`,
+                    ].filter(Boolean).join(" · ")}
+                  </Text>
                 </View>
-                {facts.length ? (
-                  <View style={{ flexDirection: "row", gap: ui(8) }}>
-                    {facts.map((fact) => (
-                      <View key={fact.label} style={{ flex: 1, backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
-                        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(18) }}>{fact.value}</Text>
-                        <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11.5) }}>{fact.label}</Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
                 {summary || story ? (
                   <>
-                    <Mon>{t("About this project")}</Mon>
-                    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14), gap: ui(8) }}>
+                    <NL.Label>{t("About this project")}</NL.Label>
+                    <NL.Card style={{ paddingVertical: nls(12), gap: nls(8) }}>
                       {summary ? <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14), lineHeight: ui(20) }}>{summary}</Text> : null}
                       {story ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13.5), lineHeight: ui(20) }}>{story}</Text> : null}
-                    </View>
+                    </NL.Card>
                   </>
                 ) : null}
               </ScrollView>
@@ -15242,13 +15200,16 @@ function NotificationsScreen({ navigation }) {
     );
   }
 
+  // artifact "alerts": push alerts as a row in a card, Turn on as a button when they are off
   const notificationStatusPanel = !loading && notificationStatusCard ? (
-    <SunsetBanner
-      icon={notificationStatusCard.on ? "notifications-outline" : "notifications-off-outline"}
-      title={notificationStatusCard.title}
-      actionLabel={notificationStatusCard.on ? undefined : notificationsEnabled ? t("Open profile") : t("Turn on")}
-      onAction={notificationStatusCard.on ? undefined : () => navigation.navigate("Profile")}
-    />
+    <NL.Card>
+      <NL.Row
+        first
+        illo="ob-bell"
+        title={notificationStatusCard.title}
+        right={notificationStatusCard.on ? null : <NL.SmallButton solid onPress={() => navigation.navigate("Profile")}>{notificationsEnabled ? t("Open profile") : t("Turn on")}</NL.SmallButton>}
+      />
+    </NL.Card>
   ) : null;
 
   return (
@@ -15256,7 +15217,7 @@ function NotificationsScreen({ navigation }) {
       tabletWide
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Notifications" profile={profile} /> : null}
-      backgroundColor={palette.background}
+      backgroundColor={NLC.paper}
       horizontalPadding={16}
       verticalPadding={12}
       sectionGap={12}
@@ -15264,7 +15225,6 @@ function NotificationsScreen({ navigation }) {
     >
       <Ttl
         title={t("Alerts")}
-        left={<Circ icon="refresh" label={t("Refresh")} onPress={() => load()} />}
         right={<Circ icon="checkmark-done" label={t("Mark all as read")} dot={unreadCount > 0} onPress={onMarkAllRead} />}
       />
       <TwoColumns
@@ -15276,8 +15236,9 @@ function NotificationsScreen({ navigation }) {
 
       {!loading && items?.length
         ? notificationBuckets.map((bucket) => (
-            <View key={bucket.key} style={{ gap: ui(8) }}>
-              <Mon>{t(bucket.label)}</Mon>
+            <View key={bucket.key} style={{ gap: nls(8) }}>
+              <NL.Label>{t(bucket.label)}</NL.Label>
+              <NL.Card>
               {bucket.rows.map((n, index) => {
                 const isUnread = !n.readAt && n.read !== true;
                 const serviceAction = serviceActionForNotification(n);
@@ -15285,34 +15246,37 @@ function NotificationsScreen({ navigation }) {
                 const data = notificationDataFor(n);
                 const typeKey = String(n?.type || data?.type || data?.kind || "").trim().toLowerCase();
                 const isLiveService = Boolean(serviceAction) && typeKey.includes("live");
+                const visitingAsk = !serviceAction && visitingAskForNotification(n);
                 return (
-                  <TxRow
-                    key={String(n.id || `${bucket.key}-${index}`)}
-                    icon={notificationIlloFor(n)}
-                    title={n.title || t("Notification")}
-                    meta={notificationMetaFor(n)}
-                    onPress={() => openNotification(n)}
-                    trailing={
-                      isUnread ? (
-                        <Animated.View style={{ width: ui(8), height: ui(8), borderRadius: ui(4), backgroundColor: palette.brand, opacity: isLiveService ? liveDotPulse : 1 }} />
-                      ) : null
-                    }
-                  >
+                  <View key={String(n.id || `${bucket.key}-${index}`)} style={index ? { borderTopWidth: 1, borderTopColor: NLC.line } : null}>
+                    <NL.Row
+                      first
+                      illo={notificationIlloFor(n)}
+                      title={n.title || t("Notification")}
+                      detail={notificationMetaFor(n)}
+                      onPress={() => openNotification(n)}
+                      right={
+                        isUnread ? (
+                          <Animated.View style={{ width: nls(8), height: nls(8), borderRadius: nls(4), backgroundColor: NLC.teal, opacity: isLiveService ? liveDotPulse : 1 }} />
+                        ) : null
+                      }
+                    />
                     {serviceAction ? (
-                      <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(8) }}>
-                        <SmallButton label={serviceActionLabels.primaryLabel} onPress={() => openServiceNotificationAction(n, serviceActionLabels.primaryAction)} />
-                        <SmallButton label={serviceActionLabels.secondaryLabel} tone="ghost" onPress={() => openServiceNotificationAction(n, serviceActionLabels.secondaryAction)} />
+                      <View style={{ flexDirection: "row", gap: nls(6), marginLeft: nls(52), marginBottom: nls(10) }}>
+                        <NL.SmallButton solid onPress={() => openServiceNotificationAction(n, serviceActionLabels.primaryAction)}>{serviceActionLabels.primaryLabel}</NL.SmallButton>
+                        <NL.SmallButton onPress={() => openServiceNotificationAction(n, serviceActionLabels.secondaryAction)}>{serviceActionLabels.secondaryLabel}</NL.SmallButton>
                       </View>
                     ) : null}
-                    {!serviceAction && visitingAskForNotification(n) ? (
-                      <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(8) }}>
-                        <SmallButton label={t("Yes, it's me")} onPress={() => answerVisitingAsk(n, "YES")} />
-                        <SmallButton label={t("Not me")} tone="ghost" onPress={() => answerVisitingAsk(n, "NO")} />
+                    {visitingAsk ? (
+                      <View style={{ flexDirection: "row", gap: nls(6), marginLeft: nls(52), marginBottom: nls(10) }}>
+                        <NL.SmallButton solid onPress={() => answerVisitingAsk(n, "YES")}>{t("Yes, it's me")}</NL.SmallButton>
+                        <NL.SmallButton onPress={() => answerVisitingAsk(n, "NO")}>{t("Not me")}</NL.SmallButton>
                       </View>
                     ) : null}
-                  </TxRow>
+                  </View>
                 );
               })}
+              </NL.Card>
             </View>
           ))
         : null}
@@ -15335,7 +15299,7 @@ function NotificationsScreen({ navigation }) {
 
 function ProfileScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
-  const { t } = useI18n();
+  const { t, lang: profileLang } = useI18n();
   const {
     profile,
     refreshProfile,
@@ -16091,11 +16055,7 @@ function ProfileScreen({ navigation, route }) {
       backgroundColor={palette.background}
     >
       {profileWorkspace === "overview" && !requireCompletion ? (
-        <Ttl
-          title={t("Profile")}
-          left={isChurchAdmin ? <Circ icon="chevron-back" label={t("Back")} onPress={() => adminBack(navigation)} /> : null}
-          right={<Circ icon="create-outline" label={t("Edit personal details")} onPress={() => setProfileWorkspace("details")} />}
-        />
+        isChurchAdmin ? <Ttl title={t("Profile")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => adminBack(navigation)} />} /> : null
       ) : profileWorkspace === "details" ? (
         workspaceTitle({ title: requireCompletion ? t("Complete profile") : t("Personal details") })
       ) : profileWorkspace === "communications" ? (
@@ -16113,42 +16073,41 @@ function ProfileScreen({ navigation, route }) {
       {!requireCompletion && profileWorkspace === "overview" ? (
         <TwoColumns
           left={<>
-          <MemberCard
-            name={profileDisplayName}
-            church={profileChurchName}
-            avatar={profilePhotoDataUrl || profile?.profilePhotoDataUrl ? <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={ui(56)} /> : <SunsetAvatar size={ui(56)} name={profileDisplayName} />}
-            stats={memberCardStats.map((stat) => ({ ...stat, label: t(stat.label) }))}
-          />
+          {/* artifact "profile": the person in a card (initials, name, church · member, Edit), then Account and
+              Church as rows in one card each, Log out at the foot */}
+          <NL.Card style={{ paddingVertical: nls(12), flexDirection: "row", alignItems: "center", gap: nls(12) }}>
+            {profilePhotoDataUrl || profile?.profilePhotoDataUrl ? <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={nls(52)} /> : <SunsetAvatar size={nls(52)} name={profileDisplayName} />}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(18) }}>{profileDisplayName}</Text>
+              <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{[profileChurchName, t("member")].filter(Boolean).join(" · ")}</Text>
+            </View>
+            <NL.SmallButton style={{ alignSelf: "center" }} onPress={() => setProfileWorkspace("details")}>{t("Edit")}</NL.SmallButton>
+          </NL.Card>
 
-          <Mon>{t("Account")}</Mon>
-          <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-profile" title={t("Personal details")} onPress={() => setProfileWorkspace("details")} />
-            <TxRow icon="ob-bell" title={t("Notifications")} onPress={() => setProfileWorkspace("communications")} />
-            <TxRow icon="ob-qr" title={t("Security")} onPress={() => setProfileWorkspace("security")} />
-          </View>
-          <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-globe" title={t("Language")} onPress={() => setProfileWorkspace("language")} />
-            <TxRow icon="ob-more" title={t("Login shortcuts")} onPress={() => setProfileWorkspace("shortcuts")} />
-          </View>
+          <NL.Label>{t("Account")}</NL.Label>
+          <NL.Card>
+            <NL.Row first illo="ob-profile" title={t("Personal details")} onPress={() => setProfileWorkspace("details")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-bell" title={t("Notifications")} onPress={() => setProfileWorkspace("communications")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-qr" title={t("Security")} onPress={() => setProfileWorkspace("security")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-globe" title={t("Language")} detail={(LANGUAGES.find((l) => l.code === profileLang) || LANGUAGES[0]).label} onPress={() => setProfileWorkspace("language")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-more" title={t("Login shortcuts")} onPress={() => setProfileWorkspace("shortcuts")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+          </NL.Card>
 
           </>}
           right={<>
-          <Mon>{t("Church")}</Mon>
-          <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-qr" title={t("My Churpay pass")} meta={t("Check in at any Churpay church")} onPress={() => navigation.navigate("ChurpayPass")} />
-            <TxRow icon="ob-coins" title={t("Recurring plans")} onPress={() => navigation.navigate("RecurringGivings")} />
-            <TxRow icon="ob-gift" title={t("My pledges")} meta={t("What you promised and what is left")} onPress={() => navigation.navigate("Pledges")} />
-            {isChurchAdmin ? <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} /> : null}
-            {canOpenStaffDesk ? <TxRow icon="ob-qr" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
-          </View>
+          <NL.Label>{t("Church")}</NL.Label>
+          <NL.Card>
+            <NL.Row first illo="ob-cal" title={t("Monthly giving")} onPress={() => navigation.navigate("RecurringGivings")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-checklist" title={t("My pledges")} onPress={() => navigation.navigate("Pledges")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-qr" title={t("My Churpay pass")} detail={t("Check in at any Churpay church")} onPress={() => navigation.navigate("ChurpayPass")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            {isChurchAdmin ? <NL.Row illo="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} /> : null}
+            {canOpenStaffDesk ? <NL.Row illo="ob-qr" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} /> : null}
+          </NL.Card>
 
-          <AltRow
-            style={{ marginTop: ui(6) }}
-            actions={[
-              { label: t("Log out"), onPress: onLogout },
-              { label: t("Sign out all devices"), onPress: onSignOutAllDevices, muted: true },
-            ]}
-          />
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: nls(8), marginTop: nls(6) }}>
+            <NL.SmallButton onPress={onLogout}>{t("Log out")}</NL.SmallButton>
+            <NL.SmallButton onPress={onSignOutAllDevices}>{t("Sign out all devices")}</NL.SmallButton>
+          </View>
           </>}
         />
       ) : null}
