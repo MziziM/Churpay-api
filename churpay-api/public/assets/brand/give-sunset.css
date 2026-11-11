@@ -178,3 +178,58 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 @media (min-width: 1180px) {
   .project-mode .wrap { max-width: 1140px !important; }
 }
+
+/* ===== new look (public pages demo BYrtXLFuHsi46SqeyeFgJq, founder 2026-11-11) =====
+   Paper; the church's own card (cover edge to edge, logo on its edge, name); the giving form in one white card with a
+   hairline; funds and choices teal when chosen; labels above white fields; the one black button. Every id the page
+   script uses stays; only the look changes. */
+@font-face{font-family:"IBM Plex Mono";src:url("/assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@media not (prefers-color-scheme:dark){:root{
+  --cp-bg:#F4F5F3;--cp-surface:#FFFFFF;--cp-line:#E1E4E1;--cp-text:#121514;--cp-text-muted:#5B6360;--cp-text-faint:#666E6B;
+  --cp-teal-deep:#067A6C;--cp-teal-soft:#E3F4F1;--cp-action:#121514;--cp-pale:#F0F2F0;--cp-pale2:#F0F2F0;--cp-art:#09A895;--cp-art-dark:#121514;
+  --cp-sky:#F0F2F0;--cp-bad-bg:#FBE9E7;--cp-bad:#B3261E;--cp-shadow:none}}
+.wrap,.project-mode .wrap{max-width:480px!important}
+/* the church's own card */
+.sun-church-hd.has-logo{background:var(--cp-surface);border:1px solid var(--cp-line);border-radius:22px;overflow:hidden;padding:0 0 16px;gap:6px;align-items:center}
+.sun-church-hd.has-logo img.wm{display:none}
+.sun-church-hd.has-cover .cover{align-self:stretch;height:150px;border-radius:0}
+.sun-church-hd.has-logo .big{width:84px;height:84px;border:1px solid var(--cp-line);box-shadow:0 0 0 5px var(--cp-surface)}
+.sun-church-hd.has-cover .big{margin-top:-42px}
+.sun-church-hd.has-logo .big img{width:72px;height:72px}
+.sun-church-hd:not(.has-logo){background:transparent;border-radius:0;padding:4px 0 12px;border-bottom:1px solid var(--cp-line)}
+/* the giving form in one white card */
+#giveForm{background:var(--cp-surface);border:1px solid var(--cp-line);border-radius:22px;padding:18px;gap:14px}
+.title,.project-mode .title{font-weight:600!important;letter-spacing:-.03em}
+/* funds: white tiles with a hairline, teal once chosen */
+.sun-fund{border:1px solid var(--cp-line);box-shadow:none;padding:10px 4px 8px}
+.sun-fund.on{box-shadow:none;border:2px solid var(--cp-teal);background:var(--cp-teal-soft)}
+/* the amount: light and large; quick amounts and how often as pills, teal once chosen */
+.amount-display .currency{color:var(--cp-text-muted)!important}
+.amount-display .amount-value{font-weight:300!important;letter-spacing:-.04em}
+.sun-quick button{height:36px;background:var(--cp-surface);box-shadow:inset 0 0 0 1.5px var(--cp-line);font-size:13.5px}
+.sun-quick button.on{background:var(--cp-teal-soft);color:var(--cp-teal-deep);box-shadow:inset 0 0 0 1.5px var(--cp-teal);font-weight:600}
+.frequency-tabs{box-shadow:inset 0 0 0 1px var(--cp-line)}
+.frequency-tab.is-active{background:var(--cp-teal-soft)!important;color:var(--cp-teal-deep)!important;font-weight:600!important}
+/* fields: the label above, a white field with a hairline */
+.field,#visitorDetails .field,.payment-method-field{background:transparent;box-shadow:none;border-radius:0;padding:0;gap:7px}
+.field span{font-size:14.5px!important;font-weight:500;color:var(--cp-text)!important}
+.field input,.field select{background:#fff!important;border:1.5px solid var(--cp-line)!important;border-radius:14px!important;padding:0 14px!important;min-height:48px;font-weight:400}
+.field input:focus,.field select:focus{border-color:var(--cp-text)!important;box-shadow:0 0 0 3px var(--cp-teal-soft)!important}
+.member-checkout{border:1px solid var(--cp-line)!important;box-shadow:none}
+.member-checkout-avatar{background:var(--cp-pale2)!important;color:var(--cp-text)!important}
+/* the breakdown and the one black button */
+.fee-list,.giving-fee-list,.project-mode .fee-list{border:1px solid var(--cp-line)!important;box-shadow:none}
+.fee-list li.total strong{color:var(--cp-text)}
+.btn,#payBtn,.project-mode .btn{background:var(--cp-action)!important;height:52px;font-size:15px!important;font-weight:600!important}
+.btn.ghost,#openAppBtn{box-shadow:inset 0 0 0 1.5px var(--cp-line)!important}
+/* projects and the shop in the same look */
+.project-story-intro,.project-panel,.shop-item{border:1px solid var(--cp-line)!important;box-shadow:none!important}
+.project-story-meta,.project-chip{background:transparent!important;color:var(--cp-text-muted)!important;font:12px "IBM Plex Mono",ui-monospace,monospace!important;letter-spacing:.08em;text-transform:uppercase;padding:0!important}
+.project-story-progress span,.project-progress span{background:var(--cp-teal-deep)!important}
+.project-sticky-cta button,.shop-chip.is-active,.shop-chip[aria-pressed="true"]{background:var(--cp-action)!important}
+@media (min-width:900px){
+  html,body{background:var(--cp-bg)!important}
+  .card,.project-mode .card,.summary-card,.project-mode .summary-card{border:1px solid var(--cp-line)!important;box-shadow:none!important}
+  /* on a wide screen the column is already a card: the form inside it is not a second box */
+  #giveForm{border:0;padding:0;background:transparent}
+}
