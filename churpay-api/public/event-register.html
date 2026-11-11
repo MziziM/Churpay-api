@@ -327,10 +327,34 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           grid-template-columns: 1fr;
         }
       }
+      /* ===== new look (public pages demo, founder 2026-11-11): the church's own card on top, then white cards with a
+         hairline, labels above the fields, teal for what is chosen, the one black button ===== */
+      @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+      :root{--bg:#F4F5F3;--card:#FFFFFF;--soft:#E3F4F1;--warm:#F0F2F0;--border:#E1E4E1;--text:#121514;--muted:#5B6360;--primary:#09A895;--primary-dark:#067A6C;--danger:#B3261E;--shadow:none}
+      body{font-family:"Figtree",-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+      .wrap{max-width:560px}
+      .card{grid-template-columns:1fr;border-radius:22px;padding:20px;box-shadow:none}
+      .card::before{display:none}
+      h1{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+      .brandbar span{font:12px "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;border:0;background:transparent;padding:0}
+      form{background:var(--card);border-radius:22px}
+      label{font-size:14.5px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--text)}
+      input,select,textarea{border:1.5px solid var(--border);border-radius:14px}
+      input:focus,select:focus,textarea:focus{border-color:var(--text);box-shadow:0 0 0 3px var(--soft)}
+      button{font-weight:600}
+      button.primary{background:var(--text);color:#fff}
+      button.primary:hover{background:#000}
+      button.secondary{border-width:1.5px}
+      .type-opt{border-radius:16px}
+      .type-opt.on{background:var(--soft);border-color:var(--primary)}
+      .msg{border-radius:16px}
     </style>
-  </head>
+    <link rel="stylesheet" href="/assets/newlook/public-pages.css?v=c5e49a822995" />
+    <script src="/assets/newlook/church-card.js?v=6ba23f57cef4"></script>
+</head>
   <body>
     <main class="wrap">
+      <div id="churchCard" hidden style="margin-bottom:14px"></div>
       <header class="brandbar">
         <img src="/assets/brand/churpay-brandheader.png?v=20260510email4" alt="Churpay" />
         <span>Secure church event registration</span>
@@ -540,6 +564,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           throw new Error(data?.error || "Could not load event.");
         }
         currentEvent = data.event;
+        if (window.ChurpayChurchCard && data.event.churchId) window.ChurpayChurchCard.mount(document.getElementById("churchCard"), data.event.churchId, { replace: document.querySelector(".brandbar") });
         titleEl.textContent = data.event.title || "Event registration";
         whenEl.textContent = `When: ${formatDate(data.event.startsAt)}`;
         venueEl.textContent = data.event.venue ? `Venue: ${data.event.venue}` : "";
