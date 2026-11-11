@@ -741,7 +741,7 @@
   var HOME_GO = { sunday: ['life', 'Services'], care: ['life', 'Care'], close: ['giving', 'Overview'], awaiting: ['giving', 'Transactions'], performance: ['giving', 'Reports'], recon: ['giving', 'Expenses'], timeline: ['giving', 'Overview'], calendar: ['life', 'Services'], recent: ['giving', 'Transactions'], s18: ['giving', 'Transactions'], life: ['life', 'Attendance'] };
   function homeArrow(k, html) { var go = HOME_GO[k]; if (!go || !html) return html; return html.replace('<div class="ic"><span class="ic-go">', '<div class="ic"><span class="ic-go" data-go-panel="' + go[0] + '" data-go-section="' + go[1] + '">').replace('<em class="ic-t">See all</em>', '<em class="ic-t">' + esc(go[1] === 'Overview' ? 'Finance' : go[1]) + '</em>'); }
   function homeAssemble(blocks) {
-    Object.keys(blocks).forEach(function (k) { blocks[k] = homeArrow(k, blocks[k]); });
+    Object.keys(blocks).forEach(function (k) { blocks[k] = homeArrow(k, blocks[k]); if (blocks[k]) blocks[k] = blocks[k].replace('<section ', '<section data-home="' + k + '" '); });
     var lay = homeLayout(); var visible = lay.order.filter(function (k) { return lay.on[k] && blocks[k]; });
     var rows = []; for (var i = 0; i < visible.length; i += 3) rows.push(visible.slice(i, i + 3));
     var html = rows.map(function (r, i) { return '<div class="nv-grid ' + (i === 0 ? 'hy' : 'hy2') + '">' + r.map(function (k) { return blocks[k]; }).join('') + '</div>'; }).join('');
