@@ -56,8 +56,10 @@
     $('.sun-church-hd', card).setAttribute('data-html', html);
     var title = $('#title'), sub = $('#subtitle');
     if (title && c.name && !document.body.classList.contains('project-mode')) {
-      title.textContent = 'Give to ' + c.name;
-      if (sub && c.welcomeLine) { sub.textContent = c.welcomeLine; sub.classList.remove('sun-hide'); } else if (sub) sub.classList.add('sun-hide');
+      // write only when the words change: a watcher on the subtitle re-runs this header, so writing the same
+      // welcome line again set it off again and froze the page for every church with a welcome line (2026-11-11)
+      if (title.textContent !== 'Give to ' + c.name) title.textContent = 'Give to ' + c.name;
+      if (sub && c.welcomeLine) { if (sub.textContent !== c.welcomeLine) sub.textContent = c.welcomeLine; sub.classList.remove('sun-hide'); } else if (sub) sub.classList.add('sun-hide');
     }
   }
 
