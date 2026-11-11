@@ -369,6 +369,12 @@
         d = Object.assign({}, d, { p: String(d.p || '').replace(/^Week \d+ · /, '') });
       }
       var html = '<div>' + weekLabel + '<h1>' + esc(d.h1) + '</h1><p>' + esc(d.p) + '</p><div class="sun-line">' + svg(d.ob) + '<div><b>' + esc(d.b) + '</b><span>' + esc(d.s) + '</span></div>' + (d.chip ? (d.act ? '<a class="chip" data-hero-act="' + esc(d.act) + '">' : '<a class="chip" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '"' + (d.go[2] ? ' data-go-card="' + esc(d.go[2]) + '"' : '') + '>') + esc(d.chip) + '</a>' : '') + '</div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
+      // Home (portal demo): the week, the greeting and one line, with Change the look and Service plan beside them —
+      // no inner Sunday box (This Sunday is the first card under it)
+      if (IS_ADMIN && tab === 'home') {
+        var planBtn = d.chip ? (d.act ? '<a class="btn solid" data-hero-act="' + esc(d.act) + '">' : '<a class="btn solid" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '"' + (d.go[2] ? ' data-go-card="' + esc(d.go[2]) + '"' : '') + '>') + esc(d.chip) + '</a>' : '';
+        html = '<div class="hello-in"><div>' + weekLabel + '<h1>' + esc(d.h1).replace(/, ([^,]+)$/, ', <b>$1</b>') + '</h1><p>' + esc(d.p) + '</p></div><div class="hello-btns"><a class="btn ghost" data-go-panel="admin" data-go-section="Branding">Change the look</a>' + planBtn + '</div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
+      }
       // Home carries the same church header as the member app (founder 2026-10-28): cover photo, logo centred on it, name, welcome line
       var ownLook = IS_ADMIN && tab === 'home' ? heroLook() : null;
       if (ownLook) html = '<div class="church-hd">' + (ownLook.cover ? '<div class="church-cover" style="background-image:url(&quot;' + esc(ownLook.cover) + '&quot;);background-position:' + esc(ownLook.focus) + '"></div>' : '') + (ownLook.logo ? '<div class="church-logo"><img alt="" src="' + esc(ownLook.logo) + '"></div>' : '') + '<b>' + esc(churchName() || 'Your church') + '</b>' + (ownLook.welcome ? '<span>' + esc(ownLook.welcome) + '</span>' : '') + '</div>' + html.replace('<div class="greet-art">' + svg(d.il, d.vb) + '</div>', '');
@@ -622,7 +628,9 @@
   /* One Home for the pastor and the admin at the same time: Sunday, what needs a person, and the money side by
      side. The order puts "now" first (this Sunday, waiting items, month close), then people and giving, then the
      bookkeeping. Anyone can rearrange it in Customise Home. */
-  var HOME_DEFAULT = ['sunday', 'awaiting', 'close', 'care', 'performance', 'life', 'calendar', 'recent', 'recon', 'timeline', 's18', 'news'];
+  // new look (portal demo, founder 2026-11-11 "see how minimal"): five cards by default — This Sunday, Awaiting you, the
+  // month close, then Giving by week and Church Life this week; the rest stay one tap away in Customise Home
+  var HOME_DEFAULT = ['sunday', 'awaiting', 'close', 'performance', 'life'];
   /* "What's new from Churpay" (2026-10-09): the owner's published notes, fetched once per visit; a note newer than the
      last visit is marked New */
   var NEWS = null, NEWS_LOADING = false;
