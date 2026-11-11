@@ -1,50 +1,17 @@
-// Member Home in the new look (founder 2026-11-11: "everything going forward should be like artifacts with churpay
-// teal color"). Built to the member app artifact (6CubUAhqeX4yPBzB1ov6u8, screen "home"): one card with the church's
-// cover, logo and name (or its name and a drawing when there is no cover), the greeting and what you gave this year,
-// the church's links; six tiles (Give in ink, Scan, Check in, Apologies, Prayer, Children); then This Sunday and a
-// project in one card. Giving itself moved to its own screen (GiveForm), as in the artifact.
+// Member Home in the new look. Since 2026-11-11 it copies the sign-in screen (founder: "prefer the right hand side
+// design", "uniformity is the order of the day"): the church's own top (ChurchTop: cover, logo, name, welcome line),
+// "Welcome back to <church>.", six tiles (Give in teal, Scan, Check in, Apologies, Prayer, Children), then This Sunday
+// and a project. Giving itself has its own screen (GiveForm).
 import React, { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { Screen } from "../../components/ui/Screen";
 import { C, F, s } from "../../components/newlook/tokens";
-import { Card, Drawing, Row, SmallButton } from "../../components/newlook/parts";
+import { Card, Row, SmallButton } from "../../components/newlook/parts";
 import { ChurchTop, churchTopScreenProps } from "../../components/newlook/ChurchTop";
+import { Tile as SunsetTile } from "../../components/ui/sunset";
+import { contentWidthFor, tilesAcross, ui, useWindowWidth } from "../../components/ui/scale";
 import { listChurchLifeServices, listChurpayProjects } from "../../api";
 import { useI18n } from "../../lib/i18n";
-
-const hit = ({ pressed }) => (pressed ? { opacity: 0.85, transform: [{ scale: 0.98 }] } : null);
-
-// a home tile (.k-tile): drawing over a word; the main one (Give) is ink
-function Tile({ illo, label, main = false, onPress }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={(st) => [
-        {
-          flexBasis: "31%",
-          flexGrow: 1,
-          backgroundColor: main ? C.ink : C.white,
-          borderWidth: 1,
-          borderColor: main ? C.ink : C.line,
-          borderRadius: s(16),
-          paddingTop: s(10),
-          paddingBottom: s(8),
-          paddingHorizontal: s(4),
-          alignItems: "center",
-          gap: s(4),
-        },
-        hit(st),
-      ]}
-    >
-      <Drawing id={illo} width={s(42)} paper={main ? C.ink : C.white} ink={main ? C.white : undefined} />
-      <Text style={{ fontFamily: F.medium, fontSize: s(12.5), color: main ? C.white : C.ink }} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function timeOf(iso) {
@@ -94,6 +61,10 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
   }, []);
 
   const links = Array.isArray(churchLook?.links) ? churchLook.links : [];
+  // tiles sized exactly as on the sign-in screen (LoginHomeScreen tileWidth)
+  const windowWidth = useWindowWidth();
+  const tilesPerRow = tilesAcross(3, windowWidth);
+  const tileWidth = Math.floor((contentWidthFor(windowWidth) - ui(16) * 2 - ui(10) * (tilesPerRow - 1)) / tilesPerRow);
   const lifeTool = (openAction, extra) => navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { openAction, ...(extra || {}) } });
 
   // the project line: what is left and how many days (cover artifact: "R67 700 to go · 19 days"); the bar shows how far
@@ -130,20 +101,19 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
     <Screen
       bottomBar={bottomBar}
       backgroundColor={C.paper}
-      horizontalPadding={s(16)}
+      horizontalPadding={ui(16)}
       verticalPadding={s(10)}
       sectionGap={s(12)}
-      {...churchTopScreenProps(churchLook?.coverUrl, s(16))}
+      {...churchTopScreenProps(churchLook?.coverUrl, ui(16))}
     >
-      <ChurchTop churchName={churchName} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} logoUri={logoUri} welcomeLine={churchLook?.welcomeLine} pad={s(16)} />
+      <ChurchTop churchName={churchName} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} logoUri={logoUri} welcomeLine={churchLook?.welcomeLine} pad={ui(16)} />
 
       <View style={{ gap: s(2) }}>
+        {/* founder 2026-11-11: Home copies the sign-in screen ("prefer the right hand side design") — the same
+            two-line welcome to the church, the same tiles, Give in teal */}
         <Text style={{ fontFamily: F.light, fontSize: s(34), letterSpacing: -s(34) * 0.03, lineHeight: s(36), color: C.ink }}>
-          {t("Welcome back,")} <Text style={{ fontFamily: F.semibold }}>{firstName ? `${firstName}.` : t("friend.")}</Text>
+          {churchName ? <>{t("Welcome back to")}{"\n"}<Text style={{ fontFamily: F.semibold }}>{`${churchName}.`}</Text></> : t("Welcome back to your church.")}
         </Text>
-        {givenThisYear > 0 ? (
-          <Text style={{ fontFamily: F.regular, fontSize: s(13), color: C.muted }}>{`${money(givenThisYear).replace(/,00$/, "")} ${t("given this year")} · ${t("18A in February")}`}</Text>
-        ) : null}
         {links.length ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: s(6), marginTop: s(6) }}>
             {links.map((link) => (
@@ -155,13 +125,13 @@ export default function NewLookHome({ navigation, churchName, churchLook, logoUr
         ) : null}
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: s(8) }}>
-        <Tile illo="ob-coins" label={t("Give")} main onPress={onGive} />
-        <Tile illo="ob-qr" label={t("Scan")} onPress={() => lifeTool("checkin", { checkInMethod: "QR" })} />
-        <Tile illo="ob-phone" label={t("Check in")} onPress={() => lifeTool("checkin")} />
-        <Tile illo="ob-cal" label={t("Apologies")} onPress={() => lifeTool("apologies")} />
-        <Tile illo="ob-pray" label={t("Prayer")} onPress={() => lifeTool("prayer")} />
-        <Tile illo="ob-child" label={t("Children")} onPress={() => lifeTool("children")} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(10) }}>
+        <SunsetTile icon="ob-coins" label={t("Give")} tone="give" style={{ width: tileWidth }} onPress={onGive} />
+        <SunsetTile icon="ob-qr" label={t("Scan")} style={{ width: tileWidth }} onPress={() => lifeTool("checkin", { checkInMethod: "QR" })} />
+        <SunsetTile icon="ob-phone" label={t("Check in")} style={{ width: tileWidth }} onPress={() => lifeTool("checkin")} />
+        <SunsetTile icon="ob-cal" label={t("Apologies")} style={{ width: tileWidth }} onPress={() => lifeTool("apologies")} />
+        <SunsetTile icon="ob-pray" label={t("Prayer")} style={{ width: tileWidth }} onPress={() => lifeTool("prayer")} />
+        <SunsetTile icon="ob-child" label={t("Children")} style={{ width: tileWidth }} onPress={() => lifeTool("children")} />
       </View>
 
       {/* This Sunday with its time in an ink chip; the project with what is left and its teal bar (cover artifact) */}

@@ -244,7 +244,7 @@ export default function LoginHomeScreen({ navigation }) {
             onPress={() => goForm({ lastMethod: last?.method })}
           />
           {tiles.map((tile) => (
-            <Tile key={tile.key} label={t(tile.label)} icon={tile.icon} tone="default" style={{ width: tileWidth }} onPress={routes[tile.key]} />
+            <Tile key={tile.key} label={t(tile.label)} icon={tile.icon} tone={tile.key === "give" ? "give" : "default"} style={{ width: tileWidth }} onPress={routes[tile.key]} />
           ))}
         </View>
 
