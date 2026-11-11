@@ -1,0 +1,92 @@
+---
+// The site's motion, after the reference video the new look came from (founder 2026-11-11: "animate the website to be
+// more interactive ... just like the video"): Apple for animation — things glide up as you scroll to them, one after
+// another, and the headline reveals line by line — and Framer for micro-interactions — cards lift a little under the
+// pointer, buttons press in. Calm ease-out only: no count-ups, glows or invented live widgets. Nothing moves for
+// people who ask for less motion, and nothing stays hidden if this script does not run.
+---
+<style is:global>
+  html.motion [data-rv]{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform 1s cubic-bezier(.2,.7,.2,1);transition-delay:var(--rv,0ms)}
+  html.motion [data-rv].in{opacity:1;transform:none}
+  html.motion .hero h1 .ln{display:block;overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}
+  html.motion .hero h1 .ln > span{display:block;transform:translateY(105%);animation:lnup 1.1s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:var(--ln,0ms)}
+  @keyframes lnup{to{transform:none}}
+  /* the app's steps play by themselves while in view; a thin line fills under the step on screen */
+  .steps.auto .step{position:relative}
+  .steps.auto .step[aria-selected="true"]::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:currentColor;transform-origin:left;animation:stepfill var(--step-ms,4200ms) linear forwards}
+  @keyframes stepfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  /* micro-interactions */
+  .nb,.snav-cta,.btn,.chip,.tile,.rbtn{transition:transform .18s cubic-bezier(.2,.7,.2,1),background .2s,border-color .2s,color .2s}
+  .nb:active,.btn:active,.chip:active,.tile:active,.rbtn:active{transform:scale(.97)}
+  @media (hover:hover){
+    .flow .node,.marks > div,.facts > div,.more figure,.ch-list li,.pcard,.grid > *{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s cubic-bezier(.2,.7,.2,1),border-color .2s}
+    .flow .node:hover,.more figure:hover,.pcard:hover,.grid > *:hover{transform:translateY(-4px);box-shadow:0 18px 40px -24px rgba(18,21,20,.28)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html.motion [data-rv]{opacity:1!important;transform:none!important;transition:none!important}
+    html.motion .hero h1 .ln > span{transform:none!important;animation:none!important}
+    .steps.auto .step::after{display:none}
+    .nb:active,.btn:active,.chip:active,.tile:active,.rbtn:active{transform:none}
+  }
+</style>
+<script is:inline>
+(function(){
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce||!('IntersectionObserver' in window)) return;
+  var root=document.documentElement; root.classList.add('motion');
+
+  // the home headline: each line slides up out of its own mask
+  var h1=document.querySelector('.hero h1');
+  if(h1&&!h1.querySelector('.ln')){
+    var parts=h1.innerHTML.split(/<br\s*\/?>/i);
+    h1.innerHTML=parts.map(function(p,i){return '<span class="ln"><span style="--ln:'+(120+i*140)+'ms">'+p+'</span></span>';}).join('');
+  }
+
+  // what glides in: each section's blocks, and the items of a row one after another
+  var ROWS='.facts,.flow,.marks,.more,.steps,.grid,.filters,.ch-list,.tiles,.cards,.faq,.list,ol,ul.qs';
+  var seen=[];
+  function mark(el,delay){ if(!el||el.hasAttribute('data-rv')||el.closest('.nav,.snav,.sfoot,header')) return; el.setAttribute('data-rv',''); if(delay) el.style.setProperty('--rv',delay+'ms'); seen.push(el); }
+  document.querySelectorAll('main section, main > .wrap:not(.hero), main > div:not(.hero) > section').forEach(function(sec){
+    Array.prototype.forEach.call(sec.children,function(child){
+      if(child.tagName==='SCRIPT'||child.tagName==='STYLE') return;
+      if(child.matches(ROWS)){ Array.prototype.forEach.call(child.children,function(item,i){ mark(item,Math.min(i,7)*90); }); }
+      else mark(child,0);
+    });
+  });
+  // every other page keeps its content in body > .w: each block glides in; a block holding a row of items lets the
+  // items come one after another instead (two levels deep at most)
+  function block(el,depth){
+    if(!el||el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.hidden) return;
+    if(el.matches(ROWS)){ Array.prototype.forEach.call(el.children,function(item,i){ mark(item,Math.min(i,7)*90); }); return; }
+    if(depth<2&&el.querySelector(ROWS)){ Array.prototype.forEach.call(el.children,function(c){ block(c,depth+1); }); return; }
+    mark(el,0);
+  }
+  document.querySelectorAll('body > .w > *').forEach(function(el){ block(el,0); });
+  // the hero's product stage and the three facts under it
+  var stage=document.querySelector('.hero .stage'); if(stage){ mark(stage,260); }
+
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  },{rootMargin:'0px 0px -8% 0px',threshold:0.08});
+  seen.forEach(function(el){ io.observe(el); });
+  // never leave anything hidden: on every scroll (and once the page settles) show what is in view or already scrolled
+  // past, however fast someone scrolls or jumps to a section
+  var sweeping=false;
+  function sweep(){ sweeping=false; var lim=window.innerHeight*0.94; for(var i=0;i<seen.length;i++){ var el=seen[i]; if(!el.classList.contains('in')&&el.getBoundingClientRect().top<lim){ el.classList.add('in'); io.unobserve(el); } } }
+  window.addEventListener('scroll',function(){ if(!sweeping){ sweeping=true; window.setTimeout(sweep,60); } },{passive:true});
+  window.addEventListener('load',sweep); window.setTimeout(sweep,1200);
+
+  // the app's steps play by themselves while the section is in view; a click takes over
+  var steps=document.querySelector('.steps'); var list=steps?[].slice.call(steps.querySelectorAll('.step')):[];
+  if(list.length>1){
+    var MS=4200, timer=0, stopped=false, visible=false;
+    steps.style.setProperty('--step-ms',MS+'ms');
+    function cur(){ for(var i=0;i<list.length;i++){ if(list[i].getAttribute('aria-selected')==='true') return i; } return 0; }
+    function restartLine(){ var s=list[cur()]; s.style.animation='none'; void s.offsetWidth; s.style.animation=''; steps.classList.remove('auto'); void steps.offsetWidth; steps.classList.add('auto'); }
+    function tick(){ if(stopped||!visible) return; auto=true; list[(cur()+1)%list.length].click(); restartLine(); timer=window.setTimeout(tick,MS); }
+    var auto=false;
+    list.forEach(function(s){ s.addEventListener('click',function(){ if(auto){ auto=false; return; } stopped=true; window.clearTimeout(timer); steps.classList.remove('auto'); }); });
+    new IntersectionObserver(function(es){ es.forEach(function(e){ visible=e.isIntersecting; window.clearTimeout(timer); if(visible&&!stopped){ restartLine(); timer=window.setTimeout(tick,MS); } else steps.classList.remove('auto'); }); },{threshold:0.4}).observe(steps);
+  }
+})();
+</script>

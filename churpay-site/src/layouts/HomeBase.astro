@@ -2,6 +2,7 @@
 import '../styles/tokens.css';
 import '../styles/shell.css';
 import Footer from '../components/Footer.astro';
+import Motion from '../components/Motion.astro';
 import Sprite from '../components/Sprite.astro';
 import CookieBar from '../components/CookieBar.astro';
 const { title = 'Churpay · Church giving app for South African churches', description = 'Online giving for South African churches: members tithe by card or phone, the church gets the records, cash counts and Section 18A certificates. Sunday, sorted.', image = '/og/sunday.png?v=2', noindex = false, jsonld = [] } = Astro.props;
@@ -44,6 +45,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <Sprite />
   <slot />
   <Footer />
+  <Motion />
   <CookieBar />
 </body>
 </html>
