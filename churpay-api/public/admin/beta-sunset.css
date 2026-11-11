@@ -1772,7 +1772,7 @@ body.no-money [data-money]{display:none!important}
 .crm-views-bar.sales-crm-views .page-pill b,.crm-views-bar.sales-crm-views .page-pill.on b,.crm-views-bar .page-pill em{font-family:var(--mono);font-style:normal;font-weight:400;opacity:.7;margin-left:6px;padding:0;background:none;border-radius:0;font-size:12px;color:inherit} /* owner demo: counts as plain mono numbers, no bubble; the second row white inside the header card (founder 2026-11-11) */
 .sales-crm-card > .page-head > div:first-child{display:none}
 .sales-crm-card > .page-head{justify-content:flex-end}
-.sales-crm-card:not(.tools-open) > .page-head .page-head-actions > .btn:not(.crm-more):not(.primary){display:none!important}
+.sales-crm-card:not(.tools-open) > .page-head .page-head-actions > .btn:not(.crm-more):not(.primary):not(.sales-crm-notif-btn){display:none!important}
 .panel[data-panel="pipeline"] > .page-head[data-sunset-head]{display:none}
 /* the filters: a round search box, the province and city as quiet selects */
 .sales-crm-card > .beta-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important;margin:0 0 12px}
@@ -1830,3 +1830,6 @@ body.no-money [data-money]{display:none!important}
 
 /* the Team card on phones: the table scrolls inside its card, the page never scrolls sideways */
 .sales-crm-score-grid>section.card{min-width:0;overflow-x:auto}
+/* CRM Notifications in the header card: the light button beside the black Add a church, as the owner demo (founder 2026-11-11) */
+.panel .page-hd .btn.sales-crm-notif-btn{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+.panel .page-hd .btn.sales-crm-notif-btn:hover{border-color:var(--ink)!important}
