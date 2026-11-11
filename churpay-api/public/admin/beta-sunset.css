@@ -1622,4 +1622,16 @@ body.no-money [data-money]{display:none!important}
 /* the page's own buttons stay (Record giving, Reports); its second heading and line go — the header card names the page */
 .greet.sun.page-hd-card ~ * .sunset-page-head h3,.greet.sun.page-hd-card ~ * .sunset-page-head > div > p,.greet.sun.page-hd-card ~ .sunset-page-head h3{display:none}
 .sunset-page-head{justify-content:flex-end}
+/* forms and pop-ups (new look, forms demo FGHh8ZBWc68qs4FZ3gvfuN): the label above a white 46px field with a hairline,
+   focus ring ink + pale teal; the header has the form's drawing, bold title, one line and a round close */
+:is(.drawer-form,.inline-action-form,.beta-modal,.inline-action-card) label:not(.checkbox-field),:is(.drawer-form,.beta-modal,.inline-action-card) .field:not(.checkbox-field){background:transparent!important;padding:0!important;border-radius:0!important;box-shadow:none!important;font-size:13px!important;font-weight:500!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important;gap:6px!important}
+:is(.drawer-form,.inline-action-form,.beta-modal,.inline-action-card) :is(label,.field) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select){height:46px!important;padding:0 14px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--card)!important;font-size:14.5px!important;font-weight:400!important;color:var(--ink)!important;width:100%;box-shadow:none!important}
+:is(.drawer-form,.inline-action-form,.beta-modal,.inline-action-card) :is(label,.field) textarea{min-height:96px;padding:12px 14px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--card)!important;font-size:14.5px!important;font-weight:400!important;color:var(--ink)!important;width:100%}
+:is(.drawer-form,.inline-action-form,.beta-modal,.inline-action-card) :is(label,.field) :is(input,select,textarea):focus{outline:none!important;border-color:var(--ink)!important;box-shadow:0 0 0 3px var(--teal-pale)!important}
+.beta-modal.beta-form-modal{border-radius:24px!important;padding:22px!important}
+.beta-form-modal__head{display:flex;align-items:center;gap:14px}
+.beta-form-modal__head .form-art svg{width:56px;height:56px;display:block;--so-paper:var(--card)}
+.beta-form-modal__head h3{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.beta-form-modal__head > div{flex:1;min-width:0}
+.beta-form-modal__close{width:36px;height:36px;border-radius:50%!important;border:1px solid var(--line)!important;background:var(--card)!important;display:grid;place-items:center}
 

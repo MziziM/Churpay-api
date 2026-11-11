@@ -833,6 +833,20 @@
   document.addEventListener('beta:live-rendered', function () { try { syncMessageBar(); } catch (_e) {} });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.nv-top .nav, [data-go-panel], .rail')) window.setTimeout(function () { try { syncMessageBar(); } catch (_e) {} }, 80); });
   window.addEventListener('hashchange', function () { try { syncMessageBar(); } catch (_e) {} });
+  // Pop-up forms (new look, forms demo): the header carries a drawing that says what the form is about, chosen from
+  // its title; a form whose title matches nothing keeps a plain header rather than a picture that means something else.
+  var FORM_ART = [[/refund/i, 'ob-statement'], [/giv|gift|tithe|offering|cash|fund|pledge|donat/i, 'ob-coins'], [/expense|invoice|bill|payment|purchase|budget|ledger|journal/i, 'ob-statement'],
+    [/child|kid/i, 'ob-child'], [/member|person|people|visitor|household|follow|admin|access|staff/i, 'ob-people'], [/service|attendance|check/i, 'ob-church'],
+    [/event|ticket|camp/i, 'ob-tent'], [/project/i, 'ob-roof'], [/prayer/i, 'ob-pray'], [/calendar|activity|date/i, 'ob-cal'], [/message|broadcast|sms|whatsapp|email/i, 'ob-mail'], [/form/i, 'ob-checklist']];
+  function dressFormHeads() {
+    $$('.beta-form-modal__head:not([data-art])').forEach(function (head) {
+      head.setAttribute('data-art', '1');
+      var h = $('h3', head); var title = h ? h.textContent : '';
+      var hit = FORM_ART.filter(function (r) { return r[0].test(title); })[0];
+      if (hit) head.insertAdjacentHTML('afterbegin', '<span class="form-art">' + svg(hit[1]) + '</span>');
+    });
+  }
+  if (window.MutationObserver) new MutationObserver(function () { if (document.querySelector('.beta-form-modal__head:not([data-art])')) dressFormHeads(); }).observe(document.body, { childList: true, subtree: true });
   // the header card names the open page: redraw it when a page pill, a tab or a link to a page is clicked
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.section-tabs button, .nv-top .nav, [data-go-panel], [data-go-section]')) window.setTimeout(function () { try { placeHeroes(); } catch (_e) {} }, 60); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-branch-clear]')) { var h = window.betaBranchHelpers; if (h && h.set) h.set(''); } });
