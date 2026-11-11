@@ -8,7 +8,7 @@ import { CardArt, cardArtKind, PayCardRow, SegRow, Row as SunsetRow, Illo as Sun
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider, resolvePalette } from "./src/illustrations";
 import { NEWLOOK_FONTS } from "./src/components/newlook/fonts";
-import NewLookHome from "./src/screens/member/NewLookHome";
+import { ChurchTop, churchTopScreenProps } from "./src/components/newlook/ChurchTop";
 import * as NL from "./src/components/newlook/parts";
 import { C as NLC, F as NLF, s as nls } from "./src/components/newlook/tokens";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
@@ -8046,15 +8046,10 @@ function GiveScreen({ navigation, route }) {
   const givingSummaryText = scheme === "dark" ? Brand.colors.light.text : Brand.colors.dark.text;
   const givingSummaryMuted = scheme === "dark" ? Brand.colors.light.muted : "rgba(250,250,249,0.72)";
   const givingSummarySubtle = scheme === "dark" ? "rgba(0,0,0,0.50)" : "rgba(250,250,249,0.58)";
-  // New look (founder 2026-11-11): the Give tab is Home; giving opens GiveForm. Hooks stay above every early return.
+  // Home = giving only (founder 2026-11-11: "home should continue to be giving only ... no welcome back and other
+  // tiles, those are on when you are trying to login"). The Home tab is the giving form under the church's own top;
+  // GiveForm (opened from a project or a plan) is the same form with a back button.
   const isGiveForm = route?.name === "GiveForm";
-  const showNewLookHome = !isGiveForm && showMemberTabs && activeGivingMode !== "EXTERNAL";
-  const giveFormParams = route?.params?.fundCode || route?.params?.amount || route?.params?.frequency ? route.params : null;
-  useEffect(() => {
-    if (!showNewLookHome || !giveFormParams) return;
-    navigation.navigate("GiveForm", { ...giveFormParams });
-    if (typeof navigation?.setParams === "function") navigation.setParams({ fundCode: undefined, amount: undefined, frequency: undefined, frequencyAt: undefined });
-  }, [showNewLookHome, giveFormParams, navigation]);
   if (activeGivingMode === "EXTERNAL") {
     return <ExternalGivingScreen navigation={navigation} route={route} />;
   }
@@ -8211,25 +8206,6 @@ function GiveScreen({ navigation, route }) {
     </View>
   ) : null;
 
-  // New look (founder 2026-11-11): the Give tab is Home, one card as the member app artifact; giving has its own
-  // screen (GiveForm). A link that brings a fund, an amount or a plan (a project's Support, Recurring) opens GiveForm.
-  if (showNewLookHome) {
-    const firstName = String(profile?.fullName || profile?.full_name || profile?.firstName || "").trim().split(/\s+/)[0] || "";
-    return (
-      <NewLookHome
-        navigation={navigation}
-        churchName={churchName}
-        churchLook={churchLook}
-        logoUri={homeLogoUri}
-        firstName={firstName}
-        givenThisYear={totalGiven}
-        money={money}
-        bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
-        onGive={() => navigation.navigate("GiveForm")}
-      />
-    );
-  }
-
   // The giving form in the new look (member app artifact, screen "give"): header card with back and history, what
   // you gave this year, funds three across (the chosen one teal), the amount, quick amounts and Once / Weekly /
   // Monthly in teal, the suggested tithe, Confirm gift in ink. Branch choice and giving at another church stay.
@@ -8249,17 +8225,22 @@ function GiveScreen({ navigation, route }) {
       horizontalPadding={nls(16)}
       verticalPadding={nls(10)}
       sectionGap={nls(12)}
+      {...(isGiveForm ? {} : churchTopScreenProps(churchLook?.coverUrl, nls(16)))}
     >
-      <NL.HeaderCard
-        illo="ob-coins"
-        title={t("Give")}
-        onBack={isGiveForm ? () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("MemberTabs", { screen: "Give" })) : undefined}
-        right={
-          <NL.CircleButton label={t("Transactions")} onPress={() => navigation.navigate("MemberTransactions")}>
-            ↺
-          </NL.CircleButton>
-        }
-      />
+      {isGiveForm ? (
+        <NL.HeaderCard
+          illo="ob-coins"
+          title={t("Give")}
+          onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("MemberTabs", { screen: "Give" }))}
+          right={
+            <NL.CircleButton label={t("Transactions")} onPress={() => navigation.navigate("MemberTransactions")}>
+              ↺
+            </NL.CircleButton>
+          }
+        />
+      ) : (
+        <ChurchTop churchName={churchName} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} logoUri={homeLogoUri} welcomeLine={churchLook?.welcomeLine} pad={nls(16)} />
+      )}
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate("MemberTransactions")} style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: nls(2) }}>
         <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>
           {t("Given this year")} <Text style={{ fontFamily: NLF.semibold, color: NLC.ink }}>{money(totalGiven)}</Text>

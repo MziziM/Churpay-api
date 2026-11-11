@@ -24,7 +24,7 @@ function initialsOf(name) {
  */
 export function churchTopScreenProps(coverUrl, pad = 0) {
   return String(coverUrl || "").trim()
-    ? { safeAreaEdges: ["right", "bottom", "left"], horizontalPadding: 0, contentContainerStyle: { paddingTop: 0, paddingHorizontal: pad }, bottomBarContainerStyle: { paddingHorizontal: pad } }
+    ? { safeAreaEdges: ["right", "bottom", "left"], horizontalPadding: 0, contentContainerStyle: { paddingTop: 0, paddingHorizontal: pad }, bottomBarContainerStyle: { paddingHorizontal: pad }, footerContainerStyle: { paddingHorizontal: pad } }
     : {};
 }
 
