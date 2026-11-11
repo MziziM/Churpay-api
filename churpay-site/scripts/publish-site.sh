@@ -19,7 +19,7 @@ if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
   (cd "$HERE" && npm run build >/dev/null)
 fi
 [[ -f "$HERE/dist/index.html" ]] || { echo "[site] dist/index.html missing; build failed" >&2; exit 1; }
-grep -q "Sunday, sorted" "$HERE/dist/index.html" || { echo "[site] dist/index.html is not the locked site" >&2; exit 1; }
+grep -Eq "Sunday,( |<br>)(<b>)?sorted" "$HERE/dist/index.html" || { echo "[site] dist/index.html is not the locked site" >&2; exit 1; }
 
 if [[ "${DRY_RUN:-0}" == "1" ]]; then
   rsync -avzn --delete "$HERE/dist/" "$REMOTE:$REMOTE_DIR/" | tail -20
