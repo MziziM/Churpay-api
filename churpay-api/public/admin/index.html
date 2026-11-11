@@ -38,9 +38,9 @@
   <link rel="stylesheet" href="/admin/planning.css?v=20260908classic1" />
   <link rel="stylesheet" href="/admin/classic-workspaces.css?v=20260908classic1" />
   <link rel="stylesheet" href="/admin/styles.css?v=20260901authscene2" />
-  <link rel="stylesheet" href="/assets/brand/portal-auth-sunset.css?v=20261019still1" />
+  <link rel="stylesheet" href="/assets/newlook/sign-in.css?v=20261111si1" />
   <link rel="stylesheet" href="/assets/brand/portal-splash-sunset.css?v=20260912sunset1" />
-  <script src="/assets/brand/portal-auth-sunset.js?v=20260912sunset1" defer></script>
+  <script src="/assets/newlook/sign-in.js?v=20261111si1" defer></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -850,36 +850,31 @@
 
   <a class="skip-link" href="#mainContent">Skip to content</a>
 
-  <section id="authView" class="auth-view portal-auth portal-auth--admin">
+  <section id="authView" class="auth-view portal-auth portal-auth--admin nl-auth" data-for="admin">
     <div class="portal-auth-shell">
       <aside class="portal-auth-visual">
-        <img class="portal-auth-photo" src="/assets/brand/churpay-church-login.jpg?v=20260901splitauth1" alt="" />
-        <div class="portal-auth-visual-shade" aria-hidden="true"></div>
+        <img class="nl-auth-wordmark" src="/assets/brand/churpay-wordmark.png" alt="Churpay" />
         <div class="portal-auth-visual-copy">
           <p class="portal-auth-visual-kicker">For church teams</p>
           <h2>Keep ministry moving.</h2>
-          <p>Giving, people and church operations—together in one clear workspace.</p>
         </div>
-        <a class="portal-auth-photo-credit" href="https://commons.wikimedia.org/wiki/File:Cathedral_Church_Of_Christ,_Marina,_Lagos.jpg" target="_blank" rel="noreferrer">Photo: Yellowcrunchy · CC BY-SA 4.0</a>
+        <span class="nl-auth-art" data-art></span>
+        <p class="nl-auth-foot">churpay.com</p>
       </aside>
       <div class="auth-card">
-      <div class="auth-brand-lockup">
-        <img src="/assets/brand/churpay-logo-light.png?v=20260901authscene2" alt="Churpay" class="auth-logo auth-logo-lockup" />
-      </div>
       <div class="auth-copy">
-        <p class="auth-eyebrow">Church admin portal</p>
+        <span class="nl-auth-head-art" data-art></span>
         <h1>Welcome back.</h1>
-        <p class="auth-sub">Sign in to continue the work behind your church.</p>
       </div>
       <form id="loginForm" class="form-grid">
         <div id="credentialFields" class="form-grid">
           <label class="field">
             <span>Phone, email or username</span>
-            <input id="identifierInput" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="admin@church.org or kids.desk" required />
+            <input id="identifierInput" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required />
           </label>
           <label class="field">
             <span>Password or PIN</span>
-            <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Enter your password or PIN" required />
+            <input id="passwordInput" type="password" autocomplete="current-password" required />
           </label>
           <button id="forgotPasswordBtn" type="button" class="btn ghost full auth-secondary-action">Forgot password?</button>
         </div>
@@ -887,7 +882,7 @@
           <p id="twoFactorHint" class="auth-sub">Enter the 6-digit sign-in code.</p>
           <label class="field">
             <span>Verification code</span>
-            <input id="twoFactorCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" />
+            <input id="twoFactorCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
           </label>
           <button id="twoFactorResendBtn" type="button" class="btn ghost full">Resend code</button>
         </div>
@@ -896,8 +891,6 @@
         <button id="loginBtn" type="submit" class="btn primary full auth-submit">Sign in</button>
         <button id="passkeyBtn" type="button" class="btn ghost full auth-passkey" hidden>Sign in with a passkey</button>
       </form>
-      <p class="auth-secure"><span aria-hidden="true">&#10003;</span> Protected with two-step verification</p>
-        <div class="auth-foot"><span><strong>Churpay Admin</strong>Church operations, in one place.</span><span>Secure access</span></div>
       </div>
     </div>
   </section>
@@ -5300,6 +5293,6 @@
   <script src="/admin/event-refunds.js?v=20260908classic1"></script>
   <script src="/admin/classic-workspaces.js?v=20260908classic1"></script>
   <script src="/admin/passkeys.js?v=20261009pk1"></script>
-  <script src="/admin/app.js?v=20260923betafirst1"></script>
+  <script src="/admin/app.js?v=20261111si1"></script>
 </body>
 </html>

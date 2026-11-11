@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="description" content="Churpay workspace login" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#ecf3ef" />
+  <meta name="theme-color" content="#F4F5F3" />
   <title>Churpay Workspace Login</title>
   <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
@@ -21,10 +21,10 @@
   </script>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
   <link rel="stylesheet" href="/admin/styles.css?v=20260708financeforms1" />
-  <link rel="stylesheet" href="/assets/brand/portal-auth-sunset.css?v=20261019still1" />
-  <script src="/assets/brand/portal-auth-sunset.js?v=20260912sunset1" defer></script>
+  <link rel="stylesheet" href="/assets/newlook/sign-in.css?v=20261111si1" />
+  <script src="/assets/newlook/sign-in.js?v=20261111si1" defer></script>
   <script src="/admin/passkeys.js?v=20261009pk1" defer></script>
-  <script src="/super/login/app.js?v=20261008staff1" defer></script>
+  <script src="/super/login/app.js?v=20261111si1" defer></script>
 </head>
 <body>
   <dialog id="confirmDialog" class="confirm-dialog confirm-dialog-wide workspace-prompt-dialog">
@@ -49,7 +49,7 @@
       <div class="dialog-body">
         <label class="field">
           <span id="promptLabel">Value</span>
-          <input id="promptInput" type="text" placeholder="Type here..." />
+          <input id="promptInput" type="text" />
         </label>
       </div>
       <menu class="dialog-foot">
@@ -59,36 +59,31 @@
     </form>
   </dialog>
 
-  <section id="workspaceAuthView" class="auth-view portal-auth portal-auth--super">
+  <section id="workspaceAuthView" class="auth-view portal-auth portal-auth--super nl-auth" data-for="owner">
     <div class="portal-auth-shell">
       <aside class="portal-auth-visual">
-        <img class="portal-auth-photo" src="/assets/brand/churpay-church-login.jpg?v=20260901splitauth1" alt="" />
-        <div class="portal-auth-visual-shade" aria-hidden="true"></div>
+        <img class="nl-auth-wordmark" src="/assets/brand/churpay-wordmark.png" alt="Churpay" />
         <div class="portal-auth-visual-copy">
           <p id="portalVisualKicker" class="portal-auth-visual-kicker">Platform stewardship</p>
           <h2 id="portalVisualTitle">Lead the network.</h2>
-          <p id="portalVisualBody">Churches, access and platform health in one trusted workspace.</p>
         </div>
-        <a class="portal-auth-photo-credit" href="https://commons.wikimedia.org/wiki/File:Cathedral_Church_Of_Christ,_Marina,_Lagos.jpg" target="_blank" rel="noreferrer">Photo: Yellowcrunchy · CC BY-SA 4.0</a>
+        <span class="nl-auth-art" data-art></span>
+        <p class="nl-auth-foot">churpay.com</p>
       </aside>
       <div class="auth-card">
-      <div class="auth-brand-lockup">
-        <img src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
-      </div>
       <div class="auth-copy">
-        <p id="authContextChip" class="auth-context-chip">Owner workspace</p>
-        <h1 id="authTitle">Sign in</h1>
-        <p id="authSub" class="auth-sub">Manage churches and platform settings</p>
+        <span class="nl-auth-head-art" data-art></span>
+        <h1 id="authTitle">Welcome back.</h1>
       </div>
       <form id="loginForm" class="form-grid">
         <div id="credentialFields" class="form-grid">
           <label class="field">
             <span>Email</span>
-            <input id="identifierInput" type="text" autocomplete="username" placeholder="super@churpay.com" required />
+            <input id="identifierInput" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required />
           </label>
           <label class="field">
             <span>Password</span>
-            <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+            <input id="passwordInput" type="password" autocomplete="current-password" required />
           </label>
           <button id="forgotPasswordLink" type="button" class="btn ghost full auth-secondary-action">Forgot password?</button>
         </div>
@@ -96,7 +91,7 @@
           <p id="twoFactorHint" class="auth-sub">Enter the 6-digit sign-in code.</p>
           <label class="field">
             <span>Verification code</span>
-            <input id="twoFactorCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" />
+            <input id="twoFactorCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
           </label>
           <button id="twoFactorResendBtn" type="button" class="btn ghost full">Resend code</button>
         </div>
@@ -105,7 +100,6 @@
         <button id="loginBtn" type="submit" class="btn primary full auth-submit">Sign in</button>
         <button id="passkeyBtn" type="button" class="btn ghost full auth-passkey" hidden>Sign in with a passkey</button>
       </form>
-      <p class="auth-secure"><span aria-hidden="true">&#10003;</span> Protected with two-step verification</p>
       </div>
     </div>
   </section>
