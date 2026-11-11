@@ -140,6 +140,16 @@ Replaces the kiosk parts of "Apps" above. Copied from the kiosk demo Mk4fRsaUXSe
 - Everything that worked keeps working: every tile, search, check-in, kids step, pickup, count and the tablet menu.
 - Guarded by `tests/newlook-kiosk-lock.unit.test.mjs`.
 
+### Public pages and emails, new look (LOCKED 2026-11-11, tag lock-2026-11-11-newlook-public)
+Copied from the public pages demo BYrtXLFuHsi46SqeyeFgJq and the emails demo 4M92D8877bLHY6hR7mrBEQ. Only the look changed: every page's fields, words and steps, and every email's subject, words and plain text, are their own.
+- **Church pages open with the church's own card**: its cover edge to edge (held where the church set it), its logo on the cover's edge, its name and town (`public/assets/newlook/church-card.js`, loaded in `<head>`): give, check-in, online check-in, giving links, event sign-up. The forms page keeps its header with the church logo (it has no church id).
+- **The shared look** (`public/assets/newlook/public-pages.css`, the give page's `give-sunset.css` block, and each page's own new-look block): paper, white cards with a hairline, small caps labels, labels above white fields, choices teal when chosen, the one black button; Churpay's own pages (rating, supplier, proposal) use the website's bar.
+- The give page: the church card, the giving form in one white card, fund tiles and choices teal when chosen, black Give. The header never rewrites the subtitle it watches (the freeze fixed 2026-11-11).
+- The rating page shows numbered boxes 1–5 (same answers, same words).
+- **Emails** (`src/email-branding.js`): the wordmark above a white card with a hairline; in it a Sunday objects drawing (`public/assets/brand/email/nl-*.png`), the status as a small caps word (red only for a problem), the headline, the words, hairline rows and one pill button; the footer under the card. Ticket emails (`src/ticket-email.js`) in the same look.
+- One typeface: Figtree (no IBM Plex Mono, founder 2026-11-11).
+- Guarded by `tests/newlook-public-lock.unit.test.mjs`, `tests/newlook-email-frame.unit.test.mjs` and `tests/give-page-no-freeze.unit.test.mjs`.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners.
