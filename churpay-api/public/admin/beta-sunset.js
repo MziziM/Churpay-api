@@ -173,12 +173,13 @@
     var nova = document.createElement('div'); nova.className = 'nova';
     var rail = el('<aside class="rail" aria-label="Portal">' +
       // every icon carries its word underneath: nothing in the rail needs a hover to explain itself
-      '<button type="button" data-rail="search" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button>' +
-      '<button type="button" data-rail="bell" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i><b hidden></b></span><span class="rl">Alerts</span></button>' +
-      '<button type="button" class="on" data-rail="ai" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button>' +
-      '<button type="button" data-rail="theme" aria-label="Toggle theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button>' +
+      '<button type="button" data-rail="search" aria-label="Search"><span class="ri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span><span class="rl">Search</span></button>' +
+      '<button type="button" data-rail="bell" aria-label="Notifications"><span class="ri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><b hidden></b></span><span class="rl">Alerts</span></button>' +
+      '<button type="button" data-rail="ai" aria-label="CHUR AI"><span class="ri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.5 6.5l2.5 2.5M15 15l2.5 2.5M6.5 17.5L9 15M15 9l2.5-2.5"/></svg></span><span class="rl">Ask AI</span></button>' +
+      // no Theme button: the demo has none and the lock keeps the portals light (CHURPAY_UI_UX_LOCK.md)
+      '<button type="button" data-rail="theme" aria-label="Toggle theme" hidden><span class="ri"></span><span class="rl">Theme</span></button>' +
       '<span class="gap"></span>' +
-      '<button type="button" data-rail="signout" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button>' +
+      '<button type="button" data-rail="signout" aria-label="Sign out"><span class="ri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h9"/></svg></span><span class="rl">Sign out</span></button>' +
       '</aside>');
     var main = document.createElement('main'); main.className = 'nv-main';
     while (body.firstChild) main.appendChild(body.firstChild);
@@ -250,7 +251,8 @@
       if (e.target.closest('[data-week]')) { if ($('.week-menu')) closeWeekMenu(); else openWeekMenu(); return; }
       if (e.target.closest('[data-record-giving]')) { openRecordGiving(); }
     });
-    try { var saved = localStorage.getItem('churpay.admin.theme'); if (saved) document.documentElement.setAttribute('data-theme', saved); } catch (err) {}
+    // the portals are light (lock); a dark choice saved before the Theme button left is not brought back
+    try { localStorage.removeItem('churpay.admin.theme'); document.documentElement.setAttribute('data-theme', 'light'); } catch (err) {}
   }
   function adminSignOut() {
     // owner, support and sales sign out through their own account menu's button

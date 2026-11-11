@@ -1658,3 +1658,14 @@ body.no-money [data-money]{display:none!important}
 .btn.danger,.rowbtn.danger,.beta-row-actions .btn.danger{color:var(--bad)!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list thead th{text-transform:uppercase!important;letter-spacing:.07em!important;font-family:var(--mono)!important;font-weight:400!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--bad)!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+/* the rail (portal demo): plain line icons with their word under them, a white square on hover, no circles */
+.rail{border-right:1px solid var(--line);gap:6px;padding:18px 0}
+.rail button{width:56px;padding:8px 0;border-radius:12px;gap:4px;transition:background .2s,color .2s}
+.rail button:hover,.rail button:focus-visible{background:var(--card)}
+.rail .ri,.rail button.on .ri{width:auto;height:auto;border:0;border-radius:0;background:transparent;color:inherit}
+.rail .ri svg{width:20px;height:20px;display:block}
+.rail button:hover .ri,.rail button:focus-visible .ri{border-color:transparent;color:var(--ink)}
+.rail .rl{font-size:11px}
+.rail button b{top:-1px;right:-3px;width:7px;height:7px;background:var(--teal)}
+.rail button[data-rail="theme"]{display:none!important}
+
