@@ -1685,10 +1685,28 @@ body.no-money [data-money]{display:none!important}
 @media (max-width:760px){.greet.sun .hello-in{grid-template-columns:1fr}}
 /* a row of two cards: the first twice as wide (Giving by week beside Church Life this week) */
 .nv-grid.hy2:has(> :nth-child(2):last-child){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-/* Giving performance is always the big one beside Church Life this week, in either order (founder 2026-11-11) */
-.nv-grid.hy2:has(> [data-home="life"]:first-child + [data-home="performance"]:last-child){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+/* Home: Giving performance is the big card (two-thirds) beside a one-third card, in either order and in any row
+   (founder 2026-11-11); two other cards side by side share the row evenly */
+[data-sunset="home"] .nv-grid:is(.hy,.hy2):has(> :nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-sunset="home"] .nv-grid:is(.hy,.hy2):has(> [data-home="performance"]:first-child + :last-child){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+[data-sunset="home"] .nv-grid:is(.hy,.hy2):has(> :first-child + [data-home="performance"]:last-child){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 /* stays two-thirds / one-third on laptops; one column only on phones and small tablets */
-@media (max-width:760px){.nv-grid.hy2:has(> :nth-child(2):last-child){grid-template-columns:1fr}}
+@media (max-width:760px){.nv-grid.hy2:has(> :nth-child(2):last-child),[data-sunset="home"] .nv-grid:is(.hy,.hy2):has(> :nth-child(2):last-child){grid-template-columns:1fr!important}}
+/* month close, as the portal demo: ten flat segments, five stages with a line above, then the Now box */
+.nl-segs{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:14px}
+.nl-segs i{height:8px;border-radius:2px;background:var(--line-2)}
+.nl-segs i.on{background:var(--teal)}
+.nl-stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px;font-size:12.5px;color:var(--faint)}
+.nl-stages div{border-top:2px solid var(--line);padding-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nl-stages .done{color:var(--muted);border-color:var(--teal)}
+.nl-stages .now{color:var(--ink);font-weight:500;border-color:var(--ink)}
+.nl-now{background:var(--line-2);border-radius:14px;padding:14px 16px;margin-top:14px}
+.nl-now span{display:block;font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.nl-now b{display:block;font-size:16px;font-weight:500;margin-top:2px}
+/* Giving performance chart, as the demo: one slot per bar, slim bars (at most 36px) centred in their slot, labels under them */
+.bars[style*="--n"]{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:100%;align-items:end;justify-items:center;gap:0}
+.bars[style*="--n"] > i{width:min(36px,56%)}
+.bars-l[style*="--n"]{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));text-align:center}
 /* charts: pale teal bars, the latest in teal, rounded tops, faint guide lines, small mono labels */
 .bars{background-image:repeating-linear-gradient(to top,var(--line-2) 0 1px,transparent 1px 25%);border-bottom:1px solid var(--line)}
 .bars i{background:var(--art-light)!important;border-radius:4px 4px 0 0!important;box-shadow:none!important}
