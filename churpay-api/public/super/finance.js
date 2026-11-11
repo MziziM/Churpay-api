@@ -108,39 +108,18 @@
     host.appendChild(actionsBar());
     var change=p&&p.income.total?Math.round((m.income.total-p.income.total)/p.income.total*100):null;
     var pr=planRow(m.month);
-    var grid=LockUI.grid();
-    // 1 · the month against the plan
-    var mc=LockUI.card(monthLabel(m.month)+' so far','Income against the plan',{label:'Profit and loss',onClick:function(){ goPill('Profit and loss'); }});
-    mc.appendChild(LockUI.big(rands(m.income.total),'income this month'+(change==null?'':' · '+(change>=0?'▲ ':'▼ ')+Math.abs(change)+'% on '+monthLabel(p.month,true))));
-    if(pr&&pr.revenue) mc.appendChild(LockUI.bricks(Math.round(m.income.total/(pr.revenue*100)*100),10));
-    mc.appendChild(LockUI.kpis([{label:'Costs',value:rands(m.costs.total),note:m.costs.team?'team pay '+randsK(m.costs.team):''},{label:'Profit',value:rands(m.profit),tone:m.profit<0?'bad':'good',note:pr?'plan '+randsK((pr.revenue-pr.cost)*100):''}],'half'));
-    var cr=LockUI.rows();
-    cr.appendChild(data.cash==null
-      ? LockUI.row({illo:'ob-bank',title:'Cash in the bank',meta:'Add a month-end bank balance from your statement',kind:'wait',word:'Add',onClick:readOnly()?null:editBalance})
-      : LockUI.row({illo:'ob-bank',title:'Cash '+rands(data.cash),meta:data.runway==null?'Not losing money at this pace':data.runway+' month'+(data.runway===1?'':'s')+' of runway at this pace',kind:data.cash<0?'late':(data.runway!=null&&data.runway<6?'wait':'ok'),word:data.cash<0?'Overdrawn':(data.runway==null?'Earning':data.runway+' months')}));
-    if(data.loans&&data.loans.count) cr.appendChild(LockUI.row({illo:'ob-bank',title:'Loans owed '+rands(data.loans.balanceCents),meta:rands(data.loans.monthlyCents)+' repaid a month · '+data.loans.count+' loan'+(data.loans.count===1?'':'s'),kind:'wait',word:'Loans',onClick:function(){ goPill('Loans'); }}));
-    mc.appendChild(cr); grid.appendChild(mc);
-    // 2 · where the money comes from
-    var streams=LockUI.card('Where income comes from',monthLabel(m.month)+' so far',{label:'Income',onClick:function(){ goPill('Income'); }});
-    var r=LockUI.rows(); STREAMS.forEach(function(s){ r.appendChild(LockUI.row({illo:STREAM_ILLO[s[0]],title:s[1],amount:rands(m.income[s[0]])})); });
-    var per=m.liveChurches?Math.round(m.income.total/m.liveChurches):0; r.appendChild(LockUI.row({illo:'ob-church',title:'Per church giving online',meta:m.liveChurches+' church'+(m.liveChurches===1?'':'es')+' this month',amount:rands(per)}));
-    streams.appendChild(r); grid.appendChild(streams);
-    // 3 · what the books are waiting for
-    var needs=[];
-    if(!data.balances||!data.balances.length) needs.push({illo:'ob-bank',title:'No month-end bank balance',meta:'Churpay cannot check the books against the bank yet',kind:'late',word:'Add',onClick:readOnly()?null:editBalance});
-    (data.checks||[]).slice(-1).forEach(function(k){ if(Math.abs(k.differenceCents)>10000) needs.push({illo:'ob-statement',title:'The bank does not match',meta:String(k.onDate).slice(0,10)+' · '+(k.differenceCents>0?'bank has '+rands(k.differenceCents)+' more':'bank has '+rands(-k.differenceCents)+' less'),kind:'late',word:'Import',onClick:readOnly()?null:importBank}); });
-    var late=(data.debtors||[]).filter(function(d){ return d.daysOverdue>0; });
-    if(late.length) needs.push({illo:'ob-statement',title:late.length+' invoice'+(late.length===1?'':'s')+' late',meta:late.slice(0,2).map(function(d){ return d.churchName; }).join(', ')+' · '+rands(late.reduce(function(a,d){ return a+d.amountCents; },0)),kind:'late',word:'Late'});
-    if(!(data.entries||[]).length) needs.push({illo:'ob-coins',title:'No costs recorded yet',meta:'Add your monthly costs first: servers, WhatsApp, phones',kind:'wait',word:'Add',onClick:readOnly()?null:function(){ editEntry(null,'COST'); }});
-    var nc=LockUI.card('Needs you','What the books are waiting for',{label:'Costs',onClick:function(){ goPill('Costs'); }});
-    nc.appendChild(LockUI.big(String(needs.length),needs.length===1?'thing waiting':'things waiting'));
-    var nr=LockUI.rows(); if(needs.length) needs.slice(0,4).forEach(function(n){ nr.appendChild(LockUI.row(n)); }); else nr.appendChild(LockUI.row({illo:'ob-cert',title:'Nothing waiting',meta:'The bank matches, every invoice is paid and the costs are in',kind:'ok',word:'Clear'}));
-    nc.appendChild(nr); grid.appendChild(nc);
-    host.appendChild(grid);
-    var grid2=LockUI.grid('wide');
-    var chartCard=LockUI.card('Income and costs by month','Teal is income, grey is costs, the line is the plan’s income',{label:'Plan vs actual',onClick:function(){ goPill('Plan vs actual'); }}); var canvasWrap=make('div','fin-chart'); var canvas=make('canvas'); canvasWrap.appendChild(canvas); chartCard.appendChild(canvasWrap); grid2.appendChild(chartCard);
-    grid2.appendChild(bankCard()); host.appendChild(grid2);
-    host.appendChild(owedCard());
+    // owner demo (Finance › Overview): four figures, then income by month; the bank check and what is owed follow
+    void pr; void change;
+    var fig=function(label,value,note){ var d=make('div','ov-tile'); d.appendChild(make('span','',label)); d.appendChild(make('b','num',value)); if(note) d.appendChild(make('small','',note)); return d; };
+    var tiles=make('div','ov-tiles');
+    tiles.appendChild(fig('Income this month',rands(m.income.total),change==null?'fees and subscriptions':(change>=0?'+':'−')+Math.abs(change)+'% on '+monthLabel(p.month,true)));
+    tiles.appendChild(fig('Costs this month',rands(m.costs.total),m.costs.team?'team pay '+randsK(m.costs.team):'servers, WhatsApp, kit'));
+    tiles.appendChild(fig('Cash in the bank',data.cash==null?'–':rands(data.cash),data.cash==null?'add a month-end balance':''));
+    tiles.appendChild(fig('Runway',data.runway==null?(data.cash==null?'–':'Not burning'):data.runway+' month'+(data.runway===1?'':'s'),data.runway==null?'':'at this pace'));
+    host.appendChild(tiles);
+    var chartCard=LockUI.card('Income by month','Last '+months().length+' months',{label:'Income',onClick:function(){ goPill('Income'); }}); var canvasWrap=make('div','fin-chart'); var canvas=make('canvas'); canvasWrap.appendChild(canvas); chartCard.appendChild(canvasWrap); host.appendChild(chartCard);
+    var grid2=LockUI.grid('two');
+    grid2.appendChild(bankCard()); grid2.appendChild(owedCard()); host.appendChild(grid2);
     drawChart(canvas);
   }
   function bankCard(){
@@ -165,11 +144,9 @@
     var ms=months(); var labels=ms.map(function(m){ return monthLabel(m.month,true); });
     var css=getComputedStyle(document.documentElement); var ink=(css.getPropertyValue('--muted')||'#6B7580').trim()||'#6B7580';
     try{ new window.Chart(canvas,{type:'bar',data:{labels:labels,datasets:[
-      {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),backgroundColor:'#1D9E75',borderRadius:4,maxBarThickness:22},
-      {label:'Costs',data:ms.map(function(m){ return m.costs.total/100; }),backgroundColor:'#C9CDD2',borderRadius:4,maxBarThickness:22},
-      {type:'line',label:'Plan income',data:ms.map(function(m){ var p=planRow(m.month); return p?p.revenue:null; }),borderColor:'#B5532F',backgroundColor:'#B5532F',borderDash:[4,3],pointRadius:3,spanGaps:false}
-    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:ink,boxWidth:10}},tooltip:{callbacks:{label:function(c){ return c.dataset.label+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
-      scales:{x:{grid:{display:false},ticks:{color:ink}},y:{ticks:{color:ink,callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:'rgba(0,0,0,.06)'}}}}}); }catch(_e){}
+      {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),backgroundColor:ms.map(function(_m,i){ return i===ms.length-1?'#09A895':'#9ED9CF'; }),borderRadius:4,maxBarThickness:36}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){ return c.dataset.label+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
+      scales:{x:{grid:{display:false},ticks:{color:ink,font:{family:'IBM Plex Mono'}}},y:{ticks:{color:ink,font:{family:'IBM Plex Mono'},callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:'#F0F2F0'},border:{display:false}}}}}); }catch(_e){}
   }
 
   /* ---- Income ---- */

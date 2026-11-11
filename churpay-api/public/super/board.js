@@ -54,32 +54,16 @@
     clear(host); var sc=data.scorecard; if(!sc) return;
     var whole=sc.series.slice(0,-1), last=whole[whole.length-1]||sc.series[sc.series.length-1], prev=whole[whole.length-2];
     var byKey={}; MEASURES.forEach(function(m){ byKey[m.key]=m; });
-    var grid=LockUI.grid();
-    // 1 · the month in money
-    var mc=card(monthLabel(last.month)+' in numbers','The last whole month against the target',{label:'Investor update',onClick:function(){ goPill('Investor update'); }});
-    mc.appendChild(LockUI.big(rands(last.mrrCents),'monthly recurring revenue · '+randsK(last.arrCents)+' a year at this pace'));
-    var g=measureGoal(byKey.mrrCents,last); if(g) mc.appendChild(LockUI.bricks(Math.round(Number(last.mrrCents)/Math.max(Number(g.goal),1)*100),10));
-    mc.appendChild(LockUI.kpis([{label:'Paying churches',value:String(last.payingChurches),note:last.newPaying+' new · '+last.lostPaying+' lost'},{label:'Giving processed',value:rands(last.gpvCents),note:last.gifts+' gifts'}],'half'));
-    var mr=LockUI.rows();
-    mr.appendChild(LockUI.row({illo:'ob-coins',title:'Income '+rands(last.incomeCents),meta:'costs '+rands(last.costsCents),amount:(last.profitCents>=0?'+':'−')+rands(Math.abs(last.profitCents)),amountCls:last.profitCents>=0?'in':'neg',kind:last.profitCents>=0?'ok':'late',word:last.profitCents>=0?'Profit':'Loss'}));
-    mr.appendChild(LockUI.row({illo:'ob-bank',title:'Cash and runway',meta:sc.now.cashCents==null?'Add a month-end bank balance in Finance to see the runway':rands(sc.now.cashCents)+' in the bank · '+(sc.now.runwayMonths==null?'not losing money at this pace':sc.now.runwayMonths+' months at this pace')+(sc.now.loansOwedCents?' · '+rands(sc.now.loansOwedCents)+' owed on loans':''),kind:sc.now.cashCents==null?'wait':(sc.now.runwayMonths!=null&&sc.now.runwayMonths<6?'late':'ok'),word:sc.now.cashCents==null?'Not set':(sc.now.runwayMonths!=null&&sc.now.runwayMonths<6?'Short':'OK'),onClick:function(){ LockUI.go('finance','Overview'); }}));
-    mc.appendChild(mr); grid.appendChild(mc);
-    // 2 · health of the business
-    var hc=card('Health','How well the business keeps and serves its churches',{label:'Unit economics',onClick:function(){ goPill('Unit economics'); }});
-    hc.appendChild(LockUI.big(pctText(last.grossMarginPct),'gross margin'));
-    var hr=LockUI.rows();
-    [['churnPct','Churn'],['takeRatePct','Take rate'],['membersGiving','Members giving online'],['ltvCents','Lifetime value of a church']].forEach(function(x){ var m=byKey[x[0]]; var gg=measureGoal(m,last); hr.appendChild(LockUI.row({illo:MEASURE_ILLO[m.key],title:x[1],meta:m.note(last),amount:m.fmt(last[m.key]),kind:gg?gg.kind:'off',word:gg?gg.word:'No target'})); });
-    hc.appendChild(hr); grid.appendChild(hc);
-    // 3 · needs you: measures behind their target, a short runway, no bank balance
-    var needs=[];
-    MEASURES.forEach(function(m){ var gg=measureGoal(m,last); if(gg&&!gg.good) needs.push({illo:MEASURE_ILLO[m.key],title:m.label+' behind',meta:m.fmt(last[m.key])+' against '+m.fmt(gg.goal)+(gg.fromPlan?' in the plan':' target'),kind:'late',word:'Behind'}); });
-    if(sc.now.runwayMonths!=null&&sc.now.runwayMonths<6) needs.push({illo:'ob-bank',title:'Runway under six months',meta:sc.now.runwayMonths+' months at this pace',kind:'late',word:'Short',onClick:function(){ LockUI.go('finance','Overview'); }});
-    if(sc.now.cashCents==null) needs.push({illo:'ob-bank',title:'No bank balance in Finance',meta:'Cash and runway cannot be shown without it',kind:'wait',word:'Add',onClick:function(){ LockUI.go('finance','Overview'); }});
-    var noTarget=MEASURES.filter(function(m){ return m.target&&!measureGoal(m,last); }); if(noTarget.length) needs.push({illo:'ob-cert',title:noTarget.length+' measure'+(noTarget.length===1?'':'s')+' without a target',meta:noTarget.map(function(m){ return m.label; }).slice(0,3).join(', '),kind:'wait',word:'Set targets'});
-    var nc=card('Needs you','What is behind, and what has no target yet');
-    nc.appendChild(LockUI.big(String(needs.length),needs.length===1?'thing waiting':'things waiting'));
-    var nr=LockUI.rows(); if(needs.length) needs.slice(0,4).forEach(function(n){ nr.appendChild(LockUI.row(n)); }); else nr.appendChild(LockUI.row({illo:'ob-cert',title:'Nothing waiting',meta:'Every measure with a target is on it',kind:'ok',word:'Clear'}));
-    nc.appendChild(nr); grid.appendChild(nc); host.appendChild(grid);
+    // owner demo (Board › Scorecard): four figures, each with its target; Every measure below sets the targets
+    var fig=function(label,value,note){ var d=document.createElement('div'); d.className='ov-tile'; var sp=document.createElement('span'); sp.textContent=label; var bb=document.createElement('b'); bb.className='num'; bb.textContent=value; var sm=document.createElement('small'); sm.textContent=note||''; d.appendChild(sp); d.appendChild(bb); if(note) d.appendChild(sm); return d; };
+    var goalNote=function(key){ var gg=measureGoal(byKey[key],last); return gg?('target '+byKey[key].fmt(gg.goal)+(gg.good?'':' · behind')):byKey[key].note(last); };
+    var tiles=document.createElement('div'); tiles.className='ov-tiles';
+    tiles.appendChild(fig('Paying churches',String(last.payingChurches),goalNote('payingChurches')));
+    tiles.appendChild(fig('Monthly income',rands(last.mrrCents),goalNote('mrrCents')));
+    tiles.appendChild(fig('Members giving online',String(last.membersGiving==null?'–':last.membersGiving),goalNote('membersGiving')));
+    tiles.appendChild(fig('Giving processed',rands(last.gpvCents),last.gifts+' gifts · '+monthLabel(last.month)));
+    host.appendChild(tiles);
+    void prev;
     // every measure, as rows: its value, its note, its standing, and the target you set
     var all=card('Every measure','The numbers a CEO watches and an investor asks for · '+monthLabel(last.month)+' is the last whole month');
     LockUI.list(all, MEASURES, function(m){ var gg=measureGoal(m,last); var acts=m.target?[{label:'Set target',icon:'target-arrow',onClick:function(){ setTarget(m, last.month); }}]:[];

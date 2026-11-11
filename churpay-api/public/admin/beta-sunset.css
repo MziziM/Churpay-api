@@ -1750,3 +1750,8 @@ body.no-money [data-money]{display:none!important}
 .crm-reps .stw-in{color:var(--muted);font-weight:500}.crm-reps .stw-in.need{color:var(--ink);font-weight:700}
 @media (max-width:1000px){.crm-target{grid-template-columns:1fr}}
 
+/* owner pages (owner demo): the header card names the page, so the page's own title and explanation line go; its
+   buttons stay, on the right; a head with no buttons goes altogether */
+.page-head.lock-head{justify-content:flex-end}
+.page-head.lock-head > div:first-child:has(> h3){display:none}
+.page-head.lock-head:not(:has(> :nth-child(2))){display:none}
