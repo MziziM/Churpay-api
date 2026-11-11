@@ -1209,7 +1209,8 @@
       if(!at){ e.appendChild(make('b','','–')); return e; }
       var w=whenLabel(at), m=/^(.*) (\d\d:\d\d)$/.exec(w)||[w,w,''];
       if(closed(l)){ e.appendChild(make('b','',m[1])); return e; }
-      e.appendChild(make('b','',m[2]||m[1])); if(g!=='today'&&g!=='tomorrow'&&m[2]) e.appendChild(make('small','',m[1]));
+      if(g==='late'||g==='today'){ e.classList.add('is-now'); e.appendChild(make('b','',g==='late'?'Overdue':'Today')); e.appendChild(make('small','',(g==='late'?m[1]+' ':'')+(m[2]||''))); return e; }
+      e.appendChild(make('b','',m[2]||m[1])); if(g!=='tomorrow'&&m[2]) e.appendChild(make('small','',m[1])); else if(g==='tomorrow') e.appendChild(make('small','','Tomorrow'));
       return e;
     }
     function rowButtons(l){
@@ -1228,14 +1229,15 @@
         {key:'action',label:'Done',type:'select',options:list.map(function(a,i){ return {value:String(DONE_ACTIONS.indexOf(a)),label:a[2]}; })}
       ]}).then(function(v){ if(!v) return; var a=DONE_ACTIONS[Number(v.action)]; if(a) openLead(l.id,{log:[a[0],a[1],a[2]]}); });
     }
+    // reps' and CRM demos: the pipeline as a table — Church, Stage, Next step, When — with Call, WhatsApp and Done kept
+    // on every row (founder 2026-11-11: "Yes, the table"; what works must keep working)
+    var STAGE_WORD={NEW:'New',CONTACTED:'Contacted',DEMO:'Demo',ONBOARDING:'Signing up',TRIAL:'On trial',WON:'Paying',LOST:'Lost'};
     function agendaRow(l, g){
       var r=make('div','sales-crm-agenda-row'+(g==='late'?' is-late':''));
-      r.appendChild(timeNode(l,g));
-      var who=make('div','sales-crm-cell'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id);
+      var who=make('div','sales-crm-cell crm-c-church'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',l.id);
       // the name shortens and its tags (New, Hot · 74, Promising, Cooling) always show (founder 2026-10-19)
-      var nm=make('span','sales-crm-line strong sales-crm-name'); nm.title=l.churchName||''; nm.appendChild(make('span','sales-crm-name-text',l.churchName||'')); if(l.stage==='NEW'&&!closed(l)) nm.appendChild(make('em','sales-crm-new','New'));
-      // how promising it is (founder 2026-10-08): Hot from 70, Warm from 40
-      // the number shows on the tag, not only on hover (founder 2026-10-19: phones have no hover)
+      var nm=make('span','sales-crm-line strong sales-crm-name'); nm.title=l.churchName||''; nm.appendChild(make('span','sales-crm-name-text',l.churchName||''));
+      // how promising it is (founder 2026-10-08): Hot from 70, Warm from 40; the number shows on the tag (phones have no hover)
       if(l.score!=null&&l.score>=40){ var sc=make('em','sales-crm-score '+(l.score>=70?'hot':'warm'),(l.score>=70?'Hot':'Warm')+' · '+l.score); sc.title='Score '+l.score+' of 100: stage, church size, how they came in, whether they answered lately'+(l.promisingAt?', marked promising':''); nm.appendChild(sc); }
       if(l.promisingAt&&!closed(l)){ var pm=make('em','sales-crm-score promising','Promising'); pm.title='Marked promising'+(l.promisingBy?' by '+markerName(l):'')+' '+whenLabel(l.promisingAt); nm.appendChild(pm); }
       if(l.cooling){ var co=make('em','sales-crm-score cooling','Cooling'); co.title='Moved the demo '+l.postponedCount+' times'; nm.appendChild(co); }
@@ -1243,9 +1245,11 @@
       var place=l.town||l.area; if(l.city&&String(place||'').toLowerCase()!==String(l.city).toLowerCase()) place=(place?place+', ':'')+l.city;
       var sub=[l.contactName,place].filter(Boolean).join(' · '); if(sub) who.appendChild(line(sub,'muted'));
       r.appendChild(who);
-      var step=make('div','sales-crm-cell'); step.appendChild(line(closed(l)?(l.stage==='LOST'?(l.lostReason||'Lost'):'On Churpay'):(l.nextStep||'Nothing planned')));
+      var stage=make('div','sales-crm-cell crm-c-stage'); stage.appendChild(line(STAGE_WORD[l.stage]||l.stage||'')); r.appendChild(stage);
+      var step=make('div','sales-crm-cell crm-c-step'); step.appendChild(line(closed(l)?(l.stage==='LOST'?(l.lostReason||'Lost'):'On Churpay'):(l.nextStep||'Nothing planned')));
       if(state.role==='OWNER'&&repCount>1) step.appendChild(line(l.ownerName||'No rep','muted'));
       r.appendChild(step);
+      r.appendChild(timeNode(l,g));
       r.appendChild(rowButtons(l));
       return r;
     }
@@ -1268,8 +1272,10 @@
       var size=agendaSize(), pages=Math.max(1,Math.ceil(flat.length/size)); agendaPage.index=Math.min(agendaPage.index,pages-1);
       var from=agendaPage.index*size, slice=flat.slice(from,from+size);
       var wrap=make('div','sales-crm-agenda'); wrap.setAttribute('aria-label','Leads'); var last='';
+      var colHead=make('div','sales-crm-agenda-head'); ['Church','Stage','Next step','When',''].forEach(function(t){ colHead.appendChild(make('span','',t)); }); wrap.appendChild(colHead);
       slice.forEach(function(item){ var key=item[0];
-        if(key!==last){ var head=make('div','sales-crm-group'+(key==='late'?' is-late':'')); head.appendChild(make('span','',groups[key].label)); head.appendChild(make('b','',String(groups[key].rows.length))); wrap.appendChild(head); last=key; }
+        if(byScore&&key!==last){ var head=make('div','sales-crm-group'); head.appendChild(make('span','',groups[key].label)); head.appendChild(make('b','',String(groups[key].rows.length))); wrap.appendChild(head); }
+        last=key;
         wrap.appendChild(agendaRow(item[1],key)); });
       if(flat.length>10){
         var foot=make('div','beta-table-foot sales-crm-pager');

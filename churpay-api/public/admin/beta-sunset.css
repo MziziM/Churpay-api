@@ -1803,4 +1803,28 @@ body.no-money [data-money]{display:none!important}
 @media (max-width:900px){#slHrMe{grid-template-columns:1fr}}
 /* a header card with no pills under it is a whole card of its own */
 .greet.sun.page-hd-card:not(:has(+ .section-tabs)):not(:has(+ .crm-views-bar)){border-radius:22px;border-bottom:1px solid var(--line);margin:0 0 18px}
+/* the pipeline as the demos' table: Church · Stage · Next step · When · buttons */
+.sales-crm-agenda-head,.sales-crm-agenda-row{display:grid!important;grid-template-columns:minmax(0,1.7fr) 100px minmax(0,1.6fr) 110px 190px!important;gap:14px!important;align-items:center}
+.sales-crm-agenda-row>.sales-crm-row-btns{justify-content:flex-end}
+.sales-crm-agenda-head{padding:12px 4px;border-bottom:1px solid var(--line)}
+.sales-crm-agenda-head span{font:11.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.sales-crm-agenda-row{padding:13px 4px!important;border-bottom:1px solid var(--line)!important}
+.sales-crm-agenda-row:hover{background:var(--line-2)!important}
+.sales-crm-agenda-row .sales-crm-time{display:flex;flex-direction:column;align-items:flex-start;font-size:14px;color:var(--ink)!important}
+.sales-crm-agenda-row .sales-crm-time b{font-weight:500}
+.sales-crm-agenda-row .sales-crm-time small{color:var(--muted)!important;font-size:12.5px}
+.sales-crm-agenda-row .sales-crm-time.is-now b{font-weight:700}
+.sales-crm-agenda-row .crm-c-stage{color:var(--muted);font-size:14px}
+.sales-crm-agenda-row .sales-crm-name-text{font-size:15px;font-weight:500}
+@media (max-width:760px){
+  .sales-crm-agenda-head{display:none!important}
+  .sales-crm-agenda-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"who time" "stage stage" "step step" "btns btns";gap:4px 10px!important}
+  .sales-crm-agenda-row>.crm-c-church{grid-area:who}
+  .sales-crm-agenda-row>.crm-c-stage{grid-area:stage}
+  .sales-crm-agenda-row>.crm-c-step{grid-area:step}
+  .sales-crm-agenda-row>.sales-crm-time{grid-area:time;align-items:flex-end}
+  .sales-crm-agenda-row>.sales-crm-row-btns{grid-area:btns;justify-content:flex-start;margin-top:6px}
+}
 
+/* the Team card on phones: the table scrolls inside its card, the page never scrolls sideways */
+.sales-crm-score-grid>section.card{min-width:0;overflow-x:auto}
