@@ -46,14 +46,16 @@ test("kiosk carries the ten locked frames' copy", () => {
 test("sizes come from the 1200pt lock through k()", () => {
   // landscape scales from the 1200pt lock; upright the same sizes scale from 820pt so nothing shrinks to fit
   assert.match(kioskSource, /const scale = Math\.min\(1\.2, Math\.max\(0\.72, width \/ \(props\.kioskLandscape \? 1200 : 820\)\)\)/);
-  assert.match(kioskSource, /height: k\(66\), borderRadius: 999/); // .big
-  assert.match(kioskSource, /fontSize: k\(72\), lineHeight: k\(76\)/); // idle h1
+  // new look 2026-11-11 (kiosk demo Mk4fRsaUXSemX4Q9mPUd3e): the demo's sizes, still through k()
+  assert.match(kioskSource, /height: k\(68\), borderRadius: 999/); // .kcta
+  assert.match(kioskSource, /fontSize: k\(64\), lineHeight: k\(68\)/); // idle h1
   assert.match(kioskSource, /fontSize: k\(96\)/); // pickup code
   assert.match(kioskSource, /width: k\(92\), height: k\(112\), borderRadius: k\(20\)/); // code boxes
-  assert.match(kioskSource, /flex: landscape \? 1\.45 : scrollingMain \? 1\.6 : undefined/); // split (upright: forms that scroll get a share)
-  assert.match(kioskSource, /width: k\(220\), height: k\(200\), borderRadius: k\(40\)/); // ok-art
+  assert.match(kioskSource, /flex: landscape \? 1 : scrollingMain \? 1\.6 : undefined/); // split (upright: forms that scroll get a share)
+  assert.match(kioskSource, /width: landscape \? k\(430\) : undefined/); // the white panel (.kside)
+  assert.match(kioskSource, /<Illo id=\{art\} width=\{k\(150\)\} \/>/); // done screens (.kok)
   assert.match(kioskSource, /teal: "#09A895"/);
-  assert.match(kioskSource, /action: "#1B2430"/);
+  assert.match(kioskSource, /action: "#121514"/);
 });
 
 test("the kiosk is rendered edge to edge inside AdminCheckIns", () => {
@@ -77,9 +79,11 @@ test("staff desk branches remain separate from the kiosk component", () => {
   assert.match(appSource, /activeMode === "children" && \(!kioskMode \|\| !kioskRedesignEnabled\)/);
 });
 
-test("idle stage: hero at 52% of the stage (40% upright), service pills, four tiles with the first ringed", () => {
-  assert.match(kioskSource, /const heroH = Math\.round\(stageH \* \(landscape \? 0\.52 : 0\.4\)\)/);
-  assert.match(kioskSource, /Math\.min\(width, heroH \* IlHeroRatio\)/);
+test("idle: the church's own card (cover, logo, Welcome home., service pills) beside four tiles with the first ringed", () => {
+  // new look 2026-11-11: the street drawing and the peach wash are gone; the church's cover comes from the public visit page
+  assert.match(kioskSource, /<CoverPhoto uri=\{cover\} focus=\{look\?\.coverFocus\} height=\{coverH\} \/>/);
+  assert.match(kioskSource, /getPublicChurchVisit\(lookChurchId\)/);
+  assert.doesNotMatch(kioskSource, /<Illo id="il-hero"/);
   assert.match(kioskSource, /const pills = \(dayServices\.length \? dayServices : service \? \[service\] : \[\]\)/);
   assert.match(kioskSource, /ring=\{!!tile\.first\}/);
   assert.match(appSource, /kioskServices=\{services\}/);
