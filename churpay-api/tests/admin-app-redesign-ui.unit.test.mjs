@@ -31,7 +31,8 @@ test("workspace contains the approved five tabs and time hierarchy", () => {
 test("the admin app is drawn in the lock's staff language, the same pieces as the pastors app", () => {
   // founder 2026-09-23: "admin app still uses the old ui/ux" — the workspace was glass cards, Ionicons tabs and
   // 30pt display titles; it now uses the pastor app's lock pieces and the member app's pill bar.
-  for (const piece of ["StaffPillBar", "PMon", "PTtl", "PChurchHd", "PRow", "PTwo", "PTrio", "PMonthBars"]) {
+  // new look 2026-11-11 (church admin app demo AgwFX3StRifoV5zQtgoCVS): Home is the HomeCard; rows sit in PGroup cards
+  for (const piece of ["StaffPillBar", "PMon", "PTtl", "PGroup", "PRow", "PTwo", "PTrio", "PMonthBars", "NL.HomeCard"]) {
     assert.match(workspaceSource, new RegExp(`\\b${piece}\\b`), `workspace does not use ${piece}`);
   }
   assert.doesNotMatch(workspaceSource, /LiquidGlassSurface|TextField|Ionicons name=\{selected/);
