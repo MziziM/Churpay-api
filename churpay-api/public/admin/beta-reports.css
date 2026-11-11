@@ -89,4 +89,14 @@
   html.rp-printing body{background:#fff}
   .rp-print .card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}
   .rp-print .rp-print-page + .rp-print-page{break-before:page}
-  .rp-print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  .rp-print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* the new look on paper (founder 2026-11-11): print-doc.css gives the head and foot; the sections lose shadows and
+     sit on hairlines, headings in ink, status as words */
+  html.rp-printing #rpPrint.doc{max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0;font-family:"Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#121514}
+  .rp-print .doc-head{margin-bottom:18px}
+  .rp-print td+td,.rp-print th+th{padding-left:14px}
+  .rp-print .card{border:1px solid #E1E4E1;border-radius:10px;box-shadow:none;background:#fff}
+  .rp-print .rp-print-page + .doc-foot{margin-top:24px}
+  .rp-print h2,.rp-print h3{color:#121514}
+  .rp-print .sunset-page-head{padding:0;margin:0 0 10px;border:0;background:none}
+  .rp-print .sunset-page-head h1,.rp-print .sunset-page-head h2{font-size:15px;font-weight:600;letter-spacing:-.02em}}

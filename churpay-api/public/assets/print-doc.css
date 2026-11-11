@@ -1,0 +1,129 @@
+/* Printed documents in the new look (founder 2026-11-11: "reports and payslips tickets take this ui/ux").
+   One sheet for every page the platforms print: payslips, reports, statements, certificates, invoices.
+   Paper white, ink text, hairlines, Figtree with IBM Plex Mono for small labels, status as a word,
+   one big number, a soft note box, "Made with Churpay" at the foot. Design: emails and documents demo. */
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+:root {
+  --doc-paper: #f4f5f3;
+  --doc-white: #ffffff;
+  --doc-ink: #121514;
+  --doc-muted: #5b6360;
+  --doc-faint: #8a918e;
+  --doc-line: #e1e4e1;
+  --doc-soft: #f0f2f0;
+  --doc-teal: #09a895;
+  --doc-teal-ink: #067a6c;
+  --doc-teal-pale: #e3f4f1;
+  --doc-sans: "Figtree", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --doc-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@page { size: A4; margin: 14mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; background: var(--doc-paper); color: var(--doc-ink); }
+body.doc-body { font-family: var(--doc-sans); font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased; padding: 24px 16px 48px; }
+.doc-body h1, .doc-body h2, .doc-body h3 { margin: 0; font-weight: 600; letter-spacing: -0.02em; }
+.doc-body p { margin: 0; }
+.doc-body .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* the bar on screen only: what this is and the one button */
+.doc-bar { max-width: 794px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--doc-muted); font-size: 13px; }
+.doc-bar button, .doc-bar a { all: unset; cursor: pointer; height: 38px; padding: 0 18px; border-radius: 999px; background: var(--doc-ink); color: var(--doc-white); font: 500 14px var(--doc-sans); display: inline-flex; align-items: center; }
+.doc-bar button:focus-visible, .doc-bar a:focus-visible { outline: 2px solid var(--doc-teal); outline-offset: 2px; }
+
+/* the page */
+.doc { max-width: 794px; margin: 0 auto; background: var(--doc-white); padding: 48px 52px 36px; border-radius: 4px; box-shadow: 0 12px 40px rgba(18, 21, 20, 0.08); }
+.doc + .doc { margin-top: 24px; }
+
+/* head: who it is from on the left, what it is on the right, an ink line under */
+.doc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 18px; border-bottom: 1.5px solid var(--doc-ink); }
+.doc-org { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.doc-mark { width: 38px; height: 38px; border-radius: 50%; background: var(--doc-teal-pale); color: var(--doc-teal-ink); display: grid; place-items: center; font: 500 12px var(--doc-mono); flex: none; overflow: hidden; }
+.doc-mark img { width: 100%; height: 100%; object-fit: cover; }
+.doc-org b { display: block; font-weight: 600; font-size: 14px; }
+.doc-org div > span { display: block; color: var(--doc-muted); font-size: 11.5px; }
+.doc-what { text-align: right; flex: none; }
+.doc-kind { font: 10.5px var(--doc-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--doc-muted); }
+.doc-title { font-size: 26px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; margin-top: 4px; }
+.doc-meta { font: 11px var(--doc-mono); color: var(--doc-muted); margin-top: 4px; }
+
+/* the one number that matters, with its drawing */
+.doc-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin: 26px 0 14px; }
+.doc-hero span { display: block; color: var(--doc-muted); font-size: 12px; }
+.doc-hero b { display: block; font-size: 38px; font-weight: 300; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.doc-hero svg, .doc-hero img { width: 54px; height: 54px; flex: none; }
+
+/* facts in a grid of hairline cells */
+.doc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--doc-line); border-radius: 10px; overflow: hidden; margin-bottom: 22px; }
+.doc-facts.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.doc-facts.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.doc-facts > div { padding: 10px 12px; border-right: 1px solid var(--doc-line); border-bottom: 1px solid var(--doc-line); min-width: 0; }
+.doc-facts span { display: block; font: 9.5px var(--doc-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--doc-muted); }
+.doc-facts b { display: block; font-weight: 500; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+
+/* sections and tables */
+.doc-sec { margin-top: 22px; break-inside: avoid; }
+.doc-sec > h2 { font-size: 14px; margin-bottom: 6px; }
+.doc-sec > p { color: var(--doc-muted); font-size: 12px; margin-bottom: 8px; }
+.doc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.doc table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.doc th { font: 9.5px var(--doc-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--doc-muted); font-weight: 400; text-align: left; padding: 6px 6px 6px 0; border-bottom: 1.5px solid var(--doc-ink); }
+.doc td { padding: 8px 6px 8px 0; border-bottom: 1px solid var(--doc-line); vertical-align: top; }
+.doc th.num, .doc td.num { text-align: right; padding-right: 0; }
+.doc td + td, .doc th + th { padding-left: 14px; }
+.doc td.num, .doc th.num { padding-left: 16px; }
+.doc td small { display: block; color: var(--doc-muted); font-size: 10.5px; }
+.doc tr.total td { font-weight: 600; border-bottom: 0; }
+.doc tfoot td { font-weight: 600; border-bottom: 0; }
+.doc tr { break-inside: avoid; }
+
+/* status is a word: grey when fine, ink when someone is needed */
+.doc .w { color: var(--doc-muted); font-weight: 500; }
+.doc .w.need { color: var(--doc-ink); font-weight: 600; }
+
+/* bars for a simple one-series chart */
+.doc-bars { display: flex; flex-direction: column; gap: 6px; }
+.doc-bars div { display: grid; grid-template-columns: 110px minmax(0, 1fr) 96px; gap: 10px; align-items: center; font-size: 12px; }
+.doc-bars i { display: block; height: 8px; border-radius: 0 3px 3px 0; background: #9ed9cf; }
+.doc-bars div.on i { background: var(--doc-teal); }
+.doc-bars b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* a note, a signature line */
+.doc-note { background: var(--doc-soft); border-radius: 10px; padding: 12px 14px; font-size: 11.5px; color: var(--doc-muted); margin-top: 18px; }
+.doc-note b { color: var(--doc-ink); font-weight: 600; }
+.doc-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 44px; }
+.doc-signs div { border-top: 1px solid var(--doc-ink); padding-top: 6px; font-size: 11px; color: var(--doc-muted); }
+.doc-signs b { display: block; color: var(--doc-ink); font-weight: 500; }
+
+/* foot */
+.doc-foot { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--doc-line); margin-top: 36px; padding-top: 10px; font-size: 10px; color: var(--doc-faint); }
+.doc-foot .made { display: inline-flex; align-items: center; gap: 6px; }
+.doc-foot .made svg { width: 12px; height: 12px; }
+
+/* label and value rows under a title (payslips, certificates) */
+.doc-rows { break-inside: avoid; min-width: 0; }
+.doc-rows h2 { font-size: 13.5px; padding-bottom: 6px; border-bottom: 1.5px solid var(--doc-ink); margin: 0; }
+.doc-rows .line { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--doc-line); font-size: 12px; }
+.doc-rows .line span { color: var(--doc-muted); }
+.doc-rows .line strong { font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.doc-cols + .doc-cols { margin-top: 20px; }
+.doc-mark.logo { background: none; border-radius: 0; width: auto; max-width: 110px; height: 38px; }
+.doc-mark.logo img { object-fit: contain; }
+.doc-void { margin: 16px 0 0; padding: 10px 14px; border: 1.5px solid var(--doc-ink); border-radius: 10px; font-weight: 600; }
+
+@media (max-width: 640px) {
+  body.doc-body { padding: 12px 8px 32px; }
+  .doc { padding: 28px 20px 24px; }
+  .doc-head { flex-direction: column; }
+  .doc-what { text-align: left; }
+  .doc-facts, .doc-facts.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .doc-cols { grid-template-columns: 1fr; }
+  .doc-bars div { grid-template-columns: 84px minmax(0, 1fr) 84px; }
+}
+@media print {
+  html, body, body.doc-body { background: #fff; padding: 0; }
+  .doc-bar { display: none !important; }
+  .doc { max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
+  .doc + .doc { margin-top: 0; break-before: page; }
+}

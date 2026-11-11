@@ -395,14 +395,17 @@
     var w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print the report.'); return; }
     var host = document.createElement('div'); host.innerHTML = reportView();
     host.querySelectorAll('.fopts').forEach(function (n) { n.remove(); });
-    var html = '<!doctype html><html><head><meta charset="utf-8"><title>Purchase report · ' + esc(r.churchName) + '</title><style>' +
-      'body{font-family:Arial,sans-serif;color:#111827;margin:32px;font-size:12px}h1{font-size:22px;margin:0}h2{font-size:13px;color:#4b5563;font-weight:normal;margin:4px 0 18px}h3{font-size:14px;margin:18px 0 6px}' +
-      '.rows>div{display:flex;gap:10px;align-items:center;border-bottom:1px solid #e5e7eb;padding:6px 0}.rows svg{display:none}.rows span{flex:1}.rows b{display:block}.rows small{color:#6b7280}em{font-style:normal;color:#374151}' +
-      'table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border-bottom:1px solid #e5e7eb;padding:5px 6px;text-align:left;vertical-align:top}th{color:#6b7280;font-weight:normal;font-size:11px}.num{text-align:right}' +
-      '@media print{body{margin:12mm}}</style></head><body><h1>Purchases · ' + esc(r.churchName) + '</h1><h2>For the annual general meeting · ' + esc(day(r.from)) + ' to ' + esc(day(r.to)) + ' · from Churpay</h2>' + host.innerHTML +
-      '<p style="margin-top:24px;color:#6b7280">Every ask, quote, approval, order and payment is kept in Churpay with who did it and when.</p></body></html>';
-    w.document.open(); w.document.write(html); w.document.close(); w.focus();
-    window.setTimeout(function () { try { w.print(); } catch (e) {} }, 300);
+    // printed in the new look (founder 2026-11-11): one A4 page styled by /assets/print-doc.css (ChurpayPrintDoc in beta-app.js)
+    window.ChurpayPrintDoc.write(w, {
+      org: r.churchName, orgSub: 'For the annual general meeting',
+      kind: 'Purchase report', title: day(r.from) + ' – ' + day(r.to), meta: 'Made ' + window.ChurpayPrintDoc.today(),
+      docTitle: 'Purchase report · ' + r.churchName,
+      bar: 'Purchase report is ready.',
+      css: '.doc h3{font-size:14px;font-weight:600;margin:22px 0 6px}.doc .rows>div{display:flex;gap:10px;align-items:center;border-bottom:1px solid #e1e4e1;padding:7px 0}.doc .rows svg,.doc i.ti{display:none}.doc .rows span{flex:1}.doc .rows b{display:block;font-weight:500}.doc .rows small{color:#5b6360}.doc em{font-style:normal;color:#5b6360;font-weight:500}.doc em.late,.doc em.wait{color:#121514;font-weight:600}.doc table{margin-top:6px}.doc .page-table-wrap{overflow:visible!important}',
+      body: host.innerHTML,
+      note: 'Every ask, quote, approval, order and payment is kept in Churpay with who did it and when.',
+      foot: r.churchName + ' · Purchases ' + day(r.from) + ' – ' + day(r.to)
+    });
   }
   function downloadCsv() {
     var r = state.report; if (!r || !r.purchases) return;

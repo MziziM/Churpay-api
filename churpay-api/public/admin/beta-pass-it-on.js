@@ -270,22 +270,24 @@
     var w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print the letter.'); return; }
     api('/api/admin/pass-it-on/' + id + '/letter').then(function (r) {
       var l = r.letter;
-      var line = function (k, v) { return v ? '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>' : ''; };
-      var html = '<!doctype html><html><head><meta charset="utf-8"><title>Pass it on · ' + esc(l.title) + '</title><style>' +
-        'body{font-family:Arial,sans-serif;color:#111827;margin:40px;font-size:13px;line-height:1.5}h1{font-size:22px;margin:0 0 4px}h2{font-size:13px;color:#4b5563;font-weight:normal;margin:0 0 22px}' +
-        'table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border-bottom:1px solid #e5e7eb;padding:7px 8px;text-align:left;vertical-align:top}th{color:#6b7280;font-weight:normal;width:34%}' +
-        '.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:48px}.sign div{border-top:1px solid #9ca3af;padding-top:6px;color:#4b5563}@media print{body{margin:14mm}}</style></head><body>' +
-        '<h1>Equipment passed on</h1><h2>A gift between churches, recorded in Churpay · ' + esc(day(l.givenAt)) + '</h2>' +
-        '<p>' + esc(l.giver.name) + ' gave the item below, free of charge, to ' + esc(l.receiver.name) + ' for the use of that church.</p><table>' +
-        line('Item', l.title) + line('Kind', l.kind) + line('Condition', l.condition + (l.conditionNote ? ' · ' + l.conditionNote : '')) + line('Came with', l.includes) +
-        line('Value left on the giver’s register', 'R' + Math.round(l.valueLeft || 0).toLocaleString('en-ZA').replace(/[  ,]/g, ' ')) +
-        line('Given by', [l.giver.name, l.giver.city, l.giver.province].filter(Boolean).join(', ')) + line('Agreed by', [l.approvedByName, day(l.approvedAt)].filter(Boolean).join(' · ')) +
-        line('Council or committee minute', l.councilMinute) + line('Received by', [l.receiver.name, l.receiver.city, l.receiver.province].filter(Boolean).join(', ')) +
-        line('Collected', [l.receivedByName, day(l.givenAt)].filter(Boolean).join(' · ')) + '</table>' +
-        '<p>The giving church’s asset register shows the item as given to ' + esc(l.receiver.name) + '; the receiving church’s register shows it as received from ' + esc(l.giver.name) + '.</p>' +
-        '<div class="sign"><div>For ' + esc(l.giver.name) + '</div><div>For ' + esc(l.receiver.name) + '</div></div></body></html>';
-      w.document.open(); w.document.write(html); w.document.close(); w.focus();
-      window.setTimeout(function () { try { w.print(); } catch (e) {} }, 300);
+      var line = function (k, v) { return v ? '<tr><td style="color:#5b6360;width:34%">' + esc(k) + '</td><td>' + esc(v) + '</td></tr>' : ''; };
+      // printed in the new look (founder 2026-11-11): /assets/print-doc.css via ChurpayPrintDoc (beta-app.js)
+      window.ChurpayPrintDoc.write(w, {
+        org: l.giver.name, orgSub: 'A gift between churches, recorded in Churpay',
+        kind: 'Equipment passed on', title: l.title, meta: day(l.givenAt),
+        docTitle: 'Pass it on · ' + l.title,
+        bar: 'The letter is ready.',
+        body: '<section class="doc-sec" style="margin-top:22px"><p style="color:#121514;font-size:13px">' + esc(l.giver.name) + ' gave the item below, free of charge, to ' + esc(l.receiver.name) + ' for the use of that church.</p></section>' +
+          '<section class="doc-sec"><table><tbody>' +
+          line('Item', l.title) + line('Kind', l.kind) + line('Condition', l.condition + (l.conditionNote ? ' · ' + l.conditionNote : '')) + line('Came with', l.includes) +
+          line('Value left on the giver’s register', 'R' + Math.round(l.valueLeft || 0).toLocaleString('en-ZA').replace(/[  ,]/g, ' ')) +
+          line('Given by', [l.giver.name, l.giver.city, l.giver.province].filter(Boolean).join(', ')) + line('Agreed by', [l.approvedByName, day(l.approvedAt)].filter(Boolean).join(' · ')) +
+          line('Council or committee minute', l.councilMinute) + line('Received by', [l.receiver.name, l.receiver.city, l.receiver.province].filter(Boolean).join(', ')) +
+          line('Collected', [l.receivedByName, day(l.givenAt)].filter(Boolean).join(' · ')) + '</tbody></table></section>',
+        note: 'The giving church’s asset register shows the item as given to ' + esc(l.receiver.name) + '; the receiving church’s register shows it as received from ' + esc(l.giver.name) + '.',
+        signs: '<div class="doc-signs"><div><b>For ' + esc(l.giver.name) + '</b>Signature and date</div><div><b>For ' + esc(l.receiver.name) + '</b>Signature and date</div></div>',
+        foot: 'Pass it on · ' + l.giver.name + ' to ' + l.receiver.name
+      });
     }).catch(function (err) { w.close(); toast(err.message); });
   }
 

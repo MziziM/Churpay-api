@@ -422,6 +422,38 @@
   }
 
   /* ---------- print the active roster (refreshed first, like the legacy page) ---------- */
+  // the emergency roster on paper in the new look (founder 2026-11-11): one A4 page from /assets/print-doc.css via
+  // ChurpayPrintDoc (beta-app.js); allergy and medical notes are the words that need someone, so they print in ink
+  function printRosterSheet(list) {
+    var D = window.ChurpayPrintDoc;
+    if (!D) { document.body.classList.add('print-order'); window.print(); window.setTimeout(function () { document.body.classList.remove('print-order'); }, 500); return; }
+    var w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print the roster.'); return; }
+    var word = function (c) {
+      if (c.allergy_status === 'RECORDED') return { html: '<span class="w need">Allergy</span>' };
+      if (hasMedical(c)) return { html: '<span class="w need">Medical note</span>' };
+      if (c.allergy_status === 'NONE') return { html: '<span class="w">No known allergies</span>' };
+      return { html: '<span class="w need">Not confirmed</span>' };
+    };
+    var rows = list.map(function (c) {
+      var allergy = c.allergy_status === 'RECORDED' ? 'Allergy: ' + (c.allergy_notes || '') : c.allergy_status === 'NONE' ? 'No known allergies reported' : 'Allergy information not confirmed';
+      return [
+        { html: '<b style="font-weight:500">' + esc(c.child_name) + '</b><small>' + esc(c.room_name || 'Room not set') + '</small>' },
+        { html: esc(c.emergency_contact_name || c.parent_name || 'Unknown') + '<small>' + esc(c.emergency_contact_phone || c.parent_phone || 'No phone recorded') + '</small>' },
+        { html: esc(allergy) + (c.medical_notes ? '<small>' + esc(c.medical_notes) + '</small>' : '') },
+        word(c)
+      ];
+    });
+    var church = D.church();
+    D.write(w, {
+      org: church, orgSub: "Children's church",
+      kind: 'Emergency roster', title: 'Active children', meta: 'Updated ' + when(state.roster.generatedAt),
+      docTitle: 'Active children · emergency roster',
+      bar: 'The emergency roster is ready.',
+      facts: [['Children checked in', String(list.length)], ['With an allergy or medical note', String(list.filter(function (c) { return c.allergy_status === 'RECORDED' || hasMedical(c); }).length)]],
+      body: D.table('Children', ['Child and room', 'Emergency contact', 'Allergy and medical', 'Alert'], rows, { empty: 'No children checked in. Nobody is on the roster right now.' }),
+      foot: "Emergency roster · " + when(state.roster.generatedAt)
+    });
+  }
   function printRoster() {
     loadRoster().then(function () {
       if (state.rosterError) { toast(state.rosterError); return; }
@@ -435,7 +467,7 @@
         '<button type="button" class="btn ghost sm" data-cs-close>Close</button><button type="button" class="btn sm" data-cs-do-print><i class="ti ti-printer"></i> Print</button>');
       wrap.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); });
       wrap.addEventListener('click', function (e) {
-        if (e.target.closest('[data-cs-do-print]')) { document.body.classList.add('print-order'); window.print(); window.setTimeout(function () { document.body.classList.remove('print-order'); }, 500); }
+        if (e.target.closest('[data-cs-do-print]')) { printRosterSheet(list); }
       });
     });
   }

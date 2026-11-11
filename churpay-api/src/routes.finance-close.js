@@ -521,21 +521,28 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
     const lines = await db.manyOrNone("select description, quantity::float as q, unit_price::float as p, vat_rate::float as r, line_total::float as t, line_vat::float as v from church_sales_invoice_lines where invoice_id=$1", [inv.id]);
     const day = (iso) => new Date(String(iso) + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" });
     const left = invoiceOutstanding(inv.total, inv.paid);
-    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEsc(inv.number)} · ${htmlEsc(c?.name || "")}</title>
-<style>body{font-family:Arial,Helvetica,sans-serif;color:#141B22;margin:32px;font-size:13px}h1{font-size:22px;margin:0}.top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}.muted{color:#6B7580}
-table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border-bottom:1px solid #E7ECEA;padding:7px 6px;text-align:left}th{font-weight:normal;color:#6B7580;font-size:12px}.num{text-align:right;white-space:nowrap}
-.tot td{border:0}.tot .big{font-size:16px;font-weight:bold}@media print{body{margin:14mm}}</style></head><body>
-<div class="top"><div><h1>${vat.registered ? "Tax invoice" : "Invoice"} ${htmlEsc(inv.number)}</h1><p class="muted">${htmlEsc(c?.name || "")}${churchAddress ? `<br>${htmlEsc(churchAddress)}` : ""}${vat.registered && vat.vatNumber ? ` · VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</p></div>
-<div><b>To</b><br>${htmlEsc(inv.customer_name)}${inv.customer_address ? `<br>${htmlEsc(inv.customer_address)}` : ""}${inv.customer_vat ? `<br>VAT ${htmlEsc(inv.customer_vat)}` : ""}</div>
-<div><b>Date</b> ${day(inv.issue_iso)}<br><b>Due</b> ${day(inv.due_iso)}</div></div>
-<table><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Price</th>${vat.registered ? '<th class="num">VAT</th>' : ""}<th class="num">Amount</th></tr></thead><tbody>
+    // new look (founder 2026-11-11): the shared print sheet; every line and VAT figure as before
+    const kind = vat.registered ? "Tax invoice" : "Invoice";
+    const initials = (String(c?.name || "C").replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("") || "C").toUpperCase();
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEsc(inv.number)} · ${htmlEsc(c?.name || "")}</title>
+<link rel="stylesheet" href="/assets/print-doc.css?v=9205ab069e96"></head><body class="doc-body">
+<div class="doc-bar"><span>${kind} ${htmlEsc(inv.number)} for ${htmlEsc(inv.customer_name)}</span><button type="button" onclick="window.print()">Print or save PDF</button></div>
+<main class="doc">
+<header class="doc-head"><div class="doc-org"><span class="doc-mark">${htmlEsc(initials)}</span><div><b>${htmlEsc(c?.name || "")}</b><span>${churchAddress ? htmlEsc(churchAddress) : ""}${vat.registered && vat.vatNumber ? `${churchAddress ? " · " : ""}VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</span></div></div>
+<div class="doc-what"><div class="doc-kind">${kind}</div><div class="doc-title">${htmlEsc(inv.number)}</div><div class="doc-meta">Dated ${day(inv.issue_iso)} · Due ${day(inv.due_iso)}</div></div></header>
+${inv.status === "VOIDED" ? `<p class="doc-void">This invoice was cancelled.</p>` : ""}
+<div class="doc-hero"><div><span>${Number(inv.paid) > 0 ? "Still owed" : "Total due"}</span><b>${randCents(Number(inv.paid) > 0 ? left : inv.total)}</b></div></div>
+<div class="doc-facts c2"><div><span>Bill to</span><b>${htmlEsc(inv.customer_name)}${inv.customer_address ? `<br>${htmlEsc(inv.customer_address)}` : ""}${inv.customer_vat ? `<br>VAT ${htmlEsc(inv.customer_vat)}` : ""}</b></div><div><span>Pay by EFT with this reference</span><b>${htmlEsc(inv.number)}</b></div></div>
+<section class="doc-sec"><table><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Price</th>${vat.registered ? '<th class="num">VAT</th>' : ""}<th class="num">Amount</th></tr></thead><tbody>
 ${lines.map((l) => `<tr><td>${htmlEsc(l.description)}</td><td class="num">${l.q}</td><td class="num">${randCents(l.p)}</td>${vat.registered ? `<td class="num">${l.r ? randCents(l.v) : "–"}</td>` : ""}<td class="num">${randCents(l.t)}</td></tr>`).join("")}
-</tbody></table><table class="tot"><tr><td></td><td class="num">Subtotal</td><td class="num" style="width:140px">${randCents(inv.subtotal)}</td></tr>
+</tbody></table>
+<table style="margin-top:6px"><tbody><tr><td></td><td class="num">Subtotal</td><td class="num" style="width:150px">${randCents(inv.subtotal)}</td></tr>
 ${vat.registered ? `<tr><td></td><td class="num">VAT (15%)</td><td class="num">${randCents(inv.vat)}</td></tr>` : ""}
-<tr><td></td><td class="num big">Total</td><td class="num big">${randCents(inv.total)}</td></tr>
-${Number(inv.paid) > 0 ? `<tr><td></td><td class="num">Received</td><td class="num">${randCents(inv.paid)}</td></tr><tr><td></td><td class="num big">Still owed</td><td class="num big">${randCents(left)}</td></tr>` : ""}</table>
-<p>Please pay by EFT with <b>${htmlEsc(inv.number)}</b> as the reference.${inv.notes ? `</p><p>${htmlEsc(inv.notes)}` : ""}</p>
-<p class="muted">${inv.status === "VOIDED" ? "This invoice was cancelled." : ""}</p></body></html>`;
+<tr class="total"><td></td><td class="num">Total</td><td class="num">${randCents(inv.total)}</td></tr>
+${Number(inv.paid) > 0 ? `<tr><td></td><td class="num">Received</td><td class="num">${randCents(inv.paid)}</td></tr><tr class="total"><td></td><td class="num">Still owed</td><td class="num">${randCents(left)}</td></tr>` : ""}</tbody></table></section>
+<p class="doc-note">Please pay by EFT with <b>${htmlEsc(inv.number)}</b> as the reference.${inv.notes ? ` ${htmlEsc(inv.notes)}` : ""}</p>
+<footer class="doc-foot"><span>${htmlEsc(c?.name || "")} · ${kind} ${htmlEsc(inv.number)}</span><span class="made">Made with Churpay</span></footer>
+</main></body></html>`;
   };
   r.get("/admin/finance/invoices/:id/print", requireStaff, wrap(async (req, res) => {
     const inv = await loadInvoice(req);

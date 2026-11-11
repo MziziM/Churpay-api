@@ -1,4 +1,67 @@
 /* Churpay admin beta — the portal app. Served as /admin/beta-app.js?v=<content hash> (see src/index.js betaShell); beta.html stays tiny. */
+/* Printed documents in the new look (founder 2026-11-11: "reports and payslips tickets take this ui/ux").
+   Every report the portal prints opens as one A4 page styled by /assets/print-doc.css: the church on the left, what the
+   document is on the right, an ink line, one big number, facts in hairline cells, tables, a soft note, "Made with Churpay".
+   Shared by beta-app.js, beta-reports.js, beta-purchase.js, beta-pass-it-on.js and beta-child-safety.js. The page prints
+   itself once the sheet and fonts are in, so the first print is never unstyled. */
+(function(){
+  var V = '9205ab069e96'; // sha1 of public/assets/print-doc.css (first 12); change with the sheet
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function href(){ return location.origin + '/assets/print-doc.css?v=' + V; }
+  function initials(name){ return String(name || 'C').split(/\s+/).filter(Boolean).map(function(w){ return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || 'C'; }
+  var MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2.5" width="20" height="5.6" rx="1.8" fill="#09A895"/><rect x="2" y="9.2" width="6.4" height="5.6" rx="1.8" fill="#09A895"/><rect x="2" y="15.9" width="20" height="5.6" rx="1.8" fill="#09A895"/></svg>';
+  // room between neighbouring amount columns (they are right-aligned with no right padding)
+  var FIX = '.doc td+td,.doc th+th{padding-left:14px}.doc th.num,.doc td.num{padding-left:16px}';
+  function today(){ try{ return new Date().toLocaleDateString('en-ZA', { day:'numeric', month:'long', year:'numeric' }); }catch(_e){ return ''; } }
+  // looks like an amount or a count: right-aligned in a table
+  function isNum(v){ return /^\s*[-−]?\s*R?\s?[-−]?\s?[\d\s  ,.]+%?\s*$/.test(String(v == null ? '' : v)) && /\d/.test(String(v)); }
+  // o: { org, orgSub, logo, kind, title, meta, hero:{label,value,art}, facts:[[label,value]], factCols, body (html), note (html), signs (html), foot, bar, css, autoPrint }
+  function head(o){
+    return '<header class="doc-head"><div class="doc-org"><i class="doc-mark' + (o.logo ? ' logo' : '') + '" aria-hidden="true">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : esc(initials(o.org))) + '</i><div><b>' + esc(o.org || 'Church') + '</b>' + (o.orgSub ? '<span>' + esc(o.orgSub) + '</span>' : '') + '</div></div>' +
+      '<div class="doc-what"><div class="doc-kind">' + esc(o.kind || 'Report') + '</div><div class="doc-title">' + esc(o.title || '') + '</div>' + (o.meta ? '<div class="doc-meta">' + esc(o.meta) + '</div>' : '') + '</div></header>';
+  }
+  function hero(h){ return h && h.value != null ? '<div class="doc-hero"><div><span>' + esc(h.label || '') + '</span><b>' + esc(h.value) + '</b></div>' + (h.art || '') + '</div>' : ''; }
+  function facts(list, cols){
+    list = (list || []).filter(Boolean); if (!list.length) return '';
+    var c = cols || (list.length % 4 === 0 && list.length > 4 ? 4 : list.length === 2 || list.length === 4 ? 2 : 3);
+    return '<div class="doc-facts' + (c === 2 ? ' c2' : c === 4 ? ' c4' : '') + '">' + list.map(function(f){ return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>';
+  }
+  function foot(left){ return '<footer class="doc-foot"><span>' + esc(left || '') + '</span><span class="made">' + MARK + 'Made with Churpay</span></footer>'; }
+  // headers: ['Fund','Gross',…]; rows: arrays of plain values (escaped here) or {html} cells; a column is right-aligned when its values are amounts
+  function table(title, headers, rows, opts){
+    opts = opts || {};
+    rows = rows || [];
+    var numCol = headers.map(function(_h, i){ return i > 0 && rows.length > 0 && rows.every(function(r){ var v = r[i]; return v == null || v === '-' || v === '–' || (v && v.html != null) ? true : isNum(v); }) && rows.some(function(r){ return isNum(r[i]); }); });
+    var cell = function(v, i, tag){ var html = v && v.html != null ? v.html : esc(v); return '<' + tag + (numCol[i] ? ' class="num"' : '') + '>' + html + '</' + tag + '>'; };
+    var body = rows.length ? rows.map(function(r){ return '<tr' + (r.total ? ' class="total"' : '') + '>' + r.map(function(v, i){ return cell(v, i, 'td'); }).join('') + '</tr>'; }).join('')
+      : '<tr><td colspan="' + headers.length + '">' + esc(opts.empty || 'Nothing listed for this period.') + '</td></tr>';
+    return '<section class="doc-sec">' + (title ? '<h2>' + esc(title) + '</h2>' : '') + (opts.sub ? '<p>' + esc(opts.sub) + '</p>' : '') +
+      '<table><thead><tr>' + headers.map(function(h, i){ return cell(h, i, 'th'); }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></section>';
+  }
+  function page(o){
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(o.docTitle || [o.title, o.org].filter(Boolean).join(' · ')) + '</title>' +
+      '<link rel="stylesheet" href="' + href() + '"><style>' + FIX + (o.css || '') + '</style></head><body class="doc-body">' +
+      '<div class="doc-bar"><span>' + esc(o.bar || 'Ready to print, or save as PDF from the print window.') + '</span><button type="button" onclick="window.print()">Print or save PDF</button></div>' +
+      '<main class="doc">' + head(o) + (o.voided ? '<div class="doc-void">' + esc(o.voided) + '</div>' : '') + hero(o.hero) + facts(o.facts, o.factCols) + (o.body || '') + (o.note ? '<div class="doc-note">' + o.note + '</div>' : '') + (o.signs || '') + foot(o.foot || [o.org, o.title].filter(Boolean).join(' · ')) + '</main>' +
+      (o.autoPrint === false ? '' : '<script>window.addEventListener("load",function(){var go=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},150);};if(document.fonts&&document.fonts.ready){document.fonts.ready.then(go,go);}else{go();}});<\/script>') +
+      '</body></html>';
+  }
+  function write(popup, o){
+    if (!popup) return false;
+    popup.document.open(); popup.document.write(page(o)); popup.document.close();
+    try{ popup.focus(); }catch(_e){}
+    return true;
+  }
+  // for a page that prints part of itself (Reports): load the sheet for print only, then call back once it is in
+  function ensureSheet(cb){
+    var id = 'churpayPrintDocCss', link = document.getElementById(id);
+    if (link && link.getAttribute('data-ready')) { cb(); return; }
+    if (!link) { link = document.createElement('link'); link.id = id; link.rel = 'stylesheet'; link.media = 'print'; link.href = href(); document.head.appendChild(link); }
+    var done = false, fin = function(){ if (done) return; done = true; link.setAttribute('data-ready', '1'); cb(); };
+    link.addEventListener('load', fin); link.addEventListener('error', fin); setTimeout(fin, 2500);
+  }
+  window.ChurpayPrintDoc = { churchName:'', church:function(){ return window.ChurpayPrintDoc.churchName || 'Church'; }, V:V, href:href, esc:esc, initials:initials, today:today, isNum:isNum, head:head, hero:hero, facts:facts, foot:foot, table:table, page:page, write:write, ensureSheet:ensureSheet };
+})();
 (function(){
   function cssToken(name, fallback){
     var value='';
@@ -2677,6 +2740,8 @@
         live.profile = profileData.profile || profileData.member || null;
         if(typeof document !== 'undefined' && document.body) document.body.classList.toggle('no-money', !betaSeesMoney());
         live.church = churchData.church || churchData.organization || null;
+        // printed documents in other portal files name the church (ChurpayPrintDoc.church())
+        if(typeof window !== 'undefined' && window.ChurpayPrintDoc) window.ChurpayPrintDoc.churchName = live.church && live.church.name || '';
         live.totals = Array.isArray(totalsData.totals) ? totalsData.totals : [];
         live.totalsSummary = totalsData.summary || {};
         live.recent = Array.isArray(recentData.transactions) ? recentData.transactions : [];
@@ -5348,11 +5413,8 @@
       });
     }
     function betaPrintTable(title, headers, rows, mapper){
-      var body = arrayOf(rows).map(function(row){
-        return '<tr>' + mapper(row).map(function(value){ return '<td>' + htmlEscape(value) + '</td>'; }).join('') + '</tr>';
-      }).join('');
-      if(!body) body = '<tr><td colspan="' + headers.length + '">Nothing listed for this period.</td></tr>';
-      return '<section><h2>' + htmlEscape(title) + '</h2><table><thead><tr>' + headers.map(function(head){ return '<th>' + htmlEscape(head) + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></section>';
+      // printed in the new look: ChurpayPrintDoc (top of this file) right-aligns amount columns
+      return window.ChurpayPrintDoc.table(title, headers, arrayOf(rows).map(function(row){ return mapper(row); }));
     }
     function betaStatementAmountCell(value){
       return formatMoney(firstNumber([value], 0));
@@ -5471,6 +5533,10 @@
         ]
       };
     }
+    function betaPrintPeriod(from, to){
+      var f = from ? formatDateOnly(from) : '', t = to ? formatDateOnly(to) : '';
+      return f && t ? f + ' – ' + t : (f || t || '');
+    }
     function betaStatementTable(title, rows){
       return betaPrintTable(title, ['Line', 'Amount'], rows, function(row){
         return [row.label || '-', row.amount == null ? '-' : betaStatementAmountCell(row.amount)];
@@ -5480,7 +5546,7 @@
       if(!popup) return;
       try{
         popup.document.open();
-        popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + htmlEscape(title) + '</title><style>body{font-family:Arial,sans-serif;background:#fff;color:#111827;margin:32px}main{max-width:620px;margin:0 auto;padding-top:18vh}h1{font-size:24px;margin:0 0 8px}p{color:#667085;line-height:1.5}.btn{display:inline-flex;margin-top:16px;border:1px solid #d0d5dd;border-radius:999px;background:#fff;color:#111827;padding:10px 16px;font-weight:700;cursor:pointer}</style></head><body><main><h1>' + htmlEscape(title) + '</h1><p>' + htmlEscape(message) + '</p><button class="btn" onclick="window.close()">Close</button></main></body></html>');
+        popup.document.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + htmlEscape(title) + '</title><link rel="stylesheet" href="' + window.ChurpayPrintDoc.href() + '"></head><body class="doc-body"><main class="doc" style="max-width:620px;margin-top:14vh"><div class="doc-kind">Churpay</div><h1 class="doc-title" style="margin:6px 0 8px">' + htmlEscape(title) + '</h1><p style="color:#5b6360">' + htmlEscape(message) + '</p><div class="doc-bar" style="margin:20px 0 0;justify-content:flex-start"><button type="button" onclick="window.close()">Close</button></div></main></body></html>');
         popup.document.close();
         popup.focus();
       }catch(_err){}
@@ -5494,7 +5560,6 @@
         var churchName = live.church && live.church.name || 'Church';
         var fees = Number(summary.platformFees || 0) + Number(summary.providerFees || 0);
         var metrics = [
-          ['Gross giving', formatMoney(summary.grossGiving || 0)],
           ['Net to church', formatMoney(summary.netToChurch || 0)],
           ['Fees', formatMoney(fees)],
           ['Expenses', formatMoney(summary.expenseTotal || 0)],
@@ -5502,7 +5567,7 @@
           ['Liabilities', formatMoney(summary.liabilityOutstanding || 0)],
           ['Surplus / deficit', formatMoney(summary.surplus || 0)],
           ['Forms outstanding', formatMoney(summary.formOutstanding || 0)]
-        ].map(function(row){ return '<div><span>' + htmlEscape(row[0]) + '</span><strong>' + htmlEscape(row[1]) + '</strong></div>'; }).join('');
+        ];
         var sections = [
           betaPrintTable('Funds', ['Fund','Gross','Fees','Net','Count'], betaFinancePackRows(pack, 'byFund'), function(row){ return [row.fundName || row.fundCode || 'Fund', formatMoney(row.gross), formatMoney(row.fees), formatMoney(row.net), formatCount(row.count || 0)]; }),
           betaPrintTable('Methods', ['Source','Gross','Fees','Net','Count'], betaFinancePackRows(pack, 'bySource'), function(row){ return [betaFinanceSourceLabel(row), formatMoney(row.gross), formatMoney(row.fees), formatMoney(row.net), formatCount(row.count || 0)]; }),
@@ -5514,12 +5579,17 @@
         ].join('');
         popup = popup || window.open('', '_blank');
         if(!popup) throw new Error('Allow popups to print the finance pack.');
-        var html = '<!doctype html><html><head><meta charset="utf-8"><title>Churpay finance pack</title><style>body{font-family:Arial,sans-serif;background:#fff;color:#111827;margin:32px}.print-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px;background:#f9fafb}.print-bar span{color:#667085;font-size:12px}.print-bar button{border:0;border-radius:999px;background:#09a895;color:#fff;padding:10px 16px;font-weight:800;cursor:pointer}h1{font-size:26px;margin:0 0 4px}p{color:#667085;margin:0 0 18px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}.metrics div{border:1px solid #e5e7eb;border-radius:10px;padding:12px}.metrics span{display:block;color:#667085;font-size:11px;text-transform:uppercase;font-weight:700}.metrics strong{display:block;font-size:18px;margin-top:4px}section{break-inside:avoid;margin-top:24px}h2{font-size:16px;margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #e5e7eb;text-align:left;padding:8px 6px}th{color:#667085;font-size:10px;text-transform:uppercase}.note{margin-top:20px;font-size:11px;color:#667085}@media print{body{margin:18mm}.print-bar{display:none}.metrics{grid-template-columns:repeat(3,1fr)}}@media(max-width:760px){.metrics{grid-template-columns:1fr}}</style></head><body><div class="print-bar"><span>Finance pack is ready.</span><button onclick="window.print()">Print</button></div><h1>' + htmlEscape(churchName) + ' finance pack</h1><p>' + htmlEscape(query.from) + ' to ' + htmlEscape(query.to) + ' · Generated ' + htmlEscape(formatDateTime(new Date().toISOString())) + '</p><div class="metrics">' + metrics + '</div>' + sections + '<p class="note">Churpay report for board and accountant review. This is not statutory financial-statement sign-off by itself.</p></body></html>';
-        popup.document.open();
-        popup.document.write(html);
-        popup.document.close();
-        popup.focus();
-        window.setTimeout(function(){ try{ popup.print(); }catch(_err){} }, 300);
+        window.ChurpayPrintDoc.write(popup, {
+          org: churchName,
+          kind: 'Finance pack', title: betaPrintPeriod(query.from, query.to), meta: 'Made ' + window.ChurpayPrintDoc.today(),
+          docTitle: churchName + ' finance pack',
+          bar: 'Finance pack is ready.',
+          hero: { label: 'Gross giving', value: formatMoney(summary.grossGiving || 0) },
+          facts: metrics, factCols: 4,
+          body: sections,
+          note: 'Churpay report for board and accountant review. This is not statutory financial-statement sign-off by itself.',
+          foot: churchName + ' · Finance pack ' + betaPrintPeriod(query.from, query.to)
+        });
         showToast('Finance pack print view opened.');
       });
     }
@@ -5533,26 +5603,21 @@
         popup = popup || window.open('', '_blank');
         if(!popup) throw new Error('Allow popups to open the financial statements.');
         var metrics = [
-          ['Surplus / deficit', formatMoney(statements.totals.surplus)],
           ['Total assets', formatMoney(statements.totals.totalAssets)],
           ['Total liabilities', formatMoney(statements.totals.totalLiabilities)],
           ['Net assets', formatMoney(statements.totals.netAssets)]
-        ].map(function(row){ return '<div><span>' + htmlEscape(row[0]) + '</span><strong>' + htmlEscape(row[1]) + '</strong></div>'; }).join('');
-        var sections = [
-          betaStatementTable('Statement of income and expenditure', statements.incomeRows),
-          betaStatementTable('Statement of financial position - assets', statements.assetRows),
-          betaStatementTable('Statement of financial position - liabilities', statements.liabilityRows),
-          betaStatementTable('Net assets', statements.netAssetRows),
-          betaStatementTable('Fund movement and reserves', statements.fundRows),
-          betaStatementTable('Cash flow / cashbook summary', statements.cashRows),
-          betaPrintTable('Notes', ['Note'], statements.notes.map(function(note){ return { note:note }; }), function(row){ return [row.note]; })
-        ].join('');
-        var html = '<!doctype html><html><head><meta charset="utf-8"><title>Churpay financial statements</title><style>body{font-family:Arial,sans-serif;background:#fff;color:#111827;margin:32px}.print-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px;background:#f9fafb}.print-bar span{color:#667085;font-size:12px}.print-bar button{border:0;border-radius:999px;background:#09a895;color:#fff;padding:10px 16px;font-weight:800;cursor:pointer}.eyebrow{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#09a895;margin:0 0 6px}h1{font-size:28px;margin:0 0 4px}p{color:#667085;margin:0 0 18px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}.metrics div{border:1px solid #e5e7eb;border-radius:10px;padding:12px}.metrics span{display:block;color:#667085;font-size:11px;text-transform:uppercase;font-weight:700}.metrics strong{display:block;font-size:18px;margin-top:4px}section{break-inside:avoid;margin-top:24px}h2{font-size:16px;margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #e5e7eb;text-align:left;padding:8px 6px}td:last-child{text-align:right;font-weight:700}section:last-child td:last-child{text-align:left;font-weight:400}th{color:#667085;font-size:10px;text-transform:uppercase}.note{margin-top:20px;font-size:11px;color:#667085}@media print{body{margin:18mm}.print-bar{display:none}.metrics{grid-template-columns:repeat(4,1fr)}}@media(max-width:760px){.metrics{grid-template-columns:1fr 1fr}}</style></head><body><div class="print-bar"><span>Financial statements are ready.</span><button onclick="window.print()">Print / Save PDF</button></div><p class="eyebrow">Management financial statements</p><h1>' + htmlEscape(churchName) + '</h1><p>' + htmlEscape(query.from) + ' to ' + htmlEscape(query.to) + ' - Generated ' + htmlEscape(formatDateTime(new Date().toISOString())) + '</p><div class="metrics">' + metrics + '</div>' + sections + '<p class="note">Generated from Churpay Finance Reports. Accountant review is still required before statutory use.</p></body></html>';
-        popup.document.open();
-        popup.document.write(html);
-        popup.document.close();
-        popup.focus();
-        window.setTimeout(function(){ try{ popup.print(); }catch(_err){} }, 300);
+        ];
+        window.ChurpayPrintDoc.write(popup, {
+          org: churchName, orgSub: 'Management financial statements',
+          kind: 'Financial statements', title: betaPrintPeriod(query.from, query.to), meta: 'Made ' + window.ChurpayPrintDoc.today(),
+          docTitle: churchName + ' financial statements',
+          bar: 'Financial statements are ready.',
+          hero: { label: 'Surplus / deficit', value: formatMoney(statements.totals.surplus) },
+          facts: metrics,
+          body: sections,
+          note: 'Generated from Churpay Finance Reports. Accountant review is still required before statutory use.',
+          foot: churchName + ' · Financial statements ' + betaPrintPeriod(query.from, query.to)
+        });
         showToast('Financial statements opened.');
       });
     }
@@ -6212,20 +6277,57 @@
       var monthLabel = String(monthDate) === 'Invalid Date' ? month : monthDate.toLocaleDateString('en-ZA', churchDateOptions({month:'long',year:'numeric'}));
       var address = [churchData.addressLine1,churchData.addressLine2,churchData.city,churchData.province,churchData.postalCode,churchData.country].filter(Boolean).join(', ');
       var status = Number(summary.draftCount || 0) > 0 ? 'Draft - review required' : summary.approvalStatus === 'APPROVED' ? 'Approved' : 'No approved budget';
-      var body = rows.length ? rows.map(function(row){
+      var D = window.ChurpayPrintDoc;
+      var lineRows = rows.map(function(row){
         var rowStatus = row.status === 'DRAFT' ? 'Draft' : row.status === 'APPROVED' ? 'Approved' : 'Actual only';
         var budget = firstNumber([row.budgetAmount],0);
         var actual = firstNumber([row.actualAmount],0);
         var used = budget > 0 ? Math.round((actual / budget) * 100) + '%' : actual > 0 ? 'Unbudgeted' : '0%';
-        return '<tr><td>' + htmlEscape(row.category || 'Uncategorised') + '</td><td>' + htmlEscape(formatMoney(budget)) + '</td><td>' + htmlEscape(formatMoney(actual)) + '</td><td>' + htmlEscape(formatMoney(firstNumber([row.remaining], budget - actual))) + '</td><td>' + htmlEscape(used) + '</td><td>' + htmlEscape(rowStatus) + '</td></tr>';
-      }).join('') : '<tr><td colspan="6">No budget lines or expenses for this month.</td></tr>';
+        // status is a word: ink when someone must look at it (a draft, or money spent with no budget)
+        var needs = rowStatus === 'Draft' || used === 'Unbudgeted';
+        return [row.category || 'Uncategorised', formatMoney(budget), formatMoney(actual), formatMoney(firstNumber([row.remaining], budget - actual)), used, { html:'<span class="w' + (needs ? ' need' : '') + '">' + htmlEscape(rowStatus) + '</span>' }];
+      });
       var popup = window.open('about:blank','_blank');
       if(!popup){ showToast('Allow popups to print the monthly budget.'); return; }
-      var registration = documentData.registrationNumber ? 'Registration: ' + htmlEscape(documentData.registrationNumber) + '<br>' : '';
-      var churchReference = churchData.joinCode ? 'Church reference: ' + htmlEscape(churchData.joinCode) + '<br>' : '';
-      var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + htmlEscape(churchName) + ' budget — ' + htmlEscape(monthLabel) + '</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;background:#fff!important;color:#111827!important;color-scheme:light}body{font-family:Inter,Arial,sans-serif;padding:28px}h1{margin:0;font-size:24px}h2{font-size:15px;margin:24px 0 8px}p{margin:6px 0;color:#64748b}.identity{display:flex;justify-content:space-between;gap:24px}.identity-meta{text-align:right;font-size:11px;color:#64748b}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.metrics div{border:1px solid #e5e7eb;border-radius:10px;padding:12px}.metrics span{display:block;color:#64748b;font-size:10px;text-transform:uppercase;font-weight:800}.metrics strong{display:block;margin-top:5px;font-size:17px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border-bottom:1px solid #e5e7eb;text-align:left;padding:8px}th{color:#64748b;font-size:9px;text-transform:uppercase;background:#f8fafc}.notes{border:1px solid #e5e7eb;border-radius:10px;padding:12px;font-size:11px;white-space:pre-wrap}.approval{margin-top:22px;border:1px solid #cbd5e1;border-radius:12px;padding:14px}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}.signature{border-top:1px solid #111827;padding-top:6px;font-size:10px}.legal{font-size:10px;color:#64748b;margin-top:18px}footer{margin-top:28px;padding-top:12px;border-top:1px solid #e5e7eb;color:#64748b;font-size:10px}.print-bar{margin-bottom:18px}.print-bar button{border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#111827;padding:9px 14px;font-weight:800}@media print{body{padding:0}.print-bar{display:none!important}}</style></head><body><div class="print-bar"><button onclick="window.print()">Print / Save PDF</button></div><div class="identity"><div><h1>' + htmlEscape(churchName) + ' monthly budget</h1><p>' + htmlEscape(monthLabel) + ' · ' + htmlEscape(status) + '</p></div><div class="identity-meta">' + registration + churchReference + htmlEscape(address) + '</div></div><div class="metrics"><div><span>Expected income</span><strong>' + htmlEscape(formatMoney(summary.expectedIncome || 0)) + '</strong></div><div><span>Planned outflows</span><strong>' + htmlEscape(formatMoney(summary.plannedOutflows || 0)) + '</strong></div><div><span>Expected surplus / deficit</span><strong>' + htmlEscape(formatMoney(summary.expectedSurplus || 0)) + '</strong></div><div><span>Actual income</span><strong>' + htmlEscape(formatMoney(summary.actualIncome || 0)) + '</strong></div><div><span>Actual expenses</span><strong>' + htmlEscape(formatMoney(summary.totalActual || 0)) + '</strong></div><div><span>Actual net</span><strong>' + htmlEscape(formatMoney(summary.actualNet || 0)) + '</strong></div></div><h2>Income and allocation plan</h2><table><thead><tr><th>Plan item</th><th>Amount</th></tr></thead><tbody><tr><td>Expected income</td><td>' + htmlEscape(formatMoney(summary.expectedIncome || 0)) + '</td></tr><tr><td>Operating expenditure</td><td>' + htmlEscape(formatMoney(summary.totalBudget || 0)) + '</td></tr><tr><td>Capital and project expenditure</td><td>' + htmlEscape(formatMoney(documentData.capitalBudget || 0)) + '</td></tr><tr><td>Reserve contribution</td><td>' + htmlEscape(formatMoney(documentData.reserveContribution || 0)) + '</td></tr><tr><td><strong>Expected surplus / deficit</strong></td><td><strong>' + htmlEscape(formatMoney(summary.expectedSurplus || 0)) + '</strong></td></tr></tbody></table><h2>Operating expenditure: budget versus actual</h2><table><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Remaining</th><th>Used</th><th>Status</th></tr></thead><tbody>' + body + '</tbody></table><h2>Cash and reserves</h2><table><tbody><tr><td>Opening bank balance</td><td>' + htmlEscape(formatMoney(documentData.openingBalance || 0)) + '</td></tr><tr><td>Minimum operating reserve</td><td>' + htmlEscape(formatMoney(documentData.minimumReserve || 0)) + '</td></tr><tr><td>Planned reserve contribution</td><td>' + htmlEscape(formatMoney(documentData.reserveContribution || 0)) + '</td></tr></tbody></table><h2>Assumptions and material commitments</h2><div class="notes">' + htmlEscape(documentData.assumptions || 'No assumptions recorded.') + '</div><div class="approval"><strong>Governing-body approval</strong><p>The governing body approves this budget as the authorised financial plan for the stated period. Material changes and unbudgeted expenditure remain subject to the church\'s approval policy and founding document.</p><p>Resolution: ' + htmlEscape(documentData.resolutionReference || '________________') + ' · Meeting date: ' + htmlEscape(documentData.approvalMeetingDate ? formatDateOnly(documentData.approvalMeetingDate) : '________________') + '</p><div class="signatures"><div class="signature">Chairperson / Pastor' + (documentData.approvedByName ? ' · ' + htmlEscape(documentData.approvedByName) : '') + '</div><div class="signature">Treasurer / Board representative</div></div></div><p class="legal">This management budget supports internal governance and does not replace annual financial statements or an accounting officer\'s report.</p><footer>Prepared by ' + htmlEscape(documentData.preparedByName || 'church finance team') + ' · Printed ' + htmlEscape(new Date().toLocaleString()) + ' · Automatic suggestions use previous approved budgets and recent recorded finance data.</footer></body></html>';
-      popup.document.open(); popup.document.write(html); popup.document.close(); popup.opener = null;
-      window.setTimeout(function(){ try{ popup.focus(); popup.print(); }catch(_err){} },300);
+      var money = function(v){ return formatMoney(v || 0); };
+      var planRows = [
+        ['Expected income', money(summary.expectedIncome)],
+        ['Operating expenditure', money(summary.totalBudget)],
+        ['Capital and project expenditure', money(documentData.capitalBudget)],
+        ['Reserve contribution', money(documentData.reserveContribution)]
+      ];
+      var planTotal = ['Expected surplus / deficit', money(summary.expectedSurplus)]; planTotal.total = true;
+      planRows.push(planTotal);
+      var body = D.table('Income and allocation plan', ['Plan item', 'Amount'], planRows) +
+        D.table('Operating expenditure: budget versus actual', ['Category', 'Budget', 'Actual', 'Remaining', 'Used', 'Status'], lineRows, { empty:'No budget lines or expenses for this month.' }) +
+        D.table('Cash and reserves', ['Item', 'Amount'], [
+          ['Opening bank balance', money(documentData.openingBalance)],
+          ['Minimum operating reserve', money(documentData.minimumReserve)],
+          ['Planned reserve contribution', money(documentData.reserveContribution)]
+        ]) +
+        '<section class="doc-sec"><h2>Assumptions and material commitments</h2><p style="white-space:pre-wrap;color:#121514">' + htmlEscape(documentData.assumptions || 'No assumptions recorded.') + '</p></section>' +
+        '<section class="doc-sec"><h2>Governing-body approval</h2><p style="color:#121514">The governing body approves this budget as the authorised financial plan for the stated period. Material changes and unbudgeted expenditure remain subject to the church\'s approval policy and founding document.</p><p style="margin-top:6px">Resolution: ' + htmlEscape(documentData.resolutionReference || '________________') + ' · Meeting date: ' + htmlEscape(documentData.approvalMeetingDate ? formatDateOnly(documentData.approvalMeetingDate) : '________________') + '</p></section>';
+      var signs = '<div class="doc-signs"><div><b>Chairperson / Pastor' + (documentData.approvedByName ? ' · ' + htmlEscape(documentData.approvedByName) : '') + '</b>Signature and date</div><div><b>Treasurer / Board representative</b>Signature and date</div></div>';
+      D.write(popup, {
+        org: churchName,
+        orgSub: [address, documentData.registrationNumber ? 'Registration: ' + documentData.registrationNumber : '', churchData.joinCode ? 'Church reference: ' + churchData.joinCode : ''].filter(Boolean).join(' · '),
+        kind: 'Monthly budget', title: monthLabel, meta: status,
+        docTitle: churchName + ' budget — ' + monthLabel,
+        bar: 'Monthly budget is ready.',
+        facts: [
+          ['Expected income', money(summary.expectedIncome)],
+          ['Planned outflows', money(summary.plannedOutflows)],
+          ['Expected surplus / deficit', money(summary.expectedSurplus)],
+          ['Actual income', money(summary.actualIncome)],
+          ['Actual expenses', money(summary.totalActual)],
+          ['Actual net', money(summary.actualNet)]
+        ], factCols: 3,
+        body: body,
+        signs: signs,
+        note: 'This management budget supports internal governance and does not replace annual financial statements or an accounting officer\'s report.',
+        foot: 'Prepared by ' + (documentData.preparedByName || 'church finance team') + ' · Printed ' + new Date().toLocaleString() + ' · Automatic suggestions use previous approved budgets and recent recorded finance data.'
+      });
+      popup.opener = null;
     }
     function renderBudgetPage(card){
       var prepare=make('button','btn','Prepare this month’s draft');prepare.type='button';

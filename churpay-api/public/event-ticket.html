@@ -13,344 +13,215 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
-    <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
     <style>
+      /* The ticket in the new look (founder 2026-11-11: "tickets take this ui/ux"): paper, ink and teal, one white
+         ticket card with its drawing, the QR big in the middle, status as a word, pill buttons. Same ids and script. */
       :root {
         color-scheme: light;
-        --bg: #f8faf8;
-        --card: #ffffff;
-        --soft: #edf8f5;
-        --warm: #fbf6ee;
-        --border: #e4e6e1;
-        --text: #111111;
-        --muted: #6f756e;
-        --primary: #0ca896;
-        --primary-dark: #087f73;
-        --danger: #c62828;
-        --ok-bg: #e6f6f2;
-        --ok-border: rgba(12, 168, 150, 0.2);
-        --shadow: 0 24px 70px rgba(17, 17, 17, 0.08);
+        --paper: #f4f5f3;
+        --white: #ffffff;
+        --ink: #121514;
+        --muted: #5b6360;
+        --faint: #8a918e;
+        --line: #e1e4e1;
+        --soft: #f0f2f0;
+        --teal: #09a895;
+        --teal-ink: #067a6c;
+        --teal-pale: #e3f4f1;
+        --plate: #9ed9cf;
+        --sans: "Figtree", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
       }
-      * {
-        box-sizing: border-box;
-      }
+      * { box-sizing: border-box; }
       body {
         margin: 0;
-        font-family: var(--font-brand, "Codec Pro", system-ui, -apple-system, sans-serif);
-        background:
-          radial-gradient(circle at 18% 12%, rgba(12, 168, 150, 0.13), transparent 28%),
-          radial-gradient(circle at 84% 20%, rgba(240, 202, 145, 0.22), transparent 24%),
-          linear-gradient(180deg, #ffffff 0%, var(--bg) 100%);
-        color: var(--text);
-      }
-      .wrap {
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 28px 20px 48px;
-      }
-      .brandbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 18px;
-        margin-bottom: 30px;
-      }
-      .brandbar img {
-        display: block;
-        width: 168px;
-        height: auto;
-      }
-      .brandbar span {
-        display: inline-flex;
-        align-items: center;
-        min-height: 38px;
-        padding: 0 16px;
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        color: var(--muted);
-        background: rgba(255, 255, 255, 0.72);
-        font-size: 0.88rem;
-        font-weight: 800;
-      }
-      .card {
-        position: relative;
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 28px;
-        padding: 28px;
-        box-shadow: var(--shadow);
-        overflow: hidden;
-      }
-      .card::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background: linear-gradient(125deg, rgba(12, 168, 150, 0.08), transparent 36%, rgba(239, 229, 214, 0.35));
-      }
-      .ticket-content {
-        position: relative;
-        z-index: 1;
-      }
-      .poster-wrap {
-        margin: 0 0 18px;
-        border: 1px solid var(--border);
-        border-radius: 22px;
-        overflow: hidden;
-        background: var(--soft);
-      }
-      .poster-wrap img {
-        display: block;
-        width: 100%;
-        aspect-ratio: 16 / 8;
-        max-height: 420px;
-        object-fit: cover;
-        background: var(--soft);
-      }
-      h1 {
-        margin: 0 0 12px;
-        font-size: clamp(2.2rem, 6vw, 4.2rem);
-        line-height: 0.98;
-        letter-spacing: 0;
-      }
-      .meta {
-        margin: 0 0 10px;
-        color: var(--muted);
-        font-size: 1.02rem;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 15px;
         line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
       }
-      .pill {
+      h1, p { margin: 0; }
+      .wrap { max-width: 600px; margin: 0 auto; padding: 18px 16px 48px; }
+      .label { font: 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+      .brandbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+      .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 19px; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
+      .brand svg { width: 22px; height: 22px; }
+      .brandbar span { font: 11.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-align: right; }
+
+      .app-open { background: var(--white); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; margin-bottom: 14px; }
+      .app-open p { color: var(--muted); font-size: 14px; }
+      .app-open .actions { margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .app-open .link { color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+
+      /* the ticket */
+      .card { background: var(--white); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; }
+      .poster-wrap { border-bottom: 1px solid var(--line); background: var(--soft); }
+      .poster-wrap img { display: block; width: 100%; aspect-ratio: 16 / 8; max-height: 320px; object-fit: cover; background: var(--soft); }
+      .t1 { padding: 20px 22px; display: flex; gap: 16px; align-items: center; }
+      .t1 svg.o { width: 64px; height: 64px; flex: none; overflow: visible; }
+      svg.o .plate { fill: var(--plate); transform: translate(3.5px, 3.5px); }
+      svg.o .ink { fill: none; stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+      .t1 .what { flex: 1; min-width: 0; }
+      h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; margin-top: 2px; overflow-wrap: anywhere; }
+      .meta { color: var(--muted); font-size: 14.5px; margin-top: 2px; }
+      .meta:empty { display: none; }
+      /* status is a word: grey when fine, ink when someone must act */
+      .pill { flex: none; align-self: flex-start; font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+      .pill.need { color: var(--ink); font-weight: 600; }
+      .pill.ok { color: var(--muted); }
+
+      .ticket { border-top: 1.5px dashed var(--line); position: relative; }
+      .ticket::before, .ticket::after { content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); }
+      .ticket::before { left: -11px; }
+      .ticket::after { right: -11px; }
+      .qr-block { padding: 24px 22px 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+      .qr-wrap { margin: 0; }
+      .qr-wrap img { display: block; width: 230px; height: 230px; border-radius: 14px; border: 1px solid var(--line); background: #fff; image-rendering: pixelated; }
+      .qr-wrap img:not([src]) { visibility: hidden; }
+      .ticket-code { font: 500 16px var(--mono); letter-spacing: 0.06em; overflow-wrap: anywhere; }
+      .ticket.cancelled .qr-wrap img { opacity: 0.15; }
+
+      .details { border-top: 1px solid var(--line); padding: 6px 22px 20px; }
+      .row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+      .k { font: 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      .v { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+      .v a { color: var(--ink); text-underline-offset: 3px; }
+
+      .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      button, .btn {
+        all: unset;
+        cursor: pointer;
+        box-sizing: border-box;
+        height: 40px;
+        padding: 0 18px;
+        border-radius: 999px;
+        font: 500 14.5px var(--sans);
         display: inline-flex;
         align-items: center;
-        width: fit-content;
-        margin-top: 8px;
-        border-radius: 999px;
-        padding: 9px 13px;
-        border: 1px solid rgba(12, 168, 150, 0.18);
-        color: var(--primary-dark);
-        background: var(--soft);
-        font-size: 0.86rem;
-        font-weight: 800;
-      }
-      .pill.ok {
-        background: var(--ok-bg);
-        border-color: var(--ok-border);
-        color: var(--primary-dark);
-      }
-      .ticket {
-        display: grid;
-        grid-template-columns: 280px minmax(0, 1fr);
-        gap: 18px;
-        align-items: start;
-        margin-top: 20px;
-        border: 1px solid var(--border);
-        border-radius: 24px;
-        background: rgba(255, 255, 255, 0.86);
-        padding: 18px;
-      }
-      .ticket-code {
-        grid-column: 1 / -1;
-        font-size: 1.25rem;
-        font-weight: 800;
-        margin: 0;
-      }
-      .qr-wrap {
-        display: flex;
         justify-content: center;
-        margin: 0;
-      }
-      .qr-wrap img {
-        width: 260px;
-        height: 260px;
-        border-radius: 18px;
-        border: 1px solid var(--border);
-        background: #fff;
-      }
-      .row {
-        display: grid;
-        grid-template-columns: 130px 1fr;
-        gap: 8px;
-        margin-bottom: 9px;
-      }
-      .k {
-        color: var(--muted);
-        font-size: 0.82rem;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        font-weight: 800;
-      }
-      .v {
-        color: var(--text);
-        font-size: 0.95rem;
-        font-weight: 700;
-        word-break: break-word;
-      }
-      .btns {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 12px;
-      }
-      button,
-      .btn {
-        border: 0;
-        border-radius: 999px;
-        padding: 12px 16px;
-        font-size: 0.95rem;
-        font-weight: 700;
-        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 0.15s var(--ease), border-color 0.2s, background 0.2s;
         text-decoration: none;
-        font-family: inherit;
       }
-      .btn.primary {
-        background: var(--primary);
-        color: #fff;
+      button:active, .btn:active { transform: scale(0.97); }
+      button:focus-visible, .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+      button.secondary, .btn.secondary { border: 1px solid var(--line); background: var(--white); color: var(--ink); }
+      button.secondary:hover, .btn.secondary:hover { border-color: var(--ink); }
+      button.primary, .btn.primary { background: var(--ink); color: var(--white); }
+      button.primary:hover, .btn.primary:hover { background: #000; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      /* the event page link is a plain pill here: the ticket itself is the main thing on this page */
+      #registerLink { background: var(--white); color: var(--ink); border: 1px solid var(--line); }
+      #registerLink:hover { border-color: var(--ink); }
+
+      .cancel-box { margin-top: 14px; padding: 16px; border-radius: 16px; border: 1.5px solid var(--ink); background: var(--white); }
+      .cancel-box p { font-size: 14.5px; }
+      .cancel-box .btns { margin-top: 12px; }
+      #cancelNote { margin-top: 12px; font-size: 13.5px; }
+
+      .msg { margin-top: 14px; padding: 13px 16px; border-radius: 16px; background: var(--white); border: 1px solid var(--line); color: var(--ink); font-size: 14.5px; white-space: pre-wrap; }
+      .msg.error { border: 1.5px solid var(--ink); font-weight: 500; }
+      .msg a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+      .hidden { display: none !important; }
+
+      @media (min-width: 720px) {
+        .wrap { padding-top: 32px; }
+        h1 { font-size: 30px; }
+        .qr-wrap img { width: 260px; height: 260px; }
       }
-      .btn.primary:hover {
-        background: var(--primary-dark);
+      @media (max-width: 420px) {
+        .t1 { flex-wrap: wrap; gap: 12px; }
+        .t1 svg.o { width: 52px; height: 52px; }
+        .t1 .what { flex: 1 1 calc(100% - 70px); }
+        h1 { font-size: 22px; }
+        .row { grid-template-columns: 1fr; gap: 2px; }
       }
-      .btn.secondary {
-        background: #ffffff;
-        color: var(--text);
-        border: 1px solid var(--border);
-      }
-      .msg {
-        margin-top: 14px;
-        padding: 13px 14px;
-        border-radius: 18px;
-        border: 1px solid rgba(12, 168, 150, 0.18);
-        background: var(--soft);
-        color: var(--primary-dark);
-        white-space: pre-wrap;
-      }
-      .msg.error {
-        border-color: #f1c8c8;
-        background: #fff5f5;
-        color: var(--danger);
-      }
-      .app-open {
-        margin: 0 0 12px;
-        border: 1px solid rgba(12, 168, 150, 0.18);
-        background: var(--soft);
-        border-radius: 18px;
-        padding: 12px 14px;
-      }
-      .app-open p {
-        margin: 0;
-        color: var(--primary-dark);
-        font-size: 0.92rem;
-      }
-      .app-open .actions {
-        margin-top: 8px;
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      .app-open .link {
-        align-self: center;
-        color: var(--primary-dark);
-        font-size: 0.9rem;
-        text-decoration: underline;
-      }
-      .cancel-box {
-        margin-top: 12px;
-        padding: 14px;
-        border-radius: 18px;
-        border: 1px solid var(--border, #e4e6e1);
-        background: #fff;
-      }
-      .cancel-box p {
-        margin: 0;
-      }
-      .hidden {
-        display: none !important;
-      }
-      @media (max-width: 680px) {
-        .wrap {
-          padding: 20px 14px 32px;
-        }
-        .brandbar {
-          margin-bottom: 18px;
-        }
-        .brandbar img {
-          width: 146px;
-        }
-        .brandbar span {
-          display: none;
-        }
-        .card {
-          border-radius: 22px;
-          padding: 16px;
-        }
-        .ticket {
-          grid-template-columns: 1fr;
-        }
-        .qr-wrap img {
-          width: min(100%, 260px);
-          height: auto;
-          aspect-ratio: 1 / 1;
-        }
-        .row {
-          grid-template-columns: 1fr;
-          gap: 2px;
-        }
+      @media (prefers-reduced-motion: reduce) { button, .btn { transition: none; } }
+
+      /* on paper: one ticket on one A4 page, the QR large, no buttons */
+      @media print {
+        @page { size: A4; margin: 16mm; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        body { background: #fff; }
+        .wrap { max-width: none; padding: 0; }
+        .brandbar span, .app-open, .btns, .cancel-box, #cancelNote, .msg, .ticket::before, .ticket::after { display: none !important; }
+        .card { border: 1px solid var(--ink); border-radius: 16px; break-inside: avoid; page-break-inside: avoid; }
+        .poster-wrap img { max-height: 60mm; }
+        .qr-wrap img { width: 80mm; height: 80mm; border: 0; }
+        .ticket-code { font-size: 18px; }
+        .v a { text-decoration: none; }
       }
     </style>
   </head>
   <body>
     <main class="wrap">
       <header class="brandbar">
-        <img src="/assets/brand/churpay-brandheader.png?v=20260510email4" alt="Churpay" />
+        <a class="brand" href="https://churpay.com" aria-label="Churpay">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2.5" width="20" height="5.6" rx="1.8" fill="#09A895"/><rect x="2" y="9.2" width="6.4" height="5.6" rx="1.8" fill="#09A895"/><rect x="2" y="15.9" width="20" height="5.6" rx="1.8" fill="#09A895"/></svg>churpay
+        </a>
         <span>Secure ChurPay event ticket</span>
       </header>
+
+      <div id="openAppWrap" class="app-open hidden">
+        <p>Have the ChurPay app? Open your ticket in-app for faster venue check-in.</p>
+        <div class="actions">
+          <button id="openAppBtn" class="primary" type="button">Open in app</button>
+          <a id="stayWebLink" class="link" href="#">Continue on web</a>
+        </div>
+      </div>
+
       <section class="card">
-        <div class="ticket-content">
-          <div id="openAppWrap" class="app-open hidden">
-            <p>Have the ChurPay app? Open your ticket in-app for faster venue check-in.</p>
-            <div class="actions">
-              <button id="openAppBtn" class="secondary" type="button">Open in app</button>
-              <a id="stayWebLink" class="link" href="#">Continue on web</a>
-            </div>
+        <div id="posterWrap" class="poster-wrap hidden">
+          <img id="posterImage" alt="Event poster" loading="lazy" />
+        </div>
+        <div class="t1">
+          <svg class="o" viewBox="0 0 96 96" role="img" aria-label="Event"><path class="plate" d="M48 24 80 76H48z"/><path class="ink" d="M16 76 48 24l32 52zM40 76l8-22 8 22M8 76h80M48 24v-8l10 4-10 4"/></svg>
+          <div class="what">
+            <p class="label">Event ticket</p>
+            <h1 id="title">Event ticket</h1>
+            <p id="when" class="meta">Loading ticket…</p>
+            <p id="venue" class="meta"></p>
           </div>
-
-          <div id="posterWrap" class="poster-wrap hidden">
-            <img id="posterImage" alt="Event poster" loading="lazy" />
-          </div>
-
-          <h1 id="title">Event ticket</h1>
-          <p id="when" class="meta">Loading ticket…</p>
-          <p id="venue" class="meta"></p>
           <span id="statusBadge" class="pill hidden"></span>
+        </div>
 
-          <div id="ticketCard" class="ticket hidden">
-            <p id="ticketCode" class="ticket-code"></p>
+        <div id="ticketCard" class="ticket hidden">
+          <div class="qr-block">
             <div class="qr-wrap"><img id="qrImage" alt="Ticket QR" /></div>
-            <div>
-              <div class="row"><div class="k">Ticket holder</div><div id="holderName" class="v"></div></div>
-              <div id="ticketTypeRow" class="row hidden"><div class="k">Ticket</div><div id="ticketTypeName" class="v"></div></div>
-              <div class="row"><div class="k">Email</div><div id="holderEmail" class="v">-</div></div>
-              <div class="row"><div class="k">Phone</div><div id="holderPhone" class="v">-</div></div>
-              <div class="row"><div class="k">Ticket link</div><div class="v"><a id="ticketLink" href="#" target="_blank" rel="noopener">Open ticket link</a></div></div>
-              <div id="checkedInRow" class="row hidden"><div class="k">Checked in at</div><div id="checkedInAt" class="v"></div></div>
-              <div class="btns">
-                <button id="copyBtn" class="secondary" type="button">Copy ticket code</button>
-                <a id="registerLink" class="btn primary hidden" href="#" target="_blank" rel="noopener">Open event page</a>
-                <button id="cancelBtn" class="secondary hidden" type="button">Cancel my ticket</button>
-              </div>
-              <div id="cancelBox" class="cancel-box hidden">
-                <p id="cancelText"></p>
-                <div class="btns">
-                  <button id="cancelYes" class="primary" type="button">Yes, cancel it</button>
-                  <button id="cancelNo" class="secondary" type="button">Keep my ticket</button>
-                </div>
-              </div>
-              <p id="cancelNote" class="meta hidden"></p>
-            </div>
+            <p id="ticketCode" class="ticket-code"></p>
           </div>
-
-          <div id="message" class="msg hidden"></div>
+          <div class="details">
+            <div class="row"><div class="k">Ticket holder</div><div id="holderName" class="v"></div></div>
+            <div id="ticketTypeRow" class="row hidden"><div class="k">Ticket</div><div id="ticketTypeName" class="v"></div></div>
+            <div class="row"><div class="k">Email</div><div id="holderEmail" class="v">-</div></div>
+            <div class="row"><div class="k">Phone</div><div id="holderPhone" class="v">-</div></div>
+            <div class="row"><div class="k">Ticket link</div><div class="v"><a id="ticketLink" href="#" target="_blank" rel="noopener">Open ticket link</a></div></div>
+            <div id="checkedInRow" class="row hidden"><div class="k">Checked in at</div><div id="checkedInAt" class="v"></div></div>
+            <div class="btns">
+              <button id="copyBtn" class="secondary" type="button">Copy ticket code</button>
+              <a id="registerLink" class="btn primary hidden" href="#" target="_blank" rel="noopener">Open event page</a>
+              <button id="cancelBtn" class="secondary hidden" type="button">Cancel my ticket</button>
+            </div>
+            <div id="cancelBox" class="cancel-box hidden">
+              <p id="cancelText"></p>
+              <div class="btns">
+                <button id="cancelYes" class="primary" type="button">Yes, cancel it</button>
+                <button id="cancelNo" class="secondary" type="button">Keep my ticket</button>
+              </div>
+            </div>
+            <p id="cancelNote" class="meta hidden"></p>
+          </div>
         </div>
       </section>
+
+      <div id="message" class="msg hidden"></div>
     </main>
 
     <script>
@@ -383,6 +254,16 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       const cancelBtn = document.getElementById("cancelBtn");
       const cancelBox = document.getElementById("cancelBox");
       const cancelNote = document.getElementById("cancelNote");
+
+      // status is a word (new look): the live word in sentence case, grey when fine, ink when someone must act
+      function setStatusWord(status) {
+        const word = String(status || "").replace(/_/g, " ").toLowerCase();
+        statusBadge.classList.remove("hidden");
+        statusBadge.textContent = word ? word.charAt(0).toUpperCase() + word.slice(1) : "";
+        statusBadge.classList.toggle("ok", status === "CHECKED_IN");
+        statusBadge.classList.toggle("need", status !== "REGISTERED" && status !== "CHECKED_IN");
+        ticketCard.classList.toggle("cancelled", status === "CANCELLED");
+      }
 
       function setMessage(text, isError = false) {
         msg.classList.remove("hidden");
@@ -446,9 +327,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         venueEl.textContent = event?.venue ? `Venue: ${event.venue}` : "";
 
         const status = String(ticket?.status || "REGISTERED").trim().toUpperCase();
-        statusBadge.classList.remove("hidden");
-        statusBadge.textContent = status.replace(/_/g, " ");
-        statusBadge.classList.toggle("ok", status === "CHECKED_IN");
+        setStatusWord(status);
 
         ticketCodeEl.textContent = ticket?.ticketCode ? `Ticket code: ${ticket.ticketCode}` : "Event ticket";
         holderNameEl.textContent = ticket?.holderName || "Ticket holder";
@@ -541,7 +420,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           if (!response.ok) throw new Error(data?.error || "Could not cancel the ticket.");
           cancelBox.classList.add("hidden");
           cancelNote.classList.add("hidden");
-          statusBadge.textContent = "CANCELLED";
+          setStatusWord("CANCELLED");
           const refund = data?.refund;
           const failed = refund && /FAIL/i.test(String(refund.status || ""));
           setMessage(

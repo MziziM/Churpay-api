@@ -2,6 +2,7 @@
 // job). The portal gathers the month's figures from the finance pack (the same numbers as Finance › Reports) and sends
 // them; CHUR AI writes the plain-English commentary from those figures only; both are saved per church and month, so
 // opening or printing again costs nothing and "Write again" refreshes it. Growth and Church+, like the finance pack.
+import { PRINT_SHEET_CSS } from "./print-doc-html.js";
 import express from "express";
 import { db } from "./db.js";
 import { requireStaff } from "./auth.js";
@@ -119,51 +120,7 @@ export function printHtml({ church, month: m, figures: f, summary, createdAt, cr
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="color-scheme" content="light" />
 <title>Month-end summary · ${esc(church.name)} · ${esc(label)}</title>
-<style>
-  @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2"),url("https://api.churpay.com/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
-  :root{--page:#F1F2F3;--card:#FFFFFF;--line:#E7ECEA;--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;--tint:#EEF1F4;--action:#1B2430;--art:#E07A5F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--ok:#1D9E75;--warn:#C78312;--bad:#C2410C;--r:14px}
-  *{box-sizing:border-box}
-  html,body{margin:0;background:var(--page);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased}
-  b,strong,h1,h2,h3{font-weight:500}
-  .num{font-variant-numeric:tabular-nums}
-  .sheet{max-width:960px;margin:0 auto;padding:22px 20px 36px;display:grid;gap:12px}
-  .card{background:var(--card);border-radius:var(--r);padding:18px 20px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
-  .hd{display:flex;align-items:center;justify-content:space-between;gap:16px}
-  .hd .who{display:flex;align-items:center;gap:12px;min-width:0}
-  .hd .logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--tint);flex:none;display:block}
-  .hd .logo.letter{display:grid;place-items:center;background:var(--action);color:#fff;font-size:16px;font-weight:500}
-  .hd h1{margin:0;font-size:18px;letter-spacing:-.01em;line-height:1.2}
-  .hd .sub{margin:3px 0 0;font-size:12px;color:var(--muted)}
-  .hd .brand{text-align:right;flex:none}
-  .hd .brand img{height:22px;width:auto;display:block;margin-left:auto}
-  .hd .brand span{display:block;margin-top:6px;font-size:10.5px;color:var(--faint)}
-  .hero{background:var(--art-pale2);display:grid;grid-template-columns:1.1fr 2fr;gap:18px;align-items:end;box-shadow:none}
-  .hero .lead span{font-size:12px;color:var(--muted)}
-  .hero .lead b{display:block;font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:6px}
-  .hero .lead small{display:block;margin-top:8px;font-size:11px;color:var(--art-dark)}
-  .two-num{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  .two-num div{padding:10px 12px;border-radius:9px;background:rgba(255,255,255,.72)}
-  .two-num span{display:block;font-size:10.5px;color:var(--muted)}
-  .two-num b{display:block;font-size:15px;margin-top:2px}
-  .two-num b.neg{color:var(--bad)}
-  .card h3{margin:0;font-size:14px}
-  .card .desc{margin:2px 0 0;font-size:12px;color:var(--muted)}
-  .ai p{margin:8px 0 0;font-size:13px;max-width:72ch}
-  .ai ul{margin:8px 0 0;padding-left:18px}
-  .ai li{margin:4px 0;font-size:13px;max-width:72ch}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .tbl{margin-top:12px;overflow-x:auto}
-  table{width:100%;border-collapse:collapse}
-  th{font-size:10.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 8px 8px 0;border-bottom:1px solid var(--line);white-space:nowrap}
-  td{font-size:12px;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
-  tr:last-child td{border-bottom:0}
-  th.num,td.num{text-align:right;padding-left:10px;white-space:nowrap}
-  td.empty{color:var(--faint);padding:14px 0}
-  .note{margin:10px 0 0;font-size:11px;color:var(--faint)}
-  .ft{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--faint);padding:4px 6px 0}
-  @media (max-width:640px){.hero,.grid2{grid-template-columns:1fr}.two-num{grid-template-columns:1fr 1fr}.hd{flex-direction:column;align-items:flex-start}.hd .brand{text-align:left}.hd .brand img{margin-left:0}}
-  @media print{@page{size:A4;margin:12mm}html,body{background:#fff}.sheet{max-width:none;padding:0;gap:10px}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid;padding:14px 16px}.hero{border-color:var(--art-pale);-webkit-print-color-adjust:exact;print-color-adjust:exact}.tbl{overflow:visible}}
-</style></head>
+<style>${PRINT_SHEET_CSS}</style></head>
 <body><main class="sheet">
   <header class="card hd">
     <div class="who">${logo ? `<img class="logo" src="${esc(logo)}" alt="" />` : `<div class="logo letter">${esc(String(church.name || "C").trim().charAt(0).toUpperCase())}</div>`}

@@ -442,19 +442,28 @@
     var go = function () {
       var keys = PAGES.map(function (p) { return p.key; }).filter(function (k) { return k !== 'sent' && allowed(k); });
       if (kind === 'page') keys = [state.page === 'sent' ? 'overview' : state.page];
-      var title = (kind === 'board' ? 'Board pack' : kind === 'year' ? 'Annual report' : 'Reports') + ' · ' + periodWords();
+      // printed in the new look (founder 2026-11-11): the church and what this is at the top, an ink line, the sections,
+      // "Made with Churpay" at the foot; /assets/print-doc.css is loaded for print only (ChurpayPrintDoc in beta-app.js)
+      var D = window.ChurpayPrintDoc;
+      var pageLabel = (PAGES.filter(function (p) { return p.key === keys[0]; })[0] || {}).label;
+      var kindWord = kind === 'board' ? 'Board pack' : kind === 'year' ? 'Annual report' : kind === 'page' && keys[0] === 'overview' ? "Pastor's report" : kind === 'page' && pageLabel ? pageLabel + ' report' : 'Reports';
+      var churchName = (state.data || {}).churchName || '';
+      var title = kindWord + ' · ' + periodWords();
       var host = document.getElementById('rpPrint');
       if (!host) { host = document.createElement('div'); host.id = 'rpPrint'; document.body.appendChild(host); }
-      host.className = 'rp-print sunset';
-      host.innerHTML = '<div class="greet sun"><div><h1>' + esc(title) + '</h1><p>' + esc([(state.data || {}).churchName || '', 'printed ' + new Date().toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · ')) + '</p></div></div>' +
-        keys.map(function (k) { return '<div class="rp-print-page">' + pageHtml(k) + '</div>'; }).join('');
+      host.className = 'rp-print sunset' + (D ? ' doc' : '');
+      var printed = new Date().toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' });
+      var top = D ? D.head({ org: churchName || 'Church', orgSub: kind === 'board' ? 'For the board' : kind === 'year' ? 'For the year' : 'For the pastor', kind: kindWord, title: periodWords(), meta: 'Printed ' + printed })
+        : '<div class="greet sun"><div><h1>' + esc(title) + '</h1><p>' + esc([churchName, 'printed ' + printed].filter(Boolean).join(' · ')) + '</p></div></div>';
+      host.innerHTML = top + keys.map(function (k) { return '<div class="rp-print-page">' + pageHtml(k) + '</div>'; }).join('') + (D ? D.foot([churchName, title].filter(Boolean).join(' · ')) : '');
       host.setAttribute('data-drawing', '1');
       paintCharts(host);
       host.removeAttribute('data-drawing');
       var root = document.documentElement, done = function () { root.classList.remove('rp-printing'); window.removeEventListener('afterprint', done); };
       root.classList.add('rp-printing');
       window.addEventListener('afterprint', done);
-      window.setTimeout(function () { window.print(); window.setTimeout(done, 800); }, 60);
+      var printNow = function () { window.setTimeout(function () { window.print(); window.setTimeout(done, 800); }, 60); };
+      if (D && D.ensureSheet) D.ensureSheet(printNow); else printNow();
     };
     if (kind === 'board' || kind === 'year') {
       var keep = { period: state.period, from: state.from, to: state.to };
