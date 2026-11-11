@@ -1636,8 +1636,8 @@ body.no-money [data-money]{display:none!important}
 .beta-form-modal__head > div{flex:1;min-width:0}
 .beta-form-modal__close{width:36px;height:36px;border-radius:50%!important;border:1px solid var(--line)!important;background:var(--card)!important;display:grid;place-items:center}
 /* sub-page pills (Finance and Church Life areas): the soft bottom row of the header card (demo .pagehd .pp.has-sub) */
-.panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills){border-radius:0!important;margin-bottom:0!important}
-.panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills) button.active{background:var(--line-2);color:var(--ink);border-color:var(--ink)}
+.panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills:not([hidden])){border-radius:0!important;margin-bottom:0!important}
+.panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills:not([hidden])) button.active{background:var(--line-2);color:var(--ink);border-color:var(--ink)}
 .panel .section-tabs + .page-pills{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px;gap:6px}
 .panel .section-tabs + .page-pills .page-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:400;box-shadow:none}
 .panel .section-tabs + .page-pills .page-pill.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
@@ -1761,10 +1761,11 @@ body.no-money [data-money]{display:none!important}
 .panel .greet.sun.page-hd-card .page-hd > .btn{height:40px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:500;background:var(--action);color:var(--on-action);border:0;cursor:pointer}
 .panel .greet.sun.page-hd-card .page-hd > .btn .ti{display:none}
 .panel .greet.sun.page-hd-card + .crm-views-bar{border-radius:0 0 22px 22px;border:1px solid var(--line);border-top:1px solid var(--line);background:var(--card);margin:0 0 18px!important;padding:12px 22px 14px;gap:6px}
-.panel .greet.sun.page-hd-card:has(+ .crm-views-bar){border-bottom:0}
+.panel .greet.sun.page-hd-card:has(+ .crm-views-bar:not([hidden])){border-bottom:0}
 .panel .section-tabs + .crm-views-bar,.panel .page-pills + .crm-views-bar{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px!important;gap:6px}
-.panel .greet.sun.page-hd-card + .section-tabs:has(+ .crm-views-bar){border-radius:0!important;margin-bottom:0!important}
-.panel .section-tabs + .page-pills:has(+ .crm-views-bar){border-radius:0;margin-bottom:0}
+.panel .greet.sun.page-hd-card + .section-tabs:has(+ .crm-views-bar:not([hidden])){border-radius:0!important;margin-bottom:0!important}
+.panel .section-tabs + .page-pills:has(+ .crm-views-bar:not([hidden])){border-radius:0;margin-bottom:0}
+.crm-views-bar[hidden]{display:none!important} /* Pipeline only (founder 2026-11-11) */
 .crm-views-bar .page-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:400;box-shadow:none}
 .crm-views-bar .page-pill.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
 .crm-views-bar .page-pill b,.crm-views-bar .page-pill em{font-family:var(--mono);font-style:normal;font-weight:400;opacity:.7;margin-left:4px}
@@ -1802,7 +1803,7 @@ body.no-money [data-money]{display:none!important}
 #slHrMe > .fin-card{margin:0!important}
 @media (max-width:900px){#slHrMe{grid-template-columns:1fr}}
 /* a header card with no pills under it is a whole card of its own */
-.greet.sun.page-hd-card:not(:has(+ .section-tabs)):not(:has(+ .crm-views-bar)){border-radius:22px;border-bottom:1px solid var(--line);margin:0 0 18px}
+.greet.sun.page-hd-card:not(:has(+ .section-tabs)):not(:has(+ .crm-views-bar:not([hidden]))){border-radius:22px;border-bottom:1px solid var(--line);margin:0 0 18px}
 /* the pipeline as the demos' table: Church · Stage · Next step · When · buttons */
 .sales-crm-agenda-head,.sales-crm-agenda-row{display:grid!important;grid-template-columns:minmax(0,1.7fr) 100px minmax(0,1.6fr) 110px 190px!important;gap:14px!important;align-items:center}
 .sales-crm-agenda-row>.sales-crm-row-btns{justify-content:flex-end}

@@ -1173,7 +1173,10 @@
       var panel=host.closest('.panel'); if(!panel||!host.isConnected) return;
       var hero=panel.querySelector(':scope > .greet.sun'); var anchor=panel.querySelector(':scope > .section-tabs')||hero; if(!anchor) return;
       var nx=anchor.nextElementSibling; if(nx&&nx!==tabs&&nx.classList.contains('page-pills')&&!nx.classList.contains('crm-views-bar')) anchor=nx;
-      var visible=!(host.hidden||host.style.display==='none'||(host.parentElement&&host.parentElement.hidden));
+      // the owner portal hides a sub-page by its class (.section-page without .active), not by hidden: the views row
+      // belongs to Pipeline only (founder 2026-11-11: 'why on crm subtabs appear on every tab')
+      var page=host.closest('.section-page');
+      var visible=!(host.hidden||host.style.display==='none'||(host.parentElement&&host.parentElement.hidden))&&(!page||page.classList.contains('active'));
       if(anchor.nextElementSibling!==tabs) anchor.parentNode.insertBefore(tabs, anchor.nextSibling);
       tabs.hidden=!visible;
       var hd=hero&&hero.querySelector('.page-hd');
@@ -1182,7 +1185,7 @@
       if(hd&&visible&&!panel.querySelector(':scope > .section-tabs')){ var on=tabs.querySelector('.page-pill.on'); var h1=hd.querySelector('h1'); var word=on?on.textContent.replace(/\s*\d+\s*$/,'').trim():''; if(h1&&word&&h1.textContent!==word) h1.textContent=word; }
       if(hero&&hero!==heroSeen&&window.MutationObserver){ heroSeen=hero; new MutationObserver(function(){ window.setTimeout(dock,0); }).observe(hero,{childList:true}); }
     }
-    if(window.MutationObserver){ var dockMo=new MutationObserver(function(){ window.setTimeout(dock,0); }); dockMo.observe(host,{attributes:true,attributeFilter:['hidden','style']}); var dockPanel=host.closest('.panel'); if(dockPanel) dockMo.observe(dockPanel,{childList:true,attributes:true,attributeFilter:['class','hidden','style']}); }
+    if(window.MutationObserver){ var dockMo=new MutationObserver(function(){ window.setTimeout(dock,0); }); dockMo.observe(host,{attributes:true,attributeFilter:['hidden','style']}); var dockPanel=host.closest('.panel'); if(dockPanel) dockMo.observe(dockPanel,{childList:true,attributes:true,attributeFilter:['class','hidden','style']}); var dockPage=host.closest('.section-page'); if(dockPage) dockMo.observe(dockPage,{attributes:true,attributeFilter:['class']}); }
     document.addEventListener('click',function(){ window.setTimeout(dock,120); });
     window.setTimeout(dock,0);
 
