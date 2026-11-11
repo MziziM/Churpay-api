@@ -1638,7 +1638,7 @@ body.no-money [data-money]{display:none!important}
 /* sub-page pills (Finance and Church Life areas): the soft bottom row of the header card (demo .pagehd .pp.has-sub) */
 .panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills:not([hidden])){border-radius:0!important;margin-bottom:0!important}
 .panel .greet.sun.page-hd-card + .section-tabs:has(+ .page-pills:not([hidden])) button.active{background:var(--line-2);color:var(--ink);border-color:var(--ink)}
-.panel .section-tabs + .page-pills{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px;gap:6px}
+.panel .section-tabs + .page-pills{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px;gap:6px}
 .panel .section-tabs + .page-pills .page-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:400;box-shadow:none}
 .panel .section-tabs + .page-pills .page-pill.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
 /* row buttons (portal demo): a 32px pill, outlined; black when the row needs you; the status word sits in the line */
@@ -1762,13 +1762,14 @@ body.no-money [data-money]{display:none!important}
 .panel .greet.sun.page-hd-card .page-hd > .btn .ti{display:none}
 .panel .greet.sun.page-hd-card + .crm-views-bar{border-radius:0 0 22px 22px;border:1px solid var(--line);border-top:1px solid var(--line);background:var(--card);margin:0 0 18px!important;padding:12px 22px 14px;gap:6px}
 .panel .greet.sun.page-hd-card:has(+ .crm-views-bar:not([hidden])){border-bottom:0}
-.panel .section-tabs + .crm-views-bar,.panel .page-pills + .crm-views-bar{background:var(--line-2);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px!important;gap:6px}
+.panel .section-tabs + .crm-views-bar,.panel .page-pills + .crm-views-bar{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 22px 22px;padding:12px 22px 14px;margin:0 0 18px!important;gap:6px}
 .panel .greet.sun.page-hd-card + .section-tabs:has(+ .crm-views-bar:not([hidden])){border-radius:0!important;margin-bottom:0!important}
 .panel .section-tabs + .page-pills:has(+ .crm-views-bar:not([hidden])){border-radius:0;margin-bottom:0}
-.crm-views-bar[hidden]{display:none!important} /* Pipeline only (founder 2026-11-11) */
+.crm-views-bar[hidden]{display:none!important}
+.panel .crm-views-bar.page-pills{flex-wrap:wrap;overflow:visible} /* Pipeline only (founder 2026-11-11) */
 .crm-views-bar .page-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:400;box-shadow:none}
 .crm-views-bar .page-pill.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
-.crm-views-bar .page-pill b,.crm-views-bar .page-pill em{font-family:var(--mono);font-style:normal;font-weight:400;opacity:.7;margin-left:4px}
+.crm-views-bar.sales-crm-views .page-pill b,.crm-views-bar.sales-crm-views .page-pill.on b,.crm-views-bar .page-pill em{font-family:var(--mono);font-style:normal;font-weight:400;opacity:.7;margin-left:6px;padding:0;background:none;border-radius:0;font-size:12px;color:inherit} /* owner demo: counts as plain mono numbers, no bubble; the second row white inside the header card (founder 2026-11-11) */
 .sales-crm-card > .page-head > div:first-child{display:none}
 .sales-crm-card > .page-head{justify-content:flex-end}
 .sales-crm-card:not(.tools-open) > .page-head .page-head-actions > .btn:not(.crm-more):not(.primary){display:none!important}
