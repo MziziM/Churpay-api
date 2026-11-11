@@ -1,31 +1,227 @@
 ---
-import Base from '../layouts/Base.astro';
-import Hero from '../components/Hero.astro';
+import HomeBase from '../layouts/HomeBase.astro';
 import PhoneGive from '../components/PhoneGive.astro';
-import Timeline from '../components/Timeline.astro';
-import PortalPeek from '../components/PortalPeek.astro';
-import Churches from '../components/Churches.astro';
-import FeeCalculator from '../components/FeeCalculator.astro';
-import PlansTable from '../components/PlansTable.astro';
-import Claims from '../components/Claims.astro';
-import SafetyBand from '../components/SafetyBand.astro';
-import ProjectsList from '../components/ProjectsList.astro';
-import SignOff from '../components/SignOff.astro';
-import Faq from '../components/Faq.astro';
-import CardGiving from '../components/CardGiving.astro';
 import '../styles/app-mock.css';
+import '../styles/home.css';
+// The home page is the website demo Vs4UANBqLzBDwxGZiwRFUM (founder 2026-11-11: "copy the demo fully"); the hero
+// keeps today's picture until the founder's Sunday photo arrives. Every page stays reachable from the footer.
+const FOOT = [['/pricing', 'Plans and fees'], ['/app', 'The app'], ['/churches', 'Churches on Churpay'], ['/projects', 'Projects'], ['/events', 'Events'], ['/shop', 'Shop'], ['/jobs', 'Church jobs'], ['/security', 'Security'], ['/status', 'Status'], ['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact'], ['/book-demo', 'Book a demo'], ['https://api.churpay.com/admin/', 'Church sign in'], ['/legal/terms', 'Terms and Conditions'], ['/legal/privacy', 'Privacy Policy'], ['/#cookie-settings', 'Cookie settings']];
 ---
-<Base>
-  <Hero><PhoneGive slot="phone" /></Hero>
-  <Churches />
-  <SafetyBand />
-  <Timeline />
-  <PortalPeek />
-  <CardGiving />
-  <FeeCalculator />
-  <PlansTable />
-  <Claims />
-  <ProjectsList />
-  <Faq />
-  <SignOff />
-</Base>
+<HomeBase>
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Churpay home"><img src="/assets/brand/churpay-wordmark.png?v=4" alt="Churpay" width="471" height="104" style="height:30px;width:auto;display:block" /></a>
+    <nav aria-label="Sections"><a href="#app">The app</a><a href="#money">Your money</a><a href="#portal">The portal</a><a href="#machines">Card giving</a><a href="#plan">Plans</a></nav>
+    <span class="sp"></span>
+    <a class="signin" href="https://api.churpay.com/admin/">Sign in</a>
+    <a class="nb solid" href="/onboarding">Set up your church</a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero wrap">
+    <h1>Sunday,<br><b>sorted.</b></h1>
+    <div class="row">
+      <p>Members give by phone, card or cash. The money goes straight to your church's own bank account. You get the records and the tax certificates.</p>
+      <div class="ctas"><a class="nb solid" href="#plan">Find your plan <span class="arr">→</span></a><a class="nb ghost" href="#app">See the app</a></div>
+    </div>
+    <div class="stage">
+      <div class="street">
+        <svg class="scene" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#il-hero" /></svg>
+        <div class="note"><b>Example church: Grace Family Church, Soweto</b><span>Sunday 14 Sep · 312 attended · 214 gifts settled before the second service</span></div>
+        <PhoneGive />
+      </div>
+      <div class="facts">
+        <div><b>Give in a few taps</b><span>Tithe, offering or building fund, once or every month.</span></div>
+        <div><b>Receipt and 18A, by themselves</b><span>A thank-you after every gift, and the year's 18A certificate.</span></div>
+        <div><b>Cards at the door</b><span>The usher picks the member and the fund, then the card is tapped.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="app" class="wrap">
+    <div class="head"><p class="label">The app</p><h2>Giving, the way members <b>already pay for things.</b></h2></div>
+    <div class="usher">
+      <div class="steps" role="tablist" aria-label="Giving in the app">
+        <button class="step" role="tab" id="st-0" aria-selected="true" aria-controls="screen"><span class="n">01</span><div><b>Pick the fund and the amount</b><span>Tithe, offering, building fund: every fund the church has. Once, weekly or monthly.</span></div></button>
+        <button class="step" role="tab" id="st-1" aria-selected="false" aria-controls="screen"><span class="n">02</span><div><b>Confirm</b><span>Every amount on one screen: the gift, the fee, what the church receives.</span></div></button>
+        <button class="step" role="tab" id="st-2" aria-selected="false" aria-controls="screen"><span class="n">03</span><div><b>Done, with a receipt</b><span>A thank-you from the church, and a receipt to share.</span></div></button>
+        <button class="step" role="tab" id="st-3" aria-selected="false" aria-controls="screen"><span class="n">04</span><div><b>Every gift on record</b><span>Members see what they gave this year, ready for the 18A.</span></div></button>
+      </div>
+      <div class="show">
+        <div class="mock" id="screen" role="tabpanel"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-give.jpg" alt="Give screen" data-s="0"><img src="/img/home/s-confirm.jpg" alt="Confirm screen" data-s="1" aria-hidden="true"><img src="/img/home/s-done.jpg" alt="Gift complete screen" data-s="2" aria-hidden="true"><img src="/img/home/s-history.jpg" alt="Transactions screen" data-s="3" aria-hidden="true"></div><div class="isl"></div></div>
+      </div>
+    </div>
+    <div class="more">
+      <figure><figcaption><b>Home</b><span>Give, scan and check in from one screen.</span></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-home.jpg" alt="Home screen"></div><div class="isl"></div></div></figure>
+      <figure><figcaption><b>Church Life</b><span>The next service, check-in, prayer and events.</span></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-life.jpg" alt="Church Life screen"></div><div class="isl"></div></div></figure>
+      <figure><figcaption><b>Check in the family</b><span>Everyone at once, with pickup codes for the kids.</span></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-checkin.jpg" alt="Family check-in screen"></div><div class="isl"></div></div></figure>
+      <figure><figcaption><b>Projects</b><span>The new roof, the feeding scheme: see it grow.</span></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-projects.jpg" alt="Projects screen"></div><div class="isl"></div></div></figure>
+    </div>
+  </section>
+
+  <section id="money" class="wrap">
+    <div class="head"><p class="label">Your money</p><h2>Churpay records the gift. <b>The bank pays the church.</b></h2></div>
+    <div class="flow">
+      <div class="node"><span class="label">The member</span><b>Phone, card or cash</b><span>In the app, a QR code, a giving link or at the card machine.</span></div>
+      <div class="link" aria-hidden="true"><i></i><small>the gift</small></div>
+      <div class="node"><span class="label">The processor</span><b>Paystack or WAPPoint</b><span>The bank-licensed companies that take the payment.</span></div>
+      <div class="link" aria-hidden="true"><i></i><small>the payout</small></div>
+      <div class="node church"><span class="label">Your church</span><b>The church's own bank account</b><span>Paystack the day after the gift. WAPPoint in 1–2 days.</span></div>
+    </div>
+    <p class="never"><b>Churpay never holds your money.</b> It keeps the name, the fund, the receipt and the 18A.</p>
+  </section>
+
+  <section id="portal" class="wrap">
+    <div class="head"><p class="label">The portal</p><h2>Every gift, <b>in one place.</b></h2><p>Phone, card and cash gifts land in the same records, by member and by fund, ready for the treasurer and the council.</p></div>
+    <div class="portal-shot"><div class="mac"><div class="lid"><div class="sc"><img src="/img/home/portal-new.jpg" alt="The Churpay church portal, Home" width="2160" height="1350"></div><div class="notch"></div></div><div class="base"></div></div></div>
+    <div class="portal-foot">
+      <div class="marks">
+        <div><b>18A certificates</b><span>Issued from the gifts, for every member who gave.</span></div>
+        <div><b>Cash counts</b><span>Counted, approved and matched to members.</span></div>
+        <div><b>Payouts itemised</b><span>Every fee shown, gift by gift.</span></div>
+      </div>
+      <a class="nb ghost" href="/book-demo">Book a demo <span class="arr">→</span></a>
+    </div>
+  </section>
+
+  <section id="machines" class="wrap">
+    <div class="head"><p class="label">Card giving</p><h2>At the door, <b>cards too.</b></h2><p>Prices are WAPPoint's, before VAT. Rent falls away as card giving grows.</p></div>
+    <div class="filters" role="group" aria-label="Filter machines">
+      <button class="chip" aria-pressed="true" data-f="all">All</button>
+      <button class="chip" aria-pressed="false" data-f="slips">Prints slips</button>
+      <button class="chip" aria-pressed="false" data-f="pocket">Pocket-size</button>
+      <button class="chip" aria-pressed="false" data-f="nomachine">No machine needed</button>
+      <button class="chip" aria-pressed="false" data-f="under200">Under R200 a month</button>
+      <span class="sp"></span>
+      <span class="found num" id="found">4 options</span>
+      <label class="label" for="sort" style="position:absolute;left:-9999px">Sort</label>
+      <select id="sort"><option value="low">Lowest rent first</option><option value="high">Highest rent first</option></select>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="fine">With VAT added, and the R50 insurance on machines. Buying outright: SquarePOS R3 199, MiniPOS R3 795, PrintPOS R3 899 before VAT.</p>
+  </section>
+
+  <section id="plan" class="wrap">
+    <div class="head"><p class="label">Plans</p><h2>Three questions. <b>Your plan.</b></h2></div>
+    <div class="finder" id="finder" aria-live="polite"></div>
+  </section>
+
+  <section id="questions" class="wrap">
+    <div class="head"><p class="label">Questions</p><h2>Asked by <b>pastors and treasurers.</b></h2></div>
+    <div class="faq">
+      <details open><summary>Is the money safe?</summary><p>Paystack processes every payment and settles straight into the church's own bank account, the day after the gift. Churpay never holds the money; it records the gift, the fee and the receipt so the treasurer has a full audit trail.</p></details>
+      <details><summary>What does a gift cost?</summary><p>On Growth and Church+ members pay no fee: a R500 tithe costs the member R500. On free Starter the platform fee is R2,50 + 1,5% per successful gift, never more than R25. Card machine gifts carry WAPPoint's card fee from 2,75%; Churpay adds no fee.</p></details>
+      <details><summary>Do members need to download an app?</summary><p>Members use the Churpay app on iPhone or Android to give, check in and see their giving. Guests can give from a QR code or a link without an account. Church teams use the portal on the web.</p></details>
+      <details><summary>How quickly can we start?</summary><p>Set up takes an afternoon: church details, the admin, the bank account and the papers. We review and verify within a day, and most churches take their first Sunday offering on Churpay the following week.</p></details>
+    </div>
+  </section>
+
+  <div class="end wrap">
+    <h2>See you<br><b>on Sunday.</b></h2>
+    <div class="ctas"><a class="nb solid" href="/onboarding">Set up your church <span class="arr">→</span></a><a class="nb ghost" href="/app">See the app</a></div>
+  </div>
+</main>
+
+<footer><div class="wrap"><span>© {new Date().getFullYear()} Churpay · Johannesburg</span><span>Members' data stays in South Africa, under POPIA.</span></div>
+<div class="wrap links">{FOOT.map(([href, label]) => <a href={href}>{label}</a>)}</div></footer>
+<script is:inline>
+(function(){
+  // nav hairline once the page moves
+  var nav=document.getElementById('nav');
+  // hero product: slow scale and tilt with scroll (Apple)
+  var prod=document.getElementById('heroProd');
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ticking=false;
+  function onScroll(){
+    if(ticking) return; ticking=true;
+    requestAnimationFrame(function(){
+      ticking=false;
+      nav.classList.toggle('scrolled',window.scrollY>8);
+      if(reduce||!prod) return;
+      var r=prod.parentNode.getBoundingClientRect(), vh=window.innerHeight;
+      var t=Math.min(1,Math.max(0,(vh-r.top)/(vh+r.height)));
+      prod.style.animation='none';
+      prod.style.transform='translateY('+((0.5-t)*60).toFixed(1)+'px)';
+    });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+
+  // usher steps
+  var steps=[].slice.call(document.querySelectorAll('.step'));
+  var screens=[].slice.call(document.querySelectorAll('#screen [data-s]'));
+  function show(i){
+    steps.forEach(function(s,k){s.setAttribute('aria-selected',k===i?'true':'false');});
+    screens.forEach(function(el){el.setAttribute('aria-hidden',el.getAttribute('data-s')==String(i)?'false':'true');});
+  }
+  steps.forEach(function(s,k){s.addEventListener('click',function(){show(k);});});
+
+  // plan finder
+  var Q=[
+    {k:'size',q:'How many people come on a Sunday?',o:[['starter','0–99','Children and youth count too'],['growth','100–499','A growing church'],['plus','500 or more','A large church']]},
+    {k:'give',q:'How do most members give today?',o:[['cash','Cash in the basket','Counted after the service'],['eft','EFT to the church','Reference by reference'],['mix','A bit of everything','Cash, EFT and cards']]},
+    {k:'card',q:'Do you want to take cards on Sunday?',o:[['no','Not yet','Phone giving and QR codes'],['phone','On our Android phone','Tap on Phone, no machine'],['machine','A card machine','For the ushers']]}
+  ];
+  var PLAN={
+    starter:{n:'Starter',p:'Free',d:'Members pay R2,50 + 1,5% a gift, never more than R25',f:['Giving, funds, QR codes and pledges','18A certificates','Check-in, prayer, the calendar and families']},
+    growth:{n:'Growth',p:'R749 a month',d:'No fee for members · 30-day trial',f:['Everything in Starter','Finance, people, volunteers and events','A month-end summary for the council']},
+    plus:{n:'Church+',p:'R2 249 a month',d:'No fee for members · 30-day trial',f:['Everything in Growth','Governance tools','Higher capacity for big churches']}
+  };
+  var GIVE={cash:'Cash stays welcome: counts are recorded and matched to members.',eft:'Gifts arrive with the member\'s name, so no more chasing EFT references.',mix:'Phone, card and cash gifts land in one record.'};
+  var MACH={starter:'square',growth:'mini',plus:'print'};
+  var ans={},step=0,box=document.getElementById('finder');
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function bar(){
+    var pct=Math.round(step/Q.length*100);
+    return '<div class="bar"><button class="back" id="back" aria-label="Back" '+(step===0?'disabled':'')+'>←</button><div class="track"><div class="fill" id="fill" style="width:'+Math.max(0,pct-20)+'%"></div></div><span class="count num">'+Math.min(step+1,Q.length)+' of '+Q.length+'</span></div>';
+  }
+  function render(){
+    if(step<Q.length){
+      var q=Q[step];
+      box.innerHTML=bar()+'<div class="q"><h3>'+esc(q.q)+'</h3><div class="tiles">'+q.o.map(function(o){
+        return '<button class="tile'+(ans[q.k]===o[0]?' on':'')+'" data-v="'+o[0]+'"><b>'+esc(o[1])+'</b><span>'+esc(o[2])+'</span></button>';}).join('')+'</div></div>';
+      box.querySelectorAll('.tile').forEach(function(t){t.addEventListener('click',function(){
+        ans[q.k]=t.getAttribute('data-v'); t.classList.add('on');
+        setTimeout(function(){step++;render();},260);
+      });});
+    } else {
+      var p=PLAN[ans.size], m=OPTS.filter(function(o){return o.id===(ans.card==='phone'?'tap':MACH[ans.size]);})[0];
+      var pick = ans.card==='no'
+        ? '<div class="pick"><span class="label">Giving</span><b>Phone giving and QR codes</b><span>No machine needed. Add Tap on Phone later from R50 a month.</span></div>'
+        : '<div class="pick"><span class="label">Card giving</span>'+(m.img?'<img src="'+m.img+'" alt="">':'')+'<b>'+esc(m.name)+'</b><span class="num">'+esc(m.rent)+' a month'+(m.once?' + '+m.once+' once':'')+' before VAT · rent free above '+esc(m.free)+' card giving a month</span></div>';
+      box.innerHTML='<div class="bar"><button class="back" id="back" aria-label="Back">←</button><div class="track"><div class="fill" style="width:100%"></div></div><span class="count num">Done</span></div>'+
+        '<div class="result"><div><div class="check"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><p class="label">Your plan</p><h3>'+p.n+'</h3><p class="price num">'+p.p+'</p><p style="color:var(--muted);font-size:15px;margin-top:4px">'+p.d+'</p><ul>'+p.f.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'<li>'+esc(GIVE[ans.give])+'</li></ul><div class="again"><a class="nb solid" href="/onboarding">Set up your church <span class="arr">→</span></a></div></div>'+pick+'</div>';
+    }
+    var fill=document.getElementById('fill');
+    if(fill&&step<Q.length){requestAnimationFrame(function(){fill.style.width=Math.round(step/Q.length*100+8)+'%';});}
+    var back=document.getElementById('back');
+    if(back) back.addEventListener('click',function(){if(step>0){step--;render();}});
+  }
+
+  // machines
+  var OPTS=[
+    {id:'tap',name:'Tap on Phone',good:'Any church with an Android phone that has NFC.',rent:'R50',r:50,once:'R200',vat:'R57,50',free:'R5 000',tag:'Best start',img:null,t:['nomachine','under200','pocket']},
+    {id:'square',name:'SquarePOS',good:'Small and growing churches. Pocket-size, digital slips.',rent:'R189',r:189,vat:'R274,85',free:'R15 000',tag:'Cheapest machine',img:'/img/home/squarepos.webp',t:['pocket','under200']},
+    {id:'mini',name:'MiniPOS',good:'Ushers walking the rows. SIM and WiFi.',rent:'R229',r:229,vat:'R320,85',free:'R25 000',tag:null,img:'/img/home/minipos.webp',t:[]},
+    {id:'print',name:'PrintPOS',good:'Churches that want printed slips. WAPPoint\'s best seller.',rent:'R299',r:299,vat:'R401,35',free:'R45 000',tag:'Prints slips',img:'/img/home/printpos.webp',t:['slips']}
+  ];
+  var filter='all',sort='low',grid=document.getElementById('grid'),found=document.getElementById('found');
+  function drawGrid(){
+    var list=OPTS.filter(function(o){return filter==='all'||o.t.indexOf(filter)>=0;}).sort(function(a,b){return sort==='low'?a.r-b.r:b.r-a.r;});
+    found.textContent=list.length+(list.length===1?' option':' options');
+    grid.innerHTML=list.length?list.map(function(o,i){
+      var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.name)+' card machine">':'<div class="aphone"><div class="scr"><img src="/img/home/card-app-amount.webp" alt="Tap on Phone on an Android phone"></div></div>';
+      return '<article class="card" style="animation-delay:'+(i*60)+'ms"><div class="pic">'+(o.tag?'<span class="tag">'+esc(o.tag)+'</span>':'')+pic+'</div><div class="body"><h3>'+esc(o.name)+'</h3><p class="good">'+esc(o.good)+'</p><p class="pr num"><b>'+o.rent+'</b> a month'+(o.once?' + '+o.once+' once':' + R50 insurance')+'</p><small class="num">'+o.vat+' with VAT · rent free above '+o.free+' card giving a month</small></div></article>';
+    }).join(''):'<div class="empty">No machine matches that. Try All.</div>';
+  }
+  document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){
+    filter=c.getAttribute('data-f');
+    document.querySelectorAll('.chip').forEach(function(x){x.setAttribute('aria-pressed',x===c?'true':'false');});
+    drawGrid();
+  });});
+  document.getElementById('sort').addEventListener('change',function(e){sort=e.target.value;drawGrid();});
+
+  drawGrid(); render(); onScroll();
+})();
+</script>
+</HomeBase>
