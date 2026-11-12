@@ -2210,3 +2210,6 @@ html.portal-staff .panel .sales-crm-ic > i{display:inline-block!important;font-s
 @media (max-width:640px){.cg-search{min-width:0;flex:1}}
 /* CRM › Activity (founder 2026-11-12): the filters, Per rep and What happened with the pages' gap between them */
 #suCrmActivity .sunset-overview{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+/* a button the page hides stays hidden: the owner-side button rules (display:inline-flex !important) were showing
+   buttons the code had hidden, such as Team activity under More tools once it became the Activity pill (2026-11-12) */
+html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]:not(#_),html.portal-staff .today-row [hidden]:not(#_){display:none!important}

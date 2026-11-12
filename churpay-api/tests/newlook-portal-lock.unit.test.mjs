@@ -231,3 +231,7 @@ test("CRM data windows inside in the new look: paper ground, white hairline card
   assert.match(forms, /body \.beta-modal\.sales-crm-wide \.page-pill\.on\{background:var\(--action,#121514\)!important/);
   assert.match(forms, /body \.beta-modal\.sales-crm-wide \.sales-crm-rbar \.fill\{border-radius:999px!important;background:var\(--chart-data-mid,#9ED9CF\)!important\}/);
 });
+
+test("on the owner side a hidden button stays hidden whatever the button rules say", () => {
+  assert.match(css, /html\.portal-staff \.panel \[hidden\]:not\(#_\),html\.portal-staff \.beta-modal \[hidden\]:not\(#_\),html\.portal-staff \.today-row \[hidden\]:not\(#_\)\{display:none!important\}/);
+});
