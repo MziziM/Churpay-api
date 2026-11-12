@@ -7,7 +7,7 @@ import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useKeepAwake } from "expo-keep-awake";
-import { useFonts, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from "@expo-google-fonts/figtree";
+import { useFonts, Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from "@expo-google-fonts/figtree";
 import { ApiError, api, linkMachine, loadPref, loadToken, savePref, saveToken } from "./src/api";
 import { formatRand, pressKey, typedToRand } from "./src/money";
 import { takeCardPayment } from "./src/terminal";
@@ -15,18 +15,20 @@ import {
   AltRow,
   Banner,
   BigObj,
-  Bricks,
+  Card,
   CardArt,
   ChurchHeader,
   Circ,
   EmptyState,
   Field,
+  FundBar,
   Illo,
   IllustrationProvider,
   Keypad,
   Line,
   PersonRow,
   Row,
+  SearchBar,
   SectionLabel,
   SmallButton,
   StatusWord,
@@ -40,6 +42,7 @@ import {
   useTheme,
 } from "./src/ui";
 import { setScaleBoost } from "../src/components/ui/scale";
+import { C as NLC } from "../src/components/newlook/tokens";
 import { Appearance, Dimensions } from "react-native";
 // the card machine is light only (app.json userInterfaceStyle "light"); a phone or POS in dark mode turned the shared
 // kit's colours dark and left dark text on a dark screen (founder 2026-11-11). Hold the whole app in light.
@@ -239,30 +242,32 @@ function UsherScreen({ onSignedIn, onBack }) {
 }
 
 // ---- 2 Amount and fund -----------------------------------------------------------------------------------
-function AmountScreen({ setup, service, usher, giver, typed, fundId, giftsSoFar, onKey, onFund, onWho, onTake, onClose }) {
+// Fixed, never scrolls (founder 2026-11-12: the screen moved up while typing an amount): the keys share the height
+// that is left, so they always sit above "Take R…". No title or usher line on top (founder: "hide today"); the giver
+// gets the room instead, as a search bar that opens the name search, or the chosen giver in a bigger row.
+function AmountScreen({ setup, giver, typed, fundId, onKey, onFund, onWho, onTake, onClose }) {
   const amount = typedToRand(typed);
   const fund = (setup.funds || []).find((f) => f.id === fundId);
   return (
     <Screen
-      scroll
       gap={10}
       footer={<WideButton tone="action" label={amount > 0 ? `Take ${formatRand(amount)}` : "Type an amount"} disabled={!(amount > 0) || !giver || !fundId} onPress={onTake} />}
     >
-      <Ttl
-        title={service ? service.serviceName : "Today"}
-        right={<Circ icon="stats-chart-outline" label="Close the service" onPress={onClose} />}
-      />
-      <Line tone="faint">{`${firstName(usher.fullName)} · ${giftsSoFar} gift${giftsSoFar === 1 ? "" : "s"} so far`}</Line>
-      {giver ? (
-        giver.withoutName ? (
-          <Row icon="ob-gift" title="No name" trailing={<SmallButton label="Change" tone="ghost" onPress={onWho} />} />
-        ) : (
-          <PersonRow name={giver.name} meta={giver.detail} trailing={<SmallButton label="Change" tone="ghost" onPress={onWho} />} />
-        )
-      ) : (
-        <Row icon="ob-people" title="Who is giving?" trailing={<SmallButton label="Choose" onPress={onWho} />} />
-      )}
-      <Youre label="Giving" amount={formatRand(amount)} sub={fund ? fund.name : "Choose a fund"} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8), flexShrink: 0 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {giver ? (
+            giver.withoutName ? (
+              <Row icon="ob-gift" title="No name" trailing={<SmallButton label="Change" tone="ghost" onPress={onWho} />} />
+            ) : (
+              <PersonRow big name={giver.name} meta={giver.detail} trailing={<SmallButton label="Change" tone="ghost" onPress={onWho} />} />
+            )
+          ) : (
+            <SearchBar label="Search by phone or name" onPress={onWho} />
+          )}
+        </View>
+        <Circ icon="stats-chart-outline" label="Close the service" size={48} onPress={onClose} />
+      </View>
+      <Youre label="Giving" amount={formatRand(amount)} sub={fund ? fund.name : "Choose a fund"} style={{ flexShrink: 0 }} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginHorizontal: ui(-18) }} contentContainerStyle={{ gap: ui(8), paddingHorizontal: ui(18), alignItems: "center" }}>
         {(setup.funds || []).map((f) => (
           <Tile key={f.id} label={f.name} icon={fundIconId(f)} selected={f.id === fundId} onPress={() => onFund(f.id)} iconWidth={ui(40)} style={{ width: ui(84) }} />
@@ -275,13 +280,20 @@ function AmountScreen({ setup, service, usher, giver, typed, fundId, giftsSoFar,
 
 // ---- 3 Who is giving ---------------------------------------------------------------------------------------
 function WhoScreen({ onPick, onBack }) {
-  const { palette, fonts, art } = useTheme();
+  const { palette } = useTheme();
   const [q, setQ] = useState("");
   const [people, setPeople] = useState([]);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
   const [visitor, setVisitor] = useState(null); // { name, phone } while adding a visitor
   const seq = useRef(0);
+  const searchRef = useRef(null);
+  // the usher came here to type a name: the field is ready, keyboard up
+  useEffect(() => {
+    if (visitor) return undefined;
+    const t = setTimeout(() => searchRef.current?.focus?.(), 250);
+    return () => clearTimeout(t);
+  }, [visitor]);
   useEffect(() => {
     const mine = ++seq.current;
     if (q.trim().length < 2) {
@@ -323,27 +335,21 @@ function WhoScreen({ onPick, onBack }) {
   return (
     <Screen scroll gap={10}>
       <Ttl title="Who is giving?" left={back(onBack)} />
-      <Field label="Search by phone or name" value={q} onChangeText={setQ} autoCapitalize="words" />
-      {people.map((p) => {
-        const detail = [p.phoneMasked, "member"].filter(Boolean).join(" · ");
-        return <PersonRow key={p.id} name={p.fullName} meta={detail} onPress={() => onPick({ memberId: p.id, name: p.fullName, detail })} />;
-      })}
+      <Field label="Search by phone or name" value={q} onChangeText={setQ} autoCapitalize="words" inputRef={searchRef} returnKeyType="search" />
+      {people.length ? (
+        <Card>
+          {people.map((p, i) => {
+            const detail = [p.phoneMasked, "member"].filter(Boolean).join(" · ");
+            return <PersonRow key={p.id} flat first={i === 0} name={p.fullName} meta={detail} onPress={() => onPick({ memberId: p.id, name: p.fullName, detail })} trailing={<Text style={{ fontSize: ui(22), color: palette.faint }}>›</Text>} />;
+          })}
+        </Card>
+      ) : null}
       {searched && !people.length ? <Line>No one found.</Line> : null}
       <Line tone="danger">{error}</Line>
-      <SectionLabel>No name?</SectionLabel>
-      <View style={{ backgroundColor: art.pale2, borderRadius: ui(18), padding: ui(14), gap: ui(4), flexDirection: "row", alignItems: "center" }}>
-        <Illo id="ob-gift" width={ui(48)} />
-        <View style={{ flex: 1, gap: ui(2) }}>
-          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>Visitor or prefers not to say</Text>
-        </View>
-      </View>
-      <AltRow
-        actions={[
-          { label: "Give without a name", onPress: () => onPick({ withoutName: true, name: "No name" }) },
-          { label: "Add a visitor", onPress: () => setVisitor({ name: "", phone: "", email: "" }) },
-        ]}
-      />
-      <View style={{ flex: 1 }} />
+      <Card>
+        <Row flat first icon="ob-greeter" title="Add a visitor" onPress={() => setVisitor({ name: "", phone: "", email: "" })} />
+        <Row flat icon="ob-gift" title="Visitor or prefers not to say" onPress={() => onPick({ withoutName: true, name: "No name" })} />
+      </Card>
     </Screen>
   );
 }
@@ -493,7 +499,7 @@ function DoneScreen({ gift, giver, fundName, practice, onNext }) {
 
 // ---- 6 Close the service -----------------------------------------------------------------------------------
 function CloseScreen({ setup, service, usher, onBack, onClosed }) {
-  const { palette, fonts, art } = useTheme();
+  const { palette, fonts } = useTheme();
   const [sum, setSum] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -514,34 +520,42 @@ function CloseScreen({ setup, service, usher, onBack, onClosed }) {
       }
     >
       <Ttl title={`Close ${service ? service.serviceName : "today"}`} left={back(onBack)} />
-      <Line tone="faint">{`${firstName(usher.fullName)} · this device only`}</Line>
-      <View style={{ backgroundColor: palette.action, borderRadius: ui(22), padding: ui(16), gap: ui(4), overflow: "hidden" }}>
-        <View style={{ position: "absolute", right: ui(-40), top: ui(-60), width: ui(180), height: ui(180), borderRadius: ui(90), backgroundColor: art.art, opacity: 0.25 }} />
-        <Text style={{ color: palette.onAction, opacity: 0.6, fontFamily: fonts.body, fontSize: ui(12), letterSpacing: 0.5, textTransform: "uppercase" }}>Card gifts</Text>
-        <Text style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(30), letterSpacing: -1 }}>{sum ? formatRand(sum.total) : "…"}</Text>
-        <Text style={{ color: palette.onAction, opacity: 0.7, fontFamily: fonts.body, fontSize: ui(12) }}>
+      <Line tone="faint" center={false}>{`${firstName(usher.fullName)} · this device only`}</Line>
+      {/* the demo's total (.c-tot): white card, small caps label, the big light number, one quiet line */}
+      <Card style={{ paddingVertical: ui(14), paddingHorizontal: ui(16), gap: ui(2) }}>
+        <SectionLabel style={{ marginTop: 0, marginBottom: 0 }}>Card gifts</SectionLabel>
+        <Text style={{ color: palette.text, fontFamily: "Figtree_300Light", fontSize: ui(34), letterSpacing: -1 }}>{sum ? formatRand(sum.total) : "…"}</Text>
+        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13) }}>
           {sum ? `${sum.count} gift${sum.count === 1 ? "" : "s"} · ${sum.withoutName} without a name` : "Adding up"}
         </Text>
-      </View>
-      <SectionLabel>By fund</SectionLabel>
-      {(sum?.funds || []).map((f) => (
-        <View key={f.name} style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
-          <Illo id={fundIconId(fundByName.get(f.name) || { name: f.name })} width={ui(40)} />
-          <View style={{ flex: 1, gap: ui(6) }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{f.name}</Text>
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{formatRand(f.amount)}</Text>
-            </View>
-            <Bricks pct={top ? (f.amount / top) * 100 : 0} />
-          </View>
-        </View>
-      ))}
+      </Card>
+      {sum && sum.funds.length ? (
+        <>
+          <SectionLabel>By fund</SectionLabel>
+          <Card>
+            {sum.funds.map((f, i) => (
+              <View key={f.name} style={{ flexDirection: "row", alignItems: "center", gap: ui(11), paddingVertical: ui(10), borderTopWidth: i ? 1 : 0, borderTopColor: palette.border }}>
+                <View style={{ width: ui(44), height: ui(44), borderRadius: ui(13), backgroundColor: NLC.soft, alignItems: "center", justifyContent: "center" }}>
+                  <Illo id={fundIconId(fundByName.get(f.name) || { name: f.name })} width={ui(32)} paper={NLC.soft} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", gap: ui(8) }}>
+                    <Text numberOfLines={1} style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{f.name}</Text>
+                    <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{formatRand(f.amount)}</Text>
+                  </View>
+                  <FundBar pct={top ? (f.amount / top) * 100 : 0} />
+                </View>
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
       {sum && !sum.funds.length ? <EmptyState icon="ob-coins" title="No card gifts yet" /> : null}
       {sum && sum.waitingForBank ? (
-        <Banner icon="time-outline" title={`${sum.waitingForBank} gift${sum.waitingForBank === 1 ? "" : "s"} waiting for the bank`} />
+        <Banner illo="ob-clock" title={`${sum.waitingForBank} gift${sum.waitingForBank === 1 ? "" : "s"} waiting for the bank`} />
       ) : null}
       <Line tone="danger">{error}</Line>
-      <Banner icon="business-outline" title={`Money lands in ${setup.church.name}'s bank in 1–2 days`} />
+      <Banner illo="ob-bank" title={`Money lands in ${setup.church.name}'s bank in 1–2 days`} />
     </Screen>
   );
 }
@@ -716,12 +730,9 @@ function CardMachine({ setup, setSetup }) {
     return (
       <AmountScreen
         setup={setup}
-        service={service}
-        usher={usher}
         giver={giver}
         typed={typed}
         fundId={fundId}
-        giftsSoFar={giftsSoFar}
         onKey={(k) => setTyped((t) => pressKey(t, k, { maxRand: setup.maxGift || 50000 }))}
         onFund={setFundId}
         onWho={() => setPhase("who")}
@@ -777,7 +788,7 @@ function CardMachine({ setup, setSetup }) {
 }
 
 export default function App() {
-  const [loaded] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
+  const [loaded] = useFonts({ Figtree_300Light, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
   const [setup, setSetup] = useState(null);
   if (!loaded) return null;
   return (

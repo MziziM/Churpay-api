@@ -6,7 +6,8 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../src/components/ui/theme";
 import { ui } from "../../src/components/ui/scale";
-import { Avatar } from "../../src/components/ui/sunset";
+import { Avatar, Illo as KitIllo } from "../../src/components/ui/sunset";
+import { C as NLC, F as NLF, s as nls } from "../../src/components/newlook/tokens";
 
 export {
   AltRow,
@@ -35,43 +36,83 @@ export { IllustrationProvider } from "../../src/illustrations/palette";
 export { useTheme, ui };
 
 /**
- * The kit's Banner, same look, except the title may wrap to two lines. The kit cuts titles at one line, and on a
- * terminal's narrow screen "Money lands in <church>'s bank in 1–2 days" lost its end. The kit stays untouched (locked).
+ * The demo's note (card machine demo .c-ban): white with a hairline, a drawing in a small soft square, the title bold.
+ * The title may wrap to two lines (a terminal's narrow screen cut "Money lands in <church>'s bank in 1–2 days").
+ * `illo` is a Sunday-objects drawing; without one the Ionicons mark is used.
  */
-export function Banner({ icon = "information-circle-outline", title, text }) {
-  const { palette, fonts, art } = useTheme();
+export function Banner({ icon = "information-circle-outline", illo, title, text }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
-      <Ionicons name={icon} size={ui(18)} color={art.artDark} />
+    <View style={{ flexDirection: "row", alignItems: "center", gap: nls(10), backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(16), paddingVertical: nls(10), paddingHorizontal: nls(12) }}>
+      <View style={{ width: nls(36), height: nls(36), borderRadius: nls(11), backgroundColor: NLC.soft, alignItems: "center", justifyContent: "center" }}>
+        {illo ? <KitIllo id={illo} width={nls(26)} paper={NLC.soft} /> : <Ionicons name={icon} size={nls(18)} color={NLC.ink} />}
+      </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={2} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{title}</Text>
-        {text ? <Text numberOfLines={3} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{text}</Text> : null}
+        <Text numberOfLines={2} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(14.5) }}>{title}</Text>
+        {text ? <Text numberOfLines={3} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{text}</Text> : null}
       </View>
     </View>
   );
 }
 
+/** The demo's card (.c-card): white, a hairline, radius 18; rows inside are flat with hairlines between. */
+export function Card({ children, style }) {
+  return <View style={[{ backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(18), paddingHorizontal: nls(12), paddingVertical: nls(2) }, style]}>{children}</View>;
+}
+
+/**
+ * The gift screen's search bar (founder 2026-11-12: "add search bar for usher to search names"): looks like the
+ * Who-is-giving search field and opens it, so the usher starts typing a name straight away.
+ */
+export function SearchBar({ label, onPress }) {
+  return (
+    <Pressable
+      accessibilityRole="search"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({ alignSelf: "stretch", height: nls(56), flexDirection: "row", alignItems: "center", gap: nls(10), paddingHorizontal: nls(16), backgroundColor: NLC.white, borderWidth: 1, borderColor: pressed ? NLC.ink : NLC.line, borderRadius: nls(16) })}
+    >
+      <Ionicons name="search" size={nls(20)} color={NLC.ink} />
+      <Text numberOfLines={1} style={{ flex: 1, color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(16) }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A fund's share (card machine demo .c-fund): a soft track with a teal bar. */
+export function FundBar({ pct = 0 }) {
+  const w = Math.max(0, Math.min(100, Number(pct) || 0));
+  return (
+    <View style={{ height: nls(8), borderRadius: 999, backgroundColor: NLC.soft, overflow: "hidden", marginTop: nls(6) }}>
+      <View style={{ width: `${w}%`, height: "100%", borderRadius: 999, backgroundColor: NLC.teal }} />
+    </View>
+  );
+}
+
 /** A person: the app's drawn avatar, name, a faint line, and an optional small action. */
-export function PersonRow({ name, meta, trailing, onPress, selected }) {
+export function PersonRow({ name, meta, trailing, onPress, selected, big = false, flat = false, first = false }) {
   const { palette, fonts, typography, radius } = useTheme();
+  const box = flat
+    ? { paddingHorizontal: 0, borderTopWidth: first ? 0 : 1, borderTopColor: NLC.line }
+    : {
+        backgroundColor: selected ? palette.tealSoft : palette.card,
+        borderRadius: ui(16),
+        // new look (card machine demo QcqRevpay9BkddJLda5Epd, 2026-11-11): white with a hairline, teal once chosen
+        borderWidth: 1,
+        borderColor: selected ? palette.brand : palette.border,
+      };
   const inner = (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: ui(12),
-        paddingVertical: ui(10),
+        paddingVertical: big ? ui(14) : ui(10),
         paddingHorizontal: ui(14),
-        backgroundColor: selected ? palette.tealSoft : palette.card,
-        borderRadius: ui(16),
-        // new look (card machine demo QcqRevpay9BkddJLda5Epd, 2026-11-11): white with a hairline, teal once chosen
-        borderWidth: 1,
-        borderColor: selected ? palette.brand : palette.border,
+        ...box,
       }}
     >
-      <Avatar name={name} size={ui(40)} />
+      <Avatar name={name} size={big ? ui(46) : ui(40)} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>
+        <Text numberOfLines={big ? 2 : 1} style={{ color: palette.text, fontFamily: big ? NLF.semibold : fonts.bodyMedium, fontSize: big ? nls(18) : typography.small }}>
           {name}
         </Text>
         {meta ? (
@@ -103,7 +144,7 @@ export function Keypad({ onKey, comma = true, fill = false }) {
   return (
     // fill: the keys share the height the screen has left, so the keypad fills a POS machine or phone exactly
     // without running under the button (founder 2026-11-11: "bigger, to take up the space")
-    <View style={fill ? { flex: 1, minHeight: ui(4 * 38 + 3 * 8), maxHeight: ui(4 * 74 + 3 * 8), gap: ui(8), justifyContent: "flex-end" } : { gap: ui(8) }}>
+    <View style={fill ? { flex: 1, minHeight: 0, maxHeight: ui(4 * 74 + 3 * 8), gap: ui(8), justifyContent: "flex-end" } : { gap: ui(8) }}>
       {rows.map((row, i) => (
         <View key={i} style={fill ? { flex: 1, flexDirection: "row", gap: ui(8) } : { flexDirection: "row", gap: ui(8) }}>
           {row.map((k, j) =>
@@ -115,7 +156,7 @@ export function Keypad({ onKey, comma = true, fill = false }) {
                 onPress={() => onKey(k)}
                 style={({ pressed }) => ({
                   flex: 1,
-                  ...(fill ? { minHeight: ui(38) } : { height: ui(58) }),
+                  ...(fill ? { minHeight: ui(30) } : { height: ui(58) }),
                   borderRadius: ui(14),
                   backgroundColor: pressed ? palette.tealSoft : palette.card,
                   // the demo's keys (.k-keys span): white with a hairline

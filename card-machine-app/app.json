@@ -2,7 +2,7 @@
   "expo": {
     "name": "Churpay Card Machine",
     "slug": "churpay-card-machine",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F6F8F7",
@@ -12,7 +12,7 @@
     ],
     "android": {
       "package": "com.churgroup.cardmachine",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": [
         "INTERNET"
       ],
