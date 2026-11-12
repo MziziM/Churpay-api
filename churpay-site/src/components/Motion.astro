@@ -32,6 +32,11 @@
   ::view-transition-old(root){animation:vtout .35s cubic-bezier(.4,0,1,1) both}
   ::view-transition-new(root){animation:vtin .7s cubic-bezier(.16,1,.3,1) both}
   .nav,.snav{view-transition-name:sitenav}
+  /* every page's title, like the home headline (founder 2026-11-12: 'the header on website to have transitions also
+     when i go' to other pages): each visual line slides up out of its own mask; the words keep their natural wrap */
+  html.motion .ptitle .wd{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.1em;margin-bottom:-.1em}
+  html.motion .ptitle .wd > span{display:inline-block;transform:translate3d(0,110%,0);transition:transform 1.2s cubic-bezier(.16,1,.3,1);transition-delay:var(--ln,0ms)}
+  html.motion .ptitle.in .wd > span{transform:none}
   @keyframes vtout{to{opacity:0;transform:translateY(-12px)}}
   @keyframes vtin{from{opacity:0;transform:translateY(24px)}}
   html.motion .hero h1 .ln{display:block;overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}
@@ -50,6 +55,7 @@
   }
   @media (prefers-reduced-motion:reduce){
     html.motion [data-rv],html.motion [data-rvi]{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}
+    html.motion .ptitle .wd > span{transform:none!important;transition:none!important}
     html.motion .hero h1 .ln > span,html.motion .head h2 .ln > span{transform:none!important;animation:none!important;transition:none!important}
     html.motion .portal-shot .mac{transform:none!important}
     ::view-transition-old(root),::view-transition-new(root){animation:none!important}
@@ -107,6 +113,23 @@
     var box=t.parentElement; var n=picCount.get(box)||0; picCount.set(box,n+1);
     t.setAttribute('data-rvi',''); t._rk='rvi'; t._rv=''; t._rd=(250+Math.min(n,5)*120)+'ms'; t.style.setProperty('--rvi',t._rd); seen.push(t);
   });
+  // every other page's title: words wrapped in masks, staggered by the line they sit on; the eyebrow, lead and what
+  // sits beside the title then rise one after another instead of the whole head moving as one block
+  var pt=document.querySelector('.bhead h1, .plans-sec > h1, .ob-pagehd h1');
+  if(pt&&!pt.closest('.hero')&&!pt.querySelector('.wd')){
+    var tw=document.createTreeWalker(pt,NodeFilter.SHOW_TEXT), tn=[]; while(tw.nextNode()) tn.push(tw.currentNode);
+    tn.forEach(function(t){ var frag=document.createDocumentFragment(); t.nodeValue.split(/(\s+)/).forEach(function(w){ if(!w) return; if(/^\s+$/.test(w)){ frag.appendChild(document.createTextNode(w)); return; } var o=document.createElement('span'); o.className='wd'; var i=document.createElement('span'); i.textContent=w; o.appendChild(i); frag.appendChild(o); }); t.parentNode.replaceChild(frag,t); });
+    pt.classList.add('ptitle');
+    function lineDelays(){ var top=null, line=-1; pt.querySelectorAll('.wd').forEach(function(w){ var y=w.getBoundingClientRect().top; if(top===null||Math.abs(y-top)>4){ line++; top=y; } w.firstChild.style.setProperty('--ln',(120+line*160)+'ms'); }); return line; }
+    // hide the neighbours BEFORE anything measures the page, or they are drawn visible first and never fade in
+    var blk=pt.closest('[data-rv]');
+    if(blk){ blk.removeAttribute('data-rv'); blk.style.removeProperty('--rv'); var bi=seen.indexOf(blk); if(bi>=0) seen.splice(bi,1); }
+    var stop=blk||pt.parentElement, nb=[], el=pt;
+    while(el&&el!==stop.parentElement){ var par=el.parentElement; if(!par) break; Array.prototype.forEach.call(par.children,function(c){ if(c===el||c.contains(pt)||c.tagName==='SCRIPT'||c.tagName==='STYLE'||c.hasAttribute('data-rv')) return; mark(c,0); nb.push(c); }); if(par===stop) break; el=par; }
+    var lines=lineDelays();
+    nb.forEach(function(c,i){ c._rd=(240+(lines+1)*160+Math.min(i,5)*120)+'ms'; c.style.setProperty('--rv',c._rd); });
+  }
+
   // the hero's product stage and the three facts under it
   var stage=document.querySelector('.hero .stage'); if(stage){ mark(stage,260); }
 
@@ -124,11 +147,12 @@
   seen.forEach(function(el){ io.observe(el); away.observe(el); });
   // once arrived, the reveal styling comes off so hover lifts work; reset() puts it back while off screen
   seen.forEach(function(el){ el.addEventListener('transitionend',function(e){ if(e.target!==el||e.propertyName!=='transform'||!el.classList.contains('in')) return; el.removeAttribute('data-rv'); el.removeAttribute('data-rvi'); el.removeAttribute('data-rvdir'); el.style.removeProperty('--rv'); el.style.removeProperty('--rvi'); }); });
-  // the home headline: plays on arrival and again whenever it comes back into view
-  if(h1){
-    window.setTimeout(function(){ h1.classList.add('in'); },40);
-    new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting) h1.classList.add('in'); else h1.classList.remove('in'); }); },{threshold:0}).observe(h1);
-  }
+  // the home headline and every page's title: play on arrival and again whenever they come back into view
+  [h1,pt].forEach(function(t){
+    if(!t||(t===pt&&!t.classList.contains('ptitle'))) return;
+    window.setTimeout(function(){ t.classList.add('in'); },40);
+    new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting) t.classList.add('in'); else t.classList.remove('in'); }); },{threshold:0}).observe(t);
+  });
   var mac=document.querySelector('.portal-shot .mac');
   function scale(){ if(!mac) return; var r=mac.getBoundingClientRect(), vh=window.innerHeight; var t=Math.min(1,Math.max(0,(vh-r.top)/(vh*0.9))); mac.style.transform='scale('+(0.86+0.14*t).toFixed(4)+')'; }
   scale();
