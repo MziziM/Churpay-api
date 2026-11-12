@@ -159,3 +159,11 @@ test("table rows never get the old narrow-screen box (border, shadow) now tables
 test("row pills drawn as links have no underline", () => {
   assert.match(css, /a\.rowbtn,a\.rowbtn:hover,a\.rowbtn:focus\{text-decoration:none!important\}/);
 });
+
+test("Pulse Today: no 'To do' on every line, Open at the row's edge, corner chip label upright (founder 2026-11-12)", () => {
+  const today = read("super/today.js");
+  assert.doesNotMatch(today, /it\.tone==='late'\?'Late':'To do'/);
+  assert.match(today, /if\(it\.tone==='late'\) sm\.appendChild\(make\('em','','Late'\)\)/);
+  assert.match(css, /\.today-card \.today-row\{grid-template-columns:44px minmax\(0,1fr\) auto!important\}/);
+  assert.match(css, /\.card \.ic \.ic-go \.ic-t\{font-style:normal/);
+});

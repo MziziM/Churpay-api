@@ -2098,3 +2098,9 @@ body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[t
 .beta-app-list tbody tr,table.tbl tbody tr{border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;background:transparent!important}
 /* a row pill drawn as a link (CRM › Demo done's Open) has no underline, as every pill (founder 2026-11-12) */
 a.rowbtn,a.rowbtn:hover,a.rowbtn:focus{text-decoration:none!important}
+
+/* Pulse › Today (founder 2026-11-12: 'clean up today'): three columns only, so Open ends at the row's edge (the old
+   four-column grid from sales-crm.css left an empty 16px column after it); a corner chip's label is upright whether the
+   chip is a span or a button (Your list's Add was italic) */
+.today-card .today-row{grid-template-columns:44px minmax(0,1fr) auto!important}
+.card .ic .ic-go .ic-t{font-style:normal;font-weight:500;white-space:nowrap}

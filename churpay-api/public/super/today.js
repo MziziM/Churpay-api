@@ -40,7 +40,11 @@
       var row=make('button','today-row '+it.tone); row.type='button';
       row.appendChild(illo(ILLO[it.key]||'ob-more'));
       // owner demo: the status word sits in the line (ink and bold), the row ends in a button — black when late
-      var txt=make('span','today-txt'); txt.appendChild(make('b','',it.title)); var sm=make('small'); sm.appendChild(make('em','',it.tone==='late'?'Late':'To do')); sm.appendChild(document.createTextNode(it.detail?' · '+it.detail:'')); txt.appendChild(sm); row.appendChild(txt);
+      // cleaner (founder 2026-11-12: 'clean up today'): only a late line says so (bold); every line is waiting for you, so
+      // 'To do' on each was noise; the detail stays when there is one, otherwise the line is just its title
+      var txt=make('span','today-txt'); txt.appendChild(make('b','',it.title));
+      if(it.tone==='late'||it.detail){ var sm=make('small'); if(it.tone==='late') sm.appendChild(make('em','','Late')); if(it.detail) sm.appendChild(document.createTextNode((it.tone==='late'?' · ':'')+it.detail)); txt.appendChild(sm); }
+      row.appendChild(txt);
       var arrow=make('span','today-btn','Open'); row.appendChild(arrow);
       // the standby person's page has only Today and Alerts: a line whose tab is not there just reads
       var target=it.go; if(it.key==='alerts'&&!document.querySelector('#nav button[data-tab="admin"]')) target=['alerts',''];
