@@ -931,7 +931,22 @@ function gaReportsUrl(propertyId) {
   return id ? `https://analytics.google.com/analytics/web/#/p${id}/reports` : "https://analytics.google.com/";
 }
 
+// Google's figures take ~2.7 s to fetch and move slowly: keep them 10 minutes per range in this worker (founder
+// 2026-11-12: "why pages in portals take long to load"). A failed read is kept only a minute, so a fix shows soon.
+const GA_OVERVIEW_TTL_MS = 10 * 60 * 1000;
+const GA_OVERVIEW_FAIL_TTL_MS = 60 * 1000;
+const gaOverviewCache = new Map();
 async function loadGoogleAnalyticsOverview(days = DEFAULT_ANALYTICS_DAYS) {
+  const key = String(Math.min(Math.max(Number(days || DEFAULT_ANALYTICS_DAYS), 7), 90));
+  const hit = gaOverviewCache.get(key);
+  if (hit && hit.until > Date.now()) return hit.value;
+  const value = await loadGoogleAnalyticsOverviewFresh(days);
+  const failed = !value || value.error || value.configured === false;
+  gaOverviewCache.set(key, { value, until: Date.now() + (failed ? GA_OVERVIEW_FAIL_TTL_MS : GA_OVERVIEW_TTL_MS) });
+  return value;
+}
+
+async function loadGoogleAnalyticsOverviewFresh(days = DEFAULT_ANALYTICS_DAYS) {
   const safeDays = Math.min(Math.max(Number(days || DEFAULT_ANALYTICS_DAYS), 7), 90);
   const config = resolveGoogleAnalyticsConfig();
 

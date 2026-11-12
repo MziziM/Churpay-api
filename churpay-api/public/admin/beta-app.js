@@ -2488,7 +2488,10 @@
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
       var area=activePanelName();
-      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches|admin\/networks|people\/duplicates|church-logins/.test(path)) return true;
+      if(/\/auth\/|portal-settings|church-operations\/subscription|(^|\/)api\/notifications|messaging\/packs|finance\/branches|staff-branches|admin\/networks|people\/duplicates|church-logins/.test(path)) return true;
+      // Home shows the coming events only: drafts and cancelled ones are Church Life's (founder 2026-11-12: "why pages in
+      // portals take long to load"; the notification delivery reports are Admin's and now load there only)
+      if(area==='home' && /church-life\/events\?/.test(path) && /status=(DRAFT|CANCELLED)/.test(path)) return false;
       // Home combines finance, people, care and Sunday summaries. Fetch its
       // dependencies on every load; a cold session must not rely on another tab's cache.
       if(area==='home') return [
@@ -2543,7 +2546,9 @@
           workspaceRequestsInFlight++;
           safeRequest(path,fallback).then(function(data){workspaceFeedCache.set(cacheKey,data);workspaceFeedFetchedAt.set(cacheKey,Date.now());resolve(data);}).finally(function(){workspaceRequestsInFlight--;var next=workspaceRequestWaiters.shift();if(next)next();});
         }
-        if(workspaceRequestsInFlight<6)run();else workspaceRequestWaiters.push(run);
+        // 8 at a time (was 6): the Johannesburg server has 2 processors and 8 database connections a worker; ~50 calls
+        // came in nine waves
+        if(workspaceRequestsInFlight<8)run();else workspaceRequestWaiters.push(run);
       });
     }
     function loadLiveData(options){

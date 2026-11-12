@@ -3647,6 +3647,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     live.errors=[];
     applyLoadFailureUi();
     setText('suIncome','…'); setText('suPayoutsDue','…'); setText('suChurches','…'); setText('suAlerts','…');
+    // the website figures (Google Analytics) are the slowest call by far (~2.7 s): every tab used to wait for them. They
+    // now load beside the rest and fill Growth when they come (founder 2026-11-12: "why pages in portals take long")
+    var analyticsP=safeRequest('/api/super/analytics/overview', { overview:{} });
     return Promise.all([
       safeRequest('/api/super/dashboard/summary', {}),
       safeRequest('/api/super/churches?limit=200&offset=0'+searchSuffix, { churches:[], meta:{} }),
@@ -3654,7 +3657,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       safeRequest('/api/super/payouts/anomalies', { anomalies:[] }),
       safeRequest('/api/super/payouts?limit=50&offset=0'+(q?'&churchSearch='+encodeURIComponent(q):''), { payouts:[], summary:{} }),
       safeRequest('/api/super/funds?limit=100&offset=0'+searchSuffix, { funds:[] }),
-      safeRequest('/api/super/analytics/overview', { overview:{} }),
+      Promise.resolve(live.analyticsRes||{ overview:{} }),
       safeRequest('/api/super/bookings/demo', { bookings:[] }),
       safeRequest(jobEndpoint(), { jobs:[] }),
       safeRequest(projectsEndpoint(), { projects:[], meta:{} }),
@@ -3674,6 +3677,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       renderAdmin(settings, legal, audit, tickets);
       applyLoadFailureUi();
       publishSunsetLive({ summary:summary, churches:churches, onboarding:onboarding, anomalies:anomalies, payouts:payouts, funds:funds, analytics:analytics, bookings:bookings, jobs:jobs, projects:projects, transactions:transactions, members:members, settings:settings, legal:legal, audit:audit, tickets:tickets, appStats:appStats });
+      var feeds=window.betaLive;
+      analyticsP.then(function(a){ live.analyticsRes=a; renderGrowth(a, bookings, jobs, projects); if(window.betaLive!==feeds) return; feeds.analytics=a; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     });
   }
 
