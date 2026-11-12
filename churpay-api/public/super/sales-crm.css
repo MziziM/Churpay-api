@@ -492,6 +492,14 @@
 .lock .rows .row-txt small{white-space:normal}
 .lock .co-initial{font-size:inherit!important;line-height:inherit}
 
+/* My history / Team activity (founder 2026-11-12: the note was squeezed into a one-word column): time on the left,
+   church and Open on the first line, what happened across the full width under it, at every width */
+.sales-crm-agenda-row.sales-crm-hist-row{grid-template-columns:64px minmax(0,1fr) auto!important;grid-template-areas:"time who btns" "time what what"!important;align-items:start;gap:6px 14px!important;padding:12px 4px}
+.sales-crm-hist-row>.sales-crm-time{grid-area:time!important;text-align:left;overflow:hidden}
+.sales-crm-hist-row>.crm-h-who{grid-area:who!important}.sales-crm-hist-row>.crm-h-what{grid-area:what!important}
+.sales-crm-hist-row>.sales-crm-row-btns{grid-area:btns!important;margin-top:0;justify-content:flex-end}
+.sales-crm-hist-row .crm-h-who small,.sales-crm-hist-row .crm-h-what small{overflow-wrap:anywhere}
+
 /* links styled as buttons (Presentation panel) carry no underline */
 .sales-crm-quick a.btn{text-decoration:none}
 

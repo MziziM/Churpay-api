@@ -1832,10 +1832,10 @@
         var list=make('div','sales-crm-agenda'); var lastDay='';
         d.items.forEach(function(a){
           var dayKey=ymd(new Date(a.at)); if(dayKey!==lastDay){ lastDay=dayKey; list.appendChild(make('div','sales-crm-group',new Date(a.at).toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Johannesburg'}))); }
-          var row=make('div','sales-crm-agenda-row');
+          var row=make('div','sales-crm-agenda-row sales-crm-hist-row');
           var t=make('div','sales-crm-time',new Date(a.at).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'})); t.appendChild(make('small','',(a.repName||'').split(' ')[0])); row.appendChild(t);
-          var who=make('div','sales-crm-cell'); who.appendChild(make('b','',a.churchName)); who.appendChild(make('small','',[a.area,a.place].filter(Boolean).join(' · '))); row.appendChild(who);
-          var k=KINDS[a.kind]||['note',a.kind]; var what=make('div','sales-crm-cell'); var head=make('b'); head.appendChild(icon(k[0])); head.appendChild(document.createTextNode(' '+k[1]+(a.reply?' · they replied':OUT[a.outcome]?' · '+(a.kind==='CALL'?OUT[a.outcome]:a.outcome==='REACHED'?'sent':OUT[a.outcome]):'')+(a.photos?' · '+a.photos+' photo'+(a.photos===1?'':'s'):'')+(a.voice?' · voice note':''))); what.appendChild(head); if((a.chat||[]).length) what.appendChild(chatView(a.chat,a.at)); if(a.note) what.appendChild(make('small','',a.note)); row.appendChild(what);
+          var who=make('div','sales-crm-cell crm-h-who'); who.appendChild(make('b','',a.churchName)); who.appendChild(make('small','',[a.area,a.place].filter(Boolean).join(' · '))); row.appendChild(who);
+          var k=KINDS[a.kind]||['note',a.kind]; var what=make('div','sales-crm-cell crm-h-what'); var head=make('b'); head.appendChild(icon(k[0])); head.appendChild(document.createTextNode(' '+k[1]+(a.reply?' · they replied':OUT[a.outcome]?' · '+(a.kind==='CALL'?OUT[a.outcome]:a.outcome==='REACHED'?'sent':OUT[a.outcome]):'')+(a.photos?' · '+a.photos+' photo'+(a.photos===1?'':'s'):'')+(a.voice?' · voice note':''))); what.appendChild(head); if((a.chat||[]).length) what.appendChild(chatView(a.chat,a.at)); if(a.note) what.appendChild(make('small','',a.note)); row.appendChild(what);
           // reactions under what happened (2026-10-19); the entry's own rep is a.repEmail
           var rbar=reactionBar({id:a.id,kind:a.kind,actorEmail:a.repEmail,reactions:a.reactions}, state.me&&state.me.email); if(rbar) what.appendChild(rbar);
           var btns=make('div','sales-crm-row-btns'); var open=make('button','btn ghost','Open'); open.type='button'; open.addEventListener('click',function(){ openLead(a.leadId); }); btns.appendChild(open); row.appendChild(btns);
