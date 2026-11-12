@@ -12,6 +12,9 @@
   function illo(id){ var svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true'); var use=document.createElementNS('http://www.w3.org/2000/svg','use'); use.setAttribute('href','#'+id); svg.appendChild(use); return svg; }
   function statusWord(kind, text){ var em=make('em','stw '+kind); var i=icon(kind==='late'?'alert-circle':'clock'); em.appendChild(i); em.appendChild(document.createTextNode(text)); return em; }
   var host=null, timer=null;
+  // compact (founder 2026-11-12: 'can the list not be this long but compact'): the first five lines (late ones first),
+  // the rest behind the card's See all chip; the choice holds across the five-minute refresh
+  var SHOWN=5, expanded=false;
   function go(target){
     var tab=target[0], label=target[1];
     var nav=document.querySelector('#nav button[data-tab="'+tab+'"]'); if(nav) nav.click();
@@ -34,10 +37,14 @@
     var items=data.items||[]; var late=items.filter(function(i){ return i.tone==='late'; }).length;
     h.appendChild(make('p','sub',items.length?(items.length+' thing'+(items.length===1?'':'s')+' waiting for you'+(late?' · '+late+' late':'')):'Nothing is waiting for you'));
     head.appendChild(h); card.appendChild(head);
+    if(items.length>SHOWN){ var ic=make('div','ic'); var more=make('button','ic-go'); more.type='button';
+      more.appendChild(icon(expanded?'chevron-up':'chevron-down')); more.appendChild(make('em','ic-t',expanded?'Show less':'See all '+items.length));
+      more.setAttribute('aria-expanded',expanded?'true':'false');
+      more.addEventListener('click',function(){ expanded=!expanded; render(data); }); ic.appendChild(more); card.appendChild(ic); }
     if(!items.length){ var ok=make('div','today-empty'); ok.appendChild(icon('circle-check')); ok.appendChild(document.createTextNode(' Sign-ups, invoices, payouts, the CRM, pay and the bank are all up to date.')); card.appendChild(ok); }
     var list=make('div','today-list');
-    items.forEach(function(it){
-      var row=make('button','today-row '+it.tone); row.type='button';
+    items.forEach(function(it, idx){
+      var row=make('button','today-row '+it.tone); row.type='button'; if(!expanded&&idx>=SHOWN) row.hidden=true;
       row.appendChild(illo(ILLO[it.key]||'ob-more'));
       // owner demo: the status word sits in the line (ink and bold), the row ends in a button — black when late
       // cleaner (founder 2026-11-12: 'clean up today'): only a late line says so (bold); every line is waiting for you, so

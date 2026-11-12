@@ -167,3 +167,11 @@ test("Pulse Today: no 'To do' on every line, Open at the row's edge, corner chip
   assert.match(css, /\.today-card \.today-row\{grid-template-columns:44px minmax\(0,1fr\) auto!important\}/);
   assert.match(css, /\.card \.ic \.ic-go \.ic-t\{font-style:normal/);
 });
+
+test("Pulse Today is compact: five lines, See all chip, tight rows (founder 2026-11-12)", () => {
+  const today = read("super/today.js");
+  assert.match(today, /var SHOWN=5, expanded=false;/);
+  assert.match(today, /if\(!expanded&&idx>=SHOWN\) row\.hidden=true;/);
+  assert.match(today, /'See all '\+items\.length/);
+  assert.match(css, /\.today-card \.today-row\[hidden\]\{display:none!important\}/);
+});

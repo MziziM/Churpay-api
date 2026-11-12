@@ -2104,3 +2104,14 @@ a.rowbtn,a.rowbtn:hover,a.rowbtn:focus{text-decoration:none!important}
    chip is a span or a button (Your list's Add was italic) */
 .today-card .today-row{grid-template-columns:44px minmax(0,1fr) auto!important}
 .card .ic .ic-go .ic-t{font-style:normal;font-weight:500;white-space:nowrap}
+
+/* Pulse › Today compact (founder 2026-11-12): five lines, See all in the card's corner chip (the lock card's own chip,
+   as Your list's Add), tighter rows */
+.today-card{position:relative}
+.today-card > .ic{position:absolute;top:18px;right:18px;display:flex;gap:6px}
+.today-card > .ic .ic-go{height:28px;display:inline-flex;align-items:center;gap:5px;padding:0 11px 0 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.today-card > .ic .ic-go i{font-size:13px;color:var(--muted)}
+.today-card > .ic .ic-go:hover,.today-card > .ic .ic-go:focus-visible{border-color:var(--ink)}
+.today-card .today-row{padding:9px 2px!important;grid-template-columns:38px minmax(0,1fr) auto!important}
+.today-card .today-row > svg{width:38px;height:38px;padding:5px}
+.today-card .today-row[hidden]{display:none!important}
