@@ -2115,3 +2115,48 @@ a.rowbtn,a.rowbtn:hover,a.rowbtn:focus{text-decoration:none!important}
 .today-card .today-row{padding:9px 2px!important;grid-template-columns:38px minmax(0,1fr) auto!important}
 .today-card .today-row > svg{width:38px;height:38px;padding:5px}
 .today-card .today-row[hidden]{display:none!important}
+
+/* ===== Owner portal (and the support, sales and team portals): one set of buttons and one table, the approved
+   pieces only (founder 2026-11-12: "check buttons of owner portal and tables as they still use old ui/ux"; rule:
+   nothing generic). Measured on every tab and pill: about 35 button looks became four. ===== */
+@media (min-width:861px) and (hover:hover){
+/* 1. a row's buttons (in a table cell or a list row) are the row pill, as Sales team and Open: 32px, white with a
+      hairline; the row's main action ink; delete in red */
+html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn):not(.ic-go):not(.chip):not(.page-pill):not(.sales-crm-open),
+html.portal-staff .panel .rowbtn,
+html.portal-staff .today-row .today-btn{height:32px!important;min-height:0!important;padding:0 13px!important;border-radius:999px!important;border:0!important;box-shadow:inset 0 0 0 1px var(--line)!important;background:var(--card,#fff)!important;color:var(--ink)!important;font:500 12.5px var(--font,"Figtree",sans-serif)!important;letter-spacing:0!important;text-decoration:none!important;display:inline-flex!important;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn) i,html.portal-staff .panel .rowbtn i{font-size:13px!important}
+html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(.btn.primary,.btn.solid,.beta-row-primary,button.primary):not(#_),
+html.portal-staff .panel .row-acts > button:not([class]):first-child:not(#_),
+html.portal-staff .panel .rowbtn.solid:not(#_),
+html.portal-staff .today-row.late .today-btn:not(#_){background:var(--action,#121514)!important;color:var(--on-action,#fff)!important;box-shadow:none!important}
+html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn).danger:not(#_){background:var(--card,#fff)!important;color:#B3261E!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn):not(.primary):not(.solid):not(.beta-row-primary):not([class=""]):hover:not(#_){box-shadow:inset 0 0 0 1px var(--ink)!important}
+/* 2. a page's own buttons (on the header card and in its cards): 40px, ink for the main one, white with a hairline */
+html.portal-staff .panel .btn:not(.chip):not(.ic-go):not(.page-pill):not(:is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions,.directory-pager,.beta-table-foot,.pager,.preview-pager,.beta-modal,.hd-more-menu,.section-tabs) *){height:40px!important;min-height:0!important;padding:0 18px!important;border-radius:999px!important;border:1px solid var(--line)!important;box-shadow:none!important;background:var(--card,#fff)!important;color:var(--ink)!important;font:600 14.5px var(--font,"Figtree",sans-serif)!important;letter-spacing:0!important;text-decoration:none!important;display:inline-flex!important;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+html.portal-staff .panel :is(.btn.primary,.btn.solid):not(.chip):not(.ic-go):not(.page-pill):not(:is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions,.directory-pager,.beta-table-foot,.pager,.preview-pager,.beta-modal,.hd-more-menu,.section-tabs) *){background:var(--action,#121514)!important;border-color:var(--action,#121514)!important;color:var(--on-action,#fff)!important}
+html.portal-staff .panel .btn.danger:not(:is(td,.row-acts,.row-end,.beta-modal) *){color:#B3261E!important}
+html.portal-staff .panel .btn:not(.primary):not(.solid):not(.chip):not(.page-pill):not(:is(td,.row-acts,.row-end,.beta-modal) *):hover{border-color:var(--ink)!important}
+/* 3. pagers: Previous and Next, 32px white pills */
+html.portal-staff .panel :is(.directory-pager,.beta-table-foot,.pager,.preview-pager) :is(button,.btn):not(#_){height:32px!important;min-height:0!important;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--line)!important;box-shadow:none!important;background:var(--card,#fff)!important;color:var(--ink)!important;font:500 13px var(--font,"Figtree",sans-serif)!important}
+/* 4. filter chips and a page's second row of pills: white with a hairline, ink once chosen */
+html.portal-staff .panel button.chip{height:32px!important;padding:0 13px!important;border-radius:999px!important;border:1px solid var(--line)!important;box-shadow:none!important;background:var(--card,#fff)!important;color:var(--ink)!important;font:500 12.5px var(--font,"Figtree",sans-serif)!important}
+html.portal-staff .panel :is(button.chip.dark,button.chip.on,button.chip[aria-pressed="true"]){background:var(--action,#121514)!important;border-color:var(--action,#121514)!important;color:var(--on-action,#fff)!important}
+html.portal-staff .panel .page-pill{height:34px!important;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--line)!important;box-shadow:none!important;background:var(--card,#fff)!important;color:var(--ink)!important;font:400 13.5px var(--font,"Figtree",sans-serif)!important}
+html.portal-staff .panel .page-pill.on{background:var(--action,#121514)!important;border-color:var(--action,#121514)!important;color:var(--on-action,#fff)!important}
+/* 5. a card's corner chip (See all, Add, Report): 28px, white with a hairline, upright label */
+html.portal-staff .panel .ic-go{height:28px!important;width:auto!important;min-width:0!important;display:inline-flex!important;align-items:center;gap:5px;padding:0 11px 0 9px!important;border-radius:999px!important;border:1px solid var(--line)!important;background:var(--card,#fff)!important;color:var(--ink)!important;font:500 12px var(--font,"Figtree",sans-serif)!important;box-shadow:none!important;cursor:pointer}
+html.portal-staff .panel .ic-go .ic-t{font-style:normal!important;font-weight:500!important;white-space:nowrap}
+html.portal-staff .panel .ic-go i{font-size:13px!important;color:var(--muted)!important}
+}
+/* 6. tables: the old LockUI table (grey rows with gaps, plain headers; Finance and Card giving prices) is the demo
+      table like every other: small-caps headers, rows on hairlines, soft on hover */
+html.portal-staff .panel.has-sunset .lock .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important}
+html.portal-staff .panel.has-sunset .lock .beta-app-list thead th{font:400 11.5px var(--font,"Figtree",sans-serif)!important;letter-spacing:.07em!important;text-transform:uppercase!important;color:var(--muted)!important;padding:14px 16px!important;border:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important}
+html.portal-staff .panel.has-sunset .lock .beta-app-list tbody td{padding:13px 16px!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;font-weight:400!important;line-height:1.4}
+html.portal-staff .panel.has-sunset .lock .beta-app-list tbody tr:last-child td{border-bottom:0!important}
+html.portal-staff .panel.has-sunset .lock .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--soft,#F0F2F0)!important}
+html.portal-staff .panel.has-sunset .lock :is(.card.sunset,.lock-card) .beta-app-list :is(thead th,tbody td):first-child{padding-left:0!important}
+html.portal-staff .panel.has-sunset .lock :is(.card.sunset,.lock-card) .beta-app-list :is(thead th,tbody td):last-child{padding-right:0!important}
+html.portal-staff .panel .beta-app-list tbody tr:not(.is-empty) td{padding-top:13px!important;padding-bottom:13px!important}
+html.portal-staff .panel .beta-app-list tbody tr:not(.is-empty) td:not(:last-child){padding-right:16px!important}

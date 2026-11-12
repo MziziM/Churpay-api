@@ -175,3 +175,17 @@ test("Pulse Today is compact: five lines, See all chip, tight rows (founder 2026
   assert.match(today, /'See all '\+items\.length/);
   assert.match(css, /\.today-card \.today-row\[hidden\]\{display:none!important\}/);
 });
+
+test("owner side: one set of buttons and one table (founder 2026-11-12: buttons and tables still old)", () => {
+  assert.match(shell, /document\.documentElement\.classList\.add\(IS_ADMIN \? 'portal-church' : 'portal-staff'\)/);
+  // row buttons = the row pill; the main one ink, delete red, and those win over the row pill
+  assert.match(css, /html\.portal-staff \.panel \.rowbtn,\nhtml\.portal-staff \.today-row \.today-btn\{height:32px!important;/);
+  assert.match(css, /html\.portal-staff \.panel \.row-acts > button:not\(\[class\]\):first-child:not\(#_\)/);
+  assert.match(css, /:is\(button,a\.btn\)\.danger:not\(#_\)\{background:var\(--card,#fff\)!important;color:#B3261E!important/);
+  // page buttons 40px; pagers 32px including Money's preview pager
+  assert.match(css, /\{height:40px!important;min-height:0!important;padding:0 18px!important;border-radius:999px!important;border:1px solid var\(--line\)!important/);
+  assert.match(css, /:is\(\.directory-pager,\.beta-table-foot,\.pager,\.preview-pager\) :is\(button,\.btn\):not\(#_\)\{height:32px!important/);
+  // the old LockUI table is the demo table
+  assert.match(css, /html\.portal-staff \.panel\.has-sunset \.lock \.beta-app-list thead th\{font:400 11\.5px[^}]*text-transform:uppercase!important/);
+  assert.match(css, /html\.portal-staff \.panel\.has-sunset \.lock \.beta-app-list table\{border-collapse:collapse!important;border-spacing:0!important\}/);
+});
