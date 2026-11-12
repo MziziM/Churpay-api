@@ -1,4 +1,4 @@
-// Renders film.html frame by frame in headless Chrome and pipes the frames to ffmpeg.
+// Renders film.html frame by frame in headless Chrome and pipes the frames to ffmpeg. MUSIC=<wav> adds the sound track (else silent).
 // Serve this folder first (python3 -m http.server 8765 --directory output/video/newlook-launch), then:
 //   node --experimental-websocket render.mjs wide            -> churpay-new-look-16x9.mp4
 //   node --experimental-websocket render.mjs tall            -> churpay-new-look-9x16.mp4
@@ -41,7 +41,7 @@ if (stills) {
 } else {
   const dur = await js("window.DUR");
   const outFile = path.join(here, mode === "tall" ? `churpay-new-look${TAG}-9x16.mp4` : `churpay-new-look${TAG}-16x9.mp4`);
-  const ff = spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+  const ff = spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", ...(process.env.MUSIC ? ["-i", process.env.MUSIC] : ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]),
     "-shortest", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-profile:v", "high", "-r", String(FPS), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outFile], { stdio: ["pipe", "inherit", "inherit"] });
   const n = Math.round(dur * FPS);
   for (let f = 0; f < n; f++) {

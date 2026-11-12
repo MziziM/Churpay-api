@@ -32,6 +32,10 @@ svg.o .solid{fill:var(--ink)}
 .scr img{position:absolute;left:0;top:0;width:100%;height:auto;opacity:0;display:block}
 .phone{background:#141615;box-shadow:inset 0 0 0 2px #2c302e}
 .phone .cam{position:absolute;left:50%;width:3.2%;aspect-ratio:1;border-radius:50%;background:#000;transform:translateX(-50%);z-index:3;box-shadow:0 0 0 2px #1d201f}
+.pos{background:#1b1e1d;box-shadow:inset 0 0 0 2px #2e3331}
+.pos .slot{position:absolute;left:14%;right:14%;height:6px;border-radius:3px;background:#0b0c0c}
+.pos .chin{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:10px}
+.pos .chin i{display:block;width:9px;height:9px;border-radius:50%;background:#2c302e}
 .tablet{background:#151716;border-radius:44px;padding:22px}
 .tablet .scr{border-radius:16px}
 .browser{background:#fff;border:1.5px solid var(--line);border-radius:20px;overflow:hidden}
@@ -69,6 +73,9 @@ function layer(){return el('div','layer');}
 /* devices: a screen of width sw showing screenshots imgW px wide */
 function phone(parent,w){var bz=w*.032,sw=w-2*bz,sh=sw*2400/1080;var p=el('div','dev phone','',parent);css(p,{width:w,height:sh+2*bz,borderRadius:w*.13,padding:bz});
   var s=el('div','scr','',p);css(s,{width:sw,height:sh,borderRadius:w*.105});var c=el('div','cam','',p);css(c,{top:bz+sw*.035});p.s=s;p.k=sw/1080;p.ox=bz;p.oy=bz;return p;}
+function pos(parent,w){var bz=w*.05,sw=w-2*bz,sh=sw*2604/1236,top=w*.2,bot=w*.2;var p=el('div','dev pos','',parent);css(p,{width:w,height:top+sh+bot,borderRadius:w*.12});
+  var sl=el('div','slot','',p);css(sl,{top:top*.42});var s=el('div','scr','',p);css(s,{position:'absolute',left:bz,top:top,width:sw,height:sh,borderRadius:w*.04});
+  var ch=el('div','chin','<i></i><i></i><i></i>',p);css(ch,{top:top+sh,height:bot});p.s=s;p.k=sw/1236;p.ox=bz;p.oy=top;return p;}
 function tablet(parent,sw,iw,ih){var sh=sw*ih/iw;var p=el('div','dev tablet','',parent);css(p,{width:sw+44,height:sh+44});var s=el('div','scr','',p);css(s,{width:sw,height:sh});p.s=s;p.k=sw/iw;p.ox=22;p.oy=22;return p;}
 function browser(parent,sw,iw,ih){var sh=sw*ih/iw;var p=el('div','dev browser','<div class="bar"><i></i><i></i><i></i><span>churpay.com/admin</span></div>',parent);css(p,{width:sw+3});var s=el('div','scr','',p);css(s,{width:sw,height:sh});p.s=s;p.k=sw/iw;p.ox=1.5;p.oy=47.5;return p;}
 function shots(dev,names){return names.map(function(n){var i=el('img','','',dev.s);i.src='real/'+n+'.png';IMGS.push(i);return i;});}
@@ -81,16 +88,18 @@ function devIn(node,t,a,dy){var p=out((t-a)/.8);node.style.transform='translateY
 
 /* 1. intro */
 var L1=layer();
-var TILES=[['phone','Members’ app'],['church','Church portal'],['blocks','Door and kids'],['ob-checklist','Pastor and admin']];
-var tw=TALL?420:360,th=TALL?420:400;
-var tg=el('div','tiles','',L1);css(tg,{gridTemplateColumns:'repeat('+(TALL?2:4)+','+tw+'px)',left:(W-(TALL?2*tw+28:4*tw+84))/2,top:TALL?560:400});
-var tileEls=TILES.map(function(x){var t=el('div','tile big','<span class="art">'+D(x[0])+'</span><span>'+x[1]+'</span>',tg);css(t,{height:th,fontSize:TALL?36:32});css(t.firstChild,{width:TALL?190:170,height:TALL?190:170});return t;});
+var TILES=[['phone','Members’ app'],['machine','Card machine'],['church','Church portal'],['blocks','Door and kids'],['ob-checklist','Pastor and admin']];
+var tw=TALL?360:320,th=TALL?360:380;
+var tg=el('div','tiles','',L1);css(tg,{gridTemplateColumns:'repeat('+(TALL?2:5)+','+tw+'px)',left:(W-(TALL?2*tw+28:5*tw+112))/2,top:TALL?520:410});
+var tileEls=TILES.map(function(x){var t=el('div','tile big','<span class="art">'+D(x[0])+'</span><span>'+x[1]+'</span>',tg);css(t,{height:th,fontSize:TALL?34:30});css(t.firstChild,{width:TALL?160:150,height:TALL?160:150});return t;});
+if(TALL){css(tileEls[4],{gridColumn:'1 / span 2',justifySelf:'center',width:tw});}
 var k1=el('div','kick','A fresh look for <b>Churpay.</b>',L1);css(k1,{top:TALL?340:190,fontSize:TALL?92:84});
 
 /* title cards */
 function titleCard(a,b,ob){var l=layer();var t=el('div','title','<span class="l1">'+a+'</span><span class="l2">'+b+'<svg class="u" viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M4 13 C 90 4, 210 3, 396 10" pathLength="1"/></svg></span>',l);
   css(t,{fontSize:TALL?104:118,top:TALL?760:380});var o=el('span','ob big',D(ob),l);var os=TALL?190:170;css(o,{width:os,height:os,left:(W-os)/2,top:TALL?470:140});return {l:l,t:t,o:o,path:t.querySelector('path')};}
 var T1=titleCard('Give in a tap with','the members’ app.','heart');
+var TC=titleCard('Give by card with','the card machine.','machine');
 var T2=titleCard('Run the week from','the church portal.','church');
 var T3=titleCard('Welcome everyone','at the door.','blocks');
 var T4=titleCard('Lead from your phone','as pastor and admin.','ob-checklist');
@@ -102,6 +111,11 @@ var L2=layer();
 var pw=TALL?600:430;var P1=phone(L2,pw);css(P1,{left:(W-pw)/2,top:TALL?(H-pw*2.2)/2:(H-pw*2.2)/2+10});
 var M=shots(P1,['m-home','m-give','m-confirm']);var tapM=tapDot(P1);
 var side=[];if(!TALL){[['m-life',-1],['m-profile',1]].forEach(function(x){var sp=phone(L2,370);css(sp,{left:W/2-185+x[1]*520,top:(H-370*2.2)/2+40});shots(sp,[x[0]])[0].style.opacity=1;side.push(sp);});}
+
+/* 2b. card machine */
+var LC=layer();
+var cw=TALL?560:400;var CM=pos(LC,cw);var ch=cw*.4+(cw*.9)*2604/1236;css(CM,{left:(W-cw)/2,top:(H-ch)/2});
+var CS=shots(CM,['cm-amount0','cm-who','cm-tap2','cm-done','cm-close']);var tapC=tapDot(CM);
 
 /* 3. church portal */
 var L3=layer();
@@ -133,7 +147,8 @@ css(E,{top:TALL?720:330});css(E.children[0],{fontSize:TALL?150:140});css(E.child
 /* timeline (seconds) */
 var KT=TALL?[33,35.6,37.6,39.6]:[33,34.8,36.4,38,39.6,41.2];
 var KEND=TALL?42.2:43.2;
-var DUR=KEND+12.2;
+var OFF=12.6;
+var DUR=KEND+12.2+OFF;
 window.seek=function(t){
   L1.style.opacity=win(t,-1,4.4,.4);
   tileEls.forEach(function(x,i){var p=out((t-.35-i*.18)/.7);x.style.opacity=p;x.style.transform='translateY('+(1-p)*60+'px) scale('+(.94+.06*p)+')';});
@@ -143,6 +158,12 @@ window.seek=function(t){
   L2.style.opacity=win(t,7,17.2);devIn(P1,t,7);side.forEach(function(s,i){devIn(s,t,7.25+i*.15,160);});
   xfade(M,[7,10.75,13.65],t);
   taps(tapM,P1,[[9.5,540,973],[10.2,800,1572],[13.1,539,2030]],t);
+  // card machine: gift screen, who is giving, tap the card, thank you, close the service
+  titleAt(TC,t,17.2,19.8);
+  var c0=19.8;LC.style.opacity=win(t,c0,c0+10);devIn(CM,t,c0);
+  xfade(CS,[c0,c0+1.9,c0+3.7,c0+5.7,c0+7.7],t);
+  taps(tapC,CM,[[c0+1.2,450,135],[c0+3.0,618,750],[c0+7.0,618,2361]],t);
+  t-=OFF;
   // portal: home, scrolled home, finance, people, church life
   titleAt(T2,t,17.2,19.8);
   L3.style.opacity=win(t,19.8,30.4);devIn(B,t,19.8);

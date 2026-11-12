@@ -10,3 +10,4 @@ social/
 *-stills.png
 .DS_Store
 newlook-launch/stills/
+newlook-launch/*.wav
