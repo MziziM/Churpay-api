@@ -180,3 +180,15 @@ body .beta-modal.sales-crm-wide .card .kpis > div{background:var(--card,#fff)!im
 /* the bars: the owner side's one bar look (10px, soft track, light teal) */
 body .beta-modal.sales-crm-wide .sales-crm-rbar .track{height:10px!important;border-radius:999px!important;background:var(--chart-fill,#F0F2F0)!important}
 body .beta-modal.sales-crm-wide .sales-crm-rbar .fill{border-radius:999px!important;background:var(--chart-data-mid,#9ED9CF)!important}
+/* CRM › Notifications in the new look (founder 2026-11-12: "this ui/ux is old"): Mark all read on its own short line, the
+   list in one white card with rows on hairlines at the pages' sizes (not a white box per row on a see-through card), long
+   messages to two lines, an unread one's New in bold ink */
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .sales-crm-head:not(#_){padding:0!important;margin:0!important;display:flex!important;justify-content:flex-end!important;align-items:center!important;gap:8px!important;min-height:0!important}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .sales-crm-head:not(#_) > span:empty{display:none!important}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > :is(section.card,.card):not(#_){background:var(--card,#fff)!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:22px!important;padding:4px 20px!important}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div:not(#_){background:transparent!important;border:0!important;border-top:1px solid var(--line,#E1E4E1)!important;border-radius:0!important;box-shadow:none!important;padding:12px 0!important}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div:first-child:not(#_){border-top:0!important}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div b:not(#_){font-size:15px!important;font-weight:500!important}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div small:not(#_){font-size:13px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div em:not(#_){font-size:13px!important;white-space:nowrap}
+body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div.is-unread em:not(#_){color:var(--ink,#121514)!important;font-weight:700!important}

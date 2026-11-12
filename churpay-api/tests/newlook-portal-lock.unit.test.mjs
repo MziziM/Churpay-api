@@ -235,3 +235,10 @@ test("CRM data windows inside in the new look: paper ground, white hairline card
 test("on the owner side a hidden button stays hidden whatever the button rules say", () => {
   assert.match(css, /html\.portal-staff \.panel \[hidden\]:not\(#_\),html\.portal-staff \.beta-modal \[hidden\]:not\(#_\),html\.portal-staff \.today-row \[hidden\]:not\(#_\)\{display:none!important\}/);
 });
+
+test("CRM Notifications in the new look: one white card, rows on hairlines, Mark all read on a short line", () => {
+  const forms = fs.readFileSync(path.join(pub, "assets/newlook/forms.css"), "utf8");
+  assert.match(forms, /\.sales-crm-wide \.sales-crm-modal-body > :is\(section\.card,\.card\):not\(#_\)\{background:var\(--card,#fff\)!important;border:1px solid var\(--line,#E1E4E1\)!important/);
+  assert.match(forms, /\.sales-crm-wide \.sales-crm-modal-body > \.card > \.rows > div:not\(#_\)\{background:transparent!important;border:0!important;border-top:1px solid/);
+  assert.match(forms, /\.sales-crm-wide \.sales-crm-modal-body > \.sales-crm-head:not\(#_\)\{padding:0!important/);
+});
