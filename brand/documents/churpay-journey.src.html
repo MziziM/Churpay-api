@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Churpay then and now</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+{{DECK_CSS}}
+/* then and now: real screenshots from git history (shots/jn-*), one month per slide */
+.slide .row{display:flex;gap:26px;justify-content:center;align-items:flex-start;flex:1;min-height:0}
+.slide figure{margin:0;display:grid;gap:10px;justify-items:center;align-content:start}
+.slide figcaption{font-size:14px;color:var(--muted);text-align:center}
+.slide .ph{height:430px;width:auto;display:block;border-radius:24px;border:1px solid var(--line);box-shadow:0 8px 30px rgba(16,24,40,.12);background:#fff}
+.slide .ph.sm{height:390px}
+.slide .dt{width:560px;height:auto;display:block;border-radius:14px;border:1px solid var(--line);box-shadow:0 8px 30px rgba(16,24,40,.12);background:#fff}
+.slide .dt.wide{width:760px}
+.slide .dt.tab{width:500px}
+.slide .when{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--teal-deep);background:var(--teal-pale);border-radius:999px;padding:4px 12px;width:max-content}
+.slide .head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
+.slide .head h2{font-size:38px}
+.slide .head .lede{font-size:17px;max-width:44ch;text-align:right}
+.logos{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;flex:1}
+.logos .card{display:grid;grid-template-rows:170px auto auto;gap:8px;align-content:start}
+.logos .art{display:grid;place-items:center;border-radius:18px;background:#fff;border:1px solid var(--line);overflow:hidden}
+.logos .art img{max-width:86%;max-height:120px}
+.logos .art.dark{background:#000}
+.logos .art.dark img{max-width:100%;max-height:170px}
+.cover .pair{display:grid;gap:18px;justify-items:center}
+.cover .pair img{display:block;border-radius:18px;background:#fff;border:1px solid var(--line)}
+.cover .arrow{font-size:34px;color:var(--teal-deep)}
+</style>
+</head><body>
+{{SPRITE}}
+<div class="deck">
+  <div class="bar-top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="ctrl">
+      <button class="page-pill" id="prev" type="button">Back</button>
+      <span class="count num" id="count">1 / 1</span>
+      <button class="page-pill" id="next" type="button">Next</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+
+    <!-- 1 · cover -->
+    <article class="slide warm">
+      <div class="cover">
+        <div>
+          <span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+          <div class="eyebrow">February to November 2026</div>
+          <h1 style="margin-top:12px">Where Churpay started, and where it is now.</h1>
+          <p class="lede" style="margin-top:18px">Real screens from each step, taken from the work as it was built.</p>
+        </div>
+        <div class="pair">
+          <img src="{{IMG:jn-logo-feb}}" alt="The first ChurPay logo, February 2026" style="width:220px">
+          <span class="arrow">↓</span>
+          <img src="{{IMG:jn-logo-now}}" alt="The Churpay logo today" style="width:400px;padding:22px 26px">
+        </div>
+      </div>
+    </article>
+
+    <!-- 2 · logos -->
+    <article class="slide">
+      <div class="eyebrow">The logo</div>
+      <h2>Four logos in nine months.</h2>
+      <div class="logos">
+        <div class="card"><div class="art"><img src="{{IMG:jn-logo-feb}}" alt="ChurPay logo with a signal mark"></div><span class="when">February</span><h3>ChurPay</h3><p>The first logo: navy and teal letters with a signal over the P.</p></div>
+        <div class="card"><div class="art"><img src="{{IMG:jn-logo-may}}" alt="First stacked bars logo"></div><span class="when">23 May</span><h3>The stacked bars</h3><p>Lower case churpay with the teal bars mark.</p></div>
+        <div class="card"><div class="art dark"><img src="{{IMG:jn-logo-c}}" alt="The open C logo"></div><span class="when">26 May</span><h3>The open C</h3><p>Tried for three days. On 29 May the bars came back for good.</p></div>
+        <div class="card"><div class="art"><img src="{{IMG:jn-logo-now}}" alt="The Churpay logo today"></div><span class="when">27 September</span><h3>Today</h3><p>The Canva master, made by hand. On the apps, portal and website.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>2</span></div>
+    </article>
+
+    <!-- 3 · March members' app -->
+    <article class="slide">
+      <div class="head"><div><span class="when">March 2026</span><h2 style="margin-top:10px">The first members’ app.</h2></div><p class="lede">One job: choose a fund, type an amount, pay with PayFast.</p></div>
+      <div class="row">
+        <figure><img class="ph" src="{{IMG:jn-m-splash}}" alt=""><figcaption>Opening screen</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-m-funds}}" alt=""><figcaption>Choose a fund</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-m-confirm}}" alt=""><figcaption>Confirm and pay</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>3</span></div>
+    </article>
+
+    <!-- 4 · March portal -->
+    <article class="slide">
+      <div class="head"><div><span class="when">March 2026</span><h2 style="margin-top:10px">The first church portal.</h2></div><p class="lede">A dashboard of gifts and a list of funds.</p></div>
+      <div class="row">
+        <figure><img class="dt" src="{{IMG:jn-p-mar}}" alt=""><figcaption>Dashboard</figcaption></figure>
+        <figure><img class="dt" src="{{IMG:jn-p-mar2}}" alt=""><figcaption>Funds</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4</span></div>
+    </article>
+
+    <!-- 5 · April portal -->
+    <article class="slide">
+      <div class="head"><div><span class="when">April 2026</span><h2 style="margin-top:10px">A dark side menu, and Church Life.</h2></div><p class="lede">Services, attendance, care and prayer join the giving.</p></div>
+      <div class="row">
+        <figure><img class="dt" src="{{IMG:jn-p-apr}}" alt=""><figcaption>Home</figcaption></figure>
+        <figure><img class="dt" src="{{IMG:jn-p-apr2}}" alt=""><figcaption>Church Life</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5</span></div>
+    </article>
+
+    <!-- 6 · May kiosk -->
+    <article class="slide">
+      <div class="head"><div><span class="when">May 2026</span><h2 style="margin-top:10px">The first kiosk idea.</h2></div><p class="lede">One tablet at the door for check-in and cash giving.</p></div>
+      <div class="row">
+        <figure><img class="dt wide" src="{{IMG:jn-k-may}}" alt=""><figcaption>Kiosk design board</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div>
+    </article>
+
+    <!-- 7 · July iPad -->
+    <article class="slide">
+      <div class="head"><div><span class="when">July 2026</span><h2 style="margin-top:10px">On the iPad.</h2></div><p class="lede">The members’ app and the portal on a big screen.</p></div>
+      <div class="row">
+        <figure><img class="ph" style="border-radius:18px" src="{{IMG:jn-ipad-jul2}}" alt=""><figcaption>Members’ app on iPad</figcaption></figure>
+        <figure><img class="dt" src="{{IMG:jn-ipad-jul}}" alt=""><figcaption>Portal on iPad</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>7</span></div>
+    </article>
+
+    <!-- 8 · September app -->
+    <article class="slide">
+      <div class="head"><div><span class="when">September 2026</span><h2 style="margin-top:10px">Drawings, and both app stores.</h2></div><p class="lede">The app gets its pictures and goes live on iPhone and Android.</p></div>
+      <div class="row">
+        <figure><img class="ph" src="{{IMG:jn-m-sep1}}" alt=""><figcaption>Welcome</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-m-sep2}}" alt=""><figcaption>Give</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-m-sep3}}" alt=""><figcaption>Church Life</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div>
+    </article>
+
+    <!-- 9 · October -->
+    <article class="slide">
+      <div class="head"><div><span class="when">October 2026</span><h2 style="margin-top:10px">The church team gets its own screens.</h2></div><p class="lede">A new portal, the door tablet and the pastor’s app.</p></div>
+      <div class="row" style="align-items:center;gap:20px">
+        <figure><img class="dt" style="width:430px" src="{{IMG:jn-p-oct}}" alt=""><figcaption>Portal</figcaption></figure>
+        <figure><img class="dt" style="width:390px" src="{{IMG:jn-k-oct}}" alt=""><figcaption>Door tablet</figcaption></figure>
+        <figure><img class="ph sm" src="{{IMG:jn-pa-oct}}" alt=""><figcaption>Pastor’s app</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div>
+    </article>
+
+    <!-- 10 · November app -->
+    <article class="slide warm">
+      <div class="head"><div><span class="when">November 2026 · today</span><h2 style="margin-top:10px">The new look: members’ app.</h2></div><p class="lede">Your church’s photo on top, giving in a tap.</p></div>
+      <div class="row">
+        <figure><img class="ph" src="{{IMG:jn-m-now1}}" alt=""><figcaption>Home</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-m-now2}}" alt=""><figcaption>Give</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-m-now3}}" alt=""><figcaption>Confirm</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>10</span></div>
+    </article>
+
+    <!-- 11 · November portal + kiosk -->
+    <article class="slide warm">
+      <div class="head"><div><span class="when">November 2026 · today</span><h2 style="margin-top:10px">The new look: portal and door.</h2></div><p class="lede">The same look on every screen the church team uses.</p></div>
+      <div class="row">
+        <figure><img class="dt" src="{{IMG:jn-p-now}}" alt=""><figcaption>Church portal</figcaption></figure>
+        <figure><img class="dt" src="{{IMG:jn-k-now}}" alt=""><figcaption>Door and kids tablet</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>11</span></div>
+    </article>
+
+    <!-- 12 · November phones for the team -->
+    <article class="slide warm">
+      <div class="head"><div><span class="when">November 2026 · today</span><h2 style="margin-top:10px">The new look: card machine, pastor and admin.</h2></div><p class="lede">Giving by card at church, and the church in your pocket.</p></div>
+      <div class="row">
+        <figure><img class="ph" src="{{IMG:jn-cm-now}}" alt=""><figcaption>Card machine</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-pa-now}}" alt=""><figcaption>Pastor</figcaption></figure>
+        <figure><img class="ph" src="{{IMG:jn-a-now}}" alt=""><figcaption>Admin: money</figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>12</span></div>
+    </article>
+
+    <!-- 13 · the give screen, three times -->
+    <article class="slide">
+      <div class="eyebrow">Side by side</div>
+      <h2>The give screen: March, September, November.</h2>
+      <div class="row">
+        <figure><img class="ph sm" src="{{IMG:jn-m-funds}}" alt=""><figcaption><span class="when">March</span></figcaption></figure>
+        <figure><img class="ph sm" src="{{IMG:jn-m-sep2}}" alt=""><figcaption><span class="when">September</span></figcaption></figure>
+        <figure><img class="ph sm" src="{{IMG:jn-m-now2}}" alt=""><figcaption><span class="when">November</span></figcaption></figure>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>13</span></div>
+    </article>
+
+    <!-- 14 · close -->
+    <article class="slide warm">
+      <div class="eyebrow">Nine months</div>
+      <h2>From one giving screen to the whole church.</h2>
+      <div class="stats">
+        <div><b>4 Feb</b><span>The first line of code</span></div>
+        <div><b>1 585</b><span>Changes since then</span></div>
+        <div><b>6</b><span>Apps and screens: members, portal, door and kids, card machine, pastor, admin</span></div>
+        <div><b>2</b><span>App stores: iPhone and Android</span></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>14</span></div>
+    </article>
+
+  </div>
+  <div class="dots" id="dots"></div>
+</div>
+<script>
+{{DECK_JS}}
+</script>
+</body></html>
