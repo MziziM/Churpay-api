@@ -6,7 +6,9 @@ import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-const ASSET_REF = /((?:src|href)=")(\/(?:admin|super)\/[^"?#]+\.(?:js|css))(?:\?v=[^"#]*)?(")/g;
+// /brand and /assets stylesheets and scripts too (founder 2026-11-12: "why pages in portals take long to load"): they had no
+// stamp, so the browser asked the server again on every visit and the page could not draw until all of them answered
+const ASSET_REF = /((?:src|href)=")(\/(?:admin|super|brand|assets)\/[^"?#]+\.(?:js|css))(?:\?v=[^"#]*)?(")/g;
 
 const assetHashes = new Map(); // absolute path -> { key, hash }
 

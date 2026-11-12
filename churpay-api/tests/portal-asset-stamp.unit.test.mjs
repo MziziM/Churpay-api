@@ -60,3 +60,20 @@ test("the server serves every portal page through the stamp", async () => {
   const rendered = await renderPortalHtml(new URL("../public/admin/index.html", import.meta.url).pathname, new URL("../public", import.meta.url).pathname);
   assert.match(rendered, /\/admin\/app\.js\?v=[0-9a-f]{12}"/);
 });
+
+test("brand and assets stylesheets get a stamp and are kept a year only when stamped (founder 2026-11-12)", async () => {
+  const { stampPortalAssets } = await import("../src/portal-asset-stamp.js");
+  const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const p = await import("node:path");
+  const dir = await mkdtemp(p.join(tmpdir(), "stamp-brand-"));
+  await mkdir(p.join(dir, "brand"), { recursive: true }); await mkdir(p.join(dir, "assets", "newlook"), { recursive: true });
+  await writeFile(p.join(dir, "brand", "tokens.css"), ":root{--x:1}"); await writeFile(p.join(dir, "assets", "newlook", "forms.css"), "a{b:c}");
+  const out = await stampPortalAssets('<link href="/brand/tokens.css"><link href="/assets/newlook/forms.css?v=old1">', dir);
+  assert.match(out, /\/brand\/tokens\.css\?v=[0-9a-f]{12}"/);
+  assert.match(out, /\/assets\/newlook\/forms\.css\?v=[0-9a-f]{12}"/);
+  const index = await (await import("node:fs/promises")).readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(index, /const stamped = \/\^\(\?:brand\|assets\)\\\/\/\.test\(relPath\)/);
+  assert.doesNotMatch(index, /relPath === "admin\/dashboard\.css"/, "dashboard.css is stamped, so it is kept");
+  assert.match(index, /else if \(\/\^assets\\\/\(\?:fonts\|brand\)\\\/\/\.test\(relPath\)\) res\.setHeader\("Cache-Control", "public, max-age=86400"\);/);
+});

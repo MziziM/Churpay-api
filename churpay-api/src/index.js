@@ -1211,13 +1211,21 @@ app.use(
     setHeaders: (res, filePath) => {
       const relPath = path.relative(PUBLIC_DIR, filePath).replace(/\\/g, "/");
       const isPortalAsset = relPath.startsWith("admin/") || relPath.startsWith("super/");
-      if (!isPortalAsset) return;
+      if (!isPortalAsset) {
+        // /brand and /assets scripts and stylesheets asked for with a content stamp (?v=, set by portal-asset-stamp.js)
+        // are kept a year; the same file asked for without one (the website, emails) keeps the usual short check
+        const stamped = /^(?:brand|assets)\//.test(relPath) && /\.(?:js|css)$/i.test(relPath) && res.req && res.req.query && res.req.query.v;
+        if (stamped) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        // the fonts and brand pictures the portals draw with change rarely: kept a day instead of asked again each visit
+        else if (/^assets\/(?:fonts|brand)\//.test(relPath)) res.setHeader("Cache-Control", "public, max-age=86400");
+        return;
+      }
 
       const isHtml = relPath.endsWith(".html");
+      // dashboard.css used to be here too; its ?v= is a content stamp now, so it is kept like every portal stylesheet
       const isAdminRuntimeAsset =
         relPath === "admin/sw.js" ||
-        relPath === "super/sales-sw.js" ||
-        relPath === "admin/dashboard.css";
+        relPath === "super/sales-sw.js";
       if (isHtml || isAdminRuntimeAsset) {
         // Keep HTML, service workers, and fast-moving beta runtime CSS non-cacheable.
         res.setHeader("Cache-Control", "no-store");
