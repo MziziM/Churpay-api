@@ -2183,3 +2183,28 @@ html.portal-staff .panel .btn.rp-txt > i{display:none!important}
 html.portal-staff .panel .sales-crm-row-btns .sales-crm-ic:not(#_){width:32px!important;padding:0!important}
 html.portal-staff .panel .sales-crm-ic > i{display:inline-block!important;font-size:15px!important}
 }
+/* Money › Card giving as a dashboard (founder 2026-11-12, demo 7ZMuwE5yxjEiQz26BNdUKH): months beside the churches,
+   one toolbar over the payments table, the check beside what to look at */
+.lock .nv-grid.cg-top{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)!important}
+.lock .nv-grid.cg-bottom{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+@media (max-width:1000px){.lock .nv-grid.cg-top,.lock .nv-grid.cg-bottom{grid-template-columns:minmax(0,1fr)!important}}
+.cg-rank{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.cg-rank-row{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 10px;margin:0 -10px;border-radius:14px}
+.cg-rank-row:hover,.cg-rank-row:focus-visible{background:var(--soft,#F0F2F0)}
+.cg-rank-row .nm{font-size:14.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-rank-row .am{font-size:14.5px;font-variant-numeric:tabular-nums}
+.cg-rank-row small{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.cg-track{grid-column:1/-1;display:block;height:10px;border-radius:999px;background:var(--chart-fill,#F0F2F0);overflow:hidden}
+.cg-track i{display:block;height:100%;border-radius:999px;background:var(--chart-data-mid,#9ED9CF)}
+.cg-track i.top{background:var(--chart-data,#09A895)}
+.cg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 8px}
+.cg-tools .sp{flex:1}
+.cg-seg{display:flex;gap:6px;flex-wrap:wrap}
+.cg-status{margin:0 0 6px}
+.cg-search{height:36px;border:1px solid var(--line);border-radius:999px;padding:0 14px;display:flex;align-items:center;gap:8px;min-width:240px;background:var(--card,#fff);color:var(--muted)}
+.cg-search input{border:0!important;outline:0;background:transparent!important;font:inherit;font-size:13.5px;color:var(--ink);width:100%;height:auto!important;padding:0!important;box-shadow:none!important;min-height:0!important}
+.cg-search:focus-within{border-color:var(--ink)}
+.cg-more{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.cg-more:empty{display:none}
+.cg-pay .beta-app-list td .neg{color:#B3261E}
+@media (max-width:640px){.cg-search{min-width:0;flex:1}}

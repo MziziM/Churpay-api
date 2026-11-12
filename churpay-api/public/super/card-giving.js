@@ -71,44 +71,60 @@
       .then(function(v){ if(!v) return; return save(ch.id,false,ch.merchantNo,function(){ return 'Card giving is off for '+ch.name; }); }).catch(fail);
   }
 
+  // Money › Card giving as a dashboard (founder 2026-11-12: "can we make to pro dashboard instead, this page is hard to
+  // read"; demo 7ZMuwE5yxjEiQz26BNdUKH approved): the four figures, then the months beside the churches, then every payment
+  // as one table, the churches as a table, and the WAPPoint check beside what to look at. Every action stays.
+  var monthCanvas=null;
   function render(){
     var U=L(); host.textContent='';
-    host.appendChild(U.head('Card giving','Churches that take card gifts on WAPPoint card machines and phones. Each church needs its own PayCloud merchant number from WAPPoint.',[btn('Switch a church on','plus','primary',function(){ switchOn(null); })]));
+    host.appendChild(U.head('Card giving','',[btn('Switch a church on','plus','primary',function(){ switchOn(null); })]));
     kpiHost=U.make('div'); host.appendChild(kpiHost); renderKpis();
-    var pc=U.card('Every card payment','Each card gift on every church’s machines and phones as it happens, approved or not. Updates by itself.'); host.appendChild(pc);
+    var top=U.grid('two cg-top'); host.appendChild(top);
+    var tc=U.card('Card giving by month','All churches · churches’ money, not Churpay income'); top.appendChild(tc);
+    monthCanvas=U.make('canvas','cg-chart'); monthCanvas.style.cssText='display:block;width:100%;height:210px;margin:10px 0 2px'; monthCanvas.setAttribute('role','img');
+    monthCanvas.setAttribute('aria-label','Card giving by month, last six months'); tc.appendChild(monthCanvas);
+    var rc=U.card('By church this month','WAPPoint’s rate band and free rental'); top.appendChild(rc); renderRank(rc);
+    var pc=U.card('Every card payment',''); host.appendChild(pc);
     payHost=U.make('div','cg-pay'); pc.appendChild(payHost); renderPayments();
-    // full width: a church row carries its number, counts and two buttons, which a half-width card squeezed to "D…"
     churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
-
-
-    // Card giving by month: the churches' money, paid to them by WAPPoint. A growth measure, never Churpay income.
-    var tc=U.card('Card giving by month','All churches, Demo Church left out · churches’ money, not Churpay income'); host.appendChild(tc);
-    var chart=U.make('canvas','cg-chart'); chart.style.cssText='display:block;width:100%;height:150px;margin:6px 0 10px'; chart.setAttribute('role','img');
-    chart.setAttribute('aria-label','Card giving by month, last six months'); tc.appendChild(chart);
-    U.list(tc,state.totals||[],function(t,i){ return {illo:'ob-cal',title:monthName(t.month)+(i===0?' (so far)':''),
-      meta:rand(t.total)+' · '+num(t.gifts)+(t.gifts===1?' gift':' gifts')+' · '+num(t.churches)+(t.churches===1?' church':' churches'),
-      kind:t.total>0?'ok':'off',word:t.total>0?rand(t.total):'None'}; },'No card gifts yet.');
-
-    var vc=U.card('Each church this month','WAPPoint’s rate band and free rentals, judged on last month (this month until a church has a full month)'); host.appendChild(vc);
-    U.list(vc,(state.churches||[]).filter(function(ch){ return ch.volume&&(ch.volume.thisMonth.gifts||ch.volume.lastMonth.gifts); }),function(ch){
-      var v=ch.volume, free=(v.free||[]).filter(function(f){ return f.free; }).map(function(f){ return f.label; });
-      return {illo:'ob-coins',title:ch.name+(ch.isDemo?' (demo)':''),
-        meta:'This month '+rand(v.thisMonth.total)+' ('+num(v.thisMonth.gifts)+') · Last month '+rand(v.lastMonth.total)+' ('+num(v.lastMonth.gifts)+') · '
-          +(v.band.credit===v.band.debit?v.band.credit+'%':v.band.credit+'% credit / '+v.band.debit+'% debit')
-          +' · '+(free.length?'Free: '+free.join(', '):'No rental free yet'),
-        kind:free.length?'ok':'wait',word:free.length?'Free rental':'Paying rental'}; },'Card gifts show here per church once they start.');
-
     renderCheck(U);
-    drawMonths(chart,(state.totals||[]).slice().reverse());
+    drawMonths(monthCanvas,(state.totals||[]).slice().reverse());
+  }
+  // each church's card giving this month on one bar, the biggest first; pressing one shows its payments below
+  function renderRank(card){
+    var U=L(), list=(state.churches||[]).filter(function(ch){ return ch.volume&&(ch.volume.thisMonth.gifts||ch.volume.lastMonth.gifts); })
+      .sort(function(a,b){ return (b.volume.thisMonth.total||0)-(a.volume.thisMonth.total||0); });
+    var box=U.make('div','cg-rank'); card.appendChild(box);
+    if(!list.length){ box.appendChild(U.fine('Card gifts show here per church once they start.')); return; }
+    var top=Math.max.apply(null,list.map(function(ch){ return ch.volume.thisMonth.total||0; }).concat([1]));
+    list.forEach(function(ch,i){ var v=ch.volume, free=(v.free||[]).filter(function(f){ return f.free; }).map(function(f){ return f.label; });
+      var r=U.make('button','cg-rank-row'); r.type='button';
+      r.appendChild(U.make('span','nm',ch.name+(ch.isDemo?' (demo)':''))); r.appendChild(U.make('span','am num',rand(v.thisMonth.total)));
+      var t=U.make('span','cg-track'); var f=U.make('i',i===0&&v.thisMonth.total?'top':''); f.style.width=Math.max(v.thisMonth.total?2:0,Math.round((v.thisMonth.total||0)/top*100))+'%'; t.appendChild(f); r.appendChild(t);
+      r.appendChild(U.make('small','',num(v.thisMonth.gifts)+(v.thisMonth.gifts===1?' gift':' gifts')+' · last month '+rand(v.lastMonth.total)+' · '
+        +(v.band.credit===v.band.debit?v.band.credit+'%':v.band.credit+'% credit / '+v.band.debit+'% debit')+' · '+(free.length?'Free: '+free.join(', '):'Paying rental')));
+      r.addEventListener('click',function(){ pay.churchId=String(ch.id); loadPayments(); var el=payHost&&payHost.closest('.card'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); });
+      box.appendChild(r); });
   }
 
   function renderChurches(){
     var U=L(); churchesHost.textContent='';
-    var cc=U.card('Churches','Card gifts are recorded only from each church’s PayCloud merchant number'); churchesHost.appendChild(cc);
-    U.list(cc,state.churches,function(ch){ return {illo:'ob-coins',title:ch.name,
-      meta:'Merchant '+(ch.merchantNo||'not set')+(ch.haloMerchantId?' · Tap on Phone '+ch.haloMerchantId:'')+(ch.wappointCkey?' · CKEY '+ch.wappointCkey:'')+' · '+num(ch.devices)+(ch.devices===1?' device':' devices')+' · '+num(ch.gifts)+(ch.gifts===1?' gift':' gifts')+' · '+rand(ch.total),
-      kind:ch.enabled?'ok':'off',word:ch.enabled?'On':'Off',
-      actions:[ch.enabled?{label:'Switch off',onClick:function(){ switchOff(ch); }}:{label:'Switch on',onClick:function(){ switchOn(ch); }},{label:'Merchant numbers',onClick:function(){ changeNumber(ch); }}]}; },'No church takes card gifts yet. Switch a church on once WAPPoint has opened its merchant account.');
+    var cc=U.card('Churches',''); churchesHost.appendChild(cc);
+    var t=U.make('div','beta-table-host'); cc.appendChild(t);
+    var acts=function(ch){ var w=U.make('span','row-acts');
+      var a=U.make('button','',ch.enabled?'Switch off':'Switch on'); a.type='button'; a.addEventListener('click',function(){ if(ch.enabled) switchOff(ch); else switchOn(ch); });
+      var m=U.make('button','','Merchant numbers'); m.type='button'; m.addEventListener('click',function(){ changeNumber(ch); });
+      w.appendChild(m); w.appendChild(a); return w; };
+    var two=function(top, under){ var d=U.make('span'); d.appendChild(document.createTextNode(top)); if(under) d.appendChild(U.make('small','',under)); return d; };
+    if(window.BetaTables) BetaTables.renderInto(t,[
+      {label:'Church',render:function(ch){ return ch.name+(ch.isDemo?' (demo)':''); }},
+      {label:'Card giving',status:false,render:function(ch){ return U.make('em','stw '+(ch.enabled?'ok':'off'),ch.enabled?'On':'Off'); }},
+      {label:'Merchant number',render:function(ch){ return two(ch.merchantNo||'Not set',[ch.wappointCkey?'CKEY '+ch.wappointCkey:'No CKEY yet',ch.haloMerchantId?'Tap on Phone '+String(ch.haloMerchantId).slice(0,8)+'…':''].filter(Boolean).join(' · ')); }},
+      {label:'Devices',align:'right',render:function(ch){ return num(ch.devices); }},
+      {label:'Gifts',align:'right',render:function(ch){ return num(ch.gifts); }},
+      {label:'Total',align:'right',render:function(ch){ return rand(ch.total); }},
+      {label:'',render:acts}
+    ],state.churches||[],'No church takes card gifts yet. Switch a church on once WAPPoint has opened its merchant account.',{ariaLabel:'Churches with card giving',noPaging:true});
   }
 
   // the four numbers at the top: Demo Church never counts in money (its gifts still list, marked demo)
@@ -137,18 +153,18 @@
   // the controls are drawn once (so typing in search keeps its place); drawPayArea redraws the counts, church lines and list
   function renderPayments(){
     var U=L(); payHost.textContent='';
-    var r1=chipRow(); RANGES.forEach(function(x){ r1.appendChild(chip(x[1],pay.range===x[0],function(){ if(pay.range===x[0]) return; pay.range=x[0];
+    var tools=U.make('div','cg-tools'); tools.setAttribute('aria-label','Payment filters');
+    var r1=U.make('div','cg-seg'); RANGES.forEach(function(x){ r1.appendChild(chip(x[1],pay.range===x[0],function(){ if(pay.range===x[0]) return; pay.range=x[0];
       Array.prototype.forEach.call(r1.children,function(b){ var on=b.textContent===x[1]; b.classList.toggle('dark',on); b.setAttribute('aria-pressed',on?'true':'false'); }); loadPayments(); })); });
-    payHost.appendChild(r1);
-    filterHost=U.make('div'); payHost.appendChild(filterHost);
-    var tools=U.make('div','beta-tools'); tools.setAttribute('aria-label','Payment filters');
-    var ls=U.make('label','field field-wide'); ls.appendChild(U.make('span','','Search')); var q=U.make('input'); q.type='search'; q.placeholder='Name, card or number'; q.value=pay.q;
+    tools.appendChild(r1); tools.appendChild(U.make('span','sp'));
+    var ls=U.make('label','cg-search'); ls.appendChild(L().icon('search')); var q=U.make('input'); q.type='search'; q.placeholder='Name, card or number'; q.setAttribute('aria-label','Search payments'); q.value=pay.q;
     var t=null; q.addEventListener('input',function(){ pay.q=q.value; if(t) clearTimeout(t); t=setTimeout(function(){ loadPayments(); },350); }); ls.appendChild(q); tools.appendChild(ls);
-    tools.appendChild(btn('Download CSV','download','ghost',downloadCsv));
+    tools.appendChild(btn('Download CSV','','ghost',downloadCsv));
     payHost.appendChild(tools);
+    filterHost=U.make('div'); payHost.appendChild(filterHost);
     perChurchHost=U.make('div'); payHost.appendChild(perChurchHost);
-    listHost=U.make('div'); payHost.appendChild(listHost);
-    moreHost=U.make('div'); moreHost.style.cssText='display:flex;justify-content:center;margin:10px 0 2px'; payHost.appendChild(moreHost);
+    listHost=U.make('div','beta-table-host'); payHost.appendChild(listHost);
+    moreHost=U.make('div','cg-more'); payHost.appendChild(moreHost);
     var on=state.check&&state.check.enabled&&state.check.hasToken;
     if(!on) payHost.appendChild(U.fine('Sales taken only in WAPPoint’s own app, and payout dates, show here once the nightly WAPPoint check is on.'));
     drawPayArea();
@@ -157,38 +173,34 @@
     var U=L(); filterHost.textContent=''; perChurchHost.textContent='';
     if(!pay.data){ filterHost.appendChild(U.fine('Could not load the payments. They come back on the next change.')); listHost.textContent=''; moreHost.textContent=''; return; }
     var c=pay.data.counts||{}, on=state.check&&state.check.enabled&&state.check.hasToken;
-    var r2=chipRow();
-    if(pay.churchId) r2.appendChild(chip(churchName(pay.churchId)+' ×',true,function(){ pay.churchId=''; loadPayments(); }));
+    var r2=U.make('div','cg-seg cg-status');
     FILTERS.forEach(function(f){ if(f.check&&!on) return; var n=Number(c[f.key]||0); if(f.key!=='all'&&f.key!==pay.filter&&!n) return;
       r2.appendChild(chip(f.label+' '+num(n),pay.filter===f.key,function(){ if(pay.filter===f.key) return; pay.filter=f.key; loadPayments(); })); });
+    // one chip per church when more than one gave in this period (the old 'By church' lines); the chosen one clears with ×
+    var lines=pay.data.churches||[];
+    if(pay.churchId) r2.appendChild(chip(churchName(pay.churchId)+' ×',true,function(){ pay.churchId=''; loadPayments(); }));
+    else if(lines.length>1) lines.forEach(function(ch){ r2.appendChild(chip(ch.name+(ch.isDemo?' (demo)':'')+' '+num(ch.approved),false,function(){ pay.churchId=String(ch.churchId); loadPayments(); })); });
     filterHost.appendChild(r2);
-    // one line per church when all churches are showing and more than one gave; press a line to see that church's payments
-    var lines=pay.churchId?[]:(pay.data.churches||[]);
-    if(lines.length>1){
-      var box=U.make('div'); box.style.cssText='margin:2px 0 10px';
-      box.appendChild(U.make('div','sub','By church · '+num(lines.length)+(lines.length===1?' church':' churches')+' · press one to see its payments'));
-      U.list(box,lines,function(ch){ return {illo:'ob-church',title:ch.name+(ch.isDemo?' (demo)':''),
-        meta:num(ch.approved)+(ch.approved===1?' gift':' gifts')+(ch.declined?' · '+num(ch.declined)+' declined':'')+(ch.waiting?' · '+num(ch.waiting)+' waiting':'')+(ch.notin?' · '+num(ch.notin)+' not in Churpay':''),
-        amount:rand2(ch.total),kind:(ch.waiting||ch.notin)?'wait':'ok',word:(ch.waiting||ch.notin)?'Look':'See',
-        onClick:function(){ pay.churchId=String(ch.churchId); loadPayments(); }}; },'');
-      perChurchHost.appendChild(box);
-    }
     drawList();
   }
   function drawList(){
     var U=L(); listHost.textContent=''; moreHost.textContent=''; var oneDay=pay.data&&pay.data.from===pay.data.to;
-    U.list(listHost,pay.rows,function(p){
-      var where=p.route==='phone'?'Tap on Phone':p.route==='wappoint'?'WAPPoint’s own app':(p.device||'Card machine');
-      var meta=[oneDay?timeOnly(p.at):when(p.at),p.churchName+(p.isDemo?' (demo)':''),p.usher?'usher '+p.usher:'',where,p.cardLast4?'card ••'+p.cardLast4:'',
-        p.paidOutOn?'paid out '+dayShort(p.paidOutOn):'',(p.state!=='approved'&&p.detail)?p.detail:'',p.reference||''].filter(Boolean).join(' · ');
-      return {illo:'ob-coins',title:p.giver+(p.visitor?' (visitor)':'')+(p.fund?' · '+p.fund:''),meta:meta,amount:rand2(p.amount),
-        amountCls:(p.state==='declined'||p.state==='cancelled')?'neg':'',kind:STATE_KIND[p.state]||'off',word:p.word};
-    },pay.q?'Nothing matches that search.':(pay.filter==='all'?'No card payments '+rangeWords()+'.':'None '+rangeWords()+'.'));
+    var two=function(top, under, cls){ var d=U.make('span',cls||''); d.appendChild(document.createTextNode(top)); if(under) d.appendChild(U.make('small','',under)); return d; };
+    if(window.BetaTables) BetaTables.renderInto(listHost,[
+      {label:'Time',render:function(p){ return two(oneDay?timeOnly(p.at):when(p.at),p.reference||''); }},
+      {label:'Giver',render:function(p){ return two(p.giver+(p.visitor?' (visitor)':''),p.usher?'usher '+p.usher:''); }},
+      {label:'Fund',render:function(p){ return p.fund||'–'; }},
+      {label:'Church',render:function(p){ return p.churchName+(p.isDemo?' (demo)':''); }},
+      {label:'How',render:function(p){ return two(p.route==='phone'?'Tap on Phone':p.route==='wappoint'?'WAPPoint’s own app':(p.device||'Card machine'),p.cardLast4?'card ••'+p.cardLast4:''); }},
+      {label:'Status',status:false,render:function(p){ var d=U.make('span'); d.appendChild(U.make('em','stw '+(STATE_KIND[p.state]||'off'),p.word));
+        var under=[p.paidOutOn?'paid out '+dayShort(p.paidOutOn):'',(p.state!=='approved'&&p.detail)?p.detail:''].filter(Boolean).join(' · '); if(under) d.appendChild(U.make('small','',under)); return d; }},
+      {label:'Amount',align:'right',render:function(p){ return U.make('span',(p.state==='declined'||p.state==='cancelled')?'neg':'',rand2(p.amount)); }}
+    ],pay.rows,pay.q?'Nothing matches that search.':(pay.filter==='all'?'No card payments '+rangeWords()+'.':'None '+rangeWords()+'.'),{ariaLabel:'Card payments'});
     var total=Number(((pay.data||{}).counts||{})[pay.filter]||0);
     if(pay.data&&pay.data.hasMore){
       moreHost.appendChild(btn('Show more','chevron-down','ghost',loadMore));
-      var f=U.make('span','',' Showing '+num(pay.rows.length)+' of '+num(total)); f.style.cssText='font-size:12.5px;color:var(--muted);margin-left:10px;align-self:center'; moreHost.appendChild(f);
-    } else if(pay.rows.length>50){ var g=U.make('span','','All '+num(pay.rows.length)+' showing'); g.style.cssText='font-size:12.5px;color:var(--muted)'; moreHost.appendChild(g); }
+      moreHost.appendChild(U.make('span','',' Showing '+num(pay.rows.length)+' of '+num(total)));
+    } else if(pay.rows.length>50){ moreHost.appendChild(U.make('span','','All '+num(pay.rows.length)+' showing')); }
   }
   function rangeWords(){ return {today:'today',yesterday:'yesterday','7days':'in the last 7 days',month:'this month',lastmonth:'last month'}[pay.range]||'today'; }
   // the whole period from the server, every row, with the same church, filter and search
@@ -202,7 +214,7 @@
   }
   // six months of card giving as bars, oldest on the left (like WAPPoint's Sales overview)
   function drawMonths(canvas, months){
-    if(!canvas||!months.length) return; var W=canvas.clientWidth||600, H=150, g=canvas.getContext('2d'); canvas.width=W*2; canvas.height=H*2; g.scale(2,2);
+    if(!canvas||!months.length) return; var W=canvas.clientWidth||600, H=canvas.clientHeight||150, g=canvas.getContext('2d'); canvas.width=W*2; canvas.height=H*2; g.scale(2,2);
     var max=Math.max.apply(null,months.map(function(m){ return Number(m.total)||0; }).concat([1])), n=months.length, slot=W/n, bw=Math.min(46,slot*0.56), top=18, base=H-22;
     // the owner portal's one chart look (founder 2026-11-12: 'graphs are not consistent'): as Finance's Income by month
     if(document.fonts&&document.fonts.status!=='loaded'&&!canvas.__fontWait){ canvas.__fontWait=1; document.fonts.ready.then(function(){ drawMonths(canvas, months); }); }
@@ -220,16 +232,15 @@
   // gifts. What is left here needs the owner: nothing is recorded or removed on its own.
   function renderCheck(U){
     var ck=state.check||{}, on=ck.enabled&&ck.hasToken;
-    var sub=on?'Each night at 02:15, every church with a CKEY: WAPPoint’s sales and payouts against Churpay’s card gifts'
-      :'Off until the WAPPoint token is on the servers. Add each church’s CKEY now and it starts on its own.';
-    var cc=U.card('Checked with WAPPoint',sub,on?{icon:'refresh',label:'Check now',onClick:checkNow}:null);
-    host.appendChild(cc);
+    var g=U.grid('two cg-bottom'); host.appendChild(g);
+    var cc=U.card('Checked with WAPPoint',on?'Each night at 02:15':'Off until the WAPPoint token is on the servers',on?{icon:'refresh',label:'Check now',onClick:checkNow}:null);
+    g.appendChild(cc);
     var withKey=(state.churches||[]).filter(function(ch){ return ch.wappointCkey; });
     U.list(cc,withKey,function(ch){ var c=ch.check||{};
       return {illo:'ob-cert',title:ch.name,
         meta:'CKEY '+ch.wappointCkey+' · '+num(c.confirmed)+' confirmed · '+num(c.paidOut)+' paid out'+(c.lastRunAt?' · checked '+when(c.lastRunAt):' · not checked yet')+(c.lastError?' · '+c.lastError:''),
         kind:c.lastError?'late':(c.lastRunAt?'ok':'off'),word:c.lastError?'Check failed':(c.lastRunAt?'Checked':'Waiting')}; },'Add a church’s WAPPoint company key (Merchant numbers) to check it each night.');
-    var ic=U.card('To look at','Sales and gifts that do not agree. Nothing changes until you press a button.'); host.appendChild(ic);
+    var ic=U.card('To look at',issues.length?(issues.length+(issues.length===1?' does':' do')+' not agree with WAPPoint'):''); g.appendChild(ic);
     U.list(ic,issues,function(it){
       var acts=[];
       if(it.kind==='approved-not-recorded') acts.push({label:'Record it',onClick:function(){ recordIt(it); }});
