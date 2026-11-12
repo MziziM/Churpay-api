@@ -209,3 +209,8 @@ test("owner page buttons are words only, as the header card's (founder 2026-11-1
   assert.match(shell, /\.panel \.btn:not\(\.rp-txt\):not\(\.chip\):not\(\.page-pill\):not\(\.ic-go\)/);
   assert.match(css, /html\.portal-staff \.panel \.btn\.rp-txt > i\{display:none!important\}/);
 });
+
+test("round icon buttons keep their mark (hidden labels do not count as words)", () => {
+  assert.match(shell, /!rb\[j\]\.classList\.contains\('sales-crm-ic'\) && seen\(rb\[j\]\)/);
+  assert.match(css, /html\.portal-staff \.panel \.sales-crm-ic > i\{display:inline-block!important/);
+});

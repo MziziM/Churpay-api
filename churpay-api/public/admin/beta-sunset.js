@@ -2235,7 +2235,10 @@
       // 'Set target' with a target mark: "these buttons are not ours"); a button that is only a mark keeps it
       if (!IS_ADMIN) {
         var rb = document.querySelectorAll('.panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn):not(.rp-txt), .panel .btn:not(.rp-txt):not(.chip):not(.page-pill):not(.ic-go)'); // a page's own buttons too: words only, as on the header card
-        for (var j = 0; j < rb.length; j += 1) { if (rb[j].querySelector('i') && (rb[j].textContent || '').trim()) rb[j].classList.add('rp-txt'); }
+        // only words you can see count: a round icon button (call, WhatsApp) carries its word in a hidden label for
+        // screen readers and keeps its mark (founder 2026-11-12: "why did you remove icons in those round buttons")
+        var seen = function (b) { return Array.prototype.some.call(b.childNodes, function (n) { if (n.nodeType === 3) return !!n.textContent.trim(); if (n.nodeType !== 1 || n.tagName === 'I') return false; return n.getClientRects().length > 0 && !!(n.textContent || '').trim(); }); };
+        for (var j = 0; j < rb.length; j += 1) { if (rb[j].querySelector('i') && !rb[j].classList.contains('sales-crm-ic') && seen(rb[j])) rb[j].classList.add('rp-txt'); }
       }
     }
     function later() { if (queued) return; queued = true; (window.requestAnimationFrame || setTimeout)(sweep); }

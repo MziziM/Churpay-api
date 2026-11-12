@@ -2178,3 +2178,8 @@ html.portal-staff .panel .bricks:not(:is(.crm-target *)){height:8px!important}
 @media (min-width:861px) and (hover:hover){
 html.portal-staff .panel .btn.rp-txt > i{display:none!important}
 }
+/* the CRM's round icon buttons (call, WhatsApp) stay round with their mark (founder 2026-11-12) */
+@media (min-width:861px) and (hover:hover){
+html.portal-staff .panel .sales-crm-row-btns .sales-crm-ic:not(#_){width:32px!important;padding:0!important}
+html.portal-staff .panel .sales-crm-ic > i{display:inline-block!important;font-size:15px!important}
+}
