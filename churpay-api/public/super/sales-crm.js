@@ -385,9 +385,13 @@
   }
   /* The portal's centred modal (admin/beta-app.js openActionModal): backdrop, sheet, head with a close cross, cards
      inside, actions bottom-right. Modals can stack (a form over the lead page); the top one owns the keyboard. */
+  var WIDE_PANELS=/^(Sales team|Pipeline report|Lead health|Coaching|Team activity|My history|Plan visits|Find churches|Notifications|Templates|Sales presentation)$|^(Commission|Regions) · /;
   function openPanel(titleText, detailText, pillText){
     var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex=String(1000+panelStack.length);
     var panel=make('div','beta-modal beta-form-modal sales-crm-modal'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
+    // the tool windows that hold tables and lists open wide; forms stay the 560px form card (founder 2026-11-12: "more tools
+    // in crm modals are too [narrow] to fit data")
+    if(WIDE_PANELS.test(String(titleText||''))) panel.classList.add('sales-crm-wide');
     var head=make('div','beta-form-modal__head'), titleWrap=make('div');
     var title=make('h3','',titleText); title.id='salesCrmPanelTitle'+Date.now(); panel.setAttribute('aria-labelledby',title.id);
     var detail=make('p','',detailText||''); titleWrap.appendChild(title); titleWrap.appendChild(detail); head.appendChild(titleWrap);

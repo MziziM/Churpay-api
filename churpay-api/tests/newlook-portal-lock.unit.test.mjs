@@ -214,3 +214,11 @@ test("round icon buttons keep their mark (hidden labels do not count as words)",
   assert.match(shell, /!rb\[j\]\.classList\.contains\('sales-crm-ic'\) && seen\(rb\[j\]\)/);
   assert.match(css, /html\.portal-staff \.panel \.sales-crm-ic > i\{display:inline-block!important/);
 });
+
+test("CRM tool windows with tables and lists open wide; forms stay 560 (founder 2026-11-12)", () => {
+  const crm = read("super/sales-crm.js"), forms = fs.readFileSync(path.join(pub, "assets/newlook/forms.css"), "utf8");
+  assert.match(crm, /var WIDE_PANELS=\/\^\(Sales team\|Pipeline report\|Lead health\|Coaching\|Team activity\|My history\|Plan visits\|Find churches\|Notifications\|Templates\|Sales presentation\)\$/);
+  assert.match(crm, /if\(WIDE_PANELS\.test\(String\(titleText\|\|''\)\)\) panel\.classList\.add\('sales-crm-wide'\);/);
+  assert.match(forms, /\.sales-crm-wide:not\(\.team-pay-viewer\):not\(\.ticket-sheet\)\{max-width:min\(1280px,calc\(100vw - 32px\)\)!important\}/);
+  assert.match(forms, /max-width:560px!important;max-height/, "forms keep the 560px card");
+});
