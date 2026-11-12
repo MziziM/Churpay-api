@@ -222,3 +222,12 @@ test("CRM tool windows with tables and lists open wide; forms stay 560 (founder 
   assert.match(forms, /\.sales-crm-wide:not\(\.team-pay-viewer\):not\(\.ticket-sheet\)\{max-width:min\(1280px,calc\(100vw - 32px\)\)!important\}/);
   assert.match(forms, /max-width:560px!important;max-height/, "forms keep the 560px card");
 });
+
+test("CRM data windows inside in the new look: paper ground, white hairline cards, no box in a box, pills, tiles, bars", () => {
+  const forms = fs.readFileSync(path.join(pub, "assets/newlook/forms.css"), "utf8");
+  assert.match(forms, /body \.beta-modal\.beta-form-modal\.sales-crm-wide \.sales-crm-modal-body\{background:var\(--paper,#F4F5F3\)!important;padding:16px 20px 20px!important;/);
+  assert.match(forms, /\.sales-crm-wide \.sales-crm-modal-body :is\(\.card,\.inline-action-card,\.lock-card\)\{background:var\(--card,#fff\)!important;border:1px solid var\(--line,#E1E4E1\)!important;border-radius:22px!important/);
+  assert.match(forms, /\.sales-crm-wide \.sales-crm-modal-body \.page-table-wrap\.beta-app-list\{border:0!important/);
+  assert.match(forms, /body \.beta-modal\.sales-crm-wide \.page-pill\.on\{background:var\(--action,#121514\)!important/);
+  assert.match(forms, /body \.beta-modal\.sales-crm-wide \.sales-crm-rbar \.fill\{border-radius:999px!important;background:var\(--chart-data-mid,#9ED9CF\)!important\}/);
+});

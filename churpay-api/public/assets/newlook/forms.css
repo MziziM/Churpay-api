@@ -152,3 +152,31 @@ body .beta-full-panel.beta-form-panel.is-form .beta-form-actions .btn.danger{bac
 body .beta-modal.beta-form-modal .beta-form-modal__body form > label:has(> input:is([type=checkbox],[type=radio])),body .beta-modal.beta-form-modal .beta-form-modal__body .checkbox-field{display:flex!important;flex-direction:row-reverse!important;justify-content:flex-end!important;align-items:center!important;gap:10px!important;text-align:left!important;margin:0!important;padding:0!important;background:none!important;font-size:14.5px!important;font-weight:400!important;color:var(--ink,#121514)!important}
 body .beta-modal.beta-form-modal form > label:has(> input:is([type=checkbox],[type=radio])) > span{font-size:14.5px!important;font-weight:400!important;color:var(--ink,#121514)!important}
 body .beta-modal.beta-form-modal input[type=checkbox]{width:18px!important;height:18px!important;margin:0!important;accent-color:var(--ink,#121514);flex:none}
+
+/* The CRM's data windows (.sales-crm-wide: Sales team, Report, Lead health, Coaching, Team activity, Plan visits, Find
+   churches, Notifications, Templates, Commission, Regions) inside in the new look, as the pages behind them (founder
+   2026-11-12: "the modals still have old ui/ux"): the paper ground with room around it, white cards with a hairline and
+   22px corners, rows on hairlines; no grey boxes inside grey boxes, nothing touching the window's edge */
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body{background:var(--paper,#F4F5F3)!important;padding:16px 20px 20px!important;display:flex!important;flex-direction:column!important;gap:14px!important}
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body > *{margin:0!important}
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body .sunset-overview{display:flex!important;flex-direction:column!important;gap:14px!important;margin:0!important}
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body :is(.card,.inline-action-card,.lock-card){background:var(--card,#fff)!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:22px!important;padding:18px 20px!important;box-shadow:none!important;margin:0!important}
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body :is(.card,.lock-card) :is(.card,.lock-card){border:0!important;padding:0!important;border-radius:0!important}
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body .nv-grid{gap:14px!important;margin:0!important}
+/* a table sits straight in its card (no box of its own), lined up with the card's title */
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body .page-table-wrap.beta-app-list{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:6px 0 0!important}
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body .beta-app-list :is(thead th,tbody td):first-child{padding-left:0!important}
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body .beta-app-list :is(thead th,tbody td):last-child{padding-right:0!important}
+/* a box inside a card is a section ruled off above, not a second box */
+body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body :is(.card,.lock-card) .inline-action-card{border:0!important;border-top:1px solid var(--line,#E1E4E1)!important;border-radius:0!important;padding:14px 0 0!important;background:transparent!important}
+/* the pages' pills: white with a hairline, ink once chosen (the count on a chosen pill a soft white) */
+body .beta-modal.sales-crm-wide .page-pill{height:34px!important;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--line,#E1E4E1)!important;box-shadow:none!important;background:var(--card,#fff)!important;color:var(--ink,#121514)!important;font:400 13.5px var(--font,"Figtree",sans-serif)!important}
+body .beta-modal.sales-crm-wide .page-pill.on{background:var(--action,#121514)!important;border-color:var(--action,#121514)!important;color:var(--on-action,#fff)!important}
+body .beta-modal.sales-crm-wide .page-pill.on *{color:inherit!important}
+body .beta-modal.sales-crm-wide .page-pill.on b{background:rgba(255,255,255,.18)!important}
+/* small figure tiles inside a card: white with a hairline, wide enough for their words */
+body .beta-modal.sales-crm-wide .card .kpis{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important;gap:8px!important}
+body .beta-modal.sales-crm-wide .card .kpis > div{background:var(--card,#fff)!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:14px!important;min-width:0}
+/* the bars: the owner side's one bar look (10px, soft track, light teal) */
+body .beta-modal.sales-crm-wide .sales-crm-rbar .track{height:10px!important;border-radius:999px!important;background:var(--chart-fill,#F0F2F0)!important}
+body .beta-modal.sales-crm-wide .sales-crm-rbar .fill{border-radius:999px!important;background:var(--chart-data-mid,#9ED9CF)!important}
