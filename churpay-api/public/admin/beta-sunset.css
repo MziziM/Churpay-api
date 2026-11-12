@@ -2208,3 +2208,5 @@ html.portal-staff .panel .sales-crm-ic > i{display:inline-block!important;font-s
 .cg-more:empty{display:none}
 .cg-pay .beta-app-list td .neg{color:#B3261E}
 @media (max-width:640px){.cg-search{min-width:0;flex:1}}
+/* CRM › Activity (founder 2026-11-12): the filters, Per rep and What happened with the pages' gap between them */
+#suCrmActivity .sunset-overview{display:flex;flex-direction:column;gap:14px;margin-top:14px}

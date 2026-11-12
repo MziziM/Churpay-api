@@ -21,8 +21,11 @@ test("Demo done tab sits after Pipeline in the owner CRM and the sales app, with
   const pills = [...crm.matchAll(/qa-label">([^<]+)</g)].map((m) => m[1]);
   const pages = [...crm.matchAll(/class="section-page[^"]*" data-page="([a-z-]+)"/g)].map((m) => m[1]);
   assert.equal(pills.length, pages.length, "pills switch pages by position");
-  assert.equal(pills[pills.indexOf("Pipeline") + 1], "Demo done");
-  assert.equal(pages[pages.indexOf("pipeline") + 1], "crmdemodone");
+  // Activity sits between them since 2026-11-12 (founder: Team activity as its own pill after Pipeline)
+  assert.equal(pills[pills.indexOf("Pipeline") + 1], "Activity");
+  assert.equal(pages[pages.indexOf("pipeline") + 1], "crmactivity");
+  assert.equal(pills[pills.indexOf("Pipeline") + 2], "Demo done");
+  assert.equal(pages[pages.indexOf("pipeline") + 2], "crmdemodone");
   const sales = await read("../public/super/sales-beta.html");
   assert.match(sales, /data-tab="demodone"/);
   assert.match(sales, /SalesCrm\.renderDemoDone\(\$\('slDemoDone'\),\{role:'SALES'\}\)/);

@@ -68,6 +68,21 @@
   function options(list){ return list.map(function(p){ return {value:p[0],label:p[1]}; }); }
   function token(){ try{ return window.localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }
 
+  // CRM › Activity (founder 2026-11-12: "where can we place team activity" → its own pill after Pipeline): the pill draws the
+  // same activity the window drew; a notification about a rep's update opens the pill with that rep and this week
+  var pendingActivity=null;
+  function goActivityPage(o){
+    var pill=Array.prototype.filter.call(document.querySelectorAll('.panel[data-panel="crm"] .section-tabs button'),function(b){ return (b.querySelector('.qa-label')||b).textContent.trim()==='Activity'; })[0];
+    if(!pill) return false; pendingActivity=o||null;
+    var nav=document.querySelector('#nav button[data-tab="crm"]'); if(nav&&!nav.classList.contains('active')) nav.click();
+    window.setTimeout(function(){ pill.click(); try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(_e){} },nav&&!nav.classList.contains('active')?120:0);
+    return true;
+  }
+  function renderActivityPage(host){
+    if(!host) return; var o=pendingActivity; pendingActivity=null;
+    if(exposed.renderActivity) return exposed.renderActivity(host,o);
+    clear(host); host.appendChild(make('p','table-count-note','Loading…')); window.setTimeout(function(){ if(exposed.renderActivity) exposed.renderActivity(host,o); },600);
+  }
   var exposed={}; var IS_OWNER_PORTAL=/^\/super\/(?:portal|beta\.html)$/.test(location.pathname);
   var signInRedirect=null;
   function request(path, opts){
@@ -1729,6 +1744,7 @@
     function paintNotifCount(n){ notifCount.hidden=!n; notifCount.textContent=n>99?'99+':String(n||''); notifBtn.setAttribute('aria-label','Notifications'+(n?', '+n+' unread':'')); updateRailBell(n); }
     exposed.openNotifications=function(){ openNotifications(); }; exposed.loadNotifCount=loadNotifCount;
     exposed.openLead=function(id){ openLead(id); }; // Demo done opens a church in the same lead window
+    exposed.renderActivity=function(host,o){ openActivity(o||{},host); }; // CRM › Activity (owner portal)
     function loadNotifCount(){ return request('/notifications').then(function(d){ paintNotifCount(d.unread||0); return d; }).catch(function(){ return null; }); }
     /* live (founder 2026-10-08: "real time"): a change to a church, a log entry, a proposal or a notification refreshes
        the list and the bell, and the church page that is open, unless a form is open on top (it waits until it closes) */
@@ -1761,7 +1777,7 @@
             // any notification about a church opens that church (founder 2026-11-11: 'when i open church it should go the church
             // in question not to all churches'); a rep's update with no church opens that rep's Team activity for the week
             if(n.leadId){ p.close(null); openLead(n.leadId); return; }
-            if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); openActivity({rep:n.actorEmail,when:'week'}); return; }
+            if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); if(!goActivityPage({rep:n.actorEmail,when:'week'})) openActivity({rep:n.actorEmail,when:'week'}); return; }
             // churches given to the rep: open their Found tab (the rep's page has a Found tab, the owner's CRM a Found pill)
             // a rep asks for extra hours or a Sunday swap: HR › Hours (founder 2026-10-19)
             if(n.kind==='HOURS'){ p.close(null); if(window.LockUI) LockUI.go('hr','Hours'); return; }
@@ -1778,11 +1794,13 @@
     }
 
     /* ---- team activity (owner): what each rep did in a day or a week, without opening every church ---- */
-    function openActivity(opts){
-      opts=opts||{};
+    // host: draw on a page instead of a window (founder 2026-11-12: the owner's Team activity is the CRM › Activity pill)
+    function openActivity(opts, host){
+      opts=(opts&&!opts.target)?opts:{};
       // a rep's own history (founder 2026-10-26: 'add history so that sales rep can go back and see what they were working on')
       var mine=state.role!=='OWNER';
-      var p=openPanel(mine?'My history':'Team activity',mine?'Everything you logged, day by day: calls, WhatsApps, visits, demos and notes. Go back to any day, or find a church. Open a church from any line.':'What each rep logged: calls, WhatsApps, visits, demos and notes. Open a church from any line.',mine?'You':'Owner only'); p.focus();
+      if(host){ clear(host); host.classList.add('sales-crm','section-page-generated'); }
+      var p=host?{shell:host,focus:function(){}}:openPanel(mine?'My history':'Team activity',mine?'Everything you logged, day by day: calls, WhatsApps, visits, demos and notes. Go back to any day, or find a church. Open a church from any line.':'What each rep logged: calls, WhatsApps, visits, demos and notes. Open a church from any line.',mine?'You':'Owner only'); p.focus();
       var tools=make('div','beta-tools inline-action-card');
       var rf=make('label','field'); rf.appendChild(make('span','','Who')); var repSel=make('select'); [['','Everyone']].concat(state.reps.map(function(r){ return [r.email,r.fullName]; })).forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; repSel.appendChild(op); }); rf.appendChild(repSel); tools.appendChild(rf);
       var wf=make('label','field'); wf.appendChild(make('span','','When')); var whenSel=make('select'); [['today','Today'],['yesterday','Yesterday'],['week','This week'],['lastweek','Last week'],['30','Last 30 days'],['90','Last 90 days'],['day','A day…']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; whenSel.appendChild(op); }); wf.appendChild(whenSel); tools.appendChild(wf);
@@ -2958,7 +2976,7 @@
     var ready=request('/me').then(function(data){
       state.role=data.role; state.me=data.me||{}; state.plan=data.plan||null; outboxWho=String(state.me.email||'').toLowerCase();
       request('/ai/status').then(function(a){ state.ai=!!(a&&a.on); askBtn.hidden=coachBtn.hidden=!state.ai; }).catch(function(){ state.ai=false; });
-      if(state.role==='OWNER'){ teamBtn.hidden=false; activityBtn.hidden=false; ownerField.hidden=false; ratingsBtn.hidden=false; }
+      if(state.role==='OWNER'){ teamBtn.hidden=false; activityBtn.hidden=IS_OWNER_PORTAL; ownerField.hidden=false; ratingsBtn.hidden=false; }
       // a rep gets the same list for themselves: My history (founder 2026-10-26)
       else { headText.querySelector('h3').textContent='Your leads'; sub.textContent='Every church you are speaking to. Demo bookings the owner hands you land here too.';
         activityBtn.hidden=false; clear(activityBtn); activityBtn.appendChild(icon('history')); activityBtn.appendChild(document.createTextNode(' My history')); }
@@ -3030,5 +3048,5 @@
   if(IS_OWNER_PORTAL){ window.setTimeout(railCount,800); window.setInterval(railCount,120000); if(window.ChurpayLive) window.ChurpayLive.on(function(ev){ if(ev.t==='sales_notifications'||ev.t==='resync') railCount(); }); }
   // a file the API serves only with the token, fetched fresh each time (a payslip PDF changes when the run does)
   function fileBlob(path){ return fetch(API+path,{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'}).then(function(res){ if(!res.ok) return res.text().then(function(t){ var j=null; try{ j=JSON.parse(t); }catch(_e){} throw new Error((j&&j.error)||('HTTP '+res.status)); }); return res.blob(); }); }
-  window.SalesCrm={fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderFoundPage:renderFoundPage,renderDemoDone:renderDemoDone,renderCardGiving:renderCardGiving,openCardGivingTab:openCardGivingTab,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  window.SalesCrm={renderActivityPage:renderActivityPage,fileBlob:fileBlob,openNotifications:function(){ if(exposed.openNotifications) exposed.openNotifications(); else toast('Open the CRM first'); },renderSources:renderSources,renderFoundPage:renderFoundPage,renderDemoDone:renderDemoDone,renderCardGiving:renderCardGiving,openCardGivingTab:openCardGivingTab,renderKitStock:renderKitStock,calendarCard:calendarCard,planCard:planCard,signatureCard:signatureCard,openTemplateManager:openTemplateManager,flushOutbox:flushOutbox,mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();

@@ -282,6 +282,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-tabs" aria-label="CRM sections" data-sub="crm">
       <button class="active" type="button"><span class="ci"><i class="ti ti-layout-dashboard" aria-hidden="true"></i></span><span class="qa-label">Overview</span></button>
       <button type="button"><span class="ci"><i class="ti ti-list-details" aria-hidden="true"></i></span><span class="qa-label">Pipeline</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-list-check" aria-hidden="true"></i></span><span class="qa-label">Activity</span></button>
       <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Demo done</span></button>
       <button type="button"><span class="ci"><i class="ti ti-credit-card" aria-hidden="true"></i></span><span class="qa-label">Card giving prices</span></button>
       <button type="button"><span class="ci"><i class="ti ti-photo-search" aria-hidden="true"></i></span><span class="qa-label">Found</span></button>
@@ -291,6 +292,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     </div>
     <div class="section-page active" data-page="overview"></div>
     <div class="section-page" data-page="pipeline"><div id="suSalesCrm"></div></div>
+    <!-- ACTIVITY (founder 2026-11-12): Team activity as its own CRM page, after Pipeline (sales-crm.js renderActivityPage) -->
+    <div class="section-page" data-page="crmactivity"><div id="suCrmActivity"></div></div>
     <!-- DEMO DONE (founder 2026-11-09): churches after their demo, not signed up yet (sales-crm.js renderDemoDone) -->
     <div class="section-page" data-page="crmdemodone"><div id="suCrmDemoDone"></div></div>
     <!-- CARD GIVING PRICES (founder 2026-11-09: 'why they are not part of crm'): the reps' WAPPoint price sheet as a CRM page -->
@@ -3469,7 +3472,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     document.addEventListener('click',function(ev){
       var b=ev.target.closest&&ev.target.closest('.panel[data-panel="crm"] .section-tabs button'); if(!b||!window.SalesCrm) return;
       var label=(b.querySelector('.qa-label')||b).textContent.trim();
-      window.setTimeout(function(){ if(label==='Found'&&SalesCrm.renderFoundPage) SalesCrm.renderFoundPage($('suCrmFound')); if(label==='Demo done'&&SalesCrm.renderDemoDone) SalesCrm.renderDemoDone($('suCrmDemoDone'),{role:'OWNER'}); if(label==='Card giving prices'&&SalesCrm.renderCardGiving) SalesCrm.renderCardGiving($('suCrmCardGiving')); if(label==='Sources'&&SalesCrm.renderSources) SalesCrm.renderSources($('suCrmSources')); },60);
+      window.setTimeout(function(){ if(label==='Activity'&&SalesCrm.renderActivityPage) SalesCrm.renderActivityPage($('suCrmActivity')); if(label==='Found'&&SalesCrm.renderFoundPage) SalesCrm.renderFoundPage($('suCrmFound')); if(label==='Demo done'&&SalesCrm.renderDemoDone) SalesCrm.renderDemoDone($('suCrmDemoDone'),{role:'OWNER'}); if(label==='Card giving prices'&&SalesCrm.renderCardGiving) SalesCrm.renderCardGiving($('suCrmCardGiving')); if(label==='Sources'&&SalesCrm.renderSources) SalesCrm.renderSources($('suCrmSources')); },60);
     });
     // Growth › Kit stock (with Marketplace since the owner clean-up 2026-11-10) loads each time its pill is opened
     document.addEventListener('click',function(ev){
