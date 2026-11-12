@@ -20,3 +20,8 @@ test("every action is still there", () => {
     assert.ok(js.includes(s), s);
   }
 });
+
+test("no word twice in Status; an empty month chart says so", () => {
+  assert.match(js, /String\(p\.detail\)\.trim\(\)\.toLowerCase\(\)!==String\(p\.word\|\|''\)\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(js, /tc\.appendChild\(U\.fine\('No card gifts yet\.'\)\)/);
+});

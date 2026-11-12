@@ -89,6 +89,8 @@
     churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
     renderCheck(U);
     drawMonths(monthCanvas,(state.totals||[]).slice().reverse());
+    // nothing given yet (Demo Church is left out): say so instead of an empty chart
+    if(!(state.totals||[]).some(function(t){ return Number(t.total)>0; })) tc.appendChild(U.fine('No card gifts yet.'));
   }
   // each church's card giving this month on one bar, the biggest first; pressing one shows its payments below
   function renderRank(card){
@@ -193,7 +195,7 @@
       {label:'Church',render:function(p){ return p.churchName+(p.isDemo?' (demo)':''); }},
       {label:'How',render:function(p){ return two(p.route==='phone'?'Tap on Phone':p.route==='wappoint'?'WAPPoint’s own app':(p.device||'Card machine'),p.cardLast4?'card ••'+p.cardLast4:''); }},
       {label:'Status',status:false,render:function(p){ var d=U.make('span'); d.appendChild(U.make('em','stw '+(STATE_KIND[p.state]||'off'),p.word));
-        var under=[p.paidOutOn?'paid out '+dayShort(p.paidOutOn):'',(p.state!=='approved'&&p.detail)?p.detail:''].filter(Boolean).join(' · '); if(under) d.appendChild(U.make('small','',under)); return d; }},
+        var under=[p.paidOutOn?'paid out '+dayShort(p.paidOutOn):'',(p.state!=='approved'&&p.detail&&String(p.detail).trim().toLowerCase()!==String(p.word||'').trim().toLowerCase())?p.detail:''].filter(Boolean).join(' · '); if(under) d.appendChild(U.make('small','',under)); return d; }},
       {label:'Amount',align:'right',render:function(p){ return U.make('span',(p.state==='declined'||p.state==='cancelled')?'neg':'',rand2(p.amount)); }}
     ],pay.rows,pay.q?'Nothing matches that search.':(pay.filter==='all'?'No card payments '+rangeWords()+'.':'None '+rangeWords()+'.'),{ariaLabel:'Card payments'});
     var total=Number(((pay.data||{}).counts||{})[pay.filter]||0);
