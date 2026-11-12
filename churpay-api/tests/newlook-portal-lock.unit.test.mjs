@@ -151,3 +151,7 @@ test("owner CRM: the reps table sits inside its card's padding (founder 2026-11-
   assert.match(css, /\.crm-reps\{margin-top:16px;padding:8px 22px!important;overflow:hidden\}/);
   assert.doesNotMatch(css, /\.crm-reps\{margin-top:16px;padding:0!important/);
 });
+
+test("table rows never get the old narrow-screen box (border, shadow) now tables stay tables at every width", () => {
+  assert.match(css, /\.beta-app-list tbody tr,table\.tbl tbody tr\{border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;background:transparent!important\}/);
+});

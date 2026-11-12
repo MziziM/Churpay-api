@@ -690,25 +690,25 @@
     clear(host); host.classList.add('sales-crm','section-page-generated'); host.appendChild(make('p','table-count-note','Loading…'));
     return request('/demo-done').then(function(d){
       clear(host); var leads=d.leads||[];
-      var card=make('section','card sunset sales-crm-records'); card.setAttribute('data-sunset-record','1');
-      var top=make('div','sales-crm-quick'); top.style.justifyContent='space-between'; top.style.alignItems='flex-start';
-      var words=make('div'); words.appendChild(make('h3','','Demo done')); words.appendChild(make('p','table-count-note',leads.length?(leads.length+(leads.length===1?' church':' churches')+' after their demo, not signed up yet. Follow up while it is fresh.'):'Churches show here after their demo until they sign up.'));
+      // the demo's table panel (founder 2026-11-12: 'this page use old ui/ux'): title and count, Card giving prices beside
+      // them, then one row per church in the portal's demo table with an Open button; no explanation line
+      var card=make('section','card sunset sales-crm-records crm-demo-done'); card.setAttribute('data-sunset-record','1');
+      var top=make('div','crm-dd-head');
+      var words=make('div'); words.appendChild(make('h3','',leads.length+(leads.length===1?' church':' churches'))); // the page's header card already says Demo done
       var prices=make('button','btn ghost'); prices.type='button'; prices.appendChild(icon('credit-card')); prices.appendChild(document.createTextNode(' Card giving prices')); prices.addEventListener('click',openCardGivingTab);
       top.appendChild(words); top.appendChild(prices); card.appendChild(top);
-      var list=make('div','rows'); card.appendChild(list); host.appendChild(card);
-      if(!leads.length){ list.appendChild(illoRow('ob-laptop','No demos waiting','When a demo is marked done, the church shows here until it signs up, starts a trial or is lost.')); return; }
-      leads.forEach(function(l){
-        var days=Math.max(0,Math.floor((Date.now()-new Date(l.demoDoneAt).getTime())/864e5));
-        var meta=['Demo '+whenLabel(l.demoDoneAt),
-          opts.role!=='SALES'&&l.ownerName?'with '+String(l.ownerName).split(' ')[0]:null,
-          labelOf(STAGES,l.stage),
-          l.nextStep?('Next: '+l.nextStep+(l.nextStepAt?' '+whenLabel(l.nextStepAt):'')):'No next step yet'].filter(Boolean).join(' · ');
-        var r=illoRow('ob-laptop',l.churchName,meta,make('em','stw '+(days<=3?'ok':days<=7?'wait':'late'),days===0?'Today':days+(days===1?' day':' days')));
-        r.className='act'; r.setAttribute('role','button'); r.tabIndex=0;
-        var go=function(){ if(exposed.openLead) exposed.openLead(l.id); else toast('Open the Pipeline once, then try again'); };
-        r.addEventListener('click',go); r.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go(); } });
-        list.appendChild(r);
-      });
+      var t=make('div','beta-table-host'); card.appendChild(t); host.appendChild(card);
+      var open=function(l){ if(exposed.openLead) exposed.openLead(l.id); else toast('Open the Pipeline once, then try again'); };
+      var daysOf=function(l){ return Math.max(0,Math.floor((Date.now()-new Date(l.demoDoneAt).getTime())/864e5)); };
+      var cols=[
+        {label:'Church',render:function(l){ return make('strong','',l.churchName||'Church'); }},
+        {label:'Demo',render:function(l){ return make('span','nw',whenLabel(l.demoDoneAt)); }},
+        opts.role!=='SALES'?{label:'Rep',render:function(l){ return make('span','nw',l.ownerName?String(l.ownerName).split(' ')[0]:'–'); }}:null,
+        {label:'Next step',render:function(l){ return l.nextStep?(l.nextStep+(l.nextStepAt?' · '+whenLabel(l.nextStepAt):'')):'No next step yet'; }},
+        {label:'Since demo',align:'right',status:false,render:function(l){ var d=daysOf(l); return make('em','stw '+(d<=3?'ok':d<=7?'wait':'late'),d===0?'Today':d+(d===1?' day':' days')); }},
+        {label:'',render:function(l){ var b=make('button','rowbtn primary','Open'); b.type='button'; b.addEventListener('click',function(){ open(l); }); return b; }}
+      ].filter(Boolean);
+      if(window.BetaTables) BetaTables.renderInto(t,cols,leads,'No demos waiting',{ariaLabel:'Demo done'});
     }).catch(function(err){ clear(host); host.appendChild(make('p','table-count-note',(err&&err.message)||'Could not load the demos')); });
   }
   // CRM › Card giving prices (founder 2026-11-09: 'why they are not part of crm have to go other page?'): the reps' WAPPoint

@@ -51,3 +51,12 @@ test("Card giving prices: a CRM tab in both apps, served only to signed-in sales
   assert.ok(p.content.startsWith('<section class="card beta-guide"'));
   assert.doesNotMatch(p.content, /<script/);
 });
+
+test("Demo done is the demo's table panel: a table with Open buttons, no drawing rows or explanation line (founder 2026-11-12)", async () => {
+  const js = await read("../public/super/sales-crm.js");
+  const fn = js.slice(js.indexOf("function renderDemoDone("), js.indexOf("function renderCardGiving("));
+  assert.match(fn, /BetaTables\.renderInto\(t,cols,leads,'No demos waiting',\{ariaLabel:'Demo done'\}\)/);
+  assert.match(fn, /make\('button','rowbtn primary','Open'\)/);
+  assert.doesNotMatch(fn, /illoRow\(/);
+  assert.doesNotMatch(fn, /Follow up while it is fresh/);
+});
