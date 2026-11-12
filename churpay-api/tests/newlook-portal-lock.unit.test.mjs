@@ -180,7 +180,10 @@ test("owner side: one set of buttons and one table (founder 2026-11-12: buttons 
   assert.match(shell, /document\.documentElement\.classList\.add\(IS_ADMIN \? 'portal-church' : 'portal-staff'\)/);
   // row buttons = the row pill; the main one ink, delete red, and those win over the row pill
   assert.match(css, /html\.portal-staff \.panel \.rowbtn,\nhtml\.portal-staff \.today-row \.today-btn\{height:32px!important;/);
-  assert.match(css, /html\.portal-staff \.panel \.row-acts > button:not\(\[class\]\):first-child:not\(#_\)/);
+  assert.doesNotMatch(css, /\.row-acts > button:not\(\[class\]\):first-child:not\(#_\)/, "no black first button in every row");
+  assert.match(css, /html\.portal-staff \.panel \.rowbtn\.solid:not\(#_\),/);
+  assert.match(css, /:is\(button,a\.btn\)\.rp-txt > i\{display:none!important\}/);
+  assert.match(shell, /rb\[j\]\.classList\.add\('rp-txt'\)/);
   assert.match(css, /:is\(button,a\.btn\)\.danger:not\(#_\)\{background:var\(--card,#fff\)!important;color:#B3261E!important/);
   // page buttons 40px; pagers 32px including Money's preview pager
   assert.match(css, /\{height:40px!important;min-height:0!important;padding:0 18px!important;border-radius:999px!important;border:1px solid var\(--line\)!important/);

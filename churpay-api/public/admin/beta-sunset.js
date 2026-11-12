@@ -2231,6 +2231,12 @@
         var el = list[i]; var explain = !/\d/.test(el.textContent || '');
         if (el.classList.contains('sub-explain') !== explain) el.classList.toggle('sub-explain', explain);
       }
+      // owner side: a row's button with words is the plain row pill, words only (founder 2026-11-12, Board's
+      // 'Set target' with a target mark: "these buttons are not ours"); a button that is only a mark keeps it
+      if (!IS_ADMIN) {
+        var rb = document.querySelectorAll('.panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn):not(.rp-txt)');
+        for (var j = 0; j < rb.length; j += 1) { if (rb[j].querySelector('i') && (rb[j].textContent || '').trim()) rb[j].classList.add('rp-txt'); }
+      }
     }
     function later() { if (queued) return; queued = true; (window.requestAnimationFrame || setTimeout)(sweep); }
     try { new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); } catch (_e) {}

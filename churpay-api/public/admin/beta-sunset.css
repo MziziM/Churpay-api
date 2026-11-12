@@ -2126,8 +2126,6 @@ html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-cr
 html.portal-staff .panel .rowbtn,
 html.portal-staff .today-row .today-btn{height:32px!important;min-height:0!important;padding:0 13px!important;border-radius:999px!important;border:0!important;box-shadow:inset 0 0 0 1px var(--line)!important;background:var(--card,#fff)!important;color:var(--ink)!important;font:500 12.5px var(--font,"Figtree",sans-serif)!important;letter-spacing:0!important;text-decoration:none!important;display:inline-flex!important;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
 html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn) i,html.portal-staff .panel .rowbtn i{font-size:13px!important}
-html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(.btn.primary,.btn.solid,.beta-row-primary,button.primary):not(#_),
-html.portal-staff .panel .row-acts > button:not([class]):first-child:not(#_),
 html.portal-staff .panel .rowbtn.solid:not(#_),
 html.portal-staff .today-row.late .today-btn:not(#_){background:var(--action,#121514)!important;color:var(--on-action,#fff)!important;box-shadow:none!important}
 html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn).danger:not(#_){background:var(--card,#fff)!important;color:#B3261E!important;box-shadow:inset 0 0 0 1px var(--line)!important}
@@ -2160,3 +2158,10 @@ html.portal-staff .panel.has-sunset .lock :is(.card.sunset,.lock-card) .beta-app
 html.portal-staff .panel.has-sunset .lock :is(.card.sunset,.lock-card) .beta-app-list :is(thead th,tbody td):last-child{padding-right:0!important}
 html.portal-staff .panel .beta-app-list tbody tr:not(.is-empty) td{padding-top:13px!important;padding-bottom:13px!important}
 html.portal-staff .panel .beta-app-list tbody tr:not(.is-empty) td:not(:last-child){padding-right:16px!important}
+
+/* a row's buttons are white pills with words only (founder 2026-11-12, Board › Scorecard: "these buttons are not
+   ours"): no black on every row and no marks beside the words; black stays for a row that needs someone (late Open,
+   Demo done after a week) */
+@media (min-width:861px) and (hover:hover){
+html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn).rp-txt > i{display:none!important}
+}
