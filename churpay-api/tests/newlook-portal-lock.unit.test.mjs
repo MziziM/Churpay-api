@@ -146,3 +146,8 @@ test("owner portal: a page with more than three buttons keeps two on its header 
   assert.match(kit, /var shownO = btns\.length > 3 \? mainO\.slice\(0, 2\) : btns;/);
   assert.match(kit, /mBtnO\.textContent = 'More';/);
 });
+
+test("owner CRM: the reps table sits inside its card's padding (founder 2026-11-12: 'table is cramped')", () => {
+  assert.match(css, /\.crm-reps\{margin-top:16px;padding:8px 22px!important;overflow:hidden\}/);
+  assert.doesNotMatch(css, /\.crm-reps\{margin-top:16px;padding:0!important/);
+});

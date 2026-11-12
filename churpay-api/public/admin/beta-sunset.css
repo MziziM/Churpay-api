@@ -1771,7 +1771,9 @@ body.no-money [data-money]{display:none!important}
 .crm-funnel>div{display:grid;grid-template-columns:130px minmax(0,1fr) 40px;gap:12px;align-items:center;font-size:14.5px}
 .crm-funnel i{display:block;height:14px}.crm-funnel i b{display:block;height:100%;border-radius:4px;background:var(--art-light)}.crm-funnel i b.on{background:var(--teal)}
 .crm-funnel em{font-style:normal;text-align:right}
-.crm-reps{margin-top:16px;padding:0!important;overflow:hidden}
+/* the reps table sits inside the card's own padding like every other card (founder 2026-11-12: "table is cramped") */
+.crm-reps{margin-top:16px;padding:8px 22px!important;overflow:hidden}
+.crm-reps tbody tr:hover .av{background:var(--white,#fff)}
 .crm-reps .av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--line-2);font:500 11px var(--mono);margin-right:10px;vertical-align:middle}
 .crm-reps .stw-in{color:var(--muted);font-weight:500}.crm-reps .stw-in.need{color:var(--ink);font-weight:700}
 @media (max-width:1000px){.crm-target{grid-template-columns:1fr}}
