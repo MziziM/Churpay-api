@@ -706,7 +706,7 @@
         opts.role!=='SALES'?{label:'Rep',render:function(l){ return make('span','nw',l.ownerName?String(l.ownerName).split(' ')[0]:'–'); }}:null,
         {label:'Next step',render:function(l){ return l.nextStep?(l.nextStep+(l.nextStepAt?' · '+whenLabel(l.nextStepAt):'')):'No next step yet'; }},
         {label:'Since demo',align:'right',status:false,render:function(l){ var d=daysOf(l); return make('em','stw '+(d<=3?'ok':d<=7?'wait':'late'),d===0?'Today':d+(d===1?' day':' days')); }},
-        {label:'',render:function(l){ var b=make('button','rowbtn primary','Open'); b.type='button'; b.addEventListener('click',function(){ open(l); }); return b; }}
+        {label:'',render:function(l){ var b=make('a','rowbtn'+(daysOf(l)>7?' solid':''),'Open'); b.href='#'; b.setAttribute('role','button'); b.addEventListener('click',function(ev){ ev.preventDefault(); open(l); }); return b; }} // the portal's row pill (as Sales team on the CRM overview), black when the demo is over a week old
       ].filter(Boolean);
       if(window.BetaTables) BetaTables.renderInto(t,cols,leads,'No demos waiting',{ariaLabel:'Demo done'});
     }).catch(function(err){ clear(host); host.appendChild(make('p','table-count-note',(err&&err.message)||'Could not load the demos')); });

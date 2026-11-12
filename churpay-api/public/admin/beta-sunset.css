@@ -2096,3 +2096,5 @@ body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[t
 /* tables stay tables at every width (above), so the old narrow-screen "row as a box" look (beta-tables.css under 1100px:
    border, radius, shadow, padding on each row) is cleared: under 1100px every row showed a box (founder 2026-11-12) */
 .beta-app-list tbody tr,table.tbl tbody tr{border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;background:transparent!important}
+/* a row pill drawn as a link (CRM › Demo done's Open) has no underline, as every pill (founder 2026-11-12) */
+a.rowbtn,a.rowbtn:hover,a.rowbtn:focus{text-decoration:none!important}

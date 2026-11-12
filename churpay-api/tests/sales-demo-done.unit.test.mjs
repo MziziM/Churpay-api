@@ -56,7 +56,8 @@ test("Demo done is the demo's table panel: a table with Open buttons, no drawing
   const js = await read("../public/super/sales-crm.js");
   const fn = js.slice(js.indexOf("function renderDemoDone("), js.indexOf("function renderCardGiving("));
   assert.match(fn, /BetaTables\.renderInto\(t,cols,leads,'No demos waiting',\{ariaLabel:'Demo done'\}\)/);
-  assert.match(fn, /make\('button','rowbtn primary','Open'\)/);
+  assert.match(fn, /make\('a','rowbtn'\+\(daysOf\(l\)>7\?' solid':''\),'Open'\)/);
+  assert.doesNotMatch(fn, /rowbtn primary/);
   assert.doesNotMatch(fn, /illoRow\(/);
   assert.doesNotMatch(fn, /Follow up while it is fresh/);
 });

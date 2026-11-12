@@ -155,3 +155,7 @@ test("owner CRM: the reps table sits inside its card's padding (founder 2026-11-
 test("table rows never get the old narrow-screen box (border, shadow) now tables stay tables at every width", () => {
   assert.match(css, /\.beta-app-list tbody tr,table\.tbl tbody tr\{border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;background:transparent!important\}/);
 });
+
+test("row pills drawn as links have no underline", () => {
+  assert.match(css, /a\.rowbtn,a\.rowbtn:hover,a\.rowbtn:focus\{text-decoration:none!important\}/);
+});
