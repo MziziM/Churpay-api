@@ -149,7 +149,16 @@ async function smokeMemberToken(file) {
 // A member of the demo church for the member app. The address is ours and never receives mail, so it is marked
 // verified (member sign-in requires it).
 async function upsertMember(t, churchId, email, fullName, passwordHash) {
-  const existing = await t.oneOrNone("select id, church_id from members where lower(email)=lower($1) limit 1", [email]);
+  // the SAME record sign-in picks (findAuthMember in routes.auth.js: staff roles first, then newest id). With two
+  // records on one address, a plain "limit 1" changed the other one and the new password never worked (2026-11-12)
+  const existing = await t.oneOrNone(
+    `select id, church_id from members where lower(email)=lower($1)
+     order by case when lower(coalesce(role, 'member')) in (
+       'admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary'
+     ) then 0 else 1 end, id desc
+     limit 1`,
+    [email]
+  );
   if (existing && String(existing.church_id) !== String(churchId)) {
     throw new Error(`${email} already belongs to another church (${existing.church_id}); refusing to move it.`);
   }
