@@ -139,14 +139,17 @@
     if(list.length>6) c.appendChild(LockUI.fine('and '+(list.length-6)+' more'));
     return c;
   }
+  // one chart look across the owner portal (founder 2026-11-12: 'graphs are not consistent'): Figtree labels (with a
+  // fallback, drawn once the font is ready, so they never come out in a serif), the chart tokens' colours
   function drawChart(canvas){
     if(!window.Chart) return;
+    if(document.fonts&&document.fonts.status!=='loaded'&&!canvas.__fontWait){ canvas.__fontWait=1; document.fonts.ready.then(function(){ drawChart(canvas); }); return; }
     var ms=months(); var labels=ms.map(function(m){ return monthLabel(m.month,true); });
-    var css=getComputedStyle(document.documentElement); var ink=(css.getPropertyValue('--muted')||'#6B7580').trim()||'#6B7580';
+    var css=getComputedStyle(document.documentElement); var ink=(css.getPropertyValue('--muted')||'#5B6360').trim()||'#5B6360'; var tok=function(n,f){ return (css.getPropertyValue(n)||'').trim()||f; }; var FONT={family:"Figtree, -apple-system, system-ui, sans-serif",size:11};
     try{ new window.Chart(canvas,{type:'bar',data:{labels:labels,datasets:[
-      {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),backgroundColor:ms.map(function(_m,i){ return i===ms.length-1?'#09A895':'#9ED9CF'; }),borderRadius:4,maxBarThickness:36}
+      {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),backgroundColor:ms.map(function(_m,i){ return i===ms.length-1?tok('--chart-data','#09A895'):tok('--chart-data-mid','#9ED9CF'); }),borderRadius:4,maxBarThickness:36}
     ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){ return c.dataset.label+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
-      scales:{x:{grid:{display:false},ticks:{color:ink,font:{family:'Figtree'}}},y:{ticks:{color:ink,font:{family:'Figtree'},callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:'#F0F2F0'},border:{display:false}}}}}); }catch(_e){}
+      scales:{x:{grid:{display:false},ticks:{color:ink,font:FONT}},y:{ticks:{color:ink,font:FONT,callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:tok('--chart-fill','#F0F2F0')},border:{display:false}}}}}); }catch(_e){}
   }
 
   /* ---- Income ---- */

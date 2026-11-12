@@ -204,11 +204,16 @@
   function drawMonths(canvas, months){
     if(!canvas||!months.length) return; var W=canvas.clientWidth||600, H=150, g=canvas.getContext('2d'); canvas.width=W*2; canvas.height=H*2; g.scale(2,2);
     var max=Math.max.apply(null,months.map(function(m){ return Number(m.total)||0; }).concat([1])), n=months.length, slot=W/n, bw=Math.min(46,slot*0.56), top=18, base=H-22;
-    g.font='11px system-ui, sans-serif'; g.textAlign='center';
-    months.forEach(function(m,i){ var v=Number(m.total)||0, h=v?Math.max(3,(base-top)*v/max):2, x=slot*i+(slot-bw)/2;
-      g.fillStyle=v?'#1D9E75':'#E4E7EA'; g.fillRect(x,base-h,bw,h);
-      g.fillStyle='#6B7480'; g.fillText(monthShort(m.month),x+bw/2,H-6);
-      if(v){ g.fillStyle='#141B22'; g.fillText(rand(v),x+bw/2,base-h-5); } });
+    // the owner portal's one chart look (founder 2026-11-12: 'graphs are not consistent'): as Finance's Income by month
+    if(document.fonts&&document.fonts.status!=='loaded'&&!canvas.__fontWait){ canvas.__fontWait=1; document.fonts.ready.then(function(){ drawMonths(canvas, months); }); }
+    var css=getComputedStyle(document.documentElement), tok=function(n,f){ return (css.getPropertyValue(n)||'').trim()||f; };
+    g.font='11px Figtree, -apple-system, system-ui, sans-serif'; g.textAlign='center';
+    g.strokeStyle=tok('--chart-fill','#F0F2F0'); g.lineWidth=1; g.beginPath(); g.moveTo(0,base+0.5); g.lineTo(W,base+0.5); g.stroke();
+    months.forEach(function(m,i){ var v=Number(m.total)||0, h=v?Math.max(3,(base-top)*v/max):0, x=slot*i+(slot-bw)/2;
+      // the newest month is drawn last on the right
+      if(v){ g.fillStyle=i===n-1?tok('--chart-data','#09A895'):tok('--chart-data-mid','#9ED9CF'); g.beginPath(); if(g.roundRect) g.roundRect(x,base-h,bw,h,[4,4,0,0]); else g.rect(x,base-h,bw,h); g.fill(); }
+      g.fillStyle=tok('--muted','#5B6360'); g.fillText(monthShort(m.month),x+bw/2,H-6);
+      if(v){ g.fillStyle=tok('--ink','#121514'); g.fillText(rand(v),x+bw/2,base-h-5); } });
   }
 
   // Checked with WAPPoint: each night our server reads every church's WAPPoint sales and payouts and ticks off the card

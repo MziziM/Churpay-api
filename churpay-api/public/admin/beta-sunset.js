@@ -2234,7 +2234,7 @@
       // owner side: a row's button with words is the plain row pill, words only (founder 2026-11-12, Board's
       // 'Set target' with a target mark: "these buttons are not ours"); a button that is only a mark keeps it
       if (!IS_ADMIN) {
-        var rb = document.querySelectorAll('.panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn):not(.rp-txt)');
+        var rb = document.querySelectorAll('.panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn):not(.rp-txt), .panel .btn:not(.rp-txt):not(.chip):not(.page-pill):not(.ic-go)'); // a page's own buttons too: words only, as on the header card
         for (var j = 0; j < rb.length; j += 1) { if (rb[j].querySelector('i') && (rb[j].textContent || '').trim()) rb[j].classList.add('rp-txt'); }
       }
     }

@@ -192,3 +192,20 @@ test("owner side: one set of buttons and one table (founder 2026-11-12: buttons 
   assert.match(css, /html\.portal-staff \.panel\.has-sunset \.lock \.beta-app-list thead th\{font:400 11\.5px[^}]*text-transform:uppercase!important/);
   assert.match(css, /html\.portal-staff \.panel\.has-sunset \.lock \.beta-app-list table\{border-collapse:collapse!important;border-spacing:0!important\}/);
 });
+
+test("owner graphs: one look — Figtree with a fallback, chart tokens, one bar track (founder 2026-11-12)", () => {
+  const fin = read("super/finance.js"), cg = read("super/card-giving.js"), bd = read("super/board.js");
+  for (const js of [fin, cg, bd]) assert.match(js, /document\.fonts\.ready\.then/);
+  assert.match(fin, /family:"Figtree, -apple-system, system-ui, sans-serif"/);
+  assert.doesNotMatch(fin, /font:\{family:'Figtree'\}/, "no Figtree without a fallback (drew in a serif)");
+  assert.doesNotMatch(cg, /#1D9E75/); assert.doesNotMatch(bd, /#1D9E75/);
+  assert.match(cg, /tok\('--chart-data-mid','#9ED9CF'\)/);
+  assert.match(bd, /g\.fillText\('R0',pad,y\(0\)-5\)/);
+  assert.match(css, /html\.portal-staff \.panel \.hb-t\{height:10px!important;border-radius:999px!important;background:var\(--chart-fill,#F0F2F0\)!important\}/);
+  assert.match(css, /html\.portal-staff \.panel \.crm-funnel i\{height:10px!important/);
+});
+
+test("owner page buttons are words only, as the header card's (founder 2026-11-12)", () => {
+  assert.match(shell, /\.panel \.btn:not\(\.rp-txt\):not\(\.chip\):not\(\.page-pill\):not\(\.ic-go\)/);
+  assert.match(css, /html\.portal-staff \.panel \.btn\.rp-txt > i\{display:none!important\}/);
+});

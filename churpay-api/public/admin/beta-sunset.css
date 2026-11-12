@@ -2165,3 +2165,16 @@ html.portal-staff .panel .beta-app-list tbody tr:not(.is-empty) td:not(:last-chi
 @media (min-width:861px) and (hover:hover){
 html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn).rp-txt > i{display:none!important}
 }
+/* one graph look on the owner side (founder 2026-11-12: "graphs are not consistent"): every horizontal bar is 10px on
+   a soft track with rounded ends, light teal, the one that matters in teal (the CRM funnel had no track and 14px bars,
+   Growth's bars a darker track and all full teal); progress bricks one height except the CRM target */
+html.portal-staff .panel .crm-funnel i{height:10px!important;border-radius:999px;background:var(--chart-fill,#F0F2F0);overflow:hidden}
+html.portal-staff .panel .crm-funnel i b{border-radius:999px!important;background:var(--chart-data-mid,#9ED9CF)}
+html.portal-staff .panel .crm-funnel i b.on{background:var(--chart-data,#09A895)}
+html.portal-staff .panel .hb-t{height:10px!important;border-radius:999px!important;background:var(--chart-fill,#F0F2F0)!important}
+html.portal-staff .panel .hb-t > i{border-radius:999px!important;background:var(--chart-data-mid,#9ED9CF)}
+html.portal-staff .panel .hb-row:first-child .hb-t > i{background:var(--chart-data,#09A895)!important}
+html.portal-staff .panel .bricks:not(:is(.crm-target *)){height:8px!important}
+@media (min-width:861px) and (hover:hover){
+html.portal-staff .panel .btn.rp-txt > i{display:none!important}
+}

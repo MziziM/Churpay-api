@@ -148,11 +148,17 @@
     drawForecast(canvas, d);
   }
   function drawForecast(canvas, d){
-    var W=canvas.clientWidth||900, H=220; canvas.width=W*2; canvas.height=H*2; var g=canvas.getContext('2d'); g.scale(2,2);
-    var series=[{rows:d.pace,color:'#1D9E75'},{rows:d.target,color:'#141B22'},{rows:d.raise,color:'#9AA3AB'}];
+    // the owner portal's one chart look (founder 2026-11-12: 'graphs are not consistent'): token colours, Figtree, month
+    // labels under the lines and the R0 line marked
+    if(document.fonts&&document.fonts.status!=='loaded'&&!canvas.__fontWait){ canvas.__fontWait=1; document.fonts.ready.then(function(){ drawForecast(canvas, d); }); }
+    var css=getComputedStyle(document.documentElement), tok=function(n,f){ return (css.getPropertyValue(n)||'').trim()||f; };
+    var W=canvas.clientWidth||900, H=236, B=18; canvas.width=W*2; canvas.height=H*2; canvas.style.height=H+'px'; var g=canvas.getContext('2d'); g.scale(2,2);
+    var series=[{rows:d.pace,color:tok('--chart-data','#09A895')},{rows:d.target,color:tok('--ink','#121514')},{rows:d.raise,color:tok('--faint','#8A918E')}];
     var all=[]; series.forEach(function(s){ s.rows.forEach(function(r){ all.push(r.cashCents); }); }); var max=Math.max.apply(null,all.concat([1])), min=Math.min.apply(null,all.concat([0]));
-    var pad=10, y=function(v){ return pad+(max-v)/(max-min||1)*(H-2*pad); }, x=function(i,n){ return pad+i/(Math.max(n-1,1))*(W-2*pad); };
-    g.strokeStyle='#E4E7EA'; g.lineWidth=1; g.beginPath(); g.moveTo(pad,y(0)); g.lineTo(W-pad,y(0)); g.stroke();
+    var pad=10, y=function(v){ return pad+(max-v)/(max-min||1)*(H-B-2*pad); }, x=function(i,n){ return pad+i/(Math.max(n-1,1))*(W-2*pad); };
+    g.strokeStyle=tok('--line','#E1E4E1'); g.lineWidth=1; g.beginPath(); g.moveTo(pad,y(0)); g.lineTo(W-pad,y(0)); g.stroke();
+    g.font='11px Figtree, -apple-system, system-ui, sans-serif'; g.fillStyle=tok('--muted','#5B6360'); g.textAlign='left'; g.fillText('R0',pad,y(0)-5);
+    var ms=(d.pace||[]); [0,Math.floor((ms.length-1)/2),ms.length-1].filter(function(v,i,a){ return v>=0&&a.indexOf(v)===i; }).forEach(function(i){ g.textAlign=i===0?'left':i===ms.length-1?'right':'center'; g.fillText(monthLabel(ms[i].month,true),x(i,ms.length),H-4); });
     series.forEach(function(s){ if(!s.rows.length) return; g.strokeStyle=s.color; g.lineWidth=2; g.beginPath(); s.rows.forEach(function(r,i){ var px=x(i,s.rows.length), py=y(r.cashCents); if(i===0) g.moveTo(px,py); else g.lineTo(px,py); }); g.stroke(); });
   }
 
