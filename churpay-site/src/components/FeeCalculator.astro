@@ -5,8 +5,8 @@ const ps = data.paystack;
 // opens on the plan most churches choose (Growth: no fee for members), not on Starter
 const start = Math.max(0, plans.findIndex((p) => p.primary));
 // home: the same calculator in the home page's own pieces (founder 2026-11-13: "add the calculator again on website for
-// church to see processing fees"): the section head, a white card, ink chips, no lead paragraph (founder 2026-11-13:
-// "remove this"). Pricing keeps its look and its paragraph.
+// church to see processing fees"): the section head, a white card, ink chips, no lead paragraph and no fine print
+// under the card (founder 2026-11-13: "remove this", "and this"). Pricing keeps its look, paragraph and fine print.
 const { home = false } = Astro.props;
 const lead = "On Growth and Church+ members pay no fee. On free Starter a small platform fee is added on top of the gift, and the member sees it before paying. Paystack's card fee comes off when the money is paid to your bank. Every card payment in South Africa carries a fee like this, a card machine included. Cash you record in Churpay carries no fee.";
 ---
@@ -25,7 +25,7 @@ const lead = "On Growth and Church+ members pay no fee. On free Starter a small 
       <div><span>Paystack card fee · 2,9% + R1, plus VAT</span><b data-out="ps">R18,16</b></div>
       <div class="big"><span>Church receives in the bank</span><b data-out="net">R481,84</b></div>
     </div>
-    <small>{plans.filter(p => p.feePct).map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction, with no R2,50 on gifts under R50 and never more than R25 a gift. {plans.filter(p => !p.feePct).map(p => p.name).join(' and ')}: no fee for members. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>
+    {!home && <small>{plans.filter(p => p.feePct).map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction, with no R2,50 on gifts under R50 and never more than R25 a gift. {plans.filter(p => !p.feePct).map(p => p.name).join(' and ')}: no fee for members. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>}
   </div>
 </section>
 <script>
