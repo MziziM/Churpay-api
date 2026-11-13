@@ -5,13 +5,14 @@ const ps = data.paystack;
 // opens on the plan most churches choose (Growth: no fee for members), not on Starter
 const start = Math.max(0, plans.findIndex((p) => p.primary));
 // home: the same calculator in the home page's own pieces (founder 2026-11-13: "add the calculator again on website for
-// church to see processing fees"): the section head, a white card, ink chips. Pricing keeps its look.
+// church to see processing fees"): the section head, a white card, ink chips, no lead paragraph (founder 2026-11-13:
+// "remove this"). Pricing keeps its look and its paragraph.
 const { home = false } = Astro.props;
 const lead = "On Growth and Church+ members pay no fee. On free Starter a small platform fee is added on top of the gift, and the member sees it before paying. Paystack's card fee comes off when the money is paid to your bank. Every card payment in South Africa carries a fee like this, a card machine included. Cash you record in Churpay carries no fee.";
 ---
 <section class:list={[home ? 'wrap fees-home' : 'calc-sec']} id="fees">
   {home
-    ? <div class="head"><p class="label">Fees</p><h2>See the fee <b>before your treasurer does.</b></h2><p>{lead}</p></div>
+    ? <div class="head"><p class="label">Fees</p><h2>See the fee <b>before your treasurer does.</b></h2></div>
     : <div><h2>See the fee <b>before your treasurer does.</b></h2><p>{lead}</p></div>}
   <div class="calc-box" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
     <div class="plans" role="group" aria-label="Plan">{plans.map((p, i) => <button type="button" class:list={[home ? 'chip' : '', {on: i === start}]} aria-pressed={i === start ? 'true' : 'false'} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
