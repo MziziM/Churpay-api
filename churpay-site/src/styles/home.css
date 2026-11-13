@@ -322,3 +322,18 @@ section{padding-block:120px 0}
 .card .pic .tap-phone .scr img{position:absolute;inset:0;height:100%;object-fit:cover;object-position:top}
 .tap-phone .cam{position:absolute;left:50%;top:3.4%;width:3.6cqw;height:3.6cqw;margin-left:-1.8cqw;border-radius:50%;background:#000}
 /* the machine pictures sit on the card's own white, with no box or stand behind them (founder 2026-11-13: 'the background for pictures is off') */
+/* no box behind the phones (founder 2026-11-13: "the color grey behind phone is off" → chose "No box at all"): the
+   phones and the PrintPOS sit on the page itself with only their shadow, shown whole instead of cut by a box's edge */
+.stage.app,.usher .show,.fee-stage,.more figure{background:transparent}
+.stage.app{overflow:visible}
+.stage.app .prod{overflow:visible}
+.usher .show,.fee-stage{padding-block:8px}
+.more figure{padding:0;overflow:visible}
+.more .mock,.more figure:hover .mock{margin-bottom:0}
+@media (max-width:520px){.more .mock{margin-bottom:0}}
+/* without the box the hero's PrintPOS and phone show whole: the row takes their height instead of cutting them */
+.stage.app .prod{height:auto;padding-block:56px 8px}
+.stage.app .hero-pair{height:auto;align-items:center}
+.stage.app .hero-pair .m-img{height:auto;width:min(46%,420px);max-width:46%}
+.stage.app .hero-pair .mock{align-self:center;margin-top:0}
+@media (max-width:640px){.stage.app .prod{height:auto;padding-block:56px 8px}.stage.app .hero-pair{align-items:center}.stage.app .hero-pair .m-img{height:auto;width:52%;max-width:52%;margin-top:0}.stage.app .hero-pair .mock{width:42%}}
