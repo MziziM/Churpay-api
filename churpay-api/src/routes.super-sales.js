@@ -2737,8 +2737,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const me = actor(req);
       const [items, unread] = await Promise.all([
         db.any(
-          `select n.id, n.kind, n.lead_id as "leadId", n.actor_email as "actorEmail", n.title, n.body, n.created_at as "createdAt", n.read_at as "readAt"
-             from sales_notifications n where lower(n.recipient_email) = $1 order by n.created_at desc limit 60`, [me]),
+          // the church's name lets the CRM put every update about one church into one notification (founder 2026-11-13)
+          `select n.id, n.kind, n.lead_id as "leadId", n.actor_email as "actorEmail", n.title, n.body, n.created_at as "createdAt", n.read_at as "readAt",
+                  l.church_name as "churchName"
+             from sales_notifications n left join sales_leads l on l.id = n.lead_id
+            where lower(n.recipient_email) = $1 order by n.created_at desc limit 150`, [me]),
         db.one(`select count(*)::int as n from sales_notifications where lower(recipient_email) = $1 and read_at is null`, [me]),
       ]).catch((err) => { if (err?.code === "42P01") return [[], { n: 0 }]; throw err; });
       res.json({ items, unread: unread.n });

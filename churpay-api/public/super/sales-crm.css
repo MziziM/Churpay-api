@@ -499,6 +499,8 @@
 .sales-crm-hist-row>.crm-h-who{grid-area:who!important}.sales-crm-hist-row>.crm-h-what{grid-area:what!important}
 .sales-crm-hist-row>.sales-crm-row-btns{grid-area:btns!important;margin-top:0;justify-content:flex-end}
 .sales-crm-hist-row .crm-h-who small,.sales-crm-hist-row .crm-h-what small{overflow-wrap:anywhere}
+.crm-h-step{display:grid;gap:3px;min-width:0}
+.crm-h-step + .crm-h-step{margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#E4E7EA)}
 
 /* links styled as buttons (Presentation panel) carry no underline */
 .sales-crm-quick a.btn{text-decoration:none}

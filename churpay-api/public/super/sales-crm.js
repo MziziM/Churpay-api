@@ -1769,11 +1769,18 @@
       function paint(d){
         clear(rows); paintNotifCount(d.unread||0);
         if(!d.items.length){ rows.appendChild(illoRow('ob-bell','Nothing yet',IS_OWNER_PORTAL?'Updates from the team and comments show here':'Comments on your churches and churches given to you show here')); return; }
-        d.items.forEach(function(n){
-          var row=illoRow(n.kind==='CALENDAR'?'ob-cal':n.kind==='HOURS'?'ob-clock':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',n.title,n.body||'',make('em','stw '+(n.readAt?'off':'new'),n.readAt?whenLabel(n.createdAt):'New · '+whenLabel(n.createdAt)));
-          if(!n.readAt) row.classList.add('is-unread');
+        // every update about one church is one notification (founder 2026-11-13: 'for one church let it be group and become
+        // notification'): newest first, the latest update on top, how many there were, opening it marks them all read
+        var groups=[], byLead={};
+        d.items.forEach(function(n){ if(!n.leadId){ groups.push([n]); return; } var g=byLead[n.leadId]; if(g) g.push(n); else { g=byLead[n.leadId]=[n]; groups.push(g); } });
+        groups.forEach(function(g){
+          var n=g[0], unread=g.filter(function(x){ return !x.readAt; }), many=g.length>1;
+          var title=many?(n.churchName||n.title):n.title;
+          var meta=many?g.length+' updates · latest: '+n.title+(n.body?' · '+n.body:''):(n.body||'');
+          var row=illoRow(n.kind==='CALENDAR'?'ob-cal':n.kind==='HOURS'?'ob-clock':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',title,meta,make('em','stw '+(unread.length?'new':'off'),unread.length?(many&&unread.length>1?unread.length+' new':'New')+' · '+whenLabel(n.createdAt):whenLabel(n.createdAt)));
+          if(unread.length) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
-          var go=function(){ request('/notifications/read',{method:'POST',body:{ids:[n.id]}}).catch(function(){}).then(function(){ loadNotifCount(); });
+          var go=function(){ var ids=unread.map(function(x){ return x.id; }).slice(0,100); (ids.length?request('/notifications/read',{method:'POST',body:{ids:ids}}):Promise.resolve()).catch(function(){}).then(function(){ loadNotifCount(); });
             // any notification about a church opens that church (founder 2026-11-11: 'when i open church it should go the church
             // in question not to all churches'); a rep's update with no church opens that rep's Team activity for the week
             if(n.leadId){ p.close(null); openLead(n.leadId); return; }
@@ -1852,14 +1859,29 @@
         team.appendChild(rows); body.appendChild(team);
         var log=cardEl('What happened',d.items.length?d.items.length+(d.truncated?'+':'')+' logged, newest first':'Nothing logged in this period');
         var list=make('div','sales-crm-agenda'); var lastDay='';
-        d.items.forEach(function(a){
+        // one line per church per day (founder 2026-11-13: 'in activity group them into one'): the newest entry's time and
+        // rep on the left, then every call, message, visit and note for that church that day, newest first
+        var groups=[], byKey={};
+        d.items.forEach(function(a){ var key=ymd(new Date(a.at))+'|'+(a.leadId||a.id); var g=byKey[key]; if(g) g.push(a); else { g=byKey[key]=[a]; groups.push(g); } });
+        function hm(at){ return new Date(at).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'}); }
+        groups.forEach(function(g){
+          var a=g[0], many=g.length>1;
           var dayKey=ymd(new Date(a.at)); if(dayKey!==lastDay){ lastDay=dayKey; list.appendChild(make('div','sales-crm-group',new Date(a.at).toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Johannesburg'}))); }
           var row=make('div','sales-crm-agenda-row sales-crm-hist-row');
-          var t=make('div','sales-crm-time',new Date(a.at).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'})); t.appendChild(make('small','',(a.repName||'').split(' ')[0])); row.appendChild(t);
-          var who=make('div','sales-crm-cell crm-h-who'); who.appendChild(make('b','',a.churchName)); who.appendChild(make('small','',[a.area,a.place].filter(Boolean).join(' · '))); row.appendChild(who);
-          var k=KINDS[a.kind]||['note',a.kind]; var what=make('div','sales-crm-cell crm-h-what'); var head=make('b'); head.appendChild(icon(k[0])); head.appendChild(document.createTextNode(' '+k[1]+(a.reply?' · they replied':OUT[a.outcome]?' · '+(a.kind==='CALL'?OUT[a.outcome]:a.outcome==='REACHED'?'sent':OUT[a.outcome]):'')+(a.photos?' · '+a.photos+' photo'+(a.photos===1?'':'s'):'')+(a.voice?' · voice note':''))); what.appendChild(head); if((a.chat||[]).length) what.appendChild(chatView(a.chat,a.at)); if(a.note) what.appendChild(make('small','',a.note)); row.appendChild(what);
-          // reactions under what happened (2026-10-19); the entry's own rep is a.repEmail
-          var rbar=reactionBar({id:a.id,kind:a.kind,actorEmail:a.repEmail,reactions:a.reactions}, state.me&&state.me.email); if(rbar) what.appendChild(rbar);
+          var t=make('div','sales-crm-time',hm(a.at)); t.appendChild(make('small','',(a.repName||'').split(' ')[0])); row.appendChild(t);
+          var who=make('div','sales-crm-cell crm-h-who'); who.appendChild(make('b','',a.churchName)); who.appendChild(make('small','',[a.area,a.place].filter(Boolean).join(' · ')+(many?(a.area||a.place?' · ':'')+g.length+' updates':''))); row.appendChild(who);
+          var what=make('div','sales-crm-cell crm-h-what');
+          g.forEach(function(e,i){
+            var step=make('div','crm-h-step');
+            var k=KINDS[e.kind]||['note',e.kind]; var head=make('b'); head.appendChild(icon(k[0]));
+            var when=many&&i>0?hm(e.at)+((e.repName||'')!==(a.repName||'')?' '+(e.repName||'').split(' ')[0]:'')+' · ':'';
+            head.appendChild(document.createTextNode(' '+when+k[1]+(e.reply?' · they replied':OUT[e.outcome]?' · '+(e.kind==='CALL'?OUT[e.outcome]:e.outcome==='REACHED'?'sent':OUT[e.outcome]):'')+(e.photos?' · '+e.photos+' photo'+(e.photos===1?'':'s'):'')+(e.voice?' · voice note':'')));
+            step.appendChild(head); if((e.chat||[]).length) step.appendChild(chatView(e.chat,e.at)); if(e.note) step.appendChild(make('small','',e.note));
+            // reactions under what happened (2026-10-19); the entry's own rep is e.repEmail
+            var rbar=reactionBar({id:e.id,kind:e.kind,actorEmail:e.repEmail,reactions:e.reactions}, state.me&&state.me.email); if(rbar) step.appendChild(rbar);
+            what.appendChild(step);
+          });
+          row.appendChild(what);
           var btns=make('div','sales-crm-row-btns'); var open=make('button','btn ghost','Open'); open.type='button'; open.addEventListener('click',function(){ openLead(a.leadId); }); btns.appendChild(open); row.appendChild(btns);
           list.appendChild(row);
         });
