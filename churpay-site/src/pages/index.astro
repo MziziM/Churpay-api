@@ -1,5 +1,6 @@
 ---
 import HomeBase from '../layouts/HomeBase.astro';
+import FeeCalculator from '../components/FeeCalculator.astro';
 import '../styles/app-mock.css';
 import '../styles/home.css';
 // The home page is the website demo Vs4UANBqLzBDwxGZiwRFUM, hero included (founder 2026-11-11: "copy the demo
@@ -95,6 +96,8 @@ import '../styles/home.css';
     <div class="grid" id="grid"></div>
     <p class="fine">With VAT added, and the R50 insurance on machines. Buying outright: SquarePOS R3 199, MiniPOS R3 795, PrintPOS R3 899 before VAT.</p>
   </section>
+
+  <FeeCalculator home />
 
   <section id="plan" class="wrap">
     <div class="head"><p class="label">Plans</p><h2>Three questions. <b>Your plan.</b></h2></div>
