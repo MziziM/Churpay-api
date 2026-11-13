@@ -311,3 +311,11 @@ section{padding-block:120px 0}
 /* the typed gift amount in the fee calculator (founder 2026-11-13) */
 .calc-box .amt input{all:unset;box-sizing:content-box;font:inherit;letter-spacing:inherit;color:inherit;min-width:2ch;max-width:100%;border-bottom:2px solid var(--line);padding-bottom:2px;caret-color:currentColor;transition:border-color .2s}
 .calc-box .amt input:focus{border-color:currentColor}
+
+/* Tap on Phone on a real phone frame (founder 2026-11-13: "cellphone mock up for phone giving with card"); an Android
+   phone, so a punch-hole camera instead of the iPhone's island */
+.card .pic .tap-phone{width:104px;flex:none;transform:translateY(40px);transition:transform .6s var(--ease)}
+.card:hover .pic .tap-phone{transform:translateY(28px)}
+.card .pic .tap-phone img,.card:hover .pic .tap-phone img{height:auto;width:100%;max-width:100%;transform:none;transition:none}
+.card .pic .tap-phone .scr img{position:absolute;inset:0;height:100%;object-fit:cover;object-position:top}
+.tap-phone .cam{position:absolute;left:50%;top:3.4%;width:3.6cqw;height:3.6cqw;margin-left:-1.8cqw;border-radius:50%;background:#000}

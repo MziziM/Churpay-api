@@ -205,7 +205,7 @@ import '../styles/home.css';
     var list=OPTS.filter(function(o){return filter==='all'||o.t.indexOf(filter)>=0;}).sort(function(a,b){return sort==='low'?a.r-b.r:b.r-a.r;});
     if(found) found.textContent=list.length+(list.length===1?' option':' options');
     grid.innerHTML=list.length?list.map(function(o,i){
-      var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.name)+' card machine">':'<div class="aphone"><div class="scr"><img src="/img/home/card-app-amount.webp" alt="Tap on Phone on an Android phone"></div></div>';
+      var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.name)+' card machine">':'<div class="mock tap-phone"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/card-app-amount.webp" alt="Tap on Phone on an Android phone"></div><div class="cam"></div></div>';
       return '<article class="card" style="animation-delay:'+(i*60)+'ms"><div class="pic">'+(o.tag?'<span class="tag">'+esc(o.tag)+'</span>':'')+pic+'</div><div class="body"><h3>'+esc(o.name)+'</h3><p class="good">'+esc(o.good)+'</p><p class="pr num"><b>'+o.rent+'</b> a month'+(o.once?' + '+o.once+' once':' + R50 insurance')+'</p><small class="num">'+o.vat+' with VAT · rent free above '+o.free+' card giving a month</small></div></article>';
     }).join(''):'<div class="empty">No machine matches that. Try All.</div>';
   }
