@@ -5,7 +5,8 @@ const ps = data.paystack;
 // opens on the plan most churches choose (Growth: no fee for members), not on Starter
 const start = Math.max(0, plans.findIndex((p) => p.primary));
 // home: the same calculator in the home page's own pieces (founder 2026-11-13: "add the calculator again on website for
-// church to see processing fees"): the section head, a white card, ink chips, no lead paragraph and no fine print
+// church to see processing fees"): the section head, then the calculator on a real phone (the site's iPhone frame,
+// founder 2026-11-13: "use real phone mock up") laid out like the app, no lead paragraph and no fine print
 // under the card (founder 2026-11-13: "remove this", "and this"). Pricing keeps its look, paragraph and fine print.
 const { home = false } = Astro.props;
 const lead = "On Growth and Church+ members pay no fee. On free Starter a small platform fee is added on top of the gift, and the member sees it before paying. Paystack's card fee comes off when the money is paid to your bank. Every card payment in South Africa carries a fee like this, a card machine included. Cash you record in Churpay carries no fee.";
@@ -14,11 +15,14 @@ const lead = "On Growth and Church+ members pay no fee. On free Starter a small 
   {home
     ? <div class="head"><p class="label">Fees</p><h2>See the fee <b>before your treasurer does.</b></h2></div>
     : <div><h2>See the fee <b>before your treasurer does.</b></h2><p>{lead}</p></div>}
-  <div class="calc-box" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
+  {home ? (
+    <div class="fee-stage"><div class="mock fee-phone"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr">
+      <p class="fee-title">Phone giving</p>
+  <div class="calc-box app" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
     <div class="plans" role="group" aria-label="Plan">{plans.map((p, i) => <button type="button" class:list={[home ? 'chip' : '', {on: i === start}]} aria-pressed={i === start ? 'true' : 'false'} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
     <label for="amt">A member gives</label>
-    <div class="amt num"><em>R</em><span data-out="amt">500,00</span></div>
-    <input id="amt" type="range" min="20" max="5000" step="10" value="500" aria-label="Gift amount" />
+    {/* the amount is typed, like the app's Give screen (founder 2026-11-13: "can we just enter the giving amount"); comma = cents */}
+    <div class="amt num"><em>R</em><input id="amt" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="500,00" aria-label="Gift amount in rand" /></div>
     <div class="rows num">
       <div><span>Platform fee · <span data-out="rule">R2,50 + 1,5%, added on top</span></span><b data-out="fee">R10,00</b></div>
       <div><span>Member pays</span><b data-out="total">R510,00</b></div>
@@ -27,17 +31,39 @@ const lead = "On Growth and Church+ members pay no fee. On free Starter a small 
     </div>
     {!home && <small>{plans.filter(p => p.feePct).map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction, with no R2,50 on gifts under R50 and never more than R25 a gift. {plans.filter(p => !p.feePct).map(p => p.name).join(' and ')}: no fee for members. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>}
   </div>
+    </div><div class="isl"></div></div></div>
+  ) : (
+  <div class="calc-box" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
+    <div class="plans" role="group" aria-label="Plan">{plans.map((p, i) => <button type="button" class:list={[home ? 'chip' : '', {on: i === start}]} aria-pressed={i === start ? 'true' : 'false'} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
+    <label for="amt">A member gives</label>
+    {/* the amount is typed, like the app's Give screen (founder 2026-11-13: "can we just enter the giving amount"); comma = cents */}
+    <div class="amt num"><em>R</em><input id="amt" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="500,00" aria-label="Gift amount in rand" /></div>
+    <div class="rows num">
+      <div><span>Platform fee · <span data-out="rule">R2,50 + 1,5%, added on top</span></span><b data-out="fee">R10,00</b></div>
+      <div><span>Member pays</span><b data-out="total">R510,00</b></div>
+      <div><span>Paystack card fee · 2,9% + R1, plus VAT</span><b data-out="ps">R18,16</b></div>
+      <div class="big"><span>Church receives in the bank</span><b data-out="net">R481,84</b></div>
+    </div>
+    {!home && <small>{plans.filter(p => p.feePct).map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction, with no R2,50 on gifts under R50 and never more than R25 a gift. {plans.filter(p => !p.feePct).map(p => p.name).join(' and ')}: no fee for members. Paystack's card fee, 2,9% + R1 plus VAT, comes off the payout.</small>}
+  </div>
+  )}
 </section>
 <script>
   document.querySelectorAll('[data-calc]').forEach((box) => {
-    const r = box.querySelector('input[type=range]');
+    const r = box.querySelector('.amt input');
+    // South African money as people type it: comma = cents, spaces between thousands (the app's readMoney)
+    const readMoney = (value) => { const raw = String(value == null ? '' : value).replace(/[R\s ']/gi, ''); if (!raw || !/^[\d.,]+$/.test(raw)) return NaN; const lc = raw.lastIndexOf(','), ld = raw.lastIndexOf('.'); let dec = -1; if (lc >= 0 && ld >= 0) dec = Math.max(lc, ld); else if (lc >= 0 || ld >= 0) { const at = Math.max(lc, ld), sep = raw.charAt(at), count = raw.split(sep).length - 1, after = raw.length - at - 1; dec = (count === 1 && after !== 3) ? at : -1; } const whole = dec >= 0 ? raw.slice(0, dec) : raw, cents = dec >= 0 ? raw.slice(dec + 1) : ''; const n = Number(whole.replace(/[.,]/g, '') + (cents ? '.' + cents.replace(/[.,]/g, '') : '')); return isFinite(n) ? n : NaN; };
+    const fit = () => { r.style.width = Math.max(2, r.value.length + 0.5) + 'ch'; };
     const out = (k) => box.querySelector(`[data-out="${k}"]`);
     const first = box.querySelector('.plans button.on');
     let fee = first ? +first.dataset.fee : 0.015, fixed = first ? +first.dataset.fixed : 2.5;
     const psPct = +box.dataset.psPct, psFixed = +box.dataset.psFixed, psVat = +box.dataset.psVat;
     const money = (n) => 'R' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    const calc = () => { const a = +r.value, f = Math.min((a < 50 ? 0 : fixed) + a * fee, 25); out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); const total = a + f, up = (n) => Math.ceil(n * 100 - 1e-6) / 100, base = up(total * psPct + psFixed), p = base + up(base * psVat); out('total').textContent = money(total); out('ps').textContent = money(p); out('net').textContent = money(a - p); out('rule').textContent = fee ? 'R2,50 + ' + (fee * 100).toString().replace('.', ',') + '%, added on top' : 'none on this plan'; };
+    const calc = () => { const typed = readMoney(r.value), a = typed > 0 ? Math.round(typed * 100) / 100 : 0, f = a > 0 ? Math.min((a < 50 ? 0 : fixed) + a * fee, 25) : 0; fit(); out('fee').textContent = money(f); const total = a + f, up = (n) => Math.ceil(n * 100 - 1e-6) / 100, base = up(total * psPct + psFixed), p = base + up(base * psVat); out('total').textContent = money(total); out('ps').textContent = money(a > 0 ? p : 0); out('net').textContent = money(a > 0 ? a - p : 0); out('rule').textContent = fee ? 'R2,50 + ' + (fee * 100).toString().replace('.', ',') + '%, added on top' : 'none on this plan'; };
     r.addEventListener('input', calc);
+    // tidy the amount when they leave the box: 1500 → 1 500,00
+    r.addEventListener('blur', () => { const n = readMoney(r.value); if (n > 0) r.value = money(Math.round(n * 100) / 100).slice(1); calc(); });
+    r.addEventListener('focus', () => { try { r.select(); } catch (_e) {} });
     box.querySelectorAll('.plans button').forEach((b) => b.addEventListener('click', () => { fee = +b.dataset.fee; fixed = +b.dataset.fixed; box.querySelectorAll('.plans button').forEach((o) => { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); }); calc(); }));
     calc();
   });

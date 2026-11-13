@@ -290,18 +290,24 @@ section{padding-block:120px 0}
 @media (max-width:360px){.nav .brand img{height:24px!important}.nav .nb{padding:0 12px}.nav .wrap{gap:10px}}
 @media (max-width:640px){.stage .street .web-phone{display:block;width:392px;background:#2A1F1C;border-radius:56px;padding:12px}.stage .street .web-phone .scr{border-radius:44px;overflow:hidden}}
 
-/* fees: the processing-fee calculator back on the home (founder 2026-11-13), in the home's own pieces */
-.fees-home .calc-box{background:var(--white);border-radius:22px;padding:28px;max-width:720px;margin-left:calc((100% + 24px) * 3 / 12)}
-@media (max-width:820px){.fees-home .calc-box{margin-left:0;max-width:none}}
-.fees-home .plans{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
-.fees-home label{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.fees-home .amt{font-size:clamp(48px,6vw,68px);font-weight:300;letter-spacing:-.03em;line-height:1;margin:8px 0 16px}
-.fees-home .amt em{font-style:normal;color:var(--muted);font-size:.5em;margin-right:4px}
-.fees-home input[type=range]{width:100%;accent-color:var(--ink)}
-.fees-home .rows{display:grid;gap:10px;margin-top:22px;font-size:16px}
-.fees-home .rows div{display:flex;justify-content:space-between;gap:16px;padding-top:10px;border-top:1px solid var(--line)}
+/* fees: the processing-fee calculator on a real phone (founder 2026-11-13), laid out like the app's own screens */
+.fee-stage{display:flex;justify-content:center;background:var(--stage);border-radius:28px;padding:48px 24px;margin-left:calc((100% + 24px) * 3 / 12)}
+@media (max-width:820px){.fee-stage{margin-left:0;padding:36px 16px}}
+.fee-phone{width:320px}
+.fee-phone .scr{background:#F7F8F8;padding:15cqw 5cqw 6cqw;display:flex;flex-direction:column;gap:3.5cqw;overflow:auto}
+.fee-title{font-size:7cqw;font-weight:600;letter-spacing:-.02em;padding-inline:1.5cqw}
+.fees-home .calc-box{background:var(--white);border-radius:6cqw;padding:5cqw}
+.fees-home .plans{display:flex;gap:1.6cqw;margin-bottom:5cqw}
+.fees-home .plans .chip{height:auto;padding:2.2cqw 3.4cqw;font-size:4.2cqw}
+.fees-home label{display:block;font-size:3.6cqw;color:var(--muted)}
+.fees-home .amt{font-size:11cqw;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin:1.5cqw 0 1cqw;display:flex;align-items:baseline}
+.fees-home .amt em{font-style:normal;color:var(--muted);font-size:.55em;margin-right:1.2cqw}
+.fees-home .rows{display:grid;gap:2.4cqw;margin-top:4cqw;font-size:3.7cqw}
+.fees-home .rows div{display:flex;justify-content:space-between;align-items:baseline;gap:3cqw;padding-top:2.4cqw;border-top:1px solid var(--line)}
 .fees-home .rows span{color:var(--muted)}
 .fees-home .rows b{font-weight:600;white-space:nowrap}
-.fees-home .rows .big span{color:var(--ink)}
-.fees-home .rows .big b{font-size:26px;letter-spacing:-.02em;color:var(--teal-ink)}
-.fees-home small{display:block;margin-top:16px;font-size:13.5px;color:var(--muted)}
+.fees-home .rows .big span{color:var(--ink);font-weight:500}
+.fees-home .rows .big b{font-size:6.4cqw;letter-spacing:-.02em;color:var(--teal-ink)}
+/* the typed gift amount in the fee calculator (founder 2026-11-13) */
+.calc-box .amt input{all:unset;box-sizing:content-box;font:inherit;letter-spacing:inherit;color:inherit;min-width:2ch;max-width:100%;border-bottom:2px solid var(--line);padding-bottom:2px;caret-color:currentColor;transition:border-color .2s}
+.calc-box .amt input:focus{border-color:currentColor}

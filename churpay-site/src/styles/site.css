@@ -539,3 +539,7 @@ body{background:var(--page);color:var(--ink);font-family:var(--font)}
 .faq-art{display:none!important}
 /* every small caps label grey, like the demo's (teal is kept for what is chosen) */
 .bstats span,.ch-stats dt,.slide .eyebrow,.join-who .eyebrow,.legal-side b,.safe-eye{font-size:12px!important;font-weight:400!important;letter-spacing:.08em;color:var(--muted)!important}
+
+/* the typed gift amount in the fee calculator (founder 2026-11-13) */
+.calc-box .amt input{all:unset;box-sizing:content-box;font:inherit;letter-spacing:inherit;color:inherit;min-width:2ch;max-width:100%;border-bottom:2px solid var(--line);padding-bottom:2px;caret-color:currentColor;transition:border-color .2s}
+.calc-box .amt input:focus{border-color:currentColor}
