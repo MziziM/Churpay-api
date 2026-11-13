@@ -89,7 +89,7 @@ import '../styles/home.css';
       <button class="chip" aria-pressed="false" data-f="nomachine">No machine needed</button>
       <button class="chip" aria-pressed="false" data-f="under200">Under R200 a month</button>
       <span class="sp"></span>
-      <span class="found num" id="found">4 options</span>
+      {/* the "4 options" count is gone (founder 2026-11-13: "2 options remove this") */}
       <label class="label" for="sort" style="position:absolute;left:-9999px">Sort</label>
       <select id="sort"><option value="low">Lowest rent first</option><option value="high">Highest rent first</option></select>
     </div>
@@ -203,7 +203,7 @@ import '../styles/home.css';
   var filter='all',sort='low',grid=document.getElementById('grid'),found=document.getElementById('found');
   function drawGrid(){
     var list=OPTS.filter(function(o){return filter==='all'||o.t.indexOf(filter)>=0;}).sort(function(a,b){return sort==='low'?a.r-b.r:b.r-a.r;});
-    found.textContent=list.length+(list.length===1?' option':' options');
+    if(found) found.textContent=list.length+(list.length===1?' option':' options');
     grid.innerHTML=list.length?list.map(function(o,i){
       var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.name)+' card machine">':'<div class="aphone"><div class="scr"><img src="/img/home/card-app-amount.webp" alt="Tap on Phone on an Android phone"></div></div>';
       return '<article class="card" style="animation-delay:'+(i*60)+'ms"><div class="pic">'+(o.tag?'<span class="tag">'+esc(o.tag)+'</span>':'')+pic+'</div><div class="body"><h3>'+esc(o.name)+'</h3><p class="good">'+esc(o.good)+'</p><p class="pr num"><b>'+o.rent+'</b> a month'+(o.once?' + '+o.once+' once':' + R50 insurance')+'</p><small class="num">'+o.vat+' with VAT · rent free above '+o.free+' card giving a month</small></div></article>';
