@@ -14,6 +14,9 @@ def img(m):  # {{IMG:name}} -> the screenshot shots/name.jpg (or .png) as a data
     raise SystemExit(f"missing screenshot shots/{m.group(1)}")
 for src in here.glob("*.src.html"):
     html = src.read_text().replace("{{CSS}}", css).replace("{{SPRITE}}", sprite).replace("{{DECK_CSS}}", deck_css).replace("{{DECK_JS}}", deck_js)
+    # {{NEWLOOK_CSS}} / {{NEWLOOK_SPRITE}}: today's new look (scoped .nl) and its Sunday objects drawings, straight from the live portal files
+    if "{{NEWLOOK_CSS}}" in html:
+        html = html.replace("{{NEWLOOK_CSS}}", re.sub(r"@import[^;]+;", "", (here.parent.parent / "churpay-api/public" / "assets/newlook/newlook.css").read_text())).replace("{{NEWLOOK_SPRITE}}", (here.parent.parent / "churpay-api/public" / "admin/illustrations-sunset.svg.html").read_text())
     # {{LOGO:x,y,width[,colour]}} / {{MARK:x,y,height}}: the real logo symbol placed inside a drawing (word takes the colour; the mark stays teal)
     html = re.sub(r"\{\{LOGO:([0-9.]+),([0-9.]+),([0-9.]+)(?:,([^}]+))?\}\}", lambda m: f'<svg x="{m[1]}" y="{m[2]}" width="{m[3]}" height="{float(m[3])*234/1238.75:.2f}" viewBox="0 0 1238.75 234" style="color:{m[4] or "#141B22"}"><use href="#cp-logo" width="1238.75" height="234"/></svg>', html)
     html = re.sub(r"\{\{MARK:([0-9.]+),([0-9.]+),([0-9.]+)\}\}", lambda m: f'<svg x="{m[1]}" y="{m[2]}" width="{float(m[3])*216/234:.2f}" height="{m[3]}" viewBox="0 0 216 234"><use href="#cp-logo" width="1238.75" height="234"/></svg>', html)
