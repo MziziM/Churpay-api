@@ -28,7 +28,7 @@ import '../styles/home.css';
       <div class="cap"><b>The Churpay app and the PrintPOS</b></div>
       <div class="prod"><div class="hero-pair" id="heroProd">
         <img class="m-img" src="/img/home/printpos.webp" alt="The PrintPOS card machine with Churpay on screen" width="560" height="746">
-        <div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-give.jpg" alt="The Churpay app: giving R500 to the building fund"></div><div class="isl"></div></div>
+        <div class="mock"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-give.jpg" alt="The Churpay app: giving R500 to the building fund"></div><div class="isl"></div></div>
       </div></div>
       {/* the three-fact strip under the picture is gone (founder 2026-11-12: the three facts 'are off'; asked: remove the strip) */}
     </div>
@@ -44,14 +44,14 @@ import '../styles/home.css';
         <button class="step" role="tab" id="st-3" aria-selected="false" aria-controls="screen"><span class="n">04</span><div><b>Every gift on record</b></div></button>
       </div>
       <div class="show">
-        <div class="mock" id="screen" role="tabpanel"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-give.jpg" alt="Give screen" data-s="0"><img src="/img/home/s-confirm.jpg" alt="Confirm screen" data-s="1" aria-hidden="true"><img src="/img/home/s-done.jpg" alt="Gift complete screen" data-s="2" aria-hidden="true"><img src="/img/home/s-history.jpg" alt="Transactions screen" data-s="3" aria-hidden="true"></div><div class="isl"></div></div>
+        <div class="mock" id="screen" role="tabpanel"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-give.jpg" alt="Give screen" data-s="0"><img src="/img/home/s-confirm.jpg" alt="Confirm screen" data-s="1" aria-hidden="true"><img src="/img/home/s-done.jpg" alt="Gift complete screen" data-s="2" aria-hidden="true"><img src="/img/home/s-history.jpg" alt="Transactions screen" data-s="3" aria-hidden="true"></div><div class="isl"></div></div>
       </div>
     </div>
     <div class="more">
-      <figure><figcaption><b>Home</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-home.jpg" alt="Home screen"></div><div class="isl"></div></div></figure>
-      <figure><figcaption><b>Church Life</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-life.jpg" alt="Church Life screen"></div><div class="isl"></div></div></figure>
-      <figure><figcaption><b>Check in the family</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-checkin.jpg" alt="Family check-in screen"></div><div class="isl"></div></div></figure>
-      <figure><figcaption><b>Projects</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-projects.jpg" alt="Projects screen"></div><div class="isl"></div></div></figure>
+      <figure><figcaption><b>Home</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-home.jpg" alt="Home screen"></div><div class="isl"></div></div></figure>
+      <figure><figcaption><b>Church Life</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-life.jpg" alt="Church Life screen"></div><div class="isl"></div></div></figure>
+      <figure><figcaption><b>Check in the family</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-checkin.jpg" alt="Family check-in screen"></div><div class="isl"></div></div></figure>
+      <figure><figcaption><b>Projects</b></figcaption><div class="mock"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/s-projects.jpg" alt="Projects screen"></div><div class="isl"></div></div></figure>
     </div>
   </section>
 
@@ -205,7 +205,7 @@ import '../styles/home.css';
     var list=OPTS.filter(function(o){return filter==='all'||o.t.indexOf(filter)>=0;}).sort(function(a,b){return sort==='low'?a.r-b.r:b.r-a.r;});
     if(found) found.textContent=list.length+(list.length===1?' option':' options');
     grid.innerHTML=list.length?list.map(function(o,i){
-      var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.name)+' card machine">':'<div class="mock tap-phone"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/card-app-amount.webp" alt="Tap on Phone on an Android phone"></div><div class="cam"></div></div>';
+      var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.name)+' card machine">':'<div class="mock tap-phone"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/card-app-amount.webp" alt="Tap on Phone on an Android phone"></div><div class="cam"></div></div>';
       return '<article class="card" style="animation-delay:'+(i*60)+'ms"><div class="pic">'+(o.tag?'<span class="tag">'+esc(o.tag)+'</span>':'')+pic+'</div><div class="body"><h3>'+esc(o.name)+'</h3><p class="good">'+esc(o.good)+'</p><p class="pr num"><b>'+o.rent+'</b> a month'+(o.once?' + '+o.once+' once':' + R50 insurance')+'</p><small class="num">'+o.vat+' with VAT · rent free above '+o.free+' card giving a month</small></div></article>';
     }).join(''):'<div class="empty">No machine matches that. Try All.</div>';
   }

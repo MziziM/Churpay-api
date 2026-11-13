@@ -16,7 +16,7 @@ const lead = "On Growth and Church+ members pay no fee. On free Starter a small 
     ? <div class="head"><p class="label">Fees</p><h2>See the fee <b>before your treasurer does.</b></h2></div>
     : <div><h2>See the fee <b>before your treasurer does.</b></h2><p>{lead}</p></div>}
   {home ? (
-    <div class="fee-stage"><div class="mock fee-phone"><img class="frame" src="/img/home/iphone.png" alt="" width="600" height="1230"><div class="scr">
+    <div class="fee-stage"><div class="mock fee-phone"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr">
       <p class="fee-title">Phone giving</p>
   <div class="calc-box app" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
     <div class="plans" role="group" aria-label="Plan">{plans.map((p, i) => <button type="button" class:list={[home ? 'chip' : '', {on: i === start}]} aria-pressed={i === start ? 'true' : 'false'} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
