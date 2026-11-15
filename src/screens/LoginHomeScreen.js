@@ -1,9 +1,9 @@
 // Login home (locked 2026-09-11): hero with the church's logo, six tiles (Login first, five
 // member-picked shortcuts), This Sunday, the newest live project. The form lives on LoginForm.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Linking, Platform, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Image, Linking, Platform, Pressable, StatusBar, Text, View, useWindowDimensions } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, TwoColumns } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
@@ -33,6 +33,7 @@ const timesFrom = (schedule) =>
 
 export default function LoginHomeScreen({ navigation }) {
   const { palette, art, fonts, typography, radius, scheme, spacing } = useTheme();
+  const screenFocused = useIsFocused();
   const { t } = useI18n();
   const windowWidth = useWindowWidth(); // live on a fold: see scale.js
   const windowHeight = useWindowHeight();
@@ -211,11 +212,16 @@ export default function LoginHomeScreen({ navigation }) {
   };
 
   return (
-    <IllustrationProvider palette={church?.illustrationPalette || "churpay-teal"} dark={scheme === "dark"}>
-      <Screen tabletWide horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={NLC.paper} {...(church?.name ? churchTopScreenProps(visit?.look?.coverUrl) : {})}>
+    // the new-look welcome is always light (NLC), so its drawings stay light in dark mode too; dark drawings on its
+    // white tiles came out washed out (founder 2026-11-15: "it fails in dark mode")
+    <IllustrationProvider palette={church?.illustrationPalette || "churpay-teal"} dark={false}>
+      <Screen tabletWide tabletEdgeToEdge horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={NLC.paper} {...(church?.name ? churchTopScreenProps(visit?.look?.coverUrl) : {})}>
         {/* the church's own top, the same piece as member Home (founder 2026-11-11: "the login screen also",
             "uniformity is the order of the day"): its cover edge to edge, its logo, name and welcome line. The
             street drawing (church and car) is gone. No church remembered yet: the Churpay wordmark. */}
+        {/* this page is light in dark mode too: without a cover photo behind them, the clock and icons must be dark
+            (they were white on the light page, so invisible) */}
+        {screenFocused && !String(visit?.look?.coverUrl || "").trim() ? <StatusBar barStyle="dark-content" /> : null}
         {church?.name ? (
           <ChurchTop churchName={church.name} coverUrl={visit?.look?.coverUrl} coverFocus={visit?.look?.coverFocus} logoUri={church.logoUrl} welcomeLine={visit?.look?.welcomeLine} pad={0} />
         ) : (
@@ -225,8 +231,9 @@ export default function LoginHomeScreen({ navigation }) {
           </View>
         )}
 
-        {/* on a tablet the page already has its margin; adding another here made the tiles too wide to fit */}
-        <View onLayout={isTabletLayout ? (e) => { const h = Math.round(e.nativeEvent.layout.height); setBodyHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev)); } : undefined} style={{ paddingHorizontal: isTabletLayout ? 0 : ui(16), paddingTop: ui(12), gap: ui(12) }}>
+        {/* on a tablet the cover runs edge to edge (the page has no margin of its own since 2026-11-15), so the body
+            carries the tablet margin itself; the tiles are sized for exactly that width */}
+        <View onLayout={isTabletLayout ? (e) => { const h = Math.round(e.nativeEvent.layout.height); setBodyHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev)); } : undefined} style={{ paddingHorizontal: isTabletLayout ? tabletColumns(windowWidth).pad : ui(16), paddingTop: ui(12), gap: ui(12) }}>
         <TwoColumns
           left={<>
         <Text style={{ color: NLC.ink, fontFamily: NLF.light, fontSize: nls(34), lineHeight: nls(36), letterSpacing: -nls(34) * 0.03 }}>

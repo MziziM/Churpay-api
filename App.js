@@ -19183,6 +19183,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       maxWidth={kioskRedesignEnabled ? viewportWidth : kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : undefined}
       backgroundColor={kioskRedesignEnabled ? (kioskDoorConfirmation && activeMode !== "cashCount" ? "#1B2430" : "#F7F8F8") : palette.background}
       safeAreaEdges={kioskRedesignEnabled ? ["left", "right"] : undefined}
+      tabletEdgeToEdge={kioskRedesignEnabled}
       footerAvoidsKeyboard={!kioskMode}
       disableKeyboardAvoiding={kioskMode}
       footerContainerStyle={kioskLandscape ? { paddingVertical: spacing.sm } : undefined}

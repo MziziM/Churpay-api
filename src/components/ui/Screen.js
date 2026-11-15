@@ -39,6 +39,7 @@ export const Screen = ({
   safeAreaEdges,
   tabletWide = false,
   tabletCenter = false,
+  tabletEdgeToEdge = false,
 }) => {
   const { palette, spacing } = useTheme();
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
@@ -59,8 +60,10 @@ export const Screen = ({
   const tablet = isTablet ? tabletColumns(viewportWidth) : null;
 
   const resolvedHorizontalPadding =
-    tablet // a two-column tablet page sets its own gutter, whatever the phone asked for
-      ? tablet.pad
+    tablet // a two-column tablet page sets its own gutter, whatever the phone asked for…
+      ? tabletEdgeToEdge
+        ? 0 // …except a page that asks to run edge to edge: the kiosk and the welcome screen (founder 2026-11-15)
+        : tablet.pad
       : typeof horizontalPadding === "number"
         ? horizontalPadding
         : viewportWidth >= 1024

@@ -4,6 +4,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { IlHeroRatio } from "../illustrations/IlHero";
@@ -179,28 +180,34 @@ function Chip({ children, neutral = false, dot = false }) {
   return <Text numberOfLines={1} style={{ color: neutral ? C.muted : C.ink, fontFamily: neutral ? F.regular : F.medium, fontSize: k(16) }}>{children}</Text>;
 }
 
-function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMenu, onStart }) {
+function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMenu, onStart, topInset = 0 }) {
   const k = useK();
   const logo = profile?.churchLogoUrl || profile?.organizationLogoUrl || "";
+  // a quiet bar (founder 2026-11-15: "the top part is not clean, too much is happening"): the church and the service
+  // on the left, the count, Start and the tablet menu on the right. It starts below the tablet's clock and battery,
+  // which some iPads keep showing even though the kiosk asks for them to be hidden.
   return (
-    <View style={{ height: k(72), flexDirection: "row", alignItems: "center", gap: k(18), paddingHorizontal: k(24), backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
-      <Pressable onPress={onRefresh} accessibilityRole="button" accessibilityLabel={t("Refresh")}>
-        <Image source={wordmark} resizeMode="contain" style={{ height: k(26), width: k(104) }} accessibilityLabel={t("Churpay")} />
-      </Pressable>
-      {logo ? <Image source={{ uri: logo }} style={{ width: k(32), height: k(32), borderRadius: k(16) }} /> : null}
-      {/* a long church name gives way ("…"), never the count and the buttons (founder 2026-10-04) */}
-      <Text numberOfLines={1} style={{ flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: k(16) }}>{profile?.churchName || profile?.organizationName || t("Your church")}</Text>
-      <Text numberOfLines={1} style={{ flexShrink: 2, color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{serviceText}</Text>
-      <View style={{ flex: 1, minWidth: k(8) }} />
-      {countText ? <Chip>{countText}</Chip> : null}
-      {deviceLabel ? <Chip neutral>{deviceLabel}</Chip> : null}
-      {onStart ? <KB label={t("Start")} onPress={onStart} /> : null}
-      {onMenu ? (
-        // the tablet menu: a visible button (the long press on the bar still works for anyone who learned it)
-        <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={t("Tablet menu")} hitSlop={10} style={({ pressed }) => ({ width: k(44), height: k(44), borderRadius: k(22), alignItems: "center", justifyContent: "center", backgroundColor: C.card, borderWidth: 1, borderColor: pressed ? C.ink : C.line })}>
-          <Ionicons name="ellipsis-horizontal" size={k(20)} color={C.ink} />
+    <View style={{ paddingTop: topInset, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <View style={{ height: k(72), flexDirection: "row", alignItems: "center", gap: k(14), paddingHorizontal: k(24) }}>
+        <Pressable onPress={onRefresh} accessibilityRole="button" accessibilityLabel={t("Refresh")} style={{ flexDirection: "row", alignItems: "center", gap: k(12), flexShrink: 1, minWidth: 0 }}>
+          {logo ? <Image source={{ uri: logo }} style={{ width: k(40), height: k(40), borderRadius: k(20), backgroundColor: C.soft }} /> : null}
+          <View style={{ flexShrink: 1, minWidth: 0 }}>
+            {/* a long church name gives way ("…"), never the count and the buttons (founder 2026-10-04) */}
+            <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.semi, fontSize: k(17) }}>{profile?.churchName || profile?.organizationName || t("Your church")}</Text>
+            {serviceText ? <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{serviceText}</Text> : null}
+          </View>
         </Pressable>
-      ) : null}
+        <View style={{ flex: 1, minWidth: k(8) }} />
+        {countText ? <Chip>{countText}</Chip> : null}
+        {deviceLabel ? <Chip neutral>{deviceLabel}</Chip> : null}
+        {onStart ? <KB label={t("Start")} onPress={onStart} /> : null}
+        {onMenu ? (
+          // the tablet menu: a visible button (the long press on the bar still works for anyone who learned it)
+          <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={t("Tablet menu")} hitSlop={10} style={({ pressed }) => ({ width: k(44), height: k(44), borderRadius: k(22), alignItems: "center", justifyContent: "center", backgroundColor: C.card, borderWidth: 1, borderColor: pressed ? C.ink : C.line })}>
+            <Ionicons name="ellipsis-horizontal" size={k(20)} color={C.ink} />
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -588,18 +595,13 @@ function DoorScreen(props) {
               ) : null}
             </ScrollView>
             {qrError || visitingError ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{qrError || visitingError}</Text> : null}
-            {onScanPass ? (
-              <Pressable onPress={onScanPass} style={{ marginTop: "auto" }}>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Have the Churpay app?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Scan their pass")}</Text></Text>
-              </Pressable>
-            ) : null}
-            <Pressable onPress={onRegister} style={{ marginTop: onScanPass ? 0 : "auto" }}>
-              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Can't find them?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Register a new person")}</Text></Text>
-            </Pressable>
-            {/* a long queue: members scan the service QR with their own phones instead */}
-            <Pressable onPress={() => void openQr()}>
-              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Long queue?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Show the check-in QR")}</Text></Text>
-            </Pressable>
+            {/* buttons, not underlined links (founder 2026-11-15: "the circled part can we clean up, maybe make buttons") */}
+            <View style={{ marginTop: "auto", flexDirection: "row", flexWrap: "wrap", gap: k(10), paddingTop: k(8) }}>
+              {onScanPass ? <KB label={t("Scan their pass")} onPress={onScanPass} /> : null}
+              <KB label={t("Register a new person")} onPress={onRegister} />
+              {/* a long queue: members scan the service QR with their own phones instead */}
+              <KB label={t("Show the check-in QR")} onPress={() => void openQr()} />
+            </View>
           </>
         }
         side={
@@ -1914,13 +1916,14 @@ export function ChurchLifeKioskRedesign(props) {
     ? t("Kids church · {selectedService}", { selectedService: serviceTime(selectedService) || serviceName(selectedService) })
     : `${serviceLabel(selectedService) || serviceName(selectedService)}${endedText}`;
   const [menuOpen, setMenuOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   return (
     <ScaleContext.Provider value={scale}>
       <StatusBar hidden />
       <View style={{ flex: 1, backgroundColor: C.page }}>
         {idle ? null : (
           <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
-            <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" ? "" : countText} deviceLabel="" onRefresh={backToIdle} onStart={backToIdle} onMenu={() => setMenuOpen(true)} />
+            <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" ? "" : countText} deviceLabel="" onRefresh={backToIdle} onStart={backToIdle} onMenu={() => setMenuOpen(true)} topInset={insets.top || 0} />
           </Pressable>
         )}
         {props.error && !idle && !kioskDoorConfirmation && !visitorSaved && !visiting && !visitingDone ? (
