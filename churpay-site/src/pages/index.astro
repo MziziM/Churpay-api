@@ -195,7 +195,7 @@ import '../styles/home.css';
 
   // machines
   var OPTS=[
-    {id:'tap',name:'Tap on Phone',good:'Any church with an Android phone that has NFC.',rent:'R50',r:50,once:'R200',vat:'R57,50',free:'R5 000',tag:'Best start',img:null,t:['nomachine','under200','pocket']},
+    {id:'tap',name:'Tap on Phone',good:'Any church with an Android phone that has NFC.',rent:'R50',r:50,once:'R200',vat:'R57,50',free:'R5 000',tag:'Best start',img:'/img/home/tap-on-phone.webp',alt:'Tap on Phone: an Android phone with the Churpay logo on its screen',t:['nomachine','under200','pocket']},
     {id:'square',name:'SquarePOS',good:'Small and growing churches. Pocket-size, digital slips.',rent:'R189',r:189,vat:'R274,85',free:'R15 000',tag:'Cheapest machine',img:'/img/home/squarepos.webp',t:['pocket','under200']},
     {id:'mini',name:'MiniPOS',good:'Ushers walking the rows. SIM and WiFi.',rent:'R229',r:229,vat:'R320,85',free:'R25 000',tag:null,img:'/img/home/minipos-full.webp',t:[]},
     {id:'print',name:'PrintPOS',good:'Churches that want printed slips. WAPPoint\'s best seller.',rent:'R299',r:299,vat:'R401,35',free:'R45 000',tag:'Prints slips',img:'/img/home/printpos.webp',t:['slips']}
@@ -205,7 +205,8 @@ import '../styles/home.css';
     var list=OPTS.filter(function(o){return filter==='all'||o.t.indexOf(filter)>=0;}).sort(function(a,b){return sort==='low'?a.r-b.r:b.r-a.r;});
     if(found) found.textContent=list.length+(list.length===1?' option':' options');
     grid.innerHTML=list.length?list.map(function(o,i){
-      var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.name)+' card machine">':'<div class="mock tap-phone"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/card-app-gift.webp" alt="Tap on Phone: the Churpay card app taking a R500 tithe"></div><div class="cam"></div></div>';
+      // Tap on Phone is pictured like the machines (founder 2026-11-15: "consistent with pos pictures the way they appear")
+      var pic=o.img?'<img src="'+o.img+'" alt="'+esc(o.alt||o.name+' card machine')+'">':'<div class="mock tap-phone"><img class="frame" src="/img/home/iphone-clean.png" alt="" width="600" height="1230"><div class="scr"><img src="/img/home/card-app-gift.webp" alt="Tap on Phone: the Churpay card app taking a R500 tithe"></div><div class="cam"></div></div>';
       return '<article class="card" style="animation-delay:'+(i*60)+'ms"><div class="pic">'+(o.tag?'<span class="tag">'+esc(o.tag)+'</span>':'')+pic+'</div><div class="body"><h3>'+esc(o.name)+'</h3><p class="good">'+esc(o.good)+'</p><p class="pr num"><b>'+o.rent+'</b> a month'+(o.once?' + '+o.once+' once':' + R50 insurance')+'</p><small class="num">'+o.vat+' with VAT · rent free above '+o.free+' card giving a month</small></div></article>';
     }).join(''):'<div class="empty">No machine matches that. Try All.</div>';
   }

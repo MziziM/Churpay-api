@@ -44,7 +44,7 @@ const { prices = false } = Astro.props;
   <div class="cardg-opts">
     {data.options.map(o => (
       <div class:list={['cardg-opt', { rec: o.id === 'tap' }]}>
-        {o.img ? <img class="dev" src={o.img} alt={o.model ? `${o.name} (${o.model}) card machine with the Churpay logo on its screen` : `${o.name}: the Churpay card app on an Android phone`} loading="lazy" decoding="async" /> : <Illo name={o.illo} />}
+        {o.img ? <img class="dev" src={o.img} alt={o.model ? `${o.name} (${o.model}) card machine with the Churpay logo on its screen` : `${o.name}: an Android phone with the Churpay logo on its screen`} loading="lazy" decoding="async" /> : <Illo name={o.illo} />}
         <em class:list={[{ ph: !o.tag }]}>{o.tag || 'Option'}</em>
         <b class="nm">{o.name}{o.model && <small class="mdl"> · {o.model}</small>}</b>
         <p>{o.good}</p>
