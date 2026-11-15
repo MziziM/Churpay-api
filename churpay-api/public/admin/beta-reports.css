@@ -100,3 +100,11 @@
   .rp-print h2,.rp-print h3{color:#121514}
   .rp-print .sunset-page-head{padding:0;margin:0 0 10px;border:0;background:none}
   .rp-print .sunset-page-head h1,.rp-print .sunset-page-head h2{font-size:15px;font-weight:600;letter-spacing:-.02em}}
+
+/* 2026-11-15 (founder: "is it professional enough that churches can read them"): figures never break mid-number, the two
+   figure tiles fill their card, long labels wrap instead of being cut, and the old look's brown gives way to ink */
+.panel[data-panel="reports"] .kpis.two,.rp-print .kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel[data-panel="reports"] .kpis.two b,.rp-print .kpis.two b{white-space:nowrap}
+.rp-share > div{grid-template-columns:minmax(0,140px) minmax(0,1fr) 72px}
+.rp-share b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+.rp-funnel .f3{background:var(--ink)}

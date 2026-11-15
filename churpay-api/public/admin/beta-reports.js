@@ -66,7 +66,10 @@
   function draw(host) {
     var spec = host.__spec; if (!spec) return;
     host.innerHTML = '';
-    var W = Math.max(220, Math.floor(host.clientWidth || host.getBoundingClientRect().width || 320)), H = spec.height || 150;
+    // on screen the charts are as tall as Home's (founder 2026-11-15: "increase the graphs to be bigger like in home");
+    // the printed report keeps the compact height so a section still fits its page
+    var W = Math.max(220, Math.floor(host.clientWidth || host.getBoundingClientRect().width || 320)), H = Math.round((spec.height || 150) * (host.closest('.rp-print') ? 1 : 1.6));
+    host.style.height = H + 'px';
     host.__w = Math.floor(host.clientWidth); // redrawn only when the card's width really changes (an open tooltip stays)
     var fmt = spec.fmt || count, labels = spec.labels || [], N = labels.length; if (!N) return;
     var all = []; spec.series.forEach(function (s) { all = all.concat(s.values.filter(function (v) { return v != null; }).map(n)); });
@@ -256,7 +259,7 @@
     var fy = new Date(b.from + 'T12:00:00'), fyEnd = new Date(b.to + 'T12:00:00');
     return '<div class="sunset-page-head"><div><h3>Finance</h3><p>Money in against money out, how long the reserves last, and the budget.</p></div><div class="acts"><button type="button" class="chip" data-rp-print="board"><i class="ti ti-file-type-pdf"></i> Board pack</button></div></div>' +
       '<div class="rp-grid rp-grid-2-1">' +
-      card('Money in and money out', 'Last six months · giving, other income and expenses', months.length ? chart({ title: 'Money in and out', height: 190, labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, bars: true, series: [{ name: 'Income', color: '--chart-data', values: months.map(function (x) { return x.income; }) }, { name: 'Expenses', color: '--chart-data-soft', values: months.map(function (x) { return x.expenses; }) }, { name: 'Surplus', color: '--amber', values: months.map(function (x) { return Math.max(0, x.surplus); }) }] }) + legend([{ name: 'Income', color: '--chart-data' }, { name: 'Expenses', color: '--chart-data-soft' }, { name: 'Surplus', color: '--amber' }]) : empty('Nothing recorded yet.'), 'rp-flat') +
+      card('Money in and money out', 'Last six months · giving, other income and expenses', months.length ? chart({ title: 'Money in and out', height: 190, labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, bars: true, series: [{ name: 'Income', color: '--chart-data', values: months.map(function (x) { return x.income; }) }, { name: 'Expenses', color: '--chart-data-soft', values: months.map(function (x) { return x.expenses; }) }, { name: 'Surplus', color: '--ink', values: months.map(function (x) { return Math.max(0, x.surplus); }) }] }) + legend([{ name: 'Income', color: '--chart-data' }, { name: 'Expenses', color: '--chart-data-soft' }, { name: 'Surplus', color: '--ink' }]) : empty('Nothing recorded yet.'), 'rp-flat') +
       card('Reserves', 'Cash in the bank and how long it lasts', r ? '<div class="close-num"><b class="num">' + (r.months != null ? String(r.months).replace('.', ',') : '—') + '</b><span>months of costs · ' + money(r.balance) + '<br>bank statement of ' + dayLabel(r.asOf) + '</span></div>' + (bal.length > 1 ? chart({ title: 'Bank balance', height: 120, labels: bal.map(function (x) { return monthLabel(x.month); }), titles: bal.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, series: [{ name: 'Balance', color: '--chart-data', values: bal.map(function (x) { return x.balance; }), area: true }] }) : '') +
         '<div class="rows">' + row('ob-bank', f.bankInbox ? f.bankInbox + ' bank line' + (f.bankInbox === 1 ? '' : 's') + ' waiting' : 'Every bank line matched', 'Finance › Bank inbox', f.bankInbox ? 'wait' : 'ok', f.bankInbox ? 'Match' : 'Clean') + '</div>'
         : empty('Import a bank statement in Finance and the balance and reserves show here.'), 'rp-flat') + '</div>' +
@@ -415,6 +418,9 @@
     var body = $('[data-rp-body]', state.panel); if (!body) return;
     body.innerHTML = state.loading ? '<p class="rp-empty">Updating…</p>' : pageHtml(state.page);
     paintCharts(body);
+    // the header card names the report that is open (founder 2026-11-15: it stayed on "Pastor's view" on every tab)
+    var title = $('[data-rp-hero] h1', state.panel), open = PAGES.filter(function (p) { return p.key === state.page; })[0];
+    if (title && open) title.textContent = open.label;
     $$('[data-rp-page]', state.panel).forEach(function (b) { var on = b.getAttribute('data-rp-page') === state.page; b.classList.toggle('active', on); b.classList.toggle('sunset-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   }
   function load() {
