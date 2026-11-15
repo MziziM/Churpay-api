@@ -2084,7 +2084,14 @@ body .panel.has-sunset form.drawer-form.directory-search:not(#_) label > input[t
 .page-table-actions.beta-row-actions .btn.beta-row-primary,:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{color:var(--on-action)!important}
 /* church admin Home in dark mode: the Sunday figure tiles were 74% white with light text; Customise Home kept a dark
    text colour from an older rule */
-:root[data-theme="dark"] .home-sunday-stat{background:var(--card)!important}
+/* Sunday mode (founder 2026-11-15: "why we gradient orange"): the card only shows on a day with a service, so it kept the
+   old look's amber gradient and border (beta.html). It is a plain Home card now: white with the hairline, and its three
+   figures are the grey "Now" boxes the month-close card uses. */
+.home-sunday-card{background:var(--card)!important;border-color:var(--line)!important}
+.home-sunday-stat{background:var(--line-2)!important;border:0!important;border-radius:14px;padding:14px 16px}
+.home-sunday-stat span{font:12px var(--mono)!important;letter-spacing:.08em!important;text-transform:uppercase;color:var(--muted)}
+.home-sunday-stat b{font-size:16px!important;font-weight:500!important;margin-top:2px!important}
+:root[data-theme="dark"] .home-sunday-stat{background:var(--line-2)!important}
 .home-custom .btn{color:var(--ink)!important}
 
 /* CRM › Demo done as the demo's table panel (founder 2026-11-12: "this page use old ui/ux"): title and count on the
