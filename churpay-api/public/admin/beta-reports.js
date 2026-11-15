@@ -33,6 +33,10 @@
   function delta(v, suffix) { if (v == null || !isFinite(v)) return ''; return '<em class="' + (v < 0 ? 'dn' : 'up') + '">' + pctText(v) + '</em>' + (suffix ? ' ' + esc(suffix) : ''); }
   function monthLabel(ym) { var m = Number(String(ym).slice(5, 7)); return MONTHS[m - 1] || ym; }
   function monthTitle(ym) { var m = Number(String(ym).slice(5, 7)); return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1] + ' ' + String(ym).slice(0, 4); }
+  function monthName(ym) { return monthTitle(ym).split(' ')[0]; }
+  // the big digital figure is the latest month's, and its movement is said in words (founder 2026-11-15: yes to
+  // "100% digital in November" and to dropping "pts")
+  function digitalMove(diff) { if (!diff) return 'no change'; var by = Math.abs(diff) + (Math.abs(diff) === 1 ? ' point' : ' points'); return '<em class="' + (diff < 0 ? 'dn' : 'up') + '">' + (diff < 0 ? 'down ' : 'up ') + by + '</em>'; }
   function dayLabel(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? '' : x.getDate() + ' ' + MONTHS[x.getMonth()]; }
   function longDay(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function card(title, sub, body, extra) { return '<section class="card rp-card' + (extra ? ' ' + extra : '') + '"><div class="rp-head"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div></div>' + body + '</section>'; }
@@ -195,7 +199,7 @@
     var d = state.data, g = d.giving, s = d.services, p = d.people, cards = [];
     if (g) {
       var months = g.months || [];
-      cards.push(card('Giving', 'By month, this year against last', '<div class="close-num"><b class="num">' + short(g.total) + '</b><span>' + esc(periodWords()) + ' ' + delta(g.change, 'on last year') + '<br>' + short(g.financialYear) + ' this financial year</span></div>' +
+      cards.push(card('Giving', 'By month, this year against last', '<div class="close-num"><b class="num">' + short(g.total) + '</b><span>' + esc(periodWords()) + ' ' + delta(g.change, 'on last year') + (state.period === 'YEAR' ? '' : '<br>' + short(g.financialYear) + ' this financial year') + '</span></div>' +
         (months.length ? chart({ title: 'Giving by month', labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, series: [{ name: 'This year', color: '--chart-data', values: months.map(function (x) { return x.total; }), area: true }, { name: 'Last year', color: '--faint', dash: true, values: months.map(function (x) { return x.lastYear; }) }] }) + legend([{ name: 'This year', color: '--chart-data' }, { name: 'Last year', dash: true }]) : empty('No gifts yet.')), 'rp-trend'));
     }
     if (s) {
@@ -228,7 +232,7 @@
     var last = digital.length ? digital[digital.length - 1].digitalShare : null, first = digital.length ? digital[0].digitalShare : null;
     var top = [
       card('Giving by fund', periodWords() + ' · ' + money(g.total), byFund.length ? shares(byFund, money) : empty('No gifts in this period.'), 'rp-flat'),
-      card('How people give', 'Share given digitally, 12 months', (last != null ? '<div class="close-num"><b class="num">' + last + '%</b><span>digital' + (first != null && digital.length > 1 ? ' <em class="' + (last - first < 0 ? 'dn' : 'up') + '">' + (last - first > 0 ? '+' : '') + (last - first) + ' pts</em> in ' + digital.length + ' months' : '') + '</span></div>' : '') +
+      card('How people give', 'Share given digitally, 12 months', (last != null ? '<div class="close-num"><b class="num">' + last + '%</b><span>digital in ' + esc(monthName(digital[digital.length - 1].month)) + (first != null && digital.length > 1 ? ' · ' + digitalMove(last - first) + ' since ' + esc(monthName(digital[0].month)) : '') + '</span></div>' : '') +
         (digital.length > 1 ? chart({ title: 'Digital share', height: 120, labels: digital.map(function (x) { return monthLabel(x.month); }), titles: digital.map(function (x) { return monthTitle(x.month); }), max: 100, fmt: function (v) { return Math.round(v) + '%'; }, series: [{ name: 'Digital', color: '--chart-data', values: digital.map(function (x) { return x.digitalShare; }), area: true }] }) : '') +
         (byMethod.length ? shares(byMethod) : empty('No gifts in this period.')), 'rp-flat'),
       card('Givers', 'People, not rands · ' + periodWords(), '<div class="kpis two"><div><span>Gave</span><b class="num">' + count(g.givers) + '</b></div><div><span>Give every month</span><b class="num">' + count(g.recurringGivers) + '</b></div></div>' +
