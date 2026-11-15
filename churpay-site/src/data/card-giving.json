@@ -34,7 +34,7 @@
       "freeAbove": "R5 000",
       "illo": "ob-card",
       "tag": "Best start",
-      "img": null,
+      "img": "/img/home/tap-on-phone.webp",
       "model": null
     },
     {
@@ -60,7 +60,7 @@
       "freeAbove": "R25 000",
       "illo": "ob-people",
       "tag": null,
-      "img": "/assets/site/machines/minipos.webp",
+      "img": "/img/home/minipos-full.webp",
       "model": "P5L"
     },
     {
