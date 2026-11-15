@@ -77,7 +77,8 @@ test("door: the family checks in together, ushers by default, QR means their pas
   assert.match(app, /useState\("USHER"\);/);
   assert.match(app, /setKioskDoorEntryMethod\("QR"\)/);
   assert.match(app, /doorSelectedAdultIds\.length/);
-  assert.match(kiosk, /Have the Churpay app\?/);
+  // the door's three links are buttons since 2026-11-15; the pass scanner is the "Scan their pass" button
+  assert.match(kiosk, /<KB label=.{0,8}Scan their pass.{0,8} onPress=\{onScanPass\}/);
   assert.match(kiosk, /Show the check-in QR/);
   assert.doesNotMatch(kiosk, /\{ key: "TAP", label: "Tap" \}/);
 });
