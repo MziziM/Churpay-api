@@ -16,7 +16,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);f
 a{color:inherit}
 h1,h2,h3{margin:0;font-weight:400;letter-spacing:-.03em;text-wrap:balance}
 p{margin:0}
-.wrap{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--site-w,1200px);margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (min-width:700px){.wrap{padding-left:max(40px,env(safe-area-inset-left,0px));padding-right:max(40px,env(safe-area-inset-right,0px))}}
 .label{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .num{font-variant-numeric:tabular-nums}
@@ -341,7 +341,8 @@ section{padding-block:120px 0}
    and buttons on the left, the PrintPOS and the phone on the right, the whole hero as tall as the window */
 @media (min-width:1100px){
   .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-rows:auto auto;column-gap:40px;align-content:center;min-height:calc(100svh - 68px);padding-block:24px 40px}
-  .hero h1{grid-column:1;grid-row:1;font-size:min(162px,calc((100vw - 120px) * .14))}
+  /* sized from the page width so both words fit the left column, and from the window height so the hero fits one screen */
+  .hero h1{grid-column:1;grid-row:1;font-size:min(calc((min(var(--site-w,1200px),100vw) - 120px) * .14),24svh)}
   .hero .row{grid-column:1;grid-row:2;display:flex;flex-direction:column;align-items:flex-start;gap:28px;margin-top:32px}
   .hero .row .ctas{justify-content:flex-start}
   .hero .stage{grid-column:2;grid-row:1 / 3;align-self:center;margin-top:0}

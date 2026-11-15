@@ -2,7 +2,7 @@
    (founder 2026-11-11). Same values as the home page; names of their own so no page's styles touch them. */
 .snav{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:rgba(244,245,243,.92);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid transparent;transition:border-color .2s}
 .snav.scrolled{border-bottom-color:#E1E4E1}
-.snav-in,.sfoot-in{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.snav-in,.sfoot-in{max-width:var(--site-w,1200px);margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (min-width:700px){.snav-in,.sfoot-in{padding-left:max(40px,env(safe-area-inset-left,0px));padding-right:max(40px,env(safe-area-inset-right,0px))}}
 .snav-in{display:flex;align-items:center;gap:28px;height:68px}
 .snav-brand img{height:30px;width:auto;display:block}

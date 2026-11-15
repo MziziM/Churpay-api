@@ -56,3 +56,6 @@
 
   --cp-hero: linear-gradient(140deg, rgba(9, 168, 149, 0.18), rgba(8, 8, 10, 0.28), #000000);
 }
+
+/* the page's width (founder 2026-11-15: 'let it be wide'): one number for the menu, the footer and every page */
+:root{--site-w:1680px}
