@@ -200,7 +200,7 @@
     if (g) {
       var months = g.months || [];
       cards.push(card('Giving', 'By month, this year against last', '<div class="close-num"><b class="num">' + short(g.total) + '</b><span>' + esc(periodWords()) + ' ' + delta(g.change, 'on last year') + (state.period === 'YEAR' ? '' : '<br>' + short(g.financialYear) + ' this financial year') + '</span></div>' +
-        (months.length ? chart({ title: 'Giving by month', labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, series: [{ name: 'This year', color: '--chart-data', values: months.map(function (x) { return x.total; }), area: true }, { name: 'Last year', color: '--faint', dash: true, values: months.map(function (x) { return x.lastYear; }) }] }) + legend([{ name: 'This year', color: '--chart-data' }, { name: 'Last year', dash: true }]) : empty('No gifts yet.')), 'rp-trend'));
+        (months.length ? chart({ title: 'Giving by month', height: 190, labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), fmt: short, tipFmt: money, series: [{ name: 'This year', color: '--chart-data', values: months.map(function (x) { return x.total; }), area: true }, { name: 'Last year', color: '--faint', dash: true, values: months.map(function (x) { return x.lastYear; }) }] }) + legend([{ name: 'This year', color: '--chart-data' }, { name: 'Last year', dash: true }]) : empty('No gifts yet.')), 'rp-trend'));
     }
     if (s) {
       var weeks = s.weeks || [];
@@ -221,7 +221,10 @@
       return '';
     }).join('');
     var head = '<div class="sunset-page-head"><div><h3>Pastor\'s view</h3><p>' + esc(periodWords()) + ' · the trends and the people behind them</p></div></div>';
-    return head + '<div class="rp-grid rp-grid-' + Math.max(1, cards.length) + '">' + cards.join('') + '</div>' + '<div data-rp-ai-host>' + aiCard() + '</div>' + (eye ? card("Needs the pastor's eye", 'Worked out from these numbers · tap a line to see the people', '<div class="rows">' + eye + '</div>', 'rp-wide') : '');
+    // Giving runs the full width with a tall chart, as Home's giving chart does; attendance and people share the row
+    // under it (founder 2026-11-15: "in pastors view can we increase the graphs to be bigger like in home")
+    var lead = g ? cards.shift() : '';
+    return head + (lead ? '<div class="rp-grid rp-grid-1">' + lead + '</div>' : '') + (cards.length ? '<div class="rp-grid rp-grid-' + cards.length + '">' + cards.join('') + '</div>' : '') + '<div data-rp-ai-host>' + aiCard() + '</div>' + (eye ? card("Needs the pastor's eye", 'Worked out from these numbers · tap a line to see the people', '<div class="rows">' + eye + '</div>', 'rp-wide') : '');
   }
 
   function givingPage() {
