@@ -39,6 +39,8 @@ import { runPaystackRecurringGivingJobs } from "./recurring-giving-jobs.js";
 import { runPayoutPoller } from "./jobs/payout-poller.js";
 import { runPayoutReconciliation, runSuperPayoutDigestJob } from "./jobs/payout-reconciliation.js";
 import { runSalesDailyDigest, runLeadHealthWeekly, runRepReviewWeekly } from "./sales-digest-jobs.js";
+import { runPromiseReminders } from "./sales-promises.js";
+import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 import { runTeamDayEmail } from "./sales-team-activity.js";
 import { runOpsReport, sastParts } from "./ops-reports.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
@@ -2004,6 +2006,30 @@ function startSalesDigestLoop() {
       console.error("[jobs] lead health email failed", err?.message || err);
     }
   }, 7, 30);
+  // kept promises (founder 2026-11-16): every five minutes the reps are reminded of what they promised a church (the
+  // evening before a demo or visit, an hour before, when a promised step is due, two hours late) and at 17:00 the owner
+  // hears what was not done. One server at a time (advisory lock); each nudge is claimed on its promise, so it goes once.
+  if (parseBool(process.env.SALES_PROMISE_REMINDERS_ENABLED, true)) {
+    const link = `${String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/^https?:\/\//, "").replace(/\/+$/, "")}/super/sales`;
+    const whatsapp = parseBool(process.env.SALES_PROMISE_WHATSAPP_ENABLED, true)
+      ? async ({ to, firstName, summary }) => (resolveTwilioContentSid("sales_pipeline_reminder") ? sendWhatsAppContentViaTwilio({ to, templateKey: "sales_pipeline_reminder", vars: { firstName, summary, link } }) : { ok: false, skipped: true })
+      : null;
+    const tick = async () => {
+      let locked = false;
+      try {
+        locked = (await db.one(`select pg_try_advisory_lock(hashtext('churpay_sales_promises')) as ok`)).ok;
+        if (!locked) return;
+        const result = await runPromiseReminders(db, { whatsapp });
+        if (result.eve + result.hour + result.due + result.late + result.owner) console.log("[jobs] promise reminders", result);
+      } catch (err) {
+        if (err?.code !== "42P01") console.error("[jobs] promise reminders failed", err?.message || err);
+      } finally {
+        if (locked) await db.none(`select pg_advisory_unlock(hashtext('churpay_sales_promises'))`).catch(() => {});
+      }
+    };
+    const timer = setInterval(tick, 5 * 60 * 1000); if (!keepJobTimersReferenced) timer.unref();
+    setTimeout(tick, 2 * 60 * 1000).unref?.();
+  }
   // each rep's week and the team's, Mondays at 07:15 (founder 2026-10-25)
   scheduleDailySast(async () => {
     try {

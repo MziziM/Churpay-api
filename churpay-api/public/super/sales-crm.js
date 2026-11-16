@@ -1361,12 +1361,14 @@
         mine.appendChild(lm);
         var figsEl=make('div','crm-target-figs');
         [['Signups',d.me.signups,d.targets.signups],['Demos booked',d.me.demos,d.targets.demos],['Church visits',d.me.visits,d.targets.visits]].forEach(function(w){ var t=make('div','ov-tile'); t.appendChild(make('span','',w[0])); t.appendChild(make('b','num',String(w[1]))); t.appendChild(make('small','','target '+w[2])); figsEl.appendChild(t); });
+        // promises kept on their day this week (founder 2026-11-16)
+        if(d.me.promises&&d.me.promises.total){ var pk=make('div','ov-tile'); pk.appendChild(make('span','','Promises kept')); pk.appendChild(make('b','num',String(d.me.promises.kept))); pk.appendChild(make('small','','of '+d.me.promises.total+' this week')); figsEl.appendChild(pk); }
         mine.appendChild(figsEl);
       } else {
         mine.appendChild(make('h3','','Team · '+monthName)); 
-        var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos booked','r'],['Visits','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');
-        d.leaderboard.forEach(function(r){ var tr=make('tr'); tr.appendChild(make('td','',r.name)); tr.appendChild(make('td','r',r.paying+' / '+r.payingTarget)); tr.appendChild(make('td','r',r.signups+' / '+d.targets.signups)); tr.appendChild(make('td','r',(r.demos||0)+' / '+d.targets.demos+(r.demosHeld?' · '+r.demosHeld+' held':''))); tr.appendChild(make('td','r',(r.visits||0)+' / '+d.targets.visits)); bd.appendChild(tr); });
-        if(!d.leaderboard.length){ var er=make('tr'); var ec=make('td','','No reps yet'); ec.colSpan=5; er.appendChild(ec); bd.appendChild(er); }
+        var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos booked','r'],['Visits','r'],['Promises kept','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');
+        d.leaderboard.forEach(function(r){ var tr=make('tr'); tr.appendChild(make('td','',r.name)); tr.appendChild(make('td','r',r.paying+' / '+r.payingTarget)); tr.appendChild(make('td','r',r.signups+' / '+d.targets.signups)); tr.appendChild(make('td','r',(r.demos||0)+' / '+d.targets.demos+(r.demosHeld?' · '+r.demosHeld+' held':''))); tr.appendChild(make('td','r',(r.visits||0)+' / '+d.targets.visits)); tr.appendChild(make('td','r',r.promises&&r.promises.total?r.promises.kept+' / '+r.promises.total+(r.promises.missed?' · '+r.promises.missed+' missed':''):'-')); bd.appendChild(tr); });
+        if(!d.leaderboard.length){ var er=make('tr'); var ec=make('td','','No reps yet'); ec.colSpan=6; er.appendChild(ec); bd.appendChild(er); }
         tb.appendChild(bd); tw.appendChild(tb); mine.appendChild(tw);
       }
       grid.appendChild(mine);
@@ -1762,6 +1764,31 @@
       if(ev.lead) liveLeads[ev.lead]=true; else liveAll=true;
       liveFlush();
     });
+    // A demo or visit whose time has passed (founder 2026-11-16): the rep says what happened (done, moved or a no-show)
+    // before doing anything else. The panel comes back until each one is answered; closing it asks again.
+    var askingWhatHappened=false;
+    function askWhatHappened(){
+      if(state.role!=='SALES'||askingWhatHappened) return;
+      askingWhatHappened=true;
+      request('/me').then(function(d){
+        var list=(d&&d.unresolved)||[]; state.promises=(d&&d.promises)||state.promises||null;
+        if(!list.length){ askingWhatHappened=false; return; }
+        var p=openPanel('What happened?',list.length===1?'One meeting has passed with nothing logged. Answer it to carry on.':list.length+' meetings have passed with nothing logged. Answer each to carry on.','CRM'); p.focus();
+        var answered=false; p.onClose=function(){ askingWhatHappened=false; if(!answered) window.setTimeout(askWhatHappened,400); };
+        var card=make('section','card'); var rows=make('div','rows'); card.appendChild(rows); p.shell.appendChild(card);
+        list.forEach(function(u){
+          var demo=u.kind==='DEMO', word=demo?'Demo':'Visit';
+          var acts=make('span','sales-crm-quick');
+          var go=function(how){ return function(){ answered=true; p.close(null); openLead(u.leadId,how); }; };
+          var done=make('button','btn primary',word+' done'); done.type='button'; done.addEventListener('click',go({log:[demo?'DEMO':'VISIT','',word+' done']})); acts.appendChild(done);
+          if(demo&&u.stage==='DEMO'){
+            var mv=make('button','btn ghost','Postponed'); mv.type='button'; mv.addEventListener('click',go({postpone:'CHURCH'})); acts.appendChild(mv);
+            var ns=make('button','btn ghost','No-show'); ns.type='button'; ns.addEventListener('click',go({postpone:'NO_SHOW'})); acts.appendChild(ns);
+          } else { var ot=make('button','btn ghost','It did not happen'); ot.type='button'; ot.addEventListener('click',go({log:['NOTE','',word+' did not happen']})); acts.appendChild(ot); }
+          rows.appendChild(illoRow(demo?'ob-projector':'ob-car',u.churchName,word+' · '+whenLabel(u.at),acts));
+        });
+      }).catch(function(){ askingWhatHappened=false; });
+    }
     function openNotifications(){
       var p=openPanel('Notifications',IS_OWNER_PORTAL?'Every update from the team, comments and churches given to you. Open one to see the church, or that rep’s activity.':'Comments on your churches and churches given to you. Open one to see it on the timeline.','CRM'); p.focus();
       var tools=make('div','sales-crm-head'); var all=make('button','btn ghost','Mark all read'); all.type='button'; tools.appendChild(make('span','')); tools.appendChild(all); p.shell.appendChild(tools);
@@ -1777,13 +1804,13 @@
           var n=g[0], unread=g.filter(function(x){ return !x.readAt; }), many=g.length>1;
           var title=many?(n.churchName||n.title):n.title;
           var meta=many?g.length+' updates · latest: '+n.title+(n.body?' · '+n.body:''):(n.body||'');
-          var row=illoRow(n.kind==='CALENDAR'?'ob-cal':n.kind==='HOURS'?'ob-clock':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',title,meta,make('em','stw '+(unread.length?'new':'off'),unread.length?(many&&unread.length>1?unread.length+' new':'New')+' · '+whenLabel(n.createdAt):whenLabel(n.createdAt)));
+          var row=illoRow(/^PROMISE_/.test(n.kind)?'ob-clock':n.kind==='CALENDAR'?'ob-cal':n.kind==='HOURS'?'ob-clock':n.kind==='FOUND'||n.kind==='FOUND_DONE'?'ob-church':n.kind==='COMMENT'?'ob-chat':n.kind==='TEAM'?(/ called /.test(n.title)?'ob-call':/ visited /.test(n.title)?'ob-car':/ WhatsApped | emailed | texted /.test(n.title)?'ob-chat':'ob-people'):'ob-church',title,meta,make('em','stw '+(unread.length?'new':'off'),unread.length?(many&&unread.length>1?unread.length+' new':'New')+' · '+whenLabel(n.createdAt):whenLabel(n.createdAt)));
           if(unread.length) row.classList.add('is-unread');
           row.style.cursor='pointer'; row.setAttribute('role','button'); row.tabIndex=0;
           var go=function(){ var ids=unread.map(function(x){ return x.id; }).slice(0,100); (ids.length?request('/notifications/read',{method:'POST',body:{ids:ids}}):Promise.resolve()).catch(function(){}).then(function(){ loadNotifCount(); });
             // any notification about a church opens that church (founder 2026-11-11: 'when i open church it should go the church
             // in question not to all churches'); a rep's update with no church opens that rep's Team activity for the week
-            if(n.leadId){ p.close(null); openLead(n.leadId); return; }
+            if(n.leadId){ p.close(null); openLead(n.leadId, /^PROMISE_(DUE|LATE)$/.test(n.kind)?{doStep:true}:undefined); return; }
             if(n.kind==='TEAM'&&n.actorEmail&&IS_OWNER_PORTAL){ p.close(null); if(!goActivityPage({rep:n.actorEmail,when:'week'})) openActivity({rep:n.actorEmail,when:'week'}); return; }
             // churches given to the rep: open their Found tab (the rep's page has a Found tab, the owner's CRM a Found pill)
             // a rep asks for extra hours or a Sunday swap: HR › Hours (founder 2026-10-19)
@@ -2246,9 +2273,16 @@
 
     /* ---- the lead page ---- */
     function openLead(leadId, how){
-      var pendingLog=how&&how.log;
-      var p=openPanel('Loading…','', ''); p.panel.classList.add('sales-crm-lead'); p.focus(); p.onClose=function(){ if(openLeadLive&&openLeadLive.panel===p.panel) openLeadLive=null; load(); };
+      var pendingLog=how&&how.log, pendingDo=how&&how.doStep, pendingPostpone=how&&how.postpone;
+      var p=openPanel('Loading…','', ''); p.panel.classList.add('sales-crm-lead'); p.focus(); p.onClose=function(){ if(openLeadLive&&openLeadLive.panel===p.panel) openLeadLive=null; load(); askWhatHappened(); };
       var body=make('div','sales-crm-lead-body sunset-overview'); p.shell.appendChild(body);
+      // the promised step, ready to do: a message opens the message picker with the templates, anything else its Done form
+      function doPlanned(lead){
+        var st=String(lead.nextStep||''), wa=waLink(lead.phone);
+        if(/whats\s*app|\bmessage|\btext\b|\bsend\b/i.test(st)&&!/e-?mail/i.test(st)&&wa) return openMessagePicker(state,lead,'WHATSAPP',function(note){ logActivity(lead,'WHATSAPP','REACHED','WhatsApp',note); });
+        if(/e-?mail|\bquote|\bproposal|\bpricing/i.test(st)&&lead.email) return openMessagePicker(state,lead,'EMAIL',function(note){ logActivity(lead,'EMAIL','','Email',note); },function(){ refresh(); });
+        var planned=doneActionFor(lead.nextStep); if(planned) logActivity(lead,planned[0],planned[1],planned[2]);
+      }
       function paint(data){
         var lead=data.lead, acts=data.activities||[]; clear(body);
         p.title.textContent=lead.churchName; p.detail.textContent=[lead.contactName,lead.contactRole,lead.area].filter(Boolean).join(' · ')||'No contact yet';
@@ -2726,19 +2760,22 @@
         if(kind==='WHATSAPP'&&!replyLog) presetNote='';
         // email last (founder 2026-10-25: 105 emails in October got 1 reply): a church with a phone is better called
         var emailHint=kind==='EMAIL'&&outcome!=='REPLIED'&&lead.phone?[{type:'help',label:'Churches answer calls and WhatsApp far more often than email. Email when there is no phone number.'}]:[];
+        // a promise is a dated step (founder 2026-11-16): after reaching a church, the entry is saved with what happens
+        // next and when. A demo plans its own follow-ups, an unanswered call its own retry, and a note is only a note.
+        var mustPlan=!closed(lead)&&kind!=='NOTE'&&kind!=='DEMO'&&!noAnswer&&!booked;
         return formPanel({title:label,detail:aiFill?lead.churchName+' · read by AI from your words: check it, then save'+(aiFill.unsure?' · '+aiFill.unsure:''):lead.churchName,mode:'Log',submitText:'Log it',fields:emailHint.concat(chatFields).concat([
           // after a real conversation: "What did they say?", typed or spoken (founder 2026-10-25: notes on 38% of contacts)
           spoken?{key:'note',label:booked?'What was agreed':kind==='WHATSAPP'?'Your note (optional)':'What did they say?',type:'custom',wide:true,build:function(){ return noteWithMic(lead,{value:presetNote||'',placeholder:booked?'Who will be there, where it happens':'Their questions, what they use today, who decides. Or tap Speak it.'}); }}
           :{key:'note',label:kind==='NOTE'?'Note':kind==='WHATSAPP'?'Your note (optional)':outcome==='REPLIED'?'Their reply, copied from the email':booked?'What was agreed':'What was said',type:'textarea',wide:true,required:kind==='NOTE'||outcome==='REPLIED',value:presetNote||'',placeholder:noAnswer?'Optional':outcome==='REPLIED'?'Paste what they wrote':booked?'Who will be there, where it happens':'What they use today, objections, who decides'},
         ].concat(demoFields,sizeFields,[
-          {type:'section',label:booked?'The demo':'Next step'},
-          {key:'nextStep',label:booked?'What it is':'What happens next',value:nextValue,placeholder:'Send onboarding link'},
-          {key:'nextStepAt',label:booked?'Demo date and time':'When',type:'datetime-local',required:booked,value:booked&&!(aiFill&&aiFill.nextStepAt)?'':nextAt},
+          {type:'section',label:booked?'The demo':'Next step',help:mustPlan?'What you promised them, and when. You are reminded when it is due.':''},
+          {key:'nextStep',label:booked?'What it is':'What happens next',value:nextValue,placeholder:'Send onboarding link',required:mustPlan},
+          {key:'nextStepAt',label:booked?'Demo date and time':'When',type:'datetime-local',required:booked||mustPlan,value:booked&&!(aiFill&&aiFill.nextStepAt)?'':nextAt},
           {type:'section',label:'Field notes',help:'A photo of the church or the meeting, a voice note when typing is slow'+(kind==='VISIT'||kind==='DEMO'?', and where you were':'')+'.'},
           {key:'photo',label:'Photo',type:'custom',build:photoField},
           {key:'voice',label:'Voice note',type:'custom',build:voiceField}
         ])).concat(kind==='VISIT'||kind==='DEMO'?[{key:'location',label:'Location',type:'custom',build:function(){ return locationField(kind==='VISIT'); },wide:true}]:[])}).then(function(values){ if(!values) return;
-          var body={kind:kind,note:booked?['Demo booked',values.note].filter(Boolean).join(' · '):values.note}; if(outcome) body.outcome=booked?'REACHED':outcome; if(booked) body.stage='DEMO'; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; if(values.nextStepAt||!noAnswer) body.nextStepAt=fromLocalInput(values.nextStepAt); }
+          var body={kind:kind,note:booked?['Demo booked',values.note].filter(Boolean).join(' · '):values.note}; if(outcome) body.outcome=booked?'REACHED':outcome; if(booked) body.stage='DEMO'; if(mustPlan) body.needsNext=true; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; if(values.nextStepAt||!noAnswer) body.nextStepAt=fromLocalInput(values.nextStepAt); }
           if(values.location) body.location=values.location;
           if(kind==='DEMO') body.demo={attendees:values.attendees||'',objections:values.objections||'',interest:values.interest||'',decisionAt:values.decisionAt?new Date(values.decisionAt+'T12:00:00').toISOString():null};
           if(values.sizeBand) body.sizeBand=values.sizeBand;
@@ -2863,7 +2900,9 @@
           return patch(lead.id,{stage:'LOST',lostCategory:values.lostCategory,lostReason:String(values.lostReason||'').trim()||label},'Marked lost'); });
       }
       // Done or WhatsApp from a list row: the log form opens over the lead as soon as it has loaded
-      request('/leads/'+leadId).then(function(data){ paint(data); if(pendingLog){ var q=pendingLog; pendingLog=null; logActivity(data.lead,q[0],q[1],q[2],q[3]); } })
+      request('/leads/'+leadId).then(function(data){ paint(data); if(pendingLog){ var q=pendingLog; pendingLog=null; logActivity(data.lead,q[0],q[1],q[2],q[3]); }
+        else if(pendingPostpone){ var why=pendingPostpone; pendingPostpone=null; postponeDemo(data.lead,why); }
+        else if(pendingDo){ pendingDo=false; if(!closed(data.lead)) doPlanned(data.lead); } })
         .catch(function(err){ toast(err.message||'Could not open the lead'); p.close(null); });
     }
 
@@ -2996,7 +3035,7 @@
     if(window.SalesCrm){ window.SalesCrm.openLead=openLead; window.SalesCrm.reload=load; }
     renderTabs();
     var ready=request('/me').then(function(data){
-      state.role=data.role; state.me=data.me||{}; state.plan=data.plan||null; outboxWho=String(state.me.email||'').toLowerCase();
+      state.role=data.role; state.me=data.me||{}; state.plan=data.plan||null; state.promises=data.promises||null; outboxWho=String(state.me.email||'').toLowerCase();
       request('/ai/status').then(function(a){ state.ai=!!(a&&a.on); askBtn.hidden=coachBtn.hidden=!state.ai; }).catch(function(){ state.ai=false; });
       if(state.role==='OWNER'){ teamBtn.hidden=false; activityBtn.hidden=IS_OWNER_PORTAL; ownerField.hidden=false; ratingsBtn.hidden=false; }
       // a rep gets the same list for themselves: My history (founder 2026-10-26)
@@ -3008,6 +3047,7 @@
         // a comment email's button lands here: open that church
         var m=/^#lead-([0-9a-f-]{36})$/i.exec(window.location.hash||''); if(m){ try{ history.replaceState(null,'',window.location.pathname); }catch(_e){} openLead(m[1]); }
         loadNotifCount(); window.setInterval(function(){ if(!document.hidden) loadNotifCount(); }, 120000);
+        askWhatHappened(); window.setInterval(function(){ if(!document.hidden) askWhatHappened(); }, 300000);
       });
     }).catch(function(err){ meta.textContent=err.status===401||err.status===403?'Sign in again to see the pipeline.':"Couldn't load the pipeline."; if((err.status===401||err.status===403)&&opts.onSignedOut) opts.onSignedOut(); });
     return {reload:load,ready:ready,state:state};

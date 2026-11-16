@@ -22,6 +22,7 @@ import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVI
 import { buildLeadHealth } from "./sales-lead-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 import { createSignupHandoff, signupStatus, settleSignupHandoffs, repBestHours } from "./sales-rep-tools.js";
+import { recordPromise, promiseScore, unresolvedAppointments } from "./sales-promises.js";
 import { IDEA_AREAS, IDEA_STATUSES, IDEA_COLUMNS, IDEA_FROM, ideaInput, insertIdea } from "./sales-ideas.js";
 import { eventOf, repEvents, guardBooking, forcedNote, planFreeSlots, freeTimes, repsFreeForLead, stepKind, drivingBlocks, clashesFor, isAppointment } from "./sales-calendar.js";
 
@@ -1101,9 +1102,20 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     wrap(async (req, res) => {
       const me = await loadActor(req);
       const { calendarToken, ...safe } = me;
-      res.json({ role: isRep(req) ? "SALES" : "OWNER", me: { ...safe, calendarUrl: calendarUrl(calendarToken) }, plan: isRep(req) ? await repPlan(me.email) : null });
+      // kept promises (founder 2026-11-16): the rep's week, and a demo or visit whose time passed with nothing said
+      const noTable = (err) => { if (err?.code !== "42P01") console.error("[sales] promises", err?.message || err); return null; };
+      const promises = isRep(req) ? ((await promiseScore(db, { repEmail: me.email }).catch(noTable)) || {}).mine || null : null;
+      const unresolved = isRep(req) ? (await unresolvedAppointments(db, me.email).catch(noTable)) || [] : [];
+      res.json({ role: isRep(req) ? "SALES" : "OWNER", me: { ...safe, calendarUrl: calendarUrl(calendarToken) }, plan: isRep(req) ? await repPlan(me.email) : null, promises, unresolved });
     })
   );
+
+  // Kept promises this week (founder 2026-11-16): a rep sees their own, the owner every rep's, with what is not done
+  router.get("/sales/promises", requireSales, wrap(async (req, res) => {
+    const me = await loadActor(req);
+    const data = await promiseScore(db, { repEmail: isRep(req) ? me.email : null }).catch((err) => { if (err?.code === "42P01") return { reps: [], mine: null }; throw err; });
+    res.json({ from: data.from || null, to: data.to || null, reps: data.reps, mine: data.mine });
+  }));
 
   // A new rep's first 30 days (founder 2026-10-09, batch 4): what to do, and what the records show done by themselves.
   const PLAN_ITEMS = Object.freeze([
@@ -2235,6 +2247,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         await logActivity(t, lead.id, { kind: "STAGE", note, actorEmail: me.email || actor(req) });
         if (booked.forced) await logActivity(t, lead.id, { kind: "NOTE", note: forcedNote(booked.clashes), actorEmail: me.email || actor(req) });
       });
+      await recordPromise(db, { leadId: lead.id, ownerEmail: lead.ownerEmail, step: lead.nextStep || "Demo", at: when, madeBy: me.email || actor(req) }).catch((err) => { if (err?.code !== "42P01") console.error("[sales] promise", err?.message || err); });
       const updated = present(await loadLead(req, lead.id));
       // the owner sees a cooling church on the CRM; the rep is told here
       res.json({ lead: updated, cooling: updated.cooling });
@@ -2447,6 +2460,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       // A rep who hands a lead away can no longer load it; the owner role always can.
       const params = [lead.id];
       const fresh = await db.oneOrNone(`select ${LEAD_COLUMNS} ${LEAD_FROM} where l.id = $1`, params);
+      if (has("nextStep") || has("nextStepAt")) await recordPromise(db, { leadId: lead.id, ownerEmail: fresh.ownerEmail, step: fresh.nextStep, at: fresh.nextStepAt, madeBy: actor(req), repChose: isRep(req) })
+        .catch((err) => { if (err?.code !== "42P01") console.error("[sales] promise", err?.message || err); });
       res.json({ lead: present(fresh), moved: booked.moved || null });
     })
   );
@@ -2465,6 +2480,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       let note = text(body.note, 2000);
       if (kind === "NOTE" && !note) throw failure(400, "Write the note first.");
       const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+      // the step the rep set themselves, with its time, is a promise (founder 2026-11-16); a step Churpay plans is not
+      const promisedStep = has("nextStep") && parseWhen(body.nextStepAt) ? text(body.nextStep, 160) : "";
       const clientRef = text(body.clientRef, 80) || null;
       // "Demo done" with what happened in it (founder 2026-10-12): who was there, their questions, the plan they lean
       // to and when they decide; the plan they lean to becomes the lead's plan interest
@@ -2526,6 +2543,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         body.nextStepAt = booked.at.toISOString();
       }
 
+      // a promise is a dated step (founder 2026-11-16): after talking to a church the rep says what happens next and
+      // when. The CRM's form asks for it (needsNext); entries queued offline by an older form are let through.
+      if (body.needsNext === true && isRep(req) && !["WON", "LOST"].includes(String(lead.stage || "").toUpperCase())) {
+        const stepAfter = has("nextStep") ? text(body.nextStep, 160) : text(lead.nextStep, 160);
+        const atAfter = has("nextStepAt") ? parseWhen(body.nextStepAt) : lead.nextStepAt;
+        if (!stepAfter || !atAfter || new Date(atAfter).getTime() < Date.now() - 5 * 60000) throw failure(422, "Say what happens next and when before saving: a promise to the church needs a date.");
+      }
+
       await db.tx(async (t) => {
         const activity = await t.one(
           `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place, client_ref, chat) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,''),$9,$10::jsonb) returning id`,
@@ -2583,7 +2608,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         }
       });
       warmAfterEntry(req, lead.id, note || (Array.isArray(body.chat) ? body.chat.map((m) => m?.text).join(" ") : ""));
-      res.status(201).json({ lead: present(await loadLead(req, lead.id)), moved: booked.moved || null });
+      const saved = await loadLead(req, lead.id);
+      // the promise this entry kept is closed, and the step the rep set is the next one
+      await recordPromise(db, { leadId: lead.id, ownerEmail: saved.ownerEmail, step: saved.nextStep, at: saved.nextStepAt, madeBy: actor(req),
+        repChose: !!promisedStep && promisedStep === text(saved.nextStep, 160) }).catch((err) => { if (err?.code !== "42P01") console.error("[sales] promise", err?.message || err); });
+      res.status(201).json({ lead: present(saved), moved: booked.moved || null });
     })
   );
 
@@ -3388,10 +3417,14 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const board = rows
         .map((r) => ({ ...r, payingTarget: Number(r.payingTarget ?? 10) }))
         .sort((a, b) => b.paying - a.paying || b.signups - a.signups || b.demos - a.demos);
-      const mine = board.find((r) => r.email === me.email) || null;
+      // promises kept on their day this week (founder 2026-11-16): a rep's own, and each rep's for the owner
+      const kept = await promiseScore(db, { repEmail: isRep(req) ? me.email : null }).catch(() => ({ reps: [] }));
+      const keptOf = (email) => { const k = kept.reps.find((x) => x.email === String(email || "").toLowerCase()); return k ? { kept: k.kept, late: k.late, missed: k.missed, total: k.total, rate: k.rate } : null; };
+      const found = board.find((r) => r.email === me.email) || null;
+      const mine = found ? { ...found, promises: keptOf(found.email) } : null;
       // reps see the whole team's paying churches and signups (the leaderboard), not each other's activity counts
       const leaderboard = board.map((r, i) => ({ rank: i + 1, name: r.name, you: r.email === me.email, paying: r.paying, signups: r.signups, payingTarget: r.payingTarget,
-        ...(isRep(req) ? {} : { email: r.email, visits: r.visits, demos: r.demos, demosHeld: r.demosHeld }) }));
+        ...(isRep(req) ? {} : { email: r.email, visits: r.visits, demos: r.demos, demosHeld: r.demosHeld, promises: keptOf(r.email) }) }));
       res.json({ month: month.slice(0, 7), targets: SCORE_TARGETS, me: mine, leaderboard });
     })
   );
