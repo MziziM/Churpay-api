@@ -79,7 +79,7 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
         {label}
       </Text>
       {hint ? (
-        <Text numberOfLines={1} style={{ color: isAction ? "rgba(255,255,255,0.7)" : NLC.muted, fontFamily: NLF.regular, fontSize: nls(11), marginTop: nls(1) }}>
+        <Text numberOfLines={1} style={{ color: isAction ? NLC.onInkMuted : NLC.muted, fontFamily: NLF.regular, fontSize: nls(11), marginTop: nls(1) }}>
           {hint}
         </Text>
       ) : null}
@@ -389,14 +389,14 @@ export const CardArt = ({ kind = "card", width = ui(46) }) => {
   if (kind === "new") {
     return (
       <Svg width={width} height={h} viewBox="0 0 46 31">
-        <Rect x="1" y="1" width="44" height="29" rx="5" fill="#FFFFFF" stroke="#121514" strokeWidth="1.4" strokeDasharray="3 2.5" />
+        <Rect x="1" y="1" width="44" height="29" rx="5" fill={NLC.white} stroke={NLC.ink} strokeWidth="1.4" strokeDasharray="3 2.5" />
         <Path d="M23 10v11M17.5 15.5h11" stroke="#09A895" strokeWidth="2" strokeLinecap="round" />
       </Svg>
     );
   }
   return (
     <Svg width={width} height={h} viewBox="0 0 46 31">
-      <Rect x="0.5" y="0.5" width="45" height="30" rx="5" fill="#121514" />
+      <Rect x="0.5" y="0.5" width="45" height="30" rx="5" fill={NLC.slab} />
       <Rect x="6" y="9" width="9" height="7" rx="1.5" fill="#9ED9CF" />
       <Rect x="6" y="21" width="16" height="2.4" rx="1.2" fill="#5B6360" />
       {kind === "visa" ? <SvgText x="40" y="25" textAnchor="end" fontSize="8" fontWeight="700" fontStyle="italic" fill="#FFFFFF">VISA</SvgText> : null}
@@ -478,7 +478,7 @@ export const AltRow = ({ actions = [], style }) => {
       {shown.map((a, i) => (
         <Pressable key={`${a.label}-${i}`} accessibilityRole="button" onPress={a.onPress} hitSlop={ui(4)}
           style={({ pressed }) => ({ height: nls(32), paddingHorizontal: nls(13), borderRadius: 999, borderWidth: 1, borderColor: NLC.line, backgroundColor: NLC.white, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
-          <Text numberOfLines={1} style={{ color: a.danger ? "#B3261E" : a.muted ? NLC.muted : NLC.ink, fontFamily: NLF.medium, fontSize: nls(13) }}>{a.label}</Text>
+          <Text numberOfLines={1} style={{ color: a.danger ? NLC.danger : a.muted ? NLC.muted : NLC.ink, fontFamily: NLF.medium, fontSize: nls(13) }}>{a.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -610,11 +610,11 @@ export const ChipRow = ({ options = [], value, onChange, style }) => {
 /** Member card: an ink card with the person, their church and two facts (no warm disc). */
 export const MemberCard = ({ name, church, avatar, stats = [], footer, style }) => {
   return (
-    <View style={[{ backgroundColor: NLC.ink, borderRadius: nls(20), padding: nls(16), gap: nls(12), overflow: "hidden" }, style]}>
+    <View style={[{ backgroundColor: NLC.slab, borderRadius: nls(20), padding: nls(16), gap: nls(12), overflow: "hidden" }, style]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: nls(12) }}>
         {avatar}
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text numberOfLines={1} style={{ color: NLC.white, fontFamily: NLF.semibold, fontSize: nls(17) }}>{name}</Text>
+          <Text numberOfLines={1} style={{ color: NLC.pure, fontFamily: NLF.semibold, fontSize: nls(17) }}>{name}</Text>
           {church ? <Text numberOfLines={1} style={{ color: NLC.darkMuted, fontFamily: NLF.regular, fontSize: nls(13) }}>{church}</Text> : null}
         </View>
       </View>
@@ -623,7 +623,7 @@ export const MemberCard = ({ name, church, avatar, stats = [], footer, style }) 
           {stats.map((st, i) => (
             <View key={`${st.label}-${i}`} style={{ flex: 1 }}>
               <Text style={{ color: NLC.darkMuted, fontFamily: NLF.mono, fontSize: nls(11), letterSpacing: nls(11) * 0.07, textTransform: "uppercase" }}>{st.label}</Text>
-              <Text numberOfLines={1} style={{ color: NLC.white, fontFamily: NLF.medium, fontSize: nls(15) }}>{st.value}</Text>
+              <Text numberOfLines={1} style={{ color: NLC.pure, fontFamily: NLF.medium, fontSize: nls(15) }}>{st.value}</Text>
             </View>
           ))}
         </View>

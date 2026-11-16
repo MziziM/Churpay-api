@@ -1,10 +1,18 @@
 import { useColorScheme } from "react-native";
 import { Brand } from "../../../brand/brand";
 import { ui } from "./scale";
+import { forcedSchemeNow } from "../newlook/tokens";
+
+/** "light" or "dark": the phone's setting, unless a tablet mode holds the app light. */
+export const useScheme = () => {
+  const colorScheme = useColorScheme();
+  return forcedSchemeNow() || (colorScheme === "dark" ? "dark" : "light");
+};
 
 export const useTheme = () => {
   const colorScheme = useColorScheme();
-  const scheme = colorScheme === "dark" ? "dark" : "light";
+  // one answer for the whole app: the phone's setting, unless a tablet mode holds the app light (see tokens.js)
+  const scheme = forcedSchemeNow() || (colorScheme === "dark" ? "dark" : "light");
   const palette = Brand.colors[scheme] || Brand.colors.light;
   const scaled = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, typeof v === "number" ? ui(v) : v]));
   const spacing = scaled({

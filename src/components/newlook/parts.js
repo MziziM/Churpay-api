@@ -32,7 +32,7 @@ export function StatusWord({ children, need = false, dark = false, style }) {
   return (
     <Text
       style={[
-        { fontFamily: need ? F.bold : F.medium, fontSize: s(13.5), color: need ? (dark ? C.white : C.ink) : dark ? C.darkMuted : C.muted },
+        { fontFamily: need ? F.bold : F.medium, fontSize: s(13.5), color: need ? (dark ? C.pure : C.ink) : dark ? C.darkMuted : C.muted },
         style,
       ]}
     >
@@ -152,7 +152,7 @@ export function CircleButton({ children, onPress, label, dark = false }) {
         hit(st),
       ]}
     >
-      {typeof children === "string" ? <Text style={{ fontSize: s(16), color: dark ? C.white : C.ink }}>{children}</Text> : children}
+      {typeof children === "string" ? <Text style={{ fontSize: s(16), color: dark ? C.pure : C.ink }}>{children}</Text> : children}
     </Pressable>
   );
 }
@@ -240,8 +240,8 @@ export function HeaderCard({ illo, title, onBack, right, pills, pill, onPill, da
             ←
           </CircleButton>
         ) : null}
-        {illo ? <Drawing id={illo} width={s(40)} paper={dark ? C.darkCard : C.white} ink={dark ? C.white : undefined} /> : null}
-        <Text style={{ flex: 1, fontFamily: F.semibold, fontSize: s(21), letterSpacing: -s(21) * 0.02, color: dark ? C.white : C.ink }} numberOfLines={1}>
+        {illo ? <Drawing id={illo} width={s(40)} paper={dark ? C.darkCard : C.white} ink={dark ? C.pure : undefined} /> : null}
+        <Text style={{ flex: 1, fontFamily: F.semibold, fontSize: s(21), letterSpacing: -s(21) * 0.02, color: dark ? C.pure : C.ink }} numberOfLines={1}>
           {title}
         </Text>
         {right || null}
@@ -270,7 +270,7 @@ export function HomeCard({ coverUri, coverFocus, logoUri, initials, churchName, 
       {hasCover ? <CoverPhoto uri={coverUri} focus={coverFocus} height={s(140)} /> : null}
       {hasLogo ? (
         <View
-          style={{ marginTop: hasCover ? -s(48) : s(18), width: s(96), height: s(96), borderRadius: s(48), backgroundColor: C.white, borderWidth: 4, borderColor: C.white, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
+          style={{ marginTop: hasCover ? -s(48) : s(18), width: s(96), height: s(96), borderRadius: s(48), backgroundColor: C.pure, borderWidth: 4, borderColor: C.white, overflow: "hidden", alignItems: "center", justifyContent: "center" }}
         >
           <Image source={{ uri: logoUri }} style={{ width: s(80), height: s(80) }} resizeMode="contain" accessibilityLabel={churchName} />
         </View>

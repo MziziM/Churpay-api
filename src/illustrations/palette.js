@@ -4,6 +4,8 @@
 // one. Art still drawn in roles (il-sunday, until its screens move to the new look) keeps the old role colours;
 // churpay-teal borrows Soweto sunset's roles for it, so that art looks as it did.
 import React, { createContext, useContext, useMemo } from 'react';
+import { useColorScheme } from 'react-native';
+import { forcedSchemeNow } from '../components/newlook/tokens';
 import palettes from '../../brand/illustration-palettes.json';
 
 export const DEFAULT_PALETTE = 'churpay-teal';
@@ -40,10 +42,10 @@ export function resolvePalette(name = DEFAULT_PALETTE, dark = false) {
   return c;
 }
 
-const IllustrationContext = createContext({ palette: DEFAULT_PALETTE, dark: false });
+const IllustrationContext = createContext({ palette: DEFAULT_PALETTE, dark: undefined });
 
 /** Wrap the app once; pass the church's `illustrationPalette` setting and the colour scheme. */
-export function IllustrationProvider({ palette = DEFAULT_PALETTE, dark = false, children }) {
+export function IllustrationProvider({ palette = DEFAULT_PALETTE, dark, children }) {
   const value = useMemo(() => ({ palette: palette || DEFAULT_PALETTE, dark }), [palette, dark]);
   return <IllustrationContext.Provider value={value}>{children}</IllustrationContext.Provider>;
 }
@@ -51,7 +53,10 @@ export function IllustrationProvider({ palette = DEFAULT_PALETTE, dark = false, 
 export function usePalette(paletteOverride, darkOverride) {
   const ctx = useContext(IllustrationContext);
   const palette = paletteOverride || ctx.palette;
-  const dark = darkOverride ?? ctx.dark;
+  // no one said light or dark: the drawing follows the phone, like the page it sits on (a dark line on a dark card
+  // was invisible). The door and kids tablets are held light.
+  const phone = useColorScheme();
+  const dark = darkOverride ?? ctx.dark ?? (forcedSchemeNow() || phone) === 'dark';
   return useMemo(() => resolvePalette(palette, dark), [palette, dark]);
 }
 

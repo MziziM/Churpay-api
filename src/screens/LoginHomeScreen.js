@@ -212,21 +212,20 @@ export default function LoginHomeScreen({ navigation }) {
   };
 
   return (
-    // the new-look welcome is always light (NLC), so its drawings stay light in dark mode too; dark drawings on its
-    // white tiles came out washed out (founder 2026-11-15: "it fails in dark mode")
-    <IllustrationProvider palette={church?.illustrationPalette || "churpay-teal"} dark={false}>
+    // the welcome follows the phone: light page with dark drawings, or dark page with light ones (founder 2026-11-16:
+    // "can we fix dark mode on apps")
+    <IllustrationProvider palette={church?.illustrationPalette || "churpay-teal"} dark={scheme === "dark"}>
       <Screen tabletWide tabletEdgeToEdge horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={NLC.paper} {...(church?.name ? churchTopScreenProps(visit?.look?.coverUrl) : {})}>
         {/* the church's own top, the same piece as member Home (founder 2026-11-11: "the login screen also",
             "uniformity is the order of the day"): its cover edge to edge, its logo, name and welcome line. The
             street drawing (church and car) is gone. No church remembered yet: the Churpay wordmark. */}
-        {/* this page is light in dark mode too: without a cover photo behind them, the clock and icons must be dark
-            (they were white on the light page, so invisible) */}
-        {screenFocused && !String(visit?.look?.coverUrl || "").trim() ? <StatusBar barStyle="dark-content" /> : null}
+        {/* without a cover photo behind them, the clock and icons take the page's opposite */}
+        {screenFocused && !String(visit?.look?.coverUrl || "").trim() ? <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"} /> : null}
         {church?.name ? (
           <ChurchTop churchName={church.name} coverUrl={visit?.look?.coverUrl} coverFocus={visit?.look?.coverFocus} logoUri={church.logoUrl} welcomeLine={visit?.look?.welcomeLine} pad={0} />
         ) : (
           <View style={{ alignItems: "center", paddingTop: ui(18), gap: ui(10) }}>
-            <Image source={wordmarkLight} style={{ width: ui(140), height: ui(32) }} resizeMode="contain" />
+            <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: ui(140), height: ui(32) }} resizeMode="contain" />
             <Illo id="ob-church" width={ui(72)} />
           </View>
         )}

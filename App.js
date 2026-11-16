@@ -10,7 +10,7 @@ import { IllustrationProvider, resolvePalette } from "./src/illustrations";
 import { NEWLOOK_FONTS } from "./src/components/newlook/fonts";
 import { ChurchTop, churchTopScreenProps } from "./src/components/newlook/ChurchTop";
 import * as NL from "./src/components/newlook/parts";
-import { C as NLC, F as NLF, s as nls } from "./src/components/newlook/tokens";
+import { C as NLC, F as NLF, s as nls, setForcedScheme } from "./src/components/newlook/tokens";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
 import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
@@ -68,7 +68,7 @@ import { BrandLogo, BrandMark } from "./src/components/ui/BrandLogo";
 import { ChurchLifeKioskRedesign } from "./src/kiosk/ChurchLifeKioskRedesign";
 import { LinkButton } from "./src/components/ui/LinkButton";
 import { LiquidGlassSurface } from "./src/components/ui/LiquidGlassSurface";
-import { useTheme } from "./src/components/ui/theme";
+import { useTheme, useScheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
 import { Brand } from "./brand";
 import { NoticeHost, NoticeCard, showNotice, appAlert } from "./src/components/ui/notice";
@@ -7304,7 +7304,7 @@ function IosGivingLinkScreen({ navigation }) {
 // Stay in the loop: one small sheet that asks for WhatsApp consent and phone notifications, with a Done word on the
 // one already on. Rendered inside I18nProvider so it can translate; the root decides when it shows.
 function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater }) {
-  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const scheme = useScheme();
   const palette = Brand.colors[scheme] || Brand.colors.light;
   // rendered outside the i18n provider: tr, the plain translate function, reads the current language
   if (!state) return null;
@@ -15512,9 +15512,9 @@ function ProfileScreen({ navigation, route }) {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    const check = async ({ quiet = false } = {}) => {
       try {
-        setBiometricLoading(true);
+        if (!quiet) setBiometricLoading(true);
         if (!biometricAllowed) {
           await safe(disableBiometricUnlockForSharedDevice());
           if (!cancelled) {
@@ -15536,13 +15536,33 @@ function ProfileScreen({ navigation, route }) {
           setBiometricEnabledState(!!enabled);
         }
       } finally {
-        if (!cancelled) setBiometricLoading(false);
+        if (!cancelled && !quiet) setBiometricLoading(false);
       }
-    })();
+    };
+    void check();
+    // back from the phone's settings with a new fingerprint or face: the button changes without leaving the page
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void check({ quiet: true });
+    });
     return () => {
       cancelled = true;
+      sub.remove();
     };
   }, [biometricAllowed, profile]);
+
+  // No fingerprint or face on the phone yet: Add biometric opens the phone's own screen for adding one.
+  const biometricNotEnrolled = !biometricSupported && /enrol/i.test(biometricSupportReason);
+  const onOpenBiometricSetup = async () => {
+    if (Platform.OS === "android") {
+      for (const action of ["android.settings.BIOMETRIC_ENROLL", "android.settings.FINGERPRINT_ENROLL", "android.settings.SECURITY_SETTINGS"]) {
+        try {
+          await Linking.sendIntent(action);
+          return;
+        } catch (_) {}
+      }
+    }
+    await safe(Linking.openSettings());
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -16234,13 +16254,34 @@ function ProfileScreen({ navigation, route }) {
         <>
           <Mon>{t("Unlock")}</Mon>
           <View style={{ gap: ui(8) }}>
-            {biometricSupported ? (
-              <OptToggle title={t("Biometric unlock")} text={t("Use your device biometrics when opening ChurPay.")} value={biometricEnabled} disabled={biometricLoading} onValueChange={onToggleBiometrics} />
-            ) : (
-              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
-                {biometricLoading ? t("Checking device biometrics…") : biometricSupportReason || t("Biometric unlock is not available on this device.")}
-              </Text>
-            )}
+            {/* founder 2026-11-16: "on security of app add button to add biometric". One row: the state as a word, the
+                thing to do as a button (Add biometric, or Remove once it is on). */}
+            <TxRow
+              icon="ob-phone"
+              title={t("Biometric unlock")}
+              meta={biometricSupported ? (biometricEnabled ? t("On") : t("Off")) : undefined}
+              trailing={
+                biometricSupported ? (
+                  biometricEnabled ? (
+                    <SmallButton tone="ghost" label={t("Remove")} onPress={() => onToggleBiometrics(false)} disabled={biometricLoading} />
+                  ) : (
+                    <SmallButton label={t("Add biometric")} onPress={() => onToggleBiometrics(true)} disabled={biometricLoading} />
+                  )
+                ) : biometricNotEnrolled && !biometricLoading ? (
+                  <SmallButton label={t("Add biometric")} onPress={onOpenBiometricSetup} />
+                ) : null
+              }
+            >
+              {biometricSupported ? null : (
+                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13.5) }}>
+                  {biometricLoading
+                    ? t("Checking device biometrics…")
+                    : biometricNotEnrolled
+                      ? t("No fingerprint or face on this phone yet.")
+                      : t("Biometric unlock is not available on this device.")}
+                </Text>
+              )}
+            </TxRow>
             {!requireCompletion ? (
               <>
                 <TxRow icon="ob-qr" title={t("Change password")} onPress={onOpenPasswordReset} />
@@ -22676,9 +22717,12 @@ const styles = StyleSheet.create({
 });
 
 function RootNavigator() {
-  const { palette, spacing, typography, scheme } = useTheme();
   const { token, profile, booting, logout } = useContext(AuthContext);
   const sessionToken = token || getToken();
+  // The door and kids tablets were drawn light only, so they stay light whatever the tablet is set to. Set before
+  // the colours are read, so this render and every screen under it agree.
+  setForcedScheme(!!sessionToken && isKioskMode(profile) ? "light" : null);
+  const { palette, spacing, typography, scheme } = useTheme();
   // The church's illustration palette from Admin › Branding. The member record carries no church details, so it is
   // read from /auth/church/me once a church member is signed in; Soweto sunset until then and for everyone else.
   const [churchPalette, setChurchPalette] = useState("churpay-teal");
@@ -23759,7 +23803,7 @@ class AppErrorBoundary extends React.Component {
 // centred card with a picture, the same words as before, and Try again as the main pill. Only plain pieces here, so it
 // still draws when a screen has broken.
 function AppCrashScreen({ message, onRetry }) {
-  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const scheme = useScheme();
   const palette = Brand.colors[scheme] || Brand.colors.light;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

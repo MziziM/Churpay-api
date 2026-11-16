@@ -4,5 +4,11 @@
     "title": "A tidier Purchase page",
     "body": "Finance › Purchase has its pages and buttons at the top: Requests, Suppliers, What we owe, Standing orders, Contracts, Rules, AGM report.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-16T18:00:00+02:00",
+    "title": "Dark mode in the apps",
+    "body": "The members', pastors' and church admin apps now go fully dark when the phone is in dark mode. Profile › Security has an Add biometric button for fingerprint or face unlock.",
+    "audience": "ALL"
   }
 ]

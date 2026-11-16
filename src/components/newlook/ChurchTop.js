@@ -41,7 +41,7 @@ export function ChurchTop({ churchName, coverUrl, coverFocus, logoUri, welcomeLi
   const logoSize = s(80);
   const logoMark = (
     <View
-      style={{ width: logoSize, height: logoSize, borderRadius: logoSize / 2, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", overflow: "hidden" }}
+      style={{ width: logoSize, height: logoSize, borderRadius: logoSize / 2, backgroundColor: logo ? C.pure : C.white, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", overflow: "hidden" }}
     >
       {logo ? (
         <Image source={{ uri: logo }} style={{ width: logoSize - s(14), height: logoSize - s(14) }} resizeMode="contain" accessibilityLabel={churchName} />

@@ -4,7 +4,8 @@
 // plain Alert. NoticeHost is rendered once at the app's root; appAlert() takes the same arguments as Alert.alert, so
 // any screen swaps one for the other, and it falls back to Alert when the host is not on screen.
 import React, { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useScheme } from "./theme";
 import { Brand } from "../../../brand/brand";
 import { ui } from "./scale";
 import { Illo } from "./sunset";
@@ -62,7 +63,7 @@ export function appAlert(title, message, buttons, options) {
 
 /** The pill buttons every pop-up uses: the main one dark and last; three or more (or long words) stack. */
 export function NoticeButtons({ actions = [], palette: given }) {
-  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const scheme = useScheme();
   const palette = given || Brand.colors[scheme] || Brand.colors.light;
   const list = actions.filter(Boolean);
   const stacked = list.length > 2 || list.some((a) => String(a.label || "").length > 18);
@@ -107,7 +108,7 @@ export function NoticeButtons({ actions = [], palette: given }) {
  * then whatever the pop-up needs (fields, a switch, a list) and the pill buttons. Put it inside a transparent Modal.
  */
 export function NoticeCard({ illo = "ob-bell", title, subtitle, text, children, actions = [], scroll = true }) {
-  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const scheme = useScheme();
   const palette = Brand.colors[scheme] || Brand.colors.light;
   const Body = scroll ? ScrollView : View;
   const bodyProps = scroll ? { style: { flexGrow: 0 }, contentContainerStyle: { gap: ui(12) }, keyboardShouldPersistTaps: "handled" } : { style: { gap: ui(12) } };
