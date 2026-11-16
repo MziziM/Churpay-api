@@ -347,7 +347,9 @@ tbody tr:hover td{background:var(--page)}
 .cw canvas{--chart-line:var(--art)}
 .empty-state:not(.sunset){flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 8px 10px}
 .empty-state:not(.sunset) > i{font-size:0;width:72px;height:68px;background:var(--art-pale2);border-radius:20px;display:grid;place-items:center;position:relative}
-.empty-state:not(.sunset) > i::after{content:"";width:44px;height:41px;background:url("/admin/illustrations/ob-cert.svg") center/contain no-repeat}
+/* the empty picture is the new look's certificate (founder 2026-11-16: empty Transactions tabs in the owner portal
+   "uses old ui"): it was the sunset drawing with the coral seal, on every empty list in both portals */
+.empty-state:not(.sunset) > i::after{content:"";width:48px;height:48px;background:url("/admin/illustrations/nl-empty.svg") center/contain no-repeat}
 .empty-state b{font-weight:500;color:var(--ink);font-size:14px}
 .empty-state.failed{flex-direction:row;text-align:left;background:#FBE9E5;border-radius:16px;padding:12px 14px;gap:12px}
 .empty-state.failed > i{width:34px;height:34px;background:transparent;border-radius:0}

@@ -734,7 +734,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   }
   function memberName(m){ return String(pick(m,'fullName','name','email','phone')||'Member'); }
   function memberLastActive(m){ return formatDateShort(pick(m,'lastActiveAt','lastSeenAt','createdAt')); }
-  function refundActions(row){ return BetaTables.actionButtons([{label:'Refund',action:'refund',cls:'ghost',disabled:!row.id,extra:{'super-refund-id':row.id}}]); }
+  // Refund is offered only on a payment that was received and has no refund yet (founder 2026-11-16: the "Didn't go
+  // through" and "Refunds" tabs). Rows from other lists carry no bucket and keep the button.
+  function refundActions(row){ if(row.bucket && row.bucket!=='received') return make('span',''); return BetaTables.actionButtons([{label:'Refund',action:'refund',cls:'ghost',disabled:!row.id,extra:{'super-refund-id':row.id}}]); }
   function directoryChurchCell(c){
     var name=churchName(c), id=churchId(c);
     var ini=name.replace(/^(the|a)\s+/i,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w.charAt(0); }).join('').toUpperCase()||'C';
@@ -2951,13 +2953,21 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     await loadPage(offset);
   }
   function platformTransactionRecord(t){
-    return { id:String(pick(t,'id','transactionId')||''), church:String(pick(t,'churchName','church_name')||'Church'), giver:String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving'), method:labelize(pick(t,'provider','channel','paymentMethod'),'Method'), amount:formatMoney(amountValue(t)), status:labelize(pick(t,'status','state'),'Paid') };
+    return { id:String(pick(t,'id','transactionId')||''), church:String(pick(t,'churchName','church_name')||'Church'), giver:String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving'), method:labelize(pick(t,'provider','channel','paymentMethod'),'Method'), amount:formatMoney(amountValue(t)), status:platformTxStatusWord(t), bucket:platformTxBucket(t) };
+  }
+  // a refunded payment says so, instead of the "Received" it had before the refund
+  function platformTxStatusWord(t){
+    var refund=String(pick(t,'refundStatus')||'').toUpperCase();
+    if(refund && refund!=='NONE') return 'Refund '+labelize(refund,'requested').toLowerCase();
+    return labelize(pick(t,'status','state'),'Paid');
   }
 
   function renderPlatformTransactionRows(body, transactions, limit, offset){
     clear(body);
     transactions=arrayOf(transactions);
-    if(!transactions.length){ emptyRow(body,6,'No transactions loaded'); return; }
+    // an empty status tab says so in its own words; "No transactions loaded" is only true of the whole list
+    var txTab=(window.betaLive&&window.betaLive.txFilter)||'all';
+    if(!transactions.length){ emptyRow(body,6,txTab==='failed'?'No failed payments':txTab==='refunds'?'No refunds':txTab==='onway'?'Nothing on its way':txTab==='received'?'Nothing received yet':'No transactions loaded'); return; }
     offset=previewOffset(offset,transactions.length,limit);
     renderTable(body, TABLE_COLUMNS.suTxBody, transactions.slice(offset, limit ? offset+limit : transactions.length).map(platformTransactionRecord), 'No transactions loaded', {noPaging:true});
   }
