@@ -2278,8 +2278,11 @@
       if (IS_ADMIN) {
         var oldA = $(':scope > .hd-acts', hd);
         var rowA = $$('.section-page-generated > .card > .page-actions:not(.directory-pager):not(.beta-table-foot)', panel).filter(function (r) { var sec = r.closest('.section-page-generated'); return sec && sec.offsetParent !== null && !sec.hidden; })[0];
+        // an overview page keeps its buttons in a loose row above its figures; they go on the header card as well, so
+        // every page has its buttons in the same place (founder 2026-11-16: the blocks were not consistent)
+        if (!rowA) rowA = $$(':scope > .sunset-overview > .sunset-page-head > .acts', panel).filter(function (r) { var ov = r.closest('.sunset-overview'); return ov && !ov.hidden && ov.offsetParent !== null; })[0];
         if (!rowA) { if (oldA) oldA.parentNode.removeChild(oldA); return; }
-        var btnsA = $$('button, a.btn', rowA).filter(function (b) { return !b.hidden && b.textContent.trim(); });
+        var btnsA = $$('button, a.btn, a.chip', rowA).filter(function (b) { return !b.hidden && b.textContent.trim(); });
         if (!btnsA.length) { if (oldA) oldA.parentNode.removeChild(oldA); rowA.classList.remove('hd-docked'); return; }
         var sigA = btnsA.map(function (b) { return (b.classList.contains('primary') ? '*' : '') + b.textContent.trim(); }).join('|');
         rowA.classList.add('hd-docked');

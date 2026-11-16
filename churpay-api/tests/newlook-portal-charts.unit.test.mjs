@@ -38,3 +38,13 @@ test("report bars over time highlight only the latest period", () => {
   const ages = reports.split("\n").find((l) => l.includes("title: 'Ages'"));
   assert.ok(ages && !/chart\(\{ title: 'Ages'[^}]*titles:/.test(ages), "the ages chart is not a time chart");
 });
+
+// Founder 2026-11-16: "these inconsistency in blocks, use our bigger blocks". A page's figures are the same block as
+// its cards, and an overview's own buttons go on the header card like every other page's.
+test("figure tiles are the bigger card block, and overview buttons dock on the header card", () => {
+  assert.match(css, /\.panel \.ov-tile\{border:0!important;border-radius:22px!important;box-shadow:var\(--shadow\)!important;padding:16px 18px!important/);
+  assert.match(css, /\.panel \.ov-tiles\{gap:14px!important/);
+  assert.match(css, /\.sunset-page-head:has\(> \.acts\.hd-docked\)\{display:none!important\}/);
+  assert.match(sunset, /if \(!rowA\) rowA = \$\$\(':scope > \.sunset-overview > \.sunset-page-head > \.acts', panel\)/);
+  assert.match(sunset, /\$\$\('button, a\.btn, a\.chip', rowA\)/);
+});

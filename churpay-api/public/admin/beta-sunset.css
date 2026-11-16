@@ -2266,3 +2266,10 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 .panel .bricks:not(.wide){height:8px!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__bar{height:8px!important;border-radius:3px!important;background:var(--art-pale)!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__bar span{background:var(--art)!important}
+
+/* One block everywhere in the church portal (founder 2026-11-16: "these inconsistency in blocks, use our bigger blocks"):
+   a page's figures are the same white block as its cards (22px corners, soft shadow, no outline, the cards' spacing)
+   instead of a smaller outlined tile, and an overview's own buttons sit on the header card like every other page's */
+.panel .ov-tiles{gap:14px!important;margin:0 0 14px!important}
+.panel .ov-tile{border:0!important;border-radius:22px!important;box-shadow:var(--shadow)!important;padding:16px 18px!important;background:var(--card)!important}
+.sunset-page-head:has(> .acts.hd-docked){display:none!important}
