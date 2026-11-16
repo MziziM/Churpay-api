@@ -207,11 +207,11 @@
   function stepOne() {
     var p = state.packResult, d = state.detail, sel = d && d.batch;
     var body = '<div class="sub" style="margin-top:8px">From Church Center or any other app, export CSV files and choose them all at once: <b>People</b> (with Person ID, household and campus), <b>Groups</b> members, <b>Giving</b> donations, <b>Serving teams</b> (team, position such as Drums or Keys, start date, leader) and <b>Service plans</b> (date, time, the running order, and who served in which position with their answer). People, teams and positions already on Churpay are linked, not added twice.</div>' +
-      '<div class="sub" style="margin-top:6px">No ready export? Fill in a blank file: <a href="#" data-mig-template="people">People</a> · <a href="#" data-mig-template="serving">Serving teams</a> · <a href="#" data-mig-template="plans">Service plans</a></div>' +
+      '<div class="sub" style="margin-top:8px">No ready export? Fill in a blank file:</div><div class="mig-acts"><button type="button" class="btn ghost sm" data-mig-template="people">People</button><button type="button" class="btn ghost sm" data-mig-template="serving">Serving teams</button><button type="button" class="btn ghost sm" data-mig-template="plans">Service plans</button></div>' +
       '<div style="margin-top:12px"><label class="fld"><span>Name this move</span><input data-mig-name maxlength="180" value="' + esc(state.name) + '"></label>' +
       '<label class="fld"><span>Dates in the files are written as</span><select data-mig-dates>' +
       [['MDY', 'Month / day / year (Church Center\'s usual)'], ['DMY', 'Day / month / year (most South African apps)'], ['ISO', 'Year-month-day, like 2026-09-27']].map(function (o) { return '<option value="' + o[0] + '"' + (state.dateFormat === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="fld"><span>' + (state.packFiles && state.packFiles.length ? 'Choose again to replace the ' + plural(state.packFiles.length, 'file') : 'Your files (CSV, choose them all)') + '</span><input type="file" multiple accept=".csv" data-mig-files></label></div>';
+      '<label class="fld"><span>' + (state.packFiles && state.packFiles.length ? 'Choose again to replace the ' + plural(state.packFiles.length, 'file') : 'Your files (CSV, choose them all)') + '</span><span class="mig-pick"><span class="btn ghost sm">Choose files</span><em>' + esc(state.packFiles && state.packFiles.length ? plural(state.packFiles.length, 'file') : 'No file chosen') + '</em></span><input type="file" multiple accept=".csv" data-mig-files hidden></label></div>';
     if (p) body += '<div class="rows">' + p.kinds.map(function (k) {
       var pk = PACK_KIND[k.kind];
       return '<div>' + svg(pk ? pk[1] : 'ob-more') + '<span><b>' + esc(k.name) + '</b><small>' + esc((pk ? pk[0] + ' file' : 'Not a file this move reads') + ' · ' + plural(k.rows, 'row')) + '</small></span>' + (pk ? stw('ok', 'Recognised', 'check') : stw('wait', 'Not recognised')) + '</div>';
@@ -414,7 +414,7 @@
     var fmt = state.mods.format, entities = Object.keys(fmt.importFields);
     var parsed = null, rows = null;
     var wrap = modal('Add a file to ' + b.name, 'A CSV from any system, or a prepared JSON file of records.',
-      '<label class="fld"><span>File (CSV or prepared JSON)</span><input type="file" name="file" accept=".csv,.json"></label>' +
+      '<label class="fld"><span>File (CSV or prepared JSON)</span><span class="mig-pick"><span class="btn ghost sm">Choose file</span><em data-mig-picked>No file chosen</em></span><input type="file" name="file" accept=".csv,.json" hidden></label>' +
       '<label class="fld half"><span>What the CSV holds</span><select name="entity">' + entities.map(function (x) { return '<option value="' + x + '">' + esc(kindName(x)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="fld half"><span>Dates are written as</span><select name="dates"><option value="ISO">Year-month-day</option><option value="MDY">Month / day / year</option><option value="DMY">Day / month / year</option></select></label>' +
       '<div class="sub" data-mig-mapnote style="margin:4px 0 8px">Choose a file to match its columns.</div><div data-mig-mapping></div>',
@@ -430,7 +430,7 @@
     }
     form.elements.entity.addEventListener('change', map);
     form.elements.file.addEventListener('change', function () {
-      var file = form.elements.file.files[0]; if (!file) return;
+      var file = form.elements.file.files[0]; var picked = form.querySelector('[data-mig-picked]'); if (picked) picked.textContent = file ? file.name : 'No file chosen'; if (!file) return;
       if (file.size > 20 * 1024 * 1024) { note.textContent = 'Split files larger than 20 MB into smaller exports.'; return; }
       file.text().then(function (text) {
         if (/\.json$/i.test(file.name)) {

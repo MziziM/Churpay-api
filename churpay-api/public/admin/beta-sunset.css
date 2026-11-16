@@ -2222,3 +2222,11 @@ html.portal-staff .panel .sales-crm-ic > i{display:inline-block!important;font-s
 /* a button the page hides stays hidden: the owner-side button rules (display:inline-flex !important) were showing
    buttons the code had hidden, such as Team activity under More tools once it became the Activity pill (2026-11-12) */
 html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]:not(#_),html.portal-staff .today-row [hidden]:not(#_){display:none!important}
+
+/* People › Migration (founder 2026-11-16: the page still had the browser's grey Choose files button and underlined
+   links): the blank files are buttons in a row, and the file choice is a portal button with what was chosen beside it */
+.mig-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.fld:has(> .mig-pick){cursor:pointer}
+.fld .mig-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:3px}
+.fld .mig-pick .btn{font-size:12px;color:var(--ink);background:var(--card)}
+.fld .mig-pick em{font-style:normal;font-size:13px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
