@@ -2941,6 +2941,7 @@
       function reload(){ return loadReps().then(paint).then(paintRegions); }
       // Regions (founder 2026-10-17: 'yes build regions'): where the churches are, and who services each place
       var regionsHost=make('div'); p.shell.insertBefore(regionsHost,calHost);
+      var regionsOpen={}; // which provinces are unfolded (founder 2026-11-16: 'can we fold these'); all folded to start
       function paintRegions(){
         return request('/regions').then(function(d){ clear(regionsHost);
           var c=make('div','card'); var h=make('div','sales-crm-head'); h.appendChild(make('h3','','Regions')); c.appendChild(h);
@@ -2948,14 +2949,26 @@
           var shown=(d.provinces||[]).filter(function(pv){ return pv.open+pv.won>0||pv.reps.length||pv.cities.some(function(ct){ return ct.reps.length; }); });
           if(!shown.length){ c.appendChild(make('p','table-count-note','No churches have a province yet')); regionsHost.appendChild(c); return; }
           shown.forEach(function(pv){
-            var rows=make('div','rows'); rows.style.marginBottom='12px';
+            var rows=make('div','rows'); rows.style.marginBottom='4px';
             var who=pv.reps.length?pv.reps.join(', ')+' (all of it)':'';
             var byCity=pv.cities.some(function(ct){ return ct.reps.length; });
-            rows.appendChild(illoRow('ob-globe',pv.province,pv.open+' open · '+pv.won+' won'+(pv.unowned?' · '+pv.unowned+' with no rep':'')+(pv.noCity?' · '+pv.noCity+' with no city':''),make('em','stw '+(who?'ok':byCity?'wait':(pv.open?'late':'off')),who||(byCity?'By city':'Nobody'))));
-            pv.cities.filter(function(ct){ return ct.open+ct.won>0||ct.reps.length; }).forEach(function(ct){
+            var cities=pv.cities.filter(function(ct){ return ct.open+ct.won>0||ct.reps.length; });
+            // the province is one row; its cities fold under it and open on a tap (the row is the button)
+            var right=make('span','sales-crm-quick'); right.appendChild(make('em','stw '+(who?'ok':byCity?'wait':(pv.open?'late':'off')),who||(byCity?'By city':'Nobody')));
+            var chev=cities.length?icon(regionsOpen[pv.province]?'chevron-up':'chevron-down'):null; if(chev) right.appendChild(chev);
+            var head=illoRow('ob-globe',pv.province,pv.open+' open · '+pv.won+' won'+(cities.length?' · '+cities.length+(cities.length===1?' city':' cities'):'')+(pv.unowned?' · '+pv.unowned+' with no rep':'')+(pv.noCity?' · '+pv.noCity+' with no city':''),right);
+            rows.appendChild(head);
+            var kids=[];
+            cities.forEach(function(ct){
               var names=ct.reps.length?ct.reps.join(', '):'';
               var r=illoRow('ob-church',ct.city,ct.open+' open · '+ct.won+' won'+(ct.unowned?' · '+ct.unowned+' with no rep':''),make('em','stw '+(names?'ok':(ct.open?'wait':'off')),names||'Nobody'));
-              r.style.marginLeft='24px'; rows.appendChild(r); });
+              r.style.marginLeft='24px'; r.hidden=!regionsOpen[pv.province]; kids.push(r); rows.appendChild(r); });
+            if(cities.length){
+              head.style.cursor='pointer'; head.setAttribute('role','button'); head.tabIndex=0; head.setAttribute('aria-expanded',regionsOpen[pv.province]?'true':'false');
+              var flip=function(){ var on=!regionsOpen[pv.province]; regionsOpen[pv.province]=on; kids.forEach(function(k){ k.hidden=!on; }); head.setAttribute('aria-expanded',on?'true':'false');
+                var fresh=icon(on?'chevron-up':'chevron-down'); right.replaceChild(fresh,chev); chev=fresh; };
+              head.addEventListener('click',flip); head.addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); flip(); } });
+            }
             c.appendChild(rows);
           });
           regionsHost.appendChild(c);
