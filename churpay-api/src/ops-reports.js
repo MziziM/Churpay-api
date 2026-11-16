@@ -268,15 +268,20 @@ const track = (pct, colour = C.teal) => {
 function renderTiles(b) {
   const cells = b.items.map((t) => {
     const bad = t.tone === "bad";
-    return `<td width="50%" valign="top" style="padding:5px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="email-panel" bgcolor="${C.paper}" style="border-collapse:separate;background:${C.paper};border-radius:16px;"><tr><td style="padding:14px 16px 15px;font-family:${F};">
+    return `<td class="email-tile" width="25%" valign="top" style="padding:5px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="email-panel" bgcolor="${C.paper}" style="border-collapse:separate;background:${C.paper};border-radius:16px;"><tr><td style="padding:14px 16px 15px;font-family:${F};">
       <div class="email-note" style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};margin:0 0 6px;">${esc(t.label)}</div>
       <div class="email-heading" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;line-height:1.15;color:${bad ? C.red : C.ink};font-variant-numeric:tabular-nums;">${esc(t.value)}</div>
       ${t.sub ? `<div class="email-note" style="font-size:13px;line-height:1.4;color:${bad ? C.red : C.muted};margin:4px 0 0;">${esc(t.sub)}</div>` : ""}
       ${t.pct !== undefined && t.pct !== null ? track(t.pct, bad ? C.red : C.teal) : ""}
     </td></tr></table></td>`;
   });
+  // four across on a wide screen; the shell's phone rule (.email-tile) folds them to two across
   const rows = [];
-  for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] || `<td width="50%" style="padding:5px;"></td>`}</tr>`);
+  for (let i = 0; i < cells.length; i += 4) {
+    const row = cells.slice(i, i + 4);
+    while (row.length < 4) row.push(`<td class="email-tile-gap" width="25%" style="padding:5px;"></td>`);
+    rows.push(`<tr>${row.join("")}</tr>`);
+  }
   return `${sectionTitle(b.title)}<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:0 -5px;width:calc(100% + 10px);">${rows.join("")}</table>`;
 }
 function renderRows(b) {
@@ -342,6 +347,7 @@ export async function runOpsReport(kind, { now = new Date(), force = false } = {
       notes: report.visual ? [] : notes,
       extraText: report.visual ? [...report.facts.map(([k, v]) => `${k}: ${v}`), ...notes] : [],
       extraHtml: report.visual ? renderReportVisual(report.visual) : "",
+      wide: !!report.visual,
       actionLabel: "Open the owner portal",
       actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/portal`,
     });

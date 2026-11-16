@@ -34,3 +34,17 @@ test("all three reports send the visual and keep every line in plain text", asyn
   assert.match(src, /extraText: report\.visual \? \[\.\.\.report\.facts/);
   assert.equal((src.match(/\bvisual[,:]/g) || []).length >= 3, true);
 });
+
+// Founder 2026-11-16: "it is narrow instead of being wide". Reports use a 760 card with four tiles across;
+// phones fold the tiles to two across. Every other email stays 560.
+test("report emails are wide; other emails stay 560", async () => {
+  const { buildBrandedInfoEmail } = await import("../src/email-branding.js");
+  const wide = buildBrandedInfoEmail({ headline: "x", intro: "y", extraHtml: renderReportVisual(sample), wide: true }).html;
+  assert.ok(wide.includes('width="760"') && !wide.includes('width="560"'));
+  assert.ok(wide.includes('class="email-tile" width="25%"'));
+  assert.match(wide, /max-width: 620px\) \{\s*\.email-tile \{ display: inline-block/);
+  const normal = buildBrandedInfoEmail({ headline: "x", intro: "y" }).html;
+  assert.ok(normal.includes('width="560"') && !normal.includes('width="760"'));
+  const src = await readFile(new URL("../src/ops-reports.js", import.meta.url), "utf8");
+  assert.match(src, /wide: !!report\.visual/);
+});

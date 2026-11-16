@@ -199,7 +199,10 @@ function renderShell({
   footerText = "Churpay",
   illustration = "",
   code = "",
+  wide = false,
 }) {
+  // reports with tiles and bars use a wider card; every other email stays 560
+  const shellWidth = wide ? 760 : 560;
   const safeAccent = resolveAccent(accent);
   const word = statusWordColor(safeAccent);
   const illo = resolveIllustration(illustration, { headline, statusPill, code });
@@ -222,6 +225,10 @@ function renderShell({
         .email-pad { padding-left: 20px !important; padding-right: 20px !important; }
         .email-code { font-size: 32px !important; letter-spacing: 6px !important; }
         .email-illo { width: 56px !important; height: 52px !important; }
+      }
+      @media screen and (max-width: 620px) {
+        .email-tile { display: inline-block !important; width: 50% !important; box-sizing: border-box !important; }
+        .email-tile-gap { display: none !important; }
       }
       @media (prefers-color-scheme: dark) {
         .email-body, .email-shell { background: #121514 !important; }
@@ -254,10 +261,10 @@ function renderShell({
     <table class="email-shell" role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="${BRAND.background}" style="border-collapse:collapse;background:${BRAND.background};">
       <tr>
         <td align="center" style="padding:28px 14px 36px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" width="560" style="border-collapse:collapse;max-width:560px;width:100%;">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="${shellWidth}" style="border-collapse:collapse;max-width:${shellWidth}px;width:100%;">
             <tr><td style="padding:0 4px 14px;">${renderLogo()}</td></tr>
           </table>
-          <table class="email-inner" role="presentation" cellpadding="0" cellspacing="0" width="560" bgcolor="${BRAND.card}" style="border-collapse:separate;border-spacing:0;max-width:560px;width:100%;background:${BRAND.card};border:1px solid ${BRAND.border};border-radius:22px;">
+          <table class="email-inner" role="presentation" cellpadding="0" cellspacing="0" width="${shellWidth}" bgcolor="${BRAND.card}" style="border-collapse:separate;border-spacing:0;max-width:${shellWidth}px;width:100%;background:${BRAND.card};border:1px solid ${BRAND.border};border-radius:22px;">
             <tr>
               <td class="email-pad" style="padding:34px 34px 6px;background:${BRAND.card};border-radius:22px 22px 0 0;">
                 <img class="email-illo" src="${illo}" alt="" width="64" height="64" style="display:block;width:64px;height:64px;border:0;margin:0 0 14px;" />
@@ -277,7 +284,7 @@ function renderShell({
               </td>
             </tr>
           </table>
-          <table role="presentation" cellpadding="0" cellspacing="0" width="560" style="border-collapse:collapse;max-width:560px;width:100%;">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="${shellWidth}" style="border-collapse:collapse;max-width:${shellWidth}px;width:100%;">
             <tr>
               <td class="email-footer" style="font-family:${FONT_BODY};padding:14px 8px 0;font-size:12.5px;line-height:1.5;color:${BRAND.muted};">
                 ${escapeHtml(footerText)} &middot; <a href="mailto:support@churpay.com" style="color:${BRAND.tealDark};text-decoration:none;font-weight:500;">support@churpay.com</a>
@@ -395,6 +402,7 @@ export function buildBrandedInfoEmail({
   accent = BRAND.teal,
   webBaseUrl = "https://churpay.com",
   illustration = "",
+  wide = false,
 }) {
   const detailRows = normalizeRows(details);
   const extraTextLines = (Array.isArray(extraText) ? extraText : [extraText]).map((entry) => normalize(entry)).filter(Boolean);
@@ -422,6 +430,7 @@ export function buildBrandedInfoEmail({
       actionUrl,
       webBaseUrl,
       illustration,
+      wide,
     }),
   };
 }
