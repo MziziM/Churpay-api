@@ -350,7 +350,7 @@
       '<div class="fld"><span>Notice the other side needs (days) and whether it renews by itself</span><div style="display:grid;gap:8px;grid-template-columns:1fr 2fr"><input name="noticeDays" inputmode="numeric" value="' + esc(c.noticeDays == null ? 30 : c.noticeDays) + '"><select name="autoRenews">' + opts([['false', 'Ends on the end date'], ['true', 'Renews by itself unless we give notice']], c.autoRenews ? 'true' : 'false') + '</select></div></div>' +
       '<div class="fld"><span>What it costs (optional)</span><div style="display:grid;gap:8px;grid-template-columns:1fr 1fr"><input name="amount" inputmode="decimal" value="' + esc(c.amount == null ? '' : c.amount) + '" placeholder="R"><select name="amountPeriod">' + opts([['MONTH', 'a month'], ['YEAR', 'a year'], ['ONCE', 'once']], c.amountPeriod || 'MONTH') + '</select></div></div>' +
       '<label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="2000">' + esc(c.notes || '') + '</textarea></label>' +
-      '<div class="fld"><span>The signed contract (PDF or photo)' + (c.filename ? ' · on file: ' + esc(c.filename) : '') + '</span><input name="cFile" type="file" accept="application/pdf,image/*">' + (c.filename ? '<div style="margin-top:6px"><button type="button" class="btn ghost sm" data-pu-cfile><i class="ti ti-file-text"></i> Open the contract</button></div>' : '') + '</div>' +
+      '<div class="fld"><span>The signed contract (PDF or photo)' + (c.filename ? ' · on file: ' + esc(c.filename) : '') + '</span>' + filePick('cFile') + '' + (c.filename ? '<div style="margin-top:6px"><button type="button" class="btn ghost sm" data-pu-cfile><i class="ti ti-file-text"></i> Open the contract</button></div>' : '') + '</div>' +
       '<div class="cal-error" hidden></div><div class="mf">' + (c.id && c.status === 'ACTIVE' && office() ? '<button type="button" class="btn ghost sm danger" data-pu-cend>Mark as ended</button>' : '') + '<span class="sp"></span><button type="button" class="btn ghost sm" data-pu-close>Cancel</button>' + (editable ? '<button type="submit" class="chip dark">Save</button>' : '') + '</div>');
     var form = $('form', wrap);
     wrap.addEventListener('click', function (e) {
@@ -491,6 +491,13 @@
 
   /* ---------- modals (centred, never closed by a tap outside) ---------- */
   function closeModal() { var m = document.getElementById('betaPuModal'); if (m) m.remove(); }
+  // a file choice is the portal's own button with the chosen file's name beside it, never the browser's grey one
+  // (founder 2026-11-16: the same piece as People › Migration); the input keeps its name, so every form reads it as before
+  function filePick(name) { return '<label class="fld pu-file"><span class="mig-pick"><span class="btn ghost sm">Choose file</span><em data-pu-picked>No file chosen</em></span><input name="' + name + '" type="file" accept="application/pdf,image/*" hidden></label>'; }
+  document.addEventListener('change', function (e) {
+    var inp = e.target; if (!inp || inp.type !== 'file' || !inp.closest || !inp.closest('.pu-file')) return;
+    var em = inp.closest('.pu-file').querySelector('[data-pu-picked]'); if (em) em.textContent = inp.files && inp.files[0] ? inp.files[0].name : 'No file chosen';
+  });
   function modal(title, sub, inner) {
     closeModal();
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaPuModal';
@@ -558,7 +565,7 @@
       parts.push('<div class="fld"><span>Add a quote</span><div style="display:grid;gap:8px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)">' +
         '<select name="supplierId">' + opts(s.map(function (y) { return [y.id, y.name]; }), '', s.length ? 'Choose the supplier' : 'Add a supplier first') + '</select>' +
         '<input name="amount" inputmode="decimal" placeholder="Price R">' + '<input name="deliveryDays" inputmode="numeric" placeholder="Days">' + '</div>' +
-        '<input name="qnote" maxlength="500" placeholder="Note (optional)" style="margin-top:8px"><input name="qlink" inputmode="url" maxlength="1000" placeholder="Link to the quote or the store\'s page (optional)" style="margin-top:8px"><input name="qfile" type="file" accept="application/pdf,image/*" style="margin-top:8px">' +
+        '<input name="qnote" maxlength="500" placeholder="Note (optional)" style="margin-top:8px"><input name="qlink" inputmode="url" maxlength="1000" placeholder="Link to the quote or the store\'s page (optional)" style="margin-top:8px">' + filePick('qfile') + '' +
         '<div style="margin-top:8px"><button type="button" class="chip" data-pu-addquote>Add the quote</button> <button type="button" class="btn ghost sm" data-pu-supplier="">New supplier</button></div></div>');
       parts.push(linksBlock(x, 'QUOTE'));
       parts.push('<label class="fld"><span>If there are fewer quotes than needed, why</span><input name="oneQuoteReason" maxlength="500" placeholder="Only one supplier in town"></label>');
@@ -808,7 +815,7 @@
       '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="radio" name="recvAll" value="1" checked style="width:auto;margin:0"> All of it is here</label>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:4px"><input type="radio" name="recvAll" value="0" style="width:auto;margin:0"> Only part of it came</label>' +
       '<input name="recvNote" maxlength="1000" placeholder="Note (say what is missing if only part came)" style="margin-top:8px">' +
-      '<span class="tiny" style="display:block;margin-top:8px">Photo or PDF of the delivery note</span><input name="recvFile" type="file" accept="application/pdf,image/*">' +
+      '<span class="tiny" style="display:block;margin-top:8px">Photo or PDF of the delivery note</span>' + filePick('recvFile') + '' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" name="recvAsset" style="width:auto;margin:0"> Add it to the asset register</label>' +
       '<div style="margin-top:8px"><button type="button" class="chip dark" data-pu-receive>Confirm it arrived</button></div></div>');
     else parts.push('<div class="fld"><span>Delivery</span><div class="rows">' + row('ob-clock', 'Not here yet', 'The person who asked confirms it when it arrives', 'wait', 'Waiting') + '</div></div>');
@@ -824,7 +831,7 @@
       '<input name="invNumber" maxlength="60" placeholder="Invoice number" value="' + esc(o.invoiceNumber || '') + '"><input name="invDate" type="date" value="' + esc(o.invoiceDate ? String(o.invoiceDate).slice(0, 10) : '') + '">' +
       '<input name="invAmount" inputmode="decimal" placeholder="Total R" value="' + esc(o.invoiceAmount || '') + '"><input name="invVat" inputmode="decimal" placeholder="VAT R (0 if none)" value="' + esc(o.invoiceVat || '') + '"></div>' +
       '<label class="tiny" style="display:block;margin-top:8px">Pay by (empty = the supplier\u2019s payment terms)<input name="invDue" type="date" value="' + esc(o.invoiceDueDate || '') + '" style="display:block;margin-top:4px"></label>' +
-      '<span class="tiny" style="display:block;margin-top:8px">The invoice as a PDF or photo</span><input name="invFile" type="file" accept="application/pdf,image/*">' +
+      '<span class="tiny" style="display:block;margin-top:8px">The invoice as a PDF or photo</span>' + filePick('invFile') + '' +
       '<div style="margin-top:6px"><button type="button" class="btn ghost sm" data-pu-readinv><i class="ti ti-sparkles"></i> Read the invoice</button> <span class="tiny" data-pu-readnote>CHUR AI fills in the numbers for you to check · one CHUR AI use</span></div>' +
       '<label data-pu-notdup style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" name="notDuplicate" style="width:auto;margin:0"> This is a different invoice</label>' +
       '<div style="margin-top:8px"><button type="button" class="chip" data-pu-invoice>' + (o.invoiceNumber ? 'Replace the invoice' : 'Add the invoice') + '</button></div>';
@@ -835,7 +842,7 @@
       var left = Math.max(0, (Number(o.invoiceAmount) || 0) - (Number(o.creditTotal) || 0));
       parts.push('<div class="fld"><span>Credit notes' + (Number(o.creditTotal) > 0 && !o.paidAt ? ' · ' + randCents(left) + ' left to pay' : '') + '</span>' + (notes ? '<div class="rows">' + notes + '</div>' : '') +
         (office() ? '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);margin-top:8px"><input name="cnNumber" maxlength="60" placeholder="Credit note number"><input name="cnDate" type="date"><input name="cnAmount" inputmode="decimal" placeholder="Amount R"></div>' +
-          '<input name="cnReason" maxlength="500" placeholder="What for, e.g. two chairs returned" style="margin-top:8px"><input name="cnFile" type="file" accept="application/pdf,image/*" style="margin-top:8px">' +
+          '<input name="cnReason" maxlength="500" placeholder="What for, e.g. two chairs returned" style="margin-top:8px">' + filePick('cnFile') + '' +
           '<div style="margin-top:8px"><button type="button" class="btn ghost sm" data-pu-credit>Add the credit note</button></div>' : '') + '</div>');
     }
     // payment
@@ -849,7 +856,7 @@
         : o.bankChangedSinceOrder ? '<p class="tiny" style="margin:6px 0 0">' + stw('late', 'Bank account changed after the order') + ' Phone the supplier on a number you already had to check it before you pay.</p>' : '';
       parts.push('<div class="fld"><span>Pay from the church\u2019s bank</span><div class="rows">' + row('ob-bank', (to.bankName || 'Bank') + ' · ' + (to.accountNumber || '') + (to.branchCode ? ' · branch ' + to.branchCode : ''), (to.accountHolder || '') + ' · ' + randCents(Math.max(0, (Number(o.invoiceAmount) || 0) - (Number(o.creditTotal) || 0))) + ' · reference ' + o.poNumber, o.bankReady ? 'ok' : 'late', o.bankReady ? 'Confirmed' : 'Check') + '</div>' + warn +
         '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px"><input name="paidOn" type="date" value="' + new Date().toISOString().slice(0, 10) + '"><input name="payRef" maxlength="120" placeholder="Reference used" value="' + esc(o.poNumber) + '"></div>' +
-        '<span class="tiny" style="display:block;margin-top:8px">Proof of payment (PDF or photo), sent to the supplier</span><input name="popFile" type="file" accept="application/pdf,image/*">' +
+        '<span class="tiny" style="display:block;margin-top:8px">Proof of payment (PDF or photo), sent to the supplier</span>' + filePick('popFile') + '' +
         '<div style="margin-top:8px"><button type="button" class="chip dark" data-pu-pay' + (o.bankReady ? '' : ' disabled') + '>Record the payment</button></div></div>');
     }
     return parts.join('');
@@ -860,9 +867,9 @@
     var rows = links.map(function (l) {
       var answered = kind === 'QUOTE' ? x.quotes.some(function (q) { return q.supplierId === l.supplierId && q.fromSupplier; }) : !!(x.order && x.order.invoiceNumber);
       return '<div>' + svg('ob-mail') + '<span><b>' + esc(l.supplierName) + '</b><small>' + (l.usedAt ? 'Sent back ' + esc(day(l.usedAt)) : 'Link made · not answered yet') + '</small></span>' +
+        '<div class="pu-acts">' + (answered ? stw('ok', kind === 'QUOTE' ? 'Quoted' : 'Invoiced') : stw('wait', 'Waiting')) +
         '<button type="button" class="btn ghost sm" data-pu-copy="' + esc(l.url) + '">Copy the link</button>' +
-        '<button type="button" class="btn ghost sm" data-pu-wa="' + esc(l.supplierId) + '" data-kind="' + kind + '">WhatsApp</button>' +
-        (answered ? stw('ok', kind === 'QUOTE' ? 'Quoted' : 'Invoiced') : stw('wait', 'Waiting')) + '</div>';
+        '<button type="button" class="btn ghost sm" data-pu-wa="' + esc(l.supplierId) + '" data-kind="' + kind + '">WhatsApp</button></div></div>';
     }).join('');
     if (kind === 'INVOICE') {
       if (!links.length) rows = '<div>' + svg('ob-mail') + '<span><b>' + esc(x.order.supplierName) + '</b><small>A link for the supplier to send the invoice</small></span><button type="button" class="btn ghost sm" data-pu-link="INVOICE">Make the link</button></div>';
@@ -906,7 +913,7 @@
     }).join('');
     return '<div class="fld"><span>Documents</span>' + (docs ? '<div class="rows">' + docs + '</div>' : '<p class="tiny" style="margin:4px 0 0">None yet.</p>') +
       '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:8px"><select name="docKind">' + opts(Object.keys(kinds).map(function (k) { return [k, kinds[k]]; }), 'TAX_CLEARANCE') + '</select><input name="docExpires" type="date" title="Expires on (optional)"></div>' +
-      '<input name="docFile" type="file" accept="application/pdf,image/*" style="margin-top:8px"><div style="margin-top:8px"><button type="button" class="chip" data-pu-docadd>Add the document</button></div></div>' +
+      '' + filePick('docFile') + '<div style="margin-top:8px"><button type="button" class="chip" data-pu-docadd>Add the document</button></div></div>' +
       '<div class="fld"><span>Let the supplier fill in their own details · contact, VAT number, bank account and documents, no account needed' + (s.detailsFromSupplierAt ? ' · last sent back ' + esc(day(s.detailsFromSupplierAt)) : '') + '</span>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' + (s.email ? '<button type="button" class="chip" data-pu-detailslink data-email="1">Email them the link</button>' : '') + '<button type="button" class="btn ghost sm" data-pu-detailslink>Copy the link</button></div>' +
       '<p class="tiny" style="margin:6px 0 0">A bank account they give still waits for someone here to check it against their bank letter.</p></div>';

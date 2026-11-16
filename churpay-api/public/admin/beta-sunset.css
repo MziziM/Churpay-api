@@ -2240,3 +2240,12 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 .pu-plan .fopts{margin:12px 0 0}
 .pu-plan .fopts .chip,.pu-plan .fopts .btn{height:32px;font-size:13px}
 @media (max-width:1100px){.pu-grid{grid-template-columns:1fr!important}}
+/* Purchase pop-ups: the file choice (the Migration piece) and a supplier-link row whose buttons sit under the name */
+.fld.pu-file{display:block;margin:8px 0 0;padding:0;background:none;border:0;box-shadow:none;cursor:pointer}
+.rows > div > .pu-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:560px){.rows > div > .pu-acts{grid-column:2 / -1;justify-content:flex-start}}
+/* a section of the request pop-up holds several fields in one soft panel: each is a white field, so it reads as a form */
+#betaPuModal div.fld :is(input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),select,textarea){background:var(--card)!important;border:1px solid var(--line)!important;border-radius:12px!important;min-height:40px;padding:8px 12px!important;margin-top:8px;box-sizing:border-box;width:100%;font:400 14px var(--font);color:var(--ink)}
+#betaPuModal div.fld textarea{min-height:64px}
+#betaPuModal div.fld :is(input,select,textarea):focus{border-color:var(--ink)!important;outline:0}
+#betaPuModal :is(input[type="radio"],input[type="checkbox"]){accent-color:var(--action);width:16px;height:16px}
