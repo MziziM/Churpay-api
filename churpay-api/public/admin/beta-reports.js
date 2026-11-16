@@ -117,6 +117,8 @@
           var y0 = spec.stack ? y(base + val) : y(Math.max(val, sc.min)), y1 = spec.stack ? y(base) : y(sc.min);
           var r = node('rect', { x: bx.toFixed(1), y: y0.toFixed(1), width: Math.max(1, (spec.stack ? groupW : bw)).toFixed(1), height: Math.max(val ? 1.5 : 0, y1 - y0).toFixed(1), rx: Math.min(4, bw / 3), fill: css(s.color, s.fallback || '#E07A5F') }, root);
           node('title', {}, r, lab + ' · ' + s.name + ': ' + fmt(val));
+          // a bar stands on the baseline: rounded at the top only, like the bars on Home and Finance
+          if (!spec.stack && y1 - y0 > 3) node('rect', { x: bx.toFixed(1), y: ((y0 + y1) / 2).toFixed(1), width: Math.max(1, bw).toFixed(1), height: ((y1 - y0) / 2).toFixed(1), fill: css(s.color, s.fallback || '#E07A5F'), 'pointer-events': 'none' }, root);
           if (spec.stack) base += val;
         });
       });

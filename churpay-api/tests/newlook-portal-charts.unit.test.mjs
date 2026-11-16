@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+// Founder 2026-11-16: "in portal admin please make sure graphs and bars are consistent". One look for the church
+// portal's charts, the same as the owner and CRM pages.
+const read = (p) => readFile(new URL(`../public/admin/${p}`, import.meta.url), "utf8");
+const [css, sunset, reports] = await Promise.all([read("beta-sunset.css"), read("beta-sunset.js"), read("beta-reports.js")]);
+
+test("column bars are slim and centred on every page, never as wide as the card", () => {
+  assert.match(sunset, /'<div class="bars" style="--n:' \+ slots \+ '">'/);
+  assert.match(sunset, /<div class="bars-l" style="--n:' \+ slots \+ '">'/);
+  assert.match(css, /\.bars\[style\*="--n"\] > i\{width:min\(36px,56%\)!important;flex:none\}/);
+  assert.match(css, /\.bars i\{background:var\(--art-light\)!important;border-radius:4px 4px 0 0!important/);
+});
+
+test("report bars stand on the baseline, rounded at the top only", () => {
+  assert.match(reports, /if \(!spec\.stack && y1 - y0 > 3\) node\('rect', \{[^}]*'pointer-events': 'none'/);
+});
+
+test("bars that compare amounts are 10px pills on the soft track, lead teal and the rest pale teal", () => {
+  assert.match(css, /\.br-bars span\{height:10px!important;border-radius:999px!important/);
+  assert.match(css, /\.br-bars \.out,\.br-key i\.out\{background:var\(--chart-data-mid,#9ED9CF\)!important\}/);
+  assert.match(css, /\.rp-share \.t\{background:var\(--chart-fill,#F0F2F0\)!important\}/);
+  assert.match(css, /\.rp-share > div:first-child \.t i\{background:var\(--chart-data,#09A895\)!important\}/);
+});
+
+test("progress to a target is the 8px segmented bar everywhere", () => {
+  assert.match(css, /\.panel \.bricks:not\(\.wide\)\{height:8px!important\}/);
+  assert.match(css, /\.money-progress__bar\{height:8px!important/);
+});

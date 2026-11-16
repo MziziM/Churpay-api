@@ -2249,3 +2249,20 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 #betaPuModal div.fld textarea{min-height:64px}
 #betaPuModal div.fld :is(input,select,textarea):focus{border-color:var(--ink)!important;outline:0}
 #betaPuModal :is(input[type="radio"],input[type="checkbox"]){accent-color:var(--action);width:16px;height:16px}
+
+/* One look for graphs and bars in the church portal (founder 2026-11-16: "in portal admin please make sure graphs and
+   bars are consistent"), the same as the owner and CRM pages:
+   - column bars: slim, centred, pale teal with the latest in teal, rounded at the top only, on hairline gridlines
+   - bars that compare amounts: a 10px pill on a soft grey track, the lead in teal and the rest in pale teal
+   - progress to a target: the segmented bar, 8px, everywhere */
+.bars[style*="--n"] > i{width:min(36px,56%)!important;flex:none}
+.br-bars span{height:10px!important;border-radius:999px!important;margin:3px 0!important}
+.br-bars .in,.br-key i.in{background:var(--chart-data,#09A895)!important}
+.br-bars .out,.br-key i.out{background:var(--chart-data-mid,#9ED9CF)!important}
+.br-key i{height:10px!important;border-radius:999px!important}
+.rp-share .t{background:var(--chart-fill,#F0F2F0)!important}
+.rp-share .t i{background:var(--chart-data-mid,#9ED9CF)!important}
+.rp-share > div:first-child .t i{background:var(--chart-data,#09A895)!important}
+.panel .bricks:not(.wide){height:8px!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__bar{height:8px!important;border-radius:3px!important;background:var(--art-pale)!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list .money-progress__bar span{background:var(--art)!important}

@@ -807,7 +807,9 @@
   function figTiles(items) { return '<div class="ov-tiles">' + items.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
   function barsOf(series, label, value) {
     var max = Math.max.apply(null, series.map(value).concat([1]));
-    return '<div class="bars">' + (series.length ? series.map(function (x, i) { return '<i style="height:' + Math.max(4, Math.round((value(x) / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' data-l="' + esc(label(x)) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + '</div><div class="bars-l">' + series.map(function (x) { return '<span>' + esc(label(x)) + '</span>'; }).join('') + '</div>';
+    // every column chart is the same: slim bars centred in their slot (the --n layout), never slabs as wide as the card
+    var slots = Math.max(1, series.length);
+    return '<div class="bars" style="--n:' + slots + '">' + (series.length ? series.map(function (x, i) { return '<i style="height:' + Math.max(4, Math.round((value(x) / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' data-l="' + esc(label(x)) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + '</div><div class="bars-l" style="--n:' + slots + '">' + series.map(function (x) { return '<span>' + esc(label(x)) + '</span>'; }).join('') + '</div>';
   }
   function financeOverview() {
     var l = live(); var ts = l.totalsSummary || {}; var ov = (l.growth && l.growth.overview) || {};
