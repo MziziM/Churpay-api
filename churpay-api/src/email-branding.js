@@ -231,6 +231,7 @@ function renderShell({
         .email-rows { background: transparent !important; }
         .email-rows td { border-color: #262A30 !important; }
         .email-panel { background: #121514 !important; }
+        .email-track { background: #2B302E !important; }
         .email-code { color: #F2F4F5 !important; }
         .email-action { background: #E8ECEF !important; color: #111827 !important; }
         .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
@@ -243,6 +244,7 @@ function renderShell({
       [data-ogsb] .email-intro, [data-ogsb] .email-note, [data-ogsb] .email-footer, [data-ogsb] .email-detail-label { color: #A7AEB5 !important; }
       [data-ogsc] .email-rows, [data-ogsb] .email-rows { background: #1A1B1F !important; }
       [data-ogsc] .email-panel, [data-ogsb] .email-panel { background: #2A2320 !important; }
+      [data-ogsc] .email-track, [data-ogsb] .email-track { background: #2B302E !important; }
       [data-ogsc] .email-action, [data-ogsb] .email-action { background: #E8ECEF !important; color: #111827 !important; }
       [data-ogsc] .light-logo, [data-ogsb] .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
       [data-ogsc] .dark-logo, [data-ogsb] .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }

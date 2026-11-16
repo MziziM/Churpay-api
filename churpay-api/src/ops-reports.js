@@ -75,6 +75,10 @@ export async function buildDailyHealth() {
     headline: ok ? "All clear" : `Needs you: ${problems.length}`,
     intro: ok ? "Nothing went wrong in the last 24 hours." : "These came up in the last 24 hours.",
     lines: problems,
+    visual: [
+      { type: "tiles", items: [{ label: "Card gifts, 24 hours", value: money(gifts.total), sub: plural(gifts.n, "gift") }, { label: "Open errors", value: String(errors.length), tone: errors.length ? "bad" : "" }, { label: "Server disk", value: diskPct === null ? "unknown" : `${diskPct}%`, pct: diskPct, tone: diskPct >= 80 ? "bad" : "" }, { label: "Server memory", value: memPct === null ? "unknown" : `${memPct}%`, pct: memPct, tone: memPct >= 92 ? "bad" : "" }, { label: "Database connections", value: conn.max ? `${conn.used} of ${conn.max}` : "unknown", pct: conn.max ? Math.round((conn.used / conn.max) * 100) : null, tone: conn.max && conn.used / conn.max >= 0.8 ? "bad" : "" }] },
+      problems.length ? { type: "list", title: "Needs you", items: problems, tone: "bad" } : null,
+    ].filter(Boolean),
     facts: [["Card gifts, 24 hours", `${gifts.n} · ${money(gifts.total)}`], ["Open errors", String(errors.length)], ["Server disk", diskPct === null ? "unknown" : `${diskPct}%`], ["Server memory", memPct === null ? "unknown" : `${memPct}%`], ["Database connections", conn.max ? `${conn.used} of ${conn.max}` : "unknown"]],
     needsAttention: !ok,
   };
@@ -112,6 +116,11 @@ export async function buildSundayWatch(now = new Date()) {
     headline: ok ? "Sunday running smoothly" : `Needs you now: ${problems.length}`,
     intro: active.length ? `${plural(active.length, "church", "churches")} with services or activity today.` : "No services or check-ins yet today.",
     lines: [...problems, ...lines],
+    visual: [
+      { type: "tiles", items: [{ label: "Check-ins today", value: String(active.reduce((t, c) => t + c.checkins, 0)) }, { label: "Children in", value: String(active.reduce((t, c) => t + c.kids, 0)) }, { label: "Still to collect", value: String(active.reduce((t, c) => t + c.kids_waiting, 0)), tone: active.some((c) => c.kids_waiting) ? "bad" : "" }, { label: "Cash counted", value: money(active.reduce((t, c) => t + Number(c.counted_cents), 0) / 100) }] },
+      problems.length ? { type: "list", title: "Needs you now", items: problems, tone: "bad" } : null,
+      active.length ? { type: "bars", title: "Churches today", items: active.map((c) => ({ label: c.name, value: `${plural(c.checkins, "check-in")}, ${plural(c.kids, "child", "children")} in${c.kids_waiting ? ` (${c.kids_waiting} still to collect)` : ""}, ${c.counts ? `cash ${money(Number(c.counted_cents) / 100)} (${c.count_status})` : "no cash count yet"}`, pct: Math.max(2, Math.round((c.checkins / Math.max(1, ...active.map((a) => a.checkins))) * 100)) })) } : null,
+    ].filter(Boolean),
     facts: [["Check-ins today", String(active.reduce((t, c) => t + c.checkins, 0))], ["Children in", String(active.reduce((t, c) => t + c.kids, 0))], ["Still to collect", String(active.reduce((t, c) => t + c.kids_waiting, 0))], ["Cash counted", money(active.reduce((t, c) => t + Number(c.counted_cents), 0) / 100)]],
     needsAttention: !ok,
   };
@@ -205,7 +214,37 @@ export async function buildWeeklyReport() {
     "",
     waitingForYou.length ? `Waiting for you: ${waitingForYou.join("; ")}.` : "Nothing waiting for you.",
   ];
+  const pct = (a, b) => (Number(b) ? Math.max(2, Math.round((Number(a) / Number(b)) * 100)) : 0);
+  const topMax = Math.max(0, ...topChurches.map((c) => Number(c.total)));
+  const repMax = Math.max(0, ...reps.map((r) => r.n));
+  const weekMax = Math.max(Number(giving.this_week), Number(giving.last_week));
+  const visual = [
+    { type: "tiles", items: [
+      { label: "Given", value: money(giving.this_week), sub: change === null ? "" : `${change >= 0 ? "up" : "down"} ${Math.abs(change)}% on last week`, tone: change !== null && change < -20 ? "bad" : "" },
+      { label: "Gifts", value: String(giving.gifts), sub: `Card ${money(giving.card)}, cash ${money(giving.cash)}` },
+      { label: "Paid out", value: money(payouts.net), sub: `${plural(payouts.ok, "payout")}${payouts.failed ? `, ${payouts.failed} failed` : ""}`, tone: payouts.failed ? "bad" : "" },
+      { label: "New leads", value: String(crm.new_leads), sub: `${crm.won} won` },
+    ] },
+    { type: "rows", items: [["Biggest win", `${win}.`], ["Biggest worry", `${worry}.`], ["This week", `${waitingForYou[0] || (crm.overdue ? "follow up the overdue leads" : "keep going")}.`]] },
+    { type: "bars", title: "Giving", items: [
+      { label: "This week", value: money(giving.this_week), pct: pct(giving.this_week, weekMax) },
+      { label: "Last week", value: money(giving.last_week), pct: pct(giving.last_week, weekMax), soft: true },
+    ] },
+    Number(giving.card) + Number(giving.cash) ? { type: "split", title: "Card and cash", items: [{ label: "Card", value: money(giving.card), amount: Number(giving.card) }, { label: "Cash", value: money(giving.cash), amount: Number(giving.cash) }] } : null,
+    topChurches.length ? { type: "bars", title: "By church", items: topChurches.map((c) => ({ label: c.name, value: money(c.total), pct: pct(c.total, topMax) })) } : null,
+    { type: "rows", title: "Churches", items: [["New sign-ups", `${signups.length}${signups.length ? ` (${signups.map((x) => x.church_name).join(", ")})` : ""}`], ["Approved", String(approved.length)], ...waiting.map((w) => { const i = w.indexOf(": "); return [w.slice(0, i), w.slice(i + 2)]; })] },
+    { type: "rows", title: "Plans", items: [["Trials ending", trials.length ? trials.map((t) => `${t.name} (${t.ends})`).join(", ") : "None in the next two weeks"], ...(unpaidPlans.length ? [["Not paying", unpaidPlans.map((x) => `${x.name} (${String(x.status).toLowerCase().replace("_", " ")})`).join(", ")]] : [])] },
+    { type: "tiles", title: "CRM", items: [
+      { label: "Won", value: String(crm.won) },
+      { label: "Overdue next steps", value: String(crm.overdue), tone: crm.overdue ? "bad" : "" },
+      { label: "Commission earned", value: money(Number(crm.commission_cents) / 100) },
+      { label: "Open errors", value: String(errors.n), tone: errors.n ? "bad" : "" },
+    ] },
+    reps.length ? { type: "bars", title: "Reps this week", items: reps.map((r) => ({ label: r.name, value: `${plural(r.n, "action")} (${r.visits} visits, ${r.demos} demos)`, pct: pct(r.n, repMax) })) } : null,
+    { type: "list", title: "Waiting for you", items: waitingForYou, empty: "Nothing waiting for you." },
+  ].filter(Boolean);
   return {
+    visual,
     subject: `Churpay this week: ${money(giving.this_week)} given${approved.length ? `, ${plural(approved.length, "church", "churches")} approved` : ""}${waitingForYou.length ? `, ${waitingForYou.length} waiting for you` : ""}`,
     headline: "Your Monday report",
     intro: "The last seven days on Churpay.",
@@ -213,6 +252,60 @@ export async function buildWeeklyReport() {
     facts: [],
     needsAttention: waitingForYou.length > 0,
   };
+}
+
+/* ---------------- the email's pictures ---------------- */
+// Email-safe: tables and inline styles only (no SVG or scripts, which mail apps strip). Ink figures, teal bars on a
+// soft track, red only for what is wrong; the class names pick up the shell's dark-mode colours.
+const C = { ink: "#121514", muted: "#5B6360", line: "#E1E4E1", paper: "#F4F5F3", track: "#F0F2F0", teal: "#09A895", tealMid: "#9ED9CF", tealDark: "#067A6C", red: "#B3261E" };
+const F = "Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const sectionTitle = (t) => (t ? `<div class="email-note" style="font-family:${F};font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:${C.muted};margin:22px 0 8px;">${esc(t)}</div>` : "");
+const track = (pct, colour = C.teal) => {
+  const w = Math.max(0, Math.min(100, Number(pct) || 0));
+  return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;margin:6px 0 0;"><tr>${w ? `<td width="${w}%" bgcolor="${colour}" style="background:${colour};height:8px;line-height:8px;font-size:0;border-radius:4px;">&nbsp;</td>` : ""}${w < 100 ? `<td class="email-track" bgcolor="${C.track}" style="background:${C.track};height:8px;line-height:8px;font-size:0;border-radius:4px;">&nbsp;</td>` : ""}</tr></table>`;
+};
+function renderTiles(b) {
+  const cells = b.items.map((t) => {
+    const bad = t.tone === "bad";
+    return `<td width="50%" valign="top" style="padding:5px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="email-panel" bgcolor="${C.paper}" style="border-collapse:separate;background:${C.paper};border-radius:16px;"><tr><td style="padding:14px 16px 15px;font-family:${F};">
+      <div class="email-note" style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};margin:0 0 6px;">${esc(t.label)}</div>
+      <div class="email-heading" style="font-size:24px;font-weight:600;letter-spacing:-0.02em;line-height:1.15;color:${bad ? C.red : C.ink};font-variant-numeric:tabular-nums;">${esc(t.value)}</div>
+      ${t.sub ? `<div class="email-note" style="font-size:13px;line-height:1.4;color:${bad ? C.red : C.muted};margin:4px 0 0;">${esc(t.sub)}</div>` : ""}
+      ${t.pct !== undefined && t.pct !== null ? track(t.pct, bad ? C.red : C.teal) : ""}
+    </td></tr></table></td>`;
+  });
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] || `<td width="50%" style="padding:5px;"></td>`}</tr>`);
+  return `${sectionTitle(b.title)}<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:0 -5px;width:calc(100% + 10px);">${rows.join("")}</table>`;
+}
+function renderRows(b) {
+  return `${sectionTitle(b.title)}<table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="email-rows" style="border-collapse:collapse;font-family:${F};margin:${b.title ? "0" : "14px 0 0"};">${b.items.map(([k, v], i) => `<tr>
+    <td class="email-detail-label" valign="top" style="padding:11px 12px 11px 0;${i ? `border-top:1px solid ${C.line};` : ""}color:${C.muted};font-size:14px;width:36%;">${esc(k)}</td>
+    <td class="email-detail-value" valign="top" style="padding:11px 0;${i ? `border-top:1px solid ${C.line};` : ""}color:${C.ink};font-size:14px;font-weight:500;line-height:1.45;">${esc(cap(v))}</td></tr>`).join("")}</table>`;
+}
+function renderBars(b) {
+  return `${sectionTitle(b.title)}<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;font-family:${F};">${b.items.map((r) => `<tr><td style="padding:0 0 12px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
+      <td class="email-detail-value" style="font-size:14px;font-weight:500;color:${C.ink};">${esc(r.label)}</td>
+      <td class="email-detail-label" align="right" style="font-size:14px;color:${C.muted};font-variant-numeric:tabular-nums;padding-left:12px;">${esc(r.value)}</td></tr></table>
+    ${track(r.pct, r.soft ? C.tealMid : C.teal)}</td></tr>`).join("")}</table>`;
+}
+function renderSplit(b) {
+  const total = b.items.reduce((t, x) => t + x.amount, 0) || 1;
+  const colours = [C.teal, C.tealMid];
+  const segs = b.items.map((x, i) => ({ ...x, w: Math.round((x.amount / total) * 100), c: colours[i % 2] })).filter((x) => x.w > 0);
+  return `${sectionTitle(b.title)}<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border-spacing:2px 0;margin:2px 0 0;"><tr>${segs.map((x) => `<td width="${x.w}%" bgcolor="${x.c}" style="background:${x.c};height:8px;line-height:8px;font-size:0;border-radius:4px;">&nbsp;</td>`).join("")}</tr></table>
+  <div class="email-note" style="font-family:${F};font-size:13px;color:${C.muted};margin:8px 0 4px;">${b.items.map((x, i) => `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${colours[i % 2]};margin-right:6px;"></span>${esc(x.label)} ${esc(x.value)}`).join(`&nbsp;&nbsp;&nbsp;`)}</div>`;
+}
+function renderList(b) {
+  if (!b.items.length) return `${sectionTitle(b.title)}<div class="email-note" style="font-family:${F};font-size:14px;color:${C.muted};">${esc(b.empty || "")}</div>`;
+  return `${sectionTitle(b.title)}<table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="email-rows" style="border-collapse:collapse;font-family:${F};">${b.items.map((t, i) => `<tr><td class="email-detail-value" style="padding:10px 0;${i ? `border-top:1px solid ${C.line};` : ""}font-size:14px;line-height:1.45;color:${b.tone === "bad" ? C.red : C.ink};font-weight:500;">${esc(t)}</td></tr>`).join("")}</table>`;
+}
+const cap = (t) => { const v = String(t || ""); return v.charAt(0).toUpperCase() + v.slice(1); };
+const RENDER = { tiles: renderTiles, rows: renderRows, bars: renderBars, split: renderSplit, list: renderList };
+export function renderReportVisual(blocks = []) {
+  return blocks.map((b) => (RENDER[b.type] ? RENDER[b.type](b) : "")).join("");
 }
 
 /* ---------------- sending ---------------- */
@@ -237,14 +330,18 @@ export async function runOpsReport(kind, { now = new Date(), force = false } = {
     const to = opsRecipients();
     if (!to.length) return { ok: true, skipped: true, reason: "no_recipients" };
     const [{ sendEmail }, { buildBrandedInfoEmail }] = await Promise.all([import("./email-delivery.js"), import("./email-branding.js")]);
+    // the email shows the report as tiles, bars and rows; the plain-text part keeps every line as before
+    const notes = report.lines.length ? report.lines : ["Nothing to report."];
     const message = buildBrandedInfoEmail({
       subject: report.subject,
       recipientName: "Churpay",
       headline: report.headline,
       intro: report.intro,
       statusPill: report.needsAttention ? "Needs you" : "All good",
-      details: report.facts,
-      notes: report.lines.length ? report.lines : ["Nothing to report."],
+      details: report.visual ? [] : report.facts,
+      notes: report.visual ? [] : notes,
+      extraText: report.visual ? [...report.facts.map(([k, v]) => `${k}: ${v}`), ...notes] : [],
+      extraHtml: report.visual ? renderReportVisual(report.visual) : "",
       actionLabel: "Open the owner portal",
       actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/portal`,
     });
