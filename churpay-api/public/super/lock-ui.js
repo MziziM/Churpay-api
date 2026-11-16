@@ -63,6 +63,12 @@
   function kpis(items, cls){ var k=make('div','kpis two'+(cls?' '+cls:'')); (items||[]).forEach(function(t){ var d=make('div'); d.appendChild(make('span','',t.label)); var b=make('b','num'+(t.tone?' '+t.tone:''),t.value); d.appendChild(b); if(t.note) d.appendChild(make('small','',t.note)); k.appendChild(d); }); return k; }
   function grid(cls){ return make('div','nv-grid hy lock-grid'+(cls?' '+cls:'')); }
   function fine(text){ return make('p','fine',text); }
+  // Home's top row (founder 2026-11-16: owner HR "Yes, like Home"): three tall blocks, each a title, one large figure
+  // with a short line, and rows under it. items: [{title, big, note, rows:[{illo,title,meta,kind,word}], corner}]
+  function blocks(items){ var g=make('div','nv-grid hy lock-grid lock-blocks'); (items||[]).slice(0,3).forEach(function(it){
+    var c=card(it.title,'',it.corner||null); c.appendChild(big(String(it.big),it.note||''));
+    if((it.rows||[]).length){ var r=rows(); it.rows.forEach(function(x){ r.appendChild(row(x)); }); c.appendChild(r); }
+    g.appendChild(c); }); return g; }
   function actions(buttons){ var bar=make('div','fin-actions lock-actions'); (buttons||[]).forEach(function(b){ if(b) bar.appendChild(b); }); return bar; }
   // a page shown inside the portal, with Print (the same viewer as payslips and the investor pack); never a public link
   function viewer(title, html, sub){
@@ -103,5 +109,5 @@
       [].forEach.call(body.querySelectorAll('.beta-app-list table'),function(t){ var hs=[].map.call(t.querySelectorAll('thead th'),function(x){ return x.textContent; }); [].forEach.call(t.querySelectorAll('tbody tr'),function(r){ [].forEach.call(r.children,function(c,i){ if(hs[i]) c.setAttribute('data-label',hs[i]); }); }); });
     }).catch(function(err){ body.innerHTML=''; body.appendChild(make('p','table-count-note',err.message||'Could not open the plan')); });
   }
-  window.LockUI={viewer:viewer,planPage:planPage,make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
+  window.LockUI={blocks:blocks,viewer:viewer,planPage:planPage,make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
 })();

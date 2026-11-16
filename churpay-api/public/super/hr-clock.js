@@ -181,6 +181,10 @@
       clear(host);
       host.appendChild(L().head('Hours','Clock-ins, extra hours and Sunday swaps for everyone on the sales team. Extra time is paid only when you approved it beforehand: 1.5× the hourly rate, 2× on a Sunday or public holiday, or banked as time off. Paid extra hours go on the next pay run.',[]));
       host.appendChild(weekNav(d.monday,function(m){ week=m; load(); }));
+      if(L().blocks) host.appendChild(L().blocks([
+        {title:'Waiting for your answer',big:d.pending.length,note:d.pending.length===1?'request':'requests'},
+        {title:'Clocked in now',big:d.people.filter(function(p){ return !!p.open; }).length,note:'of '+d.people.length+(d.people.length===1?' person':' people')},
+        {title:'Sales team',big:d.people.length,note:d.people.length===1?'person':'people'}]));
       var pend=L().card('Waiting for your answer',d.pending.length?d.pending.length+' request'+(d.pending.length===1?'':'s'):'Requests from the sales app wait here');
       L().list(pend,d.pending,function(x){
         var title=x.employeeName+' · '+(x.kind==='SUNDAY_SWAP'?'work '+dayLabel(x.workDate)+', off '+dayLabel(x.offDate):hrs(x.minutes)+' extra on '+dayLabel(x.workDate));

@@ -64,3 +64,14 @@ test("file choices and the Pay notice are new-look pieces", () => {
   assert.match(css, /body \.team-pay \.team-pay-note,body \.lock \.team-pay-note\{background:var\(--card,#fff\)!important;color:var\(--ink,#121514\)!important/);
   assert.match(css, /body \.sales-crm-notif-count\{background:var\(--ink,#121514\)!important/);
 });
+
+// Founder 2026-11-16 (owner HR, "Yes, like Home"): every HR page opens with Home's top row of three tall blocks.
+test("owner HR pages open with three Home-style blocks", () => {
+  const lock = read("public/super/lock-ui.js"), hr = read("public/super/hr.js"), pay = read("public/super/team-pay.js"), clock = read("public/super/hr-clock.js");
+  assert.match(lock, /function blocks\(items\)\{ var g=make\('div','nv-grid hy lock-grid lock-blocks'\)/);
+  assert.match(lock, /window\.LockUI=\{blocks:blocks,/);
+  assert.equal((hr.match(/host\.appendChild\(LockUI\.blocks\(\[/g) || []).length, 5);
+  assert.equal((pay.match(/LockUI\.blocks\(\[/g) || []).length, 2);
+  assert.match(clock, /host\.appendChild\(L\(\)\.blocks\(\[/);
+  for (const t of ["'Gross pay'", "'Net to pay'", "'PAYE'", "'UIF (staff + Churpay)'"]) assert.ok(pay.includes(t), t);
+});

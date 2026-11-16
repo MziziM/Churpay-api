@@ -50,12 +50,12 @@
     var runCard=make('section','card sunset lock-card team-pay-run'); runCard.setAttribute('data-sunset-record','1');
     var teamCard=make('section','card sunset lock-card'); teamCard.setAttribute('data-sunset-record','1');
     var pastCard=make('section','card sunset lock-card'); pastCard.setAttribute('data-sunset-record','1');
-    var blocks=make('div');
+    var blocks=make('div'); var payBlocks=make('div');
     if(split){
       teamHost.appendChild(pageHead('Team','Everyone Churpay pays: role, salary, SARS details and bank account',[addBtn]));
       teamHost.appendChild(blocks); teamHost.appendChild(teamCard);
       payHost.appendChild(pageHead('Pay','Monthly pay runs: salaries, with reps’ CRM commission and bonus added',[empBtn,runBtn]));
-      payHost.appendChild(sarsNote); payHost.appendChild(runCard); payHost.appendChild(pastCard);
+      payHost.appendChild(sarsNote); payHost.appendChild(payBlocks); payHost.appendChild(runCard); payHost.appendChild(pastCard);
     } else {
       payHost.appendChild(pageHead('Team pay','Your team’s monthly pay: salaries, with reps’ CRM commission and bonus added',[empBtn,addBtn,runBtn]));
       payHost.appendChild(sarsNote); payHost.appendChild(runCard); payHost.appendChild(teamCard); payHost.appendChild(pastCard);
@@ -89,8 +89,13 @@
       var top=make('div','team-pay-top'); var t=make('div'); t.appendChild(make('h3','',monthLabel(run.month)+' pay run'));
       t.appendChild(make('p','sub','Pay day '+day(run.payDate)+' · reps’ commission and bonus for '+monthLabel(run.commissionMonth)+(run.sarsApplied?'':' · no SARS deductions')));
       top.appendChild(t); top.appendChild(chip(run.status)); runCard.appendChild(top);
-      var figs=make('div','team-pay-figs'); [['Gross pay',run.totals.grossCents],['PAYE',run.totals.payeCents],['UIF (staff + Churpay)',run.totals.uifCents],['Net to pay',run.totals.netCents]].forEach(function(f){ var d=make('div'); d.appendChild(make('span','',f[0])); d.appendChild(make('b','num',rands(f[1]))); figs.appendChild(d); });
-      runCard.appendChild(figs);
+      // Home's top row: the run's figures as three tall blocks above the run (founder 2026-11-16)
+      clear(payBlocks);
+      if(split&&window.LockUI&&LockUI.blocks) payBlocks.appendChild(LockUI.blocks([
+        {title:'Gross pay',big:rands(run.totals.grossCents),note:monthLabel(run.month)},
+        {title:'SARS deductions',big:rands(Number(run.totals.payeCents||0)+Number(run.totals.uifCents||0)),note:run.sarsApplied?'':'no SARS deductions',rows:[{illo:'ob-statement',title:'PAYE',meta:rands(run.totals.payeCents)},{illo:'ob-cert',title:'UIF (staff + Churpay)',meta:rands(run.totals.uifCents)}]},
+        {title:'Net to pay',big:rands(run.totals.netCents),note:'Pay day '+day(run.payDate)}]));
+      else { var figs=make('div','team-pay-figs'); [['Gross pay',run.totals.grossCents],['PAYE',run.totals.payeCents],['UIF (staff + Churpay)',run.totals.uifCents],['Net to pay',run.totals.netCents]].forEach(function(f){ var d=make('div'); d.appendChild(make('span','',f[0])); d.appendChild(make('b','num',rands(f[1]))); figs.appendChild(d); }); runCard.appendChild(figs); }
       var draft=run.status==='DRAFT';
       var cols=[
         {label:'Team member',render:function(i){ var w=make('div','sales-crm-cell'); w.appendChild(make('strong','',i.employeeName)); var subl=roleLine(i.roleTitle,i); if(subl) w.appendChild(make('span','sales-crm-line muted',subl)); return w; }},
@@ -126,6 +131,11 @@
     function renderBlocks(){
       if(!split||!state.data) return ''; clear(blocks); var list=state.data.employees||[]; var active=list.filter(function(e){ return e.status==='ACTIVE'; });
       var owners=state.data.owners||[]; var reps=active.filter(function(e){ return e.repEmail&&owners.indexOf(String(e.repEmail).toLowerCase())<0; }).length;
+      var salaries=active.reduce(function(t,e){ return t+Number(e.baseSalaryCents||0); },0);
+      if(window.LockUI&&LockUI.blocks) blocks.appendChild(LockUI.blocks([
+        {title:'On the payroll',big:active.length,note:active.length===1?'person':'people'},
+        {title:'Sales reps',big:reps,note:'from the CRM'},
+        {title:'Salaries a month',big:rands(salaries),note:'before commission'}]));
       return active.length+(active.length===1?' person':' people')+' on the payroll'+(reps?' · '+reps+' sales rep'+(reps===1?'':'s'):'');
     }
     function renderTeam(){
