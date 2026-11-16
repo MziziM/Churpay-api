@@ -49,13 +49,15 @@ test("figure tiles are the bigger card block, and overview buttons dock on the h
   assert.match(sunset, /\$\$\('button, a\.btn, a\.chip', rowA\)/);
 });
 
-// Founder 2026-11-16: "still want my graphs big as before but overview cards big". Finance Overview, Attendance and
-// Members show their figures as a row of big blocks (the card block, the figure large); the graph keeps the wide card.
-test("overview figures are big blocks in their own row and the graph keeps the wide card", () => {
-  assert.match(sunset, /function figBlocks\(items\) \{ return '<div class="ov-tiles ov-big">'/);
-  assert.equal((sunset.match(/\n      figBlocks\(\[/g) || []).length, 3);
-  assert.ok(!sunset.includes("figCard("));
-  assert.equal((sunset.match(/\]\) \+\n      '<div class="nv-grid hy2">' \+\n      card\('', '(Giving by week|Sunday attendance)'/g) || []).length, 2);
-  assert.match(css, /\.panel \.ov-tiles\.ov-big \.ov-tile b\{font-size:44px;font-weight:600/);
+// Founder 2026-11-16, pointing at Home ("this design remains best", then choosing "Home, top to bottom"): Finance
+// Overview, Attendance and Members are laid out like Home: three tall blocks (title, corner button, one large figure,
+// rows), then the wide graph card with its figures inside and a side block. No separate row of figure tiles.
+test("overview pages follow Home: three tall blocks, then the wide graph with its figures inside", () => {
+  assert.match(sunset, /function bigCard\(title, big, line, rowsHtml, attr\) \{/);
+  assert.match(sunset, /function figKpis\(items\) \{ return '<div class="kpis"/);
+  assert.equal((sunset.match(/\n      bigCard\('/g) || []).length, 8);
+  assert.equal((sunset.match(/\n      fig(Tiles|Blocks)\(\[/g) || []).length, 0);
+  for (const piece of ["bigCard('Given in ' + monthName()", "bigCard('Paid out to the bank'", "bigCard('Recurring'", "bigCard('Last Sunday'", "bigCard('Kids in rooms'", "bigCard('Members'", "bigCard('Visitors this month'", "'Waiting to be counted'", "'Average gift'", "'Households'", "'Children'", "'Average a Sunday'"]) assert.ok(sunset.includes(piece), piece);
+  assert.equal((sunset.match(/card\('', '(Giving by week|Sunday attendance)', [^\n]*figKpis\(\[/g) || []).length, 2);
   assert.match(css, /\.close-num b\{white-space:nowrap\}/);
 });

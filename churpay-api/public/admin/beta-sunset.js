@@ -804,9 +804,13 @@
 
   /* ---------- overview: Finance ---------- */
   // A row of figures (portal demo, founder 2026-11-11 "see how minimal"): the word, the number, one quiet line
-  // a page's figures are big blocks in a row of their own, each the same white block as the cards with the figure
-  // large (founder 2026-11-16: "still want my graphs big as before but overview cards big"); the graph keeps the wide card
-  function figBlocks(items) { return '<div class="ov-tiles ov-big">' + items.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
+  // a page's figures sit inside its main card, above the graph or the rows, as on Home's "Giving performance" and
+  // "Church Life this week" (founder 2026-11-16, pointing at Home: "this design remains best")
+  function figKpis(items) { return '<div class="kpis" style="grid-template-columns:repeat(' + items.length + ',minmax(0,1fr))">' + items.map(function (x) { return '<div><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
+  // Home's top blocks ("Awaiting you", "November close"): a title, the corner button, one large figure and rows
+  function bigCard(title, big, line, rowsHtml, attr) {
+    return card('', title, '', '<div class="close-num"><b class="num">' + esc(big) + '</b>' + (line ? '<span>' + esc(line) + '</span>' : '') + '</div>' + (rowsHtml ? '<div class="rows">' + rowsHtml + '</div>' : ''), attr);
+  }
   function figTiles(items) { return '<div class="ov-tiles">' + items.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
   function barsOf(series, label, value) {
     var max = Math.max.apply(null, series.map(value).concat([1]));
@@ -838,7 +842,7 @@
     var txTab = function (key, label) { return '<span role="tab" tabindex="0" data-tx-tab="' + key + '"' + (tab === key ? ' class="on"' : '') + '>' + label + '<b>' + counts[key] + '</b></span>'; };
     var filtered = tab !== 'all' || q || brPick;
     // portal demo: four figures, then Giving by week and By fund; Transactions and Recurring have pages of their own
-    void counts; void txTab; void filtered; void recent; void rails; void railsTotal; void monthly; void nextRun; void failing; void paused;
+    void counts; void txTab; void filtered; void recent;
     var monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
     var paidOut = arr(l.payouts && l.payouts.payouts).filter(function (r) { var d = dt(r.paidAt || r.settledAt || r.createdAt); return d && d >= monthStart && !/fail|pending|queued|processing/i.test(String(r.status || '')); });
     var paidOutTotal = paidOut.reduce(function (t, r) { return t + num(r.amount || r.netAmount || r.total); }, 0);
@@ -846,14 +850,24 @@
     var weeks = arr(l.growth && l.growth.weeklyTrend).slice(-8).map(function (w) { var d = dt(w.weekStart || w.week_start); return { label: d ? d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) : 'Week', value: num(w.amount) }; });
     return '<div class="sunset-overview" data-sunset="finance">' +
       '<div class="sunset-page-head"><div><h3>Finance overview</h3><p>Live totals, trends, giving methods and month checks.</p></div><div class="acts"><a class="chip"' + jump('recordGiving', 'giving', 'Transactions') + '>Record giving</a><a class="chip"' + go('giving', 'Reports') + '>Reports</a></div></div>' +
-      figBlocks([
-        ['Given in ' + monthName(), money(total), gifts + ' gift' + (gifts === 1 ? '' : 's') + (d1 ? ' · ' + (d1 > 0 ? '+' : '') + d1 + '% on last month' : '')],
-        ['Paid out to the bank', money(paidOutTotal), paidOut.length + ' payout' + (paidOut.length === 1 ? '' : 's')],
-        ['Waiting to be counted', money(cashWaitTotal), cashWait.length + ' cash gift' + (cashWait.length === 1 ? '' : 's')],
-        ['Average gift', money(avg), firstTime ? firstTime + ' first-time giver' + (firstTime === 1 ? '' : 's') : 'this month']
-      ]) +
+      // Home's layout (founder 2026-11-16: "Home, top to bottom"): three tall blocks, then the wide graph with its
+      // figures inside and a side block
+      '<div class="nv-grid hy">' +
+      bigCard('Given in ' + monthName(), money(total), gifts + ' gift' + (gifts === 1 ? '' : 's') + (d1 ? ' · ' + (d1 > 0 ? '+' : '') + d1 + '% on last month' : ''),
+        rails.slice(0, 3).map(function (r) { return row('ob-coins', r.name, money(r.total) + ' · ' + pct(r.total, railsTotal) + '%'); }).join(''), go('giving', 'Transactions')) +
+      bigCard('Paid out to the bank', money(paidOutTotal), paidOut.length + ' payout' + (paidOut.length === 1 ? '' : 's'),
+        row('ob-bank', 'Waiting to be counted', money(cashWaitTotal) + ' · ' + cashWait.length + ' cash gift' + (cashWait.length === 1 ? '' : 's')), go('giving', 'Payouts')) +
+      bigCard('Recurring', money(monthly), 'a month · ' + active.length + ' plan' + (active.length === 1 ? '' : 's'),
+        row('ob-cal', 'Next run', nextRun ? dayWeek(nextRun) : 'No run scheduled') +
+        (failing.length ? row('ob-statement', 'Failing', failing.length + ' plan' + (failing.length === 1 ? '' : 's'), 'late', 'Failing') : '') +
+        (paused.length ? row('ob-clock', 'Paused', paused.length + ' plan' + (paused.length === 1 ? '' : 's')) : ''), go('giving', 'Recurring')) +
+      '</div>' +
       '<div class="nv-grid hy2">' +
-      card('', 'Giving by week', 'Settled to the church\'s bank, all channels', barsOf(weeks, function (w) { return w.label; }, function (w) { return w.value; })) +
+      card('', 'Giving by week', 'Settled to the church\'s bank, all channels', figKpis([
+        ['Gifts', String(gifts), monthName()],
+        ['Average gift', money(avg), 'this month'],
+        ['First-time givers', String(firstTime), 'this month']
+      ]) + barsOf(weeks, function (w) { return w.label; }, function (w) { return w.value; })) +
       card('', 'By fund', monthName() + ' so far', '<div class="rows">' + (funds.length ? funds.map(function (f) { return row(fundIllo(f.name), f.name, (f.target ? Math.min(100, pct(f.got, f.target)) + '% · ' + money(f.got) + ' of ' + money(f.target) : money(f.got) + ' this month')); }).join('') : row('ob-coins', 'No funds yet', 'Add a fund so members can give to it', 'off', 'Add', go('giving', 'Funds'))) + '</div>') +
       '</div>' +
       (br ? byBranchSection() : '') +
@@ -1096,12 +1110,13 @@
     if (!followRows.length) followRows.push(row('ob-people', 'Nobody waiting', 'New visitors and care needs land here', 'ok', 'Clear'));
     // portal demo: the figures, then who needs someone; the member list follows on the page
     return '<div class="sunset-overview" data-sunset="people">' +
-      figBlocks([
-        ['Members', p.members.toLocaleString('en-ZA').replace(/,/g, ' '), p.volunteers + ' serving'],
-        ['Households', String(p.households), ''],
-        ['Children', String(p.children), ''],
-        ['Visitors this month', String(p.visitorsMonth), p.joined60 + ' joined within 60 days']
-      ]) +
+      '<div class="nv-grid hy">' +
+      bigCard('Members', p.members.toLocaleString('en-ZA').replace(/,/g, ' '), p.volunteers + ' serving',
+        row('ob-house', 'Households', String(p.households)) + row('ob-child', 'Children', String(p.children))) +
+      bigCard('Visitors this month', String(p.visitorsMonth), p.joined60 + ' joined within 60 days', '', go('people', 'Visitors')) +
+      bigCard('Follow-ups', String(care.openFollowups), care.dueWeek + ' due this week',
+        row('ob-mail', 'Apologies', String(care.apologies)) + row('ob-heart', 'New converts', String(care.newConverts)), go('people', 'Follow-ups')) +
+      '</div>' +
       '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>') + '</div>' +
       '</div>';
   }
@@ -1138,18 +1153,26 @@
     var broadcast = arr(l.broadcasts).filter(function (b) { return /scheduled|queued/i.test(String(b.status || '')); })[0];
     // Church Life on Starter (2026-11-10): no children's check-in or serving cards (they are Growth)
     var starterLife = !!((l.portalAccess || {}).churchOperations || {}).starter;
-    void teamRows; void broadcast; void roomRows; void max; void delta; void care;
+    void teamRows; void broadcast; void delta;
     var avgSunday = series.length ? Math.round(series.reduce(function (t, x) { return t + x.total; }, 0) / series.length) : 0;
     var lastDelta = last && avgSunday ? Math.round(((last.total - avgSunday) / avgSunday) * 100) : 0;
     // portal demo: the figures, then Sunday attendance and what is on in the next seven days
     return '<div class="sunset-overview" data-sunset="life">' +
-      figBlocks([
-        ['Last Sunday', String(last ? last.total : 0), lastDelta ? (lastDelta > 0 ? '+' : '') + lastDelta + '% on the average' : (last ? dayShort(last.date) : 'No register yet')],
-        ['Average a Sunday', String(avgSunday), 'last ' + series.length + ' Sundays'],
-        starterLife ? ['Services this week', String(servicesThisWeek().length), ''] : ['Kids in rooms', String(kids.present), (rooms.length ? rooms.length + ' room' + (rooms.length === 1 ? '' : 's') : 'no rooms yet')]
-      ]) +
+      '<div class="nv-grid hy">' +
+      bigCard('Last Sunday', String(last ? last.total : 0), lastDelta ? (lastDelta > 0 ? '+' : '') + lastDelta + '% on the average' : (last ? dayShort(last.date) : 'No register yet'),
+        row('ob-people', 'Average a Sunday', avgSunday + ' · last ' + series.length + ' Sundays') + (prev ? row('ob-church', 'Sunday before', prev.total + ' · ' + dayShort(prev.date)) : '')) +
+      (starterLife
+        ? bigCard('Services this week', String(servicesThisWeek().length), '', upcoming.slice(0, 3).map(function (u) { return row(u.illo, u.title, u.meta); }).join(''), go('life', 'Services'))
+        : bigCard('Kids in rooms', String(kids.present), rooms.length ? rooms.length + ' room' + (rooms.length === 1 ? '' : 's') : 'no rooms yet', roomRows.slice(0, 3).join(''), go('life', 'Children'))) +
+      bigCard('Follow-ups', String(care.openFollowups), care.dueWeek + ' due this week',
+        row('ob-mail', 'Apologies', String(care.apologies)) + row('ob-heart', 'New converts', String(care.newConverts)) + row('ob-pray', 'Prayer requests', care.newPrayer + ' new'), go('life', 'Care')) +
+      '</div>' +
       '<div class="nv-grid hy2">' +
-      card('', 'Sunday attendance', 'Last ' + series.length + ' Sundays', barsOf(series, function (x) { return dayShort(x.date); }, function (x) { return x.total; }), 'data-life-records') +
+      card('', 'Sunday attendance', 'Last ' + series.length + ' Sundays', figKpis([
+        ['Average a Sunday', String(avgSunday), 'last ' + series.length + ' Sundays'],
+        ['Highest Sunday', String(series.length ? max : 0), ''],
+        ['Lowest Sunday', String(series.length ? Math.min.apply(null, series.map(function (x) { return x.total; })) : 0), '']
+      ]) + barsOf(series, function (x) { return dayShort(x.date); }, function (x) { return x.total; }), 'data-life-records') +
       card('', 'Services and events', PERIOD ? PERIOD.label : 'Next seven days', '<div class="rows">' + upcoming.slice(0, 5).map(function (u) { return row(u.illo, u.title, u.meta, u.kind, u.word); }).join('') + '</div>') +
       '</div></div>';
   }
