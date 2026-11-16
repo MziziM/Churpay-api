@@ -1,8 +1,9 @@
 ---
 // The browse-page head from the lock (projects/events): a light h1 with one bold phrase, a lead, optional stats.
-const { eyebrow = '', lead = '' } = Astro.props;
+// compact: a one-line title that leaves the first screen to the page's content
+const { eyebrow = '', lead = '', compact = false } = Astro.props;
 ---
-<section class="browse phead">
+<section class:list={["browse", "phead", { compact }]}>
   <div class="bhead">
     <div>{eyebrow && <small class="eyebrow">{eyebrow}</small>}<h1><slot /></h1>{lead && <p>{lead}</p>}</div>
     <slot name="aside" />
@@ -10,5 +11,7 @@ const { eyebrow = '', lead = '' } = Astro.props;
 </section>
 <style>
 .phead{padding-bottom:0}
+.phead.compact h1{font-size:clamp(40px,5.2vw,76px);max-width:none;line-height:1}
+.phead.compact .eyebrow{margin-bottom:12px}
 .eyebrow{display:block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#5B6360);font-weight:400;margin-bottom:18px}
 </style>

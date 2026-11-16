@@ -16,9 +16,10 @@ const steps = [
 ];
 ---
 <Base title="Churches on Churpay · Give online to your church" description="Find your church and give online, or bring yours to Churpay in four steps: church details, funds, QR codes, records.">
-  <PageHead eyebrow="Churches" lead="Find your church below and give from its page, or bring your own church in an afternoon.">Churches already <b>on Churpay.</b>
-    <div class="bstats" slot="aside"><div><b data-stat="givingProcessed">{stat('givingProcessed')}</b><span>giving processed</span></div></div>
-  </PageHead>
+  {/* the lead line is gone and the head is compact so the churches show on the first screen (founder 2026-11-16: "so much is on
+      this page and remove this") */}
+  <PageHead eyebrow="Churches" compact>Churches already <b>on Churpay.</b></PageHead>
+  {/* the "giving processed" tile is gone too (founder 2026-11-16: "giving processed R 189k+ remove") */}
   <section class="browse" data-church-page data-page-size={String(PAGE)}>
     <div class="tools"><div class="filters"><Button href="/onboarding" kind="teal">Set up your church</Button></div><label class="search"><input type="search" placeholder="Search a church name or join code" aria-label="Search churches" data-search /></label></div>
     {!live && <p class="ex">Shown from the last snapshot: the platform could not be reached when this page was built.</p>}
