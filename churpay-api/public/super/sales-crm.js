@@ -422,9 +422,12 @@
     // founder 2026-09-27: a click outside a form no longer closes it (what was typed was lost); ×, Cancel, save or Esc do
     return api;
   }
+  // no explanation line under a pop-up's title (founder 2026-11-16, Our subscriptions: "remove explanations ... even
+  // here"): a line that carries a figure or a short name stays; a sentence that explains the form is not shown
+  function explains(t){ t=String(t||'').trim(); return !!t&&!/\d/.test(t)&&(/[.!?]$/.test(t)||t.split(/\s+/).length>6); }
   function formPanel(opts){
     return new Promise(function(resolve){
-      var p=openPanel(opts.title,opts.detail,opts.mode||''); p.onClose=resolve;
+      var p=openPanel(opts.title,explains(opts.detail)?'':opts.detail,opts.mode||''); p.onClose=resolve;
       var card=make('div','inline-action-card beta-form-modal__body'), form=make('form','drawer-form inline-action-form beta-action-form'), controls=[];
       (opts.fields||[]).forEach(function(f){
         if(f.type==='section'){ form.appendChild(make('h3','beta-form-section-title',f.label)); if(f.help) form.appendChild(make('p','beta-form-help',f.help)); return; }

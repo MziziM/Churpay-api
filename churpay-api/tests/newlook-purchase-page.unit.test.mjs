@@ -35,3 +35,19 @@ test("Purchase pop-ups use the portal's file choice and keep link buttons togeth
   assert.match(src, /class="pu-acts">/);
   assert.match(css, /#betaPuModal div\.fld :is\(input/);
 });
+
+// Founder 2026-11-16: "remove explanations" on Purchase, then "even here" on the owner's Our subscriptions pop-up.
+test("explanation lines stay off Purchase and off pop-up titles", async () => {
+  for (const gone of ["Approved once for the whole term", "The church office gets an email on the day notice", "Add the shops and companies", "For regular services: cleaning", "Leases, insurance and service agreements", "Every supplier invoice in Purchase is paid", "Upload the file to the church", "It appears under Approved", "A bigger total goes through the approvals"]) assert.ok(!src.includes(gone), gone);
+  // the safety notes about supplier bank accounts stay
+  assert.ok(src.includes("A new or changed account counts only when someone else confirms it."));
+  const crm = await readFile(new URL("../public/super/sales-crm.js", import.meta.url), "utf8");
+  assert.match(crm, /openPanel\(opts\.title,explains\(opts\.detail\)\?'':opts\.detail/);
+  const explains = new Function(crm.match(/function explains\(t\)\{[^\n]+\}/)[0] + "; return explains;")();
+  assert.equal(explains("The services Churpay runs on. Fill in what you pay."), true);
+  assert.equal(explains("Raise Tabernacle"), false);
+  assert.equal(explains("R1 800 a month · since 1 Nov 2026."), false);
+  const app = await readFile(new URL("../public/admin/beta-app.js", import.meta.url), "utf8");
+  assert.match(app, /titleWrap\.appendChild\(make\('p','', headLine\)\);/);
+  assert.match(css, /\.modal\{[^}]*width:min\(760px,100%\)/);
+});

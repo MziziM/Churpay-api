@@ -235,7 +235,7 @@
       var bits = [s.category, s.contactName, s.email || s.phone, s.bankName ? s.bankName + ' ···' + s.bankLast4 : '', (s.documents || []).length ? (s.documents.length + ' document' + (s.documents.length === 1 ? '' : 's')) : '', s.detailsFromSupplierAt ? 'details from the supplier ' + day(s.detailsFromSupplierAt) : ''].filter(Boolean).join(' · ');
       var flag = expiring.length ? stw('late', (docKinds()[expiring[0].kind] || 'Document') + ' expires ' + day(expiring[0].expiresOn)) : bank;
       return '<div class="act" role="button" tabindex="0" data-pu-supplier="' + esc(s.id) + '">' + svg('ob-tools') + '<span><b>' + esc(s.name) + '</b><small>' + esc(bits || 'No details yet') + '</small></span>' + flag + '</div>';
-    }).join('') || '<div class="quiet">' + svg('ob-tools') + '<span><b>No suppliers yet</b><small>Add the shops and companies the church buys from</small></span>' + stw('off', 'Quiet') + '</div>';
+    }).join('') || '<div class="quiet">' + svg('ob-tools') + '<span><b>No suppliers yet</b></span>' + stw('off', 'Quiet') + '</div>';
     return '<div class="rows">' + rows + '</div>';
   }
   // ---- Step 4: standing orders (approved once for the term, then each month's order inside the limit) ----
@@ -246,9 +246,8 @@
       var word = myStandingTurn(so) ? stw('wait', 'Your turn') : so.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[so.waitingFor] || 'Waiting') : stw(st[0], st[1]);
       var bits = [so.ref, so.supplierName, rand(so.monthlyLimit) + ' a month', day(so.startsOn) + ' to ' + day(so.endsOn), so.status === 'ACTIVE' ? rand(so.roomThisMonth) + ' left this month' : ''].filter(Boolean).join(' · ');
       return '<div class="act" role="button" tabindex="0" data-pu-standing="' + esc(so.id) + '">' + svg('ob-clock') + '<span><b>' + esc(so.title) + '</b><small>' + esc(bits) + '</small></span>' + word + '</div>';
-    }).join('') || '<div class="quiet">' + svg('ob-clock') + '<span><b>No standing orders</b><small>For regular services: cleaning, security, the garden, the copier lease</small></span>' + stw('off', 'Quiet') + '</div>';
-    return '<p class="tiny" style="margin:6px 0 10px">Approved once for the whole term, by the most it can cost. Each month the office raises that month\u2019s order inside the limit; it then goes through order, invoice and pay as usual.</p>' +
-      '<div class="rows">' + list + '</div>';
+    }).join('') || '<div class="quiet">' + svg('ob-clock') + '<span><b>No standing orders</b></span>' + stw('off', 'Quiet') + '</div>';
+    return '<div class="rows">' + list + '</div>';
   }
   // ---- Step 4: the contracts register ----
   var C_STATE = { ACT_NOW: ['late', 'Act now'], SOON: ['wait', 'Soon'], OK: ['ok', 'Running'], OPEN: ['ok', 'No end date'], ENDED: ['off', 'Ended'] };
@@ -259,9 +258,8 @@
       var money = c.amount != null ? rand(c.amount) + (c.amountPeriod === 'MONTH' ? ' a month' : c.amountPeriod === 'YEAR' ? ' a year' : '') : '';
       var bits = [C_KIND[c.kind] || c.kind, c.counterparty || c.supplierName, money, c.endsOn ? (c.autoRenews ? 'renews ' : 'ends ') + day(c.endsOn) : '', c.actBy && c.state !== 'ENDED' ? 'act by ' + day(c.actBy) : ''].filter(Boolean).join(' · ');
       return '<div class="act" role="button" tabindex="0" data-pu-contract="' + esc(c.id) + '">' + svg('ob-statement') + '<span><b>' + esc(c.title) + '</b><small>' + esc(bits) + '</small></span>' + stw(st[0], st[1]) + '</div>';
-    }).join('') || '<div class="quiet">' + svg('ob-statement') + '<span><b>No contracts yet</b><small>Leases, insurance and service agreements, with the day to give notice</small></span>' + stw('off', 'Quiet') + '</div>';
-    return '<p class="tiny" style="margin:6px 0 10px">The church office gets an email on the day notice must be given, before a contract renews or ends.</p>' +
-      '<div class="rows">' + list + '</div>';
+    }).join('') || '<div class="quiet">' + svg('ob-statement') + '<span><b>No contracts yet</b></span>' + stw('off', 'Quiet') + '</div>';
+    return '<div class="rows">' + list + '</div>';
   }
   function standingForm() {
     var sup = suppliers().map(function (y) { return [y.id, y.name]; });
@@ -305,7 +303,7 @@
       '<div class="fld"><span>Approvals · by the total of ' + rand(so.totalLimit) + '</span><div class="rows">' + steps + '</div></div>'];
     if (so.status === 'ACTIVE') {
       parts.push('<div class="fld"><span>This month · ' + rand(so.usedThisMonth) + ' ordered · ' + rand(so.roomThisMonth) + ' left · ' + rand(so.usedTotal) + ' so far in all</span>' +
-        (office() && so.roomThisMonth > 0 ? '<div style="display:flex;gap:8px;margin-top:6px"><input name="callAmount" inputmode="decimal" value="' + esc(so.roomThisMonth) + '" style="max-width:160px"><button type="button" class="chip dark" data-pu-calloff>Raise this month\u2019s order</button></div><p class="tiny" style="margin:6px 0 0">It appears under Approved, ready to send to the supplier.</p>' : '') + '</div>');
+        (office() && so.roomThisMonth > 0 ? '<div style="display:flex;gap:8px;margin-top:6px"><input name="callAmount" inputmode="decimal" value="' + esc(so.roomThisMonth) + '" style="max-width:160px"><button type="button" class="chip dark" data-pu-calloff>Raise this month\u2019s order</button></div>' : '') + '</div>');
     }
     if (myStandingTurn(so)) parts.push('<div class="fld"><span>Your step · ' + esc(STEP[so.waitingFor]) + '</span><label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:13px"><input type="checkbox" name="notRelated" style="width:auto;margin:2px 0 0"> <span>I am not related to this supplier and gain nothing from this</span></label>' +
       (so.waitingFor === 'COUNCIL' ? '<input name="councilMinute" maxlength="500" placeholder="Meeting and minute" style="margin-top:8px">' : '') + '<textarea name="note" rows="2" maxlength="1000" placeholder="Note (needed if you decline)" style="margin-top:8px"></textarea></div>');
@@ -412,7 +410,7 @@
     if (!o) { state.owed = { loading: true }; api('/api/admin/purchase/owed').then(function (r) { state.owed = r; render(); }).catch(function (err) { state.owed = { error: err.message }; render(); }); return '<div class="rows skel"><div></div><div></div></div>'; }
     if (o.loading) return '<div class="rows skel"><div></div><div></div></div>';
     if (o.error) return '<p class="tiny">' + esc(o.error) + '</p>';
-    if (!o.items.length) return '<div class="rows"><div class="quiet">' + svg('ob-bank') + '<span><b>Nothing owed</b><small>Every supplier invoice in Purchase is paid</small></span>' + stw('ok', 'Clear') + '</div></div>';
+    if (!o.items.length) return '<div class="rows"><div class="quiet">' + svg('ob-bank') + '<span><b>Nothing owed</b></span>' + stw('ok', 'Clear') + '</div></div>';
     var buckets = '<div class="rows">' + o.buckets.filter(function (b) { return b.count; }).map(function (b) {
       return row(b.key === 'notDue' ? 'ob-clock' : 'ob-statement', b.label + ' · ' + randCents(b.total), b.count + ' invoice' + (b.count === 1 ? '' : 's'), b.key === 'notDue' ? 'ok' : b.key === 'd30' ? 'wait' : 'late', b.key === 'notDue' ? 'On time' : 'Late');
     }).join('') + '</div>';
@@ -427,7 +425,7 @@
     return '<div class="rows">' + row('ob-coins', randCents(o.total) + ' owed to suppliers', o.items.length + ' invoice' + (o.items.length === 1 ? '' : 's') + ' in, not paid · due dates from each supplier\u2019s payment terms (' + o.defaultTermsDays + ' days if none)', 'wait', 'Owed') + '</div>' +
       buckets + '<h3 style="margin-top:16px">By due date</h3>' + list +
       (office() && o.items.some(function (i) { return i.readyToPay; }) ? '<div class="fopts" style="margin-top:10px"><button type="button" class="chip dark" data-pu-payfile><i class="ti ti-download"></i> Payment file for the ticked</button><input type="date" name="batchPaidOn" value="' + new Date().toISOString().slice(0, 10) + '" style="height:32px"><button type="button" class="chip" data-pu-paybatch>Mark the ticked as paid</button></div>' +
-        '<p class="tiny" style="margin:6px 0 0">Upload the file to the church\u2019s bank as a bulk payment, then mark the same invoices paid: each becomes an approved expense and the supplier is emailed.</p>' : '') +
+        '' : '') +
       '<h3 style="margin-top:16px">By supplier</h3>' + who;
   }
   function reportView() {
@@ -785,7 +783,6 @@
       out.push('<div class="fld"><span>Change the order · before the invoice comes in</span>' +
         '<div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><input name="chAmount" inputmode="decimal" placeholder="New total R" value="' + esc(o.amount || '') + '"><input name="chWhat" maxlength="1000" placeholder="What changes, e.g. 2 more microphones"></div>' +
         '<input name="chReason" maxlength="1000" placeholder="Why, e.g. the youth band grew" style="margin-top:8px">' +
-        '<p class="tiny" style="margin:6px 0 0">A bigger total goes through the approvals for the new amount again; a smaller one needs the treasurer. The supplier gets the revised order once it is approved.</p>' +
         '<div style="margin-top:8px"><button type="button" class="chip" data-pu-change>Ask for the change</button></div></div>');
     }
     return out.join('');

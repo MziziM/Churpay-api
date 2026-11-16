@@ -8131,7 +8131,10 @@
       var head = make('div','beta-form-modal__head');
       var titleWrap = make('div');
       titleWrap.appendChild(make('h3','', options.title || cfg.title || 'Action'));
-      titleWrap.appendChild(make('p','', options.detail || cfg.detail || ''));
+      // no explanation line under a pop-up's title (founder 2026-11-16): a line with a figure or a short name stays
+      var headLine = String(options.detail || cfg.detail || '').trim();
+      if (headLine && !/\d/.test(headLine) && (/[.!?]$/.test(headLine) || headLine.split(/\s+/).length > 6)) headLine = '';
+      titleWrap.appendChild(make('p','', headLine));
       head.appendChild(titleWrap);
       var close = make('button','beta-form-modal__close');
       close.type = 'button';

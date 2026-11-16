@@ -455,7 +455,7 @@ body .command-palette-backdrop .command-result em{text-transform:none;letter-spa
 body .command-palette-backdrop .command-result.is-active em{background:var(--action);color:var(--on-action);box-shadow:none}
 body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--font);color:var(--muted)}
 .sunset-modal-backdrop{position:fixed;inset:0;background:rgba(20,27,34,.45);display:grid;place-items:center;padding:24px;z-index:80}
-.modal{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 24px 60px rgba(20,27,34,.18);width:min(560px,100%);max-height:calc(100vh - 48px);overflow:auto}
+.modal{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 24px 60px rgba(20,27,34,.18);width:min(760px,100%);max-height:calc(100vh - 48px);overflow:auto}
 .mh{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:12px}
 .mh b{display:block;font-weight:600;font-size:17px}.mh span{font-size:12.5px;color:var(--muted)}.mh>i{color:var(--faint);font-size:18px;cursor:pointer}
 .fld{display:grid;gap:3px;background:var(--page);border-radius:14px;padding:9px 12px;margin-bottom:8px}
