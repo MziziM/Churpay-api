@@ -192,3 +192,15 @@ body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div b:no
 body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div small:not(#_){font-size:13px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div em:not(#_){font-size:13px!important;white-space:nowrap}
 body .beta-modal.sales-crm-wide .sales-crm-modal-body > .card > .rows > div.is-unread em:not(#_){color:var(--ink,#121514)!important;font-weight:700!important}
+
+/* ===== the last old pieces on the owner's HR pages (founder 2026-11-16: "hr in owner still uses old ui/ux") =====
+   - a file choice is the portal's own outlined pill, never the browser's grey button (Documents, claims, contracts,
+     company files, CRM uploads: every portal, with no change to the forms themselves)
+   - the Pay page's SARS notice is a white hairline card in ink, not the old peach band with brown text
+   - the CRM bell's count is ink, not coral */
+body input[type="file"]{font:400 13.5px var(--font,"Figtree",sans-serif)!important;color:var(--muted,#5B6360)!important;border:0!important;background:transparent!important;padding:0!important;height:auto!important;min-height:0!important;box-shadow:none!important;max-width:100%}
+body input[type="file"]::file-selector-button{height:34px;padding:0 16px;margin:0 12px 0 0;border-radius:999px;border:1px solid var(--line,#E1E4E1);background:var(--card,#fff);color:var(--ink,#121514);font:500 13.5px var(--font,"Figtree",sans-serif);cursor:pointer}
+body input[type="file"]::file-selector-button:hover{border-color:var(--ink,#121514)}
+body .team-pay .team-pay-note,body .lock .team-pay-note{background:var(--card,#fff)!important;color:var(--ink,#121514)!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:22px!important;padding:14px 18px!important;font-size:14px!important}
+body .team-pay .team-pay-note .ti,body .lock .team-pay-note .ti{color:var(--muted,#5B6360)}
+body .sales-crm-notif-count{background:var(--ink,#121514)!important;color:#fff!important}

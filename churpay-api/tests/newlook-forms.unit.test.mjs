@@ -55,3 +55,12 @@ test("church portal forms open as pop-ups, not pages (founder 2026-11-11: 'Yes, 
   assert.match(row, /return openActionModal\(action,/, "row forms open as the pop-up");
   assert.doesNotMatch(row, /row-action-panel/);
 });
+
+// Founder 2026-11-16: "hr in owner still uses old ui/ux". No browser-grey file button in any portal pop-up, and the
+// Pay page's SARS notice is a white hairline card, not the old peach band.
+test("file choices and the Pay notice are new-look pieces", () => {
+  const css = read("public/assets/newlook/forms.css");
+  assert.match(css, /body input\[type="file"\]::file-selector-button\{height:34px;[^}]*border-radius:999px;border:1px solid var\(--line,#E1E4E1\)/);
+  assert.match(css, /body \.team-pay \.team-pay-note,body \.lock \.team-pay-note\{background:var\(--card,#fff\)!important;color:var\(--ink,#121514\)!important/);
+  assert.match(css, /body \.sales-crm-notif-count\{background:var\(--ink,#121514\)!important/);
+});
