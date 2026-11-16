@@ -10775,6 +10775,13 @@ function ChurchLifeScreen({ navigation, route }) {
     setLifeCheckInChildIds(Array.from(next));
   };
   const lifeChildrenToCheckIn = lifeChildRows.filter((row) => row.childId && !row.checkedIn && lifeSelectedChildIds.includes(row.childId));
+  // Someone already checked in (you, a child, or an adult of the home at this service) shows the word, not a tick,
+  // so the ticks on the page are exactly the people the button counts (founder 2026-11-16: "it says check in 1 even
+  // when selected more": it was counting 1 while the people already in still showed ticked).
+  const lifeAdultsAlreadyIn = new Set([
+    ...(Array.isArray(activeServiceStatus?.householdCheckedIn) ? activeServiceStatus.householdCheckedIn.map(String) : []),
+    ...lifeAdultsJustCheckedIn.map((m) => String(m.pk)),
+  ]);
   // The adults you live with — a spouse, a parent — so a family can arrive together and be marked present
   // together. Children go through the kids desk above; this is everyone else in your confirmed home.
   const lifeAdultRows = (lifeHousehold?.household?.members || []).filter(
@@ -10787,7 +10794,7 @@ function ChurchLifeScreen({ navigation, route }) {
     else next.add(pk);
     setLifeCheckInAdultPks(Array.from(next));
   };
-  const lifeAdultsToCheckIn = lifeAdultRows.filter((m) => lifeSelectedAdultPks.includes(String(m.memberPk)));
+  const lifeAdultsToCheckIn = lifeAdultRows.filter((m) => !lifeAdultsAlreadyIn.has(String(m.memberPk)) && lifeSelectedAdultPks.includes(String(m.memberPk)));
   const lifeCheckInCount = (lifeMemberCheckedIn ? 0 : 1) + lifeChildrenToCheckIn.length + lifeAdultsToCheckIn.length;
   const lifeCheckedInCount = 1 + lifeAdultsJustCheckedIn.length + lifeChildRows.filter((row) => row.checkedIn).length;
   const submitLifeFamilyCheckIn = async () => {
@@ -11102,7 +11109,7 @@ function ChurchLifeScreen({ navigation, route }) {
           {sub ? <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13.5) }}>{sub}</Text> : null}
         </View>
         {trailing || null}
-        <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={nls(22)} color={on ? NLC.teal : NLC.faint} />
+        {trailing && !on ? null : <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={nls(22)} color={on ? NLC.teal : NLC.faint} />}
       </View>
     );
     return onPress ? (
@@ -11531,16 +11538,18 @@ function ChurchLifeScreen({ navigation, route }) {
               {renderLifePerson({
                 key: "me",
                 name: lifeMemberName,
-                sub: lifeMemberCheckedIn ? t("You · checked in") : t("You"),
-                on: true,
+                sub: t("You"),
+                on: !lifeMemberCheckedIn,
+                trailing: lifeMemberCheckedIn ? <SunsetStatus kind="ok">{t("Checked in")}</SunsetStatus> : null,
               })}
               {lifeAdultRows.map((m) =>
                 renderLifePerson({
                   key: `adult-${m.memberPk}`,
                   name: m.name,
                   sub: t({ SPOUSE: t("Spouse"), PARENT: t("Parent"), RELATIVE: t("Relative"), HEAD: t("Head of household") }[m.role] || t("Lives here")),
-                  on: lifeSelectedAdultPks.includes(String(m.memberPk)),
-                  onPress: () => toggleLifeAdult(String(m.memberPk)),
+                  on: !lifeAdultsAlreadyIn.has(String(m.memberPk)) && lifeSelectedAdultPks.includes(String(m.memberPk)),
+                  trailing: lifeAdultsAlreadyIn.has(String(m.memberPk)) ? <SunsetStatus kind="ok">{t("Checked in")}</SunsetStatus> : null,
+                  onPress: lifeAdultsAlreadyIn.has(String(m.memberPk)) ? undefined : () => toggleLifeAdult(String(m.memberPk)),
                 })
               )}
               {lifeChildRows.map((row) =>
@@ -11548,7 +11557,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   key: row.childId || row.label,
                   name: row.label,
                   sub: row.room || t("Kids church"),
-                  on: row.checkedIn || lifeSelectedChildIds.includes(row.childId),
+                  on: !row.checkedIn && lifeSelectedChildIds.includes(row.childId),
                   trailing: row.checkedIn ? <SunsetStatus kind="ok">{t("Pickup code")}</SunsetStatus> : null,
                   onPress: row.checkedIn || !row.childId ? undefined : () => toggleLifeChild(row.childId),
                 })

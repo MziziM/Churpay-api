@@ -25977,11 +25977,43 @@ router.get("/church-life/services", requireAuth, requireChurchLifeStarter, async
     const todayRows = rows.filter((row) => toChurchLifeIsoDate(row?.serviceDate) === todayIsoDate);
     const visibleRows = todayRows.length ? todayRows : rows;
 
+    // Who else in this member's home is already checked in to each service, so the app's family check-in does not
+    // tick or count them again (founder 2026-11-16: "it says check in 1 even when selected more").
+    const householdIn = new Map();
+    try {
+      const serviceIds = visibleRows.map((row) => row?.id).filter(Boolean);
+      if (serviceIds.length) {
+        const inRows = await db.manyOrNone(
+          `
+          select ci.service_id as "serviceId", ci.member_pk as "memberPk"
+          from church_checkins ci
+          where ci.service_id = any($1::uuid[])
+            and ci.member_pk in (
+              select other.member_pk
+              from church_household_members mine
+              join church_household_members other on other.household_id = mine.household_id
+              where mine.member_pk = $2 and mine.church_id = $3 and mine.status = 'CONFIRMED'
+                and other.status = 'CONFIRMED' and other.member_pk <> $2
+            )
+          `,
+          [serviceIds, memberPk, churchId]
+        );
+        inRows.forEach((r) => {
+          const key = String(r.serviceId);
+          if (!householdIn.has(key)) householdIn.set(key, []);
+          householdIn.get(key).push(String(r.memberPk));
+        });
+      }
+    } catch (err) {
+      console.error("[church-life/services] household check-ins", err?.message || err);
+    }
+
     return res.json({
       ok: true,
       services: visibleRows.map((row) => ({
         ...normalizeChurchServiceRow(row),
         memberStatus: {
+          householdCheckedIn: householdIn.get(String(row?.id)) || [],
           checkedInAt: row?.checkedInAt || null,
           checkInMethod: row?.checkInMethod ? normalizeUpperToken(row.checkInMethod) : null,
           apologyId: row?.apologyId || null,
