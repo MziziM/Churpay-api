@@ -1,23 +1,30 @@
-/* portal-splash-sunset.css — the portals' loading screen in the sunset language (matches the app splash:
-   warm pale ground, the church illustration, the wordmark). Loaded after styles.css; overrides #loadingScreen only. */
+/* portal-splash-sunset.css — the portals' loading screen. New look since 2026-11-16 (founder: "reload gives me this old
+   ui"): paper ground, the Sunday-objects church drawn inline (teal plate, ink line), the wordmark, three small bars that
+   turn teal in turn. Loaded after styles.css; overrides #loadingScreen only. The file keeps its old name so nothing
+   that links it breaks. */
 @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
 #loadingScreen.loading-screen{
   position:fixed;inset:0;z-index:1000;display:grid;place-items:center;gap:0;margin:0;padding:24px;
-  background:#FBF0E6!important;color:#141B22;text-align:center;transition:opacity 220ms ease;font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
+  background:#F4F5F3!important;color:#121514;text-align:center;transition:opacity 220ms ease;font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 }
 #loadingScreen.loading-screen::before,#loadingScreen.loading-screen::after{content:none!important;animation:none!important}
 #loadingScreen.loading-screen .loading-logo{display:none!important}
 #loadingScreen.loading-screen .sun-splash{display:grid;justify-items:center;gap:18px;width:min(320px,100%)}
-#loadingScreen.loading-screen .sun-splash img.sun-illo{width:156px;height:auto;display:block}
+#loadingScreen.loading-screen .sun-splash .sun-illo{width:132px;height:132px;display:block}
+#loadingScreen.loading-screen .sun-splash .sun-illo .so-plate{fill:#9ED9CF}
+#loadingScreen.loading-screen .sun-splash .sun-illo .so-line{fill:none;stroke:#121514;stroke-width:1.5px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 #loadingScreen.loading-screen .sun-splash img.sun-wordmark{width:150px;height:auto;display:block}
-#loadingScreen.loading-screen .sun-splash small{font-size:12.5px;color:#6B7580;display:block}
+#loadingScreen.loading-screen .sun-splash small{font-size:12.5px;color:#5B6360;display:block}
 #loadingScreen.loading-screen .sun-splash .sun-dots{display:flex;gap:6px}
-#loadingScreen.loading-screen .sun-splash .sun-dots i{width:22px;height:6px;border-radius:999px;background:#F6DCC8;animation:sun-brick 1.2s ease-in-out infinite}
+#loadingScreen.loading-screen .sun-splash .sun-dots i{width:22px;height:6px;border-radius:999px;background:#E1E4E1;animation:sun-brick 1.2s ease-in-out infinite}
 #loadingScreen.loading-screen .sun-splash .sun-dots i:nth-child(2){animation-delay:.2s}
 #loadingScreen.loading-screen .sun-splash .sun-dots i:nth-child(3){animation-delay:.4s}
-@keyframes sun-brick{0%,100%{background:#F6DCC8}50%{background:#E07A5F}}
-html[data-theme="dark"] #loadingScreen.loading-screen{background:#2A2320!important;color:#F2F4F5}
-html[data-theme="dark"] #loadingScreen.loading-screen .sun-splash small{color:#A7AEB5}
+@keyframes sun-brick{0%,100%{background:#E1E4E1}50%{background:#09A895}}
+html[data-theme="dark"] #loadingScreen.loading-screen{background:#0F1211!important;color:#F4F5F3}
+html[data-theme="dark"] #loadingScreen.loading-screen .sun-splash small{color:#AEB6B2}
+html[data-theme="dark"] #loadingScreen.loading-screen .sun-splash .sun-illo .so-line{stroke:#F4F5F3}
+html[data-theme="dark"] #loadingScreen.loading-screen .sun-splash .sun-illo .so-plate{fill:#067A6C}
+html[data-theme="dark"] #loadingScreen.loading-screen .sun-splash .sun-dots i{background:#262B29}
 html[data-theme="dark"] #loadingScreen.loading-screen .sun-splash img.sun-wordmark.light{display:none}
 html:not([data-theme="dark"]) #loadingScreen.loading-screen .sun-splash img.sun-wordmark.dark{display:none}
 @media (prefers-reduced-motion:reduce){#loadingScreen.loading-screen .sun-splash .sun-dots i{animation:none}}
