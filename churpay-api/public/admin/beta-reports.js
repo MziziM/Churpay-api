@@ -115,10 +115,13 @@
         spec.series.forEach(function (s, si) {
           var val = n(s.values[i]); var bx = spec.stack ? x(i) - groupW / 2 : x(i) - groupW / 2 + si * (bw + gap);
           var y0 = spec.stack ? y(base + val) : y(Math.max(val, sc.min)), y1 = spec.stack ? y(base) : y(sc.min);
-          var r = node('rect', { x: bx.toFixed(1), y: y0.toFixed(1), width: Math.max(1, (spec.stack ? groupW : bw)).toFixed(1), height: Math.max(val ? 1.5 : 0, y1 - y0).toFixed(1), rx: Math.min(4, bw / 3), fill: css(s.color, s.fallback || '#E07A5F') }, root);
+          // over time, the lead series is pale teal with only the latest period in teal, as on Home and Finance
+          // (founder 2026-11-16: "Yes, match Home"); a chart of groups, like ages, has no latest and stays teal
+          var tone = !spec.stack && spec.titles && s.color === '--chart-data' && i < labels.length - 1 ? '--chart-data-mid' : s.color;
+          var r = node('rect', { x: bx.toFixed(1), y: y0.toFixed(1), width: Math.max(1, (spec.stack ? groupW : bw)).toFixed(1), height: Math.max(val ? 1.5 : 0, y1 - y0).toFixed(1), rx: Math.min(4, bw / 3), fill: css(tone, s.fallback || '#E07A5F') }, root);
           node('title', {}, r, lab + ' · ' + s.name + ': ' + fmt(val));
           // a bar stands on the baseline: rounded at the top only, like the bars on Home and Finance
-          if (!spec.stack && y1 - y0 > 3) node('rect', { x: bx.toFixed(1), y: ((y0 + y1) / 2).toFixed(1), width: Math.max(1, bw).toFixed(1), height: ((y1 - y0) / 2).toFixed(1), fill: css(s.color, s.fallback || '#E07A5F'), 'pointer-events': 'none' }, root);
+          if (!spec.stack && y1 - y0 > 3) node('rect', { x: bx.toFixed(1), y: ((y0 + y1) / 2).toFixed(1), width: Math.max(1, bw).toFixed(1), height: ((y1 - y0) / 2).toFixed(1), fill: css(tone, s.fallback || '#E07A5F'), 'pointer-events': 'none' }, root);
           if (spec.stack) base += val;
         });
       });

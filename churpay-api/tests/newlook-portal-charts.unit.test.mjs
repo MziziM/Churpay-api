@@ -29,3 +29,12 @@ test("progress to a target is the 8px segmented bar everywhere", () => {
   assert.match(css, /\.panel \.bricks:not\(\.wide\)\{height:8px!important\}/);
   assert.match(css, /\.money-progress__bar\{height:8px!important/);
 });
+
+// Founder 2026-11-16 ("Yes, match Home"): over time, a report's lead series is pale teal with only the latest period
+// in teal; a chart of groups (ages) has no latest and stays teal.
+test("report bars over time highlight only the latest period", () => {
+  assert.match(reports, /var tone = !spec\.stack && spec\.titles && s\.color === '--chart-data' && i < labels\.length - 1 \? '--chart-data-mid' : s\.color;/);
+  assert.equal((reports.match(/fill: css\(tone, /g) || []).length, 2);
+  const ages = reports.split("\n").find((l) => l.includes("title: 'Ages'"));
+  assert.ok(ages && !/chart\(\{ title: 'Ages'[^}]*titles:/.test(ages), "the ages chart is not a time chart");
+});
