@@ -68,12 +68,73 @@
     ['rules', 'Rules', null],
     ['report', 'AGM report', null]
   ];
+  // the page's own pills sit on the header card, under the Finance pills (founder 2026-11-16: "fix this page to be
+  // proper and pro using new ui/ux"): the six steps of a request are one page, Requests, with the steps as its filter
+  var PAGES = [['requests', 'Requests'], ['suppliers', 'Suppliers'], ['owed', 'What we owe'], ['standing', 'Standing orders'], ['contracts', 'Contracts'], ['rules', 'Rules'], ['report', 'AGM report']];
+  function isStep(key) { return TABS.some(function (t) { return t[0] === key && !!t[2]; }); }
+  function pageOf(key) { return isStep(key) ? 'requests' : key; }
+  function seesPage(key) { return ['report', 'owed', 'standing', 'contracts'].indexOf(key) < 0 || office() || role() === 'pastor'; }
+  function pillsNode() { var panel = state.host && state.host.closest('.panel'); return panel ? panel.querySelector(':scope > .page-pills[data-pu-pages]') : null; }
+  function purchaseOpen() {
+    var panel = state.host && state.host.closest('.panel'); var tabs = panel && panel.querySelector(':scope > .section-tabs');
+    var active = tabs && tabs.querySelector('button.active');
+    return !!active && active.getAttribute('data-section') === 'purchase' && document.body.contains(state.host);
+  }
+  // the page's pills leave the header card when another Finance page opens, and stay right under the Finance pills
+  function watchPills(panel) {
+    if (!panel || panel.__puWatch || !window.MutationObserver) return;
+    panel.__puWatch = true;
+    var queued = false;
+    var keep = function () {
+      queued = false;
+      var n = pillsNode();
+      if (!purchaseOpen()) { if (n) n.remove(); return; }
+      if (!n) { if (state.data) render(); return; }
+      // the portal puts the open page right after the Finance pills; the page's pills stay between the two
+      var tabs = panel.querySelector(':scope > .section-tabs');
+      if (tabs && n.previousElementSibling !== tabs) tabs.parentNode.insertBefore(n, tabs.nextSibling);
+    };
+    // the portal redraws its pills and pages as they open, so this looks again after any change in the tab
+    new MutationObserver(function () { if (queued) return; queued = true; window.setTimeout(keep, 0); })
+      .observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  }
+  function syncPills(counts) {
+    var panel = state.host && state.host.closest('.panel'); if (!panel) return;
+    var tabs = panel.querySelector(':scope > .section-tabs'); var old = pillsNode();
+    watchPills(panel);
+    if (!tabs || !counts || !purchaseOpen()) { if (old) old.remove(); return; }
+    var open = pageOf(state.tab);
+    var html = PAGES.filter(function (pg) { return seesPage(pg[0]); }).map(function (pg) {
+      return '<button type="button" class="page-pill' + (open === pg[0] ? ' on' : '') + '" data-pu-page="' + pg[0] + '">' + esc(pg[1]) + (counts[pg[0]] != null ? ' · ' + counts[pg[0]] : '') + '</button>';
+    }).join('');
+    if (old && old.getAttribute('data-html') === html && old.previousElementSibling === tabs) return;
+    var node = document.createElement('div'); node.className = 'page-pills'; node.setAttribute('data-pu-pages', ''); node.setAttribute('data-html', html); node.innerHTML = html;
+    node.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pu-page]'); if (!b) return;
+      var key = b.getAttribute('data-pu-page'); state.tab = key === 'requests' ? (state.step || 'waiting') : key; render();
+    });
+    if (old) old.remove();
+    tabs.parentNode.insertBefore(node, tabs.nextSibling);
+  }
+  // the page's buttons: one row at the top of the page, which the portal shows on the header card (dockActions).
+  // The row is only redrawn when its buttons change, so the header's buttons keep pressing the real ones.
+  function paint(html, acts) {
+    var host = state.host;
+    var rowEl = host.querySelector(':scope > .page-actions'), body = host.querySelector(':scope > .pu-body');
+    if (!rowEl || !body) { host.innerHTML = '<div class="page-actions" data-pu-acts></div><div class="pu-body"></div>'; rowEl = host.querySelector(':scope > .page-actions'); body = host.querySelector(':scope > .pu-body'); }
+    var sig = (acts || []).map(function (a) { return a.join('|'); }).join(';');
+    if (rowEl.getAttribute('data-pu-sig') !== sig) {
+      rowEl.setAttribute('data-pu-sig', sig);
+      rowEl.innerHTML = (acts || []).map(function (a) { return '<button type="button" class="btn' + (a[2] ? ' primary' : '') + '" ' + a[1] + '>' + esc(a[0]) + '</button>'; }).join('');
+    }
+    body.innerHTML = html;
+  }
   function illoFor(x) { var t = String((x.title || '') + ' ' + (x.category || '')).toLowerCase(); if (/mixer|sound|speaker|mic/.test(t)) return 'ob-mixer'; if (/chair/.test(t)) return 'ob-chair'; if (/food|parcel|grocer/.test(t)) return 'ob-bowl'; if (/laptop|computer|printer/.test(t)) return 'ob-laptop'; if (/project|screen/.test(t)) return 'ob-projector'; if (/bus|car|vehicle|fuel/.test(t)) return 'ob-car'; if (/light/.test(t)) return 'ob-lights'; return 'ob-checklist'; }
 
   /* ---------- page ---------- */
   // Growth (founder 2026-10-27): a free month the church starts itself, then R199 a month or R1 990 a year
   // by card first (founder 2026-10-27: "allow card payment"): Paystack checkout, and the card renews it by itself
-  function keepButtons() { return '<button type="button" class="chip dark" data-pu-card="MONTHLY"><i class="ti ti-credit-card"></i> Keep Purchase · R199 a month by card</button><button type="button" class="chip" data-pu-card="ANNUAL">R1 990 a year by card</button><button type="button" class="btn ghost sm" data-pu-keep="MONTHLY">An EFT invoice instead</button>'; }
+  function keepButtons() { return '<button type="button" class="chip dark" data-pu-card="MONTHLY"><i class="ti ti-credit-card"></i> Keep Purchase · R199 a month by card</button><button type="button" class="chip" data-pu-card="ANNUAL">R1 990 a year by card</button><button type="button" class="chip" data-pu-keep="MONTHLY">An EFT invoice instead</button>'; }
   function lockedView(access) {
     var s = access.state;
     if (s === 'UPGRADE') return card('Purchase', 'On Church+, or Growth with the Purchase add-on', '<div class="rows">' + row('ob-checklist', 'Ask, compare, approve and order', 'Quotes, approvals by amount and orders to suppliers, all on one trail', 'off', 'Upgrade') + '</div>');
@@ -94,7 +155,7 @@
     if (access.state === 'ADDON' && access.stoppedAt) return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', 'Stopped · works until ' + day(access.paidUntil), 'Nothing more is invoiced or charged. Keep Purchase again to carry on after that.', 'off', 'Stopped') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + '</div>' : '');
     if (access.state === 'TRIAL') {
       var left = Math.max(0, Math.ceil((new Date(access.trialEndsAt).getTime() - Date.now()) / 86400000));
-      return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', 'Free month · ' + left + ' day' + (left === 1 ? '' : 's') + ' left', 'It ends on ' + day(access.trialEndsAt) + '. Keep Purchase for R199 a month or R1 990 a year.', 'new', 'Free') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + stopButton(access) + '</div>' : '');
+      return '<div class="rows" style="margin-bottom:10px">' + row('ob-clock', left + ' day' + (left === 1 ? '' : 's') + ' left', 'Ends ' + day(access.trialEndsAt), 'new', 'Free') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px">' + keepButtons() + stopButton(access) + '</div>' : '');
     }
     if (access.state === 'ADDON' && access.openInvoice) return '<div class="rows" style="margin-bottom:10px">' + row('ob-statement', 'Invoice ' + access.openInvoice.invoiceNumber + ' · ' + rand((access.openInvoice.amountCents || 0) / 100), 'Due ' + day(access.openInvoice.dueAt) + ' · pay by card, or by EFT with the invoice number as the reference', 'wait', 'To pay') + '</div>' + (office() ? '<div class="fopts" style="margin:0 0 12px"><button type="button" class="chip dark" data-pu-card=""><i class="ti ti-credit-card"></i> Pay it by card</button>' + stopButton(access) + '</div>' : '');
     if (access.state === 'ADDON' && access.card && !access.ownerGranted) return '<div class="rows" style="margin-bottom:12px">' + row('ob-bank', 'Renews by card · ' + access.card.brand + ' ending ' + access.card.last4, access.paidUntil ? 'Paid up to ' + day(access.paidUntil) + ' · the next payment is taken a week before' : 'The next payment is taken a week before the paid time ends', 'ok', 'Paid') + '</div>' + (stopButton(access) ? '<div class="fopts" style="margin:-4px 0 12px">' + stopButton(access) + '</div>' : '');
@@ -106,40 +167,52 @@
 
   function render() {
     var host = state.host; if (!host) return;
-    if (!state.data) { host.innerHTML = '<div class="sunset-overview plans"><div class="rows skel"><div></div><div></div><div></div></div>' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') + '</div>'; return; }
+    if (!state.data) { syncPills(null); paint('<div class="sunset-overview plans"><div class="rows skel"><div></div><div></div><div></div></div>' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') + '</div>', []); return; }
     var access = state.data.access || {};
-    if (access.state !== 'INCLUDED' && access.state !== 'ADDON' && access.state !== 'TRIAL') { host.innerHTML = '<div class="sunset-overview plans">' + lockedView(access) + '</div>'; return; }
+    if (access.state !== 'INCLUDED' && access.state !== 'ADDON' && access.state !== 'TRIAL') { syncPills(null); paint('<div class="sunset-overview plans">' + lockedView(access) + '</div>', []); return; }
     var list = requests();
     var counts = {}; TABS.forEach(function (t) { if (t[2]) counts[t[0]] = list.filter(t[2]).length; });
-    counts.suppliers = suppliers().length;
     var mine = list.filter(function (x) { return myTurn(x) || myChangeTurn(x); }).length;
-    counts.standing = standing().filter(function (so) { return so.status === 'AWAITING_APPROVAL' || so.status === 'ACTIVE'; }).length;
-    counts.contracts = contracts().filter(function (c) { return c.state === 'ACT_NOW'; }).length || null;
     mine += standing().filter(myStandingTurn).length;
-    var tabs = TABS.filter(function (t) { return ['report', 'owed', 'standing', 'contracts'].indexOf(t[0]) < 0 || office() || role() === 'pastor'; }).map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + (counts[t[0]] != null ? ' · ' + counts[t[0]] : '') + '</button>'; }).join('');
+    if (isStep(state.tab)) state.step = state.tab;
+    var page = pageOf(state.tab);
+    syncPills({
+      suppliers: suppliers().length,
+      standing: standing().filter(function (so) { return so.status === 'AWAITING_APPROVAL' || so.status === 'ACTIVE'; }).length,
+      contracts: contracts().filter(function (c) { return c.state === 'ACT_NOW'; }).length || null
+    });
+    var title = PAGES.filter(function (pg) { return pg[0] === page; })[0][1];
     var body;
-    if (state.tab === 'suppliers') body = suppliersView();
-    else if (state.tab === 'rules') body = rulesView();
-    else if (state.tab === 'report') body = reportView();
-    else if (state.tab === 'owed') body = owedView();
-    else if (state.tab === 'standing') body = standingView();
-    else if (state.tab === 'contracts') body = contractsView();
+    if (page === 'suppliers') body = suppliersView();
+    else if (page === 'rules') body = rulesView();
+    else if (page === 'report') body = reportView();
+    else if (page === 'owed') body = owedView();
+    else if (page === 'standing') body = standingView();
+    else if (page === 'contracts') body = contractsView();
     else {
+      var steps = TABS.filter(function (t) { return !!t[2]; }).map(function (t) { return '<button type="button" class="chip' + (state.tab === t[0] ? ' on' : '') + '" data-pu-tab="' + t[0] + '">' + esc(t[1]) + ' · ' + counts[t[0]] + '</button>'; }).join('');
       var test = TABS.filter(function (t) { return t[0] === state.tab; })[0][2];
       body = list.filter(test).map(function (x) {
         var st = STATUS[x.status] || ['off', x.status];
         var word = myTurn(x) || myChangeTurn(x) ? stw('wait', 'Your turn') : x.pendingChange ? stw('wait', 'Change waiting') : x.status === 'AWAITING_APPROVAL' ? stw('wait', STEP[x.waitingFor] || 'Waiting') : x.status === 'ORDERED' && x.order ? orderWord(x.order) : stw(st[0], st[1]);
         var bits = [x.ref, x.ministryName || x.category, x.quotes.length + ' of ' + x.quotesNeeded + ' quotes', x.neededBy ? 'needed by ' + day(x.neededBy) : '', x.order ? x.order.label || x.order.poNumber : '', x.pendingChange ? 'change to ' + rand(x.pendingChange.newAmount) : ''].filter(Boolean).join(' · ');
         return '<div class="act" role="button" tabindex="0" data-pu-open="' + esc(x.id) + '">' + svg(illoFor(x)) + '<span><b>' + esc(x.title) + ' · ' + rand(x.amount) + '</b><small>' + esc(bits) + '</small></span>' + word + '</div>';
-      }).join('') || '<div class="quiet">' + svg('ob-checklist') + '<span><b>Nothing here</b><small>Press Ask to buy to start one</small></span>' + stw('off', 'Quiet') + '</div>';
-      body = '<div class="rows">' + body + '</div>';
+      }).join('') || '<div class="quiet">' + svg('ob-checklist') + '<span><b>Nothing here</b></span>' + stw('off', 'Quiet') + '</div>';
+      body = '<div class="fopts pu-steps">' + steps + '</div><div class="rows">' + body + '</div>';
     }
-    host.innerHTML = '<div class="sunset-overview plans">' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') +
-      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
-      '<section class="card sunset"><h3>Purchase</h3><div class="sub">' + (mine ? mine + ' waiting for you · ' : '') + 'Ask, quotes, approval, order</div>' + addonLine(access) +
-      '<div class="fopts" style="margin:10px 0 4px">' + tabs + '</div>' + body +
-      '<div class="fopts" style="margin-top:12px"><button type="button" class="chip dark" data-pu-ask><i class="ti ti-plus"></i> Ask to buy</button>' + (office() ? '<button type="button" class="chip" data-pu-supplier="">Add a supplier</button>' : '') + '</div></section>' +
-      sideCard() + '</div></div>';
+    var acts = [['Ask to buy', 'data-pu-ask', 1]];
+    if ((page === 'requests' || page === 'suppliers') && office()) acts.push(['Add a supplier', 'data-pu-supplier=""', 0]);
+    if (page === 'standing' && (office() || role() === 'pastor')) acts.push(['New standing order', 'data-pu-standing-new', 0]);
+    if (page === 'contracts' && (office() || role() === 'pastor')) acts.push(['Add a contract', 'data-pu-contract=""', 0]);
+    paint('<div class="sunset-overview plans">' + (state.error ? '<p class="tiny">' + esc(state.error) + '</p>' : '') +
+      '<div class="nv-grid hy2 pu-grid" style="grid-template-columns:1.6fr 1fr">' +
+      '<section class="card sunset"><h3>' + esc(title) + '</h3>' + (mine && page === 'requests' ? '<div class="sub">' + mine + ' waiting for you</div>' : '') + body + '</section>' +
+      '<div class="pu-side">' + planCard(access) + sideCard() + '</div></div></div>', acts);
+  }
+  // the free month, the invoice to pay or the card that renews it: its own card beside the page
+  function planCard(access) {
+    var line = addonLine(access); if (!line) return '';
+    return '<section class="card sunset pu-plan"><h3>' + (access.state === 'TRIAL' ? 'Free month' : 'Purchase add-on') + '</h3>' + line + '</section>';
   }
   function sideCard() {
     var s = settings();
@@ -147,7 +220,7 @@
       var left = b.budget - b.spent - b.held;
       return row('ob-coins', b.category, rand(b.spent) + ' spent · ' + rand(b.held) + ' held on orders · ' + rand(b.budget) + ' budget', left < 0 ? 'late' : 'ok', left < 0 ? 'Over' : rand(left) + ' left');
     }).join('');
-    return '<section class="card sunset"><h3>Who says yes</h3><div class="sub">This church’s amounts · change them under Rules</div><div class="rows">' +
+    return '<section class="card sunset"><h3>Who says yes</h3><div class="rows">' +
       row('ob-statement', 'Under ' + rand(s.quoteFrom), 'One quote · the treasurer approves', 'ok', 'Treasurer') +
       row('ob-statement', 'From ' + rand(s.quoteFrom), 'Three quotes, or a reason for fewer', 'wait', '3 quotes') +
       row('ob-cert', 'From ' + rand(s.pastorFrom), 'The treasurer, then the pastor', 'wait', 'Pastor') +
@@ -175,7 +248,7 @@
       return '<div class="act" role="button" tabindex="0" data-pu-standing="' + esc(so.id) + '">' + svg('ob-clock') + '<span><b>' + esc(so.title) + '</b><small>' + esc(bits) + '</small></span>' + word + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-clock') + '<span><b>No standing orders</b><small>For regular services: cleaning, security, the garden, the copier lease</small></span>' + stw('off', 'Quiet') + '</div>';
     return '<p class="tiny" style="margin:6px 0 10px">Approved once for the whole term, by the most it can cost. Each month the office raises that month\u2019s order inside the limit; it then goes through order, invoice and pay as usual.</p>' +
-      '<div class="rows">' + list + '</div>' + (office() || role() === 'pastor' ? '<div class="fopts" style="margin-top:12px"><button type="button" class="chip" data-pu-standing-new>New standing order</button></div>' : '');
+      '<div class="rows">' + list + '</div>';
   }
   // ---- Step 4: the contracts register ----
   var C_STATE = { ACT_NOW: ['late', 'Act now'], SOON: ['wait', 'Soon'], OK: ['ok', 'Running'], OPEN: ['ok', 'No end date'], ENDED: ['off', 'Ended'] };
@@ -188,7 +261,7 @@
       return '<div class="act" role="button" tabindex="0" data-pu-contract="' + esc(c.id) + '">' + svg('ob-statement') + '<span><b>' + esc(c.title) + '</b><small>' + esc(bits) + '</small></span>' + stw(st[0], st[1]) + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-statement') + '<span><b>No contracts yet</b><small>Leases, insurance and service agreements, with the day to give notice</small></span>' + stw('off', 'Quiet') + '</div>';
     return '<p class="tiny" style="margin:6px 0 10px">The church office gets an email on the day notice must be given, before a contract renews or ends.</p>' +
-      '<div class="rows">' + list + '</div>' + (office() || role() === 'pastor' ? '<div class="fopts" style="margin-top:12px"><button type="button" class="chip" data-pu-contract="">Add a contract</button></div>' : '');
+      '<div class="rows">' + list + '</div>';
   }
   function standingForm() {
     var sup = suppliers().map(function (y) { return [y.id, y.name]; });

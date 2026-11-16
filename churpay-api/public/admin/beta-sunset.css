@@ -2230,3 +2230,13 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 .fld .mig-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:3px}
 .fld .mig-pick .btn{font-size:12px;color:var(--ink);background:var(--card)}
 .fld .mig-pick em{font-style:normal;font-size:13px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+
+/* Finance › Purchase (founder 2026-11-16: "fix this page to be proper and pro using new ui/ux"): its pages are pills on
+   the header card, its buttons sit on the header card, the steps of a request are one filter row, and the free month
+   is its own card beside the page */
+.pu-grid{align-items:start}
+.pu-side{display:grid;gap:14px;align-content:start;min-width:0}
+.pu-steps{margin:8px 0 12px}
+.pu-plan .fopts{margin:12px 0 0}
+.pu-plan .fopts .chip,.pu-plan .fopts .btn{height:32px;font-size:13px}
+@media (max-width:1100px){.pu-grid{grid-template-columns:1fr!important}}
