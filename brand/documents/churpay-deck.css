@@ -1,22 +1,26 @@
 /* Churpay deck template: one 16:9 slide shell for every presentation. New deck = copy what-is-churpay.src.html, keep {{CSS}} {{DECK_CSS}} {{SPRITE}} {{DECK_JS}}, change the slides, run build.py. Loaded after churpay-doc.css via {{DECK_CSS}}.
    Slide = <article class="slide"> (add .warm for cream). Layouts: .cover, .cols .c2/.c3/.c4 of .card, .tbl, .bars, .rows, .notes, .quote, .stats. */
+/* slides sit on a quiet grey stage, so a paper slide and a white slide both read as slides */
+body{background:var(--stage)}
 .deck{padding-inline:16px;padding-block:16px 24px;display:grid;gap:12px;max-width:1280px;margin:0 auto}
 .bar-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .bar-top .logo{height:24px}
 .ctrl{display:flex;gap:6px;align-items:center}
 .ctrl .count{font-size:12.5px;color:var(--muted);min-width:52px;text-align:center}
 .stage{position:relative;width:100%;aspect-ratio:16/9;max-width:100%}
-.slide{box-sizing:border-box;position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:var(--card);border-radius:28px;box-shadow:0 12px 40px rgba(20,27,34,.10);padding:56px 64px;display:none;flex-direction:column;gap:22px;overflow:hidden}
+.slide{box-sizing:border-box;position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:var(--card);border-radius:28px;border:1px solid var(--line);padding:56px 64px;display:none;flex-direction:column;gap:22px;overflow:hidden}
 .slide.on{display:flex}
-.slide.warm{background:var(--art-pale2)}
+.slide.warm{background:var(--art-sky)}
 .slide .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--faint)}
 .slide .foot .logo{height:20px;color:var(--muted)}
-.slide h2{font-size:44px;line-height:1.08;max-width:22ch}
+.slide h2{font-size:44px;line-height:1.08;max-width:22ch;font-weight:300;letter-spacing:-.035em}
+.slide h2 b,.cover h1 b{font-weight:600}
 .slide .lede{font-size:20px;color:var(--muted);max-width:60ch;line-height:1.45}
 .slide .eyebrow{font-size:13px}
 .cols{display:grid;gap:18px}
 .c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
 .slide .card{padding:24px 26px;background:var(--page);box-shadow:none}
+.slide.warm .card{box-shadow:inset 0 0 0 1px var(--line)}
 .slide.warm .card{background:var(--card)}
 .slide .card h3{font-size:19px;font-weight:600;letter-spacing:-.01em}
 .slide .card p{font-size:15.5px;color:var(--muted);margin-top:8px;line-height:1.45}
@@ -28,12 +32,12 @@
 .slide .bricks{height:12px}
 .slide ul{margin:10px 0 0;padding-left:20px;font-size:15.5px;color:var(--muted);display:grid;gap:5px}
 .cover{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center;flex:1}
-.cover h1{font-size:64px;line-height:1.02;letter-spacing:-.03em}
+.cover h1{font-size:64px;line-height:1.02;letter-spacing:-.035em;font-weight:300}
 .cover .il{width:100%;height:340px}
 .cover .logo{height:40px;margin-bottom:34px}
 .dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .dots button{width:30px;height:30px;border-radius:999px;border:0;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font:500 12px var(--font);cursor:pointer}
-.dots button.on{background:var(--art-pale2);box-shadow:none;color:var(--ink)}
+.dots button.on{background:var(--action);box-shadow:none;color:var(--on-action)}
 /* added for the shared template */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .stats>div{background:var(--page);border-radius:22px;padding:24px 26px}
@@ -50,5 +54,5 @@
   .bar-top,.dots{display:none}
   .deck{padding:0;max-width:none;gap:0}
   .stage{aspect-ratio:auto}
-  .slide{position:relative;display:flex!important;transform:none!important;border-radius:0;box-shadow:none;break-after:page}
+  .slide{position:relative;display:flex!important;transform:none!important;border-radius:0;border:0;break-after:page}
 }

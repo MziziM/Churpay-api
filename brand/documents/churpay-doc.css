@@ -1,24 +1,28 @@
-/* Churpay document + deck template: the portal's sunset language (admin/nexa/nexa.css + sunset.css) for papers.
-   Colour roles: teal = brand + money, ink = text, sunset (coral/sand/cream/sky) = warmth and illustration only. */
+/* Churpay document + deck template in the new look (founder 2026-11-16: "do decks and documents"). Same tokens and
+   values as the live portal (admin/beta-sunset.css): paper and white, ink for text and what is chosen, teal for brand
+   and money, no shadows. The --art-* names are kept so every document's own rules still work; they now carry the
+   portal's teal family instead of the sunset coral, sand and cream. Drawings are the Sunday objects (build.py). */
 :root{
-  --page:#F4F7F6;--card:#FFFFFF;--line:#E7ECEA;--line-2:#F0F3F2;
-  --ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;
-  --action:#1B2430;--on-action:#FFFFFF;
-  --teal:#09A895;--teal-deep:#087F73;--teal-pale:#E3F5F2;
-  --art:#E07A5F;--art-light:#F2CC8F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2;
-  --shadow:0 2px 10px rgba(16,24,40,.04);
+  --page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--line-2:#F0F2F0;
+  --ink:#121514;--muted:#5B6360;--faint:#666E6B;
+  --action:#121514;--on-action:#FFFFFF;
+  --teal:#09A895;--teal-deep:#067A6C;--teal-pale:#E3F4F1;
+  --art:#09A895;--art-light:#9ED9CF;--art-dark:#067A6C;--art-pale:#E3F4F1;--art-pale2:#F0F2F0;--art-sky:#F4F5F3;
+  --so-plate:#9ED9CF;--so-ink:var(--ink);--so-paper:var(--card);
+  --stage:#EAEAEA;
+  --shadow:none;
   --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
-  --page:#0E0F11;--card:#141518;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.06);
+  --page:#0B0C0E;--card:#141518;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.06);
   --ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.58);--faint:rgba(255,255,255,.38);
-  --action:#F4F7F6;--on-action:#141B22;--teal-deep:#5FD3C0;--teal-pale:#12302C;
-  --art:#E38A70;--art-light:#F0C98A;--art-dark:#F0A98C;--art-pale:#3A2E2A;--art-pale2:#2A2320;--art-sky:#22303A;--shadow:none}}
+  --action:#E8ECEF;--on-action:#121514;--teal-deep:#5FD3C0;--teal-pale:#12302C;
+  --art:#3FC2AF;--art-light:#3F8C82;--art-dark:#7FD9CB;--art-pale:#1D2B29;--art-pale2:#1D211F;--art-sky:#121514;--so-plate:#3F8C82;--stage:#050607}}
 :root[data-theme="dark"]{color-scheme:dark;
-  --page:#0E0F11;--card:#141518;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.06);
+  --page:#0B0C0E;--card:#141518;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.06);
   --ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.58);--faint:rgba(255,255,255,.38);
-  --action:#F4F7F6;--on-action:#141B22;--teal-deep:#5FD3C0;--teal-pale:#12302C;
-  --art:#E38A70;--art-light:#F0C98A;--art-dark:#F0A98C;--art-pale:#3A2E2A;--art-pale2:#2A2320;--art-sky:#22303A;--shadow:none}
+  --action:#E8ECEF;--on-action:#121514;--teal-deep:#5FD3C0;--teal-pale:#12302C;
+  --art:#3FC2AF;--art-light:#3F8C82;--art-dark:#7FD9CB;--art-pale:#1D2B29;--art-pale2:#1D211F;--art-sky:#121514;--so-plate:#3F8C82;--stage:#050607}
 
 body{background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
 h1,h2,h3{text-wrap:balance;margin:0;font-weight:600;letter-spacing:-.02em}
@@ -29,7 +33,7 @@ p{margin:0}
 .logo svg{display:block;height:100%;width:auto;fill:currentColor}
 
 /* building blocks, named after the portal's */
-.card{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:22px 24px}
+.card{background:var(--card);border-radius:22px;box-shadow:inset 0 0 0 1px var(--line);padding:22px 24px}
 .card h3{font-size:15px;font-weight:500;letter-spacing:0}
 .card .sub{font-size:12.5px;color:var(--muted)}
 .greet{display:grid;grid-template-columns:1fr 220px;gap:20px;align-items:center;background:var(--art-pale2);border-radius:24px;padding:26px 30px}
@@ -39,16 +43,16 @@ p{margin:0}
 .eyebrow{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
 .page-pills{display:flex;gap:6px;flex-wrap:wrap}
 .page-pill{display:inline-flex;align-items:center;height:32px;padding:0 13px;border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:500;text-decoration:none;box-shadow:inset 0 0 0 1px var(--line);border:0;font-family:inherit;cursor:pointer}
-.page-pill.on,.page-pill:hover{background:var(--art-pale2);box-shadow:none}
+.page-pill:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.page-pill.on{background:var(--action);color:var(--on-action);box-shadow:none}
 .page-pill:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
 .big{display:flex;align-items:baseline;gap:6px}
 .big b{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1}
 .big span{font-size:13.5px;color:var(--muted)}
 .bricks{display:flex;gap:3px;height:10px}
-.bricks i{flex:1;border-radius:3px;background:var(--art-pale);transform:skewX(-8deg)}
+.bricks i{flex:1;border-radius:3px;background:var(--line);transform:skewX(-8deg)}
 .bricks i.on{background:var(--art)}
 .stw{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;white-space:nowrap}
-.stw::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .stw.ok{color:var(--teal-deep)}.stw.wait{color:var(--art-dark)}
 .notes{display:grid;gap:8px}
 .notes>div{background:var(--art-pale2);border-radius:14px;padding:11px 14px}
