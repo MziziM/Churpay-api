@@ -69,8 +69,34 @@
 .slide .tbl.price-dense td,.slide .tbl.price-dense th{padding-top:5px;padding-bottom:5px;line-height:1.28}
 .slide .tbl.price-dense td:first-child{white-space:nowrap}
 .slide .tbl.price-dense small{font-size:11.5px}
+
+/* ============ NEW LOOK (founder 2026-11-16: "even the presentation in crm" was old ui) ============
+   Same slides and words; today's colours, type and drawings. Paper and white instead of peach, ink for emphasis, teal
+   for what is chosen, light headlines, Sunday-objects drawings, screenshots of today's app, portal and tablets. */
+:root,:root[data-theme="dark"],:root:not([data-theme="light"]){color-scheme:light;
+  --page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--line-2:#F0F2F0;--ink:#121514;--muted:#5B6360;--faint:#8A918E;
+  --action:#121514;--on-action:#FFFFFF;--teal:#09A895;--teal-deep:#067A6C;--teal-pale:#E3F4F1;
+  --art:#09A895;--art-light:#9ED9CF;--art-dark:#067A6C;--art-pale:#E3F4F1;--art-pale2:#F4F5F3;--art-sky:#F0F2F0;--shadow:none}
+body{background:#EAEAEA;color:var(--ink)}
+.slide{box-shadow:none;border:1px solid var(--line)}
+.slide.warm{background:#F4F5F3}
+.slide h1,.slide h2,.cover h1{font-weight:300;letter-spacing:-.035em}
+.slide h2 b,.cover h1 b{font-weight:600}
+.slide .card h3{font-weight:600;letter-spacing:-.015em}
+.slide .card{border-radius:22px}
+.slide .shot{box-shadow:none;border:1px solid var(--line);border-radius:22px}
+.slide .receipt{box-shadow:none;border:1px solid var(--line)}
+.slide .say{background:#FFFFFF;border:1px solid var(--line)}
+.slide.warm .say{background:#FFFFFF}
+.slide .flow .arrow{color:var(--ink)}
+.slide .eyebrow{letter-spacing:.08em;color:var(--muted)}
+.dots button.on{background:var(--ink);color:#fff}
+.slide .cmp thead .us{color:var(--ink)}
 </style>
 </head><body>
+<!-- NEW LOOK 2026-11-16: Sunday objects first (the first id in the page wins), the old set kept for the logo -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ob-card" viewBox="0 0 96 96"><title>Card machine</title><path style="fill:var(--so-plate,#9ED9CF);transform:translate(3.5px,3.5px)" d="M36 24V15a3 3 0 0 1 3-3h18a3 3 0 0 1 3 3v9z"/><path style="fill:none;stroke:var(--so-ink,#121514);stroke-width:var(--so-w,1.5px);vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round" d="M36 24V15a3 3 0 0 1 3-3h18a3 3 0 0 1 3 3v9M36 18h24"/><rect style="fill:none;stroke:var(--so-ink,#121514);stroke-width:var(--so-w,1.5px);vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round" x="26" y="24" width="44" height="60" rx="6"/><rect style="fill:none;stroke:var(--so-ink,#121514);stroke-width:var(--so-w,1.5px);vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round" x="33" y="32" width="30" height="15" rx="2"/><path style="fill:none;stroke:var(--so-ink,#121514);stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round" d="M38 57h.01M48 57h.01M58 57h.01M38 65h.01M48 65h.01M58 65h.01M38 73h.01M48 73h.01M58 73h.01"/></symbol></svg>
+{{NEWLOOK_SPRITE}}
 {{SPRITE}}
 <div class="deck">
   <div class="bar-top">
@@ -190,7 +216,7 @@
       <div class="eyebrow">Card giving with WAPPoint</div>
       <h2>A card on Sunday, recorded by name.</h2>
       <div class="cols c2">
-        <div class="shot-col"><img class="shot" src="{{IMG:card-giving-phone}}" alt="Churpay taking a card gift on a phone"></div>
+        <div class="shot-col"><img class="shot" src="{{IMG:nl-card-gift}}" alt="Churpay taking a card gift on a phone"></div>
         <div class="rows">
           <div><svg class="il" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>The giver and the fund first</b><small>The usher picks the member and the fund, then the card is tapped. No slip without a name</small></span></div>
           <div><svg class="il" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Receipt and 18A, by themselves</b><small>A thank-you on WhatsApp, and the gift is on the member’s 18A certificate</small></span><span class="stw ok">Automatic</span></div>
@@ -236,7 +262,7 @@
       <div class="eyebrow">The member app</div>
       <h2>Give in two taps. Once, or every month.</h2>
       <div class="cols c2">
-        <div class="shot-col"><img class="shot" src="{{IMG:app-give}}" alt="The Give screen in the Churpay app"></div>
+        <div class="shot-col"><img class="shot" src="{{IMG:jn-m-now2}}" alt="The Give screen in the Churpay app"></div>
         <div class="rows">
           <div><svg class="il" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Pick a fund, an amount, confirm</b><small>Tithe, offering, building, a project or a camp — the funds you name</small></span><span class="stw ok">2 taps</span></div>
           <div><svg class="il" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>Monthly giving</b><small>Set once; the tithe comes by itself and the member is told each time</small></span><span class="stw ok">Automatic</span></div>
@@ -258,7 +284,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>What is waiting for you</b><small>A cash count to approve, a visitor to call, a form to review</small></span></div>
           <div><svg class="il" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Pastor, admin, treasurer</b><small>Each person sees their own part; the pastor sees it all from the pastors app too</small></span></div>
         </div>
-        <div class="shot-col"><img class="shot" src="{{IMG:portal-home}}" alt="The portal Home"></div>
+        <div class="shot-col"><img class="shot" src="{{IMG:nl-portal-home}}" alt="The portal Home"></div>
       </div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>11</span></div>
     </article>
@@ -268,7 +294,7 @@
       <div class="eyebrow">Finance</div>
       <h2>Card, QR and cash in one register.</h2>
       <div class="cols c2">
-        <div class="shot-col"><img class="shot" src="{{IMG:portal-finance}}" alt="Finance in the portal"><img class="shot" src="{{IMG:portal-cash}}" alt="Cash giving in the portal"></div>
+        <div class="shot-col"><img class="shot" src="{{IMG:nl-portal-finance}}" alt="Finance in the portal"><img class="shot" src="{{IMG:nl-portal-cash}}" alt="Cash giving in the portal"></div>
         <div class="rows">
           <div><svg class="il" aria-hidden="true"><use href="#ob-plate"/></svg><span><b>Cash counts</b><small>Counted on the kiosk or the portal, approved by a second person, matched to the deposit</small></span><span class="stw ok">No fee</span></div>
           <div><svg class="il" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Bank statement, read for you</b><small>Upload the PDF; each line is matched or waits for a category</small></span></div>
@@ -290,7 +316,7 @@
           <div><svg class="il" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Follow-ups with a name and a date</b><small>Members not seen for three weeks, new converts, care visits — assigned, then done</small></span></div>
           <div><svg class="il" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Bring your list across</b><small>From Excel, or from Church Center, in an afternoon</small></span></div>
         </div>
-        <div class="shot-col"><img class="shot" src="{{IMG:portal-people}}" alt="People in the portal"></div>
+        <div class="shot-col"><img class="shot" src="{{IMG:nl-portal-people}}" alt="People in the portal"></div>
       </div>
       <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>13</span></div>
     </article>
@@ -300,7 +326,7 @@
       <div class="eyebrow">Sunday at the door</div>
       <h2>Check-in, children and visitors on one tablet.</h2>
       <div class="cols c2">
-        <div class="shot-col"><img class="shot" src="{{IMG:kiosk}}" alt="The Churpay kiosk"></div>
+        <div class="shot-col"><img class="shot" src="{{IMG:jn-k-now}}" alt="The Churpay kiosk"></div>
         <div class="rows">
           <div><svg class="il" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Members scan in</b><small>Attendance per service without an usher counting heads</small></span></div>
           <div><svg class="il" aria-hidden="true"><use href="#ob-child"/></svg><span><b>Children’s drop-off and pickup</b><small>A label prints; only the people the family named may collect; allergies travel with the child</small></span><span class="stw ok">Safe</span></div>
