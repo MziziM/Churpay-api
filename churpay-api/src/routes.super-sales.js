@@ -65,6 +65,10 @@ const SIZE_BANDS = ["SMALL", "MEDIUM", "LARGE"];
 const ACTIVITY_KINDS = ["CALL", "WHATSAPP", "VISIT", "DEMO", "EMAIL", "NOTE"];
 // VOICEMAIL: a message left on the answering machine (founder 2026-10-12); like no answer, they were not reached
 const ACTIVITY_OUTCOMES = ["REACHED", "NO_ANSWER", "VOICEMAIL"];
+/** True when a call's note says only that nobody picked up ("No answer", "didn't pick up", "not answered."). */
+export function saysNoAnswer(note) {
+  return /^\s*(no answer(ed)?|not answered|unanswered|did ?n[o']?t (answer|pick up)|didnt (answer|pick up)|no pick ?up|not picking up|no reply|rang out|phone (is )?off)\s*[.!]*\s*$/i.test(String(note || ""));
+}
 const NOT_REACHED = ["NO_ANSWER", "VOICEMAIL"];
 // why a church was lost, as choices that can be counted (founder 2026-10-17); the rep's words stay in lost_reason
 export const LOST_CATEGORIES = { HAS_SYSTEM: "Already has a system", TOO_SMALL: "Too small for now", NOT_INTERESTED: "Not interested", NO_ANSWER: "Could not reach them", LATER: "Not now, try later", OTHER: "Other" };
@@ -2476,7 +2480,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const kind = oneOf(body.kind, ACTIVITY_KINDS, null);
       if (!kind) throw failure(400, "Choose what happened: call, WhatsApp, visit, demo, email or note.");
       // an email reply that went to the rep's own mailbox is logged by the rep (founder 2026-10-15: 'no reply even on emails')
-      const outcome = ["CALL", "WHATSAPP"].includes(kind) ? oneOf(body.outcome, ACTIVITY_OUTCOMES, null) : kind === "EMAIL" && body.outcome === "REPLIED" ? "REPLIED" : null;
+      let outcome = ["CALL", "WHATSAPP"].includes(kind) ? oneOf(body.outcome, ACTIVITY_OUTCOMES, null) : kind === "EMAIL" && body.outcome === "REPLIED" ? "REPLIED" : null;
+      // a call logged as answered whose whole note says nobody picked up is an unanswered call (founder 2026-11-16:
+      // "Sineminci called High Favor Global · answered" with the note "No answer" confused the activity and notifications)
+      if (kind === "CALL" && outcome === "REACHED" && saysNoAnswer(body.note)) outcome = "NO_ANSWER";
       let note = text(body.note, 2000);
       if (kind === "NOTE" && !note) throw failure(400, "Write the note first.");
       const has = (key) => Object.prototype.hasOwnProperty.call(body, key);

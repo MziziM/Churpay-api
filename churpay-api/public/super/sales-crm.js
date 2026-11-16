@@ -1253,9 +1253,16 @@
     function markDone(l){
       var planned=doneActionFor(l.nextStep);
       var list=(planned?[planned]:[]).concat(doneList().filter(function(a){ return a!==planned; }));
-      formPanel({title:'What was done?',detail:l.churchName+(l.nextStep?' · planned: '+l.nextStep:''),mode:'Log',submitText:'Next',fields:[
-        {key:'action',label:'Done',type:'select',options:list.map(function(a,i){ return {value:String(DONE_ACTIONS.indexOf(a)),label:a[2]}; })}
-      ]}).then(function(v){ if(!v) return; var a=DONE_ACTIONS[Number(v.action)]; if(a) openLead(l.id,{log:[a[0],a[1],a[2]]}); });
+      // each thing that can have happened is its own button (founder 2026-11-16: a call that rang out was logged as
+      // "called · answered" with the note "No answer", because the list opened on Called and No answer was hidden in
+      // it). A call's three endings stand first, side by side: Answered, No answer, Left voicemail.
+      var p=openPanel('What was done?',l.churchName+(l.nextStep?' · planned: '+l.nextStep:''),''); p.focus();
+      var card=make('section','card'); var acts=make('div','fin-actions lock-actions sales-crm-done-choices'); card.appendChild(acts); p.shell.appendChild(card);
+      var CALL_ENDS=[DONE_ACTIONS[0],DONE_ACTIONS[1],DONE_ACTIONS[8]];
+      var order=CALL_ENDS.concat(list.filter(function(a){ return CALL_ENDS.indexOf(a)<0; }));
+      order.forEach(function(a){
+        var b=make('button','btn '+(a===planned?'primary':'ghost'),a===DONE_ACTIONS[0]?'Answered':a[2]); b.type='button';
+        b.addEventListener('click',function(){ p.close(null); openLead(l.id,{log:[a[0],a[1],a[2]]}); }); acts.appendChild(b); });
     }
     // reps' and CRM demos: the pipeline as a table — Church, Stage, Next step, When — with Call, WhatsApp and Done kept
     // on every row (founder 2026-11-11: "Yes, the table"; what works must keep working)

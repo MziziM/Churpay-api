@@ -204,3 +204,9 @@ body input[type="file"]::file-selector-button:hover{border-color:var(--ink,#1215
 body .team-pay .team-pay-note,body .lock .team-pay-note{background:var(--card,#fff)!important;color:var(--ink,#121514)!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:22px!important;padding:14px 18px!important;font-size:14px!important}
 body .team-pay .team-pay-note .ti,body .lock .team-pay-note .ti{color:var(--muted,#5B6360)}
 body .sales-crm-notif-count{background:var(--ink,#121514)!important;color:#fff!important}
+
+/* "What was done?" on a CRM row: every outcome its own pill, the planned one black (founder 2026-11-16: No answer
+   was hidden in a list that opened on Called) */
+body .sales-crm-done-choices{display:flex!important;flex-wrap:wrap!important;gap:8px!important;margin:0!important}
+body .sales-crm-done-choices .btn{height:40px!important;padding:0 18px!important;border-radius:999px!important;font:500 14.5px var(--font,"Figtree",sans-serif)!important;border:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;color:var(--ink,#121514)!important;box-shadow:none!important;cursor:pointer}
+body .sales-crm-done-choices .btn.primary{background:var(--action,#121514)!important;border-color:var(--action,#121514)!important;color:var(--on-action,#fff)!important}

@@ -62,7 +62,8 @@ test("the pipeline is the demos' table, with Call, WhatsApp and Done kept on eve
   const btns = crm.slice(crm.indexOf("function rowButtons(l){"), crm.indexOf("function rowButtons(l){") + 2500);
   assert.match(btns, /'tel:'/);
   assert.match(btns, /openMessagePicker\(state,l,'WHATSAPP'/);
-  assert.match(btns, /'Done'/);
+  // the row's Done button itself (its outcomes are buttons since 2026-11-16, no longer a drop-down labelled 'Done')
+  assert.match(btns, /createTextNode\(' Done'\)\); d\.addEventListener\('click',function\(\)\{ markDone\(l\); \}\)/);
   assert.match(css, /grid-template-columns:minmax\(0,1\.7fr\) 100px minmax\(0,1\.6fr\) 110px 190px!important/);
   // phones: the row stacks and the page never scrolls sideways
   assert.match(read("super/sales-crm.css"), /grid-template-areas:"who time" "stage stage" "step step" "btns btns"/);
