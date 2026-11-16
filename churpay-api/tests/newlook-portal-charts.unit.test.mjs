@@ -49,12 +49,13 @@ test("figure tiles are the bigger card block, and overview buttons dock on the h
   assert.match(sunset, /\$\$\('button, a\.btn, a\.chip', rowA\)/);
 });
 
-// Founder 2026-11-16, pointing at Church Life › Services: "these are the blocks we using". Finance Overview, Attendance
-// and Members show their figures as one block (large figure, the rest as rows), not a row of tiles.
-test("overview figures are a Services-style block, not a row of tiles", () => {
-  assert.match(sunset, /function figCard\(items, illos\) \{/);
-  assert.equal((sunset.match(/\n      figCard\(\[/g) || []).length, 3);
-  assert.equal((sunset.match(/\n      figTiles\(\[/g) || []).length, 0);
-  for (const label of ["'Paid out to the bank'", "'Waiting to be counted'", "'Average gift'", "'Households'", "'Children'", "'Visitors this month'", "'Average a Sunday'", "'Kids in rooms'"]) assert.ok(sunset.includes(label), label);
+// Founder 2026-11-16: "still want my graphs big as before but overview cards big". Finance Overview, Attendance and
+// Members show their figures as a row of big blocks (the card block, the figure large); the graph keeps the wide card.
+test("overview figures are big blocks in their own row and the graph keeps the wide card", () => {
+  assert.match(sunset, /function figBlocks\(items\) \{ return '<div class="ov-tiles ov-big">'/);
+  assert.equal((sunset.match(/\n      figBlocks\(\[/g) || []).length, 3);
+  assert.ok(!sunset.includes("figCard("));
+  assert.equal((sunset.match(/\]\) \+\n      '<div class="nv-grid hy2">' \+\n      card\('', '(Giving by week|Sunday attendance)'/g) || []).length, 2);
+  assert.match(css, /\.panel \.ov-tiles\.ov-big \.ov-tile b\{font-size:44px;font-weight:600/);
   assert.match(css, /\.close-num b\{white-space:nowrap\}/);
 });

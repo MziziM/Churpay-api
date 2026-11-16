@@ -2276,3 +2276,9 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 /* a figure block's large number never breaks in two ("R3" over "570"); its small line drops under it instead */
 .close-num{flex-wrap:wrap}
 .close-num b{white-space:nowrap}
+/* the figures of a page as big blocks: the card's title size for the label, the large figure of "Attendance recorded" */
+.panel .ov-tiles.ov-big .ov-tile{padding:18px 20px 20px!important;min-height:132px;display:flex;flex-direction:column}
+.panel .ov-tiles.ov-big .ov-tile span{font-size:15px;font-weight:500;color:var(--ink)}
+.panel .ov-tiles.ov-big .ov-tile b{font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:14px;white-space:nowrap}
+.panel .ov-tiles.ov-big .ov-tile small{font-size:14px;color:var(--muted);margin-top:8px}
+@media (max-width:1100px){.panel .ov-tiles.ov-big .ov-tile b{font-size:34px}}

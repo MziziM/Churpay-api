@@ -804,13 +804,9 @@
 
   /* ---------- overview: Finance ---------- */
   // A row of figures (portal demo, founder 2026-11-11 "see how minimal"): the word, the number, one quiet line
-  // a page's figures are one of the portal's blocks, like Services' "Attendance recorded": the main figure large, the
-  // rest as rows under it (founder 2026-11-16, pointing at Services: "these are the blocks we using"), not a row of tiles
-  function figCard(items, illos) {
-    var lead = items[0], rest = items.slice(1);
-    return card('', lead[0], '', '<div class="close-num"><b class="num">' + esc(lead[1]) + '</b>' + (lead[2] ? '<span>' + esc(lead[2]) + '</span>' : '') + '</div>' +
-      '<div class="rows">' + rest.map(function (x, i) { return row((illos && illos[i]) || 'ob-statement', x[0], x[1] + (x[2] ? ' · ' + x[2] : '')); }).join('') + '</div>');
-  }
+  // a page's figures are big blocks in a row of their own, each the same white block as the cards with the figure
+  // large (founder 2026-11-16: "still want my graphs big as before but overview cards big"); the graph keeps the wide card
+  function figBlocks(items) { return '<div class="ov-tiles ov-big">' + items.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
   function figTiles(items) { return '<div class="ov-tiles">' + items.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
   function barsOf(series, label, value) {
     var max = Math.max.apply(null, series.map(value).concat([1]));
@@ -850,13 +846,13 @@
     var weeks = arr(l.growth && l.growth.weeklyTrend).slice(-8).map(function (w) { var d = dt(w.weekStart || w.week_start); return { label: d ? d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) : 'Week', value: num(w.amount) }; });
     return '<div class="sunset-overview" data-sunset="finance">' +
       '<div class="sunset-page-head"><div><h3>Finance overview</h3><p>Live totals, trends, giving methods and month checks.</p></div><div class="acts"><a class="chip"' + jump('recordGiving', 'giving', 'Transactions') + '>Record giving</a><a class="chip"' + go('giving', 'Reports') + '>Reports</a></div></div>' +
-      '<div class="nv-grid hy">' +
-      figCard([
+      figBlocks([
         ['Given in ' + monthName(), money(total), gifts + ' gift' + (gifts === 1 ? '' : 's') + (d1 ? ' · ' + (d1 > 0 ? '+' : '') + d1 + '% on last month' : '')],
         ['Paid out to the bank', money(paidOutTotal), paidOut.length + ' payout' + (paidOut.length === 1 ? '' : 's')],
         ['Waiting to be counted', money(cashWaitTotal), cashWait.length + ' cash gift' + (cashWait.length === 1 ? '' : 's')],
         ['Average gift', money(avg), firstTime ? firstTime + ' first-time giver' + (firstTime === 1 ? '' : 's') : 'this month']
-      ], ['ob-bank', 'ob-coins', 'ob-heart']) +
+      ]) +
+      '<div class="nv-grid hy2">' +
       card('', 'Giving by week', 'Settled to the church\'s bank, all channels', barsOf(weeks, function (w) { return w.label; }, function (w) { return w.value; })) +
       card('', 'By fund', monthName() + ' so far', '<div class="rows">' + (funds.length ? funds.map(function (f) { return row(fundIllo(f.name), f.name, (f.target ? Math.min(100, pct(f.got, f.target)) + '% · ' + money(f.got) + ' of ' + money(f.target) : money(f.got) + ' this month')); }).join('') : row('ob-coins', 'No funds yet', 'Add a fund so members can give to it', 'off', 'Add', go('giving', 'Funds'))) + '</div>') +
       '</div>' +
@@ -1100,14 +1096,13 @@
     if (!followRows.length) followRows.push(row('ob-people', 'Nobody waiting', 'New visitors and care needs land here', 'ok', 'Clear'));
     // portal demo: the figures, then who needs someone; the member list follows on the page
     return '<div class="sunset-overview" data-sunset="people">' +
-      '<div class="nv-grid hy2" style="grid-template-columns:1fr 2fr">' +
-      figCard([
+      figBlocks([
         ['Members', p.members.toLocaleString('en-ZA').replace(/,/g, ' '), p.volunteers + ' serving'],
         ['Households', String(p.households), ''],
         ['Children', String(p.children), ''],
         ['Visitors this month', String(p.visitorsMonth), p.joined60 + ' joined within 60 days']
-      ], ['ob-house', 'ob-child', 'ob-people']) +
-      card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>') + '</div>' +
+      ]) +
+      '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>') + '</div>' +
       '</div>';
   }
 
@@ -1148,12 +1143,12 @@
     var lastDelta = last && avgSunday ? Math.round(((last.total - avgSunday) / avgSunday) * 100) : 0;
     // portal demo: the figures, then Sunday attendance and what is on in the next seven days
     return '<div class="sunset-overview" data-sunset="life">' +
-      '<div class="nv-grid hy">' +
-      figCard([
+      figBlocks([
         ['Last Sunday', String(last ? last.total : 0), lastDelta ? (lastDelta > 0 ? '+' : '') + lastDelta + '% on the average' : (last ? dayShort(last.date) : 'No register yet')],
         ['Average a Sunday', String(avgSunday), 'last ' + series.length + ' Sundays'],
         starterLife ? ['Services this week', String(servicesThisWeek().length), ''] : ['Kids in rooms', String(kids.present), (rooms.length ? rooms.length + ' room' + (rooms.length === 1 ? '' : 's') : 'no rooms yet')]
-      ], ['ob-people', starterLife ? 'ob-church' : 'ob-child']) +
+      ]) +
+      '<div class="nv-grid hy2">' +
       card('', 'Sunday attendance', 'Last ' + series.length + ' Sundays', barsOf(series, function (x) { return dayShort(x.date); }, function (x) { return x.total; }), 'data-life-records') +
       card('', 'Services and events', PERIOD ? PERIOD.label : 'Next seven days', '<div class="rows">' + upcoming.slice(0, 5).map(function (u) { return row(u.illo, u.title, u.meta, u.kind, u.word); }).join('') + '</div>') +
       '</div></div>';
