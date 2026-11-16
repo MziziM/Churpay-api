@@ -48,3 +48,13 @@ test("figure tiles are the bigger card block, and overview buttons dock on the h
   assert.match(sunset, /if \(!rowA\) rowA = \$\$\(':scope > \.sunset-overview > \.sunset-page-head > \.acts', panel\)/);
   assert.match(sunset, /\$\$\('button, a\.btn, a\.chip', rowA\)/);
 });
+
+// Founder 2026-11-16, pointing at Church Life › Services: "these are the blocks we using". Finance Overview, Attendance
+// and Members show their figures as one block (large figure, the rest as rows), not a row of tiles.
+test("overview figures are a Services-style block, not a row of tiles", () => {
+  assert.match(sunset, /function figCard\(items, illos\) \{/);
+  assert.equal((sunset.match(/\n      figCard\(\[/g) || []).length, 3);
+  assert.equal((sunset.match(/\n      figTiles\(\[/g) || []).length, 0);
+  for (const label of ["'Paid out to the bank'", "'Waiting to be counted'", "'Average gift'", "'Households'", "'Children'", "'Visitors this month'", "'Average a Sunday'", "'Kids in rooms'"]) assert.ok(sunset.includes(label), label);
+  assert.match(css, /\.close-num b\{white-space:nowrap\}/);
+});

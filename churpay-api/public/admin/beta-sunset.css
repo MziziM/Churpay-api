@@ -2273,3 +2273,6 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 .panel .ov-tiles{gap:14px!important;margin:0 0 14px!important}
 .panel .ov-tile{border:0!important;border-radius:22px!important;box-shadow:var(--shadow)!important;padding:16px 18px!important;background:var(--card)!important}
 .sunset-page-head:has(> .acts.hd-docked){display:none!important}
+/* a figure block's large number never breaks in two ("R3" over "570"); its small line drops under it instead */
+.close-num{flex-wrap:wrap}
+.close-num b{white-space:nowrap}
