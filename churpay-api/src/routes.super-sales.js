@@ -2081,7 +2081,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!subject || !body) throw failure(400, "Write a subject and a message.");
       const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       const signature = [me.fullName, "Churpay", me.phone, me.email].filter(Boolean);
-      const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#141B22">${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}`
+      const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#121514">${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}`
         + `<p style="margin:22px 0 0;font-size:13px;color:#525C66">${signature.map(esc).join("<br>")}</p></div>`;
       // replies go to the CRM mailbox (crm+<leadId>@churpay.com) when it is set up, and land on the timeline; the rep is copied
       const sent = await sendEmail({ to: lead.email, subject, html, text: `${body}\n\n${signature.join("\n")}`, replyTo: replyAddressFor(lead.id) || me.email, fromName: String(me.fullName || "").split(" ")[0] || "Churpay",

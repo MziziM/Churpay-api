@@ -3085,10 +3085,10 @@
     var line='padding:0;border:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;color:#525C66;';
     return '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">'+
       '<tr><td style="padding:0 0 10px 0;border:0;"><img src="https://api.churpay.com/assets/brand/churpay-wordmark.png" alt="Churpay" width="118" height="26" style="display:block;width:118px;height:26px;border:0;" /></td></tr>'+
-      '<tr><td style="padding:0;border:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#141B22;">'+esc(me.fullName||'')+'</td></tr>'+
+      '<tr><td style="padding:0;border:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#121514;">'+esc(me.fullName||'')+'</td></tr>'+
       '<tr><td style="'+line+'">'+esc(title)+' · Churpay</td></tr>'+
-      '<tr><td style="'+line+'padding-top:6px;">'+(phone?'<a href="tel:'+esc(tel)+'" style="color:#141B22;text-decoration:none;">'+esc(phone)+'</a> · ':'')+
-        (email?'<a href="mailto:'+esc(email)+'" style="color:#141B22;text-decoration:none;">'+esc(email)+'</a>':'')+'</td></tr>'+
+      '<tr><td style="'+line+'padding-top:6px;">'+(phone?'<a href="tel:'+esc(tel)+'" style="color:#121514;text-decoration:none;">'+esc(phone)+'</a> · ':'')+
+        (email?'<a href="mailto:'+esc(email)+'" style="color:#121514;text-decoration:none;">'+esc(email)+'</a>':'')+'</td></tr>'+
       '<tr><td style="'+line+'padding-top:10px;">Giving and church admin in one place. <a href="'+esc(link)+'" style="color:#087F73;font-weight:bold;text-decoration:none;">Start your church free</a></td></tr>'+
       '</table>';
   }

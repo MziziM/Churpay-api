@@ -1266,7 +1266,7 @@
   function rowActs(items) { return '<span class="row-acts">' + items.filter(function (i) { return i[2]; }).map(function (i) { return '<button type="button" class="' + (i[3] || '') + '" data-beta-row-action="' + esc(i[1]) + '" data-id="' + esc(i[2]) + '">' + esc(i[0]) + '</button>'; }).join('') + '</span>'; }
   function sunsetFault(where, err) {
     if (window.console) console.error('[sunset] ' + where, err);
-    var box = document.getElementById('sunsetFault') || document.body.appendChild(el('<div id="sunsetFault" style="position:fixed;left:16px;bottom:16px;z-index:2000;background:#1B2430;color:#fff;padding:10px 14px;border-radius:12px;font:12.5px/1.4 system-ui,sans-serif;max-width:520px;box-shadow:0 8px 24px rgba(16,24,40,.25)"></div>'));
+    var box = document.getElementById('sunsetFault') || document.body.appendChild(el('<div id="sunsetFault" style="position:fixed;left:16px;bottom:16px;z-index:2000;background:#121514;color:#fff;padding:10px 14px;border-radius:12px;font:12.5px/1.4 system-ui,sans-serif;max-width:520px;box-shadow:0 8px 24px rgba(16,24,40,.25)"></div>'));
     box.textContent = 'Portal script problem in ' + where + ': ' + (err && err.message ? err.message : String(err)) + ' · tell Mzwakhe';
   }
   /* Row and button wiring: `jump` opens one of the beta's inline action forms (tab · section · action),

@@ -48,17 +48,17 @@ export function buildPastorMonthEmail({ church, report, month, recipientName }) 
     ["Givers", count(g.givers), g.firstTimeGivers ? `${count(g.firstTimeGivers)} gave for the first time` : "gave this month"],
   ];
   const tileHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px"><tr>${tiles.map(([k, v, sub]) =>
-    `<td style="background:#FBF0E6;border-radius:12px;padding:12px 12px;vertical-align:top;width:25%"><div style="font-size:11px;color:#6B7580">${esc(k)}</div><div style="font-size:20px;font-weight:600;color:#141B22;margin-top:2px">${esc(v)}</div><div style="font-size:11px;color:#A84B34;margin-top:4px">${esc(sub)}</div></td>`).join("")}</tr></table>`;
+    `<td style="background:#F0F2F0;border-radius:12px;padding:12px 12px;vertical-align:top;width:25%"><div style="font-size:11px;color:#5B6360">${esc(k)}</div><div style="font-size:20px;font-weight:600;color:#121514;margin-top:2px">${esc(v)}</div><div style="font-size:11px;color:#A84B34;margin-top:4px">${esc(sub)}</div></td>`).join("")}</tr></table>`;
   const months = (g.months || []).slice(-6);
   const max = Math.max(1, ...months.map((m) => m.total));
-  const bars = months.length ? `<div style="font-size:13px;font-weight:600;color:#141B22;margin:18px 0 6px">Giving, last six months</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${months.map((m) => {
+  const bars = months.length ? `<div style="font-size:13px;font-weight:600;color:#121514;margin:18px 0 6px">Giving, last six months</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${months.map((m) => {
     const w = m.total > 0 ? Math.max(2, Math.round((m.total / max) * 100)) : 0;
     const label = SHORT_MONTHS[Number(m.month.slice(5, 7)) - 1] || m.month;
-    return `<tr><td style="width:42px;font-size:12px;color:#6B7580;padding:3px 0">${esc(label)}</td><td style="padding:3px 8px"><div style="background:#F6DCC8;border-radius:6px;height:12px;width:100%"><div style="background:#E07A5F;border-radius:6px;height:12px;width:${w}%"></div></div></td><td style="width:90px;text-align:right;font-size:12px;color:#141B22;padding:3px 0">${esc(rand(m.total))}</td></tr>`;
+    return `<tr><td style="width:42px;font-size:12px;color:#5B6360;padding:3px 0">${esc(label)}</td><td style="padding:3px 8px"><div style="background:#E1E4E1;border-radius:6px;height:12px;width:100%"><div style="background:#E07A5F;border-radius:6px;height:12px;width:${w}%"></div></div></td><td style="width:90px;text-align:right;font-size:12px;color:#121514;padding:3px 0">${esc(rand(m.total))}</td></tr>`;
   }).join("")}</table>` : "";
   const lines = attentionLines(report);
   if (!lines.length) lines.push("Nothing needs your eye this month: no regular giver has gone quiet and no regular has missed four Sundays.");
-  const eye = lines.length ? `<div style="font-size:13px;font-weight:600;color:#141B22;margin:18px 0 6px">Needs your eye</div><ul style="margin:0;padding-left:18px">${lines.map((l) => `<li style="font-size:13px;color:#141B22;margin:4px 0">${esc(l)}</li>`).join("")}</ul>` : "";
+  const eye = lines.length ? `<div style="font-size:13px;font-weight:600;color:#121514;margin:18px 0 6px">Needs your eye</div><ul style="margin:0;padding-left:18px">${lines.map((l) => `<li style="font-size:13px;color:#121514;margin:4px 0">${esc(l)}</li>`).join("")}</ul>` : "";
   return buildBrandedInfoEmail({
     subject: `${church.name}: your month in numbers, ${month.label}`,
     recipientName,

@@ -491,7 +491,9 @@
     var length = mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '') : mins + ' min';
     var when = s ? [dayWord(s.service_date), hhmm(s.starts_at) ? hhmm(s.starts_at) + (total ? ' – ' + startClock(total) : '') : null, length].filter(Boolean).join(' · ') : '';
     var church = (state.ctx && state.ctx.profile && state.ctx.profile.churchName) || '';
-    var head = '<div class="plan-print-head">' + (church ? '<small>' + esc(church) + '</small>' : '') + '<b>' + esc(s ? s.service_name : 'Running order') + '</b><span>' + esc(when) + '</span></div>';
+    // the church's own logo heads the printed order (founder 2026-11-18: 'churches use their logos on documents')
+    var logo = (window.ChurpayPrintDoc && window.ChurpayPrintDoc.logoUrl) || '';
+    var head = '<div class="plan-print-head">' + (logo ? '<img src="' + esc(logo) + '" alt="" style="height:36px;width:auto;max-width:160px;object-fit:contain;justify-self:start;margin-bottom:6px">' : '') + (church ? '<small>' + esc(church) + '</small>' : '') + '<b>' + esc(s ? s.service_name : 'Running order') + '</b><span>' + esc(when) + '</span></div>';
     var wrap = modal(s ? s.service_name : 'Running order', when, '<div class="sunset-overview plans plan-print">' + head + '<div class="rows">' + rows + '</div>' + team + (state.plan && state.plan.notes ? '<p class="tiny">' + esc(state.plan.notes) + '</p>' : '') + '</div>',
       '<button type="button" class="btn ghost sm" data-plan-close>Close</button><button type="button" class="chip dark" data-plan-do-print><i class="ti ti-printer"></i> Print</button>');
     wrap.addEventListener('click', function (e) { if (e.target.closest('[data-plan-do-print]')) { var was = document.title; document.title = (s ? s.service_name + ' ' + dayWord(s.service_date) : 'Running order'); document.body.classList.add('print-order'); window.print(); window.setTimeout(function () { document.body.classList.remove('print-order'); document.title = was; }, 500); } });

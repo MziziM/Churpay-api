@@ -54,3 +54,12 @@ test("documents in every portal: the remaining ones are in the new look with the
   for (const html of [plan, update]) { assert.match(html, /--ink:#121514/); assert.ok(!/--ink:#141B22/.test(html)); }
   for (const key of ["MONTH", "PREPARED", "MRR", "ARR", "PAYING", "NARRATIVE", "HIGHLIGHTS", "ASKS", "RUNWAY"]) assert.ok(update.includes(`{{${key}}}`), key);
 });
+
+test("the old navy is gone from the pages and emails that were left (founder 2026-11-18: 'fix all'); the two locked pages keep the members' app colours", async () => {
+  for (const p of ["../public/supplier.html", "../public/proposal.html", "../public/feedback.html", "../public/check-in.html", "../public/stream-checkin.html", "../src/pastor-month.js", "../src/sales-team-activity.js"]) {
+    assert.ok(!/#1B2430|#141B22/i.test(await read(p)), p);
+  }
+  assert.match(await read("../public/admin/beta-sunset.js"), /z-index:2000;background:#121514;color:#fff;/);
+  // the service plan's running order prints under the church's logo
+  assert.match(await read("../public/admin/beta-plans.js"), /var logo = \(window\.ChurpayPrintDoc && window\.ChurpayPrintDoc\.logoUrl\) \|\| '';/);
+});
