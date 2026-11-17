@@ -352,3 +352,7 @@ section{padding-block:120px 0}
   .stage.app .hero-pair .mock{width:44%}
   .stage .cap{left:0;top:0}
 }
+
+/* the store buttons under The app's heading, in the heading's column */
+.head .app-stores{grid-column:4/13;margin-top:6px}
+@media (max-width:820px){.head .app-stores{grid-column:1/-1}}

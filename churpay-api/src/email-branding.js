@@ -34,6 +34,8 @@ const EMAIL_LOGO_LIGHT_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-light.
 const EMAIL_LOGO_PILL_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-email.png?v=20260929pill`;
 const EMAIL_STORE_APPLE_URL = `${ASSET_BASE}/assets/brand/store-app-store.png?v=20260929`;
 const EMAIL_STORE_PLAY_URL = `${ASSET_BASE}/assets/brand/store-google-play.png?v=20260929`;
+// Huawei AppGallery (approved 2026-11-17): the same badge shape, for phones with no Google Play
+const EMAIL_STORE_HUAWEI_URL = `${ASSET_BASE}/assets/brand/store-appgallery.png?v=20261117`;
 const EMAIL_ILLUSTRATIONS = Object.freeze({
   church: `${ASSET_BASE}/assets/brand/email/nl-church.png?v=20261111`,
   coins: `${ASSET_BASE}/assets/brand/email/nl-coins.png?v=20261111`,
@@ -507,7 +509,7 @@ export function buildRatingAskEmail({ churchName = "your church", firstName = ""
               <td style="padding:0 12px 0 0;vertical-align:top;font-size:13px;line-height:1.7;color:${BRAND.text};">
                 <b style="font-weight:600;">Get the Churpay app</b><br />
                 <!-- the website's own store badges (churpay-site AppLinks), as pictures because email cannot draw SVG -->
-                <a href="https://apps.apple.com/app/id6759453825" style="display:inline-block;margin:6px 6px 0 0;text-decoration:none;"><img src="${EMAIL_STORE_APPLE_URL}" alt="Download on the App Store" width="119" height="40" style="display:block;width:119px;height:40px;border:0;" /></a><a href="https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo" style="display:inline-block;margin:6px 0 0 0;text-decoration:none;"><img src="${EMAIL_STORE_PLAY_URL}" alt="Get it on Google Play" width="118" height="40" style="display:block;width:118px;height:40px;border:0;" /></a>
+                <a href="https://apps.apple.com/app/id6759453825" style="display:inline-block;margin:6px 6px 0 0;text-decoration:none;"><img src="${EMAIL_STORE_APPLE_URL}" alt="Download on the App Store" width="119" height="40" style="display:block;width:119px;height:40px;border:0;" /></a><a href="https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo" style="display:inline-block;margin:6px 0 0 0;text-decoration:none;"><img src="${EMAIL_STORE_PLAY_URL}" alt="Get it on Google Play" width="118" height="40" style="display:block;width:118px;height:40px;border:0;" /></a><a href="https://appgallery.huawei.com/app/C119698985" style="display:inline-block;margin:6px 0 0 6px;text-decoration:none;"><img src="${EMAIL_STORE_HUAWEI_URL}" alt="Explore it on AppGallery" width="118" height="40" style="display:block;width:118px;height:40px;border:0;" /></a>
               </td>
               <td style="padding:0;vertical-align:top;font-size:13px;line-height:1.7;color:${BRAND.text};">
                 <b style="font-weight:600;">Need help?</b><br />

@@ -1,6 +1,7 @@
 ---
 import HomeBase from '../layouts/HomeBase.astro';
 import FeeCalculator from '../components/FeeCalculator.astro';
+import AppLinks from '../components/AppLinks.astro';
 import '../styles/app-mock.css';
 import '../styles/home.css';
 // The home page is the website demo Vs4UANBqLzBDwxGZiwRFUM, hero included (founder 2026-11-11: "copy the demo
@@ -35,7 +36,9 @@ import '../styles/home.css';
   </div>
 
   <section id="app" class="wrap">
-    <div class="head"><p class="label">The app</p><h2>Giving, the way members <b>already pay for things.</b></h2></div>
+    <div class="head"><p class="label">The app</p><h2>Giving, the way members <b>already pay for things.</b></h2>
+      <!-- the three stores, on the home page too (founder 2026-11-17: "add ... on home screen") -->
+      <div class="app-stores"><AppLinks /></div></div>
     <div class="usher">
       <div class="steps" role="tablist" aria-label="Giving in the app">
         <button class="step" role="tab" id="st-0" aria-selected="true" aria-controls="screen"><span class="n">01</span><div><b>Pick the fund and the amount</b></div></button>

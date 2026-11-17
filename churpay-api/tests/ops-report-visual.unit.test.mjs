@@ -53,3 +53,16 @@ test("report emails are wide, and so is every other email", async () => {
   const src = await readFile(new URL("../src/ops-reports.js", import.meta.url), "utf8");
   assert.match(src, /wide: !!report\.visual/);
 });
+
+// Founder 2026-11-17: Huawei AppGallery approved the app; "add to emails too and on home screen".
+test("the app's three stores are in the email and on the website's home page", async () => {
+  const { buildRatingAskEmail } = await import("../src/email-branding.js");
+  const html = buildRatingAskEmail({}).html;
+  for (const link of ["https://apps.apple.com/app/id6759453825", "https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo", "https://appgallery.huawei.com/app/C119698985"]) assert.ok(html.includes(link), link);
+  assert.match(html, /store-appgallery\.png\?v=20261117" alt="Explore it on AppGallery"/);
+  await readFile(new URL("../public/assets/brand/store-appgallery.png", import.meta.url));
+  const links = await readFile(new URL("../../churpay-site/src/components/AppLinks.astro", import.meta.url), "utf8");
+  assert.match(links, /const huawei = 'https:\/\/appgallery\.huawei\.com\/app\/C119698985';/);
+  const home = await readFile(new URL("../../churpay-site/src/pages/index.astro", import.meta.url), "utf8");
+  assert.match(home, /<div class="app-stores"><AppLinks \/><\/div>/);
+});
