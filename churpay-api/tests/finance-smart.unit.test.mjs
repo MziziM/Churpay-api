@@ -127,7 +127,7 @@ test("Finance costs: a bank line gets a name a person would say; the bank's word
   // only bank lines are renamed, and only in what the page is sent
   assert.match(routes, /e\.source === "BANK" \? \{ \.\.\.e, name: tidyBankName\(e\.description/);
   // the Costs list: search and kind, repeating costs apart, a card a month with its kinds, earlier months as rows
-  for (const piece of ["'Every month'", "'Every year'", "'Earlier months'", "costView.open[m]=true", "page-pills sales-crm-views", "si.type='search'"]) assert.ok(page.includes(piece), piece);
+  for (const piece of ["'Every month'", "'Every year'", "'Earlier months'", "costView.open[m]=true", "function kindRows(c, list, scope, repeating, open)", "LockUI.rows('fin-sub')", "si.type='search'"]) assert.ok(page.includes(piece), piece);
   // every line keeps Edit and Delete, and the form still opens on the bank's own words
   assert.match(page, /function entryActs\(e\)\{ return readOnly\(\)\?\[\]:\[\{label:'Edit'.*\{label:'Delete',cls:'danger'/);
   assert.match(page, /title:e\?'Edit '\+e\.description/);
