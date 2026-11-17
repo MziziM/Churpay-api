@@ -44925,6 +44925,85 @@ router.post("/admin/messaging/packs/verify", requireAdmin, async (req, res) => {
   }
 });
 
+// Money in and out by month, for the Finance overview graph (founder 2026-11-17: "why we dont have income and expense
+// graph in book/finance"). The same rules as the per-branch figures below: gifts as the Finance totals count them plus
+// other income; spending that counts (payroll left out) plus paid pay runs. One branch with ?campusId=, and a person
+// limited to some branches sees only theirs.
+router.get("/admin/finance/in-out", requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const count = Math.max(3, Math.min(24, Number.parseInt(String(req.query?.months || "12"), 10) || 12));
+    const today = isoTodayDate();
+    const months = [];
+    for (let i = count - 1; i >= 0; i -= 1) {
+      const d = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - i, 1));
+      months.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+    }
+    const from = `${months[0]}-01`;
+    const branches = await listChurchBranches(churchId, { includeInactive: true });
+    const main = branches.find((b) => b.isMain) || null;
+    const scope = await branchScopeForRequest(req, churchId);
+    const asked = UUID_REGEX.test(String(req.query?.campusId || "")) ? String(req.query.campusId) : "";
+    const [giving, income, spending, payroll] = await Promise.all([
+      db.manyOrNone(
+        `select to_char((${TX_EFFECTIVE_DATE_SQL})::date, 'YYYY-MM') as month, t.campus_id as "campusId", coalesce(sum(t.amount),0)::numeric(14,2) as amount
+           from transactions t
+           left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1 and ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL}
+            and ${TX_EFFECTIVE_DATE_SQL} between $3::date and $4::date
+          group by 1, 2`,
+        [churchId, STATEMENT_DEFAULT_STATUSES, from, today]
+      ),
+      db.manyOrNone(
+        `select to_char(income_date, 'YYYY-MM') as month, campus_id as "campusId", coalesce(sum(amount),0)::numeric(14,2) as amount
+           from church_income where church_id = $1 and income_date between $2::date and $3::date group by 1, 2`,
+        [churchId, from, today]
+      ),
+      db.manyOrNone(
+        `select to_char(e.expense_date, 'YYYY-MM') as month, e.campus_id as "campusId", coalesce(sum(e.amount),0)::numeric(14,2) as amount
+           from church_expenses e
+          where e.church_id = $1 and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+            and upper(coalesce(e.source, '')) <> 'PAYROLL'
+            and e.expense_date between $2::date and $3::date
+          group by 1, 2`,
+        [churchId, from, today]
+      ),
+      db.manyOrNone(
+        `select to_char(r.pay_date, 'YYYY-MM') as month, emp.campus_id as "campusId", coalesce(sum(i.gross_pay),0)::numeric(14,2) as amount
+           from church_payroll_items i
+           join church_payroll_runs r on r.id = i.run_id and r.church_id = i.church_id
+           left join church_payroll_employees emp on emp.id = i.employee_id
+          where i.church_id = $1 and r.status = 'PAID' and r.pay_date between $2::date and $3::date
+          group by 1, 2`,
+        [churchId, from, today]
+      ).catch((err) => { if (err?.code === "42P01") return []; throw err; }),
+    ]);
+    // money without a branch counts at the main branch, as everywhere else
+    const branchOf = (id) => (id && branches.some((b) => b.id === id) ? id : main?.id || null);
+    const counts = (id) => {
+      const b = branchOf(id);
+      if (scope && !(b && scope.includes(b))) return false;
+      if (asked && b !== asked) return false;
+      return true;
+    };
+    const byMonth = new Map(months.map((m) => [m, { month: m, giving: 0, otherIncome: 0, spending: 0, payroll: 0 }]));
+    const add = (rows, field) => rows.forEach((r) => { const x = byMonth.get(r.month); if (x && counts(r.campusId)) x[field] += Number(r.amount); });
+    add(giving, "giving"); add(income, "otherIncome"); add(spending, "spending"); add(payroll, "payroll");
+    const round = (n) => Math.round(n * 100) / 100;
+    const list = [...byMonth.values()].map((r) => {
+      const moneyIn = round(r.giving + r.otherIncome);
+      const moneyOut = round(r.spending + r.payroll);
+      return { month: r.month, giving: round(r.giving), otherIncome: round(r.otherIncome), spending: round(r.spending), payroll: round(r.payroll), moneyIn, moneyOut, net: round(moneyIn - moneyOut) };
+    });
+    return res.json({ ok: true, from, to: today, campusId: asked || null, months: list });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "These figures are not available yet. Run migrations and retry." });
+    console.error("[admin/finance/in-out] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // Money in and out per branch (branches stage 1): gifts by the same rules as the Finance totals, other income,
 // approved spending (payroll left out and counted from payslips instead, by each employee's branch).
 // Money without a branch counts at the main branch.

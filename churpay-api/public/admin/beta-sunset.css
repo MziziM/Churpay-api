@@ -2287,3 +2287,9 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 .card > .kpis + .bars{margin-top:22px}
 @media (max-width:760px){.card > .kpis{grid-template-columns:1fr 1fr!important}}
 .card > .kpis{align-items:stretch}
+
+/* Money in and out by month (Finance overview): two slim bars a month, in beside out, in the branch table's colours */
+.bars.duo[style*="--n"] > i{width:min(14px,72%)!important;flex:none}
+.bars.duo > i.in{justify-self:end;margin-right:1px;background:var(--chart-data,#09A895)!important}
+.bars.duo > i.out{justify-self:start;margin-left:1px;background:var(--chart-data-mid,#9ED9CF)!important}
+.io-key{margin-top:12px;font-size:12px;color:var(--muted)}

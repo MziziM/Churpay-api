@@ -16,5 +16,11 @@
     "title": "Bank lines no longer wait for approval",
     "body": "An expense sent from Finance › Bank imports is recorded as approved straight away, under the name of the person who sent it: the bank statement already confirms the payment. Expenses typed in by hand still wait for approval.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-17T18:00:00+02:00",
+    "title": "Money in and out, month by month",
+    "body": "Finance now opens with a Money in and out graph: the last 12 months, money in beside money out, with this month's money in, money out and net above it.",
+    "audience": "ALL"
   }
 ]

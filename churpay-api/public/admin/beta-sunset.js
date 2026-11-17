@@ -818,6 +818,35 @@
     var slots = Math.max(1, series.length);
     return '<div class="bars" style="--n:' + slots + '">' + (series.length ? series.map(function (x, i) { return '<i style="height:' + Math.max(4, Math.round((value(x) / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' data-l="' + esc(label(x)) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + '</div><div class="bars-l" style="--n:' + slots + '">' + series.map(function (x) { return '<span>' + esc(label(x)) + '</span>'; }).join('') + '</div>';
   }
+  /* Money in and out by month (founder 2026-11-17: "why we dont have income and expense graph in book/finance"):
+     two bars a month, in beside out, in the colours the branch table already uses for in and out. */
+  var INOUT = null, INOUT_KEY = '', INOUT_AT = 0;
+  function inOutBranch() { var h = window.betaBranchHelpers; return (h && h.current && h.current()) || ''; }
+  function loadInOut(force) {
+    if (!IS_ADMIN) return;
+    var b = inOutBranch(), key = 'b:' + b;
+    if (!force && INOUT_KEY === key) return;
+    INOUT_KEY = key; INOUT_AT = Date.now();
+    api('/api/admin/finance/in-out?months=12' + (b ? '&campusId=' + encodeURIComponent(b) : '')).then(function (d) { if (INOUT_KEY !== key) return; INOUT = arr(d && d.months); placeOverviews(); }).catch(function () { INOUT = INOUT || []; });
+  }
+  // the figures change when money is recorded: ask again after the portal reloads its data (not more than every 5 s)
+  document.addEventListener('beta:live-rendered', function (e) { if (INOUT_KEY && e && e.detail && e.detail.panel === 'all' && Date.now() - INOUT_AT > 5000) loadInOut(true); });
+  function inOutCard() {
+    loadInOut(false);
+    var months = arr(INOUT);
+    var now = months[months.length - 1] || { moneyIn: 0, moneyOut: 0, net: 0 };
+    var top = Math.max.apply(null, months.map(function (m) { return Math.max(num(m.moneyIn), num(m.moneyOut)); }).concat([1]));
+    var name = function (m) { var d = dt(String(m.month) + '-01T00:00:00'); return d ? d.toLocaleDateString('en-ZA', { month: 'short' }) : ''; };
+    var bar = function (m, cls, word, v) { return '<i class="' + cls + '" style="height:' + Math.max(2, Math.round(num(v) / top * 100)) + '%" data-l="' + esc(name(m) + ' ' + word) + '" data-v="' + esc(money(num(v))) + '"></i>'; };
+    var chart = months.length
+      ? '<div class="bars duo" style="--n:' + (months.length * 2) + '">' + months.map(function (m) { return bar(m, 'in', 'in', m.moneyIn) + bar(m, 'out', 'out', m.moneyOut); }).join('') + '</div><div class="bars-l" style="--n:' + months.length + '">' + months.map(function (m) { return '<span>' + esc(name(m)) + '</span>'; }).join('') + '</div>'
+      : '<div class="bars" style="--n:1"><i style="height:4%"></i></div>';
+    return card('', 'Money in and out', 'Last 12 months', figKpis([
+      ['Money in', money(num(now.moneyIn)), monthName()],
+      ['Money out', money(num(now.moneyOut)), monthName()],
+      ['Net', money(num(now.net)), monthName()]
+    ]) + '<span class="br-key io-key"><i class="in"></i>in <i class="out"></i>out</span>' + chart, go('giving', 'Reports'));
+  }
   function financeOverview() {
     var l = live(); var ts = l.totalsSummary || {}; var ov = (l.growth && l.growth.overview) || {};
     var total = first([ts.currentMonthTotal, ov.thisMonthAmount], 0), gifts = first([ts.currentMonthCount, ov.thisMonthCount], arr(l.recent).length), avg = gifts ? Math.round(total / gifts) : 0;
@@ -862,6 +891,7 @@
         (failing.length ? row('ob-statement', 'Failing', failing.length + ' plan' + (failing.length === 1 ? '' : 's'), 'late', 'Failing') : '') +
         (paused.length ? row('ob-clock', 'Paused', paused.length + ' plan' + (paused.length === 1 ? '' : 's')) : ''), go('giving', 'Recurring')) +
       '</div>' +
+      '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + inOutCard() + '</div>' +
       '<div class="nv-grid hy2">' +
       card('', 'Giving by week', 'Settled to the church\'s bank, all channels', figKpis([
         ['Gifts', String(gifts), monthName()],
