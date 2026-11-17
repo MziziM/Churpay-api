@@ -27,6 +27,17 @@ test("a church starts with a church-shaped category list", () => {
   assert.deepEqual(DEFAULT_FINANCE_CATEGORIES.EXPENSE.map(([g]) => g), ["Ministry", "People", "Building", "Running"]);
 });
 
+test("loans and bank fees can be chosen for money in and money out (founder 2026-11-17)", async () => {
+  const expense = DEFAULT_FINANCE_CATEGORIES.EXPENSE.flatMap(([, names]) => names);
+  const income = DEFAULT_FINANCE_CATEGORIES.INCOME.flatMap(([, names]) => names);
+  for (const name of ["Bank fees", "Loan repayment"]) assert.ok(expense.includes(name), name);
+  for (const name of ["Loan received", "Bank fee refund"]) assert.ok(income.includes(name), name);
+  // churches that already have their list get them too
+  const sql = await read("../migrations/20261117_0900__finance_categories_loans_fees.sql");
+  for (const name of ["Loan received", "Bank fee refund", "Loan repayment"]) assert.ok(sql.includes(`'${name}'`), name);
+  assert.match(sql, /on conflict do nothing/);
+});
+
 test("the server keeps the inbox, categories and rules, and posting clears the inbox line", async () => {
   const routes = await read("../src/routes.payments.js");
   for (const route of ['router.get("/admin/statement-inbox"', 'router.post("/admin/statement-inbox"', 'router.post("/admin/statement-inbox/dismiss"', 'router.post("/admin/finance-categories"', 'router.put("/admin/statement-rules"', 'router.delete("/admin/statement-rules/:matchKey"']) {
@@ -50,4 +61,16 @@ test("the portal sorts lines into Need your eye and Sorted for you, and never ap
   assert.match(sunset, /card\('', 'Sorted for you'/);
   assert.match(sunset, /'Send all ' \+ sure\.length \+ ' for approval'/);
   assert.match(sunset, /return subwrap\('giving:bank-imports', bankInboxCards\(\) \+/);
+});
+
+test("a line's list ends with New category…, and an answer is remembered unless the tick is taken off (founder 2026-11-17)", async () => {
+  const sunset = await read("../public/admin/beta-sunset.js");
+  const app = await read("../public/admin/beta-app.js");
+  assert.match(sunset, /opts \+= '<option value="__new">New category…<\/option>';/);
+  assert.match(app, /if\(more\.value === '__new'\)\{ bankInboxNewCategory\(more\.getAttribute\('data-inbox-more'\)\); return; \}/);
+  // the new name joins the church's list and is chosen for the line
+  assert.match(app, /bankInboxPick\(id, 'cat:' \+ name\);/);
+  // remembered by default; only answers a person gave, never Churpay's own guess sent as it is
+  assert.match(app, /line\.always = st\.always\[row\.id\] !== false;/);
+  assert.match(app, /l\.always && !l\.skipOnly && \(l\.picked \|\| st\.always\[l\.id\] === true\)/);
 });

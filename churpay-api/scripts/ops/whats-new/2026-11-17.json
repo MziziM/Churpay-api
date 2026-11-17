@@ -4,5 +4,11 @@
     "title": "A quieter members' app",
     "body": "The explanation lines under titles, buttons and empty pages are gone from the members' app. Each page shows its title, its choices and its buttons.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-17T12:00:00+02:00",
+    "title": "Bank imports remember your answers",
+    "body": "Finance › Bank imports: choose a category for a bank line once and the same payee is sorted for you next time. Each line's list now ends with New category…, and Loan received, Loan repayment and Bank fee refund have been added.",
+    "audience": "ALL"
   }
 ]

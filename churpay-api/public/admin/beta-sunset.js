@@ -1632,6 +1632,7 @@
     if (l.kind === 'INCOME' && v.funds.length) opts += '<optgroup label="Giving to a fund">' + v.funds.map(function (f) { return '<option value="fund:' + esc(f.id) + '"' + (cur === 'fund:' + f.id ? ' selected' : '') + '>' + esc(f.name) + '</option>'; }).join('') + '</optgroup>';
     var groups = v.categories[l.kind] && v.categories[l.kind].length ? v.categories[l.kind] : [{ group: l.kind === 'INCOME' ? 'Money in' : 'Categories', names: names }];
     opts += groups.map(function (g) { return '<optgroup label="' + esc(g.group) + '">' + g.names.map(function (n) { return '<option value="cat:' + esc(n) + '"' + (cur === 'cat:' + n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+    opts += '<option value="__new">New category…</option>';
     return '<select class="chip bi-more" data-inbox-more="' + esc(l.id) + '" aria-label="Choose a category">' + opts + '</select>';
   }
   // which branch the line belongs to (branches stage 1); shown only when the church has two or more
@@ -1656,14 +1657,14 @@
     if (!v.lines.length) return card('', 'Bank inbox', 'Nothing waiting', '<div class="rows">' + quiet('ob-statement', 'Upload the bank statement', 'CSV or PDF · its lines wait here until you sort them') + '</div>' + inboxBtn('Upload a statement', 'inbox-upload', 'inbox', null, 'btn block'));
     var unsure = v.unsure, sure = v.sure;
     var readyUnsure = unsure.filter(function (l) { return l.ready; }).length;
-    var eye = card('', 'Need your eye', unsure.length ? 'Churpay is not sure · pick one, tick Always and it is remembered' : 'Nothing to decide', unsure.length
+    var eye = card('', 'Need your eye', unsure.length ? 'Churpay is not sure · pick one and it is remembered' : 'Nothing to decide', unsure.length
       ? '<div class="rows bi-rows">' + unsure.slice(0, 12).map(function (l) { return inboxUnsureRow(l, v); }).join('') + '</div>' + (unsure.length > 12 ? '<p class="fine">' + (unsure.length - 12) + ' more in All lines below.</p>' : '') + inboxBtn(v.busy ? 'Sending…' : 'Send ' + readyUnsure + ' answer' + (readyUnsure === 1 ? '' : 's'), 'inbox-send-unsure', 'inbox', null, 'btn block' + (readyUnsure && !v.busy ? '' : ' is-disabled'))
       : '<div class="rows">' + quiet('ob-cert', 'All sorted', 'Every line has an answer') + '</div>');
     var groups = {}; sure.forEach(function (l) { var k = inboxChoice(l) || 'Sorted'; (groups[k] = groups[k] || []).push(l); });
     var out = sure.reduce(function (t, l) { return t + l.expense; }, 0), inn = sure.reduce(function (t, l) { return t + l.income; }, 0);
     var sorted = card('', 'Sorted for you', 'From your earlier answers · change any line below before sending', sure.length
       ? '<div class="close-num"><b class="num">' + sure.length + '</b><span>line' + (sure.length === 1 ? '' : 's') + ' · ' + money2(out) + ' out · ' + money2(inn) + ' in</span></div><div class="rows">' + Object.keys(groups).slice(0, 6).map(function (k) { var g = groups[k]; return row(g[0].kind === 'INCOME' ? 'ob-gift' : 'ob-church', k + ' · ' + g.length + ' line' + (g.length === 1 ? '' : 's'), g[0].why, 'ok', 'Sure'); }).join('') + '</div>' + inboxBtn(v.busy ? 'Sending…' : 'Send all ' + sure.length + ' for approval', 'inbox-send-sure', 'inbox', null, 'btn block' + (v.busy ? ' is-disabled' : ''))
-      : '<div class="rows">' + quiet('ob-cert', 'Nothing remembered yet', 'Tick Always on an answer and lines like it sort themselves next time') + '</div>');
+      : '<div class="rows">' + quiet('ob-cert', 'Nothing remembered yet', 'Answer a line once and lines like it sort themselves next time') + '</div>');
     var cats = v.categories.EXPENSE.concat(v.categories.INCOME);
     var catCard = card('', 'Categories', 'Your church’s list · every admin sees the same one', '<div class="bi-cats">' + cats.map(function (g) { return '<b>' + esc(g.group) + '</b><span>' + g.names.map(esc).join(' · ') + '</span>'; }).join('') + '</div><div class="fopts">' + inboxBtn('Add an expense category', 'inbox-add-category', 'inbox', 'EXPENSE') + inboxBtn('Add a money-in category', 'inbox-add-category', 'inbox', 'INCOME') + '</div>', 'data-beta-row-action="inbox-add-category" data-id="inbox" data-value="EXPENSE"');
     var table = '<section class="card" style="margin-top:14px"><h3>All ' + v.lines.length + ' lines</h3><div class="sub">One table · change the category in place · send a line on its own or all at once</div><div class="ic"><span class="ic-go"><i class="ti ti-list-check"></i><em class="ic-t">See all</em></span></div><div style="overflow-x:auto"><table class="tbl full"><thead><tr><th>Date</th><th>Bank description</th><th>Category or fund</th><th class="r">Amount</th><th class="r">Status</th><th class="r"></th></tr></thead><tbody>' +

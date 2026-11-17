@@ -8,10 +8,10 @@ export const DEFAULT_FINANCE_CATEGORIES = {
     ["Ministry", ["Worship & sound", "Kids church", "Youth", "Outreach", "Missions", "Benevolence", "Communion elements"]],
     ["People", ["Pastor's stipend", "Staff salaries", "Honoraria & guest speakers", "Training"]],
     ["Building", ["Rent & utilities", "Maintenance & repairs", "Security", "Cleaning", "Insurance"]],
-    ["Running", ["Bank fees", "Airtime & data", "Printing & stationery", "Transport & fuel", "Food & hospitality", "Software & subscriptions", "Conferences & travel", "Refunds", "Other expense"]],
+    ["Running", ["Bank fees", "Loan repayment", "Airtime & data", "Printing & stationery", "Transport & fuel", "Food & hospitality", "Software & subscriptions", "Conferences & travel", "Refunds", "Other expense"]],
   ],
   INCOME: [
-    ["Money in", ["Tithes", "Offering", "Building fund", "Missions", "Rental income", "Grants", "Interest", "Refund received", "Transfers", "Other income"]],
+    ["Money in", ["Tithes", "Offering", "Building fund", "Missions", "Rental income", "Grants", "Bank fee refund", "Interest", "Loan received", "Refund received", "Transfers", "Other income"]],
   ],
 };
 

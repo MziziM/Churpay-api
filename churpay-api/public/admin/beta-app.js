@@ -10685,7 +10685,9 @@
       else { line.category = bankInboxGuessExpense(row, base.expenseCategory); line.why = line.category ? 'Churpay’s guess' : 'Churpay is not sure'; }
       var pick = st.picks[row.id];
       if(pick){ line.category = pick.category || ''; line.fundId = pick.fundId || ''; line.picked = true; }
-      line.always = !!st.always[row.id];
+      // an answer is remembered unless the tick is taken off (founder 2026-11-17: "it gets saved for next run", "more
+      // automated"): the same payee next month is then sorted without asking
+      line.always = st.always[row.id] !== false;
       line.campusId = st.branchPicks[row.id] || mainBranchId();
       line.ready = line.skipOnly || (!line.mixed && (line.kind === 'INCOME' ? !!(line.fundId || line.category) : !!line.category));
       // three buttons: the guess, then what this church uses most, then sensible church defaults
@@ -10741,7 +10743,8 @@
       var ready = lines.filter(function(l){ return l.ready; });
       if(!ready.length){ showToast('Choose a category for each line first.'); return Promise.resolve(); }
       st.busy = true; bankInboxNotify();
-      var remember = ready.filter(function(l){ return l.always && !l.skipOnly; });
+      // remembered: every line a person answered (or ticked), not Churpay's own guesses sent as they are
+      var remember = ready.filter(function(l){ return l.always && !l.skipOnly && (l.picked || st.always[l.id] === true); });
       var fund = defaultStatementIncomeFund() || activeFunds()[0] || {};
       return Promise.all(remember.map(function(l){
         var body = { matchText:l.row.description || l.row.reference, kind:l.kind, category:l.fundId ? '' : l.category, fundId:l.fundId || '', label:String(l.row.description || l.row.reference || '').slice(0, 80) };
@@ -10770,7 +10773,7 @@
     function bankInboxAction(action, id, button){
       var st = bankInbox(); var view = bankInboxView();
       if(action === 'inbox-pick') return bankInboxPick(id, button.getAttribute('data-value'));
-      if(action === 'inbox-always'){ st.always[id] = !st.always[id]; return bankInboxNotify(); }
+      if(action === 'inbox-always'){ st.always[id] = st.always[id] === false; return bankInboxNotify(); }
       if(action === 'inbox-send-unsure') return bankInboxSend(view.unsure.filter(function(l){ return l.picked || l.ready; }));
       if(action === 'inbox-send-sure') return bankInboxSend(view.sure);
       if(action === 'inbox-send-one') return bankInboxSend(view.lines.filter(function(l){ return l.id === id; }));
@@ -10789,10 +10792,27 @@
       }
       if(action === 'inbox-upload') return openActionPage('importStatement', { panel:document.querySelector('.panel[data-panel="giving"]') });
     }
+    // "New category…" at the end of a line's list: name it once, it joins the church's list and is chosen for this line
+    function bankInboxNewCategory(id){
+      var line = bankInboxView().lines.filter(function(l){ return l.id === id; })[0];
+      var kind = line && line.kind === 'INCOME' ? 'INCOME' : 'EXPENSE';
+      return betaPrompt('', { title:'Add a category', confirmText:'Add category', placeholder:kind === 'INCOME' ? 'e.g. Loan received' : 'e.g. Bank fees' }).then(function(name){
+        name = String(name || '').trim();
+        if(!name){ bankInboxNotify(); return null; }
+        return apiRequest('/api/admin/finance-categories', { method:'POST', body:{ kind:kind, group:kind === 'INCOME' ? 'Money in' : 'Running', name:name } }).then(function(){
+          bankInboxPick(id, 'cat:' + name);
+          showToast(name + ' added to your categories.');
+          return loadBankInbox(true);
+        });
+      }).catch(function(err){ bankInboxNotify(); showToast(err && err.message ? err.message : 'Could not add the category.'); });
+    }
     // "More…" selects and "Always" ticks inside the inbox cards
     document.addEventListener('change', function(ev){
       var more = ev.target && ev.target.closest ? ev.target.closest('select[data-inbox-more]') : null;
-      if(more){ bankInboxPick(more.getAttribute('data-inbox-more'), more.value); return; }
+      if(more){
+        if(more.value === '__new'){ bankInboxNewCategory(more.getAttribute('data-inbox-more')); return; }
+        bankInboxPick(more.getAttribute('data-inbox-more'), more.value); return;
+      }
       var branch = ev.target && ev.target.closest ? ev.target.closest('select[data-inbox-branch]') : null;
       if(branch){ bankInbox().branchPicks[branch.getAttribute('data-inbox-branch')] = branch.value; bankInboxNotify(); return; }
     });
