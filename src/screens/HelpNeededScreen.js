@@ -315,7 +315,6 @@ export function HelpNeededScreen({ navigation, route }) {
         <EmptyState
           icon="ob-house"
           title={t("Nothing reported yet")}
-          text={t("If you see a family that needs food, clothes, repairs or anything else, tell your church here. They do not have to be members.")}
           band
         />
       ) : null}

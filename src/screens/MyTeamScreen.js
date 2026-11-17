@@ -60,13 +60,12 @@ export function MyTeamScreen({ navigation }) {
         <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Loading…")}</Text>
       ) : teams.length ? (
         <View style={{ gap: ui(10) }}>
-          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Tap someone to see how they are serving and to rate them.")}</Text>
           {teams.map((team) => (
             <TeamPeopleCard key={String(team?.id)} team={team} todayIso={todayIso} onPick={(person, team_) => setPicked({ person, teamName: team_?.name })} />
           ))}
         </View>
       ) : (
-        <EmptyState icon="ob-people" title={t("You do not lead a team")} text={t("When the church makes you a team's leader, its people appear here.")} />
+        <EmptyState icon="ob-people" title={t("You do not lead a team")} />
       )}
     </Screen>
   );

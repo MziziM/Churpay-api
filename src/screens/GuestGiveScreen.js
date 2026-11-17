@@ -125,7 +125,7 @@ function ChurchPicker({ onPick, onClose, canClose }) {
         <Row key={c.id || c.joinCode} icon="ob-church" image={c.logoUrl || c.logo_url || undefined} title={c.name} meta={c.joinCode} onPress={() => onPick(c)} />
       ))}
       {!searching && query.trim().length >= 2 && !results.length && !error ? (
-        <EmptyState icon="ob-globe" title={t("No church with that name")} text={t("Try the join code printed on the church's card or screen.")} />
+        <EmptyState icon="ob-globe" title={t("No church with that name")} />
       ) : null}
       {query.trim().length < 2 ? (
         <View style={{ alignItems: "center", paddingTop: ui(24) }}>
@@ -236,7 +236,6 @@ export function GuestGiveScreen({ navigation, route }) {
         <Illo id="ob-cert" width={ui(40)} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
           <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{t("Sign in for receipts and your 18A")}</Text>
-          <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Guests still get an email receipt")}</Text>
         </View>
         <SmallButton tone="action" label={t("Login")} onPress={() => navigation.navigate("LoginForm", { next: "Give" })} />
       </View>
@@ -314,7 +313,8 @@ export function GuestGiveScreen({ navigation, route }) {
           </Pressable>
         ))}
       </View>
-      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), opacity: lockNote ? 1 : 0.85 }}>{t("Recurring gifts need an account so you can pause or stop them.")}</Text>
+      {/* shown only as the answer to a tap on a locked choice */}
+      {lockNote ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13) }}>{t("Recurring gifts need an account so you can pause or stop them.")}</Text> : null}
 
       <View style={{ flex: 1 }} />
       <SundayCard
@@ -399,8 +399,8 @@ export function GuestDetailsScreen({ navigation, route }) {
       <Field label={t("Full name")} value={name} onChangeText={setName} placeholder={t("Your name")} autoCapitalize="words" textContentType="name" autoComplete="name" />
       <Field label={t("Email \u00b7 for your receipt")} value={email} onChangeText={setEmail} placeholder="you@church.org" keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" autoComplete="email" />
       <Field label={t("Phone \u00b7 optional")} value={phone} onChangeText={setPhone} placeholder="082 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" />
-      <OptToggle title={t("Give anonymously")} text={t("The church sees the gift, not your name")} value={anonymous} onValueChange={setAnonymous} />
-      <OptToggle title={t("Remember me on this phone")} text={t("Next time you only choose an amount")} value={remember} onValueChange={setRemember} />
+      <OptToggle title={t("Give anonymously")} value={anonymous} onValueChange={setAnonymous} />
+      <OptToggle title={t("Remember me on this phone")} value={remember} onValueChange={setRemember} />
       {error ? <Text style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(13) }}>{error}</Text> : null}
       <View style={{ flex: 1 }} />
       <WideButton icon="lock-closed" label={`Pay ${money(total || amount)}`} onPress={onPay} />

@@ -172,7 +172,7 @@ export function HouseholdScreen({ navigation }) {
 
       {!household && data && !suggestions.length ? (
         <>
-          <EmptyState icon="ob-church" title={t("No household yet")} text={t("Add your address once. Family at the same address is found for you, and your children and pickup rights follow it.")} band />
+          <EmptyState icon="ob-church" title={t("No household yet")} band />
           {addressForm}
           <WideButton label={t("Create my household")} onPress={() => run(() => createMyHousehold(address), t("Household created."))} loading={busy} />
         </>
@@ -196,7 +196,6 @@ export function HouseholdScreen({ navigation }) {
                 <Circ icon="create-outline" label={t("Edit address")} onPress={() => setMode("address")} />
               </View>
             )}
-            <Text style={label}>{t("One address for everyone here. Editing it updates every member's profile.")}</Text>
           </View>
 
           <SectionLabel>{t("Who lives here")}</SectionLabel>
@@ -228,7 +227,6 @@ export function HouseholdScreen({ navigation }) {
             <EmptyState
               icon="ob-people"
               title={t("Nobody here yet")}
-              text={t("Add the people you live with. They confirm in their own app, and anyone not on Churpay yet joins the moment they sign up.")}
               actionLabel={t("Add someone")}
               onAction={() => setMode("find")}
             />
@@ -246,7 +244,7 @@ export function HouseholdScreen({ navigation }) {
           {mode === "find" ? (
             <View style={cardStyle}>
               {roleChips}
-              <TextField label={t("Their name")} value={findName} onChangeText={setFindName} placeholder="Nomsa Khumalo" autoCapitalize="words" autoCorrect={false} helper={t("Anyone in your church. They say yes in their own app before they join your household.")} />
+              <TextField label={t("Their name")} value={findName} onChangeText={setFindName} placeholder="Nomsa Khumalo" autoCapitalize="words" autoCorrect={false} />
               {finding ? <Text style={label}>{t("Looking…")}</Text> : null}
               {!finding && findError ? (
                 <View style={{ gap: ui(6) }}>
@@ -274,7 +272,7 @@ export function HouseholdScreen({ navigation }) {
           ) : mode === "invite" ? (
             <View style={cardStyle}>
               {roleChips}
-              <TextField label={t("Their phone number")} value={invitePhone} onChangeText={setInvitePhone} placeholder="083 000 0000" keyboardType="phone-pad" helper={t("If they are on Churpay they get a notification and confirm in their app. If not yet, they join your household the moment they sign up with this number.")} />
+              <TextField label={t("Their phone number")} value={invitePhone} onChangeText={setInvitePhone} placeholder="083 000 0000" keyboardType="phone-pad" />
               <TextField label={t("Their name (optional)")} value={inviteName} onChangeText={setInviteName} placeholder="Nomsa" />
               <View style={{ flexDirection: "row", gap: ui(8) }}>
                 <WideButton label={t("Send invite")} onPress={() => run(async () => { const out = await inviteToMyHousehold({ phone: invitePhone, role: inviteRole, name: inviteName }); setInvitePhone(""); setInviteName(""); return out; })} loading={busy} disabled={!invitePhone.trim()} style={{ flex: 1 }} />
@@ -285,7 +283,6 @@ export function HouseholdScreen({ navigation }) {
             <WideButton label={t("Add someone")} tone="ghost" icon="person-add-outline" onPress={() => setMode("find")} />
           )}
 
-          <Text style={label}>{t("Everyone in this home, in one list. Tap a child for their kids desk record \u2014 grade, allergies and who may collect them.")}</Text>
           <AltRow actions={[{ label: t("Add a child"), onPress: () => navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { action: "household" } }) }]} />
         </>
       ) : null}

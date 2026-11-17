@@ -20,7 +20,6 @@ export function LanguageWorkspace() {
   const { lang, setLang, t } = useI18n();
   return (
     <View style={{ gap: ui(8) }}>
-      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>{t("Amounts and dates stay in South African format.")}</Text>
       {/* artifact "language": the chosen one teal (pale fill, teal border, teal tick), the others white */}
       {LANGUAGES.map((l) => {
         const on = lang === l.code;

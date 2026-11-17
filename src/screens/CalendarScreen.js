@@ -178,7 +178,6 @@ export function CalendarScreen({ navigation, route }) {
         <EmptyState
           icon="ob-cal"
           title={t("Nothing on the calendar yet")}
-          text={t("When your church plans its services, meetings and events, they appear here with the times and places.")}
           band
         />
       ) : null}

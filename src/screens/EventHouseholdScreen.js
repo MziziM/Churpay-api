@@ -138,7 +138,7 @@ export function EventHouseholdScreen({ navigation, route }) {
               />
             ))
           ) : (
-            <EmptyState icon="ob-tent" title={t("No bookings yet")} text={t("Open an event in Church Life to book yourself and your children.")} />
+            <EmptyState icon="ob-tent" title={t("No bookings yet")} />
           )}
           <AltRow
             actions={[
@@ -230,7 +230,6 @@ export function EventHouseholdScreen({ navigation, route }) {
           {detail.options.enabled && detail.options.open && detail.eligible.some((p) => !unavailable.has(p.id)) && (
             <>
               <Mon>{t("Who is coming")}</Mon>
-              <Text style={para}>{t("Tap yourself and the children who are coming. A child missing here is added under My family.")}</Text>
               {detail.eligible
                 .filter((p) => !unavailable.has(p.id))
                 .map((p) => {

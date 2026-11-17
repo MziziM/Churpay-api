@@ -64,12 +64,6 @@ export function ChurpayPassScreen({ navigation }) {
                 <View style={{ alignSelf: "center", backgroundColor: "#FFFFFF", borderRadius: ui(16), padding: ui(14) }}>
                   {pass?.token ? <QRCode value={pass.token} size={ui(196)} /> : null}
                 </View>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), paddingTop: ui(10), borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.12)" }}>
-                  <Illo id="ob-church" width={ui(40)} />
-                  <Text style={{ flex: 1, color: palette.onAction, opacity: 0.7, fontFamily: fonts.body, fontSize: ui(12) }}>
-                    {t("Show this at any Churpay church. They see your name and home church.")}
-                  </Text>
-                </View>
               </>
             }
           />

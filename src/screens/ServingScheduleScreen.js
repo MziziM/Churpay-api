@@ -171,7 +171,7 @@ export function ServingScheduleScreen({ navigation }) {
           );
         })
       ) : (
-        <EmptyState icon="ob-shirt" title={t("Nothing to serve on yet")} text={t("When your team leader schedules you, it shows here to accept or decline.")} />
+        <EmptyState icon="ob-shirt" title={t("Nothing to serve on yet")} />
       )}
 
       <Mon>{t("Dates you can't serve")}</Mon>

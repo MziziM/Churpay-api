@@ -7295,7 +7295,7 @@ function IosGivingLinkScreen({ navigation }) {
         </>
       ) : null}
       {!loading && !historyRows.length && !error ? (
-        <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} text={t("Your first gift shows here as soon as it lands.")} />
+        <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} />
       ) : null}
     </Screen>
   );
@@ -7312,7 +7312,7 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
       <View style={{ flex: 1, minWidth: 0, gap: ui(2) }}>
         <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{title}</Text>
-        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{body}</Text>
+        {body ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{body}</Text> : null}
       </View>
       {done ? (
         <SunsetStatus kind="ok">{tr("Done")}</SunsetStatus>
@@ -7337,11 +7337,10 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
             <SunsetIllo id="ob-bell" width={ui(56)} />
             <View style={{ flex: 1, minWidth: 0, gap: ui(2) }}>
               <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(20) }}>{tr("Stay in the loop")}</Text>
-              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{tr("Two quick things so you never miss a service, a reminder or a receipt.")}</Text>
             </View>
           </View>
-          {line(state.whatsapp, tr("WhatsApp from your church"), tr("Reminders, receipts and news on WhatsApp. You can stop any time in Profile."), tr("Yes, WhatsApp me"), "whatsapp")}
-          {line(state.push, tr("Phone notifications"), tr("A gentle buzz for your receipt, Sunday reminders and family check-in."), state.pushBlocked ? tr("Open phone settings") : tr("Turn on notifications"), "push")}
+          {line(state.whatsapp, tr("WhatsApp from your church"), "", tr("Yes, WhatsApp me"), "whatsapp")}
+          {line(state.push, tr("Phone notifications"), "", state.pushBlocked ? tr("Open phone settings") : tr("Turn on notifications"), "push")}
           <Pressable accessibilityRole="button" onPress={onLater} disabled={!!busy} hitSlop={ui(4)} style={({ pressed }) => ({ alignSelf: "center", height: ui(32), paddingHorizontal: ui(14), borderRadius: 999, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}>
             <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{tr("Not now")}</Text>
           </Pressable>
@@ -7643,7 +7642,6 @@ function GiveScreen({ navigation, route }) {
     >
       <View style={{ flex: 1, gap: ui(2) }}>
         <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>{t("Give anonymously")}</Text>
-        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11), lineHeight: ui(15) }}>{t("Church reports show Anonymous donor")}</Text>
       </View>
       <Switch
         value={!!anonymousGiving}
@@ -8019,7 +8017,6 @@ function GiveScreen({ navigation, route }) {
               </View>
             </Pressable>
 
-            <Text style={{ color: memberPalette.muted, fontSize: ui(11), textAlign: "center", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>{t("Receipt in the app and by email after confirmation")}</Text>
           </>
         ) : (
           <Card style={{ alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: memberPalette.border, backgroundColor: memberPalette.card }}>
@@ -8623,7 +8620,6 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     >
       <View style={{ flex: 1, gap: ui(2) }}>
         <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>{t("Give anonymously")}</Text>
-        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11), lineHeight: ui(15) }}>{t("Recipient reports show Anonymous donor")}</Text>
       </View>
       <Switch
         value={!!anonymousGiving}
@@ -8689,7 +8685,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         </View>
         <SmallButton tone="ghost" label={t("Switch church")} onPress={resetChurch} />
       </View>
-      {isOwnChurchTarget ? <SunsetBanner icon="home-outline" title={t("This is your own church")} text={t("Give to it from Home.")} actionLabel={t("Home")} onAction={goHome} /> : null}
+      {isOwnChurchTarget ? <SunsetBanner icon="home-outline" title={t("This is your own church")} actionLabel={t("Home")} onAction={goHome} /> : null}
       {loading ? <LoadingCards count={2} /> : null}
       {funds.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
@@ -8786,7 +8782,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
               <SmallButton tone="ghost" label={t("Use")} onPress={applyTitheAmount} disabled={!titheAmount} />
             </View>
           ) : null}
-          <OptToggle title={t("Give anonymously")} text={t("The church sees the gift, not your name")} value={anonymousGiving} onValueChange={setAnonymousGiving} />
+          <OptToggle title={t("Give anonymously")} value={anonymousGiving} onValueChange={setAnonymousGiving} />
           <WideButton
             label={givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? t("Set Up Weekly") : t("Set Up Monthly"))}
             onPress={onContinue}
@@ -8817,7 +8813,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         : null}
       {churchSearching ? <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Searching\u2026")}</Text> : null}
       {!churchSearching && externalQuery.length >= 2 && !churchMatches?.length ? (
-        <SunsetEmpty icon="ob-globe" title={t("No church with that name")} text={t("Try the join code printed on the church's card or screen.")} />
+        <SunsetEmpty icon="ob-globe" title={t("No church with that name")} />
       ) : null}
       <SunsetField
         label={t("Join code")}
@@ -11404,7 +11400,6 @@ function ChurchLifeScreen({ navigation, route }) {
                           {activeEventTicket?.ticketCode ? (
                             <Text style={{ color: "#111111", fontSize: ui(18), letterSpacing: 1.2 }}>{activeEventTicket.ticketCode}</Text>
                           ) : null}
-                          <Text style={{ color: "#777777", fontSize: typography.small, textAlign: "center" }}>{t("Show this QR at the venue for scan check-in.")}</Text>
                         </View>
                       </View>
                     </View>
@@ -11530,7 +11525,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 </View>
               </View>
             ) : (
-              <SunsetEmpty band icon="ob-church" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
+              <SunsetEmpty band icon="ob-church" title={t("No published service yet")} />
             )}
 
             <Mon>{t("Who's here today?")}</Mon>
@@ -11617,7 +11612,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 3, lineHeight: ui(40) }}>{tokenValue}</Text>
                     ) : null}
                     <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
-                      {[item?.childName, t("show this at pickup, or the usher scans it")].filter(Boolean).join(" · ")}
+                      {item?.childName || ""}
                     </Text>
                     {bandsLine ? <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13), lineHeight: ui(18) }}>{bandsLine}</Text> : null}
                   </View>
@@ -11648,9 +11643,6 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "apologies" && !lifeApologySent ? (
           <>
-            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>
-              {t("Let {church} know you won't be there. Only the pastor and care team see this.", { church: profile?.churchName || t("your church") })}
-            </Text>
             <Mon>{t("Who")}</Mon>
             {lifeApologyPeople.map((person) =>
               renderLifePerson({
@@ -11679,7 +11671,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 }}
               />
             ) : (
-              <SunsetEmpty icon="ob-church" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
+              <SunsetEmpty icon="ob-church" title={t("No published service yet")} />
             )}
             {lifeApologyLonger ? (
               <SunsetField label={t("Back on \u00b7 YYYY-MM-DD")} value={lifeApologyUntil} onChangeText={(v) => setLifeApologyUntil(typeIsoDate(v))} placeholder={formatDateInput(new Date(Date.now() + 14 * 86400000))} keyboardType="numbers-and-punctuation" autoCapitalize="none" />
@@ -11736,7 +11728,6 @@ function ChurchLifeScreen({ navigation, route }) {
               <SunsetIllo id="ob-coins" width={ui(44)} />
               <View style={{ flex: 1, minWidth: ui(0) }}>
                 <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{t("Give this Sunday anyway?")}</Text>
-                <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your tithe and offering can still go in while you're away.")}</Text>
                 <SmallButton label={t("Give now")} onPress={() => navigation.navigate("Give")} style={{ alignSelf: "flex-start", marginTop: ui(8) }} />
               </View>
             </View>
@@ -11758,9 +11749,6 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "prayer" && !lifePrayerSent ? (
           <>
-            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>
-              {t("Ask {church} to pray with you. Only the pastor and care team see this unless you choose to share it.", { church: profile?.churchName || t("your church") })}
-            </Text>
             <Mon>{t("What is it about")}</Mon>
             <SunsetChips
               options={CHURCH_LIFE_PRAYER_CATEGORIES.map((category) => ({ key: category, label: lifePrayerCategoryLabel(category) }))}
@@ -11906,7 +11894,7 @@ function ChurchLifeScreen({ navigation, route }) {
               })}
             </View>
           ) : (
-            <SunsetEmpty icon="ob-tent" title={t("No events right now")} text={t("Events your church posts appear here")} />
+            <SunsetEmpty icon="ob-tent" title={t("No events right now")} />
           )
         ) : null}
 
@@ -11972,7 +11960,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 );
               })
             ) : (
-              <SunsetEmpty icon="ob-shirt" title={t("No volunteer roles yet")} text={t("When your church adds you to a team, it appears here with your serving dates.")} />
+              <SunsetEmpty icon="ob-shirt" title={t("No volunteer roles yet")} />
             )}
             {upcomingVolunteerSchedules.length ? (
               <>
@@ -12036,7 +12024,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 3, lineHeight: ui(40) }}>{group.tokenValue}</Text>
                     ) : null}
                     <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
-                      {[names, t("show this at pickup, or the usher scans it")].filter(Boolean).join(" \u00b7 ")}
+                      {names || ""}
                     </Text>
                     {bandsLine ? <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13), lineHeight: ui(18) }}>{bandsLine}</Text> : null}
                   </View>
@@ -12070,7 +12058,6 @@ function ChurchLifeScreen({ navigation, route }) {
               <SunsetEmpty
                 icon="ob-people"
                 title={t("No children added yet")}
-                text={t("Add your children once, then check them in on Sundays.")}
                 actionLabel={t("Add a child")}
                 onAction={() => {
                   setError("");
@@ -12229,7 +12216,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 const childGender = String(child?.gender || child?.childGender || "").toUpperCase();
                 const meta = isCheckedIn
                   ? t("Checked in to kids church")
-                  : [childGender === "FEMALE" ? t("Girl") : childGender === "MALE" ? t("Boy") : "", child?.schoolGrade ? String(child.schoolGrade) : "", child?.dateOfBirth ? String(child.dateOfBirth).slice(0, 10) : ""].filter(Boolean).join(" · ") || t("Tap for safety notes and collectors");
+                  : [childGender === "FEMALE" ? t("Girl") : childGender === "MALE" ? t("Boy") : "", child?.schoolGrade ? String(child.schoolGrade) : "", child?.dateOfBirth ? String(child.dateOfBirth).slice(0, 10) : ""].filter(Boolean).join(" · ") || "";
                 return (
                   <View key={String(child?.id || childLabel)} style={{ gap: ui(6) }}>
                     <SunsetRow
@@ -12276,7 +12263,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 );
               })
             ) : (
-              <SunsetRow icon="ob-child" title={t("No children yet")} meta={t("Add a child below. Every adult in your household will see them.")} />
+              <SunsetRow icon="ob-child" title={t("No children yet")} />
             )}
 
             <Mon>{t("Add a child")}</Mon>
@@ -12298,7 +12285,6 @@ function ChurchLifeScreen({ navigation, route }) {
             <WideButton label={busy ? t("Saving…") : t("Add to My children")} onPress={() => performAction(submitHouseholdManualChildAdd)} disabled={busy || !String(householdManualChildName || "").trim()} />
 
             <Mon>{t("Already a member?")}</Mon>
-            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Link a child who already has a church record so their history stays in one place.")}</Text>
             <SunsetField
               label={t("Find their profile")}
               value={householdSearch}
@@ -12387,11 +12373,11 @@ function ChurchLifeScreen({ navigation, route }) {
                   );
                 })
               ) : (
-                <SunsetEmpty icon="ob-cal" title={t("No group meetings yet")} text={t("When your group plans a meeting, it appears here so you can check in or send an apology.")} />
+                <SunsetEmpty icon="ob-cal" title={t("No group meetings yet")} />
               )}
             </View>
           ) : (
-            <SunsetEmpty icon="ob-people" title={t("No group assignment yet")} text={t("When your church adds you to a group, its meetings appear here.")} />
+            <SunsetEmpty icon="ob-people" title={t("No group assignment yet")} />
           )
         ) : null}
         {activeAction === "groups" && !kioskMode ? (
@@ -12478,7 +12464,7 @@ function ChurchLifeScreen({ navigation, route }) {
             return sunday ? <NL.Card style={{ paddingVertical: nls(14), gap: nls(4) }}>{sunday}</NL.Card> : null;
           })()}
           {selectedService ? null : (
-            <SunsetEmpty icon="ob-church" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
+            <SunsetEmpty icon="ob-church" title={t("No published service yet")} />
           )}
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: nls(8) }}>
@@ -13054,7 +13040,7 @@ function ConfirmScreen({ navigation, route }) {
       : t("Confirm {totalCharged}", { totalCharged: money(pricing.totalCharged) });
   const visibilityRow = (
     <Opt
-      items={[{ label: t("Giving visibility"), value: anonymousGiving ? t("Anonymous · the church sees the gift, not your name") : t("Visible to my church") }]}
+      items={[{ label: t("Giving visibility"), value: anonymousGiving ? t("Anonymous") : t("Visible to my church") }]}
       onPress={busy ? undefined : () => setAnonymousGiving((current) => !current)}
       trailing={<Ionicons name={anonymousGiving ? "eye-off-outline" : "eye-outline"} size={ui(16)} color={palette.faint} />}
     />
@@ -13107,7 +13093,7 @@ function ConfirmScreen({ navigation, route }) {
       <PayCardRow
         art="new"
         title={t("New card")}
-        meta={t("Type it on Paystack's page")}
+       
         selected={usingNewCard || !hasSavedCard}
         onPress={busy || !hasSavedCard ? undefined : () => { setSelectedSavedMethodId("__new"); if (onPick) onPick(); }}
       />
@@ -13130,7 +13116,7 @@ function ConfirmScreen({ navigation, route }) {
             {newCardRow()}
             {/* the switch belongs to the new card: shown only when it is the one chosen */}
             {canSaveCard && (usingNewCard || !hasSavedCard) ? (
-              <OptToggle title={t("Save it for next time")} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
+              <OptToggle title={t("Save it for next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
             <View style={{ flex: 1 }} />
             {chosenCard ? (
@@ -13214,7 +13200,6 @@ function ConfirmScreen({ navigation, route }) {
 
         {activeOption?.key === "link" && !isExternalGiving ? (
           <>
-            <Opt items={[{ label: t("Giving link"), value: t("A link someone else can use to give this amount.") }]} />
             <View style={{ flex: 1 }} />
             <WideButton
               icon="share-social"
@@ -13244,7 +13229,7 @@ function ConfirmScreen({ navigation, route }) {
       <Youre label={t("You're giving")} amount={money(giftAmount)} sub={givingSub} />
       {showFeeTable ? <SumRows rows={summaryRows} /> : null}
       {canCoverCardFee ? (
-        <OptToggle title={t("Add the card fee")} text={t("So the church receives the whole gift")} value={coverCardFee} onValueChange={setCoverCardFee} disabled={busy} />
+        <OptToggle title={t("Add the card fee")} value={coverCardFee} onValueChange={setCoverCardFee} disabled={busy} />
       ) : null}
       {visibilityRow}
       {isRecurringRequest ? (
@@ -14126,7 +14111,7 @@ function MemberTransactionsScreen({ navigation }) {
           ))
         : null}
       {!loading && !txns.length && !error ? (
-        <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} text={t("Your gifts show here as soon as the first one lands.")} actionLabel={t("Give now")} onAction={() => navigation.navigate("Give")} />
+        <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} actionLabel={t("Give now")} onAction={() => navigation.navigate("Give")} />
       ) : null}
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your transactions")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
           </>
@@ -14302,7 +14287,7 @@ function RecurringGivingsScreen({ navigation }) {
         </NL.Card>
       ) : null}
       {!loading && !visibleItems.length && !error ? (
-        <SunsetEmpty icon="ob-cal" title={t("No recurring plans yet")} text={t("A monthly or weekly gift runs on its own. You can stop it any time.")} />
+        <SunsetEmpty icon="ob-cal" title={t("No recurring plans yet")} />
       ) : null}
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your plans")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
       <View style={{ flex: 1 }} />
@@ -14569,7 +14554,7 @@ function ProjectsScreen({ navigation, route }) {
         <SunsetEmpty
           icon="ob-roof"
           title={t("No projects yet")}
-          text={t("Verified churches post building, camps and feeding here.")}
+         
           actionLabel={t("Open giving website")}
           onAction={() => supportProject(null)}
         />
@@ -15268,7 +15253,7 @@ function NotificationsScreen({ navigation }) {
         : null}
 
       {!loading && !error && !items?.length ? (
-        <SunsetEmpty icon="ob-bell" title={t("Nothing this week")} text={t("Service reminders and gifts land here.")} />
+        <SunsetEmpty icon="ob-bell" title={t("Nothing this week")} />
       ) : null}
       {!loading && error && !items?.length ? (
         <SunsetEmpty failed title={t("Couldn't load notifications")} text={error} actionLabel={t("Try again")} onAction={load} />
@@ -16105,7 +16090,7 @@ function ProfileScreen({ navigation, route }) {
           <NL.Card>
             <NL.Row first illo="ob-cal" title={t("Monthly giving")} onPress={() => navigation.navigate("RecurringGivings")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
             <NL.Row illo="ob-checklist" title={t("My pledges")} onPress={() => navigation.navigate("Pledges")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
-            <NL.Row illo="ob-qr" title={t("My Churpay pass")} detail={t("Check in at any Churpay church")} onPress={() => navigation.navigate("ChurpayPass")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-qr" title={t("My Churpay pass")} onPress={() => navigation.navigate("ChurpayPass")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
             {isChurchAdmin ? <NL.Row illo="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} /> : null}
             {canOpenStaffDesk ? <NL.Row illo="ob-qr" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} /> : null}
           </NL.Card>

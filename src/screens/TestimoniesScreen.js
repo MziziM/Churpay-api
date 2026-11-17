@@ -203,10 +203,6 @@ export function TestimoniesScreen({ navigation }) {
       <Ttl title={t("Testimonies")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
 
       <View style={card}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-          <Illo id="ob-mic" width={ui(44)} />
-          <Text style={{ flex: 1, color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Tell your church what God has done, and choose the service where you would like to share it.")}</Text>
-        </View>
         <Field label={t("Title")} value={title} onChangeText={setTitle} placeholder={t("Healed after surgery")} />
         <Field label={t("What happened")} value={story} onChangeText={setStory} placeholder={recState === "recorded" ? t("Optional: a few written words to go with your recording") : t("Tell it in your own words")} multiline minHeight={ui(110)} />
         {audio ? (
@@ -231,7 +227,6 @@ export function TestimoniesScreen({ navigation }) {
         ) : null}
         {true ? (
           <View style={{ gap: ui(6) }}>
-            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Choose a date. A service that already has a testimony is taken; pick another one.")}</Text>
             {services.length ? services.map((s) => {
               const on = serviceId === s.id;
               return (
@@ -280,7 +275,7 @@ export function TestimoniesScreen({ navigation }) {
           </View>
         );
       }) : (
-        <EmptyState icon="ob-mic" title={t("No testimonies yet")} text={t("What you send appears here with the church's answer.")} />
+        <EmptyState icon="ob-mic" title={t("No testimonies yet")} />
       )}
     </Screen>
   );

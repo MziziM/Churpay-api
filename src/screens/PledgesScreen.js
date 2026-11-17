@@ -136,7 +136,7 @@ export function PledgesScreen({ navigation }) {
           );
         })
       ) : (
-        <EmptyState icon="ob-checklist" title={t("No pledges yet")} text={t("Make a pledge above, or ask your church to record one. It shows here with what you have given toward it.")} />
+        <EmptyState icon="ob-checklist" title={t("No pledges yet")} />
       )}
 
     </Screen>
