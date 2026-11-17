@@ -82,7 +82,7 @@ function shell({ churchName, kind, headline, intro, art, body, buttonLabel, butt
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet"><title>${esc(headline)}</title></head>
 <body style="margin:0;padding:0;background:${C.paper};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.paper};"><tr><td align="center" style="padding:28px 12px 36px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:760px;">
 <tr><td style="padding:0 6px 14px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td width="30" height="30" align="center" valign="middle" style="width:30px;height:30px;border-radius:15px;background:${C.tealPale};font-family:${MONO};font-size:11px;color:${C.tealInk};">${esc(initials(churchName))}</td>
 <td style="padding-left:10px;font-family:${SANS};font-size:14px;font-weight:500;color:${C.ink};">${esc(churchName)}</td></tr></table></td></tr>

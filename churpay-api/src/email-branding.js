@@ -201,8 +201,10 @@ function renderShell({
   code = "",
   wide = false,
 }) {
-  // reports with tiles and bars use a wider card; every other email stays 560
-  const shellWidth = wide ? 760 : 560;
+  // every email is the wide 760 card (founder 2026-11-17: "make all the emails wide"); it was 560 for all but the
+  // owner's reports. On a phone the card is the screen's width as before.
+  void wide;
+  const shellWidth = 760;
   const safeAccent = resolveAccent(accent);
   const word = statusWordColor(safeAccent);
   const illo = resolveIllustration(illustration, { headline, statusPill, code });
@@ -475,7 +477,7 @@ export function buildRatingAskEmail({ churchName = "your church", firstName = ""
     <div style="display:none;max-height:0;overflow:hidden;">One minute: tell us how Churpay is working for ${church} and where we can improve.</div>
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:${BRAND.background};">
       <tr><td align="center" style="padding:24px 12px;">
-        <table role="presentation" cellpadding="0" cellspacing="0" width="560" style="border-collapse:separate;max-width:560px;width:100%;background:${BRAND.card};border-radius:22px;overflow:hidden;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="760" style="border-collapse:separate;max-width:760px;width:100%;background:${BRAND.card};border-radius:22px;overflow:hidden;">
           <tr><td class="pad" style="background:${BRAND.action};padding:22px 28px;">
             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
               <td style="padding:0;vertical-align:middle;"><img src="${EMAIL_LOGO_LIGHT_URL}" alt="Churpay" width="150" style="display:block;width:150px;height:auto;border:0;" /></td>
