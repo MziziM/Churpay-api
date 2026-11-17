@@ -2,25 +2,25 @@
   {
     "at": "2026-11-17T09:00:00+02:00",
     "title": "A quieter members' app",
-    "body": "The explanation lines under titles, buttons and empty pages are gone from the members' app. Each page shows its title, its choices and its buttons.",
+    "body": "The explanation lines are gone from the members' app. Each page shows its title, its choices and its buttons.",
     "audience": "ALL"
   },
   {
     "at": "2026-11-17T12:00:00+02:00",
     "title": "Bank imports remember your answers",
-    "body": "Finance › Bank imports: choose a category for a bank line once and the same payee is sorted for you next time. Each line's list now ends with New category…, and Loan received, Loan repayment and Bank fee refund have been added.",
+    "body": "Finance › Bank imports: pick a category for a bank line once and the same payee is sorted next time. Loan and bank fee refund kinds added.",
     "audience": "ALL"
   },
   {
     "at": "2026-11-17T15:00:00+02:00",
     "title": "Bank lines no longer wait for approval",
-    "body": "An expense sent from Finance › Bank imports is recorded as approved straight away, under the name of the person who sent it: the bank statement already confirms the payment. Expenses typed in by hand still wait for approval.",
+    "body": "An expense sent from Finance › Bank imports is approved straight away. Expenses typed in by hand still wait for approval.",
     "audience": "ALL"
   },
   {
     "at": "2026-11-17T18:00:00+02:00",
     "title": "Money in and out, month by month",
-    "body": "Finance now opens with a Money in and out graph: the last 12 months, money in beside money out, with this month's money in, money out and net above it.",
+    "body": "Finance now opens with a Money in and out graph: the last 12 months side by side, with this month's in, out and net above it.",
     "audience": "ALL"
   }
 ]
