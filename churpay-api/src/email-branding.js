@@ -32,10 +32,10 @@ const EMAIL_LOGO_LIGHT_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-light.
 // Outlook for Mac) darken the email but never an image, so the dark "churpay" letters stay readable; on the white card
 // the pill disappears.
 const EMAIL_LOGO_PILL_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-email.png?v=20260929pill`;
-const EMAIL_STORE_APPLE_URL = `${ASSET_BASE}/assets/brand/store-app-store.png?v=20260929`;
-const EMAIL_STORE_PLAY_URL = `${ASSET_BASE}/assets/brand/store-google-play.png?v=20260929`;
+const EMAIL_STORE_APPLE_URL = `${ASSET_BASE}/assets/brand/store-app-store.png?v=20261117b`;
+const EMAIL_STORE_PLAY_URL = `${ASSET_BASE}/assets/brand/store-google-play.png?v=20261117b`;
 // Huawei AppGallery (approved 2026-11-17): the same badge shape, for phones with no Google Play
-const EMAIL_STORE_HUAWEI_URL = `${ASSET_BASE}/assets/brand/store-appgallery.png?v=20261117`;
+const EMAIL_STORE_HUAWEI_URL = `${ASSET_BASE}/assets/brand/store-appgallery.png?v=20261117b`;
 const EMAIL_ILLUSTRATIONS = Object.freeze({
   church: `${ASSET_BASE}/assets/brand/email/nl-church.png?v=20261111`,
   coins: `${ASSET_BASE}/assets/brand/email/nl-coins.png?v=20261111`,

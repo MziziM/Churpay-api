@@ -59,7 +59,9 @@ test("the app's three stores are in the email and on the website's home page", a
   const { buildRatingAskEmail } = await import("../src/email-branding.js");
   const html = buildRatingAskEmail({}).html;
   for (const link of ["https://apps.apple.com/app/id6759453825", "https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo", "https://appgallery.huawei.com/app/C119698985"]) assert.ok(html.includes(link), link);
-  assert.match(html, /store-appgallery\.png\?v=20261117" alt="Explore it on AppGallery"/);
+  assert.match(html, /store-appgallery\.png\?v=20261117b" alt="Explore it on AppGallery"/);
+  // the badges are the brand black (#121514) since 2026-11-17 ("Yes, make them black"); a new stamp so mail apps fetch them again
+  assert.equal((html.match(/store-[a-z-]+\.png\?v=20261117b/g) || []).length, 3);
   await readFile(new URL("../public/assets/brand/store-appgallery.png", import.meta.url));
   const links = await readFile(new URL("../../churpay-site/src/components/AppLinks.astro", import.meta.url), "utf8");
   assert.match(links, /const huawei = 'https:\/\/appgallery\.huawei\.com\/app\/C119698985';/);
