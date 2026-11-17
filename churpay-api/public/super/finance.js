@@ -229,11 +229,64 @@
       {label:'Total',align:'right',render:function(m){ return make('strong','num',rands(m.costs.total)); }}]), ms, '', 'Costs by month');
     var fs=data.settings||{}; var feeBtn=btn('Paystack fee rate · '+(Number(fs.cardFeeBp||290)/100).toString().replace('.',',')+'% + '+rands(fs.cardFeeFixedCents==null?100:fs.cardFeeFixedCents)+(fs.cardFeeVat!==false?' + VAT':''),'percentage'); feeBtn.addEventListener('click',editFee); c.appendChild(LockUI.actions([feeBtn]));
     host.appendChild(c);
-    var list=card('What you added','Monthly costs repeat by themselves until you give them an end month');
-    LockUI.list(list, data.entries, function(e){ var funding=e.kind==='FUNDING';
-      var acts=readOnly()?[]:[{label:'Edit',icon:'pencil',onClick:function(){ editEntry(e,e.kind); }},{label:'Delete',cls:'danger',onClick:function(){ C().formPanel({title:'Delete this entry?',detail:e.description+' · '+rands(e.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]}).then(function(v){ if(!v) return; return request('/finance/entries/'+e.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }}];
-      return {illo:funding?'ob-bank':(COST_ILLO[e.category]||'ob-coins'),title:e.description,meta:[String(e.spentOn).slice(0,10),funding?(data.fundingCategories[e.category]||e.category):(data.categories[e.category]||e.category),e.supplier,e.source==='BANK'?'from the bank':'',e.endMonth?'until '+String(e.endMonth).slice(0,7):''].filter(Boolean).join(' · '),amount:(funding?'+ ':'')+rands(e.amountCents)+(e.recurring?(e.yearly?' a year':' a month'):''),amountCls:funding?'in':'',kind:funding?'new':(e.recurring?'ok':'off'),word:funding?'Money in':(e.recurring?(e.yearly?'Every year':'Every month'):'Once'),actions:acts}; }, 'Nothing added yet. Add your monthly costs first: servers, WhatsApp, phones.');
-    host.appendChild(list);
+    // what was added, sorted (founder 2026-11-18: 'these expense are just gonna be there? as a list?' → 'Yes, build it'):
+    // search and kind, the repeating costs in their own card, then a card a month with its kinds as pills; earlier
+    // months are one row each until opened. Every line keeps Edit and Delete.
+    if(!(data.entries||[]).length){ var none=card('Costs'); LockUI.list(none, [], function(){ return {}; }, 'Nothing added yet. Add your monthly costs first: servers, WhatsApp, phones.'); host.appendChild(none); return; }
+    var tools=make('div','beta-tools inline-action-card'); tools.style.marginBottom='12px'; tools.setAttribute('aria-label','Find a cost');
+    var sf=make('label','field field-wide'); sf.appendChild(make('span','','Search')); var si=make('input'); si.type='search'; si.placeholder='Uber, Google, bank fee'; si.value=costView.q; sf.appendChild(si); tools.appendChild(sf);
+    var kf=make('label','field'); kf.appendChild(make('span','','Kind')); var ks=make('select'); var kinds={}; data.entries.forEach(function(e){ kinds[kindKey(e)]=kindOf(e); });
+    ks.innerHTML='<option value="">All kinds</option>'+Object.keys(kinds).sort(function(x,y){ return kinds[x].localeCompare(kinds[y]); }).map(function(k){ return '<option value="'+esc(k)+'">'+esc(kinds[k])+'</option>'; }).join(''); ks.value=costView.kind; if(ks.value!==costView.kind){ costView.kind=''; ks.value=''; }
+    kf.appendChild(ks); tools.appendChild(kf); host.appendChild(tools);
+    var body=make('div','fin-costs-body'); host.appendChild(body);
+    si.addEventListener('input',function(){ costView.q=si.value; paintCosts(body); }); ks.addEventListener('change',function(){ costView.kind=ks.value; paintCosts(body); });
+    paintCosts(body);
+  }
+  // the Costs list's view: what is searched, the kind chosen, the earlier months opened and each month's pill
+  var costView={q:'',kind:'',open:{},pill:{}};
+  function entryName(e){ return e.name||e.description; }
+  function kindKey(e){ return (e.kind==='FUNDING'?'F:':'C:')+e.category; }
+  function kindOf(e){ return e.kind==='FUNDING'?(data.fundingCategories[e.category]||'Money in'):(data.categories[e.category]||e.category); }
+  function entryActs(e){ return readOnly()?[]:[{label:'Edit',icon:'pencil',onClick:function(){ editEntry(e,e.kind); }},{label:'Delete',cls:'danger',onClick:function(){ C().formPanel({title:'Delete this entry?',detail:e.description+' · '+rands(e.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]}).then(function(v){ if(!v) return; return request('/finance/entries/'+e.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }}]; }
+  function entryRow(e, repeating){ var funding=e.kind==='FUNDING';
+    var meta=repeating?[kindOf(e),e.supplier,e.note,'from '+dayText(e.spentOn).replace(/^0/,''),e.endMonth?'until '+monthLabel(String(e.endMonth).slice(0,7)):'']:[dayShort(e.spentOn),kindOf(e),e.supplier,e.source==='BANK'?'':e.note];
+    return {illo:funding?'ob-bank':(COST_ILLO[e.category]||'ob-coins'),title:entryName(e),meta:meta.filter(Boolean).join(' · '),amount:(funding?'+ ':'')+rands(e.amountCents),amountCls:funding?'in':'',actions:entryActs(e)}; }
+  // a month's or a search's total: its costs; when it holds only money in, that
+  function totalText(list){ var costs=list.filter(function(e){ return e.kind!=='FUNDING'; }); return costs.length?rands(costsOnly(list)):'+ '+rands(list.reduce(function(t,e){ return t+Number(e.amountCents||0); },0)); }
+  function costsOnly(list){ return list.filter(function(e){ return e.kind!=='FUNDING'; }).reduce(function(t,e){ return t+Number(e.amountCents||0); },0); }
+  function paintCosts(body){
+    clear(body);
+    var q=costView.q.trim().toLowerCase(); var filtered=!!(q||costView.kind);
+    var all=(data.entries||[]).filter(function(e){ if(costView.kind&&kindKey(e)!==costView.kind) return false;
+      return !q||[entryName(e),e.description,e.supplier,e.note,kindOf(e)].join(' ').toLowerCase().indexOf(q)>=0; });
+    if(!all.length){ var none=card(''); LockUI.list(none, [], function(){ return {}; }, 'Nothing matches'); body.appendChild(none); return; }
+    // the repeating costs: every month, then every year
+    [['Every month',false,' a month'],['Every year',true,' a year']].forEach(function(g){
+      var list=all.filter(function(e){ return e.recurring&&!!e.yearly===g[1]; }); if(!list.length) return;
+      var c=card(g[0],list.length+' cost'+(list.length===1?'':'s')+' · '+rands(costsOnly(list))+g[2]);
+      LockUI.list(c, list, function(e){ return entryRow(e,true); }); body.appendChild(c); });
+    // the rest by month, newest first
+    var byMonth={}, order=[];
+    all.filter(function(e){ return !e.recurring; }).forEach(function(e){ var m=String(e.spentOn).slice(0,7); if(!byMonth[m]){ byMonth[m]=[]; order.push(m); } byMonth[m].push(e); });
+    order.sort().reverse();
+    var closed=[];
+    order.forEach(function(m,i){
+      var lines=byMonth[m]; var isOpen=filtered||i===0||costView.open[m];
+      if(!isOpen){ closed.push(m); return; }
+      var groups={}, keys=[]; lines.forEach(function(e){ var k=kindKey(e); if(!groups[k]){ groups[k]=[]; keys.push(k); } groups[k].push(e); });
+      keys.sort(function(x,y){ return costsOnly(groups[y])-costsOnly(groups[x]); });
+      var corner=(!filtered&&i>0)?{label:'Close',onClick:function(){ delete costView.open[m]; paintCosts(body); }}:null;
+      var c=LockUI.card(monthLabel(m),lines.length+' line'+(lines.length===1?'':'s')+' · '+totalText(lines),corner);
+      var pick=costView.pill[m]&&groups[costView.pill[m]]?costView.pill[m]:'';
+      if(keys.length>1){ var pills=make('div','page-pills sales-crm-views'); pills.setAttribute('role','tablist'); pills.setAttribute('aria-label','Kinds in '+monthLabel(m)); pills.style.margin='12px 0';
+        [['','All · '+lines.length]].concat(keys.map(function(k){ var g=groups[k]; var sum=g.reduce(function(t,e){ return t+Number(e.amountCents||0); },0); return [k,kindOf(g[0])+' · '+(g[0].kind==='FUNDING'?'+ ':'')+rands(sum)]; })).forEach(function(p){
+          var b=make('button','page-pill'+(pick===p[0]?' on':''),p[1]); b.type='button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected',pick===p[0]?'true':'false'); b.addEventListener('click',function(){ costView.pill[m]=p[0]; paintCosts(body); }); pills.appendChild(b); });
+        c.appendChild(pills); }
+      LockUI.list(c, pick?groups[pick]:lines, function(e){ return entryRow(e,false); }); body.appendChild(c); });
+    if(closed.length){ var older=card('Earlier months');
+      LockUI.list(older, closed, function(m){ var lines=byMonth[m]; var names=[]; lines.forEach(function(e){ var k=kindOf(e); if(names.indexOf(k)<0) names.push(k); });
+        return {illo:'ob-cal',title:monthLabel(m),meta:lines.length+' line'+(lines.length===1?'':'s')+' · '+names.join(', '),amount:totalText(lines),onClick:function(){ costView.open[m]=true; paintCosts(body); }}; });
+      body.appendChild(older); }
   }
   /* ---- Loans (founder 2026-10-15: 'what happens if the equipment in the office is bought by loans' → 'yes build loan
      register'): what Churpay borrowed, what each repayment did and what is still owed. ---- */
@@ -602,7 +655,7 @@
       needsALook:(data.notices||[]).map(function(n){ return {what:NOTICE_WORD[n.kind],payee:n.name,amount:R(n.amountCents),detail:noticeLine(n)}; }),
       cashAhead:data.ahead?{monthEnds:data.ahead.points.map(function(p){ return {month:p.month,cash:R(p.cashCents),expected:p.kind==='ahead'}; }),lowest:{month:data.ahead.lowest.month,cash:R(data.ahead.lowest.cashCents)},knownCostsAMonth:R(data.ahead.knownCents),runsOut:data.ahead.runsOutMonth}:null,
       repeatingCosts:(data.entries||[]).filter(function(e){ return e.kind==='COST'&&e.recurring; }).slice(0,30).map(function(e){ return {what:e.description,kind:cat(e.category),amount:R(e.amountCents),every:e.yearly?'year':'month'}; }),
-      recentCosts:(data.entries||[]).filter(function(e){ return e.kind==='COST'&&!e.recurring; }).slice(0,30).map(function(e){ return {on:String(e.spentOn).slice(0,10),what:e.description,kind:cat(e.category),amount:R(e.amountCents)}; })
+      recentCosts:(data.entries||[]).filter(function(e){ return e.kind==='COST'&&!e.recurring; }).slice(0,30).map(function(e){ return {on:String(e.spentOn).slice(0,10),what:e.name||e.description,kind:cat(e.category),amount:R(e.amountCents)}; })
     };
   }
 

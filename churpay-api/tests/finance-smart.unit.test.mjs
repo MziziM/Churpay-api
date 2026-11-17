@@ -112,3 +112,24 @@ test("Finance: the new routes are owner only, the page shows both cards and CHUR
   assert.match(tools, /base\.finance = fin/); assert.match(tools, /FINANCE_PROMPTS/);
   assert.match(ai, /the company's own income, costs, cash/);
 });
+
+test("Finance costs: a bank line gets a name a person would say; the bank's words stay saved (founder 2026-11-18)", async () => {
+  const { tidyBankName } = await import("../src/finance-smart.js");
+  assert.equal(tidyBankName("POS Purchase Dl*Uber 400568*7999 29 Oct", "x"), "Uber");
+  assert.equal(tidyBankName("31 Oct 102.00 1,212.69 Cr", "Bank fee"), "Bank fee");
+  assert.equal(tidyBankName("28 Oct 8.00 460.95 Cr", "Bank fee"), "Bank fee");
+  assert.equal(tidyBankName("CANVA* 04417", "x"), "Canva");
+  assert.equal(tidyBankName("Debit Order VODACOM 0821234567", "x"), "Vodacom");
+  assert.equal(tidyBankName("Payment To Bright Signs Pty 12 Nov 2026", "x"), "Bright Signs Pty");
+  assert.equal(tidyBankName("Google Workspace", "x"), "Google Workspace");
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const [routes, page] = await Promise.all([read("../src/routes.super-finance.js"), read("../public/super/finance.js")]);
+  // only bank lines are renamed, and only in what the page is sent
+  assert.match(routes, /e\.source === "BANK" \? \{ \.\.\.e, name: tidyBankName\(e\.description/);
+  // the Costs list: search and kind, repeating costs apart, a card a month with its kinds, earlier months as rows
+  for (const piece of ["'Every month'", "'Every year'", "'Earlier months'", "costView.open[m]=true", "page-pills sales-crm-views", "si.type='search'"]) assert.ok(page.includes(piece), piece);
+  // every line keeps Edit and Delete, and the form still opens on the bank's own words
+  assert.match(page, /function entryActs\(e\)\{ return readOnly\(\)\?\[\]:\[\{label:'Edit'.*\{label:'Delete',cls:'danger'/);
+  assert.match(page, /title:e\?'Edit '\+e\.description/);
+  assert.ok(!page.includes("What you added"));
+});

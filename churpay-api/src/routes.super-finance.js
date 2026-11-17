@@ -8,7 +8,7 @@ import express from "express";
 import { catchUpLoans, loanSummary, splitPayment, instalmentFor, todayInSa, LOAN_COLUMNS, PAYMENT_COLUMNS } from "./finance-loans.js";
 import { readFileSync } from "node:fs";
 import { paystackCheckSummary } from "./paystack-fee-check.js";
-import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines } from "./finance-smart.js";
+import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines, tidyBankName } from "./finance-smart.js";
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
@@ -391,7 +391,9 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       const s = await settings();
       const [rows, entries, balances, owed, trials] = await Promise.all([
         money(months, feeOf(s)),
-        db.any(`select ${ENTRY_COLUMNS} from finance_entries order by spent_on desc, created_at desc limit 300`),
+        // every entry (the Costs page sorts them into months, founder 2026-11-18); a bank line also carries a tidy name
+        db.any(`select ${ENTRY_COLUMNS} from finance_entries order by spent_on desc, created_at desc limit 5000`)
+          .then((list) => list.map((e) => (e.source === "BANK" ? { ...e, name: tidyBankName(e.description, e.kind === "FUNDING" ? "Money in" : e.category === "BANK" ? "Bank fee" : FINANCE_COST_CATEGORIES[e.category] || "Bank line") } : e))),
         db.any(`select id, on_date as "onDate", balance_cents as "balanceCents", note from finance_bank_balances order by on_date`),
         debtors(),
         // services still on a free trial (founder 2026-10-09): a deadline each, so Today says when one is about to start costing

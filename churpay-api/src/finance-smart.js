@@ -159,3 +159,24 @@ export function cashAhead({ rows, entries, loans = [], cash, entryMonths, ahead 
   const out = future.find((p) => p.cashCents < 0);
   return { points, lowest: { month: lowest.month, cashCents: lowest.cashCents }, knownCents: known, runsOutMonth: out ? out.month : null, incomeCents: income };
 }
+
+const MONTH_WORD = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec";
+/**
+ * A bank line's name as a person would say it (founder 2026-11-18, the Costs list): "POS Purchase Dl*Uber 400568*7999
+ * 29 Oct" is "Uber"; "31 Oct 102.00 1,212.69 Cr" has no name at all, so it takes the fallback ("Bank fee"). Only for
+ * showing: the bank's own words stay saved, and stay what an import is matched against.
+ */
+export function tidyBankName(description, fallback = "Bank line") {
+  let s = String(description || "")
+    .replace(/\b\d{4,6}\*+\d{4}\b/g, " ") // the card number
+    .replace(new RegExp(`\\b\\d{1,2} ?(${MONTH_WORD})[a-z]*\\b( \\d{4}\\b)?`, "gi"), " ") // a date
+    .replace(/\b\d[\d ,]*[.,]\d{2}\b/g, " ") // amounts and balances
+    .replace(/\b(cr|dr)\b/gi, " ")
+    .replace(/[*#]+(?![a-z])/gi, " ")
+    .replace(/^\s*(pos purchase|card purchase|purchase|debit order|magtape debit|internet pmt to|payment to|pmt to|eft to)\b/i, " ")
+    .replace(/\b[a-z]{1,3}\*(?=[a-z])/gi, "") // the card processor's mark: Dl*, Sq*, Pp*
+    .replace(/[*#]+/g, " ").replace(/\b\d{3,}\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!/[a-z]{3}/i.test(s)) return fallback;
+  if (s === s.toUpperCase()) s = s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  return s.slice(0, 80);
+}
