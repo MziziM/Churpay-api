@@ -47800,7 +47800,7 @@ router.post(
             auditRowIds.push(auditRow.id);
             // the Bank inbox line is done once it is in the books or needs nothing more (settlement, duplicate)
             if (importStatus !== "SKIPPED" || ["PAYSTACK_SETTLEMENT", "ALREADY_POSTED", "DUPLICATE"].includes(String(auditSkipReason || "").toUpperCase())) {
-              await markInboxLineHandled(t, churchId, { date, reference, description, incomeAmount, expenseAmount });
+              await markInboxLineHandled(t, churchId, { date, reference, description, incomeAmount, expenseAmount }, rawRow?.inboxId);
             }
             return auditRow;
           };
@@ -47817,7 +47817,7 @@ router.post(
           );
           if (existingAuditRow?.id && ["POSTED", "MATCH_PENDING", "CLEARED", "DUPLICATE"].includes(String(existingAuditRow.import_status || "").toUpperCase())) {
             skippedCount += 1;
-            await markInboxLineHandled(t, churchId, { date, reference, description, incomeAmount, expenseAmount });
+            await markInboxLineHandled(t, churchId, { date, reference, description, incomeAmount, expenseAmount }, rawRow?.inboxId);
             continue;
           }
 

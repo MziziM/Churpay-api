@@ -161,12 +161,16 @@ export async function dismissInboxRows(db, churchId, ids) {
 }
 
 /** Called by the statement import for each line it handles; missing inbox table (old database) is not an error. */
-export async function markInboxLineHandled(t, churchId, line) {
+export async function markInboxLineHandled(t, churchId, line, inboxRowId = null) {
   try {
+    // by the inbox row itself when the portal says which one it sent, as well as by the line's key: a line whose text
+    // or date reads differently on the way back (no date, odd spacing) used to stay in the inbox after it was sent
+    // (founder 2026-11-17: "i just sent and i need to send again")
+    const rowId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(inboxRowId || "")) ? String(inboxRowId) : null;
     await t.none(
       `update statement_inbox_rows set status = 'POSTED', updated_at = now()
-        where church_id = $1 and line_key = $2 and status = 'NEW'`,
-      [churchId, statementLineKey(churchId, line)]
+        where church_id = $1 and (line_key = $2 or id = $3::uuid) and status = 'NEW'`,
+      [churchId, statementLineKey(churchId, line), rowId]
     );
   } catch (err) {
     if (err?.code !== "42P01") throw err;

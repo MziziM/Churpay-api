@@ -10734,7 +10734,7 @@
     window.betaBankInbox = { view:bankInboxView, load:loadBankInbox };
     function bankInboxPostRow(line){
       var r = line.row;
-      var base = { date:r.date, description:r.description || '', reference:r.reference || '', incomeAmount:line.income, expenseAmount:line.expense, campusId:line.campusId || undefined };
+      var base = { inboxId:line.id, date:r.date, description:r.description || '', reference:r.reference || '', incomeAmount:line.income, expenseAmount:line.expense, campusId:line.campusId || undefined };
       if(line.skipOnly) return Object.assign(base, { importType:'PAYSTACK_SETTLEMENT', reviewStatus:'SKIPPED', skipImport:true, skipReason:'PAYSTACK_SETTLEMENT' });
       if(line.kind === 'INCOME'){
         if(line.fundId) return Object.assign(base, { importType:'GIVING_INCOME', reviewStatus:'READY', skipImport:false, fundId:line.fundId, fundName:bankInboxFundName(line.fundId), incomeCategory:'Giving income' });
@@ -10811,7 +10811,9 @@
       }).catch(function(err){
         // not sent: the lines come back, with their answers
         st.rows = st.rows.concat(taken.filter(function(r){ return !st.rows.some(function(x){ return x.id === r.id; }); }));
-        showToast(err && err.message ? err.message : 'The lines could not be sent.');
+        // said in a window that stays until it is closed: a passing message was easy to miss, and the lines coming
+        // back then looked like a send that had not stuck
+        betaConfirm(err && err.message ? err.message : 'The lines could not be sent.', { title:ready.length === 1 ? 'This line was not sent' : 'These ' + ready.length + ' lines were not sent', confirmText:'Close', cancelText:'Back' }).catch(function(){});
       }).then(function(){
         ready.forEach(function(l){ delete st.sending[l.id]; });
         bankInboxFlights = Math.max(0, bankInboxFlights - 1);

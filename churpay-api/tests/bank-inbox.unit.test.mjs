@@ -113,3 +113,13 @@ test("a payment and its bank fee on one statement line are not swapped, and a wa
   const waiting = app.slice(app.indexOf("appendPageSubhead(card, 'Awaiting review'"), app.indexOf("'Nothing waiting for review.'"));
   assert.match(waiting, /\{label:'Edit', action:'expense-edit', id:row\.id\},\n\s+\{label:'Approve'/);
 });
+
+test("a sent line is marked off by its own inbox id too, and a failed send says so in a window that stays (founder 2026-11-17)", async () => {
+  const inbox = await read("../src/bank-inbox.js");
+  assert.match(inbox, /where church_id = \$1 and \(line_key = \$2 or id = \$3::uuid\) and status = 'NEW'/);
+  const routes = await read("../src/routes.payments.js");
+  assert.equal(routes.split("{ date, reference, description, incomeAmount, expenseAmount }, rawRow?.inboxId);").length - 1, 2);
+  const app = await read("../public/admin/beta-app.js");
+  assert.match(app, /var base = \{ inboxId:line\.id, date:r\.date,/);
+  assert.match(app, /betaConfirm\(err && err\.message \? err\.message : 'The lines could not be sent\.', \{ title:ready\.length === 1 \? 'This line was not sent'/);
+});
