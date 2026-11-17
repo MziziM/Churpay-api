@@ -1,3 +1,4 @@
+import { readMinistryBudgets } from "./routes.budget-year.js";
 import express from "express";
 import { createNotification } from "./notifications.js";
 import { dispatchMessage } from "./messaging-router.js";
@@ -1200,7 +1201,9 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         [c, led]
       ),
     ]);
-    res.json({ teams: teams.map((tm) => ({ ...tm, members: people.filter((p) => p.ministry_id === tm.id) })) });
+    // each team's approved budget for the year, so its leader can see what is left (founder 2026-11-18)
+    const budgets = await readMinistryBudgets(db, c, teams.map((tm) => tm.id)).catch((err) => { console.error("[my-teams] budget", err?.message || err); return new Map(); });
+    res.json({ teams: teams.map((tm) => ({ ...tm, members: people.filter((p) => p.ministry_id === tm.id), budget: budgets.get(String(tm.id)) || null })) });
   });
   const ledTerm = async (t, req, lock = false) => {
     const v = await t.oneOrNone(

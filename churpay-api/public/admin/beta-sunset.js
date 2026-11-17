@@ -1673,11 +1673,16 @@
     if (!v.branches || v.branches.length < 2) return '';
     return '<select class="chip bi-more" data-inbox-branch="' + esc(l.id) + '" aria-label="Choose the branch">' + v.branches.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === l.campusId ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</select>';
   }
+  // which ministry a spending line belongs to (year budget, founder 2026-11-18); shown when the church has ministries
+  function inboxMinistry(l, v) {
+    if (l.kind !== 'EXPENSE' || !v.ministries || !v.ministries.length) return '';
+    return '<select class="chip bi-more" data-inbox-ministry="' + esc(l.id) + '" aria-label="Choose the ministry"><option value="">Whole church</option>' + v.ministries.map(function (m) { return '<option value="' + esc(m.id) + '"' + (m.id === l.ministryId ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') + '</select>';
+  }
   function inboxUnsureRow(l, v) {
     var cur = l.fundId ? 'fund:' + l.fundId : (l.category ? 'cat:' + l.category : '');
     var title = l.row.description || l.row.reference || 'Bank line';
     var picks = l.mixed ? '<span class="bi-note">Money in and out on one line · leave it out and record it by hand</span>'
-      : l.guesses.map(function (g) { return inboxBtn(esc(v.label(g)), 'inbox-pick', l.id, g, 'chip' + (g === cur ? ' on' : '')); }).join('') + inboxMore(l, v) + inboxBranch(l, v);
+      : l.guesses.map(function (g) { return inboxBtn(esc(v.label(g)), 'inbox-pick', l.id, g, 'chip' + (g === cur ? ' on' : '')); }).join('') + inboxMore(l, v) + inboxMinistry(l, v) + inboxBranch(l, v);
     var remember = l.mixed ? '' : '<label class="bi-rule"><input type="checkbox" data-beta-row-action="inbox-always" data-id="' + esc(l.id) + '"' + (l.always ? ' checked' : '') + '> Always use this for “' + esc(title.slice(0, 34)) + '”</label>';
     var word = l.ready ? stw('ok', l.picked ? 'Chosen' : 'Guess') : stw('wait', 'Not sure');
     return '<div class="bi-line">' + svg(l.kind === 'INCOME' ? 'ob-gift' : 'ob-coins') + '<span><span class="bi-head"><b>' + esc(title) + '</b>' + word + '</span><small>' + esc(inboxAmount(l) + (l.row.date ? ' · ' + dayShort(l.row.date) : '') + ' · ' + l.why) + '</small><span class="fopts bi-picks">' + picks + inboxBtn('Leave out', 'inbox-skip', l.id, null, 'chip bi-skip') + '</span>' + remember + '</span></div>';
@@ -1701,7 +1706,7 @@
     var cats = v.categories.EXPENSE.concat(v.categories.INCOME);
     var catCard = card('', 'Categories', 'Your church’s list · every admin sees the same one', '<div class="bi-cats">' + cats.map(function (g) { return '<b>' + esc(g.group) + '</b><span>' + g.names.map(esc).join(' · ') + '</span>'; }).join('') + '</div><div class="fopts">' + inboxBtn('Add an expense category', 'inbox-add-category', 'inbox', 'EXPENSE') + inboxBtn('Add a money-in category', 'inbox-add-category', 'inbox', 'INCOME') + '</div>', 'data-beta-row-action="inbox-add-category" data-id="inbox" data-value="EXPENSE"');
     var table = '<section class="card" style="margin-top:14px"><h3>All ' + v.lines.length + ' lines</h3><div class="sub">One table · change the category in place · send a line on its own or all at once</div><div class="ic"><span class="ic-go"><i class="ti ti-list-check"></i><em class="ic-t">See all</em></span></div><div style="overflow-x:auto"><table class="tbl full"><thead><tr><th>Date</th><th>Bank description</th><th>Category or fund</th><th class="r">Amount</th><th class="r">Status</th><th class="r"></th></tr></thead><tbody>' +
-      v.lines.map(function (l) { return '<tr><td>' + esc(dayShort(l.row.date)) + '</td><td>' + esc(l.row.description || l.row.reference || '') + '</td><td>' + (l.skipOnly ? 'Paystack payout' : l.mixed ? 'Leave out' : inboxMore(l, v).replace('<option value="">More…</option>', '<option value="">Choose…</option>')) + '</td><td class="r">' + (l.income > 0 ? money2(l.income) : '−' + money2(l.expense)) + '</td><td class="r">' + (l.sure ? stw('ok', 'Sure') : l.ready ? stw('ok', 'Chosen') : stw('wait', 'Not sure')) + '</td><td class="r">' + (l.ready ? inboxBtn('Send', 'inbox-send-one', l.id, null, 'chip') : '') + '</td></tr>'; }).join('') +
+      v.lines.map(function (l) { return '<tr><td>' + esc(dayShort(l.row.date)) + '</td><td>' + esc(l.row.description || l.row.reference || '') + '</td><td>' + (l.skipOnly ? 'Paystack payout' : l.mixed ? 'Leave out' : inboxMore(l, v).replace('<option value="">More…</option>', '<option value="">Choose…</option>') + ' ' + inboxMinistry(l, v)) + '</td><td class="r">' + (l.income > 0 ? money2(l.income) : '−' + money2(l.expense)) + '</td><td class="r">' + (l.sure ? stw('ok', 'Sure') : l.ready ? stw('ok', 'Chosen') : stw('wait', 'Not sure')) + '</td><td class="r">' + (l.ready ? inboxBtn('Send', 'inbox-send-one', l.id, null, 'chip') : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div></section>';
     // the lines to decide need room for their buttons: two columns (the grid resets span 2 on phones)
     if (unsure.length) eye = eye.replace('<section class="card ', '<section style="grid-column:span 2" class="card ');

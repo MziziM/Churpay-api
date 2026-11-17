@@ -3,6 +3,16 @@
 // ministry or a branch, the board approves it once, later changes are revisions, and every line reads as budget,
 // actual to date and a forecast for the year. The sums live here so they can be tested without a database.
 
+// An expense counts once it is approved, or once the bank statement confirms it. The same rule as
+// CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL in routes.payments.js (a test keeps the two the same).
+export const EXPENSE_COUNTS_SQL =
+  "(coalesce(e.status,'ACTIVE') in ('ACTIVE','APPROVED') or (upper(coalesce(e.status,'')) = 'PENDING' and upper(coalesce(e.reconciliation_status,'')) = 'CLEARED'))";
+
+/** The financial year before this one. */
+export function previousFy(fyStart) {
+  return `${Number(String(fyStart).slice(0, 4)) - 1}-${String(fyStart).slice(5, 7)}-01`;
+}
+
 const cents = (n) => Math.round((Number(n) || 0) * 100);
 export const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 

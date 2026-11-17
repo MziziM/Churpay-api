@@ -78,6 +78,8 @@
       '<button type="button" class="chip" data-by-year="' + esc(shift(d, -1)) + '">Previous year</button>' +
       '<button type="button" class="chip" data-by-year="' + esc(shift(d, 1)) + '">Next year</button>' +
       (canEdit() ? '<button type="button" class="chip" data-by-add="INCOME">Add money in</button><button type="button" class="chip" data-by-add="EXPENSE">Add money out</button><button type="button" class="chip" data-by-start>Year starts in ' + esc(MONTHS_LONG[d.fyStartMonth - 1]) + '</button>' : '') +
+      (canEdit() && d.previousYearLines ? '<button type="button" class="chip" data-by-copy>Copy last year\'s budget</button>' : '') +
+      (d.lines.length ? '<button type="button" class="chip" data-by-print>Print for the board</button>' : '') +
       (canApprove() && d.draftCount ? '<button type="button" class="chip dark" data-by-approve>Approve the budget</button>' : '') + '</div>';
     var kpis = '<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 0">' + [
       ['Money in', money(t.income.budgetYear), 'budget'],
@@ -213,8 +215,64 @@
     void button;
   }
 
+  /* Start this year from last year's lines: they come in as drafts with last year's amounts. */
+  function copyLastYear(button) {
+    button.disabled = true;
+    api('/api/admin/budgets/year/copy', { method: 'POST', body: { fy: data.fyStart.slice(0, 7) } })
+      .then(function (r) { data = r; toast(r.copiedCount + ' line' + (r.copiedCount === 1 ? '' : 's') + ' copied from last year'); redraw(); })
+      .catch(function (err) { button.disabled = false; toast((err && err.message) || 'Could not copy last year\'s budget.'); });
+  }
+
+  /* The year's budget on paper for the board: the same figures as the page, with room to sign. */
+  function printYear() {
+    var D = window.ChurpayPrintDoc;
+    if (!D) return toast('Printing is not available on this page.');
+    var popup = window.open('about:blank', '_blank');
+    if (!popup) return toast('Allow pop-ups to print the budget.');
+    var d = data, t = d.totals, l = K().live ? (K().live() || {}) : {};
+    var churchData = (l.budgets && l.budgets.church) || l.church || {};
+    var churchName = churchData.name || (l.profile && l.profile.churchName) || 'Church';
+    var address = [churchData.addressLine1, churchData.addressLine2, churchData.city, churchData.province, churchData.postalCode].filter(Boolean).join(', ');
+    var head = ['Line', 'Year', 'Budget to date', 'Actual to date', 'Difference', 'Forecast'];
+    var block = function (lines, totals, label) {
+      var rows = lines.map(function (x) { return [lineName(x) + (x.revised ? ' (revised from ' + money(x.originalYear) + ')' : '') + (x.status === 'DRAFT' ? ' (draft)' : ''), money(x.budgetYear), money(x.budgetToDate), money(x.actualToDate), diff(x.variance), money(x.forecast)]; });
+      if (num(totals.unbudgetedToDate) > 0.004) rows.push(['Not in the budget', '', '', money(totals.unbudgetedToDate), '', '']);
+      var total = [label, money(totals.budgetYear), money(totals.budgetToDate), money(totals.actualToDate), diff(totals.variance), money(totals.forecast)]; total.total = true;
+      rows.push(total);
+      return rows;
+    };
+    var inn = d.lines.filter(function (x) { return x.kind === 'INCOME'; }), out = d.lines.filter(function (x) { return x.kind === 'EXPENSE'; });
+    var upTo = d.monthIndex < 0 ? 'the year has not started' : 'to the end of ' + MONTHS_LONG[Number(d.months[d.monthIndex].slice(5, 7)) - 1];
+    var half = function (from) { return [''].concat(d.months.slice(from, from + 6).map(mon)); };
+    var halfRows = function (from) { return [['Money in · budget', t.income.months], ['Money in · actual', t.income.actualMonths], ['Money out · budget', t.expense.months], ['Money out · actual', t.expense.actualMonths]].map(function (r) { return [r[0]].concat(r[1].slice(from, from + 6).map(money)); }); };
+    var body = D.table('Money in · ' + upTo, head, block(inn, t.income, 'All money in'), { empty: 'No money-in lines in this budget.' }) +
+      D.table('Money out · ' + upTo, head, block(out, t.expense, 'All money out'), { empty: 'No money-out lines in this budget.' }) +
+      D.table('Month by month · first half', half(0), halfRows(0)) + D.table('Month by month · second half', half(6), halfRows(6)) +
+      ((d.revisions || []).length ? D.table('Changes since approval', ['Line', 'From', 'To', 'Reason', 'By'], d.revisions.map(function (v) {
+        var a = (v.oldMonths || []).reduce(function (s2, x) { return s2 + num(x); }, 0), b = (v.newMonths || []).reduce(function (s2, x) { return s2 + num(x); }, 0);
+        return [v.label, money(a), money(b), v.reason || '', v.byName || ''];
+      })) : '') +
+      '<section class="doc-sec"><h2>Governing-body approval</h2><p style="color:#121514">The governing body approves this budget as the authorised financial plan for the stated year. Changes after approval are recorded with their reason.</p></section>';
+    D.write(popup, {
+      org: churchName,
+      orgSub: address,
+      kind: 'Year budget', title: yearLabel(d), meta: d.status === 'APPROVED' ? 'Approved' : d.status === 'DRAFT' ? 'Draft · ' + d.draftCount + ' to approve' : 'Not set',
+      docTitle: churchName + ' budget — ' + yearLabel(d),
+      bar: 'The year\'s budget is ready.',
+      facts: [
+        ['Money in · budget', money(t.income.budgetYear)], ['Money out · budget', money(t.expense.budgetYear)], ['Surplus · budget', money(t.surplusBudget)],
+        ['Money in · actual', money(t.income.actualToDate)], ['Money out · actual', money(t.expense.actualToDate)], ['Surplus · forecast', money(t.surplusForecast)]
+      ], factCols: 3,
+      body: body,
+      signs: '<div class="doc-signs"><div><b>Chairperson / Pastor</b>Signature and date</div><div><b>Treasurer / Board representative</b>Signature and date</div></div>',
+      note: 'The forecast is what has happened so far plus what is still budgeted for the months to come. This management budget does not replace annual financial statements.',
+      foot: 'Printed ' + new Date().toLocaleString()
+    });
+    popup.opener = null;
+  }
+
   document.addEventListener('click', function (e) {
-    var t = e.target && e.target.closest ? e.target.closest('[data-by-year],[data-by-add],[data-by-edit],[data-by-start],[data-by-approve],[data-by-retry]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-by-year],[data-by-add],[data-by-edit],[data-by-start],[data-by-approve],[data-by-retry],[data-by-copy],[data-by-print]') : null;
     if (!t || t.closest('#betaBudgetYearModal')) return;
     if (t.hasAttribute('data-by-retry')) return load();
     if (!data) return;
@@ -223,6 +281,8 @@
     if (t.hasAttribute('data-by-edit')) return openEdit(t.getAttribute('data-by-edit'));
     if (t.hasAttribute('data-by-start')) return openStart();
     if (t.hasAttribute('data-by-approve')) return approve(t);
+    if (t.hasAttribute('data-by-copy')) return copyLastYear(t);
+    if (t.hasAttribute('data-by-print')) return printYear();
   });
 
   window.betaBudgetYear = { html: html, reload: function () { load(); } };

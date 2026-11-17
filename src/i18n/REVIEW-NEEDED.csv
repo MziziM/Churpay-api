@@ -2122,3 +2122,7 @@ Choose,Khetha,Kgetha
 Add biometric,Engeza i-biometric,Kenya biometric
 On,Kuvuliwe,E buletswe
 No fingerprint or face on this phone yet.,Asikho isigxivizo somunwe noma ubuso kule foni okwamanje.,Ha ho monwana kapa sefahleho fonong ena hajwale.
+Budget for the year,Isabelomali sonyaka,Tekanyetso ya selemo
+Spent so far,Okusetshenzisiwe kuze kube manje,Tse sebedisitsweng ho fihlela jwale
+Left for the year,Okusele onyakeni,Tse setseng selemong
+{spent} of {budget},{spent} kokungu-{budget},{spent} ho {budget}

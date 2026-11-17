@@ -82,7 +82,7 @@ test("step 2: paying needs the delivery, a matching invoice and a confirmed bank
   assert.match(src, /if \(!o\.received_all\) throw fail\(409, "Confirm it arrived first\."/);
   assert.match(src, /The treasurer must accept the difference first\./);
   assert.match(src, /Confirm the supplier's bank account first/);
-  assert.match(src, /values \(\$1,\$2,\$3,null,\$4,\$5,\$6,\$7,'PURCHASE',\$8,\$9,'APPROVED',now\(\),\$10,\$11,\$11\) returning id/);
+  assert.match(src, /values \(\$1,\$2,\$3,null,\$4,\$5,\$6,\$7,'PURCHASE',\$8,\$9,'APPROVED',now\(\),\$10,\$11,\$11,\$12\) returning id/);
   assert.match(src, /is already on \$\{same\.po_number\}/, "the same invoice number twice is refused");
   assert.match(src, /if \(lines\.length !== 1\) continue;/, "a bank line is matched only when there is exactly one");
   assert.match(src, /if \(rivals\.n\) continue;/);

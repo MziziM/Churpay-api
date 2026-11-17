@@ -1492,10 +1492,11 @@ export function createPurchaseRouter({ db, requireStaff }) {
     const expense = await db.tx(async (t) => {
       const e = await t.one(
         `insert into church_expenses (church_id, amount, vat_amount, vat_rate, category, payee, description, reference, source, expense_date, notes, status,
-                                      approved_at, approved_by, created_by, updated_by)
-         values ($1,$2,$3,null,$4,$5,$6,$7,'PURCHASE',$8,$9,'APPROVED',now(),$10,$11,$11) returning id`,
+                                      approved_at, approved_by, created_by, updated_by, ministry_id)
+         values ($1,$2,$3,null,$4,$5,$6,$7,'PURCHASE',$8,$9,'APPROVED',now(),$10,$11,$11,$12) returning id`,
         [church(req), net, netVat, x.category || null, s.name, `${o.po_number} · ${x.title}`, o.invoice_number, paidOn,
-          `Paid ${reference}. Approved through Purchase ${x.ref}.`, treasurer?.member_pk || req.user.id, req.user.id]
+          `Paid ${reference}. Approved through Purchase ${x.ref}.`, treasurer?.member_pk || req.user.id, req.user.id,
+          x.ministry_id || null] // the ministry that asked: its spending counts against its own budget line
       );
       if (o.invoice_doc) {
         await t.none(

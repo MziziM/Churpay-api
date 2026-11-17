@@ -2805,5 +2805,9 @@
   "Add biometric": "Kenya biometric",
   "On": "E buletswe",
   "No fingerprint or face on this phone yet.": "Ha ho monwana kapa sefahleho fonong ena hajwale.",
-  "Anonymous": "O sa tsejwe"
+  "Anonymous": "O sa tsejwe",
+  "Budget for the year": "Tekanyetso ya selemo",
+  "Spent so far": "Tse sebedisitsweng ho fihlela jwale",
+  "Left for the year": "Tse setseng selemong",
+  "{spent} of {budget}": "{spent} ho {budget}"
 }

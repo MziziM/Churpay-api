@@ -10644,10 +10644,11 @@
       [/\b(conference|airline|flysafair|airlink|lift|hotel|lodge|guest house)\b/, 'Conferences & travel']
     ];
     function bankInbox(){
-      if(!live.bankInbox) live.bankInbox = { loaded:false, loading:false, rows:[], categories:[], rules:[], picks:{}, always:{}, branchPicks:{}, sending:{}, busy:false, error:'' };
+      if(!live.bankInbox) live.bankInbox = { loaded:false, loading:false, rows:[], categories:[], rules:[], picks:{}, always:{}, branchPicks:{}, ministryPicks:{}, sending:{}, busy:false, error:'' };
       if(!live.bankInbox.branchPicks) live.bankInbox.branchPicks = {};
       // an inbox kept from before this field existed: without it Send did nothing at all
       if(!live.bankInbox.sending) live.bankInbox.sending = {};
+      if(!live.bankInbox.ministryPicks) live.bankInbox.ministryPicks = {};
       return live.bankInbox;
     }
     function bankInboxNotify(){ try{ document.dispatchEvent(new CustomEvent('beta:live-rendered', { detail:{ panel:'giving' } })); }catch(_e){} }
@@ -10705,6 +10706,8 @@
       // automated"): the same payee next month is then sorted without asking
       line.always = st.always[row.id] !== false;
       line.campusId = st.branchPicks[row.id] || mainBranchId();
+      // the ministry a spending line belongs to (empty = the whole church); it lands on the expense
+      line.ministryId = line.kind === 'EXPENSE' ? (st.ministryPicks[row.id] || '') : '';
       line.ready = line.skipOnly || (!line.mixed && (line.kind === 'INCOME' ? !!(line.fundId || line.category) : !!line.category));
       // three buttons: the guess, then what this church uses most, then sensible church defaults
       var guesses = [];
@@ -10739,6 +10742,7 @@
         categories:grouped, expenseNames:bankInboxCategoryNames('EXPENSE'), incomeNames:bankInboxCategoryNames('INCOME'),
         funds:activeFunds().map(function(f){ return { id:f.id, name:f.name || f.code || 'Fund' }; }),
         branches:hasBranches() ? betaBranches().map(function(b){ return { id:b.id, name:b.name, isMain:b.isMain }; }) : [],
+        ministries:arrayOf(live.ministries).filter(function(m){ return m && m.id && m.active !== false; }).map(function(m){ return { id:String(m.id), name:m.name || 'Ministry' }; }),
         label:bankInboxLabel
       };
     }
@@ -10751,7 +10755,7 @@
         if(line.fundId) return Object.assign(base, { importType:'GIVING_INCOME', reviewStatus:'READY', skipImport:false, fundId:line.fundId, fundName:bankInboxFundName(line.fundId), incomeCategory:'Giving income' });
         return Object.assign(base, { importType:'OTHER_INCOME', reviewStatus:'READY', skipImport:false, incomeCategory:line.category || 'Other income' });
       }
-      return Object.assign(base, { importType:'EXPENSE', reviewStatus:'READY', skipImport:false, expenseCategory:line.category });
+      return Object.assign(base, { importType:'EXPENSE', reviewStatus:'READY', skipImport:false, expenseCategory:line.category, ministryId:line.ministryId || undefined });
     }
     // The table of lines stays where it is on the screen while someone works in it: answering or sending a line makes
     // the cards above it shorter, which used to pull the table up under the pointer (the next Send was no longer where
@@ -10884,6 +10888,8 @@
       }
       var branch = ev.target && ev.target.closest ? ev.target.closest('select[data-inbox-branch]') : null;
       if(branch){ bankInbox().branchPicks[branch.getAttribute('data-inbox-branch')] = branch.value; bankInboxNotify(); return; }
+      var ministry = ev.target && ev.target.closest ? ev.target.closest('select[data-inbox-ministry]') : null;
+      if(ministry){ bankInboxHold(); bankInbox().ministryPicks[ministry.getAttribute('data-inbox-ministry')] = ministry.value; bankInboxNotify(); return; }
     });
     /* Classic opens the file picker straight from the button; the beta pill does the same. */
     function appendStatementImportLauncher(container, options){

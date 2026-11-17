@@ -2805,5 +2805,9 @@
   "Add biometric": "Add biometric",
   "On": "On",
   "No fingerprint or face on this phone yet.": "No fingerprint or face on this phone yet.",
-  "Anonymous": "Anonymous"
+  "Anonymous": "Anonymous",
+  "Budget for the year": "Budget for the year",
+  "Spent so far": "Spent so far",
+  "Left for the year": "Left for the year",
+  "{spent} of {budget}": "{spent} of {budget}"
 }

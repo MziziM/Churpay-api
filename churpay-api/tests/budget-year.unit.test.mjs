@@ -115,3 +115,28 @@ test("the portal: the year's budget sits on the Budget page, in figures and tabl
   assert.equal(app.split("{label:'Ministry', name:'ministryId', type:'select', options:expenseMinistryOptions},").length - 1, 2);
   assert.match(app, /function saveExpenseMinistry\(expenseId, ministryId\)/);
 });
+
+test("the four follow-ups: copy last year, the leader's own view, a ministry on bank lines and purchases, a print for the board", async () => {
+  const { previousFy, EXPENSE_COUNTS_SQL } = await import("../src/budget-year.js");
+  assert.equal(previousFy("2026-03-01"), "2025-03-01");
+  // the leader's figures count spending by the same rule as the Finance totals
+  const payments = await read("../src/routes.payments.js");
+  assert.ok(payments.includes(`"${EXPENSE_COUNTS_SQL}"`), "EXPENSE_COUNTS_SQL is the same text as CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL");
+  const routes = await read("../src/routes.budget-year.js");
+  assert.match(routes, /r\.post\("\/admin\/budgets\/year\/copy"/);
+  assert.match(routes, /on conflict do nothing/);
+  assert.match(routes, /export async function readMinistryBudgets\(db, churchId, ministryIds\)/);
+  // a leader sees only an approved budget
+  assert.match(routes, /kind='EXPENSE' and status='APPROVED' and ministry_id = any\(\$3::uuid\[\]\)/);
+  assert.match(await read("../src/routes.readiness.js"), /budget: budgets\.get\(String\(tm\.id\)\) \|\| null/);
+  // bank lines and purchases carry their ministry onto the expense
+  assert.match(payments, /statementMinistryIds\.has\(String\(rawRow\?\.ministryId \|\| ""\)\.trim\(\)\)/);
+  assert.match(await read("../src/routes.purchase.js"), /x\.ministry_id \|\| null\]/);
+  assert.match(await read("../public/admin/beta-sunset.js"), /data-inbox-ministry="/);
+  assert.match(await read("../public/admin/beta-app.js"), /expenseCategory:line\.category, ministryId:line\.ministryId \|\| undefined/);
+  const page = await read("../public/admin/beta-budget-year.js");
+  for (const word of ["Copy last year\\'s budget", "Print for the board", "window.ChurpayPrintDoc", "Governing-body approval"]) assert.ok(page.includes(word), word);
+  const app = await read("../../src/screens/MyTeamScreen.js");
+  assert.match(app, /team\?\.budget \?/);
+  for (const word of ['t("Budget for the year")', 't("Spent so far")', 't("Left for the year")']) assert.ok(app.includes(word), word);
+});

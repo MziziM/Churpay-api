@@ -10,5 +10,11 @@
     "title": "A budget for the whole year",
     "body": "Finance › Budget now starts with the year's budget: money in and money out for twelve months, a line for a ministry or a branch where you want one, the board's approval, changes kept with their reason, and each line shown as budget, actual so far and a forecast for the year. An expense can now name the ministry it belongs to.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-18T18:00:00+02:00",
+    "title": "More for the year's budget",
+    "body": "Start a new year by copying last year's budget. Print the year's budget for the board. Choose the ministry on a bank-import line, and a purchase keeps the ministry that asked. Team leaders see their ministry's budget, what is spent and what is left under My team in the app.",
+    "audience": "ALL"
   }
 ]

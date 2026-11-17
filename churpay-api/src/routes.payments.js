@@ -47751,6 +47751,8 @@ router.post(
 
       await db.tx(async (t) => {
         const statementBranchIds = new Set((await listChurchBranches(churchId, { client: t })).map((b) => b.id));
+        // the ministry a spending line belongs to, chosen in Bank imports (year budget, founder 2026-11-18)
+        const statementMinistryIds = new Set((await t.manyOrNone("select id from church_ministries where church_id=$1", [churchId]).catch(() => [])).map((m) => String(m.id)));
         for (const rawRow of rows) {
           const date =
             typeof rawRow?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawRow.date.trim())
@@ -48232,9 +48234,9 @@ router.post(
               const expense = await t.one(
                 `
                 insert into church_expenses (
-                  church_id, amount, category, payee, description, reference, source, expense_date, notes, status, approved_at, approved_by, created_by, updated_by, campus_id
+                  church_id, amount, category, payee, description, reference, source, expense_date, notes, status, approved_at, approved_by, created_by, updated_by, campus_id, ministry_id
                 ) values (
-                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'APPROVED',now(),$10,$10,$10,$11
+                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'APPROVED',now(),$10,$10,$10,$11,$12
                 )
                 returning id
                 `,
@@ -48250,6 +48252,7 @@ router.post(
                   `Imported from bank statement · fingerprint:${rowFingerprint}`,
                   req.user.id,
                   rowBranchId,
+                  statementMinistryIds.has(String(rawRow?.ministryId || "").trim()) ? String(rawRow.ministryId).trim() : null,
                 ]
               );
               // A bank line is money that has already left the account, so sending it records the expense as approved by

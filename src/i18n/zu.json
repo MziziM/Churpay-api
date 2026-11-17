@@ -2805,5 +2805,9 @@
   "Add biometric": "Engeza i-biometric",
   "On": "Kuvuliwe",
   "No fingerprint or face on this phone yet.": "Asikho isigxivizo somunwe noma ubuso kule foni okwamanje.",
-  "Anonymous": "Ngokungaziwa"
+  "Anonymous": "Ngokungaziwa",
+  "Budget for the year": "Isabelomali sonyaka",
+  "Spent so far": "Okusetshenzisiwe kuze kube manje",
+  "Left for the year": "Okusele onyakeni",
+  "{spent} of {budget}": "{spent} kokungu-{budget}"
 }

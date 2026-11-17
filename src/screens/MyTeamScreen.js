@@ -3,10 +3,16 @@ import { RefreshControl, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { ui } from "../components/ui/scale";
-import { Ttl, Circ, EmptyState } from "../components/ui/sunset";
+import { Ttl, Circ, EmptyState, SumRows, SectionLabel } from "../components/ui/sunset";
 import { getMyTeams, getMyTeamRatings, rateMyTeamMember } from "../api";
 import { tr as t, useI18n } from "../lib/i18n";
 import { TeamPeopleCard, VolunteerDetail } from "./VolunteerDetail";
+
+// R1 500 (no cents: a budget is read in whole rands); a minus sign when the team has overspent
+const rand = (value) => {
+  const n = Math.round(Number(value) || 0);
+  return `${n < 0 ? "−" : ""}R${String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}`;
+};
 
 // My team (founder 2026-09-29): a team leader sees the people on the teams they lead, opens one, and rates how they
 // are serving with a comment. Pastors do the same from the pastors app; the volunteer never sees it.
@@ -61,7 +67,24 @@ export function MyTeamScreen({ navigation }) {
       ) : teams.length ? (
         <View style={{ gap: ui(10) }}>
           {teams.map((team) => (
-            <TeamPeopleCard key={String(team?.id)} team={team} todayIso={todayIso} onPick={(person, team_) => setPicked({ person, teamName: team_?.name })} />
+            <View key={String(team?.id)} style={{ gap: ui(8) }}>
+              <TeamPeopleCard team={team} todayIso={todayIso} onPick={(person, team_) => setPicked({ person, teamName: team_?.name })} />
+              {/* the team's approved budget for the year (founder 2026-11-18: a ministry leader's own view): what it
+                  may spend, what has gone, what is left, line by line. Nothing shows until the church approves one. */}
+              {team?.budget ? (
+                <>
+                  <SectionLabel>{t("Budget for the year")}</SectionLabel>
+                  <SumRows
+                    rows={[
+                      { label: t("Budget for the year"), value: rand(team.budget.budgetYear) },
+                      { label: t("Spent so far"), value: rand(team.budget.spentToDate) },
+                      ...(Array.isArray(team.budget.lines) ? team.budget.lines : []).map((line) => ({ label: String(line?.category || ""), value: t("{spent} of {budget}", { spent: rand(line?.spentToDate), budget: rand(line?.budgetYear) }) })),
+                      { label: t("Left for the year"), value: rand(team.budget.left), total: true },
+                    ]}
+                  />
+                </>
+              ) : null}
+            </View>
           ))}
         </View>
       ) : (

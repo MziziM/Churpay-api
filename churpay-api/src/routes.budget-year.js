@@ -1,7 +1,7 @@
 // The year's budget: Finance › Budget › Year in the portal (public/admin/beta-budget-year.js). Sums in budget-year.js.
 // Founder 2026-11-18: "how budget should work for organizations, is our budget budgeting?" then "build all".
 import express from "express";
-import { fyStartFor, monthsOf, monthIndex, readMonths, sameMonths, readLine, readTotals, monthlyCategoryRows, money } from "./budget-year.js";
+import { fyStartFor, monthsOf, monthIndex, readMonths, sameMonths, readLine, readTotals, monthlyCategoryRows, money, previousFy, EXPENSE_COUNTS_SQL } from "./budget-year.js";
 import { listFinanceCategories } from "./bank-inbox.js";
 import { listChurchBranches } from "./church-branches.js";
 
@@ -106,6 +106,8 @@ export function createBudgetYearRouter({ db, requireStaff, gates = [], sql }) {
     ]);
     const months = acts.months;
     const idx = monthIndex(fyStart, todayIso());
+    // last year's lines can be copied in while this year has none of its own
+    const previousYearLines = rows.length ? 0 : Number((await t.one("select count(*)::int as n from church_budget_lines where church_id=$1 and fy_start=$2::date", [churchId, previousFy(fyStart)])).n);
     const main = branches.find((b) => b.isMain) || null;
     // money without a branch counts at the main branch, as everywhere else
     const branchOf = (id) => (id && branches.some((b) => b.id === id) ? id : main?.id || null);
@@ -146,6 +148,7 @@ export function createBudgetYearRouter({ db, requireStaff, gates = [], sql }) {
       monthIndex: idx,
       status: !lines.length ? "EMPTY" : drafts ? "DRAFT" : "APPROVED",
       draftCount: drafts,
+      previousYearLines,
       lines,
       totals: {
         income,
@@ -288,6 +291,28 @@ export function createBudgetYearRouter({ db, requireStaff, gates = [], sql }) {
     res.json(out);
   }, { edit: true }));
 
+  // Start a year from the one before: every line of last year comes in as a draft with last year's (revised) amounts.
+  r.post("/admin/budgets/year/copy", requireStaff, ...gates, wrap(async (req, res) => {
+    const churchId = church(req);
+    const out = await db.tx(async (t) => {
+      const { fyStart } = await yearOf(t, churchId, req.body?.fy);
+      const done = await t.result(
+        `insert into church_budget_lines (church_id, fy_start, kind, category, fund_id, ministry_id, campus_id, months, notes, created_by, updated_by)
+         select church_id, $2::date, kind, category, fund_id, ministry_id, campus_id, months, notes, $4, $4
+           from church_budget_lines where church_id=$1 and fy_start=$3::date
+         on conflict do nothing`,
+        [churchId, fyStart, previousFy(fyStart), req.user.id]
+      );
+      if (!done.rowCount) {
+        const had = Number((await t.one("select count(*)::int as n from church_budget_lines where church_id=$1 and fy_start=$2::date", [churchId, previousFy(fyStart)])).n);
+        throw fail(422, had ? "Last year's lines are already in this year's budget." : "There is no budget for last year to copy.");
+      }
+      await syncMonthly(t, churchId, fyStart, req.user.id);
+      return { ...(await view(t, churchId, fyStart.slice(0, 7))), copiedCount: done.rowCount };
+    });
+    res.json(out);
+  }, { edit: true }));
+
   // The board's yes: every draft line of the year is approved, and what was approved is kept as the original.
   r.post("/admin/budgets/year/approve", requireStaff, ...gates, wrap(async (req, res) => {
     const churchId = church(req);
@@ -326,4 +351,48 @@ export function createBudgetYearRouter({ db, requireStaff, gates = [], sql }) {
   }, { edit: true }));
 
   return r;
+}
+
+/**
+ * A ministry's approved budget for the financial year today falls in, for its leader (member app, My team):
+ * the year's budget, what was budgeted up to this month, what has been spent, what is left, line by line.
+ * Returns a Map of ministryId -> budget; a ministry with no approved line is not in it.
+ */
+export async function readMinistryBudgets(db, churchId, ministryIds) {
+  const ids = (ministryIds || []).map(String).filter((x) => UUID.test(x));
+  const out = new Map();
+  if (!ids.length) return out;
+  const startMonth = Number((await db.oneOrNone("select fy_start_month from church_budget_settings where church_id=$1", [churchId]))?.fy_start_month || 1);
+  const fyStart = fyStartFor(todayIso(), startMonth);
+  const months = monthsOf(fyStart);
+  const idx = monthIndex(fyStart, todayIso());
+  const [lines, spent] = await Promise.all([
+    db.manyOrNone(
+      `select ministry_id as "ministryId", category, months::float8[] as months from church_budget_lines
+        where church_id=$1 and fy_start=$2::date and kind='EXPENSE' and status='APPROVED' and ministry_id = any($3::uuid[]) order by lower(category)`,
+      [churchId, fyStart, ids]
+    ),
+    db.manyOrNone(
+      `select e.ministry_id as "ministryId", lower(trim(coalesce(nullif(trim(e.category), ''), 'Uncategorised'))) as category, to_char(e.expense_date, 'YYYY-MM') as month, coalesce(sum(e.amount),0)::float8 as amount
+         from church_expenses e
+        where e.church_id=$1 and ${EXPENSE_COUNTS_SQL} and e.ministry_id = any($2::uuid[])
+          and e.expense_date >= $3::date and to_char(e.expense_date, 'YYYY-MM') <= $4
+        group by 1, 2, 3`,
+      [churchId, ids, fyStart, months[11]]
+    ),
+  ]);
+  for (const id of ids) {
+    const mine = lines.filter((l) => String(l.ministryId) === id);
+    if (!mine.length) continue;
+    const rows = mine.map((l) => {
+      const actualMonths = months.map((m) => spent.filter((x) => String(x.ministryId) === id && x.category === String(l.category).trim().toLowerCase() && x.month === m).reduce((t, x) => t + Number(x.amount), 0));
+      const v = readLine({ kind: "EXPENSE", months: l.months, actualMonths }, idx);
+      return { category: l.category, budgetYear: v.budgetYear, budgetToDate: v.budgetToDate, spentToDate: v.actualToDate, left: money(v.budgetYear - v.actualToDate) };
+    });
+    const total = (k) => money(rows.reduce((t, x) => t + x[k], 0));
+    // spending booked to the ministry in a category it has no line for still counts against it
+    const spentAll = money(spent.filter((x) => String(x.ministryId) === id && months.slice(0, Math.max(0, idx + 1)).includes(x.month)).reduce((t, x) => t + Number(x.amount), 0));
+    out.set(id, { fyStart, from: months[0], to: months[11], budgetYear: total("budgetYear"), budgetToDate: total("budgetToDate"), spentToDate: spentAll, left: money(total("budgetYear") - spentAll), lines: rows });
+  }
+  return out;
 }
