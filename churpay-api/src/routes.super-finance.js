@@ -8,6 +8,7 @@ import express from "express";
 import { catchUpLoans, loanSummary, splitPayment, instalmentFor, todayInSa, LOAN_COLUMNS, PAYMENT_COLUMNS } from "./finance-loans.js";
 import { readFileSync } from "node:fs";
 import { paystackCheckSummary } from "./paystack-fee-check.js";
+import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines } from "./finance-smart.js";
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
@@ -438,7 +439,16 @@ export function createFinanceRouter({ db, requireSuperRole }) {
          where coalesce(c.is_demo, false) = false and upper(s.status) in ('CANCELED', 'CANCELLED', 'SUSPENDED') and coalesce(s.canceled_at, s.suspended_at) >= $1::date
            and exists (select 1 from church_subscription_invoices i where i.church_id = s.church_id and i.status = 'PAID' and coalesce(i.kind, 'PLAN') = 'PLAN')`,
         [`${months[0]}-01`, JSON.stringify(LIST)]).catch(() => ({ n: 0, perMonthCents: 0 }));
+      // what Finance notices by itself (founder 2026-11-17): costs to look at, and cash at each month end ahead
+      const [recent, doneRows, activeLoans] = await Promise.all([
+        db.any(`select ${ENTRY_COLUMNS} from finance_entries where recurring or spent_on >= (current_date - interval '8 months') order by spent_on desc, created_at desc`),
+        db.any(`select key from finance_notices_done`).catch(() => []),
+        loanList().then((list) => list.filter((l) => l.status === "ACTIVE")).catch(() => []),
+      ]);
+      const notices = noticeCosts(recent, todayInSa(), new Set(doneRows.map((r) => r.key)));
+      const ahead = cashAhead({ rows, entries: recent, loans: activeLoans, cash, entryMonths });
       res.json({
+        notices, ahead,
         givenAway, givenAwayPerMonthCents: givenAway.reduce((t, g) => t + g.perMonthCents, 0), lost,
         paystackCheck: await paystackCheckSummary(db),
         settings: s, months: rows, entries, trials, cash, balances, checks, debtors: owed, measures: await measures(rows),
@@ -652,6 +662,34 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       })).filter((l) => l.cents);
       if (!lines.length) throw failure(400, "No dated lines with an amount were found in this PDF. Try the bank's detailed statement or its CSV export.");
       res.json({ lines, pages: Number(pdf.pages || 0), skipped: parsed.skipped || {} });
+    })
+  );
+  // a notice the owner looked at and is happy with stays away (Overview › Needs a look)
+  router.post(
+    "/finance/notices/done",
+    requireOwner,
+    wrap(async (req, res) => {
+      const key = text(req.body?.key, 300);
+      if (!/^(twice|both|up|high|late):/.test(key)) throw failure(400, "Choose the notice.");
+      await db.none(`insert into finance_notices_done (key, done_by) values ($1, $2) on conflict (key) do nothing`, [key, actor(req)]);
+      res.json({ ok: true });
+    })
+  );
+  // the import preview's first sort (founder 2026-11-17): a payee sorted before gets the same kind again; a cost line
+  // never seen is sorted by CHUR AI when it is on (the owner still checks every line before importing)
+  router.post(
+    "/finance/import/sort",
+    requireOwner,
+    wrap(async (req, res) => {
+      const lines = (Array.isArray(req.body?.lines) ? req.body.lines.slice(0, 1000) : []).map((l) => ({ description: text(l?.description, 200), cents: Math.round(Number(l?.cents) || 0) }));
+      if (!lines.length) throw failure(400, "There are no lines to sort.");
+      const past = await db.any(`select kind, category, description, recurring from finance_entries where recurring = false order by spent_on desc, created_at desc limit 4000`);
+      const sorted = sortLines(lines, rememberedCategories(past));
+      const fresh = sorted.map((r, i) => (r.choice === null ? i : -1)).filter((i) => i >= 0);
+      const picked = await aiSortLines(db, { lines: fresh.map((i) => lines[i]), categories: FINANCE_COST_CATEGORIES, actor: actor(req) });
+      let ai = 0;
+      fresh.forEach((index, n) => { if (picked[n]) { sorted[index] = { choice: `C:${picked[n]}`, why: "new", ai: true }; ai += 1; } });
+      res.json({ lines: sorted, ai });
     })
   );
   // bank statement lines, already read from the CSV in the browser and given a category by the owner; a line imported

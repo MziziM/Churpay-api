@@ -122,7 +122,16 @@
     input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ask(input.value); } });
     input.addEventListener('input', function () { input.style.height = ''; input.style.height = Math.min(118, input.scrollHeight) + 'px'; });
   }
-  function openChurAi() { ensureChurAi(); closePalette(); ai.lastFocus = document.activeElement; var d = document.getElementById('churAiDrawer'), b = document.getElementById('churAiBackdrop'); d.classList.add('open'); d.setAttribute('aria-hidden', 'false'); b.classList.add('open'); b.setAttribute('aria-hidden', 'false'); window.setTimeout(function () { var i = document.getElementById('churAiInput'); if (i) i.focus(); }, 180); }
+  // on Finance the suggestions are about the company's money
+  var FINANCE_PROMPTS = [['Why did costs change this month, and by how much?', 'Costs this month'], ['When is cash at its lowest in the next six months, and why?', 'Cash ahead'], ['What needs a look in Finance, and what should I do about each?', 'Needs a look']];
+  function paintPrompts() {
+    var prompts = document.getElementById('churAiPrompts'); if (!prompts || ai.messages.length) return;
+    var active = document.querySelector('.panel.active'); var onFinance = portal === 'super' && active && active.getAttribute('data-panel') === 'finance' && window.ChurpayFinance && window.ChurpayFinance.snapshot && window.ChurpayFinance.snapshot();
+    var list = onFinance ? FINANCE_PROMPTS : (PROMPTS[portal] || PROMPTS.super);
+    while (prompts.firstChild) prompts.removeChild(prompts.firstChild);
+    list.forEach(function (p) { var b = make('button', '', p[1]); b.type = 'button'; b.setAttribute('data-chur-ai-prompt', p[0]); b.addEventListener('click', function () { ask(p[0]); }); prompts.appendChild(b); });
+  }
+  function openChurAi() { ensureChurAi(); closePalette(); paintPrompts(); ai.lastFocus = document.activeElement; var d = document.getElementById('churAiDrawer'), b = document.getElementById('churAiBackdrop'); d.classList.add('open'); d.setAttribute('aria-hidden', 'false'); b.classList.add('open'); b.setAttribute('aria-hidden', 'false'); window.setTimeout(function () { var i = document.getElementById('churAiInput'); if (i) i.focus(); }, 180); }
   function closeChurAi() { var d = document.getElementById('churAiDrawer'), b = document.getElementById('churAiBackdrop'); if (d) { d.classList.remove('open'); d.setAttribute('aria-hidden', 'true'); } if (b) { b.classList.remove('open'); b.setAttribute('aria-hidden', 'true'); } if (ai.lastFocus && ai.lastFocus.focus) { try { ai.lastFocus.focus(); } catch (_e) {} } }
   function scrollThread() { var t = document.getElementById('churAiThread'); if (t) t.scrollTop = t.scrollHeight; }
   function message(role, text, meta) { var list = document.getElementById('churAiMessages'); var item = make('div', 'chur-ai-message ' + (role === 'user' ? 'user' : 'assistant')); item.appendChild(make('span', 'chur-ai-message__label', role === 'user' ? 'You' : 'CHUR AI')); item.appendChild(make('div', 'chur-ai-message__body', String(text || ''))); if (meta) item.appendChild(make('span', 'chur-ai-message__meta', meta)); list.appendChild(item); scrollThread(); return item; }
@@ -133,6 +142,8 @@
   function context() {
     var l = live(); var active = document.querySelector('.panel.active'); var s = (l.summary && l.summary.summary) || {};
     var base = { generatedAt: new Date().toISOString(), portal: portal, currentWorkspace: { panel: active ? active.getAttribute('data-panel') : '', section: (active && (active.querySelector('.section-tabs button.active') || {}).textContent || '').trim() } };
+    // the company's own money (founder 2026-11-17: 'add ai on my finance'): Finance's figures, first so they are never cut off
+    if (portal === 'super' && window.ChurpayFinance && window.ChurpayFinance.snapshot) { try { var fin = window.ChurpayFinance.snapshot(); if (fin) base.finance = fin; } catch (_e) {} }
     if (portal === 'super') return Object.assign(base, {
       platform: { activeChurches: s.activeChurches, totalProcessed: s.totalProcessed, monthTotal: s.monthTotal, monthFeeTotal: s.monthFeeTotal, totalFeesCollected: s.totalFeesCollected, payoutsDue: s.providerPayoutNetPayable, failedPayments: s.failedPayments, activeSubscriptions: s.activeSubscriptions, trialingSubscriptions: s.trialingSubscriptions, pastDueSubscriptions: s.pastDueSubscriptions, projectedMrr: s.projectedMrr, onboardingPending: s.onboardingPending },
       churches: brief(l.churches && l.churches.churches, function (c) { return { name: c.name, city: c.city, plan: c.platformFeeTierLabel || c.platformFeeTier, subscription: c.operationsSubscriptionStatus, active: c.active !== false, joined: c.createdAt }; }),

@@ -122,7 +122,7 @@ const PERSONAS = {
   super: {
     surface: "super_beta",
     who: "OWNER",
-    instructions: CHUR_AI_INSTRUCTIONS.replace("the Churpay church admin portal", "the Churpay owner portal, where Churpay's own team sees every church, payouts, platform income, onboarding, support and the sales pipeline").replace("suitable for church administrators", "suitable for the platform owner"),
+    instructions: CHUR_AI_INSTRUCTIONS.replace("the Churpay church admin portal", "the Churpay owner portal, where Churpay's own team sees every church, payouts, platform income, onboarding, support and the sales pipeline, and (under finance in the snapshot, in rands) the company's own income, costs, cash, the cash expected at each month end and the costs that need a look").replace("suitable for church administrators", "suitable for the platform owner"),
   },
   support: {
     surface: "support_beta",

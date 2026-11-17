@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+// db.js insists on a connection string at import; nothing here runs a query
+process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
+const { payeeKey, rememberedCategories, sortLines, noticeCosts, cashAhead, aiSortLines } = await import("../src/finance-smart.js");
+const { entryMonths } = await import("../src/routes.super-finance.js");
+
+const cost = (id, description, spentOn, amountCents, more = {}) => ({ id, kind: "COST", category: "TECH", description, spentOn, amountCents, recurring: false, ...more });
+
+test("Finance: the same payee is the same key whatever numbers the bank adds (founder 2026-11-17)", () => {
+  assert.equal(payeeKey("CANVA* 04417"), "canva");
+  assert.equal(payeeKey("Canva 04418"), "canva");
+  assert.equal(payeeKey("GOOGLE CLOUD EMEA"), "google cloud");
+  assert.equal(payeeKey("POS PURCHASE VODACOM 0821234"), "vodacom");
+  assert.equal(payeeKey("12345"), "");
+});
+
+test("Finance import: a payee sorted before gets the same kind; Paystack money in is already counted; the rest is new", () => {
+  const memory = rememberedCategories([
+    cost("a", "GOOGLE CLOUD EMEA", "2026-10-03", 265000),
+    cost("b", "GOOGLE CLOUD EMEA", "2026-09-03", 265000, { category: "OTHER" }), // older: the newest choice wins
+    { id: "c", kind: "FUNDING", category: "OWNER", description: "TRANSFER FROM MZIZI", spentOn: "2026-09-01", amountCents: 500000, recurring: false },
+    cost("d", "Google Cloud", "2026-01-01", 265000, { recurring: true, category: "MESSAGING" }), // a repeating cost is not a bank line
+  ]);
+  const sorted = sortLines([
+    { description: "GOOGLE CLOUD EMEA 99", cents: -389000 },
+    { description: "BRIGHT SIGNS PTY", cents: -320000 },
+    { description: "PAYSTACK SETTLEMENT", cents: 742080 },
+    { description: "TRANSFER FROM MZIZI", cents: 100000 },
+    { description: "REFUND GOOGLE CLOUD", cents: 5000 },
+  ], memory);
+  assert.deepEqual(sorted, [
+    { choice: "C:TECH", why: "same" },
+    { choice: null, why: "new" },
+    { choice: "SKIP", why: "counted" },
+    { choice: "F:OWNER", why: "same" },
+    { choice: "SKIP", why: "new" },
+  ]);
+});
+
+test("Finance import: CHUR AI sorts the new lines, and a failure or a made-up kind never breaks the import", async () => {
+  const env = { OPENAI_API_KEY: "test" };
+  const db = { one: async () => ({ n: 0 }), none: async () => {}, oneOrNone: async () => null };
+  const reply = (lines) => async () => ({ ok: true, status: 200, json: async () => ({ model: "m", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ lines }) }] }] }) });
+  const lines = [{ description: "BRIGHT SIGNS PTY", cents: -320000 }, { description: "ENGEN N1", cents: -80000 }];
+  const categories = { TECH: "Software", TRAVEL: "Travel", MARKETING: "Marketing", OTHER: "Other" };
+  assert.deepEqual(await aiSortLines(db, { lines, categories, env, fetchImpl: reply([{ i: 0, category: "MARKETING" }, { i: 1, category: "TRAVEL" }, { i: 7, category: "TECH" }, { i: 1, category: "NOPE" }]) }), { 0: "MARKETING", 1: "TRAVEL" });
+  assert.deepEqual(await aiSortLines(db, { lines, categories, env, fetchImpl: async () => { throw new Error("down"); } }), {});
+  assert.deepEqual(await aiSortLines(db, { lines, categories, env: {}, fetchImpl: reply([{ i: 0, category: "TECH" }]) }), {}, "off without a key");
+});
+
+test("Finance notices: charged twice, counted twice, gone up, higher than usual, not paid yet; marked fine stays away", () => {
+  const today = "2026-11-17";
+  const entries = [
+    // charged twice
+    cost("t1", "CANVA* 04417", "2026-11-03", 24500), cost("t2", "CANVA* 04418", "2026-11-04", 24500),
+    // higher than usual: about R2 650 in earlier months, R3 890 now
+    cost("h0", "GOOGLE CLOUD EMEA", "2026-11-03", 389000), cost("h1", "GOOGLE CLOUD EMEA", "2026-10-03", 265000), cost("h2", "GOOGLE CLOUD EMEA", "2026-09-03", 262000), cost("h3", "GOOGLE CLOUD EMEA", "2026-08-03", 268000),
+    // gone up: the same price two months running, more this month
+    cost("u0", "OFFICE RENT BRYANSTON", "2026-11-01", 715000), cost("u1", "OFFICE RENT BRYANSTON", "2026-10-01", 650000), cost("u2", "OFFICE RENT BRYANSTON", "2026-09-01", 650000),
+    // not paid yet: three months running around the 12th, nothing this month
+    cost("l1", "METRICOOL", "2026-10-12", 42000), cost("l2", "METRICOOL", "2026-09-11", 42000), cost("l3", "METRICOOL", "2026-08-12", 42000),
+    // also a monthly cost
+    cost("b0", "VODACOM 0821234", "2026-11-09", 59900), cost("b1", "Vodacom contract", "2026-06-01", 59900, { recurring: true }),
+    // quiet: a small rise, a one-off, and money in
+    cost("q1", "RESEND", "2026-11-02", 38000), cost("q2", "RESEND", "2026-10-02", 36000), cost("q3", "RESEND", "2026-09-02", 37000), cost("q4", "RESEND", "2026-08-02", 36500),
+    cost("q5", "BRIGHT SIGNS PTY", "2026-11-10", 320000),
+    { id: "f1", kind: "FUNDING", category: "OWNER", description: "CANVA REFUND", spentOn: "2026-11-05", amountCents: 24500, recurring: false },
+  ];
+  const got = noticeCosts(entries, today);
+  assert.deepEqual(got.map((n) => `${n.kind} ${n.name}`), ["TWICE Canva", "BOTH Vodacom", "UP Office Rent", "HIGH Google Cloud", "LATE Metricool"]);
+  const by = Object.fromEntries(got.map((n) => [n.kind, n]));
+  assert.deepEqual(by.TWICE.days, ["2026-11-03", "2026-11-04"]); assert.equal(by.TWICE.entryId, "t2");
+  assert.equal(by.UP.wasCents, 650000); assert.equal(by.UP.wasMonth, "2026-10");
+  assert.equal(by.HIGH.usualCents, 265000); assert.equal(by.LATE.usualDay, 12);
+  // before its usual day has passed nothing is late
+  assert.ok(!noticeCosts(entries, "2026-11-14").some((n) => n.kind === "LATE"));
+  // marked fine
+  assert.ok(!noticeCosts(entries, today, new Set([by.TWICE.id])).some((n) => n.kind === "TWICE"));
+  assert.match(by.TWICE.id, /^twice:/); assert.match(by.LATE.id, /^late:metricool:2026-11$/);
+});
+
+test("Finance cash ahead: today's cash, less repeating costs, the usual other costs and loan instalments, plus the usual income", () => {
+  const row = (month, income, costs, more = {}) => ({ month, income: { total: income }, costs: { total: costs, team: 2000000, byCategory: {} }, profit: income - costs, funding: 0, loanRepaid: 0, ...more });
+  const rows = [row("2026-08", 3000000, 6000000), row("2026-09", 3000000, 6000000), row("2026-10", 3000000, 6000000), row("2026-11", 1000000, 2000000)];
+  const entries = [cost("r", "Servers", "2026-01-01", 1000000, { recurring: true }), cost("y", "Domain", "2026-02-01", 500000, { recurring: true, yearly: true })];
+  const a = cashAhead({ rows, entries, loans: [{ balanceCents: 250000, instalmentCents: 100000 }], cash: 20000000, entryMonths });
+  // other costs = 60 000 − 10 000 repeating = 50 000 a month; income 30 000; so a month is −30 000, and the loan on top
+  assert.deepEqual(a.points.map((p) => [p.month, p.cashCents, p.kind]), [
+    ["2026-09", 24000000, "past"], ["2026-10", 21000000, "past"], ["2026-11", 20000000, "now"],
+    ["2026-12", 16900000, "ahead"], ["2027-01", 13800000, "ahead"], ["2027-02", 10250000, "ahead"], // Feb: the yearly domain, the last R500 of the loan
+    ["2027-03", 7250000, "ahead"], ["2027-04", 4250000, "ahead"], ["2027-05", 1250000, "ahead"],
+  ]);
+  assert.deepEqual(a.lowest, { month: "2027-05", cashCents: 1250000 });
+  assert.equal(a.knownCents, 1000000 + 2000000 + 100000);
+  assert.equal(a.runsOutMonth, null);
+  assert.equal(cashAhead({ rows, entries, cash: null, entryMonths }), null, "nothing until there is a bank balance");
+  assert.equal(cashAhead({ rows, entries: [], cash: 5000000, entryMonths }).runsOutMonth, "2027-01");
+});
+
+test("Finance: the new routes are owner only, the page shows both cards and CHUR AI reads Finance's figures", async () => {
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const [routes, page, tools, ai] = await Promise.all([read("../src/routes.super-finance.js"), read("../public/super/finance.js"), read("../public/super/portal-tools.js"), read("../src/routes.ai.js")]);
+  assert.match(routes, /"\/finance\/notices\/done",\s*requireOwner/); assert.match(routes, /"\/finance\/import\/sort",\s*requireOwner/);
+  assert.match(routes, /notices, ahead,/);
+  assert.match(page, /smart\.appendChild\(noticesCard\(\)\); smart\.appendChild\(aheadCard\(\)\)/);
+  assert.match(page, /request\('\/finance\/import\/sort'/); assert.match(page, /snapshot:snapshot/);
+  // every working button stays: the five the page had, and Ask AI after them
+  assert.match(page, /\[add,subs,fund,imp,bal,readOnly\(\)\?null:ask\]/);
+  assert.match(tools, /base\.finance = fin/); assert.match(tools, /FINANCE_PROMPTS/);
+  assert.match(ai, /the company's own income, costs, cash/);
+});
