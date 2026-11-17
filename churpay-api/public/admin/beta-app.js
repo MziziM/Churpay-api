@@ -1408,6 +1408,14 @@
         return { label:String(row.name || row.code || 'Fund') + (row.restricted ? ' · restricted' : ''), value:String(row.id) };
       }));
     }
+    // the ministry an expense belongs to (year budget, founder 2026-11-18): optional; a ministry's spending is read
+    // against its own budget line
+    function expenseMinistryOptions(){
+      return [{ label:'Whole church', value:'' }].concat(arrayOf(live.ministries).filter(function(row){ return row && row.id && row.active !== false; }).map(function(row){ return { label:String(row.name || row.code || 'Ministry'), value:String(row.id) }; }));
+    }
+    function saveExpenseMinistry(expenseId, ministryId){
+      return apiRequest('/api/admin/expenses/' + encodeURIComponent(expenseId) + '/ministry', { method:'PUT', body:{ ministryId:ministryId || null } });
+    }
     function saveExpenseFund(expenseId, fundId){
       return apiRequest('/api/admin/expenses/' + encodeURIComponent(expenseId) + '/fund', { method:'PUT', body:{ fundId:fundId || null } });
     }
@@ -2524,7 +2532,8 @@
         // and told connected churches they were not connected (founder 2026-09-29).
         '/api/churches/paystack/status'
       ].indexOf(path.split('?')[0]) !== -1;
-      if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children|whatsapp|audit-logs|apologies|help-requests)|\/forms\/|\/jobs|\/projects|device-accounts|push-tokens|reliability\/(webhook-inbox|reconciliation-incidents|alerts|notifications)|messaging\/usage|operations\/(overview|insights|attendance)/.test(path);
+      // ministries are needed on Finance: an expense can belong to one (year budget, 2026-11-18)
+      if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministry|volunteer|schedules|broadcast|children|whatsapp|audit-logs|apologies|help-requests)|\/forms\/|\/jobs|\/projects|device-accounts|push-tokens|reliability\/(webhook-inbox|reconciliation-incidents|alerts|notifications)|messaging\/usage|operations\/(overview|insights|attendance)/.test(path);
       // People > Congregation reads children and volunteers, so the People tab has to fetch them. It did not:
       // neither 'children-household' nor 'volunteer-terms' matches member|followup|group|ministr|campuses,
       // so the card read empty feeds and showed 0 for a church with 17 households and 15 children.
@@ -2989,6 +2998,7 @@
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         {label:'Expense date', name:'expenseDate', inputType:'date', value:isoTodayLocal},
         {label:'Paid from fund', name:'fundId', type:'select', options:expenseFundOptions},
+        {label:'Ministry', name:'ministryId', type:'select', options:expenseMinistryOptions},
         branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'April utilities payment'}
       ] },
@@ -3002,6 +3012,7 @@
         {label:'Expense date', name:'expenseDate', inputType:'date', required:true},
         {label:'Reference', name:'reference', placeholder:'Invoice or bank reference'},
         {label:'Paid from fund', name:'fundId', type:'select', options:expenseFundOptions},
+        {label:'Ministry', name:'ministryId', type:'select', options:expenseMinistryOptions},
         branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'Expense description'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional approval or receipt note'}
@@ -11518,6 +11529,7 @@
           var receipt = String(payload.fromReceipt || '') === '1' ? pendingReadReceipt : null;
           pendingReadReceipt = null;
           return (fundId && id ? saveExpenseFund(id, fundId) : Promise.resolve())
+            .then(function(){ var ministryId = String(payload.ministryId || '').trim(); return ministryId && id ? saveExpenseMinistry(id, ministryId) : null; })
             .then(function(){ return receipt && id ? apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/receipts', { method:'POST', body:receipt }).then(function(){ return true; }, function(){ return false; }) : null; })
             .then(function(attached){ return attached === false ? 'Expense submitted for approval. The receipt did not attach; add it from the expense.' : attached ? 'Expense submitted for approval, with the receipt attached.' : 'Expense submitted for approval.'; });
         });
@@ -11572,7 +11584,7 @@
             source:'MANUAL'
           }
         }).then(function(){
-          return saveExpenseFund(expenseId, String(payload.fundId || '').trim()).then(function(){ return 'Expense updated and returned for approval.'; });
+          return saveExpenseFund(expenseId, String(payload.fundId || '').trim()).then(function(){ return saveExpenseMinistry(expenseId, String(payload.ministryId || '').trim()); }).then(function(){ return 'Expense updated and returned for approval.'; });
         });
       },
       attachExpenseReceipt:function(payload){
@@ -14241,6 +14253,7 @@
             description:expenseRow.description || '',
             notes:expenseRow.notes || '',
             fundId:expenseRow.fundId || '',
+            ministryId:expenseRow.ministryId || '',
             campusId:expenseRow.campusId || ''
           }));
           return;

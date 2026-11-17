@@ -25,6 +25,7 @@ import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createFinanceCloseRouter } from "./routes.finance-close.js";
+import { createBudgetYearRouter } from "./routes.budget-year.js";
 import { journalCsv, JOURNAL_TARGETS } from "./finance-close.js";
 import { loadChartMaps, mapLedgerLines, ACCOUNT_TYPE_LABEL } from "./general-ledger.js";
 import { createPassItOnRouter } from "./routes.pass-it-on.js";
@@ -51113,6 +51114,8 @@ router.get(
           coalesce(e.campus_id, churpay_main_campus(e.church_id)) as "campusId",
           e.fund_id as "fundId",
           (select f.name from funds f where f.id = e.fund_id) as "fundName",
+          e.ministry_id as "ministryId",
+          (select mi.name from church_ministries mi where mi.id = e.ministry_id) as "ministryName",
           e.notes,
           e.created_by as "createdBy",
           e.updated_by as "updatedBy",
@@ -60737,6 +60740,13 @@ router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeSt
 router.use(createPurchaseRouter({ db, requireStaff }));
 // Close the books up to a day + the accountant's account codes (finance gaps step 1, founder 2026-11-10)
 router.use(createFinanceCloseRouter({ db, requireStaff }));
+// the year's budget: twelve months, money in and out, by ministry and branch, approval, revisions, forecast
+router.use(createBudgetYearRouter({
+  db,
+  requireStaff,
+  gates: [requireAdminPortalTabsAny("dashboard", "transactions", "statements"), requireAdvancedFinanceFeature],
+  sql: { CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL, TX_STATUS_EXPR, TX_EFFECTIVE_DATE_SQL, NON_TICKET_INTENT_SQL, STATEMENT_DEFAULT_STATUSES },
+}));
 // Pass it on + Sound and camera (founder 2026-10-27): hidden unless the owner switches them on for a church (church_labs)
 router.use(createPassItOnRouter({ db, requireStaff }));
 // the link a supplier opens to send a quote or an invoice (/s/<token>, public/supplier.html)
