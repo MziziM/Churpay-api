@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { paystackCheckSummary } from "./paystack-fee-check.js";
 import { bookAccounts, buildLedger, trialBalance, statements, ledgerForExport, monthsBetween, yearStart, addMonths } from "./finance-books.js";
 import { journalCsv } from "./finance-close.js";
-import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines, tidyBankName, bankReplaces } from "./finance-smart.js";
+import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines, tidyBankName, bankReplaces, monthEndBalances } from "./finance-smart.js";
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
@@ -667,6 +667,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
         date: String(r.date).slice(0, 10),
         description: String(r.description || "Bank line").slice(0, 200),
         cents: Math.round((Number(r.incomeAmount || 0) - Number(r.expenseAmount || 0)) * 100),
+        balanceCents: r.balance == null ? null : Math.round(Number(r.balance) * 100),
       })).filter((l) => l.cents);
       if (!lines.length) throw failure(400, "No dated lines with an amount were found in this PDF. Try the bank's detailed statement or its CSV export.");
       res.json({ lines, pages: Number(pdf.pages || 0), skipped: parsed.skipped || {} });
@@ -763,15 +764,19 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     "/finance/import/sort",
     requireOwner,
     wrap(async (req, res) => {
-      const lines = (Array.isArray(req.body?.lines) ? req.body.lines.slice(0, 1000) : []).map((l) => ({ description: text(l?.description, 200), cents: Math.round(Number(l?.cents) || 0) }));
+      const lines = (Array.isArray(req.body?.lines) ? req.body.lines.slice(0, 1000) : []).map((l) => ({ description: text(l?.description, 200), cents: Math.round(Number(l?.cents) || 0),
+        date: isDate(l?.date) ? l.date : null, balanceCents: l?.balanceCents == null || !Number.isFinite(Number(l.balanceCents)) ? null : Math.round(Number(l.balanceCents)) }));
       if (!lines.length) throw failure(400, "There are no lines to sort.");
+      // the month-end balances the statement shows, for the months that have none saved yet
+      const savedBalances = await db.any(`select to_char(on_date, 'YYYY-MM-DD') as d from finance_bank_balances`).catch(() => []);
+      const balances = monthEndBalances(lines, todayInSa(), savedBalances.map((r) => r.d));
       const past = await db.any(`select kind, category, description, recurring from finance_entries where recurring = false order by spent_on desc, created_at desc limit 4000`);
       const sorted = sortLines(lines, rememberedCategories(past));
       const fresh = sorted.map((r, i) => (r.choice === null ? i : -1)).filter((i) => i >= 0);
       const picked = await aiSortLines(db, { lines: fresh.map((i) => lines[i]), categories: FINANCE_COST_CATEGORIES, actor: actor(req) });
       let ai = 0;
       fresh.forEach((index, n) => { if (picked[n]) { sorted[index] = { choice: `C:${picked[n]}`, why: "new", ai: true }; ai += 1; } });
-      res.json({ lines: sorted, ai });
+      res.json({ lines: sorted, ai, balances });
     })
   );
   // bank statement lines, already read from the CSV in the browser and given a category by the owner; a line imported

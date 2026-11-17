@@ -173,6 +173,8 @@
           reference:reference,
           incomeAmount:incomeAmount,
           expenseAmount:expenseAmount,
+          // the running balance after this line, when the statement has one (owner Finance reads the month-end balance from it)
+          balance:(balanceIdx >= 0 && String(cols[balanceIdx] || '').trim()) ? parseStatementAmount(cols[balanceIdx]) : null,
           sourceLine:lines[i]
         });
       }

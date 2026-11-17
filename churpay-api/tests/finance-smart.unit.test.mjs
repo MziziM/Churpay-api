@@ -156,3 +156,30 @@ test("Finance: a repeating cost that also came through as its own line counts on
   assert.deepEqual(rows.map((r) => r.costs.byCategory.OFFICE), [59900, 61250, 59900 + 5000]);
   assert.deepEqual(rows.map((r) => r.costs.total), [99900, 101250, 104900]);
 });
+
+test("Finance import: the month-end bank balance is read from the statement (founder 2026-11-18, 'Yes, do that')", async () => {
+  const { monthEndBalances } = await import("../src/finance-smart.js");
+  const { parseStatementPdfText } = await import("../src/routes.payments.js");
+  const lines = [
+    { date: "2026-09-29", balanceCents: 250000 }, { date: "2026-09-30", balanceCents: null },
+    { date: "2026-10-30", balanceCents: 131469 }, { date: "2026-10-31", balanceCents: 121269 }, { date: "2026-10-31", balanceCents: 116469 },
+    { date: "2026-11-03", balanceCents: 90000 },
+  ];
+  // the last line of each finished month; November is still running
+  assert.deepEqual(monthEndBalances(lines, "2026-11-18"), [{ onDate: "2026-09-30", balanceCents: 250000 }, { onDate: "2026-10-31", balanceCents: 116469 }]);
+  // a statement printed newest first reads the same
+  assert.deepEqual(monthEndBalances(lines.slice().reverse(), "2026-11-18"), [{ onDate: "2026-09-30", balanceCents: 250000 }, { onDate: "2026-10-31", balanceCents: 116469 }]);
+  // a month that already has a balance is left alone; a statement with no balances offers nothing
+  assert.deepEqual(monthEndBalances(lines, "2026-11-18", ["2026-10-31"]), [{ onDate: "2026-09-30", balanceCents: 250000 }]);
+  assert.deepEqual(monthEndBalances([{ date: "2026-10-31", cents: -100 }], "2026-11-18"), []);
+  // the PDF reader hands each line its balance, overdrawn as a minus
+  const rows = parseStatementPdfText("Statement period 1 October 2026 to 31 October 2026\n01 Oct 2026 Opening balance 2,000.00 Cr\n30 Oct 2026 POS Purchase Uber 189.95 1,810.05 Cr\n31 Oct 2026 Monthly fee 102.00 1,708.05 Cr\n31 Oct 2026 48.00 1,660.05 Cr\n").rows;
+  assert.deepEqual(rows.map((r) => r.balance), [1810.05, 1708.05, 1660.05]);
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const [routes, page, csv] = await Promise.all([read("../src/routes.super-finance.js"), read("../public/super/finance.js"), read("../public/admin/statement-csv.js")]);
+  assert.match(csv, /balance:\(balanceIdx >= 0 && String\(cols\[balanceIdx\] \|\| ''\)\.trim\(\)\) \? parseStatementAmount\(cols\[balanceIdx\]\) : null/);
+  assert.match(routes, /res\.json\(\{ lines: sorted, ai, balances \}\)/);
+  assert.match(page, /label:'Month-end bank balance',type:'custom'/);
+  // ticked by the owner, saved through the same route as the Bank balance button
+  assert.match(page, /request\('\/finance\/bank-balances',\{method:'POST',body:\{balanceCents:x\.balanceCents,onDate:x\.onDate/);
+});

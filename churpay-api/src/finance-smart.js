@@ -204,3 +204,24 @@ export function tidyBankName(description, fallback = "Bank line") {
   if (s === s.toUpperCase()) s = s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
   return s.slice(0, 80);
 }
+
+/**
+ * The bank balance at each month end, read from an imported statement (founder 2026-11-18: Books and cash wait for a
+ * month-end balance; "make the bank import fill it in by itself"). Each line may carry the balance after it
+ * (balanceCents). The last such line of a month is that month's closing balance, for months that are over. A month
+ * that already has a balance saved is left alone. Lines come in the statement's order, oldest or newest first.
+ */
+export function monthEndBalances(lines, today, saved = []) {
+  const list = (lines || []).filter((l) => /^\d{4}-\d{2}-\d{2}/.test(String(l?.date || "")));
+  if (list.length > 1 && String(list[0].date) > String(list[list.length - 1].date)) list.reverse();
+  const have = new Set((saved || []).map((d) => String(d).slice(0, 7)));
+  const last = new Map();
+  for (const l of list) { if (l.balanceCents == null || !Number.isFinite(Number(l.balanceCents))) continue; last.set(String(l.date).slice(0, 7), Math.round(Number(l.balanceCents))); }
+  const out = [];
+  for (const [month, cents] of last) {
+    if (month >= today.slice(0, 7) || have.has(month)) continue;
+    const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+    out.push({ onDate: `${month}-${String(end).padStart(2, "0")}`, balanceCents: cents });
+  }
+  return out.sort((a, b) => a.onDate.localeCompare(b.onDate));
+}

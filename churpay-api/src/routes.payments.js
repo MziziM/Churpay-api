@@ -3906,6 +3906,8 @@ function parseStatementPdfText(text) {
       reference,
       incomeAmount: direction === "credit" ? movement.amount : 0,
       expenseAmount: direction === "debit" ? movement.amount : 0,
+      // the running balance after this line, when the statement prints one; overdrawn (Dr or a minus) is negative
+      balance: balanceHere == null ? null : (moneyMatches.slice().reverse().find((m) => m.amount === balanceHere)?.negative ? -balanceHere : balanceHere),
       sourceLine: line.slice(0, 1200),
     });
   }

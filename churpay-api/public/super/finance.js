@@ -617,7 +617,7 @@
     var parsed; try{ parsed=ChurpayStatementCsv.parse(raw); }catch(err){ fail(err); return; }
     var lines=[];
     (parsed.rows||[]).forEach(function(r){ var cents=Math.round((Number(r.incomeAmount||0)-Number(r.expenseAmount||0))*100); if(!cents) return;
-      lines.push({date:r.date,description:String(r.description||r.reference||'Bank line').trim().slice(0,200),cents:cents}); });
+      lines.push({date:r.date,description:String(r.description||r.reference||'Bank line').trim().slice(0,200),cents:cents,balanceCents:r.balance==null||!isFinite(r.balance)?null:Math.round(Number(r.balance)*100)}); });
     if(!lines.length){ fail(new Error('No dated lines with an amount were found')); return; }
     previewLines(lines);
   }
@@ -626,11 +626,16 @@
     // sorted before it opens (founder 2026-11-17): a payee sorted before gets the same kind; a cost never seen is
     // sorted by CHUR AI when it is on, else by the words in the line. If sorting fails the lines open as they used to.
     C().toast('Sorting the lines…');
-    request('/finance/import/sort',{method:'POST',body:{lines:lines.map(function(l){ return {description:l.description,cents:l.cents}; })}})
-      .then(function(r){ return (r&&r.lines)||[]; }).catch(function(){ return []; }).then(function(sorted){ showImport(lines,sorted); });
+    request('/finance/import/sort',{method:'POST',body:{lines:lines.map(function(l){ return {description:l.description,cents:l.cents,date:l.date,balanceCents:l.balanceCents==null?null:l.balanceCents}; })}})
+      .then(function(r){ return r||{}; }).catch(function(){ return {}; }).then(function(r){ showImport(lines,r.lines||[],r.balances||[]); });
   }
   var IMPORT_WORD={same:'Same as last time',counted:'Already counted','new':'New'};
-  function showImport(lines,sorted){
+  function showImport(lines,sorted,balances){
+    // the month-end bank balance the statement shows, ticked to be saved with the import (founder 2026-11-18: Books and
+    // cash wait for it); a month that already has a balance is not offered
+    var bal=make('div','fin-import-balances'); var ticks=[];
+    (balances||[]).forEach(function(x){ var row=make('label','sales-crm-keep-row'); var cb=make('input'); cb.type='checkbox'; cb.checked=true; row.appendChild(cb); row.appendChild(make('span','',dayText(x.onDate).replace(/^0/,'')+' · '+rands(x.balanceCents))); bal.appendChild(row); ticks.push([cb,x]); });
+    bal.read=function(){ return ticks.filter(function(t){ return t[0].checked; }).map(function(t){ return t[1]; }); };
     var list=make('div','fin-import');
     var opts='<option value="SKIP">Skip</option>'+Object.keys(data.categories).map(function(k){ return '<option value="C:'+k+'">Cost · '+esc(data.categories[k])+'</option>'; }).join('')+Object.keys(data.fundingCategories).map(function(k){ return '<option value="F:'+k+'">Money in · '+esc(data.fundingCategories[k])+'</option>'; }).join('');
     var selects=[], done=0;
@@ -644,9 +649,11 @@
       sel.value=sr&&sr.choice?sr.choice:(l.cents<0?'C:'+guess(l.description):'SKIP'); if(!sel.value) sel.value=l.cents<0?'C:OTHER':'SKIP';
       row.appendChild(sel); selects.push(sel); list.appendChild(row); });
     list.read=function(){ return lines.map(function(l,i){ var v=selects[i].value; if(v==='SKIP') return null; return {kind:v[0]==='F'?'FUNDING':'COST',category:v.slice(2),description:l.description,amountCents:Math.abs(l.cents),spentOn:l.date}; }).filter(Boolean); };
-    C().formPanel({title:'Import bank statement',detail:lines.length+' line'+(lines.length===1?'':'s')+(done?' · '+done+' sorted for you':''),mode:'Finance',submitText:'Import',fields:[{key:'lines',label:'Lines',type:'custom',wide:true,build:function(){ return list; }}]})
-      .then(function(v){ if(!v) return; var chosen=v.lines||[]; if(!chosen.length){ C().toast('Nothing chosen'); return; }
-        return request('/finance/import',{method:'POST',body:{lines:chosen}}).then(function(r){ C().toast(r.added+' added'+(r.skipped?' · '+r.skipped+' were already there':'')); return load(); }); }).catch(fail);
+    C().formPanel({title:'Import bank statement',detail:lines.length+' line'+(lines.length===1?'':'s')+(done?' · '+done+' sorted for you':''),mode:'Finance',submitText:'Import',fields:(ticks.length?[{key:'balances',label:'Month-end bank balance',type:'custom',wide:true,build:function(){ return bal; }}]:[]).concat([{key:'lines',label:'Lines',type:'custom',wide:true,build:function(){ return list; }}])})
+      .then(function(v){ if(!v) return; var chosen=v.lines||[], keep=v.balances||[]; if(!chosen.length&&!keep.length){ C().toast('Nothing chosen'); return; }
+        var saveBalances=function(){ return keep.reduce(function(p,x){ return p.then(function(){ return request('/finance/bank-balances',{method:'POST',body:{balanceCents:x.balanceCents,onDate:x.onDate,note:'From the bank statement'}}); }); },Promise.resolve()); };
+        var said=function(r){ var bits=[]; if(r) bits.push(r.added+' added'+(r.skipped?' · '+r.skipped+' were already there':'')); if(keep.length) bits.push(keep.length===1?'bank balance saved':keep.length+' bank balances saved'); C().toast(bits.join(' · ')); return load(); };
+        return (chosen.length?request('/finance/import',{method:'POST',body:{lines:chosen}}):Promise.resolve(null)).then(function(r){ return saveBalances().then(function(){ return said(r); }); }); }).catch(fail);
   }
 
   // what CHUR AI may read about the company's money (super/portal-tools.js adds it to its snapshot): figures in rands,
