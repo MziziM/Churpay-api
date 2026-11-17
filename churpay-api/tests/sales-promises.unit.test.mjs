@@ -72,7 +72,10 @@ test("the same step with a new time is planned again, not left as it was", async
   const lead = { nextStep: "Demo", nextStepAt: "2026-11-17T06:00:00.000Z" };
   assert.equal(keptPlannedStep(lead, {}), true);
   assert.equal(keptPlannedStep(lead, { nextStep: "Demo" }), true);
-  assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "2026-11-17T06:00:00.000Z" }), true);
+  const morning = new Date("2026-11-17T07:00:00Z"), before = new Date("2026-11-17T05:00:00Z");
+  assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "2026-11-17T06:00:00.000Z" }, morning), true, "the same step and a time already past: left as it was");
+  // the demo is later today and the rep writes its own date and time again after a reminder WhatsApp: it still stands
+  assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "2026-11-17T06:00:00.000Z" }, before), false);
   assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "" }), true);
   assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "2026-11-20T08:00:00.000Z" }), false, "a new date is a new plan");
   assert.equal(keptPlannedStep(lead, { nextStep: "Send pricing", nextStepAt: "2026-11-17T06:00:00.000Z" }), false);

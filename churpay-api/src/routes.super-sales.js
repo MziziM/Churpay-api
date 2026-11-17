@@ -157,13 +157,17 @@ const STEP_FINISHED_BY = [
 // new time is the step planned again (founder 2026-11-17, a rep's report: logging a WhatsApp to Lighthouse Community
 // Centre with next step "Demo" and a new date was refused with "Say what happens next and when", because the church's
 // planned step was already called Demo, so the new date was thrown away with the finished step).
-export function keptPlannedStep(lead, body) {
+export function keptPlannedStep(lead, body, now = new Date()) {
   const has = (key) => Object.prototype.hasOwnProperty.call(body || {}, key);
   const sameWords = !has("nextStep") || text(body.nextStep, 160) === text(lead?.nextStep, 160);
   if (!sameWords) return false;
   if (!has("nextStepAt") || body.nextStepAt === null || body.nextStepAt === "") return true;
   const asked = new Date(body.nextStepAt).getTime();
   if (Number.isNaN(asked)) return true;
+  // a step the rep wrote down again for a time that has not come yet still stands, even with the same time: a demo at
+  // 14:00 today is not finished by the reminder WhatsApp sent at 08:20 (the same rep's report: it "is not working"
+  // after the first fix, because she kept the demo's own date and time)
+  if (asked > now.getTime()) return false;
   const planned = lead?.nextStepAt ? new Date(lead.nextStepAt).getTime() : NaN;
   return !Number.isNaN(planned) && Math.abs(asked - planned) < 60000;
 }
