@@ -74,3 +74,18 @@ test("a line's list ends with New category…, and an answer is remembered unles
   assert.match(app, /line\.always = st\.always\[row\.id\] !== false;/);
   assert.match(app, /l\.always && !l\.skipOnly && \(l\.picked \|\| st\.always\[l\.id\] === true\)/);
 });
+
+test("sending is smooth: the line leaves at once, sends do not block each other, one refresh at the end (founder 2026-11-17)", async () => {
+  const app = await read("../public/admin/beta-app.js");
+  const send = app.slice(app.indexOf("function bankInboxSend(lines){"), app.indexOf("function bankInboxPick("));
+  // no freeze while a send is on its way, and no whole-portal reload per line
+  assert.doesNotMatch(send, /st\.busy = true/);
+  assert.doesNotMatch(send, /handleActionResult\(/);
+  assert.match(send, /st\.rows = st\.rows\.filter\(function\(r\)\{ return !gone\[r\.id\]; \}\);/);
+  // a failed send puts the lines back
+  assert.match(send, /st\.rows = st\.rows\.concat\(taken\.filter\(/);
+  assert.match(send, /bankInboxNotify\(\); bankInboxSettleSoon\(\);/);
+  assert.match(app, /if\(bankInboxFlights\) return bankInboxSettleSoon\(\);\n\s+loadLiveData\(\); loadBankInbox\(true\);/);
+  // the table stays where it is on the screen while someone works in it
+  assert.match(app, /if\(Math\.abs\(moved\) > 1\) window\.scrollBy\(0, moved\);/);
+});

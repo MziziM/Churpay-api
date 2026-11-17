@@ -10631,7 +10631,7 @@
       [/\b(conference|airline|flysafair|airlink|lift|hotel|lodge|guest house)\b/, 'Conferences & travel']
     ];
     function bankInbox(){
-      if(!live.bankInbox) live.bankInbox = { loaded:false, loading:false, rows:[], categories:[], rules:[], picks:{}, always:{}, branchPicks:{}, busy:false, error:'' };
+      if(!live.bankInbox) live.bankInbox = { loaded:false, loading:false, rows:[], categories:[], rules:[], picks:{}, always:{}, branchPicks:{}, sending:{}, busy:false, error:'' };
       if(!live.bankInbox.branchPicks) live.bankInbox.branchPicks = {};
       return live.bankInbox;
     }
@@ -10641,7 +10641,8 @@
       if(st.loading || (st.loaded && !force)) return Promise.resolve(st);
       st.loading = true;
       return apiRequest('/api/admin/statement-inbox').then(function(data){
-        st.rows = arrayOf(data && data.rows); st.categories = arrayOf(data && data.categories); st.rules = arrayOf(data && data.rules);
+        // a line whose send is still on its way stays off the page (it would pop back in and out)
+        st.rows = arrayOf(data && data.rows).filter(function(r){ return !st.sending[r.id]; }); st.categories = arrayOf(data && data.categories); st.rules = arrayOf(data && data.rules);
         st.error = '';
         var keep = {}; st.rows.forEach(function(r){ if(st.picks[r.id]) keep[r.id] = st.picks[r.id]; }); st.picks = keep;
       }).catch(function(err){ st.error = err && err.message ? err.message : 'The Bank inbox could not load.'; })
@@ -10737,15 +10738,58 @@
       }
       return Object.assign(base, { importType:'EXPENSE', reviewStatus:'READY', skipImport:false, expenseCategory:line.category });
     }
+    // The table of lines stays where it is on the screen while someone works in it: answering or sending a line makes
+    // the cards above it shorter, which used to pull the table up under the pointer (the next Send was no longer where
+    // the hand was). Held from the last press until the person scrolls.
+    var bankInboxAnchor = null, bankInboxAnchorWatch = null;
+    function bankInboxTable(){ var pick = document.querySelector('.panel[data-panel="giving"] table select[data-inbox-more]'); return pick ? pick.closest('table') : null; }
+    function bankInboxKeep(){
+      var a = bankInboxAnchor; if(!a || Date.now() > a.until) return;
+      var table = bankInboxTable(); if(!table) return;
+      var moved = table.getBoundingClientRect().top - a.top;
+      if(Math.abs(moved) > 1) window.scrollBy(0, moved);
+    }
+    function bankInboxHold(){
+      var table = bankInboxTable();
+      var box = table ? table.getBoundingClientRect() : null;
+      if(!box || box.top > window.innerHeight || box.bottom < 0){ bankInboxAnchor = null; return; }
+      bankInboxAnchor = { top:box.top, until:Date.now() + 8000 };
+      if(bankInboxAnchorWatch) return;
+      var panel = document.querySelector('.panel[data-panel="giving"]');
+      if(!panel || typeof MutationObserver !== 'function') return;
+      bankInboxAnchorWatch = new MutationObserver(bankInboxKeep);
+      bankInboxAnchorWatch.observe(panel, { childList:true, subtree:true });
+      ['wheel','touchmove','keydown'].forEach(function(name){ window.addEventListener(name, function(){ bankInboxAnchor = null; }, { passive:true }); });
+    }
+    // one refresh of the portal's figures and of the inbox, a moment after the last send has landed
+    var bankInboxFlights = 0, bankInboxSettleTimer = null;
+    function bankInboxSettleSoon(){
+      clearTimeout(bankInboxSettleTimer);
+      bankInboxSettleTimer = setTimeout(function(){
+        if(bankInboxFlights) return bankInboxSettleSoon();
+        loadLiveData(); loadBankInbox(true);
+      }, 1500);
+    }
     function bankInboxSend(lines){
       var st = bankInbox();
-      if(st.busy) return Promise.resolve();
-      var ready = lines.filter(function(l){ return l.ready; });
-      if(!ready.length){ showToast('Choose a category for each line first.'); return Promise.resolve(); }
-      st.busy = true; bankInboxNotify();
+      // Smooth sending (founder 2026-11-17: "the sending is not smooth it feels like theres a glitch"): the line leaves
+      // the page the moment Send is pressed and the next one can be sent straight away. Before, every send froze the
+      // buttons, redrew the page several times and reloaded the whole portal, and a second Send pressed meanwhile was
+      // dropped. The portal's figures are refreshed once, after the last send has landed.
+      var ready = lines.filter(function(l){ return l.ready && !st.sending[l.id]; });
+      if(!ready.length){ if(!lines.some(function(l){ return st.sending[l.id]; })) showToast('Choose a category for each line first.'); return Promise.resolve(); }
+      var gone = {}; ready.forEach(function(l){ gone[l.id] = true; st.sending[l.id] = true; });
+      var taken = st.rows.filter(function(r){ return gone[r.id]; });
       // remembered: every line a person answered (or ticked), not Churpay's own guesses sent as they are
       var remember = ready.filter(function(l){ return l.always && !l.skipOnly && (l.picked || st.always[l.id] === true); });
       var fund = defaultStatementIncomeFund() || activeFunds()[0] || {};
+      // the answer counts at once: other lines from the same payee turn to Sure without waiting for the server
+      remember.forEach(function(l){
+        var key = bankInboxRuleKey(l.row.description || l.row.reference);
+        if(key.length >= 3) st.rules = st.rules.filter(function(r){ return r.matchKey !== key; }).concat([{ matchKey:key, kind:l.kind, category:l.fundId ? '' : l.category, fundId:l.fundId || '', label:String(l.row.description || l.row.reference || '').slice(0, 80) }]);
+      });
+      st.rows = st.rows.filter(function(r){ return !gone[r.id]; });
+      bankInboxFlights += 1; bankInboxNotify();
       return Promise.all(remember.map(function(l){
         var body = { matchText:l.row.description || l.row.reference, kind:l.kind, category:l.fundId ? '' : l.category, fundId:l.fundId || '', label:String(l.row.description || l.row.reference || '').slice(0, 80) };
         // Classic keeps its rules in this browser: write there too, so both portals remember the answer
@@ -10759,10 +10803,16 @@
         var s = result && result.summary || {};
         var expenses = firstNumber([s.importedExpenseCount], 0), income = firstNumber([s.importedIncomeCount], 0) + firstNumber([s.importedOtherIncomeCount], 0), matched = firstNumber([s.matchedCount], 0);
         ready.forEach(function(l){ delete st.picks[l.id]; delete st.always[l.id]; });
-        handleActionResult({ message:[expenses ? formatCount(expenses) + ' expense' + (expenses === 1 ? '' : 's') + ' sent for approval' : '', income ? formatCount(income) + ' money-in line' + (income === 1 ? '' : 's') + ' recorded' : '', matched ? formatCount(matched) + ' matched to records already in the books' : ''].filter(Boolean).join(' · ') || 'Lines sorted.' });
-        return loadBankInbox(true);
-      }).catch(function(err){ showToast(err && err.message ? err.message : 'The lines could not be sent.'); })
-        .then(function(){ st.busy = false; bankInboxNotify(); });
+        showToast([expenses ? formatCount(expenses) + ' expense' + (expenses === 1 ? '' : 's') + ' sent for approval' : '', income ? formatCount(income) + ' money-in line' + (income === 1 ? '' : 's') + ' recorded' : '', matched ? formatCount(matched) + ' matched to records already in the books' : ''].filter(Boolean).join(' · ') || 'Lines sorted.');
+      }).catch(function(err){
+        // not sent: the lines come back, with their answers
+        st.rows = st.rows.concat(taken.filter(function(r){ return !st.rows.some(function(x){ return x.id === r.id; }); }));
+        showToast(err && err.message ? err.message : 'The lines could not be sent.');
+      }).then(function(){
+        ready.forEach(function(l){ delete st.sending[l.id]; });
+        bankInboxFlights = Math.max(0, bankInboxFlights - 1);
+        bankInboxNotify(); bankInboxSettleSoon();
+      });
     }
     function bankInboxPick(id, value){
       var st = bankInbox(); value = String(value || '');
@@ -10772,6 +10822,7 @@
     }
     function bankInboxAction(action, id, button){
       var st = bankInbox(); var view = bankInboxView();
+      bankInboxHold();
       if(action === 'inbox-pick') return bankInboxPick(id, button.getAttribute('data-value'));
       if(action === 'inbox-always'){ st.always[id] = st.always[id] === false; return bankInboxNotify(); }
       if(action === 'inbox-send-unsure') return bankInboxSend(view.unsure.filter(function(l){ return l.picked || l.ready; }));
@@ -10810,6 +10861,7 @@
     document.addEventListener('change', function(ev){
       var more = ev.target && ev.target.closest ? ev.target.closest('select[data-inbox-more]') : null;
       if(more){
+        bankInboxHold();
         if(more.value === '__new'){ bankInboxNewCategory(more.getAttribute('data-inbox-more')); return; }
         bankInboxPick(more.getAttribute('data-inbox-more'), more.value); return;
       }
