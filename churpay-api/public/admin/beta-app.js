@@ -9,7 +9,11 @@
   function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function href(){ return location.origin + '/assets/print-doc.css?v=' + V; }
   function initials(name){ return String(name || 'C').split(/\s+/).filter(Boolean).map(function(w){ return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || 'C'; }
-  var MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2.5" width="20" height="5.6" rx="1.8" fill="#09A895"/><rect x="2" y="9.2" width="6.4" height="5.6" rx="1.8" fill="#09A895"/><rect x="2" y="15.9" width="20" height="5.6" rx="1.8" fill="#09A895"/></svg>';
+  // Churpay's real mark, never a drawn copy (founder 2026-11-18: "fix our logo to be the real one")
+  var MARK = '<img src="' + location.origin + '/assets/brand/churpay-mark.svg" alt="" style="width:14px;height:14px;display:block">';
+  // the church's own logo heads its documents (founder 2026-11-18: "churches use their logos on documents"): the logo
+  // from Branding, unless the caller gave one or the document is from someone other than this church
+  function logoFor(o){ var P = window.ChurpayPrintDoc || {}; if (o.logo) return o.logo; if (o.logo === false || !P.logoUrl) return ''; return (!o.org || !P.churchName || o.org === P.churchName) ? P.logoUrl : ''; }
   // room between neighbouring amount columns (they are right-aligned with no right padding)
   var FIX = '.doc td+td,.doc th+th{padding-left:14px}.doc th.num,.doc td.num{padding-left:16px}';
   function today(){ try{ return new Date().toLocaleDateString('en-ZA', { day:'numeric', month:'long', year:'numeric' }); }catch(_e){ return ''; } }
@@ -17,7 +21,8 @@
   function isNum(v){ return /^\s*[-−]?\s*R?\s?[-−]?\s?[\d\s  ,.]+%?\s*$/.test(String(v == null ? '' : v)) && /\d/.test(String(v)); }
   // o: { org, orgSub, logo, kind, title, meta, hero:{label,value,art}, facts:[[label,value]], factCols, body (html), note (html), signs (html), foot, bar, css, autoPrint }
   function head(o){
-    return '<header class="doc-head"><div class="doc-org"><i class="doc-mark' + (o.logo ? ' logo' : '') + '" aria-hidden="true">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : esc(initials(o.org))) + '</i><div><b>' + esc(o.org || 'Church') + '</b>' + (o.orgSub ? '<span>' + esc(o.orgSub) + '</span>' : '') + '</div></div>' +
+    var logo = logoFor(o);
+    return '<header class="doc-head"><div class="doc-org"><i class="doc-mark' + (logo ? ' logo' : '') + '" aria-hidden="true">' + (logo ? '<img src="' + esc(logo) + '" alt="">' : esc(initials(o.org))) + '</i><div><b>' + esc(o.org || 'Church') + '</b>' + (o.orgSub ? '<span>' + esc(o.orgSub) + '</span>' : '') + '</div></div>' +
       '<div class="doc-what"><div class="doc-kind">' + esc(o.kind || 'Report') + '</div><div class="doc-title">' + esc(o.title || '') + '</div>' + (o.meta ? '<div class="doc-meta">' + esc(o.meta) + '</div>' : '') + '</div></header>';
   }
   function hero(h){ return h && h.value != null ? '<div class="doc-hero"><div><span>' + esc(h.label || '') + '</span><b>' + esc(h.value) + '</b></div>' + (h.art || '') + '</div>' : ''; }
@@ -60,7 +65,7 @@
     var done = false, fin = function(){ if (done) return; done = true; link.setAttribute('data-ready', '1'); cb(); };
     link.addEventListener('load', fin); link.addEventListener('error', fin); setTimeout(fin, 2500);
   }
-  window.ChurpayPrintDoc = { churchName:'', church:function(){ return window.ChurpayPrintDoc.churchName || 'Church'; }, V:V, href:href, esc:esc, initials:initials, today:today, isNum:isNum, head:head, hero:hero, facts:facts, foot:foot, table:table, page:page, write:write, ensureSheet:ensureSheet };
+  window.ChurpayPrintDoc = { churchName:'', logoUrl:'', church:function(){ return window.ChurpayPrintDoc.churchName || 'Church'; }, V:V, href:href, esc:esc, initials:initials, today:today, isNum:isNum, head:head, hero:hero, facts:facts, foot:foot, table:table, page:page, write:write, ensureSheet:ensureSheet };
 })();
 (function(){
   function cssToken(name, fallback){
@@ -2757,7 +2762,7 @@
         if(typeof document !== 'undefined' && document.body) document.body.classList.toggle('no-money', !betaSeesMoney());
         live.church = churchData.church || churchData.organization || null;
         // printed documents in other portal files name the church (ChurpayPrintDoc.church())
-        if(typeof window !== 'undefined' && window.ChurpayPrintDoc) window.ChurpayPrintDoc.churchName = live.church && live.church.name || '';
+        if(typeof window !== 'undefined' && window.ChurpayPrintDoc){ window.ChurpayPrintDoc.churchName = live.church && live.church.name || ''; window.ChurpayPrintDoc.logoUrl = live.church && (live.church.logoUrl || live.church.logo_url) || ''; }
         live.totals = Array.isArray(totalsData.totals) ? totalsData.totals : [];
         live.totalsSummary = totalsData.summary || {};
         live.recent = Array.isArray(recentData.transactions) ? recentData.transactions : [];

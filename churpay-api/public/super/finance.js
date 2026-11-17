@@ -489,26 +489,19 @@
   function packHtml(){
     var ms=months(), m=cur(), pl=data.plan; var max=Math.max.apply(null,ms.map(function(x){ return Math.max(x.income.total,x.costs.total,1); }));
     var bars=ms.map(function(x,i){ var h1=Math.round(x.income.total/max*120), h2=Math.round(x.costs.total/max*120); var xpos=i*44+10;
-      return '<rect x="'+xpos+'" y="'+(130-h1)+'" width="14" height="'+h1+'" rx="2" fill="#1D9E75"/><rect x="'+(xpos+16)+'" y="'+(130-h2)+'" width="14" height="'+h2+'" rx="2" fill="#C9CDD2"/><text x="'+(xpos+15)+'" y="146" font-size="9" text-anchor="middle" fill="#6B7580">'+esc(monthLabel(x.month,true))+'</text>'; }).join('');
+      return '<rect x="'+xpos+'" y="'+(130-h1)+'" width="14" height="'+h1+'" rx="2" fill="#09A895"/><rect x="'+(xpos+16)+'" y="'+(130-h2)+'" width="14" height="'+h2+'" rx="2" fill="#C9CEC9"/><text x="'+(xpos+15)+'" y="146" font-size="9" text-anchor="middle" fill="#5B6360">'+esc(monthLabel(x.month,true))+'</text>'; }).join('');
     var y12=ms.reduce(function(a,x){ return a+x.income.total; },0), c12=ms.reduce(function(a,x){ return a+x.costs.total; },0);
     var last=pl.rows[pl.rows.length-1]||{};
     var planRows=pl.rows.filter(function(r,i){ return i%3===2; }).map(function(r){ return '<tr><td>'+esc(monthShortYear(r.month))+'</td><td class="n">'+r.paying+'</td><td class="n">'+esc(randsK(r.revenue*100))+'</td><td class="n">'+esc(randsK(r.cost*100))+'</td><td class="n">'+esc(randsK(r.cash*100))+'</td></tr>'; }).join('');
-    var css='@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}html,body{margin:0;background:#F1F2F3;color:#141B22;font-family:"Figtree",system-ui,sans-serif;font-size:13px;line-height:1.45}'+
-      '.p{max-width:860px;margin:18px auto;background:#fff;border-radius:20px;padding:26px 28px;display:grid;gap:18px}.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.hd h1{margin:0;font-size:22px;letter-spacing:-.01em}.hd p{margin:4px 0 0;color:#6B7580}.hd img{height:24px}'+
-      '.k{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.k div{background:#FBF0E6;border-radius:14px;padding:12px 14px}.k span{display:block;font-size:11px;color:#6B7580}.k b{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}'+
-      'h3{margin:0 0 6px;font-size:14px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-size:11px;color:#9AA3AD;font-weight:500;text-align:left;padding:6px 0;border-bottom:1px solid #E7ECEA}th.n,td.n{text-align:right}td{padding:7px 0;border-top:1px solid #E7ECEA}'+
-      '.two{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}.fine{font-size:11px;color:#9AA3AD}@media print{html,body{background:#fff}.p{margin:0;max-width:none;border-radius:0;padding:6px}}';
     var streams=STREAMS.map(function(s){ return '<tr><td>'+esc(s[1])+'</td><td class="n">'+esc(rands(ms.reduce(function(a,x){ return a+x.income[s[0]]; },0)))+'</td></tr>'; }).join('');
-    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Churpay · investor pack</title><style>'+css+'</style></head><body><main class="p">'+
-      '<div class="hd"><div><h1>Churpay · how the business is doing</h1><p>Live figures from Churpay’s records · '+esc(new Date().toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'}))+'</p></div><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay"></div>'+
+    return LockUI.doc('How the business is doing','Live figures from Churpay’s records · '+new Date().toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'}),
       '<div class="k"><div><span>Income, last 12 months</span><b>'+esc(randsK(y12))+'</b></div><div><span>Churches giving online · '+esc(monthLabel(m.month,true))+'</span><b>'+m.liveChurches+'</b></div><div><span>Costs, last 12 months</span><b>'+esc(randsK(c12))+'</b></div><div><span>'+(data.cash==null?'Cash':'Cash · runway')+'</span><b>'+(data.cash==null?'—':esc(randsK(data.cash)))+'</b>'+(data.runway!=null?'<span>'+data.runway+' months at this pace</span>':'')+(data.loans&&data.loans.count?'<span>'+esc(randsK(data.loans.balanceCents))+' owed on loans</span>':'')+'</div></div>'+
       measuresPackHtml()+
       '<div class="two"><div><h3>Income and costs by month</h3><svg viewBox="0 0 '+(ms.length*44+12)+' 152" width="100%" role="img" aria-label="Income and costs by month">'+bars+'</svg><p class="fine">Teal: income. Grey: costs.</p></div>'+
       '<div><h3>Where income comes from (12 months)</h3><table>'+streams+'</table></div></div>'+
       '<div><h3>The plan · '+esc(pl.paths[pl.path])+' · '+esc(pl.rate)+' paying churches per rep a month</h3><table><thead><tr><th>Quarter end</th><th class="n">Paying churches</th><th class="n">Monthly income</th><th class="n">Monthly costs</th><th class="n">Cash position</th></tr></thead><tbody>'+planRows+'</tbody></table>'+
       '<p class="fine">Lowest cash '+esc(randsK(pl.low*100))+(pl.lowMonth?' ('+esc(monthShortYear(pl.lowMonth))+')':'')+' · first month in profit '+esc(pl.firstProfit?monthLabel(pl.firstProfit):'later')+' · '+esc(String(last.paying||0))+' paying churches by '+esc(monthShortYear(last.month||''))+'. Slower sales: '+data.scenarios.map(function(s){ return s.rate+' a rep → lowest cash '+randsK(s.low*100); }).join(', ')+'.</p></div>'+
-      '<p class="fine">Income: platform fees on online giving, church subscriptions and invoices, message packs and church kit, demo churches left out. Costs: team pay, commission, kit stock and every cost Churpay recorded. Churpay (Pty) Ltd is not VAT-registered; amounts are as paid.</p>'+
-      '</main></body></html>';
+      '<p class="fine">Income: platform fees on online giving, church subscriptions and invoices, message packs and church kit, demo churches left out. Costs: team pay, commission, kit stock and every cost Churpay recorded. Churpay (Pty) Ltd is not VAT-registered; amounts are as paid.</p>');
   }
   function measuresPackHtml(){
     var ms=data.measures; if(!ms) return '';
@@ -737,13 +730,7 @@
     C().formPanel({title:'Account codes',mode:'Finance',submitText:'Save',fields:b.accounts.map(function(a){ return {key:a.key,label:a.name,value:a.code}; })})
       .then(function(v){ if(!v) return; var codes={}; b.accounts.forEach(function(a){ codes[a.key]=String(v[a.key]==null?'':v[a.key]).trim(); });
         return request('/finance/books/codes',{method:'PUT',body:{codes:codes}}).then(function(){ C().toast('Saved'); renderBooks(host,true); }); }).catch(fail); }
-  function booksDoc(title, sub, body){
-    var css='@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}html,body{margin:0;background:#F4F5F3;color:#121514;font-family:"Figtree",system-ui,sans-serif;font-size:13px;line-height:1.45}'+
-      '.p{max-width:760px;margin:18px auto;background:#fff;border-radius:20px;padding:26px 28px}.hd{margin-bottom:18px}.hd h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}.hd p{margin:4px 0 0;color:#5B6360}'+
-      'h3{margin:22px 0 4px;font-size:14px;font-weight:600}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-size:11px;color:#5B6360;font-weight:500;text-align:left;padding:6px 0;border-bottom:1px solid #E1E4E1;text-transform:uppercase;letter-spacing:.04em}th.n,td.n{text-align:right}td{padding:7px 0;border-top:1px solid #E1E4E1}tr.t td{font-weight:600;border-top:1.5px solid #121514}td.c{width:70px;color:#5B6360}'+
-      '@media print{html,body{background:#fff}.p{margin:0;max-width:none;border-radius:0;padding:6px}}';
-    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body><div class="p"><div class="hd"><h1>Churpay · '+esc(title)+'</h1><p>'+esc(sub)+'</p></div>'+body+'</div></body></html>';
-  }
+  function booksDoc(title, sub, body){ return LockUI.doc(title, sub, body); }
   function trialHtml(b){
     return '<table><thead><tr><th>Code</th><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>'+
       b.trial.rows.map(function(r){ return '<tr><td class="c">'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td class="n">'+(r.debit?esc(rands(r.debit)):'–')+'</td><td class="n">'+(r.credit?esc(rands(r.credit)):'–')+'</td></tr>'; }).join('')+

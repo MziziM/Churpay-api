@@ -515,7 +515,7 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
   }));
   const invoiceHtml = async (inv) => {
     // the church's address under its name: a tax invoice must show the supplier's name, address and VAT number (founder 2026-11-11)
-    const c = await db.oneOrNone("select name, contact_email, address_line1, address_line2, city, province, postal_code from churches where id=$1", [inv.church_id]);
+    const c = await db.oneOrNone("select name, logo_url, contact_email, address_line1, address_line2, city, province, postal_code from churches where id=$1", [inv.church_id]);
     const churchAddress = c ? [c.address_line1, c.address_line2, c.city, c.province, c.postal_code].map((x) => String(x || "").trim()).filter(Boolean).join(", ") : "";
     const vat = await vatSettings(inv.church_id);
     const lines = await db.manyOrNone("select description, quantity::float as q, unit_price::float as p, vat_rate::float as r, line_total::float as t, line_vat::float as v from church_sales_invoice_lines where invoice_id=$1", [inv.id]);
@@ -528,7 +528,7 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
 <link rel="stylesheet" href="/assets/print-doc.css?v=74869bbbdf42"></head><body class="doc-body">
 <div class="doc-bar"><span>${kind} ${htmlEsc(inv.number)} for ${htmlEsc(inv.customer_name)}</span><button type="button" onclick="window.print()">Print or save PDF</button></div>
 <main class="doc">
-<header class="doc-head"><div class="doc-org"><span class="doc-mark">${htmlEsc(initials)}</span><div><b>${htmlEsc(c?.name || "")}</b><span>${churchAddress ? htmlEsc(churchAddress) : ""}${vat.registered && vat.vatNumber ? `${churchAddress ? " · " : ""}VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</span></div></div>
+<header class="doc-head"><div class="doc-org">${/^(https?:\/\/|data:image\/)/i.test(String(c?.logo_url || c?.logoUrl || "")) ? `<span class="doc-mark logo"><img src="${htmlEsc(c.logo_url || c.logoUrl)}" alt=""></span>` : `<span class="doc-mark">${htmlEsc(initials)}</span>`}<div><b>${htmlEsc(c?.name || "")}</b><span>${churchAddress ? htmlEsc(churchAddress) : ""}${vat.registered && vat.vatNumber ? `${churchAddress ? " · " : ""}VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</span></div></div>
 <div class="doc-what"><div class="doc-kind">${kind}</div><div class="doc-title">${htmlEsc(inv.number)}</div><div class="doc-meta">Dated ${day(inv.issue_iso)} · Due ${day(inv.due_iso)}</div></div></header>
 ${inv.status === "VOIDED" ? `<p class="doc-void">This invoice was cancelled.</p>` : ""}
 <div class="doc-hero"><div><span>${Number(inv.paid) > 0 ? "Still owed" : "Total due"}</span><b>${randCents(Number(inv.paid) > 0 ? left : inv.total)}</b></div></div>

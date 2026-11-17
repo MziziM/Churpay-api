@@ -72,6 +72,20 @@
     g.appendChild(c); }); return g; }
   function actions(buttons){ var bar=make('div','fin-actions lock-actions'); (buttons||[]).forEach(function(b){ if(b) bar.appendChild(b); }); return bar; }
   // a page shown inside the portal, with Print (the same viewer as payslips and the investor pack); never a public link
+  // Churpay's own printed documents (founder 2026-11-18: "fix our documents to use this ui/ux and fix our logo to be
+  // the real one"): one page for all of them — paper behind, a white card, the title and its line on the left, the
+  // real logo on the right, ruled tables, figures in tiles. body is the document's own HTML; css adds to the sheet.
+  var DOC_LOGO='/assets/brand/churpay-wordmark.png?v=20260912sunset1';
+  var DOC_CSS='@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}html,body{margin:0;background:#F4F5F3;color:#121514;font-family:"Figtree",system-ui,sans-serif;font-size:13px;line-height:1.45}'+
+    '.p{max-width:760px;margin:18px auto;background:#fff;border-radius:20px;padding:26px 28px}.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}.hd h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}.hd p{margin:4px 0 0;color:#5B6360}.hd img{height:24px;width:auto;flex:none;margin-top:3px}'+
+    'h3{margin:22px 0 4px;font-size:14px;font-weight:600}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-size:11px;color:#5B6360;font-weight:500;text-align:left;padding:6px 0;border-bottom:1px solid #E1E4E1;text-transform:uppercase;letter-spacing:.04em}th.n,td.n{text-align:right}td{padding:7px 0;border-top:1px solid #E1E4E1}tr.t td{font-weight:600;border-top:1.5px solid #121514}td.c{width:70px;color:#5B6360}'+
+    '.k{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.k div{border:1px solid #E1E4E1;border-radius:14px;padding:12px 14px}.k span{display:block;font-size:11px;color:#5B6360}.k b{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}'+
+    '.two{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}.fine{font-size:11px;color:#5B6360}'+
+    '@media print{html,body{background:#fff}.p{margin:0;max-width:none;border-radius:0;padding:6px}}@media (max-width:640px){.k{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}';
+  function docEsc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function doc(title, sub, body, css){
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Churpay · '+docEsc(title)+'</title><style>'+DOC_CSS+(css||'')+'</style></head><body><main class="p"><div class="hd"><div><h1>'+docEsc(title)+'</h1>'+(sub?'<p>'+docEsc(sub)+'</p>':'')+'</div><img src="'+DOC_LOGO+'" alt="Churpay"></div>'+body+'</main></body></html>';
+  }
   function viewer(title, html, sub){
     var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex='1200';
     var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label',title);
@@ -110,5 +124,5 @@
       [].forEach.call(body.querySelectorAll('.beta-app-list table'),function(t){ var hs=[].map.call(t.querySelectorAll('thead th'),function(x){ return x.textContent; }); [].forEach.call(t.querySelectorAll('tbody tr'),function(r){ [].forEach.call(r.children,function(c,i){ if(hs[i]) c.setAttribute('data-label',hs[i]); }); }); });
     }).catch(function(err){ body.innerHTML=''; body.appendChild(make('p','table-count-note',err.message||'Could not open the plan')); });
   }
-  window.LockUI={blocks:blocks,viewer:viewer,planPage:planPage,make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
+  window.LockUI={blocks:blocks,doc:doc,viewer:viewer,planPage:planPage,make:make,icon:icon,illo:illo,avatar:avatar,big:big,go:go,stw:stw,bricks:bricks,head:head,card:card,rows:rows,row:row,list:list,kpis:kpis,grid:grid,fine:fine,actions:actions,actBtn:actBtn};
 })();

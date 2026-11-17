@@ -81,26 +81,31 @@ function initialsOf(name) {
 }
 
 // Churpay's mark: three rounded teal bars
+// Churpay's real mark (public/assets/brand/churpay-mark.png, from the founder's Canva master), never a drawn copy
+// (founder 2026-11-18: "fix our logo to be the real one"). The file has clear space round the mark, so it is drawn a
+// little larger than the box to sit where the mark is expected.
+const MARK_FILE = path.resolve(__dirname, "../public/assets/brand/churpay-mark.png");
+const HAS_MARK = fs.existsSync(MARK_FILE);
 export function drawChurpayMark(doc, x, y, size = 12) {
-  const u = size / 24;
-  doc.save().fillColor(DOC.teal);
-  doc.roundedRect(x + 2 * u, y + 2.5 * u, 20 * u, 5.6 * u, 1.8 * u).fill();
-  doc.roundedRect(x + 2 * u, y + 9.2 * u, 6.4 * u, 5.6 * u, 1.8 * u).fill();
-  doc.roundedRect(x + 2 * u, y + 15.9 * u, 20 * u, 5.6 * u, 1.8 * u).fill();
-  doc.restore();
+  if (!HAS_MARK) return;
+  const s = size * 1.3;
+  try { doc.image(MARK_FILE, x - (s - size) / 2, y - (s - size) / 2, { width: s, height: s }); } catch { /* a document never fails on its mark */ }
 }
 
-// head: who it is from (initials or Churpay's mark, name, a line under it) on the left; what it is, the big
+// head: who it is from (the church's logo or initials, or Churpay's mark, name, a line under it) on the left; what it is, the big
 // title and a small line on the right; an ink rule under both
-export function drawDocHead(doc, { org, orgSub, kind, title, meta, churpay = false } = {}) {
+export function drawDocHead(doc, { org, orgSub, kind, title, meta, churpay = false, logo = null } = {}) {
   const F = docFonts(doc);
   const m = doc.page.margins.left;
   const w = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const top = doc.page.margins.top;
   const rightW = 210;
   const leftW = w - rightW - 16;
+  // the church's own logo when it has one (founder 2026-11-18: "churches use their logos on documents"), else its initials
+  let drewLogo = false;
+  if (!churpay && logo) { try { doc.image(logo, m, top, { fit: [28, 28], align: "center", valign: "center" }); drewLogo = true; } catch { drewLogo = false; } }
   if (churpay) drawChurpayMark(doc, m, top + 2, 26);
-  else {
+  else if (!drewLogo) {
     doc.save().circle(m + 13, top + 13, 13).fill(DOC.tealPale).restore();
     doc.font(F.M).fontSize(8.5).fillColor(DOC.tealInk).text(initialsOf(org), m, top + 9, { width: 26, align: "center", lineBreak: false });
   }
