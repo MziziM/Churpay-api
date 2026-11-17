@@ -667,6 +667,89 @@
     };
   }
 
+  /* ---- Books (founder 2026-11-18: 'what sage has does owner finances has and will investors and account be able to
+     read the whole finances' → 'Yes, build it'): Finance's own months as an accountant reads them (src/finance-books.js).
+     What we own, owe and have left is the balance sheet; the ledger, the trial balance and the statements are for the
+     accountant. The owner and the accountant read it; only the owner changes the account codes. ---- */
+  var booksView={period:'year',data:null,yearFrom:null,loading:false};
+  var BOOK_ILLO={BANK:'ob-bank',SUSPENSE:'ob-statement',LOANS:'ob-bank','F:LOAN':'ob-bank',OPENING:'ob-cal',RETAINED:'ob-statement',PROFIT:'ob-statement'};
+  function addMonth(ym,n){ var d=new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7))-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  function monthLast(ym){ return ym+'-'+String(new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0).getDate()).padStart(2,'0'); }
+  function booksRange(period){ var now=today().slice(0,7); var b=booksView.data||{}; var yf=booksView.yearFrom;
+    if(period==='month') return [now,now];
+    if(period==='all'&&b.openedOn) return [String(b.openedOn).slice(0,7),now];
+    if(period==='lastyear'&&yf) return [addMonth(yf,-12),addMonth(yf,-1)];
+    return yf?[yf,now]:null; }
+  function rangeText(r){ if(!r) return ''; var end=r[1]===today().slice(0,7)?today():monthLast(r[1]); var b=booksView.data||{};
+    // the books' first day is the day of the first bank balance, not the first of that month
+    var start=b.openedOn&&String(b.openedOn).slice(0,7)===r[0]?String(b.openedOn).slice(0,10):r[0]+'-01';
+    return dayText(start).replace(/^0/,'')+' – '+dayText(end).replace(/^0/,''); }
+  function loadBooks(host){
+    if(booksView.loading) return; booksView.loading=true; var r=booksView.period==='year'?null:booksRange(booksView.period);
+    request('/finance/books'+(r?'?from='+r[0]+'&to='+r[1]:'')).then(function(d){ booksView.data=d; if(d.ready&&booksView.period==='year') booksView.yearFrom=d.from; })
+      .catch(fail).then(function(){ booksView.loading=false; if(!booksView.data) booksView.data={ready:false,failed:true}; renderBooks(host); });
+  }
+  function renderBooks(host, fresh){
+    if(fresh) booksView.data=null;
+    clear(host);
+    if(!booksView.data){ host.appendChild(make('p','sub','Loading…')); loadBooks(host); return; }
+    var b=booksView.data;
+    if(!b.ready){ var c0=card('Books'); var r0=LockUI.rows(); r0.appendChild(LockUI.row(b.failed?{illo:'ob-statement',title:'The books could not be read',kind:'wait',word:'Try',onClick:function(){ renderBooks(host,true); }}:{illo:'ob-bank',title:'No bank balance yet',kind:'wait',word:'Add',onClick:readOnly()?null:editBalance})); c0.appendChild(r0); host.appendChild(c0); return; }
+    // the period
+    var tools=make('div','beta-tools inline-action-card'); tools.style.marginBottom='12px'; tools.setAttribute('aria-label','Period');
+    var pf=make('label','field field-wide'); pf.appendChild(make('span','','Period')); var ps=make('select');
+    var opened=String(b.openedOn).slice(0,7);
+    [['year','This financial year'],['lastyear','Last financial year'],['month','This month'],['all','Since the books started']].forEach(function(o){ var r=o[0]==='year'&&booksView.yearFrom?[booksView.yearFrom,today().slice(0,7)]:booksRange(o[0]);
+      if(!r||r[1]<opened) return; var op=make('option','',o[1]+' · '+rangeText(r)); op.value=o[0]; ps.appendChild(op); });
+    ps.value=booksView.period; pf.appendChild(ps); tools.appendChild(pf); host.appendChild(tools);
+    ps.addEventListener('change',function(){ booksView.period=ps.value; renderBooks(host,true); });
+    // the balance sheet in three cards
+    var asAt=dayText(b.to===today().slice(0,7)?today():monthLast(b.to)).replace(/^0/,'');
+    var grid=LockUI.grid();
+    [['What we own',b.ownCents,b.own],['What we owe',b.oweCents,b.owe],['What is left',b.leftCents,b.left]].forEach(function(x){
+      var c=card(x[0],asAt); c.appendChild(LockUI.big(rands(Math.round(x[1]/100)*100),''));
+      LockUI.list(c, x[2], function(l){ return {illo:BOOK_ILLO[l.key]||'ob-coins',title:l.name,amount:rands(l.cents)}; }, 'Nothing');
+      grid.appendChild(c); });
+    host.appendChild(grid);
+    // for the accountant
+    var range=[b.from,b.to]; var ac=card('For the accountant'); var rows=LockUI.rows();
+    var ledger=function(target){ return {label:target==='plain'?'CSV':(target==='sage'?'Sage':'Xero'),onClick:function(){ request('/finance/books/ledger?target='+target+'&from='+range[0]+'&to='+range[1]).then(function(d){ saveText(d.csv,d.filename); }).catch(fail); }}; };
+    rows.appendChild(LockUI.row({illo:'ob-statement',title:'Ledger',meta:b.entries+' entr'+(b.entries===1?'y':'ies')+' with account codes',actions:[ledger('sage'),ledger('xero'),ledger('plain')]}));
+    rows.appendChild(LockUI.row({illo:'ob-checklist',title:'Trial balance',meta:b.trial.rows.length+' account'+(b.trial.rows.length===1?'':'s')+' · debits and credits '+rands(b.trial.debit),actions:[
+      {label:'Open',onClick:function(){ viewer('Trial balance', booksDoc('Trial balance', rangeText(range), trialHtml(b))); }},
+      {label:'Download',onClick:function(){ var q=function(v){ return '"'+String(v).replace(/"/g,'""')+'"'; }; var m=function(c){ return c?(c/100).toFixed(2):''; };
+        var out=[['Code','Account','Debit','Credit'].map(q).join(',')].concat(b.trial.rows.map(function(r){ return [q(r.code),q(r.name),m(r.debit),m(r.credit)].join(','); })).concat([[q(''),q('Total'),m(b.trial.debit),m(b.trial.credit)].join(',')]);
+        saveText('﻿'+out.join('\r\n')+'\r\n','churpay-trial-balance-'+b.from+'-to-'+b.to+'.csv'); }}]}));
+    rows.appendChild(LockUI.row({illo:'ob-cert',title:'Balance sheet and profit and loss',meta:'One PDF to print or send',actions:[{label:'Open',onClick:function(){ viewer('Balance sheet and profit and loss', booksDoc('Balance sheet and profit and loss', rangeText(range), statementsHtml(b, asAt))); }}]}));
+    if(!readOnly()) rows.appendChild(LockUI.row({illo:'ob-checklist',title:'Account codes',meta:b.accounts.length+' accounts',actions:[{label:'Change',onClick:function(){ editCodes(host); }}]}));
+    ac.appendChild(rows); host.appendChild(ac);
+  }
+  function saveText(text, name){ var blob=new Blob([text],{type:'text/csv'}); var a=make('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); window.setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+  // the accountant's own code for each account; an empty box goes back to Churpay's
+  function editCodes(host){ var b=booksView.data;
+    C().formPanel({title:'Account codes',mode:'Finance',submitText:'Save',fields:b.accounts.map(function(a){ return {key:a.key,label:a.name,value:a.code}; })})
+      .then(function(v){ if(!v) return; var codes={}; b.accounts.forEach(function(a){ codes[a.key]=String(v[a.key]==null?'':v[a.key]).trim(); });
+        return request('/finance/books/codes',{method:'PUT',body:{codes:codes}}).then(function(){ C().toast('Saved'); renderBooks(host,true); }); }).catch(fail); }
+  function booksDoc(title, sub, body){
+    var css='@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}html,body{margin:0;background:#F4F5F3;color:#121514;font-family:"Figtree",system-ui,sans-serif;font-size:13px;line-height:1.45}'+
+      '.p{max-width:760px;margin:18px auto;background:#fff;border-radius:20px;padding:26px 28px}.hd{margin-bottom:18px}.hd h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}.hd p{margin:4px 0 0;color:#5B6360}'+
+      'h3{margin:22px 0 4px;font-size:14px;font-weight:600}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-size:11px;color:#5B6360;font-weight:500;text-align:left;padding:6px 0;border-bottom:1px solid #E1E4E1;text-transform:uppercase;letter-spacing:.04em}th.n,td.n{text-align:right}td{padding:7px 0;border-top:1px solid #E1E4E1}tr.t td{font-weight:600;border-top:1.5px solid #121514}td.c{width:70px;color:#5B6360}'+
+      '@media print{html,body{background:#fff}.p{margin:0;max-width:none;border-radius:0;padding:6px}}';
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body><div class="p"><div class="hd"><h1>Churpay · '+esc(title)+'</h1><p>'+esc(sub)+'</p></div>'+body+'</div></body></html>';
+  }
+  function trialHtml(b){
+    return '<table><thead><tr><th>Code</th><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>'+
+      b.trial.rows.map(function(r){ return '<tr><td class="c">'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td class="n">'+(r.debit?esc(rands(r.debit)):'–')+'</td><td class="n">'+(r.credit?esc(rands(r.credit)):'–')+'</td></tr>'; }).join('')+
+      '<tr class="t"><td></td><td>Total</td><td class="n">'+esc(rands(b.trial.debit))+'</td><td class="n">'+esc(rands(b.trial.credit))+'</td></tr></tbody></table>';
+  }
+  function statementsHtml(b, asAt){
+    var block=function(title,list,total,totalLabel){ return '<h3>'+esc(title)+'</h3><table><tbody>'+list.map(function(l){ return '<tr><td class="c">'+esc(l.code||'')+'</td><td>'+esc(l.name)+'</td><td class="n">'+esc(rands(l.cents))+'</td></tr>'; }).join('')+
+      '<tr class="t"><td></td><td>'+esc(totalLabel)+'</td><td class="n">'+esc(rands(total))+'</td></tr></tbody></table>'; };
+    return '<h3 style="font-size:16px;margin-top:0">Balance sheet at '+esc(asAt)+'</h3>'+block('What we own',b.own,b.ownCents,'Total owned')+block('What we owe',b.owe,b.oweCents,'Total owed')+block('What is left',b.left,b.leftCents,'Total left')+
+      '<h3 style="font-size:16px;margin-top:30px">Profit and loss</h3>'+block('Income',b.income,b.incomeCents,'Total income')+block('Costs',b.costs,b.costsCents,'Total costs')+
+      '<table><tbody><tr class="t"><td class="c"></td><td>'+(b.profitCents<0?'Loss':'Profit')+'</td><td class="n">'+esc(rands(b.profitCents))+'</td></tr></tbody></table>';
+  }
+
   function renderAll(){
     if(hosts.overview) renderOverview(hosts.overview);
     if(hosts.income) renderIncome(hosts.income);
@@ -676,6 +759,7 @@
     if(hosts.plan) renderPlan(hosts.plan);
     if(hosts.measures) renderMeasures(hosts.measures);
     if(hosts.offices) renderOffices(hosts.offices);
+    if(hosts.books) renderBooks(hosts.books,true);
     if(hosts.pack) renderPack(hosts.pack);
     if(hosts.bank) renderBank(hosts.bank);
   }

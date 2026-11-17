@@ -8,6 +8,8 @@ import express from "express";
 import { catchUpLoans, loanSummary, splitPayment, instalmentFor, todayInSa, LOAN_COLUMNS, PAYMENT_COLUMNS } from "./finance-loans.js";
 import { readFileSync } from "node:fs";
 import { paystackCheckSummary } from "./paystack-fee-check.js";
+import { bookAccounts, buildLedger, trialBalance, statements, ledgerForExport, monthsBetween, yearStart, addMonths } from "./finance-books.js";
+import { journalCsv } from "./finance-close.js";
 import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines, tidyBankName, bankReplaces } from "./finance-smart.js";
 
 const TZ = "Africa/Johannesburg";
@@ -670,6 +672,80 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       res.json({ lines, pages: Number(pdf.pages || 0), skipped: parsed.skipped || {} });
     })
   );
+  // ---- Books (founder 2026-11-18: 'what sage has does owner finances has…' → 'Yes, build it'): Finance's own months as
+  // a ledger with account codes, a trial balance and a balance sheet (src/finance-books.js). Read only: the owner and
+  // the accountant. The books start at the first month-end bank balance; ?from and ?to are months (YYYY-MM).
+  const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+  async function books(query) {
+    const balances = await db.any(`select to_char(on_date, 'YYYY-MM-DD') as "onDate", balance_cents as "balanceCents" from finance_bank_balances order by on_date`);
+    if (!balances.length) return { ready: false };
+    const s = await settings();
+    const openMonth = balances[0].onDate.slice(0, 7), nowMonth = monthList(1)[0];
+    const to = MONTH.test(String(query.to || "")) && query.to >= openMonth && query.to <= nowMonth ? query.to : nowMonth;
+    const identity = await db.oneOrNone(`select year_end as "yearEnd" from company_identity where id = 1`).catch(() => null);
+    const from = MONTH.test(String(query.from || "")) && query.from <= to ? query.from : yearStart(to, identity?.yearEnd);
+    const span = monthsBetween(addMonths(openMonth, 1), to);
+    const [rows, entries, codeRows, loans, payments] = await Promise.all([
+      span.length ? money(span, feeOf(s)) : [],
+      db.any(`select ${ENTRY_COLUMNS} from finance_entries order by spent_on, created_at`),
+      db.any(`select key, code from finance_account_codes`).catch(() => []),
+      db.any(`select id, principal_cents as "principalCents", to_char(received_on, 'YYYY-MM') as month from finance_loans`).catch(() => []),
+      db.any(`select loan_id as "loanId", capital_cents as "capitalCents", to_char(paid_on, 'YYYY-MM') as month from finance_loan_payments`).catch(() => []),
+    ]);
+    const replaced = bankReplaces(entries);
+    const counts = (e, m) => entryMonths(e, [m]).length > 0 && !replaced(e, m);
+    // what was already there on the day the books start: loans still owed, and the money put in before
+    const early = loans.filter((l) => l.month <= openMonth);
+    const loansCents = early.reduce((t, l) => t + Number(l.principalCents), 0)
+      - payments.filter((p) => p.month <= openMonth && early.some((l) => l.id === p.loanId)).reduce((t, p) => t + Number(p.capitalCents), 0);
+    const funding = {};
+    const firstEntry = entries.length ? String(entries[0].spentOn).slice(0, 7) : openMonth;
+    for (const e of entries) {
+      if (e.kind !== "FUNDING") continue;
+      const times = entryMonths(e, monthsBetween(firstEntry < openMonth ? firstEntry : openMonth, openMonth)).length;
+      if (times) funding[e.category] = (funding[e.category] || 0) + times * Number(e.amountCents);
+    }
+    // each later bank check-in against the one before it plus what was recorded in between (the same sum as Overview)
+    const flows = new Map(rows.map((r) => [r.month, cashFlow(r)]));
+    const between = (a, b) => [...flows.keys()].filter((m) => m > a && m <= b).reduce((t, m) => t + flows.get(m), 0);
+    const checks = [];
+    for (let i = 1; i < balances.length; i += 1) {
+      const prev = balances[i - 1], b = balances[i]; if (b.onDate.slice(0, 7) > to) break;
+      checks.push({ onDate: b.onDate, differenceCents: Number(b.balanceCents) - (Number(prev.balanceCents) + between(prev.onDate.slice(0, 7), b.onDate.slice(0, 7))) });
+    }
+    const accounts = bookAccounts(FINANCE_COST_CATEGORIES, FINANCE_FUNDING_CATEGORIES, Object.fromEntries(codeRows.map((r) => [r.key, r.code])));
+    const lines = buildLedger({ rows, entries, opening: { date: balances[0].onDate, bankCents: Number(balances[0].balanceCents), loansCents, funding }, checks, counts,
+      costCategories: FINANCE_COST_CATEGORIES, today: todayInSa() });
+    const trial = trialBalance(lines, accounts, from);
+    return { ready: true, from, to, openedOn: balances[0].onDate, yearEnd: identity?.yearEnd || null, accounts, lines, trial, ...statements(trial) };
+  }
+  router.get("/finance/books", requireFinanceRead, wrap(async (req, res) => {
+    const b = await books(req.query);
+    if (!b.ready) return res.json(b);
+    const { lines, ...rest } = b;
+    res.json({ ...rest, entries: lines.filter((l) => l.date.slice(0, 7) >= b.from).length });
+  }));
+  // the ledger as a file the accountant loads: Sage, Xero or a plain CSV (the church portal's journal writer)
+  router.get("/finance/books/ledger", requireFinanceRead, wrap(async (req, res) => {
+    const b = await books(req.query);
+    if (!b.ready) throw failure(400, "Add a month-end bank balance first.");
+    const target = ["sage", "xero"].includes(String(req.query.target)) ? String(req.query.target) : "plain";
+    const out = journalCsv(ledgerForExport(b.lines.filter((l) => l.date.slice(0, 7) >= b.from), b.accounts), { target, from: b.from, to: b.to });
+    res.json({ csv: out.csv, filename: `churpay-ledger-${target}-${b.from}-to-${b.to}.csv` });
+  }));
+  // the accountant's own account codes
+  router.put("/finance/books/codes", requireOwner, wrap(async (req, res) => {
+    const known = new Set(bookAccounts(FINANCE_COST_CATEGORIES, FINANCE_FUNDING_CATEGORIES).map((a) => a.key));
+    const codes = Object.entries(req.body?.codes || {}).filter(([k]) => known.has(k)).map(([k, v]) => [k, text(v, 12)]);
+    for (const [, code] of codes) if (code && !/^[A-Za-z0-9][A-Za-z0-9 ./-]{0,11}$/.test(code)) throw failure(400, "A code is up to 12 letters and numbers.");
+    await db.tx(async (t) => {
+      for (const [key, code] of codes) {
+        if (!code) await t.none(`delete from finance_account_codes where key = $1`, [key]);
+        else await t.none(`insert into finance_account_codes (key, code, updated_by) values ($1, $2, $3) on conflict (key) do update set code = $2, updated_by = $3, updated_at = now()`, [key, code, actor(req)]);
+      }
+    });
+    res.json({ ok: true });
+  }));
   // a notice the owner looked at and is happy with stays away (Overview › Needs a look)
   router.post(
     "/finance/notices/done",

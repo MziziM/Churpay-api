@@ -127,6 +127,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-table" aria-hidden="true"></i></span><span class="qa-label">Profit and loss</span></button>
       <button type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Plan vs actual</span></button>
       <button type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">By office</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-book" aria-hidden="true"></i></span><span class="qa-label">Books</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Investor measures</span></button>
       <button type="button"><span class="ci"><i class="ti ti-presentation" aria-hidden="true"></i></span><span class="qa-label">Investor pack</span></button>
     </div>
@@ -137,6 +138,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="finpnl"><div id="suFinPnl"></div></div>
     <div class="section-page" data-page="finplan"><div id="suFinPlan"></div></div>
     <div class="section-page" data-page="finoffices"><div id="suFinOffices"></div></div>
+    <div class="section-page" data-page="finbooks"><div id="suFinBooks"></div></div>
     <div class="section-page" data-page="finmeasures"><div id="suFinMeasures"></div></div>
     <div class="section-page" data-page="finpack"><div id="suFinPack"></div></div>
   </section>
@@ -211,7 +213,7 @@ window.CHURPAY_FINANCE_READONLY=true; window.CHURPAY_PAY_HR=true;
     if(tab==='today'&&window.ChurpayToday){ if(!mounted.today){ mounted.today=1; ChurpayToday.mount($('tmToday')); } else ChurpayToday.reload(); }
     if(tab==='alerts') loadAlerts();
     if(tab==='approvals') loadApprovals();
-    if(tab==='finance'&&window.ChurpayFinance) ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),loans:$('suFinLoans'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),measures:$('suFinMeasures'),pack:$('suFinPack')});
+    if(tab==='finance'&&window.ChurpayFinance) ChurpayFinance.mount({overview:$('suFinOverview'),income:$('suFinIncome'),costs:$('suFinCosts'),loans:$('suFinLoans'),pnl:$('suFinPnl'),plan:$('suFinPlan'),offices:$('suFinOffices'),books:$('suFinBooks'),measures:$('suFinMeasures'),pack:$('suFinPack')});
     if(tab==='hr'&&!mounted.hr){ mounted.hr=1; if(window.TeamPay) TeamPay.mount({team:$('suHrTeam'),pay:$('suHrPay')}); if(window.ChurpayHr) ChurpayHr.mount({claims:$('suHrClaims'),leave:$('suHrLeave'),equipment:$('suHrEquipment'),offices:$('suHrOffices'),deadlines:$('suHrDeadlines')}); }
   }
   nav.querySelectorAll('button[data-tab]').forEach(function(b){ b.addEventListener('click',function(){ open(b.getAttribute('data-tab')); }); });

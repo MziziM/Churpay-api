@@ -24,7 +24,7 @@ test("Finance: owner only, and income leaves demo churches out", async () => {
   const source = await readFile(new URL("../src/routes.super-finance.js", import.meta.url), "utf8");
   for (const m of source.matchAll(/router\.(get|post|patch|delete)\(\s*"([^"]+)",\s*(\w+)/g)) {
     // the accountant (staff role, 2026-10-08) reads; only the owner writes
-    if (m[3] === "requireFinanceRead") { assert.ok(m[1] === "get" && ["/finance", "/finance/offices", "/finance/loans"].includes(m[2]), `${m[2]} reads only`); continue; }
+    if (m[3] === "requireFinanceRead") { assert.ok(m[1] === "get" && ["/finance", "/finance/offices", "/finance/loans", "/finance/books", "/finance/books/ledger"].includes(m[2]), `${m[2]} reads only`); continue; }
     assert.equal(m[3], "requireOwner", `${m[2]} must be owner only`);
   }
   assert.match(source, /requireFinanceRead = requireSuperRole\("OWNER", "ACCOUNTANT"\)/);

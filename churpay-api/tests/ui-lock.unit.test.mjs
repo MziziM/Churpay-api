@@ -253,7 +253,8 @@ test("owner portal: every pill has one home, pills and pages line up, Pulse is t
   }
   const homes = {
     money: ["Payouts", "Transactions", "Funds", "Card giving"],
-    finance: ["Overview", "Income", "Costs", "Loans", "Profit and loss", "Plan vs actual", "By office"],
+    // Books added by the founder 2026-11-18 ("Yes, build it": the accountant's ledger, trial balance and balance sheet)
+    finance: ["Overview", "Income", "Costs", "Loans", "Profit and loss", "Plan vs actual", "By office", "Books"],
     board: ["Scorecard", "Cohorts", "Unit economics", "Forecast", "Investor update", "Investor measures", "Investor pack", "Share raise", "Risks and decisions"],
     company: ["Who we are", "Record", "Policies", "Goals", "Owners", "Documents", "Launch", "Strategy", "CP Bank plan"],
     growth: ["Analytics", "Website", "App", "Marketplace", "Kit stock", "Projects", "Social", "Brand", "Kids bands"],
