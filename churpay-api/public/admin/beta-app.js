@@ -10635,6 +10635,8 @@
     function bankInbox(){
       if(!live.bankInbox) live.bankInbox = { loaded:false, loading:false, rows:[], categories:[], rules:[], picks:{}, always:{}, branchPicks:{}, sending:{}, busy:false, error:'' };
       if(!live.bankInbox.branchPicks) live.bankInbox.branchPicks = {};
+      // an inbox kept from before this field existed: without it Send did nothing at all
+      if(!live.bankInbox.sending) live.bankInbox.sending = {};
       return live.bankInbox;
     }
     function bankInboxNotify(){ try{ document.dispatchEvent(new CustomEvent('beta:live-rendered', { detail:{ panel:'giving' } })); }catch(_e){} }
