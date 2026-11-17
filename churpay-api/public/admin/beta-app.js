@@ -10803,7 +10803,7 @@
         var s = result && result.summary || {};
         var expenses = firstNumber([s.importedExpenseCount], 0), income = firstNumber([s.importedIncomeCount], 0) + firstNumber([s.importedOtherIncomeCount], 0), matched = firstNumber([s.matchedCount], 0);
         ready.forEach(function(l){ delete st.picks[l.id]; delete st.always[l.id]; });
-        showToast([expenses ? formatCount(expenses) + ' expense' + (expenses === 1 ? '' : 's') + ' sent for approval' : '', income ? formatCount(income) + ' money-in line' + (income === 1 ? '' : 's') + ' recorded' : '', matched ? formatCount(matched) + ' matched to records already in the books' : ''].filter(Boolean).join(' · ') || 'Lines sorted.');
+        showToast([expenses ? formatCount(expenses) + ' expense' + (expenses === 1 ? '' : 's') + ' recorded' : '', income ? formatCount(income) + ' money-in line' + (income === 1 ? '' : 's') + ' recorded' : '', matched ? formatCount(matched) + ' matched to records already in the books' : ''].filter(Boolean).join(' · ') || 'Lines sorted.');
       }).catch(function(err){
         // not sent: the lines come back, with their answers
         st.rows = st.rows.concat(taken.filter(function(r){ return !st.rows.some(function(x){ return x.id === r.id; }); }));

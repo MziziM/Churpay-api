@@ -59,7 +59,7 @@ test("the portal sorts lines into Need your eye and Sorted for you, and never ap
   assert.doesNotMatch(app.slice(app.indexOf("function bankInboxSend"), app.indexOf("function bankInboxPick")), /\/approve/);
   assert.match(sunset, /card\('', 'Need your eye'/);
   assert.match(sunset, /card\('', 'Sorted for you'/);
-  assert.match(sunset, /'Send all ' \+ sure\.length \+ ' for approval'/);
+  assert.match(sunset, /'Send all ' \+ sure\.length, 'inbox-send-sure'/);
   assert.match(sunset, /return subwrap\('giving:bank-imports', bankInboxCards\(\) \+/);
 });
 
@@ -88,4 +88,15 @@ test("sending is smooth: the line leaves at once, sends do not block each other,
   assert.match(app, /if\(bankInboxFlights\) return bankInboxSettleSoon\(\);\n\s+loadLiveData\(\); loadBankInbox\(true\);/);
   // the table stays where it is on the screen while someone works in it
   assert.match(app, /if\(Math\.abs\(moved\) > 1\) window\.scrollBy\(0, moved\);/);
+});
+
+test("a bank line sent as an expense is approved in the same step, with an audit entry (founder 2026-11-17)", async () => {
+  const routes = await read("../src/routes.payments.js");
+  const start = routes.indexOf('  "/admin/statement-imports",');
+  assert.ok(start > 0);
+  const body = routes.slice(start, routes.indexOf("const bankInboxGuards", start));
+  assert.match(body, /\$7,\$8,\$9,'APPROVED',now\(\),\$10,\$10,\$10,\$11/);
+  assert.doesNotMatch(body, /\$9,'PENDING',null,null/);
+  assert.match(body, /values \(\$1,\$2,'APPROVE',\$3,\$4::jsonb,\$5::jsonb,\$6\)/);
+  assert.match(body, /Approved when sent from the bank statement: the bank confirms the payment/);
 });

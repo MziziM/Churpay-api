@@ -48128,7 +48128,7 @@ router.post(
                 insert into church_expenses (
                   church_id, amount, category, payee, description, reference, source, expense_date, notes, status, approved_at, approved_by, created_by, updated_by, campus_id
                 ) values (
-                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'PENDING',null,null,$10,$10,$11
+                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'APPROVED',now(),$10,$10,$10,$11
                 )
                 returning id
                 `,
@@ -48144,6 +48144,23 @@ router.post(
                   `Imported from bank statement · fingerprint:${rowFingerprint}`,
                   req.user.id,
                   rowBranchId,
+                ]
+              );
+              // A bank line is money that has already left the account, so sending it records the expense as approved by
+              // the person who sent it (founder 2026-11-17: "why after i sent the transactions still need to approve in
+              // expenses?" then "yes"). The audit trail says so. A typed expense still waits for approval.
+              await t.none(
+                `
+                insert into church_expense_audit_logs (church_id, expense_id, action, actor_id, before_data, after_data, reason)
+                values ($1,$2,'APPROVE',$3,$4::jsonb,$5::jsonb,$6)
+                `,
+                [
+                  churchId,
+                  expense.id,
+                  req.user.id,
+                  JSON.stringify({ status: "PENDING" }),
+                  JSON.stringify({ status: "APPROVED", amount: expenseAmount, category: expenseCategory, source: ADMIN_STATEMENT_IMPORT_SOURCE }),
+                  "Approved when sent from the bank statement: the bank confirms the payment",
                 ]
               );
               importedExpenseCount += 1;

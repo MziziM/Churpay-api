@@ -10,5 +10,11 @@
     "title": "Bank imports remember your answers",
     "body": "Finance › Bank imports: choose a category for a bank line once and the same payee is sorted for you next time. Each line's list now ends with New category…, and Loan received, Loan repayment and Bank fee refund have been added.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-17T15:00:00+02:00",
+    "title": "Bank lines no longer wait for approval",
+    "body": "An expense sent from Finance › Bank imports is recorded as approved straight away, under the name of the person who sent it: the bank statement already confirms the payment. Expenses typed in by hand still wait for approval.",
+    "audience": "ALL"
   }
 ]
