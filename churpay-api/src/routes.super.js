@@ -2421,6 +2421,24 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
       churchFilterParams
     );
 
+    // Platform fees by the church's plan, over the same payments as the all-time total above, so the split on
+    // Finance › Income adds up to it (it was drawn from the last 50 payments).
+    const feesByPlan = await db.manyOrNone(
+      `
+      select upper(coalesce(c.platform_fee_tier, 'STARTER')) as tier,
+             coalesce(sum(coalesce(t.platform_fee_amount,0)), 0)::numeric(12,2) as fee,
+             coalesce(sum(coalesce(t.amount_gross, t.amount)), 0)::numeric(12,2) as processed
+      from transactions t
+      join churches c on c.id = t.church_id
+      left join payment_intents pi on pi.id = t.payment_intent_id
+      where 1=1 ${churchFilterSql}
+        and ${NON_TICKET_INTENT_SQL}
+      group by 1
+      order by 2 desc
+      `,
+      churchFilterParams
+    ).catch((err) => { console.error("[super/dashboard] fees by plan", err?.message || err); return []; });
+
     const churchesRow = await db.one(
       `
       select
@@ -2713,6 +2731,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
         totalTransactions: Number(totalRow.total_transactions || 0),
         totalProcessed: Number(totalRow.processed_total || 0).toFixed(2),
         totalFeesCollected: Number(totalRow.fee_total || 0).toFixed(2),
+        feesByPlan: feesByPlan.map((r) => ({ tier: r.tier, fee: Number(r.fee || 0), processed: Number(r.processed || 0) })),
         totalProviderFees: Number(totalRow.payfast_fee_total || 0).toFixed(2),
         totalPayfastFees: Number(totalRow.payfast_fee_total || 0).toFixed(2),
         totalSuperadminCut: Number(totalRow.superadmin_cut_total || 0).toFixed(2),

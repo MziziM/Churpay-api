@@ -150,8 +150,16 @@
   function financeIncomeSubview() {
     if (!L().loaded) return '';
     var s = S(); var fee = feeByTier();
+    // all-time fees by plan from the server; an older server without them falls back to the loaded payments
+    var byPlan = arr(s.feesByPlan).filter(function (r) { return num(r.fee) > 0; });
+    var planTotal = byPlan.reduce(function (t, r) { return t + num(r.fee); }, 0);
+    var plans = byPlan.length ? byPlan.map(function (r) { return { name: label(r.tier), fee: num(r.fee), share: pct(num(r.fee), planTotal) }; }).sort(function (a, b) { return b.fee - a.fee; }) : fee.rows;
     return subview('<div class="nv-grid hy" style="grid-template-columns:1fr">' +
-      card('', 'Platform fee breakdown', 'Owner only · by plan from the last ' + plural(transactions().length, 'payment', 'payments'), big(money2(s.totalFeesCollected), 'of ' + money(s.totalProcessed) + ' processed') + (fee.rows.length ? '<div class="rails" style="margin-top:12px">' + fee.rows.map(function (r) { return '<div><div class="h"><b>' + esc(r.name) + '</b><span class="num">' + esc(money2(r.fee)) + ' · ' + r.share + '%</span></div>' + bricks(r.share, 20, 'sm') + '</div>'; }).join('') + '</div>' : '<div class="rows">' + row('ob-coins', 'No fees yet', 'Platform fees show here by plan', 'off', 'Quiet') + '</div>') + '<div class="rows">' + row('ob-cert', 'Super-admin cut', money2(s.totalSuperadminCut) + ' all-time', 'ok', 'Owner') + row('ob-gift', 'Failed payments', num(s.failedPayments) ? plural(s.failedPayments, 'payment', 'payments') + " didn't go through" : 'None', num(s.failedPayments) ? 'wait' : 'ok', num(s.failedPayments) ? count(s.failedPayments) : 'Clear') + '</div><div class="band num">Paystack fees passed through · ' + esc(money2(s.totalProviderFees)) + '</div>', 'lock') +
+      card('', 'Platform fee breakdown', 'Owner only · all time', big(money2(s.totalFeesCollected), 'of ' + money(s.totalProcessed) + ' processed') +
+        // figures only, and every figure covers the same period: the split by plan used to come from the last 50
+        // payments under an all-time total, so the two never added up
+        (plans.length ? '<div class="kpis" style="grid-template-columns:repeat(' + Math.min(4, plans.length) + ',minmax(0,1fr));margin:12px 0 0">' + plans.map(function (r) { return '<div><span>' + esc(r.name) + '</span><b class="num">' + esc(money2(r.fee)) + '</b><small>' + r.share + '% of fees</small></div>'; }).join('') + '</div>' : '<div class="rows">' + row('ob-coins', 'No fees yet', 'Platform fees show here by plan', 'off', 'Quiet') + '</div>') +
+        '<div class="rows">' + (Math.abs(num(s.totalSuperadminCut) - num(s.totalFeesCollected)) > 0.005 ? row('ob-cert', 'Super-admin cut', money2(s.totalSuperadminCut) + ' all-time', 'ok', 'Owner') : '') + row('ob-gift', 'Failed payments', num(s.failedPayments) ? plural(s.failedPayments, 'payment', 'payments') + " didn't go through" : 'None', num(s.failedPayments) ? 'wait' : 'ok', num(s.failedPayments) ? count(s.failedPayments) : 'Clear') + '</div><div class="band num">Paystack fees passed through · ' + esc(money2(s.totalProviderFees)) + '</div>', 'lock') +
       '</div>' + invoicesCard());
   }
 

@@ -1,0 +1,8 @@
+[
+  {
+    "at": "2026-11-18T09:00:00+02:00",
+    "title": "Figures instead of progress bars",
+    "body": "The small segmented progress bars are gone from the portal. Each card keeps its figure and percentage, so pages read the same way everywhere.",
+    "audience": "ALL"
+  }
+]

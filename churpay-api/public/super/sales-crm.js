@@ -257,7 +257,8 @@
   // a row in the portal's card language: illustration, title, quiet second line, optional word on the right
   var SVGNS='http://www.w3.org/2000/svg';
   var KIND_ILLO={CALL:'ob-call',WHATSAPP:'ob-chat',VISIT:'ob-house',DEMO:'ob-laptop',EMAIL:'ob-mail',NOTE:'ob-cert',STAGE:'ob-cal'};
-  function bricksEl(pct,count){ var on=Math.round(Math.max(0,Math.min(100,pct))/100*count); var w=make('div','bricks'); for(var i=0;i<count;i++) w.appendChild(make('i',i<on?'on':'')); return w; }
+  // figures only (founder 2026-11-18: "these bars are not consistent and do we need them", "figures only everywhere in portals where there are bars"): nothing is drawn
+  function bricksEl(){ return document.createDocumentFragment(); }
   function ordinal(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
   function daysLeftInMonth(){ var t=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); var end=new Date(t.getFullYear(),t.getMonth()+1,0); return end.getDate()-t.getDate()+1; }
   // A Google Calendar event, prefilled: same title, length and notes as the CRM's calendar feed (leadEvent on the server).
@@ -2140,7 +2141,6 @@
         var open=['NEW','CONTACTED','DEMO','ONBOARDING','TRIAL'].reduce(function(n,k){ return n+(d.stages[k]||0); },0); var total=open+(d.stages.WON||0)+(d.stages.LOST||0);
         if(d.target){ var t=d.target; var goal=make('section','card sales-crm-target'); goal.appendChild(make('h3','',monthLabel(t.month)+' target')); goal.appendChild(make('div','sub',t.target?'Paid churches this month against the target, and what the open pipeline is likely to add':'No target set yet. The owner sets it under Sales team › Edit.'));
           goal.appendChild(bigEl(String(t.won),(t.target?'of '+t.target+' paid church'+(t.target===1?'':'es'):'paid church'+(t.won===1?'':'es'))+' · forecast '+t.forecast));
-          if(t.target){ var gb=make('div','bricks wide'); for(var gi=0;gi<Math.min(t.target,40);gi++){ var gbi=make('i'); if(gi<t.won) gbi.className='on'; gb.appendChild(gbi); } goal.appendChild(gb); }
           var gr=make('div','rows sales-crm-target-rows');
           gr.appendChild(illoRow('ob-coins','Won this month',t.won+' paid church'+(t.won===1?'':'es'),make('em','stw '+(t.won?'ok':'off'),String(t.won))));
           gr.appendChild(illoRow('ob-cal','Likely from the open pipeline','Weighted by stage: demo 30%, onboarding 60%, trial 80%',make('em','stw wait','+'+t.likely)));
@@ -2148,7 +2148,7 @@
           goal.appendChild(gr); body.appendChild(goal); }
         var grid=make('div','nv-grid hy'); if(d.target) grid.classList.add('hy2');
         var pipe=cardEl('Pipeline',d.rep?(state.role==='OWNER'?'Leads owned by '+((state.reps.filter(function(r){ return r.email===d.rep; })[0]||{}).fullName||d.rep):'Your leads'):'Every lead'); pipe.appendChild(bigEl(String(open),'open lead'+(open===1?'':'s')+' · '+total+' in all'));
-        var pr=make('div','rows'); STAGES.forEach(function(st){ var n=d.stages[st[0]]||0; var row=illoRow(st[0]==='WON'?'ob-coins':(st[0]==='LOST'?'ob-more':(st[0]==='DEMO'?'ob-laptop':'ob-church')),st[1],total?Math.round(n/total*100)+'% of all leads':'',make('em','stw '+(st[0]==='WON'?'ok':(st[0]==='LOST'?'off':'wait')),String(n))); var br=make('div','bricks sm'); for(var i=0;i<10;i++){ var b=make('i'); if(total&&i<Math.round(n/total*10)) b.className='on'; br.appendChild(b); } row.querySelector('span').appendChild(br); pr.appendChild(row); });
+        var pr=make('div','rows'); STAGES.forEach(function(st){ var n=d.stages[st[0]]||0; var row=illoRow(st[0]==='WON'?'ob-coins':(st[0]==='LOST'?'ob-more':(st[0]==='DEMO'?'ob-laptop':'ob-church')),st[1],total?Math.round(n/total*100)+'% of all leads':'',make('em','stw '+(st[0]==='WON'?'ok':(st[0]==='LOST'?'off':'wait')),String(n))); pr.appendChild(row); });
         pipe.appendChild(pr); grid.appendChild(pipe);
         var conv=cardEl('Conversion','Leads older than 45 days: won, lost, or still open'); conv.appendChild(bigEl(d.conversion.rate===null?'–':d.conversion.rate+'%','won of '+d.conversion.total+' lead'+(d.conversion.total===1?'':'s')));
         var cr=make('div','rows'); cr.appendChild(illoRow('ob-coins','Won',d.conversion.won+' church'+(d.conversion.won===1?'':'es')+(d.conversion.avgDaysToWon?' · '+d.conversion.avgDaysToWon+' days from first contact on average':''),make('em','stw ok',String(d.conversion.won))));

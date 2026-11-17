@@ -36,7 +36,7 @@
     if (!a) reviewsCard = '<section class="card sunset"><h3>Readiness reviews</h3><div class="sub">Loading…</div><div class="rows skel"><div></div><div></div></div></section>';
     else {
       var done = a.reviews.length, total = a.items.length || 1;
-      var bricks = '<div class="bricks" style="display:flex;gap:4px;margin:10px 0">' + Array.from({ length: 10 }).map(function (_, i) { return '<i style="flex:1;height:8px;border-radius:3px;background:' + (i < Math.round(done / total * 10) ? 'var(--art)' : 'var(--art-pale)') + '"></i>'; }).join('') + '</div>';
+      var bricks = ''; // figures only: the count is in the line above
       reviewsCard = '<section class="card sunset"><h3>Readiness reviews</h3><div class="sub">' + done + ' of ' + a.items.length + ' recorded · evidence and an accountable person for each check</div>' + bricks + '<div class="rows">' +
         a.items.map(function (it) {
           var r = a.reviews.filter(function (x) { return x.item_key === it.key; })[0];

@@ -91,7 +91,9 @@
   }
   function svg(id, vb) { return '<svg viewBox="' + (vb || '0 0 64 60') + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
   function stw(kind, text) { var icon = { ok: 'circle-check-filled', new: 'sparkles', wait: 'clock', late: 'alert-circle', off: 'circle' }[kind] || 'circle'; return '<em class="stw ' + kind + '"><i class="ti ti-' + icon + '"></i>' + esc(text) + '</em>'; }
-  function bricks(pctValue, count, cls) { var on = Math.round(Math.max(0, Math.min(100, pctValue)) / 100 * count); var s = '<div class="bricks ' + (cls || '') + '">'; for (var i = 0; i < count; i++) s += '<i' + (i < on ? ' class="on"' : '') + '></i>'; return s + '</div>'; }
+  // Figures only (founder 2026-11-18: "these bars are not consistent and do we need them", "figures only everywhere in portals where there are bars"): the segmented progress bars are gone from every portal. The figure and the
+  // percentage beside each one stay; callers keep calling this, and it draws nothing.
+  function bricks() { return ''; }
   // A row's end word is either a status ("Planned", "Not yet") or, on a row you can press, an action ("Connect",
   // "Set up"). Actions are drawn as a button and statuses as plain words, so the two never look alike
   // (founder 2026-09-24: "buttons are text that is highlighted").
@@ -786,7 +788,7 @@
     if (t.closest('[data-home-toggle]') && rowEl && homeDraft) { var key = rowEl.getAttribute('data-home-key'); homeDraft.on[key] = homeDraft.on[key] === false; placeOverviews(); return true; }
     return false;
   }
-  function tlRow(title, p, right) { return '<div><div class="h"><b>' + esc(title) + '</b>' + (right !== undefined && right !== null ? right : '<span class="num">' + p + '%</span>') + '</div>' + (p > 0 ? bricks(p, 10, 'sm') : '<div class="bar"></div>') + '</div>'; }
+  function tlRow(title, p, right) { return '<div><div class="h"><b>' + esc(title) + '</b>' + (right !== undefined && right !== null ? right : '<span class="num">' + p + '%</span>') + '</div>' + '' + '</div>'; }
   function taxYear() { var d = new Date(); var y = d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; return y + '/' + String(y + 1).slice(2); }
   function weekDays() { var out = []; var s = new Date(); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); var busy = {}; arr(live().services).concat(arr(live().events)).forEach(function (x) { var d = dt(serviceDate(x) || x.startsAt); if (d) busy[d.toDateString()] = true; }); var e7 = new Date(s); e7.setDate(s.getDate() + 6); calendarItems(isoLocal(s), isoLocal(e7)).forEach(function (it) { var d = dt(calDay(it)); if (d) busy[d.toDateString()] = true; }); for (var i = 0; i < 7; i++) { var d = new Date(s); d.setDate(s.getDate() + i); out.push({ day: d.getDate(), today: d.toDateString() === new Date().toDateString(), busy: !!busy[d.toDateString()] }); } return out; }
   function todaySchedule() {

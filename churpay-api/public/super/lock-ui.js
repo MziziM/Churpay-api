@@ -29,7 +29,8 @@
   // open a tab's pill by its label (the corner chip of an overview card)
   function go(panel, label){ var nav=document.querySelector('#nav button[data-tab="'+panel+'"]'); if(nav&&!nav.classList.contains('active')) nav.click();
     window.setTimeout(function(){ var bar=document.querySelector('.panel[data-panel="'+panel+'"] .section-tabs'); if(!bar) return; var b=Array.prototype.filter.call(bar.querySelectorAll('button'),function(x){ var t=(x.querySelector('.qa-label')||x).textContent.trim(); return t===label||t.indexOf(label)===0; })[0]; if(b) b.click(); window.scrollTo({top:0,behavior:'smooth'}); },nav&&!nav.classList.contains('active')?120:0); }
-  function bricks(pct, count, cls){ count=count||12; var on=Math.round(Math.max(0,Math.min(100,Number(pct)||0))/100*count); var d=make('div','bricks'+(cls?' '+cls:'')); for(var i=0;i<count;i++){ var b=make('i'); if(i<on) b.className='on'; d.appendChild(b); } return d; }
+  // figures only (founder 2026-11-18: "these bars are not consistent and do we need them", "figures only everywhere in portals where there are bars"): nothing is drawn; an empty fragment so appendChild(bricks(...)) still works
+  function bricks(){ return document.createDocumentFragment(); }
   // the page's heading line: what this pill is for, and its 32px pill buttons on the right (the first one dark)
   function head(title, sub, buttons){ var hd=make('div','page-head lock-head'); var t=make('div'); t.appendChild(make('h3','',title)); if(sub) t.appendChild(make('p','',sub)); hd.appendChild(t); var a=make('div','page-head-actions lock-head-actions'); (buttons||[]).forEach(function(b){ if(b) a.appendChild(b); }); hd.appendChild(a); return hd; }
   // a 22px card; corner = {label, icon, onClick} draws the lock's "See all"-style chip at the top right
