@@ -210,3 +210,49 @@ body .sales-crm-notif-count{background:var(--ink,#121514)!important;color:#fff!i
 body .sales-crm-done-choices{display:flex!important;flex-wrap:wrap!important;gap:8px!important;margin:0!important}
 body .sales-crm-done-choices .btn{height:40px!important;padding:0 18px!important;border-radius:999px!important;font:500 14.5px var(--font,"Figtree",sans-serif)!important;border:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;color:var(--ink,#121514)!important;box-shadow:none!important;cursor:pointer}
 body .sales-crm-done-choices .btn.primary{background:var(--action,#121514)!important;border-color:var(--action,#121514)!important;color:var(--on-action,#fff)!important}
+
+/* ===== the church portal's own pop-ups (.sunset-modal-backdrop .modal: Purchase, Calendar, Invoices, Ledger, Serving,
+   Diary and fourteen more) in the same form look as every other pop-up (founder 2026-11-17, Ask to buy: "this is an
+   old modal"). They were soft grey boxes with the label inside; now: a ruled header with a bold title and a round
+   close, labels above white 46px fields, and a ruled footer with pill buttons. Nothing in the forms changes. ===== */
+body:not(.print-order) .sunset-modal-backdrop .modal{padding:0 22px!important;border-radius:24px!important;background:var(--card,#fff)!important;box-shadow:0 30px 80px rgba(18,21,20,.22)!important;max-height:calc(100vh - 32px)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mh{position:sticky;top:0;z-index:3;display:flex!important;align-items:center!important;gap:14px!important;margin:0 -22px 18px!important;padding:20px 22px 16px!important;background:var(--card,#fff)!important;border-bottom:1px solid var(--line,#E1E4E1)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mh > div{flex:1;min-width:0}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mh b{font-size:22px!important;font-weight:600!important;letter-spacing:-.02em!important;line-height:1.2!important;color:var(--ink,#121514)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mh span{display:block;margin-top:2px;font-size:14px!important;line-height:1.4!important;color:var(--muted,#5B6360)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mh span:empty{display:none}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mh > i{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line,#E1E4E1);background:var(--card,#fff);color:var(--ink,#121514)!important;display:grid;place-items:center;font-size:18px!important;cursor:pointer}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mh > i:hover{border-color:var(--ink,#121514)}
+/* a field: the label above a white box */
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld:not(.check):not(.cal-online):not(.pu-file){display:grid;gap:6px!important;margin:0 0 14px!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important}
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half:not(.check):not(.cal-online):not(.pu-file){display:inline-grid!important;width:calc(50% - 9px)!important;vertical-align:top}
+/* halves pair up two to a row: the second of each pair is spaced from the first, the third starts a new row */
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half{margin-left:14px!important}
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half + label.fld.half{margin-left:0!important}
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half + label.fld.half + label.fld.half{margin-left:14px!important}
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half{margin-left:0!important}
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half{margin-left:14px!important}
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half{margin-left:0!important}
+body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half + label.fld.half{margin-left:14px!important}
+body:not(.print-order) .sunset-modal-backdrop .modal .fld > span:first-child{font-size:13.5px!important;font-weight:500!important;color:var(--ink,#121514)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal .fld :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),select){height:46px!important;min-height:46px!important;padding:0 14px!important;margin:0!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:12px!important;background-color:var(--card,#fff)!important;font:400 15px var(--font,"Figtree",system-ui,sans-serif)!important;color:var(--ink,#121514)!important;width:100%!important;box-shadow:none!important;box-sizing:border-box}
+body:not(.print-order) .sunset-modal-backdrop .modal .fld textarea{min-height:92px!important;padding:12px 14px!important;margin:0!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:12px!important;background:var(--card,#fff)!important;font:400 15px/1.45 var(--font,"Figtree",system-ui,sans-serif)!important;color:var(--ink,#121514)!important;width:100%!important;box-sizing:border-box}
+body:not(.print-order) .sunset-modal-backdrop .modal .fld :is(input,select,textarea):focus{border-color:var(--ink,#121514)!important;outline:0!important;box-shadow:0 0 0 3px var(--art-pale2,#E3F4F1)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal .fld :is(input,textarea)::placeholder{color:var(--faint,#8A918E);font-weight:400}
+/* a section that holds rows or several controls: a white hairline card */
+body:not(.print-order) .sunset-modal-backdrop .modal div.fld{display:block!important;margin:0 0 14px!important;padding:14px 16px!important;background:var(--card,#fff)!important;border:1px solid var(--line,#E1E4E1)!important;border-radius:16px!important}
+body:not(.print-order) .sunset-modal-backdrop .modal div.fld > span:first-child{display:block;margin:0 0 8px}
+body:not(.print-order) .sunset-modal-backdrop .modal div.fld :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){margin-top:8px!important}
+/* a tick box with its words */
+body:not(.print-order) .sunset-modal-backdrop .modal label:has(> input:is([type=checkbox],[type=radio])){font-size:14.5px;color:var(--ink,#121514)}
+body:not(.print-order) .sunset-modal-backdrop .modal input:is([type=checkbox],[type=radio]){accent-color:var(--action,#121514);width:18px;height:18px}
+/* the footer: ruled off, Cancel outlined, the main button black, both pills */
+body:not(.print-order) .sunset-modal-backdrop .modal > .mf{position:sticky;bottom:0;z-index:3;display:flex!important;align-items:center!important;gap:10px!important;margin:18px -22px 0!important;padding:14px 22px!important;background:var(--card,#fff)!important;border-top:1px solid var(--line,#E1E4E1)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mf :is(button,a.btn,.chip){height:44px!important;min-height:44px!important;padding:0 20px!important;border-radius:999px!important;font:500 15px var(--font,"Figtree",system-ui,sans-serif)!important;box-shadow:none!important;cursor:pointer}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mf :is(button,a.btn,.chip){background:var(--card,#fff)!important;color:var(--ink,#121514)!important;border:1px solid var(--line,#E1E4E1)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mf :is(.dark,.primary,.solid,button[type=submit],.btn:not(.ghost)){background:var(--action,#121514)!important;color:var(--on-action,#fff)!important;border:1px solid var(--action,#121514)!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > .mf .ghost.danger{color:#B3261E!important;border-color:#E9C9C6!important;background:var(--card,#fff)!important}
+/* a tick-box row is plain, not a grey box */
+body:not(.print-order) .sunset-modal-backdrop .modal :is(label.fld.check,label.fld.cal-online){background:none!important;padding:0!important;margin:0 0 14px!important;border-radius:0!important}
+body:not(.print-order) .sunset-modal-backdrop .modal > :last-child:not(.mf){margin-bottom:22px}
+@media (max-width:640px){body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half:not(.check){display:grid!important;width:100%!important}body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half{margin-left:0!important}}

@@ -75,3 +75,15 @@ test("owner HR pages open with three Home-style blocks", () => {
   assert.match(clock, /host\.appendChild\(L\(\)\.blocks\(\[/);
   for (const t of ["'Gross pay'", "'Net to pay'", "'PAYE'", "'UIF (staff + Churpay)'"]) assert.ok(pay.includes(t), t);
 });
+
+// Founder 2026-11-17, Purchase › Ask to buy: "this is an old modal". The church portal's own pop-ups
+// (.sunset-modal-backdrop .modal, twenty pages) take the same form look as every other pop-up.
+test("the church portal's own pop-ups use the new form look", () => {
+  const css = read("public/assets/newlook/forms.css");
+  const at = "body:not\\(\\.print-order\\) \\.sunset-modal-backdrop \\.modal";
+  assert.match(css, new RegExp(at + " > \\.mh b\\{font-size:22px!important;font-weight:600!important"));
+  assert.match(css, new RegExp(at + " \\.fld :is\\(input[^{]*\\{height:46px!important;[^}]*border:1px solid var\\(--line,#E1E4E1\\)!important;border-radius:12px!important;background-color:var\\(--card,#fff\\)!important"));
+  assert.match(css, new RegExp(at + " > \\.mf\\{position:sticky;bottom:0;[^}]*border-top:1px solid var\\(--line,#E1E4E1\\)!important"));
+  assert.match(css, new RegExp(at + " > \\.mf :is\\(\\.dark,\\.primary,\\.solid,button\\[type=submit\\],\\.btn:not\\(\\.ghost\\)\\)\\{background:var\\(--action,#121514\\)!important"));
+  assert.match(css, new RegExp(at + " label\\.fld\\.half \\+ label\\.fld\\.half \\+ label\\.fld\\.half\\{margin-left:0!important\\}"));
+});
