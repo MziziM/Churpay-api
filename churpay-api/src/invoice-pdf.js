@@ -1,14 +1,9 @@
 /**
  * PDF receipt & invoice generation for Churpay giving transactions.
  *
- * Uses pdfkit to generate dark-themed PDFs matching the Churpay brand:
- * - Background: #0A0A0A (ink)
- * - Card: #141414
- * - Accent: #0BA896 (teal)
- * - Typography: Helvetica (built-in; closest to Inter in PDFKit)
- *
- * The real Churpay logo (churpay-logo-light.png) is embedded from the
- * public/assets/brand/ directory.
+ * New look (founder 2026-11-18): a white page, ink text, hairlines and soft grey boxes, Figtree, as on every other
+ * printed document. The church's own logo heads its receipts when it has one; otherwise Churpay's real logo
+ * (churpay-wordmark.png) from public/assets/brand/.
  */
 
 import PDFDocument from "pdfkit";
@@ -20,17 +15,20 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // ─── Brand constants ─────────────────────────────────────────────
-const INK = "#0A0A0A";
-const CARD = "#141414";
-const CARD_BORDER = "#1E1E1E";
-const ELEVATED = "#1A1A1A";
-const TEAL = "#0BA896";
-const RED = "#C0392B";
-const WHITE = "#FFFFFF";
-const MUTED = "#888888";
-const DIM = "#666666";
+// New look (founder 2026-11-18: "payslips and other documents in all portals"): a white page, ink text, hairlines and
+// soft boxes, as on every other printed document. The names are from the old black page: INK is the page, WHITE the text.
+const INK = "#FFFFFF";
+const CARD = "#FFFFFF";
+const CARD_BORDER = "#E1E4E1";
+const ELEVATED = "#F0F2F0";
+const TEAL = "#067A6C";
+const RED = "#B3261E";
+const WHITE = "#121514";
+const MUTED = "#5B6360";
+const DIM = "#8A918E";
+const FONT_DIR = path.resolve(__dirname, "../public/assets/fonts");
 
-const LOGO_PATH = path.resolve(__dirname, "../public/assets/brand/churpay-logo-light.png");
+const LOGO_PATH = path.resolve(__dirname, "../public/assets/brand/churpay-wordmark.png"); // the real logo, dark on white
 const MARK_PATH = path.resolve(__dirname, "../public/assets/brand/churpay-mark.png");
 
 function normalize(value) {
@@ -66,6 +64,12 @@ function createPdf() {
     bufferPages: true,
   });
 
+  // Figtree, as on the portals; the built-in names stay so every drawing call keeps working
+  try {
+    const r = path.join(FONT_DIR, "Figtree-Regular.ttf"), m = path.join(FONT_DIR, "Figtree-Medium.ttf");
+    if (fs.existsSync(r) && fs.existsSync(m)) { doc.registerFont("Helvetica", r); doc.registerFont("Helvetica-Bold", m); }
+  } catch { /* the built-in face */ }
+
   const buffers = [];
   doc.on("data", (chunk) => buffers.push(chunk));
 
@@ -81,14 +85,18 @@ function drawBackground(doc) {
   doc.rect(0, 0, doc.page.width, doc.page.height).fill(INK);
 }
 
-function drawAccentBar(doc, color = TEAL) {
-  doc.rect(0, 0, doc.page.width, 6).fill(color);
-}
+// the old colour bar across the top is gone with the black page
+function drawAccentBar() {}
 
-function drawLogo(doc, x, y) {
+// who it is from: the church's own logo on its receipts (founder 2026-11-18: "churches use their logos on documents"),
+// else Churpay's real logo
+function drawLogo(doc, x, y, churchLogo = null) {
+  if (churchLogo) {
+    try { doc.image(churchLogo, x, y, { fit: [150, 36], align: "left", valign: "center" }); return; } catch { /* Churpay's logo */ }
+  }
   try {
     if (fs.existsSync(LOGO_PATH)) {
-      doc.image(LOGO_PATH, x, y, { height: 32 });
+      doc.image(LOGO_PATH, x, y + 4, { height: 24 });
       return;
     }
   } catch {
@@ -97,12 +105,12 @@ function drawLogo(doc, x, y) {
   doc.fontSize(18).font("Helvetica-Bold").fillColor(WHITE).text("Churpay", x, y + 6);
 }
 
-function drawHeader(doc, { typeLabel, reference, accent = TEAL }) {
+function drawHeader(doc, { typeLabel, reference, accent = TEAL, churchLogo = null }) {
   const marginX = 48;
   const topY = 28;
 
   // Logo left
-  drawLogo(doc, marginX, topY);
+  drawLogo(doc, marginX, topY, churchLogo);
 
   // Type label + reference right
   doc.fontSize(18).font("Helvetica-Bold").fillColor(WHITE);
@@ -123,7 +131,7 @@ function drawHeader(doc, { typeLabel, reference, accent = TEAL }) {
 }
 
 function drawStatusPill(doc, x, y, { label, color = TEAL }) {
-  const pillBgHex = color === RED ? "#2A1515" : color === INK ? "#111111" : "#0D2E2A";
+  const pillBgHex = color === RED ? "#FBEAE8" : color === TEAL ? "#E3F4F1" : "#F0F2F0";
 
   doc.roundedRect(x, y, 160, 22, 11).fill(pillBgHex);
   doc.fontSize(8).font("Helvetica-Bold").fillColor(color);
@@ -260,6 +268,7 @@ export async function generateGivingReceipt({
   provider = "",
   reference = "",
   createdAt,
+  churchLogo = null,
 }) {
   const { doc, finished } = createPdf();
   const marginX = 48;
@@ -268,9 +277,9 @@ export async function generateGivingReceipt({
   drawBackground(doc);
   drawAccentBar(doc, TEAL);
 
-  let y = drawHeader(doc, { typeLabel: "Receipt", reference: normalize(reference), accent: TEAL });
+  let y = drawHeader(doc, { typeLabel: "Receipt", reference: normalize(reference), accent: TEAL, churchLogo });
 
-  y = drawStatusPill(doc, marginX, y, { label: "✓ Payment Confirmed", color: TEAL });
+  y = drawStatusPill(doc, marginX, y, { label: "Payment Confirmed", color: TEAL });
 
   y = drawAmountBlock(doc, marginX, y, contentW, {
     label: "Amount Given",
@@ -327,7 +336,7 @@ export async function generateSubscriptionInvoice({
   const refLabel = normalize(invoiceNumber) || normalize(reference);
   let y = drawHeader(doc, { typeLabel: "Invoice", reference: refLabel, accent: TEAL });
 
-  y = drawStatusPill(doc, marginX, y, { label: `↻ Recurring · ${normalize(frequency) || "Monthly"}`, color: "#3B82F6" });
+  y = drawStatusPill(doc, marginX, y, { label: `Recurring · ${normalize(frequency) || "Monthly"}`, color: WHITE });
 
   y = drawAmountBlock(doc, marginX, y, contentW, {
     label: "Amount Billed",
@@ -383,6 +392,7 @@ export async function generateCashReceipt({
   recordedBy = "",
   reference = "",
   createdAt,
+  churchLogo = null,
 }) {
   const { doc, finished } = createPdf();
   const marginX = 48;
@@ -391,9 +401,9 @@ export async function generateCashReceipt({
   drawBackground(doc);
   drawAccentBar(doc, TEAL);
 
-  let y = drawHeader(doc, { typeLabel: "Receipt", reference: normalize(reference), accent: TEAL });
+  let y = drawHeader(doc, { typeLabel: "Receipt", reference: normalize(reference), accent: TEAL, churchLogo });
 
-  y = drawStatusPill(doc, marginX, y, { label: "✓ Cash Recorded", color: TEAL });
+  y = drawStatusPill(doc, marginX, y, { label: "Cash Recorded", color: TEAL });
 
   y = drawAmountBlock(doc, marginX, y, contentW, {
     label: "Amount Given",
@@ -446,7 +456,7 @@ export async function generateFailedPaymentRecord({
 
   let y = drawHeader(doc, { typeLabel: "Record", reference: normalize(reference), accent: RED });
 
-  y = drawStatusPill(doc, marginX, y, { label: "✕ Payment Failed", color: RED });
+  y = drawStatusPill(doc, marginX, y, { label: "Payment Failed", color: RED });
 
   y = drawAmountBlock(doc, marginX, y, contentW, {
     label: "Amount Attempted",

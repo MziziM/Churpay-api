@@ -296,7 +296,7 @@
     var paidLine=data.paid?'Paid '+day(data.paid.paidAt)+(data.paid.note?' · '+data.paid.note:''):'Not yet paid';
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commission · '+e(name)+' · '+e(monthLabel(data.month))+'</title><style>'+
       '@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2"),url("/assets/fonts/Figtree-Regular.ttf") format("truetype");font-weight:300 800;font-display:swap}'+
-      ':root{--page:#F1F2F3;--card:#FFFFFF;--line:#E7ECEA;--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;--tint:#EEF1F4;--action:#1B2430;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--teal-deep:#087F73;--r:20px}'+
+      ':root{--page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--ink:#121514;--muted:#5B6360;--faint:#8A918E;--tint:#F0F2F0;--action:#121514;--art-dark:#5B6360;--art-pale:#E1E4E1;--art-pale2:#F0F2F0;--teal-deep:#067A6C;--r:20px}'+
       'html,body{margin:0;background:var(--page);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased}'+
       '.num{font-variant-numeric:tabular-nums}.sheet{max-width:960px;margin:0 auto;padding:22px 20px 36px;display:grid;gap:12px}'+
       '.card{background:var(--card);border-radius:var(--r);padding:18px 20px;box-shadow:0 2px 10px rgba(16,24,40,.04)}'+

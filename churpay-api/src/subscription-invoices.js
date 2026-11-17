@@ -27,7 +27,8 @@ const ASSETS = path.resolve(__dirname, "../public/assets");
 const FONT_REGULAR = path.join(ASSETS, "fonts/Figtree-Regular.ttf");
 const FONT_MEDIUM = path.join(ASSETS, "fonts/Figtree-Medium.ttf");
 const WORDMARK = path.join(ASSETS, "brand/churpay-wordmark.png");
-const TONE = Object.freeze({ ink: "#141B22", muted: "#6B7580", faint: "#9AA3AD", line: "#E7ECEA", pale: "#FBF0E6", artDark: "#A84B34", teal: "#087F73" });
+// new look (founder 2026-11-18): ink, hairlines and a soft grey box; the coral and navy are gone (artDark is ink now)
+const TONE = Object.freeze({ ink: "#121514", muted: "#5B6360", faint: "#8A918E", line: "#E1E4E1", pale: "#F0F2F0", artDark: "#121514", teal: "#067A6C" });
 const VAT_RATE = 0.15;
 const TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 

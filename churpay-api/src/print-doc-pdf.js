@@ -207,3 +207,20 @@ export function drawDocFooters(doc, left = "") {
     doc.page.margins.bottom = keep;
   }
 }
+
+/** A church's logo as bytes for a PDF: a data URI or a link, PNG or JPG only, up to 4 MB; anything else is null. */
+export async function loadLogoBuffer(logoUrl) {
+  const raw = String(logoUrl || "").trim();
+  if (!raw) return null;
+  try {
+    if (/^data:image\/(png|jpe?g);base64,/i.test(raw)) { const b = Buffer.from(raw.replace(/^data:[^,]+,/, ""), "base64"); return b.length > 0 ? b : null; }
+    if (/^https?:\/\//i.test(raw)) {
+      const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(raw, { signal: controller.signal }); clearTimeout(timer);
+      if (!res.ok || !/image\/(png|jpe?g)/.test(String(res.headers.get("content-type") || "").toLowerCase())) return null;
+      const b = Buffer.from(await res.arrayBuffer());
+      return b.length > 0 && b.length < 4 * 1024 * 1024 ? b : null;
+    }
+  } catch { /* a document never fails on a logo */ }
+  return null;
+}

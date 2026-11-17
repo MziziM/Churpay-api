@@ -16,6 +16,7 @@ import {
   generateCashReceipt,
   generateFailedPaymentRecord,
 } from "./invoice-pdf.js";
+import { loadLogoBuffer } from "./print-doc-pdf.js";
 import { buildPaymentSuccessEmail, buildPaymentFailedEmail, buildCashReceiptEmail } from "./payment-notification-email.js";
 import { buildGrowthSubscriptionConfirmationEmail } from "./subscription-email.js";
 
@@ -109,7 +110,7 @@ async function fetchTransactionForReceipt(transactionId) {
       coalesce(pi.payer_type, t.payer_type) as "payerType",
       t.created_at as "createdAt",
       ${RECEIPT_FUND_NAME_DISPLAY_SQL} as "fundName",
-      c.name as "churchName",
+      c.name as "churchName", c.logo_url as "churchLogoUrl",
       pi.status as "intentStatus",
       ${PI_SOURCE_TEXT_SQL} as source,
       pi.member_phone as "memberPhone",
@@ -145,7 +146,7 @@ async function fetchPaymentIntentForReceipt(intentId) {
       pi.recurring_giving_id as "recurringGivingId",
       pi.cash_verified_by as "cashVerifiedBy",
       ${RECEIPT_FUND_NAME_DISPLAY_SQL} as "fundName",
-      c.name as "churchName"
+      c.name as "churchName", c.logo_url as "churchLogoUrl"
     FROM payment_intents pi
     LEFT JOIN funds f ON f.id = pi.fund_id
     LEFT JOIN churches c ON c.id = pi.church_id
@@ -236,7 +237,7 @@ router.get("/subscriptions/:id/invoice", requireAuth, async (req, res) => {
         t.platform_fee_amount as "platformFee", t.payfast_fee_amount as "processingFee",
         t.church_net_amount as "churchNetAmount", t.provider, t.payer_name as "payerName",
         t.created_at as "createdAt",
-        f.name as "fundName", c.name as "churchName",
+        f.name as "fundName", c.name as "churchName", c.logo_url as "churchLogoUrl",
         pi.member_name as "memberName", pi.member_phone as "memberPhone"
       FROM transactions t
       LEFT JOIN funds f ON f.id = t.fund_id
@@ -316,6 +317,8 @@ router.get("/receipts/download", async (req, res) => {
 // ─── PDF builder dispatch ────────────────────────────────────────
 
 async function buildReceiptPdf(tx) {
+  // the church's own logo heads its receipts (founder 2026-11-18); a receipt never fails on it
+  const churchLogo = await loadLogoBuffer(tx.churchLogoUrl).catch(() => null);
   const isAnonymous = ["anonymous", "unattributed"].includes(normalize(tx.payerType).toLowerCase());
   const memberName = isAnonymous ? normalize(tx.payerName) || "Anonymous donor" : normalize(tx.memberName || tx.payerName);
   const isCash = normalize(tx.provider) === "cash" || normalize(tx.source) === "CASH";
@@ -324,6 +327,7 @@ async function buildReceiptPdf(tx) {
 
   if (isCash) {
     return generateCashReceipt({
+      churchLogo,
       memberName,
       churchName: normalize(tx.churchName),
       fundName: normalize(tx.fundName),
@@ -367,6 +371,7 @@ async function buildReceiptPdf(tx) {
 
   // Default: one-time giving receipt
   return generateGivingReceipt({
+      churchLogo,
     memberName,
     churchName: normalize(tx.churchName),
     fundName: normalize(tx.fundName),

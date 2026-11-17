@@ -13080,8 +13080,9 @@ const STATEMENT_FONTS = {
 };
 const STATEMENT_WORDMARK_PATH = path.join(STATEMENT_ASSETS_DIR, "brand/churpay-wordmark.png");
 const STATEMENT_TONE = Object.freeze({
-  ink: "#141B22", muted: "#6B7580", faint: "#9AA3AD", line: "#E7ECEA", tint: "#EEF1F4",
-  pale: "#FBF0E6", artDark: "#A84B34", action: "#1B2430", bad: "#D85A30",
+  // new look (founder 2026-11-18): ink, hairlines and soft grey; the navy and coral are gone
+  ink: "#121514", muted: "#5B6360", faint: "#8A918E", line: "#E1E4E1", tint: "#F0F2F0",
+  pale: "#F0F2F0", artDark: "#121514", action: "#121514", bad: "#B3261E",
 });
 
 function statementFontsAvailable() {

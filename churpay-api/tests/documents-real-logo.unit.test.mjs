@@ -37,3 +37,20 @@ test("documents: Churpay's own documents share one page with the real logo (foun
   // the old pack colours are gone
   for (const old of ["#FBF0E6", "#1D9E75", "#141B22"]) assert.ok(!fin.includes(old), old);
 });
+
+test("documents in every portal: the remaining ones are in the new look with the right logo (founder 2026-11-18: 'Yes, do them all')", async () => {
+  const [pdf, receipts, subs, crm, pay, plan, update] = await Promise.all(["../src/invoice-pdf.js", "../src/routes.receipts.js", "../src/subscription-invoices.js", "../public/super/sales-crm.js", "../src/routes.payments.js", "../src/data/cp-bank-plan.html", "../src/data/investor-update.html"].map(read));
+  // giving receipts: a white page, the real logo, and the church's own logo when it has one
+  assert.match(pdf, /const INK = "#FFFFFF";/); assert.match(pdf, /const WHITE = "#121514";/); assert.match(pdf, /brand\/churpay-wordmark\.png/);
+  assert.ok(!/churpay-logo-light\.png|#0A0A0A|#3B82F6/.test(pdf), "nothing of the black page is left");
+  assert.match(pdf, /function drawLogo\(doc, x, y, churchLogo = null\)/);
+  assert.equal((receipts.match(/c\.logo_url as "churchLogoUrl"/g) || []).length, 3);
+  assert.match(receipts, /const churchLogo = await loadLogoBuffer\(tx\.churchLogoUrl\)/);
+  // Churpay's invoices, the giving statement and the reps' statement: no navy, no coral
+  for (const [name, text] of [["subscription invoices", subs.split("const VAT_RATE")[0]], ["giving statement", pay.split("const STATEMENT_TONE")[1].slice(0, 400)], ["commission statement", crm.split("Commission · ")[1].slice(0, 900)]]) {
+    assert.ok(!/#141B22|#1B2430|#FBF0E6|#A84B34/i.test(text), name);
+  }
+  // the CP Bank plan and the investor update are the rebuilt new-look files, with every blank the server fills
+  for (const html of [plan, update]) { assert.match(html, /--ink:#121514/); assert.ok(!/--ink:#141B22/.test(html)); }
+  for (const key of ["MONTH", "PREPARED", "MRR", "ARR", "PAYING", "NARRATIVE", "HIGHLIGHTS", "ASKS", "RUNWAY"]) assert.ok(update.includes(`{{${key}}}`), key);
+});
