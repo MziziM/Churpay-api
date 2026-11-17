@@ -51,7 +51,7 @@ test("Finance import: CHUR AI sorts the new lines, and a failure or a made-up ki
   assert.deepEqual(await aiSortLines(db, { lines, categories, env: {}, fetchImpl: reply([{ i: 0, category: "TECH" }]) }), {}, "off without a key");
 });
 
-test("Finance notices: charged twice, counted twice, gone up, higher than usual, not paid yet; marked fine stays away", () => {
+test("Finance notices: charged twice, gone up, higher than usual, not paid yet; marked fine stays away", () => {
   const today = "2026-11-17";
   const entries = [
     // charged twice
@@ -70,7 +70,7 @@ test("Finance notices: charged twice, counted twice, gone up, higher than usual,
     { id: "f1", kind: "FUNDING", category: "OWNER", description: "CANVA REFUND", spentOn: "2026-11-05", amountCents: 24500, recurring: false },
   ];
   const got = noticeCosts(entries, today);
-  assert.deepEqual(got.map((n) => `${n.kind} ${n.name}`), ["TWICE Canva", "BOTH Vodacom", "UP Office Rent", "HIGH Google Cloud", "LATE Metricool"]);
+  assert.deepEqual(got.map((n) => `${n.kind} ${n.name}`), ["TWICE Canva", "UP Office Rent", "HIGH Google Cloud", "LATE Metricool"]);
   const by = Object.fromEntries(got.map((n) => [n.kind, n]));
   assert.deepEqual(by.TWICE.days, ["2026-11-03", "2026-11-04"]); assert.equal(by.TWICE.entryId, "t2");
   assert.equal(by.UP.wasCents, 650000); assert.equal(by.UP.wasMonth, "2026-10");
@@ -127,9 +127,32 @@ test("Finance costs: a bank line gets a name a person would say; the bank's word
   // only bank lines are renamed, and only in what the page is sent
   assert.match(routes, /e\.source === "BANK" \? \{ \.\.\.e, name: tidyBankName\(e\.description/);
   // the Costs list: search and kind, repeating costs apart, a card a month with its kinds, earlier months as rows
-  for (const piece of ["'Every month'", "'Every year'", "'Earlier months'", "costView.open[m]=true", "function kindRows(c, list, scope, repeating, open)", "LockUI.rows('fin-sub')", "si.type='search'"]) assert.ok(page.includes(piece), piece);
+  for (const piece of ["'Every month'", "'Every year'", "'Earlier months'", "costView.open[m]=true", "function kindRows(c, list, scope, repeating, open)", "LockUI.rows('fin-sub')", "si.type='search'", "from the bank this month"]) assert.ok(page.includes(piece), piece);
   // every line keeps Edit and Delete, and the form still opens on the bank's own words
   assert.match(page, /function entryActs\(e\)\{ return readOnly\(\)\?\[\]:\[\{label:'Edit'.*\{label:'Delete',cls:'danger'/);
   assert.match(page, /title:e\?'Edit '\+e\.description/);
   assert.ok(!page.includes("What you added"));
+});
+
+test("Finance: a repeating cost that also came through as its own line counts once (founder 2026-11-18, 'fix all')", async () => {
+  const { bankReplaces } = await import("../src/finance-smart.js");
+  const { createMoney } = await import("../src/routes.super-finance.js");
+  const entries = [
+    cost("r1", "Vodacom contract", "2026-06-01", 59900, { recurring: true, category: "OFFICE" }),
+    cost("r2", "Google Workspace", "2026-06-01", 40000, { recurring: true }),
+    cost("b1", "VODACOM 0821234", "2026-10-09", 61250, { category: "OFFICE" }), // the contract, as the bank charged it
+    cost("b2", "VODACOM AIRTIME", "2026-11-03", 5000, { category: "OFFICE" }),  // a small extra: not the contract
+    { id: "f", kind: "FUNDING", category: "OWNER", description: "Google Workspace refund", spentOn: "2026-10-05", amountCents: 40000, recurring: false },
+  ];
+  const replaced = bankReplaces(entries);
+  assert.equal(replaced(entries[0], "2026-10"), true);
+  assert.equal(replaced(entries[0], "2026-11"), false, "a small extra purchase does not cancel the contract");
+  assert.equal(replaced(entries[0], "2026-09"), false);
+  assert.equal(replaced(entries[1], "2026-10"), false, "money in is not a cost line");
+  assert.equal(replaced(entries[2], "2026-10"), false, "only a repeating cost is replaced");
+  // the month's costs: October has the bank's R612,50 for Vodacom and not the R599 as well
+  const db = { any: async (sql) => (/from finance_entries/.test(sql) ? entries : []), one: async () => ({}), oneOrNone: async () => null, none: async () => {}, manyOrNone: async () => [] };
+  const rows = await createMoney(db).money(["2026-09", "2026-10", "2026-11"]);
+  assert.deepEqual(rows.map((r) => r.costs.byCategory.OFFICE), [59900, 61250, 59900 + 5000]);
+  assert.deepEqual(rows.map((r) => r.costs.total), [99900, 101250, 104900]);
 });

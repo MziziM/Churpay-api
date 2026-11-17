@@ -1,6 +1,6 @@
 // Finance that notices things by itself (founder 2026-11-17: "how smart is owner finance?" → "build but add ai on my
 // finance"). Three things, all worked out from what is already recorded, none of them writes anything:
-//   1. notices: a cost charged twice, higher than usual, gone up, not paid yet, or counted twice with a monthly cost
+//   1. notices: a cost charged twice, higher than usual, gone up or not paid yet
 //   2. cash ahead: the bank balance at each month end for the next six months
 //   3. bank import: a line is sorted the way the same payee was sorted last time; CHUR AI sorts the ones never seen
 // The pieces here are plain functions so they can be tested without a database.
@@ -18,6 +18,30 @@ const addMonths = (ym, n) => { const d = new Date(Date.UTC(Number(ym.slice(0, 4)
 const daysBetween = (a, b) => Math.round(Math.abs(new Date(`${a}T00:00:00Z`) - new Date(`${b}T00:00:00Z`)) / 86400000);
 const nameOf = (key) => key.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 const median = (list) => { const s = list.slice().sort((a, b) => a - b); const mid = Math.floor(s.length / 2); return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2); };
+
+// "Vodacom" on the statement is the "Vodacom contract" entered as a monthly cost: one name starts the other
+const samePayee = (a, b) => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
+/**
+ * A repeating cost that also came through as its own line in a month counts once: the line is what was really paid,
+ * so the repeating cost is left out of that month (founder 2026-11-18, 'fix all'). Same payee, and the line is between
+ * half and double the repeating amount, so a small extra purchase from the same payee does not cancel the contract.
+ * Returns (entry, "YYYY-MM") → true when that repeating cost is replaced in that month.
+ */
+export function bankReplaces(entries) {
+  const byMonth = new Map();
+  for (const e of entries || []) {
+    if (e.recurring || e.kind === "FUNDING") continue;
+    const key = payeeKey(e.description); if (!key) continue;
+    const m = monthOf(e.spentOn);
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push({ key, cents: Number(e.amountCents) });
+  }
+  return (e, month) => {
+    if (!e.recurring || e.kind === "FUNDING") return false;
+    const keys = [payeeKey(e.supplier), payeeKey(e.description)].filter(Boolean); const amount = Number(e.amountCents);
+    return (byMonth.get(month) || []).some((x) => keys.some((k) => samePayee(k, x.key)) && x.cents >= amount * 0.5 && x.cents <= amount * 2);
+  };
+}
 
 /** what each payee was last sorted as: Map key → { kind, category }. Entries newest first. */
 export function rememberedCategories(entries) {
@@ -96,11 +120,10 @@ export function noticeCosts(entries, today, done = new Set()) {
       const a = recent[i - 1], b = recent[i];
       if (a.cents === b.cents && daysBetween(a.day, b.day) <= 3) { add({ id: `twice:${key}:${a.day}:${a.cents}`, kind: "TWICE", name, amountCents: a.cents, days: [a.day, b.day], entryId: b.id }); break; }
     }
-    // 2 also a monthly cost: the bank line and the repeating cost both count this month
-    // "Vodacom" on the statement is the "Vodacom contract" entered as a monthly cost: one name starts the other
-    const repKey = [...repeating.keys()].find((k) => k === key || k.startsWith(`${key} `) || key.startsWith(`${k} `));
+    // a repeating cost for the same payee: Finance counts the line in its place, so there is nothing to look at,
+    // and a month with no line yet is not late (the repeating cost is counted)
+    const repKey = [...repeating.keys()].find((k) => samePayee(k, key));
     const rep = repKey ? repeating.get(repKey) : null;
-    if (rep && now.length) add({ id: `both:${key}:${month}`, kind: "BOTH", name, amountCents: total(month), entryId: now[0].id });
     const before = [1, 2, 3, 4, 5, 6].map((n) => addMonths(month, -n));
     const past = before.map(total);
     if (now.length) {
@@ -118,7 +141,7 @@ export function noticeCosts(entries, today, done = new Set()) {
       if (Number(today.slice(8, 10)) > usualDay + 3) add({ id: `late:${key}:${month}`, kind: "LATE", name, amountCents: past[0], usualDay, entryId: inMonth(before[0])[0].id });
     }
   }
-  const ORDER = { TWICE: 0, BOTH: 1, UP: 2, HIGH: 3, LATE: 4 };
+  const ORDER = { TWICE: 0, UP: 2, HIGH: 3, LATE: 4 };
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || b.amountCents - a.amountCents).slice(0, 8);
 }
 
@@ -132,7 +155,8 @@ export function cashAhead({ rows, entries, loans = [], cash, entryMonths, ahead 
   if (cash == null || !rows?.length) return null;
   const month = rows[rows.length - 1].month;
   const repeating = (entries || []).filter((e) => e.kind !== "FUNDING" && e.recurring);
-  const repeatingIn = (m) => repeating.reduce((t, e) => t + (entryMonths(e, [m]).length ? Number(e.amountCents) : 0), 0);
+  const replaced = bankReplaces(entries);
+  const repeatingIn = (m) => repeating.reduce((t, e) => t + (entryMonths(e, [m]).length && !replaced(e, m) ? Number(e.amountCents) : 0), 0);
   const full = rows.slice(0, -1).slice(-3);
   const mean = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0);
   const income = mean(full.map((r) => r.income.total));

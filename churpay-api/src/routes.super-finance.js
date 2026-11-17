@@ -8,7 +8,7 @@ import express from "express";
 import { catchUpLoans, loanSummary, splitPayment, instalmentFor, todayInSa, LOAN_COLUMNS, PAYMENT_COLUMNS } from "./finance-loans.js";
 import { readFileSync } from "node:fs";
 import { paystackCheckSummary } from "./paystack-fee-check.js";
-import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines, tidyBankName } from "./finance-smart.js";
+import { noticeCosts, cashAhead, rememberedCategories, sortLines, aiSortLines, tidyBankName, bankReplaces } from "./finance-smart.js";
 
 const TZ = "Africa/Johannesburg";
 const PLAN = JSON.parse(readFileSync(new URL("./data/finance-plan.json", import.meta.url), "utf8"));
@@ -159,12 +159,13 @@ export function createMoney(db) {
               from finance_loan_payments where paid_on >= $1::date group by 1`, [from]).catch(() => []),
     ]);
     const n = (map, m, k = "c") => Number(map.get(m)?.[k] || 0);
+    const replaced = bankReplaces(entries);
     return months.map((m) => {
       const income = { fees: n(fees, m), subscriptions: n(subsCard, m) + n(invoices, m), packs: n(packs, m), kit: n(kit, m) };
       income.total = income.fees + income.subscriptions + income.packs + income.kit;
       const byCategory = {}; let funding = 0;
       for (const e of entries) {
-        if (!entryMonths(e, [m]).length) continue;
+        if (!entryMonths(e, [m]).length || replaced(e, m)) continue; // a repeating cost that came through as its own line counts once
         if (e.kind === "FUNDING") { funding += Number(e.amountCents); continue; }
         byCategory[e.category] = (byCategory[e.category] || 0) + Number(e.amountCents);
       }
@@ -393,7 +394,9 @@ export function createFinanceRouter({ db, requireSuperRole }) {
         money(months, feeOf(s)),
         // every entry (the Costs page sorts them into months, founder 2026-11-18); a bank line also carries a tidy name
         db.any(`select ${ENTRY_COLUMNS} from finance_entries order by spent_on desc, created_at desc limit 5000`)
-          .then((list) => list.map((e) => (e.source === "BANK" ? { ...e, name: tidyBankName(e.description, e.kind === "FUNDING" ? "Money in" : e.category === "BANK" ? "Bank fee" : FINANCE_COST_CATEGORIES[e.category] || "Bank line") } : e))),
+          .then((list) => { const replaced = bankReplaces(list); const now = months[months.length - 1];
+            return list.map((e) => (e.source === "BANK" ? { ...e, name: tidyBankName(e.description, e.kind === "FUNDING" ? "Money in" : e.category === "BANK" ? "Bank fee" : FINANCE_COST_CATEGORIES[e.category] || "Bank line") }
+              : replaced(e, now) ? { ...e, replacedThisMonth: true } : e)); }),
         db.any(`select id, on_date as "onDate", balance_cents as "balanceCents", note from finance_bank_balances order by on_date`),
         debtors(),
         // services still on a free trial (founder 2026-10-09): a deadline each, so Today says when one is about to start costing
@@ -508,7 +511,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
       teamCost.forEach((r) => addTo(r.officeId, "costsCents", r.c));
       claims.forEach((r) => addTo(r.officeId, "costsCents", r.c));
       people.forEach((r) => addTo(r.officeId, "people", r.n));
-      entries.forEach((e) => addTo(e.officeId, "costsCents", entryMonths(e, months).length * Number(e.amountCents)));
+      const replaced = bankReplaces(entries);
+      entries.forEach((e) => addTo(e.officeId, "costsCents", entryMonths(e, months).filter((m) => !replaced(e, m)).length * Number(e.amountCents)));
       const rows = await money(months, feeOf(await settings()));
       const companyWide = rows.reduce((a, r) => a + r.costs.cardFees + r.costs.kitStock + r.costs.crmCommission, 0);
       res.json({ from: months[0], to: months[months.length - 1], offices: [...out.values()].map((o) => ({ ...o, profitCents: o.incomeCents - o.costsCents })), companyWideCostsCents: companyWide });

@@ -127,12 +127,11 @@
   }
   /* ---- what Finance notices by itself (founder 2026-11-17: 'how smart is owner finance?' → 'build'): costs to look at,
      worked out on the server (src/finance-smart.js) from the costs entered one by one or imported from the bank ---- */
-  var NOTICE_WORD={TWICE:'Charged twice',BOTH:'Counted twice',UP:'Went up',HIGH:'Higher than usual',LATE:'Not paid yet'};
+  var NOTICE_WORD={TWICE:'Charged twice',UP:'Went up',HIGH:'Higher than usual',LATE:'Not paid yet'};
   function dayShort(ymd){ var d=new Date(String(ymd).slice(0,10)+'T12:00:00'); return isNaN(d)?String(ymd||''):d.toLocaleDateString('en-ZA',{day:'numeric',month:'short'}).replace(/^0/,''); }
   function nth(n){ n=Number(n)||0; var t=n%100; return n+((t>10&&t<14)?'th':(['th','st','nd','rd'][n%10]||'th')); }
   function noticeLine(n){
     if(n.kind==='TWICE') return dayShort(n.days[0])+' and '+dayShort(n.days[1]);
-    if(n.kind==='BOTH') return 'also a monthly cost';
     if(n.kind==='UP') return rands(n.wasCents)+' in '+monthLabel(n.wasMonth,true);
     if(n.kind==='HIGH') return rands(n.usualCents)+' in most months';
     return 'comes off around the '+nth(n.usualDay);
@@ -223,7 +222,7 @@
   /* ---- Costs ---- */
   function renderCosts(host){
     clear(host); host.appendChild(actionsBar());
-    var c=card('Costs by month','Team pay, commission and Paystack card fees fill themselves; the rest is what you add or import');
+    var c=card('Costs by month');
     var lines=costLines(); var ms=months().slice();
     // the table starts at the first month that has a cost; the empty months before it are left out
     var firstCost=-1; ms.some(function(m,i){ if(m.costs.total>0){ firstCost=i; return true; } return false; }); if(firstCost>0) ms=ms.slice(firstCost); ms.reverse();
@@ -251,7 +250,7 @@
   function kindOf(e){ return e.kind==='FUNDING'?(data.fundingCategories[e.category]||'Money in'):(data.categories[e.category]||e.category); }
   function entryActs(e){ return readOnly()?[]:[{label:'Edit',icon:'pencil',onClick:function(){ editEntry(e,e.kind); }},{label:'Delete',cls:'danger',onClick:function(){ C().formPanel({title:'Delete this entry?',detail:e.description+' · '+rands(e.amountCents),mode:'Finance',submitText:'Delete',danger:true,fields:[]}).then(function(v){ if(!v) return; return request('/finance/entries/'+e.id,{method:'DELETE'}).then(function(){ C().toast('Deleted'); return load(); }); }).catch(fail); }}]; }
   function entryRow(e, repeating){ var funding=e.kind==='FUNDING'; // under its kind's row, so the kind is not said again
-    var meta=repeating?[e.supplier,e.note,'from '+dayText(e.spentOn).replace(/^0/,''),e.endMonth?'until '+monthLabel(String(e.endMonth).slice(0,7)):'']:[dayShort(e.spentOn),e.supplier,e.source==='BANK'?'':e.note];
+    var meta=repeating?[e.replacedThisMonth?'from the bank this month':'',e.supplier,e.note,'from '+dayText(e.spentOn).replace(/^0/,''),e.endMonth?'until '+monthLabel(String(e.endMonth).slice(0,7)):'']:[dayShort(e.spentOn),e.supplier,e.source==='BANK'?'':e.note];
     return {illo:funding?'ob-bank':(COST_ILLO[e.category]||'ob-coins'),title:entryName(e),meta:meta.filter(Boolean).join(' · '),amount:(funding?'+ ':'')+rands(e.amountCents),amountCls:funding?'in':'',actions:entryActs(e)}; }
   // a month's or a search's total: its costs; when it holds only money in, that
   function totalText(list){ var costs=list.filter(function(e){ return e.kind!=='FUNDING'; }); return costs.length?rands(costsOnly(list)):'+ '+rands(list.reduce(function(t,e){ return t+Number(e.amountCents||0); },0)); }
