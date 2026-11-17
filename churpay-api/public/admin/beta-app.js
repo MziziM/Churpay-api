@@ -4797,6 +4797,8 @@
           {label:'Amount', align:'right', render:function(row){ return formatMoney(firstNumber([row.amount],0)); }},
           {label:'Date', render:function(row){ return formatDateOnly(row.expenseDate || row.createdAt); }},
           {label:'Actions', render:function(row){ var other = expenseNeedsOther(row); return actionButtons([
+            // founder 2026-11-17: "why cant i edit if i can approve": fix the category or amount here, then approve
+            {label:'Edit', action:'expense-edit', id:row.id},
             {label:'Approve', action:'expense-approve', id:row.id, hidden:other},
             {label:'Needs another person', action:'expense-needs-other', id:row.id, hidden:!other},
             {label:'Reject', action:'expense-reject', id:row.id, cls:'danger'}

@@ -3817,6 +3817,7 @@ function parseStatementPdfText(text) {
     let movementMatches = moneyMatches.length > 1 ? moneyMatches.slice(0, -1) : moneyMatches;
     let movement = movementMatches[movementMatches.length - 1];
     let direction = null;
+    let pairedFee = null;
     let balanceHere = moneyMatches.length > 1 ? moneyMatches[moneyMatches.length - 1].amount : null;
     if (prevBalance != null && moneyMatches.length > 1) {
       // which value, added to or taken from the previous balance, lands on another value on this line?
@@ -3832,9 +3833,34 @@ function parseStatementPdfText(text) {
       if (hit) {
         movement = moneyMatches[hit.mi]; direction = hit.direction; balanceHere = moneyMatches[hit.bi].amount;
         movementMatches = moneyMatches.filter((_, i) => i !== hit.bi && i <= hit.mi);
+      } else if (moneyMatches.length > 2) {
+        // A payment and its bank fee on one line (Capitec: Money Out | Fee | Balance): no single value explains the
+        // balance, the two together do. The payment is the larger one. Before this the last value before the balance
+        // was taken as the payment, so a R1 000 payment came in as a R1 000 "bank fee" and its R6 fee as the payment
+        // (founder 2026-11-17, Great Commission's statement).
+        let pair = null;
+        for (let bi = moneyMatches.length - 1; bi >= 0 && !pair; bi -= 1) {
+          for (let mi = 0; mi < moneyMatches.length && !pair; mi += 1) {
+            for (let fi = 0; fi < moneyMatches.length && !pair; fi += 1) {
+              if (mi === bi || fi === bi || fi === mi) continue;
+              const bal = moneyMatches[bi].amount, mv = moneyMatches[mi].amount, fee = moneyMatches[fi].amount;
+              if (mv < fee) continue; // the payment is the larger of the two
+              if (Math.abs(prevBalance - mv - fee - bal) < 0.011) pair = { bi, mi, fi, direction: "debit" };
+              else if (Math.abs(prevBalance + mv - fee - bal) < 0.011) pair = { bi, mi, fi, direction: "credit" };
+            }
+          }
+        }
+        if (pair) {
+          movement = moneyMatches[pair.mi]; direction = pair.direction; balanceHere = moneyMatches[pair.bi].amount;
+          pairedFee = moneyMatches[pair.fi];
+        }
       }
     }
-    const feeMatches = movementMatches
+    // no balance to check against (the statement's first line): of two debits before the balance, the larger is the payment
+    if (!pairedFee && !direction && movementMatches.length === 2 && movementMatches.every((match) => match.negative) && movementMatches[0].amount > movementMatches[1].amount) {
+      movement = movementMatches[0];
+    }
+    const feeMatches = pairedFee ? [pairedFee] : movementMatches
       .filter((match) => match !== movement)
       .filter((match) => match?.amount > 0 && (match.negative || resolveStatementPdfDirection(transactionText, match.raw) === "debit"));
     if (!direction) direction = movement.negative ? "debit" : resolveStatementPdfDirection(transactionText, movement.raw);

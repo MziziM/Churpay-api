@@ -100,3 +100,16 @@ test("a bank line sent as an expense is approved in the same step, with an audit
   assert.match(body, /values \(\$1,\$2,'APPROVE',\$3,\$4::jsonb,\$5::jsonb,\$6\)/);
   assert.match(body, /Approved when sent from the bank statement: the bank confirms the payment/);
 });
+
+test("a payment and its bank fee on one statement line are not swapped, and a waiting expense can be edited (founder 2026-11-17)", async () => {
+  const routes = await read("../src/routes.payments.js");
+  const parser = routes.slice(routes.indexOf("function parseStatementPdfText(text) {"), routes.indexOf("function ", routes.indexOf("function parseStatementPdfText(text) {") + 40) > 0 ? routes.indexOf("\nfunction ", routes.indexOf("function parseStatementPdfText(text) {") + 40) : undefined);
+  // the two values that together explain the balance: the larger is the payment, the other its fee
+  assert.match(parser, /if \(mv < fee\) continue;/);
+  assert.match(parser, /Math\.abs\(prevBalance - mv - fee - bal\) < 0\.011/);
+  assert.match(parser, /Math\.abs\(prevBalance \+ mv - fee - bal\) < 0\.011/);
+  assert.match(parser, /const feeMatches = pairedFee \? \[pairedFee\] : movementMatches/);
+  const app = await read("../public/admin/beta-app.js");
+  const waiting = app.slice(app.indexOf("appendPageSubhead(card, 'Awaiting review'"), app.indexOf("'Nothing waiting for review.'"));
+  assert.match(waiting, /\{label:'Edit', action:'expense-edit', id:row\.id\},\n\s+\{label:'Approve'/);
+});
