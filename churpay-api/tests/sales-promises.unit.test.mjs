@@ -62,3 +62,23 @@ test("reminders go to the rep, never to the church", () => {
   assert.ok(!/l\.phone|whatsappNumber|contact_name/.test(src), "the module reads no church phone or contact");
   assert.match(src, /r\.phone as "repPhone"/);
 });
+
+// Founder 2026-11-17, a rep's report: a WhatsApp to a church whose planned step was already "Demo" could not be logged
+// with next step "Demo" and a new date ("Say what happens next and when"): the same words counted as the old step
+// left as it was, so the new date was thrown away with it.
+test("the same step with a new time is planned again, not left as it was", async () => {
+  process.env.DATABASE_URL ||= "postgres://localhost/unused";
+  const { keptPlannedStep, contactFinishesStep } = await import("../src/routes.super-sales.js");
+  const lead = { nextStep: "Demo", nextStepAt: "2026-11-17T06:00:00.000Z" };
+  assert.equal(keptPlannedStep(lead, {}), true);
+  assert.equal(keptPlannedStep(lead, { nextStep: "Demo" }), true);
+  assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "2026-11-17T06:00:00.000Z" }), true);
+  assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "" }), true);
+  assert.equal(keptPlannedStep(lead, { nextStep: "Demo", nextStepAt: "2026-11-20T08:00:00.000Z" }), false, "a new date is a new plan");
+  assert.equal(keptPlannedStep(lead, { nextStep: "Send pricing", nextStepAt: "2026-11-17T06:00:00.000Z" }), false);
+  assert.equal(keptPlannedStep({ nextStep: "Demo", nextStepAt: null }, { nextStep: "Demo", nextStepAt: "2026-11-20T08:00:00.000Z" }), false);
+  // the case itself: the WhatsApp finishes the overdue step, but only when the rep really left it as it was
+  assert.equal(contactFinishesStep(lead, "WHATSAPP", "REACHED", new Date("2026-11-17T07:00:00Z")), true);
+  const src = (await import("node:fs")).readFileSync(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.match(src, /const keptSameStep = keptPlannedStep\(lead, body\);/);
+});

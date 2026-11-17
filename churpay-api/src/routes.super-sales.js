@@ -153,6 +153,21 @@ const STEP_FINISHED_BY = [
   ["WHATSAPP", "REACHED", /whatsapp|message|\bsms\b|\bsend\b|\blink\b/i],
   ["CALL", "REACHED", /\b(call|phone|ring|follow ?up)/i],
 ];
+// The rep "left the planned step as it was" only when both its words and its time are unchanged. The same words with a
+// new time is the step planned again (founder 2026-11-17, a rep's report: logging a WhatsApp to Lighthouse Community
+// Centre with next step "Demo" and a new date was refused with "Say what happens next and when", because the church's
+// planned step was already called Demo, so the new date was thrown away with the finished step).
+export function keptPlannedStep(lead, body) {
+  const has = (key) => Object.prototype.hasOwnProperty.call(body || {}, key);
+  const sameWords = !has("nextStep") || text(body.nextStep, 160) === text(lead?.nextStep, 160);
+  if (!sameWords) return false;
+  if (!has("nextStepAt") || body.nextStepAt === null || body.nextStepAt === "") return true;
+  const asked = new Date(body.nextStepAt).getTime();
+  if (Number.isNaN(asked)) return true;
+  const planned = lead?.nextStepAt ? new Date(lead.nextStepAt).getTime() : NaN;
+  return !Number.isNaN(planned) && Math.abs(asked - planned) < 60000;
+}
+
 export function stepFinishedBy(step, kind, outcome, { booked = false } = {}) {
   const text = String(step || "");
   if (!text.trim()) return false;
@@ -2526,7 +2541,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
       // the planned step was just done and the rep left it as it was: it is no longer what happens next (founder
       // 2026-10-05: "church visited yesterday can't say overdue" — the old form kept "Visit church" after the visit)
-      const keptSameStep = !has("nextStep") || text(body.nextStep, 160) === text(lead.nextStep, 160);
+      const keptSameStep = keptPlannedStep(lead, body);
       if (keptSameStep && (stepFinishedBy(lead.nextStep, kind, outcome, { booked: body.stage === "DEMO" }) || contactFinishesStep(lead, kind, outcome))) { body.nextStep = ""; body.nextStepAt = null; }
       // after a demo the follow-ups come by themselves (founder 2026-10-08): a demo starts the sequence, and each
       // sequence step done (without the rep choosing another step) brings the next one
