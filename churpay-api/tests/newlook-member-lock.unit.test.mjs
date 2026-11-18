@@ -61,3 +61,8 @@ test("the new look's rules: teal drawings for every church, Alerts in the tab ba
   assert.match(app, /<Ttl title=\{t\("Monthly giving"\)\}/);
   assert.match(read("src/screens/PledgesScreen.js"), /<Ttl title=\{t\("Pledges"\)\}/);
 });
+
+test("giving history can be found: a button on Home and a row in Profile (founder 2026-11-18: 'it disappeared')", () => {
+  assert.match(giveScreen, /<NL\.SmallButton onPress=\{\(\) => navigation\.navigate\("MemberTransactions"\)\}>\{t\("Giving history"\)\}<\/NL\.SmallButton>/);
+  assert.match(app, /<NL\.Row first illo="ob-statement" title=\{t\("Giving history"\)\} onPress=\{\(\) => navigation\.navigate\("MemberTransactions"\)\}/);
+});

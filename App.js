@@ -8234,12 +8234,18 @@ function GiveScreen({ navigation, route }) {
       ) : (
         <ChurchTop churchName={churchName} coverUrl={churchLook?.coverUrl} coverFocus={churchLook?.coverFocus} logoUri={homeLogoUri} welcomeLine={churchLook?.welcomeLine} pad={nls(16)} />
       )}
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("MemberTransactions")} style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: nls(2) }}>
-        <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>
-          {t("Given this year")} <Text style={{ fontFamily: NLF.semibold, color: NLC.ink }}>{money(totalGiven)}</Text>
-        </Text>
-        {totalGiven > 0 ? <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>{t("18A in Feb")}</Text> : null}
-      </Pressable>
+      {/* founder 2026-11-18: "add payment history on member app as it disappeared". The history was still there, but
+          the only way in was a tap on this plain line of text. Now a button says so (words that do something are
+          buttons), and Profile has a Giving history row too. */}
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: nls(8), paddingHorizontal: nls(2) }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>
+            {t("Given this year")} <Text style={{ fontFamily: NLF.semibold, color: NLC.ink }}>{money(totalGiven)}</Text>
+          </Text>
+          {totalGiven > 0 ? <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>{t("18A in Feb")}</Text> : null}
+        </View>
+        <NL.SmallButton onPress={() => navigation.navigate("MemberTransactions")}>{t("Giving history")}</NL.SmallButton>
+      </View>
 
       {loading && !funds.length ? <LoadingCards count={2} /> : null}
       {funds.length ? (
@@ -16088,7 +16094,8 @@ function ProfileScreen({ navigation, route }) {
           right={<>
           <NL.Label>{t("Church")}</NL.Label>
           <NL.Card>
-            <NL.Row first illo="ob-cal" title={t("Monthly giving")} onPress={() => navigation.navigate("RecurringGivings")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row first illo="ob-statement" title={t("Giving history")} onPress={() => navigation.navigate("MemberTransactions")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
+            <NL.Row illo="ob-cal" title={t("Monthly giving")} onPress={() => navigation.navigate("RecurringGivings")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
             <NL.Row illo="ob-checklist" title={t("My pledges")} onPress={() => navigation.navigate("Pledges")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
             <NL.Row illo="ob-qr" title={t("My Churpay pass")} onPress={() => navigation.navigate("ChurpayPass")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} />
             {isChurchAdmin ? <NL.Row illo="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} right={<Text style={{ fontSize: nls(18), color: NLC.faint }}>›</Text>} /> : null}
