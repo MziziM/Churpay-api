@@ -46133,7 +46133,7 @@ async function loadAdminPayoutSummary(churchId) {
         end as bucket,
         net_to_church_amount
       from church_payouts
-      where church_id = $1
+      where church_id = $1 and status <> 'REPLACED'
     ) buckets
     where bucket is not null
     group by bucket
@@ -46336,7 +46336,7 @@ router.get(
       const from = typeof req.query.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.from.trim()) ? req.query.from.trim() : null;
       const to = typeof req.query.to === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to.trim()) ? req.query.to.trim() : null;
 
-      const where = ["p.church_id = $1"];
+      const where = ["p.church_id = $1", "p.status <> 'REPLACED'"]; // failed, then paid again as another payout in this list
       const params = [churchId];
       let idx = 2;
       if (status !== "ALL") {

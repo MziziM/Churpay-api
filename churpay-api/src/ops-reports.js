@@ -44,7 +44,7 @@ export async function buildDailyHealth() {
   for (const p of failedPayouts) problems.push(`Payout failed: ${p.name}, ${money(p.amount)}${p.reason ? `, ${clip(p.reason, 60)}` : ""}`);
   const stuckPayouts = await safe(() => db.manyOrNone(
     `select c.name, p.net_to_church_amount as amount, p.status from church_payouts p join churches c on c.id = p.church_id
-      where upper(p.status) not in ('SUCCESS', 'FAILED', 'REVERSED') and p.created_at < now() - interval '3 days' and p.church_id not in ${NOT_DEMO} limit 5`), []);
+      where upper(p.status) not in ('SUCCESS', 'FAILED', 'REVERSED', 'REPLACED') and p.created_at < now() - interval '3 days' and p.church_id not in ${NOT_DEMO} limit 5`), []);
   for (const p of stuckPayouts) problems.push(`Payout stuck for 3+ days: ${p.name}, ${money(p.amount)} (${String(p.status).toLowerCase()})`);
   const outbox = await safe(() => db.manyOrNone(
     `select channel, count(*)::int as n, max(last_error) as err from notification_outbox

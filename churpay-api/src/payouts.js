@@ -191,7 +191,8 @@ export async function upsertChurchPayout({ churchId, payout, source = "WEBHOOK",
       platform_fee_amount = excluded.platform_fee_amount,
       net_to_church_amount = coalesce(excluded.net_to_church_amount, church_payouts.net_to_church_amount),
       currency = excluded.currency,
-      status = excluded.status,
+      -- a failed payout that was paid again stays REPLACED when Paystack repeats the old failure
+      status = case when church_payouts.status = 'REPLACED' and excluded.status in ('FAILED','REVERSED') then 'REPLACED' else excluded.status end,
       failure_reason = excluded.failure_reason,
       bank_name = excluded.bank_name,
       bank_account_last4 = excluded.bank_account_last4,
@@ -372,6 +373,29 @@ async function updatePayoutNetFromLinkedTransactions(payoutId) {
   );
 }
 
+// Paystack pays a failed settlement again as a NEW settlement of the same amount. The newest failed payout of that
+// amount in the 45 days before this paid one is marked REPLACED, so it stops reading as money that did not arrive.
+export async function markReplacedPayout(paid = {}, t = db) {
+  if (!paid?.id || normalize(paid.status).toUpperCase() !== "SUCCESS" || !(Number(paid.net_to_church_amount) > 0)) return null;
+  return t.oneOrNone(
+    `
+    update church_payouts f
+    set status = 'REPLACED', replaced_by_payout_id = $1, updated_at = now()
+    where f.id = (
+      select x.id from church_payouts x
+      where x.church_id = $2 and x.id <> $1 and x.status in ('FAILED','REVERSED')
+        and x.campus_id is not distinct from $3
+        and x.net_to_church_amount = $4
+        and x.created_at < $5 and x.created_at >= $5::timestamptz - interval '45 days'
+      order by x.created_at desc limit 1
+    )
+    and not exists (select 1 from church_payouts r where r.replaced_by_payout_id = $1)
+    returning f.id
+    `,
+    [paid.id, paid.church_id, paid.campus_id || null, paid.net_to_church_amount, paid.created_at]
+  );
+}
+
 async function detachTransactionsFromPayout(payoutId) {
   if (!payoutId) return 0;
   const result = await db.result("delete from church_payout_transactions where payout_id=$1", [payoutId]);
@@ -423,6 +447,7 @@ export async function processPaystackTransferEvent({ payload = {}, eventName = "
     if (payout.netToChurchAmount === null) {
       row = (await updatePayoutNetFromLinkedTransactions(row.id)) || row;
     }
+    await markReplacedPayout(row).catch((err) => console.error("[payouts] replaced payout link failed", err?.message || err));
     if (shouldNotify) await sendPayoutSuccessEmail({ church, payout: row });
   } else if (payout.status === "FAILED" || payout.status === "REVERSED") {
     await detachTransactionsFromPayout(row.id);

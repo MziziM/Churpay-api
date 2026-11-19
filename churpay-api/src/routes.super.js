@@ -8188,7 +8188,7 @@ router.get("/payouts", requireSuperAdmin, supportFocus("churchId", "churchSearch
     const to = parseDate(req.query.to, true);
     const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 500);
     const offset = Math.max(Number(req.query.offset || 0), 0);
-    const where = ["1=1"];
+    const where = ["p.status <> 'REPLACED'"]; // failed, then paid again as another payout in this list
     const params = [];
     let idx = 1;
 
