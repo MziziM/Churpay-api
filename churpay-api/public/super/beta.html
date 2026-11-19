@@ -701,7 +701,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   var TX_COLS=[{label:'Giver',key:'giver'},{label:'Fund',key:'fund'},{label:'Method',key:'method'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'},{label:'Actions',render:refundActions}];
   var TABLE_COLUMNS={
     suProviderBody:[{label:'Provider',key:'provider'},{label:'Churches',key:'churches',align:'right'},{label:'Settled',key:'settled',align:'right'},{label:'Status',key:'status'}],
-    suPayoutsBody:[{label:'Church',key:'church'},{label:'Provider',key:'provider'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'}],
+    suPayoutsBody:[{label:'Church',key:'church'},{label:'Provider',key:'provider'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'},{label:'Actions',render:payoutActions}],
     suTxBody:[{label:'Church',key:'church'},{label:'Giver',key:'giver'},{label:'Method',key:'method'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'},{label:'Actions',render:refundActions}],
     suFundsBody:[{label:'Fund',key:'name'},{label:'Code',key:'code'},{label:'State',key:'state',status:true}],
     // the owner demo's directory (founder 2026-11-11 "church directory is too plain"): each church with its logo or
@@ -738,6 +738,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   function memberLastActive(m){ return formatDateShort(pick(m,'lastActiveAt','lastSeenAt','createdAt')); }
   // Refund is offered only on a payment that was received and has no refund yet (founder 2026-11-16: the "Didn't go
   // through" and "Refunds" tabs). Rows from other lists carry no bucket and keep the button.
+  // a failed payout the church was paid in a later, bigger payout: the owner says so and it leaves the list
+  function notOwnerSession(){ var r=String((live.profile&&live.profile.superRole)||'').toUpperCase(); return !!r && r!=='OWNER'; }
+  function payoutActions(row){ if(!row.failed || !row.id || notOwnerSession()) return make('span',''); return BetaTables.actionButtons([{label:'Paid later',action:'paid-later',cls:'ghost',extra:{'super-payout-paid-later':row.id,'payout-line':row.church+' · '+row.amount}}]); }
   function refundActions(row){ if(row.bucket && row.bucket!=='received') return make('span',''); return BetaTables.actionButtons([{label:'Refund',action:'refund',cls:'ghost',disabled:!row.id,extra:{'super-refund-id':row.id}}]); }
   function directoryChurchCell(c){
     var name=churchName(c), id=churchId(c);
@@ -2855,7 +2858,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     live.detailTransactions=[];
   }
   function platformPayoutRecord(p){
-    return { church:String(pick(p,'churchName','church_name','name')||'Church'), provider:labelize(pick(p,'provider','channel'),'Paystack'), amount:formatMoney(payoutAmountValue(p)), status:labelize(pick(p,'status','state'),'Pending') };
+    return { id:String(pick(p,'id')||''), failed:/^(FAILED|REVERSED)$/i.test(String(pick(p,'status','state')||'')), church:String(pick(p,'churchName','church_name','name')||'Church'), provider:labelize(pick(p,'provider','channel'),'Paystack'), amount:formatMoney(payoutAmountValue(p)), status:labelize(pick(p,'status','state'),'Pending') };
   }
 
   function previewOffset(offset, length, limit){
@@ -3574,6 +3577,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       if(retry){ ev.preventDefault(); ev.stopPropagation(); reloadSuperData(); return; }
       var exp=ev.target.closest && ev.target.closest('.exp');
       if(exp){ ev.preventDefault(); ev.stopPropagation(); activateExp(exp); return; }
+      var paidLater=ev.target.closest && ev.target.closest('[data-super-payout-paid-later]');
+      if(paidLater){ ev.preventDefault(); ev.stopPropagation(); markPayoutPaidLater(paidLater.getAttribute('data-super-payout-paid-later'), paidLater); return; }
       var refundAction=ev.target.closest && ev.target.closest('[data-super-refund-id]');
       if(refundAction){
         ev.preventDefault();
@@ -3820,6 +3825,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     return apiRequest('/api/super/email-bounces/'+encodeURIComponent(id)+'/resolve', { method:'POST', body:{} })
       .then(function(){ toast('Marked fixed'); return reloadSuperData(); })
       .catch(function(err){ toast((err&&err.message)||"Couldn't mark it fixed"); });
+  }
+  async function markPayoutPaidLater(payoutId, button){
+    var ok=await actionModal({ title:'Paid later', body:(button.getAttribute('data-payout-line')||'This payout')+' reached the church in a later payout.', okText:'Yes, it was paid' });
+    if(ok===null) return;
+    button.disabled=true;
+    try{ await apiRequest('/api/super/payouts/'+encodeURIComponent(payoutId)+'/paid-later', { method:'POST', body:{} }); toast('Marked as paid later'); reloadSuperData(); }
+    catch(err){ toast((err&&err.message)||"Couldn't mark it"); button.disabled=false; }
   }
   function resendPayoutNotice(payoutId){
     return apiRequest('/api/super/payouts/'+encodeURIComponent(payoutId)+'/resend-notice', { method:'POST', body:{} })

@@ -8073,6 +8073,31 @@ router.post("/payouts/:payoutId/resend-notice", requireSuperAdmin, async (req, r
   }
 });
 
+// A failed payout whose money reached the church inside a later, bigger payout: Churpay only links the two by itself
+// when the amounts are the same, because guessing could hide money that never arrived. The owner says so here.
+router.post("/payouts/:payoutId/paid-later", requireSuperOwner, async (req, res) => {
+  try {
+    const payoutId = String(req.params.payoutId || "").trim();
+    if (!isUuid(payoutId)) return res.status(400).json({ error: "Invalid payoutId" });
+    const payout = await db.oneOrNone(
+      "update church_payouts set status='REPLACED', updated_at=now() where id=$1 and status in ('FAILED','REVERSED') returning id, church_id, net_to_church_amount",
+      [payoutId]
+    );
+    if (!payout) return res.status(409).json({ error: "Only a payout that did not go through can be marked as paid later" });
+    await recordSuperAudit(req, {
+      action: "payout.marked_paid_later",
+      targetType: "church_payout",
+      targetId: payoutId,
+      churchId: payout.church_id,
+      metadata: { amount: Number(payout.net_to_church_amount || 0) },
+    });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("[super/payouts] paid later error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
   try {
     const overdue = await db.any(
