@@ -167,8 +167,8 @@ const imgs = 'image/jpeg,image/png,image/webp';
           <div class="grp">
             <span class="label">How members see you</span>
             <div class="f2">
-              <label class="ob-file"><span>Church logo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add your logo</b></span><input name="churchLogoDocument" type="file" accept={imgs} /></span></label>
-              <label class="ob-file"><span>Cover photo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add a cover photo</b></span><input name="churchCoverPhoto" type="file" accept={imgs} /></span></label>
+              <label class="ob-file"><span>Church logo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add your logo</b></span><input name="churchLogoDocument" type="file" accept={imgs} /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
+              <label class="ob-file"><span>Cover photo <em>optional</em></span><span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add a cover photo</b></span><input name="churchCoverPhoto" type="file" accept={imgs} /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
             </div>
             <label><span>Welcome line <em class="opt">optional</em></span><input name="welcomeLine" type="text" maxlength="140" autocomplete="off" placeholder="Welcome home. Sunday service at 09:00." /><small>One line members read under your church's name in the app.</small></label>
             <div class="ob-look" data-ob-look hidden>
@@ -179,7 +179,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
           </div>
           <div class="grp">
             <span class="label">Registration</span>
-            <label class="ob-file">CIPC or NPO registration<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the certificate</b></span><input name="cipcDocument" type="file" accept={accept} required /></span></label>
+            <label class="ob-file">CIPC or NPO registration<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the certificate</b></span><input name="cipcDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
             <div class="f2">
               <label>Registration number<input name="registrationNumber" type="text" autocomplete="off" required placeholder="2019/123456/08 or 123-456 NPO" /><small>As printed on the CIPC or NPO certificate.</small></label>
               <label><span>Representative's SA ID number <em class="opt">optional</em></span><input name="representativeIdNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="13 digits" /><small>Leave it blank if the representative has a passport.</small></label>
@@ -188,16 +188,16 @@ const imgs = 'image/jpeg,image/png,image/webp';
           <div class="grp">
             <span class="label">Papers</span>
             <div class="f3">
-              <label class="ob-file">Representative's ID<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add ID</b></span><input name="representativeIdDocument" type="file" accept={accept} required /></span></label>
-              <label class="ob-file">Proof of bank account<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="bankProofDocument" type="file" accept={accept} required /></span></label>
-              <label class="ob-file">Proof of address<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="proofOfAddressDocument" type="file" accept={accept} required /></span></label>
+              <label class="ob-file">Representative's ID<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add ID</b></span><input name="representativeIdDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
+              <label class="ob-file">Proof of bank account<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="bankProofDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
+              <label class="ob-file">Proof of address<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="proofOfAddressDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
             </div>
             <span class="label">Your authority to act for the church</span>
             <div class="ob-choice">
               <label><input type="radio" name="representativeAuthorityType" value="listed_on_registration" checked /><b>Listed on the registration papers</b><span>You appear on the church's CIPC or NPO documents.</span></label>
               <label><input type="radio" name="representativeAuthorityType" value="authorized_by_resolution" /><b>Authorised by church resolution</b><span>You are not on the papers; the church resolved that you act for it.</span></label>
             </div>
-            <label class="ob-file" data-resolution hidden>Authorisation letter or church resolution<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the letter</b></span><input name="representativeAuthorizationDocument" type="file" accept={accept} /></span></label>
+            <label class="ob-file" data-resolution hidden>Authorisation letter or church resolution<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the letter</b></span><input name="representativeAuthorizationDocument" type="file" accept={accept} /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
             <label class="ob-check"><input type="checkbox" name="bankProofFreshnessConfirmed" required /><span>The bank proof is in the church's name and not older than three months.</span></label>
             <label class="ob-check"><input type="checkbox" name="representativeAuthorityConfirmed" required /><span>I am authorised to act for this church.</span></label>
           </div>
@@ -349,6 +349,9 @@ const imgs = 'image/jpeg,image/png,image/webp';
 .ob-file .drop:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px}
 .ob-file.has-file .drop{border-style:solid;border-color:var(--teal);background:var(--teal-pale)}
 .ob-file[hidden]{display:none}
+/* a file added by mistake comes off again (founder 2026-11-19): the pill sits above the box's own file input */
+.ob-file .drop > span{flex:1;min-width:0}
+.ob-file .drop [data-file-remove]{position:relative;z-index:1;flex:none;align-self:center;background:#fff}
 /* the cover photo preview */
 .ob-look{display:grid;gap:12px;align-items:start;background:#F0F2F0;border-radius:16px;padding:14px}
 .ob-look[hidden]{display:none}
@@ -489,6 +492,12 @@ const imgs = 'image/jpeg,image/png,image/webp';
     form.querySelectorAll('input[type=file]').forEach((inp) => inp.addEventListener('change', () => {
       const lab = inp.closest('label'); const has = !!(inp.files && inp.files.length); lab.classList.toggle('has-file', has);
       const name = lab.querySelector('[data-fname]'); if (name) { if (!name.dataset.empty) name.dataset.empty = name.textContent; name.textContent = has ? inp.files[0].name : name.dataset.empty; }
+      const off = lab.querySelector('[data-file-remove]'); if (off) off.hidden = !has;
+    }));
+    // Remove takes the file off again; the box, the cover photo's previews and the logo follow the input's change
+    form.querySelectorAll('[data-file-remove]').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const inp = btn.closest('label').querySelector('input[type=file]'); inp.value = ''; inp.dispatchEvent(new Event('change', { bubbles: true })); if (e.detail === 0) inp.focus(); // keyboard keeps its place
     }));
     const resolutionField = $('[data-resolution]');
     form.querySelectorAll('[name="representativeAuthorityType"]').forEach((r) => r.addEventListener('change', () => { resolutionField.hidden = val('representativeAuthorityType') !== 'authorized_by_resolution'; }));
