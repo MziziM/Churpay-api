@@ -15126,7 +15126,7 @@
         { type:'Action', icon:'ti ti-file-import', title:'Import bank statement', detail:'Load CSV or PDF statement rows', tab:'giving', sub:'Bank imports', action:'importStatement' },
         { type:'Page', icon:'ti ti-cash', title:'Payouts', detail:'Review settlement rows', tab:'giving', sub:'Payouts' },
         { type:'Page', icon:'ti ti-report-analytics', title:'Reports', detail:'Open finance pack and statements', tab:'giving', sub:'Reports' },
-        { type:'Action', icon:'ti ti-user-plus', title:'Add member', detail:'Capture a member profile', tab:'people', sub:'Add member', action:'addMember' },
+        { type:'Action', icon:'ti ti-user-plus', title:'Add member', detail:'Capture a member profile', tab:'people', sub:'Members', action:'addMember' },
         { type:'Action', icon:'ti ti-send', title:'Broadcast', detail:'Send a church message', tab:'life', sub:'Broadcasts', action:'broadcast' },
         { type:'Action', icon:'ti ti-plug-connected', title:'Connect Paystack', detail:'Open payment setup', tab:'admin', sub:'Payments', action:'connectPaystack' }
       ];
@@ -15796,7 +15796,7 @@
       'people|congregation':{tab:'people',sub:'Members'},
       'people|this month':{refresh:true},
       'people|visitor follow-up':{tab:'people',sub:'Follow-ups'},
-      'people|groups':{tab:'people',sub:'Groups'},
+      'people|groups':{tab:'life',sub:'Groups'},
       'life|attendance by service':{tab:'life',sub:'Attendance'},
       'life|upcoming events':{tab:'life',sub:'Events'},
       'life|sunday':{refresh:true},
