@@ -22,7 +22,11 @@ export const planLabel = (code) => {
 const clean = (v, max = 160) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** The email to the rep. `monthCount` is how many of their churches have signed up this month, this one included. */
-export function repSignupEmailParts({ repFullName, churchName, town, planCode, contactName, signedUpAt, monthCount = 1, monthName = "", crmUrl }) {
+/**
+ * `copyFor` is the owner's name: the same email as the owner's own copy (founder 2026-11-20: "copy me always"), greeting
+ * the owner and saying which rep brought the church in.
+ */
+export function repSignupEmailParts({ repFullName, churchName, town, planCode, contactName, signedUpAt, monthCount = 1, monthName = "", crmUrl, copyFor = null }) {
   const church = clean(churchName) || "A church";
   const count = Math.max(1, Math.floor(Number(monthCount) || 1));
   const when = signedUpAt
@@ -30,20 +34,23 @@ export function repSignupEmailParts({ repFullName, churchName, town, planCode, c
     : "";
   return {
     subject: `${church} has signed up`,
-    recipientName: clean(repFullName).split(" ")[0] || "there",
+    recipientName: (copyFor !== null ? clean(copyFor) : clean(repFullName)).split(" ")[0] || "there",
     headline: `${church} has signed up`,
-    intro: count === 1
+    intro: copyFor !== null
+      ? `${clean(repFullName).split(" ")[0] || "A rep"} brought this one in: their ${count === 1 ? "first" : ordinal(count)} sign-up${monthName ? ` in ${monthName}` : " this month"}. This is your copy of the email they got.`
+      : count === 1
       ? `Well done. This is your first sign-up${monthName ? ` in ${monthName}` : " this month"}.`
       : `Well done. This is your ${ordinal(count)} sign-up${monthName ? ` in ${monthName}` : " this month"}.`,
     statusPill: "SALES · SIGNED UP",
     details: [
       ["Church", church],
+      copyFor !== null && clean(repFullName) ? ["Rep", clean(repFullName)] : null,
       clean(town) ? ["Town", clean(town)] : null,
       ["Plan", planLabel(planCode)],
       clean(contactName) ? ["Contact", clean(contactName)] : null,
       when ? ["Signed up", when] : null,
     ].filter(Boolean),
-    notes: ["Next: help them finish onboarding, so their first gift comes in."],
+    notes: copyFor !== null ? [] : ["Next: help them finish onboarding, so their first gift comes in."],
     actionLabel: "Open the church in the CRM",
     actionUrl: crmUrl,
     webBaseUrl: "https://churpay.com",

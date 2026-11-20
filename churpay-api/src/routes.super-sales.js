@@ -1029,6 +1029,16 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         const parts = repSignupEmailParts({ ...row, monthCount: month.n, monthName: month.name, crmUrl: `${base}/super/sales` });
         await sendEmail({ to: row.repEmail, ...buildBrandedInfoEmail(parts) });
         await notifyRep(db, { to: row.repEmail, leadId: row.leadId, kind: "SIGNUP", title: parts.headline, body: parts.intro }).catch(() => {});
+        // the owner's copy (founder 2026-11-20: "copy me always"): every portal owner, unless the owner is the rep.
+        // A copy that fails never sends the rep's email a second time.
+        const owners = await db.any(
+          `select lower(c.email) as email, coalesce((select r.full_name from sales_reps r where lower(r.email) = lower(c.email) limit 1), '') as name
+             from super_admin_credentials c
+            where upper(coalesce(c.super_role, '')) = 'OWNER' and lower(c.email) <> $1`, [row.repEmail]).catch(() => []);
+        for (const owner of owners) {
+          await sendEmail({ to: owner.email, ...buildBrandedInfoEmail(repSignupEmailParts({ ...row, monthCount: month.n, monthName: month.name, crmUrl: `${base}/super/sales`, copyFor: owner.name })) })
+            .catch((err) => console.error("[super/sales] sign-up copy failed", err?.message || err));
+        }
       } catch (err) {
         // not sent: free it so the next sync tries again
         await db.none(`update church_onboarding_requests set rep_signup_email_at = null where id = $1`, [row.id]).catch(() => {});

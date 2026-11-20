@@ -55,3 +55,17 @@ test("it goes once, to the rep who owns the church, at the moment of the sign-up
   assert.match(sql, /add column if not exists rep_signup_email_at timestamptz/);
   assert.match(sql, /update church_onboarding_requests set rep_signup_email_at = now\(\) where rep_signup_email_at is null/);
 });
+
+test("the owner is always copied, with who brought the church in (founder 2026-11-20: copy me always)", () => {
+  const copy = repSignupEmailParts({ repFullName: "Sine Mokoena", churchName: "Faith Tabernacle", town: "Soweto", planCode: "GROWTH", monthCount: 3, monthName: "November", crmUrl: "x", copyFor: "Mzwakhe Mzizi" });
+  assert.equal(copy.recipientName, "Mzwakhe");
+  assert.equal(copy.subject, "Faith Tabernacle has signed up");
+  assert.equal(copy.intro, "Sine brought this one in: their 3rd sign-up in November. This is your copy of the email they got.");
+  assert.deepEqual(copy.details.slice(0, 2), [["Church", "Faith Tabernacle"], ["Rep", "Sine Mokoena"]]);
+  assert.deepEqual(copy.notes, []);
+  assert.equal(repSignupEmailParts({ repFullName: "Sine", churchName: "A", crmUrl: "x", copyFor: "" }).recipientName, "there");
+  const crm = read("src/routes.super-sales.js");
+  assert.match(crm, /upper\(coalesce\(c\.super_role, ''\)\) = 'OWNER' and lower\(c\.email\) <> \$1/);
+  assert.match(crm, /copyFor: owner\.name/);
+  assert.match(crm, /sign-up copy failed/);
+});
