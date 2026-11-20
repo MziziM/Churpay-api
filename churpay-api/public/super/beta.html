@@ -2339,7 +2339,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var existing=arrayOf(request.bankAccounts);
     var payload=await formModal({
       title:existing.length?'Edit bank details':'Add bank details',
-      detail:'The settlement account for '+onbName(request)+'. The account holder must match the church. After saving, press Verify to check it with Paystack; approval connects Paystack to the verified account.',
+      detail:'The settlement account for '+onbName(request)+'. The account holder must match the church. After saving, press Confirm bank account once the bank letter matches.',
       submitText:'Save bank details',
       fields:bankAccountFields(existing)
     });
@@ -2348,7 +2348,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     if(!accounts.length){ toast('Add at least one bank account'); return; }
     if(!bankAccountsChanged(existing, accounts)){ toast('No changes to the bank details'); return; }
     await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id),{method:'PATCH',body:{bankAccounts:accounts}});
-    toast('Bank details saved · press Verify to check them');
+    toast('Bank details saved · press Confirm bank account when the letter matches');
     await loadSuperOnboardingDetail(id);
     await reloadSuperData();
   }
@@ -2561,7 +2561,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     editBank.setAttribute('data-onb-id',id);
     bankActions.appendChild(editBank);
     bankAccounts.forEach(function(acct,idx){
-      var b=make('button','btn ghost',(acct.verificationStatus==='verified'?'Re-verify ':'Verify ')+'account '+(idx+1));
+      // founder 2026-11-20: "bank changed but nothing that say confirm when account is okay": the button said "Verify
+      // account 1". It now says what it does, and is the dark button while the account still needs confirming.
+      var one=bankAccounts.length===1, done=acct.verificationStatus==='verified';
+      var b=make('button','btn '+(done?'ghost':'primary'),done?(one?'Confirm bank account again':'Confirm account '+(idx+1)+' again'):(one?'Confirm bank account':'Confirm account '+(idx+1)));
       b.type='button';
       b.setAttribute('data-super-onb-action','verify-onb-bank');
       b.setAttribute('data-onb-id',id);

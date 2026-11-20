@@ -39,7 +39,7 @@ test("readiness: ready only when every check approval makes has passed; says wha
   const notChecked = onboardingReadiness(request, [{ isPrimary: true, verificationStatus: null }]);
   assert.equal(notChecked.ready, false);
   assert.equal(notChecked.open, 1);
-  assert.match(notChecked.checks.find((c) => c.key === "bank").fix, /Verify/);
+  assert.match(notChecked.checks.find((c) => c.key === "bank").fix, /Confirm bank account/);
   const mismatch = onboardingReadiness(request, [{ isPrimary: true, verificationStatus: "name_mismatch", verificationError: "The account is in a person's name." }]);
   assert.equal(mismatch.checks.find((c) => c.key === "bank").fix, "The account is in a person's name.");
   const byResolution = onboardingReadiness({ ...request, representativeAuthorityType: "authorized_by_resolution" }, [{ isPrimary: true, verificationStatus: "verified" }]);
@@ -52,4 +52,14 @@ test("the list says what is still to fix, not only how many (founder 2026-11-20)
   assert.equal(r.open, 2);
   assert.deepEqual(r.openShort, ["Email not confirmed", "Bank account not confirmed"]);
   for (const c of r.checks) assert.ok(c.short, c.key);
+});
+
+test("the bank account's button says Confirm, and the lines that point to it use the same words (founder 2026-11-20)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../public/super/beta.html", import.meta.url), "utf8");
+  assert.match(page, /one\?'Confirm bank account':'Confirm account '\+\(idx\+1\)/);
+  assert.match(page, /'Confirm bank account again'/);
+  assert.doesNotMatch(page, /press Verify|'Re-verify '/);
+  const open = onboardingReadiness({}, [{ isPrimary: true, verificationStatus: null }]).checks.find((c) => c.key === "bank");
+  assert.match(open.fix, /press Confirm bank account\.$/);
 });
