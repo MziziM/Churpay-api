@@ -34,5 +34,11 @@
     "title": "Change a church login's email",
     "body": "A church login's email can now be changed: Admin, Access, More, Change email. The new address confirms it; the password stays the same.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-20T20:00:00+02:00",
+    "title": "Visitor follow-ups you can see",
+    "body": "Visitor check-in in the portal now asks about WhatsApp, and People, Follow-ups shows each message sent to a visitor and the phone to call.",
+    "audience": "ALL"
   }
 ]
