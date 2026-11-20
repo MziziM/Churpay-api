@@ -856,7 +856,9 @@ const imgs = 'image/jpeg,image/png,image/webp';
         }
         if (!r.ok) throw new Error(j?.error || 'Could not read the status.');
         const d = j?.data || {};
-        const rows = [['Church', d.churchName], ['Status', d.verificationStatus], ['Plan', d.subscriptionPlanLabel || d.subscriptionPlanCode], ['Bank', d.primaryBankName ? `${d.primaryBankName}${d.bankAccountLast ? ' ····' + d.bankAccountLast : ''}` : ''], ['Documents', [d.cipcFilename, d.representativeIdFilename, d.proofOfAddressFilename, d.bankConfirmationFilename].filter(Boolean).length + ' received']];
+        // an email already verified has no code to type
+        if (d.adminEmailVerified === true) { root.querySelectorAll('[data-verify]').forEach((v) => { v.hidden = true; }); if (/verify/i.test(root.querySelector('[data-after-sub]').textContent)) root.querySelector('[data-after-sub]').textContent = String(d.verificationStatus || '').toLowerCase() === 'pending' ? 'Churpay is reviewing the application.' : ''; }
+        const rows =[['Church', d.churchName], ['Status', d.verificationStatus], ['Plan', d.subscriptionPlanLabel || d.subscriptionPlanCode], ['Bank', d.primaryBankName ? `${d.primaryBankName}${d.bankAccountLast ? ' ····' + d.bankAccountLast : ''}` : ''], ['Documents', [d.cipcFilename, d.representativeIdFilename, d.proofOfAddressFilename, d.bankConfirmationFilename].filter(Boolean).length + ' received']];
         const track = root.querySelector('[data-track]'); track.hidden = false;
         track.innerHTML = rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${String(v).replace(/</g, '&lt;')}</dd></div>`).join('');
       } catch (err) { afterSay((err && err.message) || 'Could not read the status.', 'err'); }
@@ -868,7 +870,41 @@ const imgs = 'image/jpeg,image/png,image/webp';
     const params = new URLSearchParams(location.search);
     // the API's emails link ?requestId=<id> (received, approved, not approved); the page's own links use ?request=
     const linkedRequest = params.get('request') || params.get('requestId');
-    if (linkedRequest) { request = { id: linkedRequest, email: (params.get('email') || '').toLowerCase(), expiresAt: '' }; form.hidden = true; after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email || 'your admin email'; checkStatus(); }
+    if (linkedRequest) {
+      request = { id: linkedRequest, email: (params.get('email') || '').toLowerCase(), expiresAt: '' }; form.hidden = true; after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email || 'your admin email';
+      // the form is finished: no step is "current" (founder 2026-11-20: the link from the email opened with step 1
+      // lit and a code to type, and a church read it as starting from scratch)
+      stops.forEach((s) => { s.classList.add('done'); s.classList.remove('on'); s.removeAttribute('aria-current'); });
+      // the email's Verify Email button carries a key: it verifies here, with no code to type
+      const linkToken = params.get('token') || '';
+      (async () => {
+        if (linkToken) {
+          afterSay('Verifying your email…');
+          let j = {}; let ok = false;
+          try {
+            const r = await fetch(`${API}/api/public/church-onboarding/${encodeURIComponent(request.id)}/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: request.email, token: linkToken }) });
+            j = await r.json().catch(() => ({})); ok = r.ok;
+          } catch (_e) { j = { error: 'We could not reach Churpay. Check your connection and open the link again.' }; }
+          try { history.replaceState(null, '', `${location.pathname}?requestId=${encodeURIComponent(request.id)}`); } catch (_e) {}
+          if (ok) {
+            afterSay('Email verified. Your application is now in review; we email you when it is approved.', 'ok');
+            root.querySelector('[data-after-title]').textContent = 'Email verified.'; root.querySelector('[data-after-sub]').textContent = 'Churpay is reviewing the application.';
+            root.querySelectorAll('[data-verify]').forEach((v) => { v.hidden = true; });
+          } else if (/expired/i.test(String(j.error || ''))) {
+            // a link lasts 20 minutes: send a fresh code once, so the church carries on here without asking us
+            const sentKey = 'churpay.onboarding.relinked.' + request.id; let sentBefore = false;
+            try { sentBefore = sessionStorage.getItem(sentKey) === '1'; sessionStorage.setItem(sentKey, '1'); } catch (_e) {}
+            let resent = false;
+            if (!sentBefore) {
+              try { const r2 = await fetch(`${API}/api/public/church-onboarding/${encodeURIComponent(request.id)}/resend-verification`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: request.email }) }); resent = r2.ok; } catch (_e) {}
+            }
+            afterSay(resent ? 'That link had expired, so we emailed you a new code. Type it here.' : 'That link has expired. Press Resend code for a new one.', resent ? 'ok' : 'err');
+          } else afterSay(j.error || 'That link did not work. Type the code from the email, or press Resend code.', 'err');
+        }
+        await checkStatus();
+        window.scrollTo({ top: after.getBoundingClientRect().top + window.scrollY - 96 }); // clear of the page's top bar
+      })();
+    }
     else if (restoreDraft()) { show(1, true); } else { show(1, true); }
     // fill only the empty boxes from the rep's code: what the church typed or saved stays
     if (signupRef && !linkedRequest) {
