@@ -170,6 +170,7 @@ import { fileURLToPath } from "node:url";
 import {
   DEVICE_PIN_HINT,
   DEVICE_USERNAME_HINT,
+  deviceUsernameIdeas,
   normalizeDevicePin,
   normalizeDeviceUsername,
 } from "./device-credentials.js";
@@ -21907,8 +21908,18 @@ router.post(
       });
 
       if (result?.conflict) {
+        // founder 2026-11-20: "it says the username already used and i dont see it": it is another church's or a
+        // person's, which this admin cannot see, so say that and offer one that is free
+        const church = await db.oneOrNone("select join_code from churches where id = $1", [churchId]).catch(() => null);
+        const ideas = deviceUsernameIdeas(username, church?.join_code);
+        const taken = ideas.length
+          ? await db.manyOrNone("select lower(username) as username from members where lower(coalesce(username, '')) in ($1:csv)", [ideas]).catch(() => [])
+          : [];
+        const free = ideas.find((idea) => !taken.some((row) => row.username === idea)) || null;
         return res.status(409).json({
-          error: "That username is already in use. Choose another username for this church device.",
+          error: `“${username}” is already used at another church or by a person. Usernames are shared by every church on Churpay.${free ? ` Try ${free}.` : " Add your church's name to it."}`,
+          code: "DEVICE_USERNAME_TAKEN",
+          suggestion: free,
         });
       }
 

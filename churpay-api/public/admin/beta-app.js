@@ -7691,7 +7691,7 @@
       var accountantTabs = arrayOf(live.portalSettings && live.portalSettings.accountantTabs);
       renderMiniCard(card, [
         ['Staff with a role', formatCount(staff.length)],
-        ['Kiosk and children logins', formatCount(devices.length)],
+        ['Device logins', formatCount(devices.length)],
         ['Offering counters', formatCount(counters.filter(function(row){ return row.hasCounterPin; }).length)],
         ['Accountant tabs', accountantTabs.length ? accountantTabs.map(labelize).join(', ') : 'Default']
       ]);
@@ -7719,7 +7719,7 @@
           {label:'Actions', render:function(row){ return actionButtons([{label:'Change', action:'staff-branches-edit', id:row.memberId}]); }}
         ], staffBranches, 'No staff, pastors or kiosk tablets yet.');
       }
-      appendPageSubhead(card, 'Kiosk and children logins', 'Restricted usernames and PINs for the door, kids and visitor desks.');
+      appendPageSubhead(card, 'Device logins', 'Restricted usernames and PINs for the door, kids and visitor desks and card machines.');
       appendGeneratedTable(card, [
         {label:'Access', render:function(row){ return row.fullName || row.name || row.username || 'Desk access'; }},
         {label:'Mode', render:function(row){ return labelize(row.deviceMode || row.mode || '-'); }},
