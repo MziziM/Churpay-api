@@ -14,6 +14,7 @@ import superRoutes from "./routes.super.js";
 import { createPasskeysRouter } from "./passkeys.js";
 import publicRoutes from "./routes.public.js";
 import publicFeedbackRoutes from "./routes.public-feedback.js";
+import publicDocumentAskRoutes from "./routes.onboarding-document-asks.js";
 import publicProposalRoutes from "./routes.public-proposals.js";
 import { createBroadcastPixelRouter } from "./routes.super-broadcasts.js";
 import authRoutes from "./routes.auth.js";
@@ -1396,6 +1397,11 @@ app.get("/g/:joinCode", (req, res) => {
   sendGivePage(req, res);
 });
 // A church's rating and "where can we improve" form, from the link a sales rep sent (routes.public-feedback.js)
+// A church sends a sign-up document again from the link in its email (routes.onboarding-document-asks.js).
+// Under /f/ because nginx already passes /f/ to the API.
+app.get("/f/d/:token", (_req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "onboarding-documents.html"));
+});
 app.get("/f/:token", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "feedback.html"));
 });
@@ -1512,6 +1518,7 @@ app.use("/api/auth", authRoutes);
 app.use("/auth", authRoutes);
 // Ratings from church pastors and admins, asked for by the sales reps (/f/<token>).
 app.use("/api/public/feedback", publicFeedbackRoutes);
+app.use("/api/public/onboarding-documents", publicDocumentAskRoutes);
 app.use("/api/public/proposals", publicProposalRoutes);
 app.use("/api/public/broadcasts", createBroadcastPixelRouter({ db })); // owner messages: who opened them
 app.use("/api/public", publicRoutes);

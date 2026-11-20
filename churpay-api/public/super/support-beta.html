@@ -687,7 +687,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   function onbStatus(row){ return labelize(pick(row,'status','reviewStatus','state'),'Submitted')||'Submitted'; }
   function onbDate(row){ return formatDateShort(pick(row,'submittedAt','createdAt','submitted_at','created_at')); }
   function onbId(row){ return String(pick(row,'requestId','id','request_id')||''); }
-  function onbBucket(row){ var s=String(onbStatus(row)).toLowerCase(); if(s.indexOf('approv')>=0) return 'approved'; if(s.indexOf('info')>=0||s.indexOf('resubmit')>=0||s.indexOf('need')>=0) return 'needsinfo'; return 'pending'; }
+  function onbBucket(row){ var s=String(onbStatus(row)).toLowerCase(); if(s.indexOf('approv')>=0) return 'approved'; if(Number(row&&row.documentsWaiting)>0) return 'needsinfo'; if(s.indexOf('info')>=0||s.indexOf('resubmit')>=0||s.indexOf('need')>=0) return 'needsinfo'; return 'pending'; }
   function ticketId(row){ return String(pick(row,'id','ticketId')||''); }
   function ticketChurch(row){ return String(pick(row,'churchName','church_name')||'General support').trim()||'General support'; }
   function ticketSubject(row){ return String(pick(row,'subject','issue','title')||'Support ticket').trim()||'Support ticket'; }
@@ -1070,7 +1070,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var request=(detail&&detail.request)||detail||{};
     var title=onbName(request);
     node.appendChild(listItem('file-certificate', title, onbContact(request)+' · '+onbStatus(request), onbDate(request)));
-    var docs=make('div','qa'); docs.style.marginTop='8px';
+    var asks=arrayOf(request.documentAsks);
     [
       ['CIPC','cipc'],
       ['Bank proof','bank'],
@@ -1078,11 +1078,18 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       ['Proof of address','proof-of-address'],
       ['Authorization','representative-authorization']
     ].forEach(function(d){
+      var docs=make('div','qa'); docs.style.marginTop='8px'; docs.style.alignItems='center';
       var a=make('a','btn ghost',d[0]);
       a.href='/api/super/church-onboarding/'+encodeURIComponent(onbId(request))+'/documents/'+encodeURIComponent(d[1])+'?inline=1';
       a.target='_blank'; a.rel='noopener'; docs.appendChild(a);
+      // "this document is not okay": the church gets an email with a link to send the right file (founder 2026-11-20)
+      var no=make('button','btn ghost','Not okay'); no.type='button';
+      no.setAttribute('data-onb-action','doc-ask'); no.setAttribute('data-onb-id',onbId(request)); no.setAttribute('data-onb-doc',d[1]); no.setAttribute('data-onb-name',title);
+      docs.appendChild(no);
+      var ask=null; asks.forEach(function(x){ if(x.documentType===d[1] && (!ask || new Date(x.askedAt)>new Date(ask.askedAt))) ask=x; });
+      if(ask) docs.appendChild(make('span','sub',ask.receivedAt?('New file '+formatDateShort(ask.receivedAt)):ask.replacedAt?'':('Asked '+formatDateShort(ask.askedAt)+' · '+ask.reason)));
+      node.appendChild(docs);
     });
-    node.appendChild(docs);
   }
 
   async function handleOnboardingAction(btn){
@@ -1096,6 +1103,20 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         var detail=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id));
         renderOnboardingDetailBox(detail);
         toast('Loaded '+name);
+      } else if(action==='doc-ask'){
+        var docType=btn.getAttribute('data-onb-doc');
+        var data=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/document-asks');
+        var doc=arrayOf(data&&data.catalogue).filter(function(d){ return d.type===docType; })[0];
+        if(!doc){ toast('That document cannot be asked for.'); return; }
+        var payload=await formModal({title:doc.label+' is not okay',submitText:'Send email',fields:[
+          {key:'reasonCode',label:'What is wrong',type:'select',required:true,wide:true,options:doc.reasons.map(function(r){ return {value:r.code,label:r.text}; })},
+          {key:'note',label:'Anything to add',type:'textarea',rows:3,wide:true}
+        ]});
+        if(!payload) return;
+        var sent=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/document-asks',{method:'POST',body:{documentType:docType,reasonCode:payload.reasonCode,note:payload.note}});
+        toast('Email sent to '+((sent&&sent.sentTo)||'the church'));
+        renderOnboardingDetailBox(await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)));
+        await reloadSupportData();
       } else if(action==='resend'){
         var ok=await actionModal({title:'Resend verification email',body:'Send a fresh onboarding verification email for '+name+'?',okText:'Send'});
         if(!ok) return;

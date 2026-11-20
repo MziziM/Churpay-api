@@ -59,6 +59,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   .doc-card p{margin:2px 0 0;color:var(--muted);font-size:12px;line-height:1.35;word-break:break-word}
   .doc-actions{display:flex;gap:6px;flex-wrap:wrap}
   .doc-actions .btn{padding:7px 10px;font-size:11px}
+  .doc-card p.doc-ask{margin:0;color:var(--ink)}
   .doc-pills{display:flex;gap:5px;flex-wrap:wrap}
   .doc-preview-frame{width:100%;height:min(72vh,760px);border:0;border-radius:12px;background:var(--card)}
   .doc-preview-card{padding:10px}
@@ -2109,6 +2110,26 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var ready=!!filename || Number(bytes||0)>0;
     return { filename:String(filename||''), mime:String(mime||''), bytes:Number(bytes||0), ready:ready };
   }
+  function onbLatestAsk(request,type){
+    var found=null;
+    arrayOf(request&&request.documentAsks).forEach(function(a){ if(a.documentType===type && (!found || new Date(a.askedAt)>new Date(found.askedAt))) found=a; });
+    return found;
+  }
+  // "This document is not okay": a ready-made reason, an email to the church with a link to send the right file
+  // (founder 2026-11-20). The server keeps the reasons (src/onboarding-document-asks.js).
+  async function askOnboardingDocument(id,type){
+    var data=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/document-asks');
+    var doc=arrayOf(data&&data.catalogue).filter(function(d){ return d.type===type; })[0];
+    if(!doc) throw new Error('That document cannot be asked for.');
+    var payload=await formModal({title:doc.label+' is not okay',submitText:'Send email',fields:[
+      {key:'reasonCode',label:'What is wrong',type:'select',required:true,wide:true,options:doc.reasons.map(function(r){ return {value:r.code,label:r.text}; })},
+      {key:'note',label:'Anything to add',type:'textarea',rows:3,wide:true}
+    ]});
+    if(!payload) return false;
+    var res=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/document-asks',{method:'POST',body:{documentType:type,reasonCode:payload.reasonCode,note:payload.note}});
+    toast('Email sent to '+((res&&res.sentTo)||'the church'));
+    return true;
+  }
   function onbDocUrl(id,type,inline){
     return '/api/super/church-onboarding/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(type)+(inline?'?inline=1':'');
   }
@@ -2431,12 +2452,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       title.appendChild(make('h4','',doc.label));
       title.appendChild(make('p','',info.ready?(info.filename||doc.type)+' · '+(formatBytes(info.bytes)||info.mime||'uploaded'):'No uploaded file found'));
       cardHead.appendChild(title);
-      cardHead.appendChild(statusChip(info.ready?'Uploaded':'Missing',info.ready?'ok':'pending'));
+      // the newest "not okay" message for this document: waiting on the church, or the church has sent a new file
+      var ask=onbLatestAsk(request,doc.type);
+      var askOpen=ask && !ask.receivedAt && !ask.replacedAt;
+      cardHead.appendChild(statusChip(askOpen?'Asked again':(ask&&ask.receivedAt?'New file':(info.ready?'Uploaded':'Missing')),askOpen?'pending':((ask&&ask.receivedAt)||info.ready?'ok':'pending')));
       card.appendChild(cardHead);
+      if(ask) card.appendChild(make('p','doc-ask',ask.receivedAt?('New file '+formatDateShort(ask.receivedAt)+' · asked: '+ask.reason):('Asked '+formatDateShort(ask.askedAt)+' · '+ask.reason+(ask.emailOk===false?' · email not sent':''))));
       var actions=make('div','doc-actions');
       actions.appendChild(onbDocButton('Preview','doc-preview',id,doc.type,!info.ready));
       actions.appendChild(onbDocButton('Download','doc-download',id,doc.type,!info.ready));
       if(opts.allowReplace!==false) actions.appendChild(onbDocButton(info.ready?'Replace':'Upload','doc-replace',id,doc.type,false,'ghost'));
+      if(opts.allowReplace!==false) actions.appendChild(onbDocButton('Not okay','doc-ask',id,doc.type,false,'ghost'));
       card.appendChild(actions);
       docs.appendChild(card);
     });
@@ -2578,6 +2604,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         await previewOnboardingDocument(id,docType);
       } else if(action==='doc-download'){
         await downloadOnboardingDocument(id,docType);
+      } else if(action==='doc-ask'){
+        if(await askOnboardingDocument(id,docType)) await loadSuperOnboardingDetail(id);
       } else if(action==='doc-replace'){
         await replaceOnboardingDocument(id,docType);
         await reloadSuperData();

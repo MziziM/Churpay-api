@@ -1,5 +1,6 @@
 import { applyOnboardingLook } from "./church-look.js";
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
+import { createOnboardingDocumentAsksRouter, listDocumentAsks } from "./routes.onboarding-document-asks.js";
 import { applyBranchPriceToCardSubscription, branchPriceCheck } from "./branch-billing.js";
 import { createSalesCrmRouter } from "./routes.super-sales.js";
 import { createFinanceRouter } from "./routes.super-finance.js";
@@ -4869,9 +4870,19 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
       [...params, limit, offset]
     );
 
+    // sign-ups waiting on the church: a document was asked for again and has not come yet
+    const waitingRows = rows.length
+      ? await db.manyOrNone(
+          `select request_id as id, count(*)::int as waiting from church_onboarding_document_asks
+           where request_id = any($1::uuid[]) and received_at is null and replaced_at is null and expires_at > now() group by request_id`,
+          [rows.map((row) => row.id)]
+        ).catch(() => [])
+      : [];
+    const waitingBy = new Map(waitingRows.map((w) => [String(w.id), w.waiting]));
     return res.json({
       requests: rows.map((row) => ({
         ...row,
+        documentsWaiting: waitingBy.get(String(row.id)) || 0,
         churchSizeCategory: normalizeOnboardingChurchSizeCategory(row.churchSizeCategory),
         churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(row.churchSizeCategory),
         // what approval will ask, worked out ahead so the list says "Ready to approve" or what is left
@@ -5230,6 +5241,8 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
     request.representativeIdNumberMasked = maskIdNumber(request.representativeIdNumberRaw);
     delete request.representativeIdNumberRaw;
     request.readiness = onboardingReadiness(request, bankAccounts);
+    // what the church was asked to send again, newest first (the document cards show it)
+    request.documentAsks = await listDocumentAsks(requestId).catch(() => []);
 
     return res.json({ request });
   } catch (err) {
@@ -10949,6 +10962,7 @@ router.get("/audit-logs", requireSuperOwner, async (req, res) => {
 });
 
 router.use(createSupportRepliesRouter({db,requireSuperAdmin}));
+router.use(createOnboardingDocumentAsksRouter({ requireSuperAdmin, recordSuperAudit })); // "this document is not okay" (2026-11-20)
 router.use(createSalesCrmRouter({ db, requireSuperRole }));
 router.use(createFinanceRouter({ db, requireSuperRole }));
 router.use(createBoardRouter({ db, requireSuperRole })); // the owner's Board (2026-10-10)

@@ -25,7 +25,7 @@
   function me() { return String((L().profile && L().profile.email) || '').toLowerCase(); }
   function onbState(r) { return String(r.verificationStatus || r.verification_status || r.status || 'SUBMITTED').toLowerCase(); }
   // the same three buckets the page's own pills use
-  function onbBucket(r) { var s = onbState(r); if (s.indexOf('approv') >= 0) return 'approved'; if (s.indexOf('info') >= 0 || s.indexOf('resubmit') >= 0 || s.indexOf('need') >= 0) return 'needsinfo'; if (s.indexOf('reject') >= 0 || s.indexOf('declin') >= 0) return 'closed'; return 'pending'; }
+  function onbBucket(r) { var s = onbState(r); if (s.indexOf('approv') >= 0) return 'approved'; if (Number(r && r.documentsWaiting) > 0) return 'needsinfo'; if (s.indexOf('info') >= 0 || s.indexOf('resubmit') >= 0 || s.indexOf('need') >= 0) return 'needsinfo'; if (s.indexOf('reject') >= 0 || s.indexOf('declin') >= 0) return 'closed'; return 'pending'; }
   function onb(bucket) { return arr(L().onboarding).filter(function (r) { return onbBucket(r) === bucket; }); }
   function onbName(r) { return r.churchName || r.church_name || 'Church'; }
   function anomalies() { return arr(L().anomalies); }
