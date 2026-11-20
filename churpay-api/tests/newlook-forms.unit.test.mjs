@@ -87,3 +87,15 @@ test("the church portal's own pop-ups use the new form look", () => {
   assert.match(css, new RegExp(at + " > \\.mf :is\\(\\.dark,\\.primary,\\.solid,button\\[type=submit\\],\\.btn:not\\(\\.ghost\\)\\)\\{background:var\\(--action,#121514\\)!important"));
   assert.match(css, new RegExp(at + " label\\.fld\\.half \\+ label\\.fld\\.half \\+ label\\.fld\\.half\\{margin-left:0!important\\}"));
 });
+
+// Founder 2026-11-20: "When editing churches on super the modal appears behind and even when try to send them email for
+// verification code". The form look set pop-up forms to layer 1200, under an open church record (9997) or sign-up record (9999).
+test("a pop-up form opens above an open record", () => {
+  const z = (text, selector) => Number((text.split(selector)[1] || "").match(/z-index:(\d+)/)?.[1]);
+  const form = z(read("public/assets/newlook/forms.css"), "body .beta-full-panel.beta-form-panel.is-form{");
+  for (const page of ["public/super/beta.html", "public/super/sales-beta.html", "public/super/support-beta.html", "public/super/team-beta.html"]) {
+    const html = read(page);
+    assert.ok(form > z(html, ".beta-full-panel{"), `${page}: form above a full page`);
+    assert.ok(form > z(html, ".beta-form-panel{"), `${page}: form above a record sheet`);
+  }
+});
