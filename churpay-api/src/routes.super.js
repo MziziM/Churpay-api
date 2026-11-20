@@ -1830,9 +1830,14 @@ export async function ensureOnboardingPastorMember(t, { churchId, fullName, phon
   const normalizedPhone = normalizePhone(phone);
   const normalizedEmail = normalizeEmail(email);
   if (!name || (!normalizedPhone && !normalizedEmail)) return { status: "skipped" };
+  // The church's admin login is not a person (founder 2026-11-20: Faith Tabernacle's admin email was changed to the
+  // pastor's email, "what is going to pastors profile?"). When the pastor's email is the church login's email, the
+  // login keeps the email and the pastor still gets their own profile, found or made by phone. Before this the login
+  // itself was taken for the pastor and no pastor profile was made.
   const existing = await t.oneOrNone(
     `select id, church_id, role from members
       where deleted_at is null
+        and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         and ((coalesce($1::text, '') <> '' and coalesce(phone, '') = $1::text)
           or (coalesce($2::text, '') <> '' and lower(coalesce(email, '')) = lower($2::text)))
       order by created_at asc limit 1`,
@@ -1853,13 +1858,17 @@ export async function ensureOnboardingPastorMember(t, { churchId, fullName, phon
     );
     return { status: role === "pastor" ? "already_pastor" : "promoted", memberId: existing.id };
   }
+  // an email can belong to one account: if a church login (or a tablet) already has it, the pastor's profile is made
+  // by phone alone, and with no phone there is nothing to make it from
+  const emailTaken = normalizedEmail ? await t.oneOrNone("select 1 from members where lower(email) = lower($1) limit 1", [normalizedEmail]) : null;
+  if (emailTaken && !normalizedPhone) return { status: "email_is_church_login" };
   await assertChurchCanAddMember(t, churchId);
   const placeholder = await bcrypt.hash(crypto.randomUUID(), 10);
   const created = await t.one(
     `insert into members (full_name, phone, email, password_hash, role, church_id, staff_title, created_at, updated_at)
      values ($1, nullif($2, ''), nullif($3, ''), $4, 'pastor', $5, 'Senior pastor', now(), now())
      returning id`,
-    [name, normalizedPhone || null, normalizedEmail || null, placeholder, churchId]
+    [name, normalizedPhone || null, emailTaken ? null : normalizedEmail || null, placeholder, churchId]
   );
   // Unclaimed until the pastor signs in to the app with this phone, like people the office adds.
   await t.none("savepoint pastor_claim");

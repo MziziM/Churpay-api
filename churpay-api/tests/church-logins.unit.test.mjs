@@ -43,3 +43,13 @@ test("church sign-up asks for the church's email and approval makes it a church 
   assert.match(fn, /'admin', \$4, 'OFFICE', \$5, true/);
   assert.match(fn, /return createOrPromoteAdminMember\(t,/); // a request from before keeps the old way
 });
+
+test("a pastor whose email is the church login's email still gets their own profile (founder 2026-11-20)", async () => {
+  const sup = await read("../src/routes.super.js");
+  const fn = sup.slice(sup.indexOf("export async function ensureOnboardingPastorMember"), sup.indexOf("function normalizeTransactionSourceFilter"));
+  // the church login is not taken for the pastor
+  assert.match(fn, /coalesce\(account_type, 'PERSONAL'\) not in \('DEVICE', 'OFFICE'\)/);
+  // the login keeps the email; the pastor's profile is made by phone
+  assert.match(fn, /emailTaken \? null : normalizedEmail \|\| null/);
+  assert.match(fn, /if \(emailTaken && !normalizedPhone\) return \{ status: "email_is_church_login" \};/);
+});
