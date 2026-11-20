@@ -3378,6 +3378,9 @@
         {label:'Address', name:'visitorAddress', placeholder:'Home address'},
         {label:'Came with', name:'visitorCameWith', placeholder:'Person they came with'},
         {label:'Heard about us', name:'visitorHeardAbout', placeholder:'Friend, social media, outreach...'},
+        // founder 2026-11-20 (check of the visitor follow-ups): the door tablet asks this and the portal did not, so a
+        // visitor added here never got the thank-you or the Sunday invite. Ask the visitor; their yes is kept on record.
+        {label:'May the church stay in touch on WhatsApp?', name:'keepInTouch', type:'select', options:[{label:'Not asked', value:''}, {label:'They said yes', value:'yes'}, {label:'They said no', value:'no'}]},
         {label:'Notes', name:'notes', placeholder:'Optional usher note'}
       ] },
       importCheckinsCsv:{ title:'Import check-ins CSV', detail:'Bulk import member check-ins for a selected service. CSV columns can be member/email/phone, method, notes, checkedInAt.', cta:'Import check-ins', mode:'Live import', modeClass:'live', fields:[
@@ -6859,7 +6862,8 @@
       ]);
       appendGeneratedTable(card, [
         {label:'Title', render:function(row){ return row.title || row.visitorName || row.memberName || 'Follow-up'; }},
-        {label:'Person', render:function(row){ return row.memberName || row.visitorName || personName(row); }},
+        {label:'Person', render:function(row){ return row.personName || row.memberName || row.visitorName || personName(row); }},
+        {label:'Phone', render:function(row){ return row.memberPhone || row.visitorContact || '-'; }},
         {label:'Due', render:function(row){ return formatDateOnly(row.dueAt || row.createdAt); }},
         {label:'Assigned to', render:function(row){ return row.assignedToName || row.assignedMemberName || row.ownerName || 'Care team'; }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Open'); }},
@@ -6867,6 +6871,22 @@
           {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'CLOSED'}
         ]); }}
       ], rows, 'No follow-ups yet.');
+      // what Churpay sends a visitor who said yes: shown here so the church can see who was thanked, who is waiting
+      // and why a message did not go (founder 2026-11-20: check the communication flow of follow-ups to visitors)
+      var visitorMessagesHost = make('div',''); card.appendChild(visitorMessagesHost);
+      apiRequest('/api/admin/church-life/visitor-messages').then(function(data){
+        var messages = arrayOf(data && data.messages);
+        if(!messages.length) return;
+        appendPageSubhead(visitorMessagesHost, 'WhatsApp messages to visitors', '');
+        appendGeneratedTable(visitorMessagesHost, [
+          {label:'Visitor', render:function(m){ return m.name; }},
+          {label:'Phone', render:function(m){ return m.phone || '-'; }},
+          {label:'Message', render:function(m){ return m.message; }},
+          {label:'Status', render:function(m){ return m.state; }},
+          {label:'When', render:function(m){ return m.at ? formatDateTime(m.at) : '-'; }},
+          {label:'Why', render:function(m){ return m.why || '-'; }}
+        ], messages, '');
+      }).catch(function(){ /* the list is extra: the page stands without it */ });
       // the first-time visitors list gets its own title, as every list in the demo has one (hidden while empty)
       appendPageSubhead(card, 'First-time visitors to follow up', '');
       appendGeneratedTable(card, [
@@ -12460,12 +12480,18 @@
           visitorHeardAbout:String(payload.visitorHeardAbout || '').trim() || null,
           notes:String(payload.notes || '').trim() || undefined
         };
+        var saidYes = String(payload.keepInTouch || '') === 'yes';
+        if(saidYes){
+          if(!body.visitorPhone) throw new Error('Add the visitor\u2019s phone number so the church can stay in touch on WhatsApp.');
+          body.visitorKeepInTouch = true;
+          body.visitorConsentText = 'May the church stay in touch on WhatsApp? A thank-you, service times and events. Reply STOP any time. (Asked by the church office.)';
+        }
         return apiRequest('/api/admin/church-life/check-ins/usher', {
           method:'POST',
           body:body
         }).then(function(data){
           if(data && data.matchedMember && data.matchedMember.name) return 'Checked in and matched existing member: ' + data.matchedMember.name + '.';
-          return data && data.idempotent ? 'Visitor was already checked in.' : 'Visitor checked in.';
+          return data && data.idempotent ? 'Visitor was already checked in.' : saidYes ? 'Visitor checked in. They get a thank-you on WhatsApp tomorrow morning.' : 'Visitor checked in.';
         });
       },
       importCheckinsCsv:function(payload){

@@ -2360,10 +2360,22 @@
       // button row (Record giving, Approve pending cash...) moves onto the header card too
       if (IS_ADMIN) {
         var oldA = $(':scope > .hd-acts', hd);
-        var rowA = $$('.section-page-generated > .card > .page-actions:not(.directory-pager):not(.beta-table-foot)', panel).filter(function (r) { var sec = r.closest('.section-page-generated'); return sec && sec.offsetParent !== null && !sec.hidden; })[0];
-        // an overview page keeps its buttons in a loose row above its figures; they go on the header card as well, so
-        // every page has its buttons in the same place (founder 2026-11-16: the blocks were not consistent)
-        if (!rowA) rowA = $$(':scope > .sunset-overview > .sunset-page-head > .acts', panel).filter(function (r) { var ov = r.closest('.sunset-overview'); return ov && !ov.hidden && ov.offsetParent !== null; })[0];
+        var findRowA = function () {
+          var r = $$('.section-page-generated > .card > .page-actions:not(.directory-pager):not(.beta-table-foot)', panel).filter(function (r) { var sec = r.closest('.section-page-generated'); return sec && sec.offsetParent !== null && !sec.hidden; })[0];
+          // an overview page keeps its buttons in a loose row above its figures; they go on the header card as well, so
+          // every page has its buttons in the same place (founder 2026-11-16: the blocks were not consistent)
+          if (!r) r = $$(':scope > .sunset-overview > .sunset-page-head > .acts', panel).filter(function (r2) { var ov = r2.closest('.sunset-overview'); return ov && !ov.hidden && ov.offsetParent !== null; })[0];
+          return r;
+        };
+        var rowA = findRowA();
+        // An overview is drawn again whenever its figures arrive, which replaces its buttons. The header's button then
+        // held the old one, which is no longer on the page, so pressing it did nothing (founder 2026-11-20 check of every
+        // flow: Finance, Overview, Record giving). It now presses whichever button with that name is on the page now.
+        var pressA = function (b) {
+          var target = b;
+          if (!target.isConnected) { var r = findRowA(); var name = b.textContent.trim(); target = r ? $$('button, a.btn, a.chip', r).filter(function (x) { return !x.hidden && x.textContent.trim() === name; })[0] : null; }
+          if (target) target.click();
+        };
         if (!rowA) { if (oldA) oldA.parentNode.removeChild(oldA); return; }
         var btnsA = $$('button, a.btn, a.chip', rowA).filter(function (b) { return !b.hidden && b.textContent.trim(); });
         if (!btnsA.length) { if (oldA) oldA.parentNode.removeChild(oldA); rowA.classList.remove('hd-docked'); return; }
@@ -2379,7 +2391,7 @@
         var restA = btnsA.length > 3 ? mainA.slice(2) : [];
         shownA.forEach(function (b) {
           var x = document.createElement('button'); x.type = 'button'; x.className = 'btn ' + (b.classList.contains('primary') ? 'solid' : 'ghost');
-          x.textContent = b.textContent.trim(); x.addEventListener('click', function () { b.click(); }); boxA.appendChild(x);
+          x.textContent = b.textContent.trim(); x.addEventListener('click', function () { pressA(b); }); boxA.appendChild(x);
         });
         if (restA.length) {
           var more = document.createElement('div'); more.className = 'hd-more';
@@ -2387,7 +2399,7 @@
           var menu = document.createElement('div'); menu.className = 'hd-more-menu'; menu.hidden = true; menu.setAttribute('role', 'menu');
           restA.forEach(function (b) {
             var it = document.createElement('button'); it.type = 'button'; it.setAttribute('role', 'menuitem'); it.textContent = b.textContent.trim();
-            it.addEventListener('click', function () { menu.hidden = true; mBtn.setAttribute('aria-expanded', 'false'); b.click(); }); menu.appendChild(it);
+            it.addEventListener('click', function () { menu.hidden = true; mBtn.setAttribute('aria-expanded', 'false'); pressA(b); }); menu.appendChild(it);
           });
           mBtn.addEventListener('click', function (ev) { ev.stopPropagation(); var open = menu.hidden; menu.hidden = !open; mBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); });
           document.addEventListener('click', function (ev) { if (!more.contains(ev.target)) { menu.hidden = true; mBtn.setAttribute('aria-expanded', 'false'); } });

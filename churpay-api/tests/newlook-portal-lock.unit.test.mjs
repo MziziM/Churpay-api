@@ -108,7 +108,7 @@ test("Finance › Transactions is the portal demo's page: chips, round search an
 test("church portal: a page's buttons sit on its header card (the rest under More); empty titled sections stay hidden", () => {
   const kit = read("admin/beta-sunset.js");
   assert.doesNotMatch(kit, /function dockActions\(\) \{\n    if \(IS_ADMIN\) return;/);
-  assert.match(kit, /var rowA = \$\$\('\.section-page-generated > \.card > \.page-actions:not\(\.directory-pager\):not\(\.beta-table-foot\)', panel\)/);
+  assert.match(kit, /var r = \$\$\('\.section-page-generated > \.card > \.page-actions:not\(\.directory-pager\):not\(\.beta-table-foot\)', panel\)/);
   assert.match(kit, /mBtn\.textContent = 'More';/);
   assert.match(css, /\.page-subhead \+ \.page-table-wrap:has\(tbody tr\.is-empty:only-child\)/);
 });

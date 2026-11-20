@@ -45,7 +45,7 @@ test("figure tiles are the bigger card block, and overview buttons dock on the h
   assert.match(css, /\.panel \.ov-tile\{border:0!important;border-radius:22px!important;box-shadow:var\(--shadow\)!important;padding:16px 18px!important/);
   assert.match(css, /\.panel \.ov-tiles\{gap:14px!important/);
   assert.match(css, /\.sunset-page-head:has\(> \.acts\.hd-docked\)\{display:none!important\}/);
-  assert.match(sunset, /if \(!rowA\) rowA = \$\$\(':scope > \.sunset-overview > \.sunset-page-head > \.acts', panel\)/);
+  assert.match(sunset, /if \(!r\) r = \$\$\(':scope > \.sunset-overview > \.sunset-page-head > \.acts', panel\)/);
   assert.match(sunset, /\$\$\('button, a\.btn, a\.chip', rowA\)/);
 });
 

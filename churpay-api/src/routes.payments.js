@@ -24,6 +24,7 @@ import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createChildrenAloneRouter } from "./routes.children-alone.js";
+import { createVisitorMessagesRouter } from "./routes.visitor-messages.js";
 import { ageOfChild, LEFT_ALONE_SQL } from "./children-alone.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createFinanceCloseRouter } from "./routes.finance-close.js";
@@ -60837,6 +60838,7 @@ router.use(createGroupWorkspaceRouter({ db, requireAuth, growth: requireChurchGr
 router.use(createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone: normalizeImportPhone }));
 
 router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+router.use(createVisitorMessagesRouter({ db, staff: requireChurchLifeStaff, permission: requireChurchLifePermission }));
 router.use(createChildrenAloneRouter({ db, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive, findMemberByReference: findChurchMemberByReference }));
 // Money › Purchase (founder 2026-10-27): ask, quotes, approval by amount, the order to the supplier
 router.use(createPurchaseRouter({ db, requireStaff }));
