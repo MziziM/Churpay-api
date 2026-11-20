@@ -18,12 +18,16 @@ test("every portal loads the demo forms sheet last", () => {
   }
 });
 
-// founder 2026-11-16: "make our modals to be wide" — the form card went from 560px to 760px
-test("forms sheet: 760px card, ruled header and footer, labels above 46px fields, no mode chip", () => {
+// founder 2026-11-16: "make our modals to be wide" (560px to 760px); 2026-11-20: "can we make all forms wide?" …
+// "all modals i meant" (760px to 1080px, every pop-up family)
+test("forms sheet: 1080px card, ruled header and footer, labels above 46px fields, no mode chip", () => {
   const css = read("public/assets/newlook/forms.css");
-  assert.match(css, /max-width:760px!important/);
+  assert.match(css, /max-width:1080px!important/);
+  assert.doesNotMatch(css, /max-width:760px!important/);
+  assert.match(css, /\.sunset-modal-backdrop \.modal:not\(\.look-modal\)\{width:min\(1080px,100%\)!important\}/);
+  assert.match(css, /\.beta-form-panel\.is-form > \.beta-full-shell\{width:100%!important;max-width:1080px!important;/);
   assert.doesNotMatch(css, /max-width:560px!important/);
-  assert.match(css, /\.sales-crm-lead:not\(\.team-pay-viewer\):not\(\.ticket-sheet\)\{max-width:920px!important\}/);
+  assert.match(css, /\.sales-crm-lead:not\(\.team-pay-viewer\):not\(\.ticket-sheet\)\{max-width:1080px!important\}/);
   assert.match(css, /\.beta-form-modal__head \.page-pill\{display:none!important\}/);
   assert.match(css, /height:46px!important/);
   assert.match(css, /\.inline-page-actions\{\s*position:sticky;bottom:0/);

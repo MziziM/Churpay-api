@@ -49,5 +49,6 @@ test("explanation lines stay off Purchase and off pop-up titles", async () => {
   assert.equal(explains("R1 800 a month · since 1 Nov 2026."), false);
   const app = await readFile(new URL("../public/admin/beta-app.js", import.meta.url), "utf8");
   assert.match(app, /titleWrap\.appendChild\(make\('p','', headLine\)\);/);
-  assert.match(css, /\.modal\{[^}]*width:min\(760px,100%\)/);
+  // every pop-up is 1080px wide since 2026-11-20 (founder: "all modals i meant"); it was 760px
+  assert.match(css, /\.modal\{[^}]*width:min\(1080px,100%\)/);
 });

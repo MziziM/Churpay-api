@@ -221,7 +221,7 @@ test("CRM tool windows with tables and lists open wide; forms stay 560 (founder 
   assert.match(crm, /var WIDE_PANELS=\/\^\(Sales team\|Pipeline report\|Lead health\|Coaching\|Team activity\|My history\|Plan visits\|Find churches\|Notifications\|Templates\|Sales presentation\)\$/);
   assert.match(crm, /if\(WIDE_PANELS\.test\(String\(titleText\|\|''\)\)\) panel\.classList\.add\('sales-crm-wide'\);/);
   assert.match(forms, /\.sales-crm-wide:not\(\.team-pay-viewer\):not\(\.ticket-sheet\)\{max-width:min\(1280px,calc\(100vw - 32px\)\)!important\}/);
-  assert.match(forms, /max-width:760px!important;max-height/, "forms keep the 760px card (wide since 2026-11-16, founder: make our modals to be wide)");
+  assert.match(forms, /max-width:1080px!important;max-height/, "forms keep the 1080px card (founder 2026-11-20: all modals wide; 760px since 2026-11-16)");
 });
 
 test("CRM data windows inside in the new look: paper ground, white hairline cards, no box in a box, pills, tiles, bars", () => {

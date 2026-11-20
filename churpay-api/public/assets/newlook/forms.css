@@ -2,16 +2,16 @@
    2026-11-11: "all forms make sure they are like demo"). Loaded last on the church admin, owner, CRM, reps', support and
    team portals, so it wins over the older portal sheets (sales-crm.css, dashboard.css). Every form keeps its fields,
    checks and buttons; only the look changes:
-   - a 760px white card with 24px corners (founder 2026-11-16: "make our modals to be wide"; it was 560px) (the CRM church card 920px; payslip and ticket viewers keep their width)
+   - a 1080px white card with 24px corners (founder 2026-11-20: "can we make all forms wide?" … "all modals i meant"; it was 760px from 2026-11-16 and 560px before) (the CRM church card 920px; payslip and ticket viewers keep their width)
    - the header: the form's drawing, bold 22px title, one muted line and a round close, ruled off below
    - labels above white 46px fields, focus ring ink + pale teal, red only for a wrong entry
    - the footer ruled off above: Cancel outlined, the main button black, both pills, stuck to the bottom */
 body .beta-modal.beta-form-modal:not(.team-pay-viewer):not(.ticket-sheet){
-  width:100%!important;max-width:760px!important;max-height:calc(100vh - 32px)!important;overflow:auto!important;
+  width:100%!important;max-width:1080px!important;max-height:calc(100vh - 32px)!important;overflow:auto!important;
   padding:0!important;border:0!important;border-radius:24px!important;background:var(--card,#fff)!important;
   box-shadow:0 30px 80px rgba(18,21,20,.22)!important;display:block!important
 }
-body .beta-modal.beta-form-modal.sales-crm-lead:not(.team-pay-viewer):not(.ticket-sheet){max-width:920px!important}
+body .beta-modal.beta-form-modal.sales-crm-lead:not(.team-pay-viewer):not(.ticket-sheet){max-width:1080px!important}
 /* the CRM's tool windows that hold tables and lists (Sales team, Report, Lead health, Coaching, Team activity, Plan visits,
    Find churches, Notifications, Templates, Commission, Regions): wide enough for their data (founder 2026-11-12) */
 body .beta-modal.beta-form-modal.sales-crm-wide:not(.team-pay-viewer):not(.ticket-sheet){max-width:min(1280px,calc(100vw - 32px))!important}
@@ -41,7 +41,7 @@ body .beta-modal.beta-form-modal .inline-action-card.beta-form-modal__body{
   margin:0!important;padding:20px 22px 0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important
 }
 body .beta-modal.beta-form-modal .beta-form-modal__body form,
-body .beta-modal.beta-form-modal .beta-form-modal__body .drawer-form{display:grid!important;grid-template-columns:1fr 1fr!important;gap:16px 14px!important;margin:0!important;padding:0!important}
+body .beta-modal.beta-form-modal .beta-form-modal__body .drawer-form{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))!important;gap:16px 14px!important;margin:0!important;padding:0!important}
 body .beta-modal.beta-form-modal .beta-form-modal__body form > *{grid-column:1/-1}
 body .beta-modal.beta-form-modal .beta-form-modal__body form > :is(.field,label):not(.field-wide):not(.checkbox-field):not(.field-custom):has(> :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select)){grid-column:auto}
 @media (max-width:640px){body .beta-modal.beta-form-modal .beta-form-modal__body form > :is(.field,label){grid-column:1/-1!important}}
@@ -126,7 +126,7 @@ body .sales-crm-lead .ls-dl dd .sales-crm-row-actions{display:inline-flex}
 
 /* ===== the owner and support confirm panel (actionModal: "Close job", "Pause settlement" ...) as the same demo card ===== */
 body .beta-full-panel.beta-form-panel.is-form{position:fixed!important;inset:0!important;z-index:10000!important;display:grid!important;place-items:center!important;padding:16px!important;background:rgba(18,21,20,.38)!important;backdrop-filter:blur(2px)!important;overflow:auto}
-body .beta-full-panel.beta-form-panel.is-form > .beta-full-shell{width:100%!important;max-width:760px!important;max-height:calc(100vh - 32px)!important;overflow:auto!important;margin:0!important;padding:0!important;gap:0!important;display:block!important;background:var(--card,#fff)!important;border-radius:24px!important;box-shadow:0 30px 80px rgba(18,21,20,.22)!important}
+body .beta-full-panel.beta-form-panel.is-form > .beta-full-shell{width:100%!important;max-width:1080px!important;max-height:calc(100vh - 32px)!important;overflow:auto!important;margin:0!important;padding:0!important;gap:0!important;display:block!important;background:var(--card,#fff)!important;border-radius:24px!important;box-shadow:0 30px 80px rgba(18,21,20,.22)!important}
 body .beta-full-panel.beta-form-panel.is-form .beta-full-head{margin:0!important;padding:20px 22px 16px!important;border:0!important;border-bottom:1px solid var(--line,#E1E4E1)!important;border-radius:0!important;box-shadow:none!important;background:var(--card,#fff)!important}
 body .beta-full-panel.beta-form-panel.is-form .page-head{display:flex!important;align-items:center!important;gap:14px!important;margin:0!important;padding:0!important}
 body .beta-full-panel.beta-form-panel.is-form .page-head .form-art svg{width:52px;height:52px;display:block}
@@ -256,3 +256,9 @@ body:not(.print-order) .sunset-modal-backdrop .modal > .mf .ghost.danger{color:#
 body:not(.print-order) .sunset-modal-backdrop .modal :is(label.fld.check,label.fld.cal-online){background:none!important;padding:0!important;margin:0 0 14px!important;border-radius:0!important}
 body:not(.print-order) .sunset-modal-backdrop .modal > :last-child:not(.mf){margin-bottom:22px}
 @media (max-width:640px){body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half:not(.check){display:grid!important;width:100%!important}body:not(.print-order) .sunset-modal-backdrop .modal label.fld.half + label.fld.half{margin-left:0!important}}
+
+/* ===== every pop-up wide (founder 2026-11-20: "can we make all forms wide?" … "all modals i meant"). The church portal's
+   own pop-ups (Purchase, Calendar, Invoices, Ledger, Serving …) and its form drawer join the 1080px card. The church-look
+   pop-up keeps its width: its cover photo is dragged against a fixed frame. ===== */
+body:not(.print-order) .sunset-modal-backdrop .modal:not(.look-modal){width:min(1080px,100%)!important}
+body .panel.has-sunset .drawer:not(.is-wide),body .drawer#actionDrawer:not(.is-wide){width:min(1080px,calc(100vw - 32px))!important}
