@@ -3905,7 +3905,7 @@
       },
       admin:{
         'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['editServiceTimes','saveChurchProfile','saveCampus'] },
-        users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['addChurchLogin','saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
+        users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, device logins, ushers and counters, and accountant access.', render:renderAccessPage, actions:['addChurchLogin','saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
         branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding', 'saveChurchLook'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
         messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates, usage and extra messages.', render:renderMessagingPage, actions:['buyMessages','saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
@@ -7692,7 +7692,7 @@
       renderMiniCard(card, [
         ['Staff with a role', formatCount(staff.length)],
         ['Device logins', formatCount(devices.length)],
-        ['Offering counters', formatCount(counters.filter(function(row){ return row.hasCounterPin; }).length)],
+        ['Ushers and counters', formatCount(counters.filter(function(row){ return row.hasCounterPin; }).length)],
         ['Accountant tabs', accountantTabs.length ? accountantTabs.map(labelize).join(', ') : 'Default']
       ]);
       appendPageSubhead(card, 'Your account', 'Signed in as ' + (me.fullName || me.email || 'you') + '. Use “Your account” above to change your name, phone, email or password.');
@@ -7730,7 +7730,7 @@
           {label:'Delete', action:'device-delete', id:row.id || row.memberId, cls:'danger'}
         ]); }}
       ], devices, 'No device access yet. Use “Create device access” above.');
-      appendPageSubhead(card, 'Offering counters', 'Give a trusted church member a personal four-digit recorder or witness PIN.');
+      appendPageSubhead(card, 'Ushers and counters', 'Give a trusted church member a personal four-digit PIN to take card gifts or count cash.');
       appendGeneratedTable(card, [
         {label:'Member', render:function(row){ return row.fullName || '-'; }},
         {label:'Member ID', render:function(row){ return row.memberId || '-'; }},
@@ -14580,13 +14580,13 @@
           if(!await betaConfirm('Remove this access login?', { title:'Remove access', confirmText:'Remove', danger:true })) return;
           resultPromise = apiRequest('/api/admin/device-accounts/' + encodeURIComponent(id), { method:'DELETE' }).then(function(){ return 'Device account deleted.'; });
         }else if(action === 'counter-pin-set'){
-          var counterPin = await betaPrompt('Set a personal four-digit counter PIN:', { title:'Offering counter PIN', confirmText:'Save PIN', placeholder:'4 digits', required:true, requiredMessage:'A four-digit PIN is required.' });
+          var counterPin = await betaPrompt('Set a personal four-digit PIN:', { title:'Usher and counter PIN', confirmText:'Save PIN', placeholder:'4 digits', required:true, requiredMessage:'A four-digit PIN is required.' });
           if(counterPin === null) return;
           if(!/^\d{4}$/.test(String(counterPin).trim())) throw new Error('Counter PIN must contain exactly 4 digits.');
-          resultPromise = apiRequest('/api/admin/members/' + encodeURIComponent(id) + '/counter-pin', { method:'POST', body:{ pin:String(counterPin).trim() } }).then(function(){ return 'Offering counter PIN saved.'; });
+          resultPromise = apiRequest('/api/admin/members/' + encodeURIComponent(id) + '/counter-pin', { method:'POST', body:{ pin:String(counterPin).trim() } }).then(function(){ return 'PIN saved.'; });
         }else if(action === 'counter-pin-remove'){
-          if(!await betaConfirm('Remove this person’s offering counter access?', { title:'Remove counter access', confirmText:'Remove access', danger:true })) return;
-          resultPromise = apiRequest('/api/admin/members/' + encodeURIComponent(id) + '/counter-pin', { method:'DELETE' }).then(function(){ return 'Offering counter access removed.'; });
+          if(!await betaConfirm('Remove this person’s usher and counter access?', { title:'Remove access', confirmText:'Remove access', danger:true })) return;
+          resultPromise = apiRequest('/api/admin/members/' + encodeURIComponent(id) + '/counter-pin', { method:'DELETE' }).then(function(){ return 'Usher and counter access removed.'; });
         }else if(action === 'paystack-disconnect'){
           openActionPage('disconnectPaystack', { panel:document.querySelector('.panel[data-panel="admin"]') });
           return;
