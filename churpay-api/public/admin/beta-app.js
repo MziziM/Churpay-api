@@ -7731,16 +7731,42 @@
         ]); }}
       ], devices, 'No device access yet. Use “Create device access” above.');
       appendPageSubhead(card, 'Ushers and counters', 'Give a trusted church member a personal four-digit PIN to take card gifts or count cash.');
-      appendGeneratedTable(card, [
+      // Only the people who have a PIN are listed; anyone else is found by searching (founder 2026-11-20: "how can we
+      // show all the church members just add people by searching"). The list used to be every member of the church.
+      var counterColumns = [
         {label:'Member', render:function(row){ return row.fullName || '-'; }},
         {label:'Member ID', render:function(row){ return row.memberId || '-'; }},
         {label:'Church role', render:function(row){ return labelize(row.role || 'Member'); }},
-        {label:'Counter access', render:function(row){ return row.hasCounterPin ? 'Enabled' : 'Not enabled'; }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:row.hasCounterPin ? 'Reset PIN' : 'Set PIN', action:'counter-pin-set', id:row.id},
           {label:'Remove access', action:'counter-pin-remove', id:row.id, cls:'danger', hidden:!row.hasCounterPin}
         ]); }}
-      ], counters.slice(0,120), 'No personal church members are available for counter access.');
+      ];
+      appendGeneratedTable(card, counterColumns, counters.filter(function(row){ return row.hasCounterPin; }), 'Nobody has a PIN yet. Search for a person below.');
+      var counterForm = make('form','drawer-form directory-search');
+      counterForm.setAttribute('role','search');
+      counterForm.setAttribute('aria-label','Add an usher or counter');
+      var counterLabel = make('label','');
+      counterLabel.appendChild(make('span','','Add an usher or counter'));
+      var counterInput = make('input',''); counterInput.type='search'; counterInput.placeholder='Name or member ID'; counterLabel.appendChild(counterInput);
+      var counterGo = make('button','btn','Search'); counterGo.type='submit';
+      counterForm.appendChild(counterLabel); counterForm.appendChild(counterGo); card.appendChild(counterForm);
+      var counterFound = make('div',''); card.appendChild(counterFound);
+      function findCounters(){
+        var q = String(counterInput.value || '').trim().toLowerCase();
+        counterFound.replaceChildren();
+        if(!q) return;
+        var words = q.split(/\s+/);
+        var found = counters.filter(function(row){
+          if(row.hasCounterPin) return false;
+          var hay = (String(row.fullName || '') + ' ' + String(row.memberId || '')).toLowerCase();
+          return words.every(function(w){ return hay.indexOf(w) >= 0; });
+        });
+        appendGeneratedTable(counterFound, counterColumns, found.slice(0,8), 'Nobody without a PIN matches that.');
+        if(found.length > 8) counterFound.appendChild(make('p','sub','Showing 8 of ' + found.length + '. Type more of the name.'));
+      }
+      counterForm.addEventListener('submit', function(ev){ ev.preventDefault(); findCounters(); });
+      counterInput.addEventListener('input', findCounters);
     }
     function paletteWord(key){
       return ({ 'churpay-teal':'Churpay teal', 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String(key || 'churpay-teal').toLowerCase()] || 'Churpay sunset';
