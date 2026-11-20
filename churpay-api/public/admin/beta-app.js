@@ -7763,8 +7763,50 @@
           var hay = (String(row.fullName || '') + ' ' + String(row.memberId || '')).toLowerCase();
           return words.every(function(w){ return hay.indexOf(w) >= 0; });
         });
-        appendGeneratedTable(counterFound, counterColumns, found.slice(0,8), 'Nobody without a PIN matches that.');
+        appendGeneratedTable(counterFound, counterColumns.slice(0,3).concat([{label:'Actions', render:function(row){
+          var acts = actionButtons([
+            {label:chosen.some(function(c){ return c.id === row.id; }) ? 'Chosen' : 'Choose', action:'counter-choose', id:row.id, cls:'ghost'},
+            {label:'Set PIN', action:'counter-pin-set', id:row.id}
+          ]);
+          var pick = acts.querySelector('[data-beta-row-action="counter-choose"]');
+          if(pick){ pick.removeAttribute('data-beta-row-action'); pick.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); choose(row); }); }
+          return acts;
+        }}]), found.slice(0,8), 'Nobody without a PIN matches that.');
         if(found.length > 8) counterFound.appendChild(make('p','sub','Showing 8 of ' + found.length + '. Type more of the name.'));
+      }
+      // Several people at once: Choose each one (search again for the next), then one button gives each their own PIN.
+      var chosen = [];
+      var chosenHost = make('div','fopts'); counterForm.insertAdjacentElement('afterend', chosenHost);
+      function paintChosen(){
+        chosenHost.replaceChildren();
+        chosen.forEach(function(person){
+          var chip = make('button','chip on', person.fullName + ' ×'); chip.type = 'button'; chip.setAttribute('aria-label','Take ' + person.fullName + ' off');
+          chip.addEventListener('click', function(){ chosen = chosen.filter(function(c){ return c.id !== person.id; }); paintChosen(); findCounters(); });
+          chosenHost.appendChild(chip);
+        });
+        if(!chosen.length) return;
+        var give = make('button','btn primary', chosen.length === 1 ? 'Give 1 person a PIN' : 'Give ' + chosen.length + ' people a PIN'); give.type = 'button';
+        give.addEventListener('click', function(){
+          give.disabled = true;
+          apiRequest('/api/admin/counter-pins/bulk', { method:'POST', body:{ memberIds:chosen.map(function(c){ return c.id; }) } }).then(function(data){
+            var people = arrayOf(data && data.people);
+            chosen = []; paintChosen(); counterInput.value = ''; counterFound.replaceChildren();
+            appendGeneratedTable(counterFound, [
+              {label:'Member', render:function(row){ return row.fullName || '-'; }},
+              {label:'Member ID', render:function(row){ return row.memberId || '-'; }},
+              {label:'PIN', render:function(row){ return row.pin; }}
+            ], people, 'Nobody was given a PIN.');
+            counterFound.appendChild(make('p','sub','Write these down now. They are not shown again.'));
+            var done = make('button','btn','Done'); done.type = 'button'; done.addEventListener('click', function(){ loadLiveData(); });
+            counterFound.appendChild(done);
+          }).catch(function(err){ give.disabled = false; showToast(err && err.message ? err.message : 'Could not give the PINs.'); });
+        });
+        chosenHost.appendChild(give);
+      }
+      function choose(row){
+        if(chosen.some(function(c){ return c.id === row.id; })) chosen = chosen.filter(function(c){ return c.id !== row.id; });
+        else if(chosen.length < 30) chosen.push({ id:row.id, fullName:row.fullName || 'Member' });
+        paintChosen(); findCounters();
       }
       counterForm.addEventListener('submit', function(ev){ ev.preventDefault(); findCounters(); });
       counterInput.addEventListener('input', findCounters);

@@ -79,3 +79,23 @@ export function normalizeDecisionDate(value, fallbackDate) {
   const fallback = String(fallbackDate || "").trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(fallback) ? fallback : null;
 }
+
+// A personal PIN made for someone (several ushers set up in one step). Never an easy one: not one digit four times
+// (0000), not a run up or down (1234, 4321). `pick` returns a whole number from 0 to 9999; injected so it can be tested.
+export function isWeakCounterPin(pin) {
+  const text = String(pin || "");
+  if (!/^\d{4}$/.test(text)) return true;
+  if (/^(\d)\1{3}$/.test(text)) return true;
+  const d = text.split("").map(Number);
+  const up = d.every((n, i) => i === 0 || n === d[i - 1] + 1);
+  const down = d.every((n, i) => i === 0 || n === d[i - 1] - 1);
+  return up || down;
+}
+
+export function makeCounterPin(pick) {
+  for (let tries = 0; tries < 50; tries += 1) {
+    const pin = String(Math.trunc(Number(pick())) % 10000).padStart(4, "0");
+    if (!isWeakCounterPin(pin)) return pin;
+  }
+  throw new Error("Could not make a PIN.");
+}

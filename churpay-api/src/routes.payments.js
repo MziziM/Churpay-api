@@ -178,6 +178,7 @@ import {
   buildNewConvertProfileTags,
   normalizeCashCountEntries,
   normalizeCounterPin,
+  makeCounterPin,
   normalizeDecisionDate,
   validateCashCountPeople,
 } from "./church-kiosk-policy.js";
@@ -22109,6 +22110,50 @@ router.post(
         return res.status(503).json({ error: "Counter PINs are not enabled yet. Run latest migrations and retry." });
       }
       console.error("[admin/members/counter-pin] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// Several ushers or counters set up in one step (founder 2026-11-20: "Yes, build that"). Each person gets their own
+// PIN, made here and sent back ONCE for the admin to hand out; only the hash is kept. People who already have a PIN,
+// were removed, or are a device or church login are left out.
+router.post(
+  "/admin/counter-pins/bulk",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const ids = [...new Set((Array.isArray(req.body?.memberIds) ? req.body.memberIds : []).map((id) => String(id || "").trim()))];
+      if (!ids.length) return res.status(400).json({ error: "Choose at least one person." });
+      if (ids.length > 30 || ids.some((id) => !UUID_REGEX.test(id))) return res.status(400).json({ error: "Choose up to 30 people at a time." });
+      const people = await db.manyOrNone(
+        `
+        select id, full_name as "fullName", member_id as "memberId"
+        from members
+        where church_id=$1 and id = any($2::uuid[]) and deleted_at is null and counter_pin_hash is null
+          and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+        order by full_name asc
+        `,
+        [churchId, ids]
+      );
+      if (!people.length) return res.status(409).json({ error: "Those people already have a PIN or are no longer members." });
+      const made = [];
+      for (const person of people) {
+        const pin = makeCounterPin(() => crypto.randomInt(0, 10000));
+        made.push({ ...person, pin, hash: await bcrypt.hash(pin, 10) });
+      }
+      await db.tx(async (t) => {
+        for (const row of made) {
+          await t.none("update members set counter_pin_hash=$3, updated_at=now() where id=$1 and church_id=$2 and counter_pin_hash is null", [row.id, churchId, row.hash]);
+        }
+      });
+      return res.json({ ok: true, people: made.map((row) => ({ id: row.id, fullName: row.fullName, memberId: row.memberId, pin: row.pin })), skipped: ids.length - made.length });
+    } catch (err) {
+      console.error("[admin/counter-pins/bulk] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
