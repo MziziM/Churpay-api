@@ -135,6 +135,8 @@ function routeReady(setup, route) {
 }
 
 function StartScreen({ setup, service, usher, route, onChangeRoute, onChangeService, onUsher, onStart, onUnlink }) {
+  const { palette } = useTheme();
+  const { ushers, error: ushersError } = useUshers();
   const many = (setup.services || []).length > 1;
   const c = setup.church;
   return (
@@ -158,9 +160,16 @@ function StartScreen({ setup, service, usher, route, onChangeRoute, onChangeServ
       />
       <SectionLabel>Usher</SectionLabel>
       {usher ? (
-        <PersonRow name={usher.fullName} trailing={<SmallButton label="Change" tone="ghost" onPress={onUsher} />} />
+        <PersonRow name={usher.fullName} trailing={<SmallButton label="Change" tone="ghost" onPress={() => onUsher(null)} />} />
       ) : (
-        <Row icon="il-usher" title="No usher signed in" trailing={<SmallButton label="Sign in" onPress={onUsher} />} />
+        <>
+          {ushers === null && !ushersError ? <ActivityIndicator color={palette.primary} /> : null}
+          {(ushers || []).map((u) => (
+            <PersonRow key={u.id} name={u.fullName} onPress={() => onUsher(u)} />
+          ))}
+          {ushers && !ushers.length ? <Row icon="il-usher" title="No ushers yet" /> : null}
+          {ushersError ? <Line tone="danger">{ushersError}</Line> : null}
+        </>
       )}
       <SectionLabel>Takes cards with</SectionLabel>
       <Row
@@ -177,16 +186,11 @@ function StartScreen({ setup, service, usher, route, onChangeRoute, onChangeServ
 }
 
 // ---- Usher sign-in ----------------------------------------------------------------------------------------
-function UsherScreen({ onSignedIn, onBack }) {
-  const { palette, art } = useTheme();
+// The church's ushers (everyone with a PIN), kept up to date: asked again every 15 seconds and when the app comes
+// back to the front. A failed refresh keeps the names already shown; only the first load reports an error.
+function useUshers() {
   const [ushers, setUshers] = useState(null);
-  const [picked, setPicked] = useState(null);
-  const [pin, setPin] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  // The list keeps itself up to date (founder 2026-11-20: "make the refresh it self"): an usher given a PIN in the
-  // portal shows here without leaving the screen. It asks again every 15 seconds and when the app comes back to the
-  // front. A failed refresh keeps the names already shown; only the first load shows an error.
   useEffect(() => {
     let alive = true;
     let first = true;
@@ -201,6 +205,18 @@ function UsherScreen({ onSignedIn, onBack }) {
     const sub = AppState.addEventListener("change", (state) => { if (state === "active") load(); });
     return () => { alive = false; clearInterval(timer); sub.remove(); };
   }, []);
+  return { ushers, error };
+}
+
+// `start` is the usher already tapped on the start screen (founder 2026-11-20: "the flow is long"): the screen then
+// opens on the PIN, and Back returns to the start screen instead of to a second list of names.
+function UsherScreen({ start = null, onSignedIn, onBack }) {
+  const { palette, art } = useTheme();
+  const { ushers, error: loadError } = useUshers();
+  const [picked, setPicked] = useState(start);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const tryPin = async (value) => {
     setBusy(true);
     setError("");
@@ -226,20 +242,20 @@ function UsherScreen({ onSignedIn, onBack }) {
         <Ttl title="Usher sign-in" left={back(onBack)} />
         <BigObj id="il-usher" height={ui(110)} width={ui(130)} />
         <SectionLabel>Who is serving?</SectionLabel>
-        {ushers === null && !error ? <ActivityIndicator color={palette.primary} /> : null}
+        {ushers === null && !loadError ? <ActivityIndicator color={palette.primary} /> : null}
         {(ushers || []).map((u) => (
           <PersonRow key={u.id} name={u.fullName} onPress={() => setPicked(u)} />
         ))}
         {ushers && !ushers.length ? (
           <EmptyState icon="il-usher" title="No ushers yet" />
         ) : null}
-        <Line tone="danger">{error}</Line>
+        <Line tone="danger">{loadError}</Line>
       </Screen>
     );
   }
   return (
     <Screen gap={12}>
-      <Ttl title="Your PIN" left={back(() => { setPicked(null); setPin(""); setError(""); })} />
+      <Ttl title="Your PIN" left={back(() => { if (start) return onBack(); setPicked(null); setPin(""); setError(""); })} />
       <PersonRow name={picked.fullName} />
       <View style={{ flexDirection: "row", justifyContent: "center", gap: ui(14), paddingVertical: ui(16) }}>
         {[0, 1, 2, 3].map((i) => (
@@ -580,6 +596,7 @@ function CardMachine({ setup, setSetup }) {
   const [note, setNote] = useState("");
   const [serviceIdx, setServiceIdx] = useState(0);
   const [usher, setUsher] = useState(null);
+  const [usherStart, setUsherStart] = useState(null);
   const [giver, setGiver] = useState(null);
   const [typed, setTyped] = useState("");
   const [fundId, setFundId] = useState(null);
@@ -713,7 +730,10 @@ function CardMachine({ setup, setSetup }) {
           savePref("route", next);
         }}
         onChangeService={() => setServiceIdx((i) => (i + 1) % Math.max(1, setup.services.length))}
-        onUsher={() => setPhase("usher")}
+        onUsher={(u) => {
+          setUsherStart(u || null);
+          setPhase("usher");
+        }}
         onStart={() => {
           setGiftsSoFar(0);
           nextGift();
@@ -730,10 +750,13 @@ function CardMachine({ setup, setSetup }) {
   if (phase === "usher") {
     return (
       <UsherScreen
+        start={usherStart}
         onBack={() => setPhase("start")}
         onSignedIn={(u) => {
+          // straight to the gift screen: no second "Start taking gifts" tap
           setUsher(u);
-          setPhase("start");
+          setGiftsSoFar(0);
+          nextGift();
         }}
       />
     );
