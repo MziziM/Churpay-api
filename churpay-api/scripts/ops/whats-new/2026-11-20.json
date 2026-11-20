@@ -10,5 +10,17 @@
     "title": "Forms has its own tab",
     "body": "Forms is in the top bar beside Reports, and creating a form is simpler: fewer fields at once, the rest under More settings.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-20T17:00:00+02:00",
+    "title": "Card gifts at church",
+    "body": "Ushers can take card gifts on a card machine or phone. Each gift lands on the member and fund, with a receipt. Ask Churpay to switch it on.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-11-20T17:30:00+02:00",
+    "title": "Ushers and counters",
+    "body": "Admin › Access: search for a member to give a PIN, or choose several and give them all PINs at once. The PIN also works on the card machine.",
+    "audience": "ALL"
   }
 ]
