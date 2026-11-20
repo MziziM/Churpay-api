@@ -2350,3 +2350,7 @@ td.is-skel-block:not(#_),th.is-skel-block:not(#_){display:table-cell;padding:10p
 /* a row of two cards (Forms overview, after its explanation card went) shares the page's width */
 .nv-grid.hy.two:not(#_){grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:900px){.nv-grid.hy.two:not(#_){grid-template-columns:1fr}}
+/* the form builder as a pop-up (founder 2026-11-20: "all pops up"): wider than the 760px form card, because it holds
+   the list of questions */
+body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;width:min(1080px,100%)!important}
+@media (max-width:900px){.fb-modal .form-builder-page .drawer-form.inline-action-form:not(#_){grid-template-columns:1fr!important}.fb-modal .form-builder-page .drawer-form .fb-wide:not(#_),.fb-modal .form-builder-page .drawer-form .fb-status:not(#_){grid-column:1/-1}}

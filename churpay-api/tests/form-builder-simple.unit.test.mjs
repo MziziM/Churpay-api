@@ -19,7 +19,7 @@ test("Forms is a tab of its own, not a pill under Admin", () => {
 test("the form builder shows fewer fields at once and uses the page's width", () => {
   const app = read("public/admin/beta-app.js");
   assert.match(app, /if\(action === 'createChurchForm'\) simplifyChurchFormBuilder\(card, form\);/);
-  assert.match(app, /if\(action === 'createChurchForm'\) simplifyChurchFormBuilder\(null, form\);/);
+  assert.match(app, /if\(action === 'createChurchForm'\)\{ modal\.classList\.add\('fb-modal'\); simplifyChurchFormBuilder\(block, form\); \}/);
   const fn = app.slice(app.indexOf("function simplifyChurchFormBuilder"), app.indexOf("/* A read-only record page"));
   assert.match(fn, /fee\.hidden = m === 'none'/); // the fee only when the form takes money
   assert.match(fn, /deposit\.hidden = m !== 'deposit'/); // the deposit only for "Deposit first"
@@ -45,4 +45,13 @@ test("the Forms pages carry no explanation cards, tables or lines", () => {
   for (const gone of ["{label:'Best for'", "{label:'Typical fields'", "Every answer stays with its question", "Name, email and phone are always asked", "standalone organizer forms stay verification gated"]) assert.ok(!app.includes(gone), gone);
   // no line under the title when creating a church or an organizer form
   assert.match(app, /if\(!\/\^create\(Church\|Organizer\)Form\$\/\.test\(String\(action\)\)\) titleWrap\.appendChild/);
+});
+
+// Founder 2026-11-20: "why create church form and organizer form not the same in terms of modal" → "all pops up".
+test("every form in Forms opens as a pop-up: create church form, create organizer form and edit", () => {
+  const app = read("public/admin/beta-app.js");
+  assert.match(app, /var MODAL_ACTIONS = \{[^}]*createChurchForm:true[^}]*\};/);
+  // a template tile still chooses its template, now inside the pop-up
+  assert.match(read("public/admin/beta-sunset.js"), /\$\('#betaFormModal select\[name="template"\]'\) \|\|/);
+  assert.ok(read("public/admin/beta-sunset.css").includes("body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important"));
 });

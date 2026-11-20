@@ -8093,7 +8093,9 @@
       });
     }
     /* Big forms open as a centred modal over the page, the way the lock's modals do. */
-    var MODAL_ACTIONS = { createProject:true, editProject:true, editServiceTimes:true };
+    // createChurchForm: every form in Forms opens the same way, as a pop-up (founder 2026-11-20: "all pops up"); it used to be
+    // a full page while Create organizer form and Edit were pop-ups
+    var MODAL_ACTIONS = { createProject:true, editProject:true, editServiceTimes:true, createChurchForm:true };
     var MODAL_SIMPLE_FIELD_TYPES = { select:true, textarea:true, text:true, checkbox:true, number:true, radio:true, hidden:true, date:true, time:true, email:true, tel:true, password:true };
     // founder 2026-11-11 ("Yes, make them pop-ups", the forms demo FGHh8ZBWc68qs4FZ3gvfuN): every form opens as the
     // centred pop-up, however long and whatever its pickers (search, file, categories, branches, ministries); the card
@@ -8151,7 +8153,8 @@
       var form = make('form','drawer-form inline-action-form beta-action-form');
       form.setAttribute('data-inline-action', action);
       renderDrawerForm(form, options.fields || cfg.fields || []);
-      if(action === 'createChurchForm') simplifyChurchFormBuilder(null, form); // editing a saved form: the same fewer fields, in the pop-up's own width
+      // the form builder (new or saved): fewer fields at once, in a wide pop-up so the questions have room
+      if(action === 'createChurchForm'){ modal.classList.add('fb-modal'); simplifyChurchFormBuilder(block, form); }
       var actions = make('div','inline-page-actions');
       var cancel = make('button','btn ghost','Cancel');
       cancel.type = 'button';
