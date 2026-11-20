@@ -1,6 +1,40 @@
 import { readPlatformFeeConfigForTier } from "./platform-fees.js";
 import { readPlatformTierMemberLimit } from "./platform-features.js";
 
+// Founder 2026-11-20: "are tiers capped to members that they're have to upgrade" -> "what do you think?" -> "yes build
+// it". Before, every person record counted (visitors and removed people too) and the next person was refused outright,
+// even a visitor at the door on a Sunday. Now:
+//   - only members count: visitors and removed people do not;
+//   - nobody is ever refused at the door, in the app, or as a visitor;
+//   - at 80% the church and Churpay's sales side are told once; when the plan is outgrown they are told again and the
+//     church has 30 days; after that only adding a member in the portal and importing members are refused.
+export const MEMBER_LIMIT_WARN_AT = 0.8;
+export const MEMBER_LIMIT_GRACE_DAYS = 30;
+// a visitor: marked so on their profile, or tagged visitor (the same test the follow-up rules use)
+const VISITOR_SQL =
+  "(case when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'MEMBER' then false when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'VISITOR' then true else exists (select 1 from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value) where lower(tag.value) = any('{visitor,visitors}'::text[])) end)";
+
+/** When the 30 days end, from when the plan was outgrown. */
+export function memberLimitGraceEndsAt(reachedAt) {
+  if (!reachedAt) return null;
+  const t = new Date(reachedAt).getTime();
+  return Number.isFinite(t) ? new Date(t + MEMBER_LIMIT_GRACE_DAYS * 864e5) : null;
+}
+
+/**
+ * What to do when one more person is added: pure, so it can be tested. `refuse` is true only for adding a member in the
+ * portal and for imports. Returns { stage, startGrace, clearGrace, warn, block }.
+ */
+export function memberLimitDecision({ count, max, additional = 1, warnedAt = null, reachedAt = null, refuse = false, now = new Date() }) {
+  if (max === null || typeof max === "undefined") return { stage: "NONE", startGrace: false, clearGrace: Boolean(reachedAt), warn: false, block: false };
+  const after = Number(count || 0) + Math.max(1, Number(additional) || 1);
+  if (after > max) {
+    const ends = memberLimitGraceEndsAt(reachedAt);
+    return { stage: "OUTGROWN", startGrace: !reachedAt, clearGrace: false, warn: false, block: Boolean(refuse && ends && now.getTime() > ends.getTime()) };
+  }
+  return { stage: after >= Math.ceil(max * MEMBER_LIMIT_WARN_AT) ? "NEAR" : "OK", startGrace: false, clearGrace: Boolean(reachedAt) && Number(count || 0) < max, warn: !warnedAt && after >= Math.ceil(max * MEMBER_LIMIT_WARN_AT), block: false };
+}
+
 function normalizeLimitNumber(value) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.trunc(n) : 0;
@@ -18,15 +52,18 @@ export async function countChurchMembersForCapacity(conn, churchId) {
     const row = await conn.one(
       `
       select count(*)::int as count
-      from members
-      where church_id = $1
-        and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+      from members m
+      left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+      where m.church_id = $1
+        and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+        and m.deleted_at is null
+        and not ${VISITOR_SQL}
       `,
       [id]
     );
     return normalizeLimitNumber(row?.count);
   } catch (err) {
-    if (err?.code !== "42703") throw err;
+    if (err?.code !== "42703" && err?.code !== "42P01") throw err;
     const row = await conn.one(`select count(*)::int as count from members where church_id = $1`, [id]);
     return normalizeLimitNumber(row?.count);
   }
@@ -51,7 +88,8 @@ export async function readChurchMemberCapacity(conn, churchId) {
   try {
     church = await conn.oneOrNone(
       `
-      select id, name, coalesce(platform_fee_tier, 'STARTER') as "platformFeeTier"
+      select id, name, coalesce(platform_fee_tier, 'STARTER') as "platformFeeTier",
+             member_limit_warned_at as "warnedAt", member_limit_reached_at as "reachedAt"
       from churches
       where id = $1
       limit 1
@@ -80,6 +118,11 @@ export async function readChurchMemberCapacity(conn, churchId) {
     atLimit: max !== null && count >= max,
     overLimit: max !== null && count > max,
     usagePct,
+    // the 30 days: when the plan was outgrown, when adding members in the portal stops, and whether it has
+    warnedAt: church?.warnedAt || null,
+    reachedAt: church?.reachedAt || null,
+    graceEndsAt: memberLimitGraceEndsAt(church?.reachedAt),
+    mustUpgrade: Boolean(church?.reachedAt && max !== null && count >= max && Date.now() > memberLimitGraceEndsAt(church.reachedAt).getTime()),
   };
 }
 
@@ -96,16 +139,31 @@ export function buildMemberCapacityLimitError(capacity) {
     error:
       max === null || typeof max === "undefined"
         ? "This church has no member capacity limit."
-        : `${tierLabel} supports ${rangeLabel}. This church has ${count} member record(s), so upgrade to ${upgradeTo} to add more members.`,
+        : `${tierLabel} is for up to ${max} members and this church has ${count}. Move to ${upgradeTo} to add more members. Visitors and check-ins are not affected.`,
     memberCapacity: capacity,
   };
 }
 
-export async function assertChurchCanAddMember(conn, churchId, { additional = 1 } = {}) {
+export async function assertChurchCanAddMember(conn, churchId, { additional = 1, refuse = false } = {}) {
   const capacity = await readChurchMemberCapacity(conn, churchId);
   const max = capacity?.limit?.max;
   const add = Math.max(1, normalizeLimitNumber(additional));
-  if (max !== null && typeof max !== "undefined" && capacity.count + add > max) {
+  const decision = memberLimitDecision({ count: capacity.count, max, additional: add, warnedAt: capacity.warnedAt, reachedAt: capacity.reachedAt, refuse });
+  try {
+    // each is claimed in the update itself, so two people added at once tell the church once
+    if (decision.startGrace) {
+      const first = await conn.oneOrNone("update churches set member_limit_reached_at = now(), member_limit_warned_at = coalesce(member_limit_warned_at, now()) where id = $1 and member_limit_reached_at is null returning member_limit_reached_at as at", [churchId]);
+      if (first) tell(churchId, "OUTGROWN", capacity, memberLimitGraceEndsAt(first.at));
+    } else if (decision.clearGrace) {
+      await conn.none("update churches set member_limit_reached_at = null where id = $1", [churchId]);
+    } else if (decision.warn) {
+      const first = await conn.oneOrNone("update churches set member_limit_warned_at = now() where id = $1 and member_limit_warned_at is null returning id", [churchId]);
+      if (first) tell(churchId, "NEAR", capacity, null);
+    }
+  } catch (err) {
+    if (err?.code !== "42703") console.error("[member-limit] could not keep the limit dates", err?.message || err);
+  }
+  if (decision.block) {
     const errPayload = buildMemberCapacityLimitError(capacity);
     const err = new Error(errPayload.error);
     err.statusCode = errPayload.statusCode;
@@ -114,6 +172,15 @@ export async function assertChurchCanAddMember(conn, churchId, { additional = 1 
     throw err;
   }
   return capacity;
+}
+
+// the notices are sent after the person is saved, and never hold it up (loaded when first needed: that module opens the
+// database, which this one must not do just by being imported)
+function tell(churchId, stage, capacity, graceEndsAt) {
+  const timer = setTimeout(() => {
+    import("./member-limit-notices.js").then((m) => m.sendMemberLimitNotices({ churchId, stage, capacity, graceEndsAt })).catch((err) => console.error("[member-limit] notices", err?.message || err));
+  }, 1500);
+  timer.unref?.();
 }
 
 export function isMemberCapacityLimitError(err) {

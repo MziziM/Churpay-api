@@ -6629,6 +6629,22 @@
       var input = make('input',''); input.type='search'; input.value=state.search; input.placeholder='Name, member ID, phone or email'; label.appendChild(input);
       var searchButton=make('button','btn','Search');searchButton.type='submit';
       // Possible duplicates (same name, phone or email) above the list; a merge reloads it (founder 2026-09-29).
+      // the plan's member limit as a notice with its button, never a wall (founder 2026-11-20): shown on Members when
+      // the church has outgrown its plan, with the day adding members in the portal stops
+      var limitHost=make('div','');card.appendChild(limitHost);
+      function showMemberLimit(capacity){
+        clear(limitHost);
+        if(profileType!=='MEMBER' || !capacity || !capacity.limit || capacity.limit.max==null || !capacity.overLimit && !capacity.atLimit) return;
+        var box=make('div','alert'); var icon=make('i','ti ti-alert-circle'); icon.setAttribute('aria-hidden','true'); box.appendChild(icon);
+        var words=make('div','');
+        words.appendChild(make('b','','You have outgrown '+(capacity.tierLabel||'your plan')));
+        var ends=capacity.graceEndsAt?formatDateOnly(capacity.graceEndsAt):'';
+        words.appendChild(make('span','',formatCount(capacity.count)+' members · '+(capacity.tierLabel||'This plan')+' is for up to '+formatCount(capacity.limit.max)+(capacity.mustUpgrade?' · adding members is paused':(ends?' · move to '+(capacity.limit.upgradeTo||'the next plan')+' by '+ends:''))));
+        box.appendChild(words);
+        var up=make('a','btn solid','Upgrade'); up.setAttribute('data-go-panel','admin'); up.setAttribute('data-go-section','Subscription'); up.setAttribute('role','button'); up.tabIndex=0;
+        box.appendChild(up);
+        limitHost.appendChild(box);
+      }
       var dupHost=make('div','');card.appendChild(dupHost);
       form.appendChild(label);form.appendChild(searchButton);card.appendChild(form);
       var status=make('p','sub','Loading people…');status.setAttribute('role','status');
@@ -6645,6 +6661,7 @@
         return apiRequest('/api/admin/church-life/member-profiles'+buildQuery({search:state.search,profileType:profileType||'',limit:state.limit,offset:state.offset})).then(function(data){
           if(requestGeneration!==generation || !card.isConnected) return;
           var rows=arrayOf(data.profiles), count=Number(data.meta && data.meta.count || 0);
+          showMemberLimit(data.meta && data.meta.memberCapacity);
           if(!rows.length && state.offset>0 && count>0){state.offset=Math.max(0,Math.floor((count-1)/state.limit)*state.limit);return load();}
           var byId=new Map(arrayOf(live.profiles).map(function(row){return [row.memberPk,row];}));rows.forEach(function(row){byId.set(row.memberPk,row);});live.profiles=Array.from(byId.values());
           table.replaceChildren();

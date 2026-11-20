@@ -4815,6 +4815,7 @@ async function createChurchMemberFromImportRow({
   row,
   actorId = null,
   placeholderPasswordHash,
+  refuseAtLimit = false,
 } = {}) {
   if (!placeholderPasswordHash) throw new Error("Missing placeholder password hash.");
   const memberPatch = row?.memberPatch && typeof row.memberPatch === "object" ? row.memberPatch : {};
@@ -4823,7 +4824,7 @@ async function createChurchMemberFromImportRow({
   if (!fullName) throw new Error("fullName is required when creating a member.");
 
   const create = async (t) => {
-    await assertChurchCanAddMember(t, churchId);
+    await assertChurchCanAddMember(t, churchId, { refuse: refuseAtLimit === true });
     const created = await t.one(
       `
       insert into members (
@@ -32362,6 +32363,9 @@ router.post(
         churchId,
         actorId,
         placeholderPasswordHash,
+        // past its plan for more than 30 days: only a member added by the office is refused, never a visitor and
+        // never anyone at the door tablet
+        refuseAtLimit: !registerAsVisitor && String(req.user?.account_type || req.user?.accountType || "PERSONAL").toUpperCase() !== "DEVICE" && !["usher", "kiosk", "door"].includes(String(req.user?.role || "").toLowerCase()),
         row: {
           memberPatch: {
             fullName,
@@ -35442,6 +35446,7 @@ router.post(
               row,
               actorId,
               placeholderPasswordHash,
+              refuseAtLimit: true,
             });
             row.reason = "Member created.";
             row.resultMember = created;
