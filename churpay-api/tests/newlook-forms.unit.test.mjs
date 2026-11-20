@@ -100,11 +100,10 @@ test("a pop-up form opens above an open record", () => {
   }
 });
 
-// Founder 2026-11-20: "onboarding more and less buttons next view are useless". A staff-portal rule showed every row
-// button, so More and Less had nothing to open or close.
-test("More folds a row's extra buttons in the staff portals", () => {
+// Founder 2026-11-20: "onboarding more and less buttons next view are useless", then "remove the buttons". A staff-portal
+// rule shows every row button, so More and Less had nothing to open or close: the toggle is gone, the actions stay.
+test("staff portal rows have no More/Less button and keep every action showing", () => {
   const css = read("public/admin/beta-sunset.css");
-  const show = css.indexOf("html.portal-staff .panel :is(td,.row-acts,.row-end,.sales-crm-row-btns,.sales-crm-row-actions,.beta-row-actions,.page-table-actions) :is(button,a.btn):not(.ic-go)");
-  const fold = css.indexOf("html.portal-staff .panel .beta-row-actions:not(.show-more) .btn.beta-row-more:not(#_){display:none!important}");
-  assert.ok(show > 0 && fold > show, "the fold rule comes after, and outranks, the rule that shows row buttons");
+  assert.ok(css.includes("html.portal-staff .panel .beta-row-actions .beta-row-more-toggle:not(#_){display:none!important}"));
+  assert.ok(!css.includes("html.portal-staff .panel .beta-row-actions:not(.show-more) .btn.beta-row-more"));
 });
