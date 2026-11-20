@@ -9,6 +9,7 @@ import { ensureUniqueJoinCode, joinCodePrefixFromChurchName, normalizeJoinCode }
 import { superEmailFromRequest, verifyGivingHandoffToken } from "./auth.js";
 import { sendEmail } from "./email-delivery.js";
 import { confirmEmailCheck, hasEmailProof, startEmailCheck } from "./onboarding-email-check.js";
+import { sendSignupVerifiedNotice } from "./onboarding-verified-notice.js";
 import { createNotification } from "./notifications.js";
 import {
   createVerificationChallenge,
@@ -612,6 +613,7 @@ async function sendChurchOnboardingInternalNotification({
   paystackConnectRequested,
   settlementBankName,
   settlementAccountNumber,
+  emailVerified = false,
 } = {}) {
   const recipients = resolveOnboardingNotificationRecipients();
   if (!recipients.length) return { ok: false, skipped: true, reason: "no_recipients" };
@@ -621,7 +623,9 @@ async function sendChurchOnboardingInternalNotification({
     subject: `New Churpay onboarding: ${churchName || "Church"}`,
     recipientName: "Churpay team",
     headline: "New Church Onboarding",
-    intro: `${churchName || "A church"} submitted onboarding and is waiting for admin email verification.`,
+    intro: emailVerified
+      ? `${churchName || "A church"} submitted onboarding and has verified its admin email. It is ready to review.`
+      : `${churchName || "A church"} submitted onboarding and is waiting for admin email verification.`,
     statusPill: "NEW ONBOARDING",
     details: [
       ["Church", churchName || "Church"],
@@ -637,7 +641,7 @@ async function sendChurchOnboardingInternalNotification({
       ["Payment setup", paystackConnectRequested ? "Direct settlement requested" : "Not requested"],
       paystackConnectRequested && settlementBankName ? ["Settlement bank", settlementBankName] : null,
       paystackConnectRequested && settlementAccountNumber ? ["Account last 4", String(settlementAccountNumber).slice(-4)] : null,
-      ["Admin email status", "Verification pending"],
+      ["Admin email status", emailVerified ? "Verified" : "Verification pending"],
     ].filter(Boolean),
     notes: ["Open Super Onboarding to monitor verification, FICA documents, bank proof, and approval readiness."],
     actionLabel: "Open Super Onboarding",
@@ -653,6 +657,31 @@ async function sendChurchOnboardingInternalNotification({
     });
   }
   return { ok: failed.length === 0, recipients, failed: failed.length };
+}
+
+// The owner's "ready to review" email, the moment a church verifies its sign-up email (onboarding-verified-notice.js).
+async function notifyOwnerSignupVerified(requestId) {
+  try {
+    const row = await db.oneOrNone(
+      `select id, church_name, requested_join_code, admin_full_name, admin_email, admin_phone, admin_email_verified_at,
+              to_jsonb(r)->>'subscription_plan_code' as plan_code
+       from church_onboarding_requests r where id = $1`,
+      [requestId]
+    );
+    if (!row) return { ok: false, skipped: true };
+    return await sendSignupVerifiedNotice({
+      row,
+      recipients: resolveOnboardingNotificationRecipients(),
+      reviewUrl: `${normalizeApiBaseUrl()}/super/onboarding`,
+      webBaseUrl: normalizeWebBaseUrl(),
+      planLabel: row.plan_code ? onboardingSubscriptionPlanLabel(row.plan_code) : "",
+      buildEmail: buildBrandedInfoEmail,
+      sendEmail,
+    });
+  } catch (err) {
+    console.error("[public/church-onboarding] email-verified notice failed", err?.message || err);
+    return { ok: false };
+  }
 }
 
 function normalizeAccountNumber(value) {
@@ -3700,6 +3729,7 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         paystackConnectRequested,
         settlementBankName,
         settlementAccountNumber,
+        emailVerified: emailConfirmed,
       });
     } catch (err) {
       console.error("[public/church-onboarding] internal notification failed", err?.message || err, err?.stack);
@@ -3822,6 +3852,7 @@ router.post("/church-onboarding/:requestId/verify-email", async (req, res) => {
         err?.stack
       );
     }
+    await notifyOwnerSignupVerified(requestId);
 
     return res.json({
       ok: true,
@@ -3921,6 +3952,7 @@ router.get("/church-onboarding/:requestId/verify-email", async (req, res) => {
           err?.stack
         );
       }
+      await notifyOwnerSignupVerified(requestId);
     }
 
     const payload = normalizeOnboardingVerificationPayload(verified.row);
