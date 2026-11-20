@@ -7,7 +7,8 @@ import fs from "node:fs";
 const app = fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8");
 
 test("the table lists only people who have a PIN", () => {
-  assert.match(app, /appendGeneratedTable\(card, counterColumns, counters\.filter\(function\(row\)\{ return row\.hasCounterPin; \}\), 'Nobody has a PIN yet\. Search for a person below\.'\)/);
+  assert.match(app, /appendGeneratedTable\(card, counterColumns, counters\.filter\(function\(row\)\{ return row\.hasCounterPin; \}\), 'Nobody has a PIN yet\. Search for a member above\.'\)/);
+  assert.ok(app.indexOf("counterInput.placeholder='Search for a member to add'") < app.indexOf("'Nobody has a PIN yet. Search for a member above.'"), "the search comes before the list");
   assert.doesNotMatch(app, /counters\.slice\(0,120\)/);
 });
 

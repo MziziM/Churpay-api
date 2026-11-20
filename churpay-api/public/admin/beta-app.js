@@ -7742,16 +7742,17 @@
           {label:'Remove access', action:'counter-pin-remove', id:row.id, cls:'danger', hidden:!row.hasCounterPin}
         ]); }}
       ];
-      appendGeneratedTable(card, counterColumns, counters.filter(function(row){ return row.hasCounterPin; }), 'Nobody has a PIN yet. Search for a person below.');
+      // the search sits above the list, like Staff access (founder 2026-11-20: under the table it was missed)
       var counterForm = make('form','drawer-form directory-search');
       counterForm.setAttribute('role','search');
       counterForm.setAttribute('aria-label','Add an usher or counter');
       var counterLabel = make('label','');
       counterLabel.appendChild(make('span','','Add an usher or counter'));
-      var counterInput = make('input',''); counterInput.type='search'; counterInput.placeholder='Name or member ID'; counterLabel.appendChild(counterInput);
+      var counterInput = make('input',''); counterInput.type='search'; counterInput.placeholder='Search for a member to add'; counterLabel.appendChild(counterInput);
       var counterGo = make('button','btn','Search'); counterGo.type='submit';
       counterForm.appendChild(counterLabel); counterForm.appendChild(counterGo); card.appendChild(counterForm);
       var counterFound = make('div',''); card.appendChild(counterFound);
+      appendGeneratedTable(card, counterColumns, counters.filter(function(row){ return row.hasCounterPin; }), 'Nobody has a PIN yet. Search for a member above.');
       function findCounters(){
         var q = String(counterInput.value || '').trim().toLowerCase();
         counterFound.replaceChildren();
