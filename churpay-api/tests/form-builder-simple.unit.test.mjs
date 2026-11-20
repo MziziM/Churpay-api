@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+
+// Founder 2026-11-20, on Create church form: "simplify this page and widen it and i think its hidden in admin".
+test("Forms is a tab of its own, not a pill under Admin", () => {
+  const html = read("public/admin/beta.html");
+  assert.match(html, /<button type="button" data-tab="forms"><i class="ti ti-forms"/);
+  assert.doesNotMatch(html, /data-tab="forms" data-in-admin/);
+  assert.doesNotMatch(html, /data-section="forms" data-open-panel="forms"/);
+  assert.doesNotMatch(read("public/admin/beta-app.js"), /toggle\('is-parent',tab==='forms'\)/);
+});
+
+test("the form builder shows fewer fields at once and uses the page's width", () => {
+  const app = read("public/admin/beta-app.js");
+  assert.match(app, /if\(action === 'createChurchForm'\) simplifyChurchFormBuilder\(card, form\);/);
+  assert.match(app, /if\(action === 'createChurchForm'\) simplifyChurchFormBuilder\(null, form\);/);
+  const fn = app.slice(app.indexOf("function simplifyChurchFormBuilder"), app.indexOf("/* A read-only record page"));
+  assert.match(fn, /fee\.hidden = m === 'none'/); // the fee only when the form takes money
+  assert.match(fn, /deposit\.hidden = m !== 'deposit'/); // the deposit only for "Deposit first"
+  assert.match(fn, /\['connectedTo','closesAt','allowEdit'\]/); // behind More settings
+  assert.match(fn, /if\(used && more\.getAttribute\('data-touched'\) !== '1'\) setOpen\(true\);/); // opens when a saved form uses one
+  const css = read("public/admin/beta-sunset.css");
+  assert.ok(css.includes(".beta-action-page-card.form-builder-page:not(#_){max-width:none!important;width:100%!important}"));
+});
+
+test("editing a saved form keeps its type and its payment setting", () => {
+  const app = read("public/admin/beta-app.js");
+  // the template list could not show every saved type, and a blank list saved the form as Custom and as free
+  assert.match(app, /formType:formId \? undefined : formTypeCode\(payload\.template\),/);
+  assert.match(app, /PAYSTACK:'full', FULL:'full', CHECKOUT:'full', DEPOSIT:'deposit', POP:'pop', MANUAL:'pop', NONE:'none'/);
+  assert.match(read("src/routes.payments.js"), /formType: Object\.prototype\.hasOwnProperty\.call\(body, "formType"\) \? body\.formType : existing\.formType,/);
+});

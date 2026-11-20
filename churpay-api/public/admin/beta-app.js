@@ -8165,6 +8165,7 @@
       var form = make('form','drawer-form inline-action-form beta-action-form');
       form.setAttribute('data-inline-action', action);
       renderDrawerForm(form, options.fields || cfg.fields || []);
+      if(action === 'createChurchForm') simplifyChurchFormBuilder(null, form); // editing a saved form: the same fewer fields, in the pop-up's own width
       var actions = make('div','inline-page-actions');
       var cancel = make('button','btn ghost','Cancel');
       cancel.type = 'button';
@@ -8232,6 +8233,7 @@
       var form = make('form','drawer-form inline-action-form beta-action-form');
       form.setAttribute('data-inline-action', action || 'betaAction');
       renderDrawerForm(form, cfg.fields || []);
+      if(action === 'createChurchForm') simplifyChurchFormBuilder(card, form);
       var actions = make('div','inline-page-actions');
       var cancel = make('button','btn ghost','Cancel');
       cancel.type = 'button';
@@ -8246,6 +8248,49 @@
       window.scrollTo({ top:0, behavior:'smooth' });
       var first = form.querySelector('select,input:not([type="hidden"]),textarea');
       if(first && first.focus) setTimeout(function(){ first.focus(); }, 120);
+    }
+    /* The form builder, simpler and the full width of the page (founder 2026-11-20: "simplify this page and widen it").
+       Template, title and payment come first. The fee shows only when the form takes money, the deposit only for
+       "Deposit first". Connect to, the closing date and editing answers sit behind More settings, which opens by itself
+       when a saved form already uses one of them. Status sits beside Save. Nothing is removed: every field still saves. */
+    function simplifyChurchFormBuilder(card, form){
+      var holder = function(name){ var input = form.querySelector('[name="' + name + '"]'); return input ? (input.closest('label') || input.closest('.field') || input.parentNode) : null; };
+      if(card){ var sub = card.querySelector('.page-head p'); if(sub) sub.hidden = true; card.classList.add('form-builder-page'); }
+      form.classList.add('fb-form');
+      // a saved form keeps the template it was made from: the choice only matters when starting one
+      var templateHolder = holder('template'), editing = !!String((form.querySelector('[name="formId"]') || {}).value || '').trim();
+      if(editing && templateHolder){ templateHolder.hidden = true; var tSel = form.querySelector('[name="template"]'); if(tSel) tSel.required = false; }
+      var title = holder('title'), mode = form.querySelector('[name="paymentMode"]'), fee = holder('feeAmount'), deposit = holder('depositPercent');
+      if(title) title.classList.add('fb-wide');
+      function syncMoney(){
+        var m = mode ? String(mode.value || 'none') : 'none';
+        if(fee) fee.hidden = m === 'none';
+        if(deposit) deposit.hidden = m !== 'deposit';
+      }
+      if(mode){ mode.addEventListener('change', syncMoney); }
+      syncMoney();
+      // values written after the form is drawn (editing a saved form) are read once they are in
+      [0, 150, 600].forEach(function(ms){ window.setTimeout(syncMoney, ms); });
+      var extras = ['connectedTo','closesAt','allowEdit'].map(holder).filter(Boolean);
+      var questions = form.querySelector('.beta-form-fields');
+      var place = function(el){ if(!el) return; if(questions) form.insertBefore(el, questions); else form.appendChild(el); };
+      // the order people decide in: what it is, whether it takes money, then the rest
+      [holder('template'), title, holder('paymentMode'), fee, deposit].forEach(place);
+      if(extras.length){
+        var more = make('button','btn ghost fb-more','More settings'); more.type = 'button'; more.setAttribute('aria-expanded','false');
+        var row = make('div','fb-more-row'); row.appendChild(more);
+        place(row); extras.forEach(place);
+        var setOpen = function(open){ extras.forEach(function(el){ el.hidden = !open; }); more.setAttribute('aria-expanded', open ? 'true' : 'false'); more.textContent = open ? 'Fewer settings' : 'More settings'; };
+        more.addEventListener('click', function(){ more.setAttribute('data-touched','1'); setOpen(more.getAttribute('aria-expanded') !== 'true'); });
+        setOpen(false);
+        [0, 150, 600].forEach(function(ms){ window.setTimeout(function(){
+          var used = (form.querySelector('[name="connectedTo"]') || {}).value || (form.querySelector('[name="closesAt"]') || {}).value || String((form.querySelector('[name="allowEdit"]') || {}).value || 'yes') === 'no';
+          if(used && more.getAttribute('data-touched') !== '1') setOpen(true);
+        }, ms); });
+      }
+      // Status belongs with Save: it is the last thing decided
+      var status = holder('status');
+      if(status){ status.classList.add('fb-status'); form.appendChild(status); }
     }
     /* A read-only record page: same frame as an action page (title, Back), but the body is built by the caller. */
     /* Record pages in the lock's language: cards (sunset kit) carry the figures, tables carry the records. */
@@ -8972,7 +9017,6 @@
 	      betaRememberRoute(tab, '');
 	      document.querySelectorAll('#nav button').forEach(function(x){x.classList.toggle('active',x===button);});
 	      // Forms lives under Admin (its pill sits after Church Jobs): the Forms tab stays the active one, Admin lights up.
-	      document.querySelectorAll('#nav button[data-tab="admin"]').forEach(function(x){x.classList.toggle('is-parent',tab==='forms');});
 	      document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.getAttribute('data-panel')===tab);});
       var search = document.getElementById('portalSearch');
       if(search){
@@ -11337,7 +11381,8 @@
           method:formId ? 'PATCH' : 'POST',
           body:{
             title:title,
-            formType:formTypeCode(payload.template),
+            // an edit keeps the form's own type: its template list could not show every saved type and saved it as Custom
+            formType:formId ? undefined : formTypeCode(payload.template),
             status:String(payload.status || 'DRAFT').trim().toUpperCase(),
             connectedTo:String(payload.connectedTo || '').trim() || undefined,
             paymentMode:paymentMode,
@@ -14016,7 +14061,8 @@
             template:editableForm.formType || editableForm.template || 'custom',
             title:editableForm.title || '',
             connectedTo:editableForm.connectedTo === 'Church workspace' ? '' : editableForm.connectedTo || '',
-            paymentMode:editableForm.paymentModeCode || editableForm.paymentMode || 'none',
+            // the saved code (NONE, PAYSTACK, DEPOSIT, POP) as the choice in the list: a blank list saved the form as free
+            paymentMode:({ PAYSTACK:'full', FULL:'full', CHECKOUT:'full', DEPOSIT:'deposit', POP:'pop', MANUAL:'pop', NONE:'none' })[String(editableForm.paymentModeCode || '').toUpperCase()] || 'none',
             feeAmount:String(firstNumber([editableForm.fee, editableForm.amount],0) || ''),
             depositPercent:String(firstNumber([editableForm.depositPercent],0) || ''),
             fields:JSON.stringify(betaFormFieldRows(editableForm)),
