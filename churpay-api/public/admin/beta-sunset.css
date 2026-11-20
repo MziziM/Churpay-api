@@ -2334,3 +2334,5 @@ td.is-skel-block:not(#_),th.is-skel-block:not(#_){display:table-cell;padding:10p
 @media (prefers-reduced-motion:reduce){.skel-card,.panel:has(.sunset-overview.is-loading) > .greet.sun :is(.hello-words p,.ov-tile b,.hero-line,p){animation:none}}
 .skel-grid:not(#_){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:100%}
 @media (max-width:900px){.skel-grid:not(#_){grid-template-columns:1fr}}
+/* in a host that lays its own cards out in columns (owner Pulse), the outline spans the page */
+.today-host > .skel-grid:not(#_){grid-column:1/-1}
