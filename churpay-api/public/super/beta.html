@@ -2476,7 +2476,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   function onbReadyWord(r){
     var rd=r&&r.readiness; if(!rd) return '-';
     if(/approv/i.test(String(onbStatus(r)))) return 'Approved';
-    return rd.ready?'Ready to approve':(rd.open+' to fix');
+    // after "2 to fix" the row says what the two are (founder 2026-11-20)
+    var what=Array.isArray(rd.openShort)?rd.openShort.filter(Boolean):(Array.isArray(rd.checks)?rd.checks.filter(function(c){ return c&&!c.ok; }).map(function(c){ return c.short||c.label; }):[]);
+    return rd.ready?'Ready to approve':(rd.open+' to fix'+(what.length?': '+what.join(', '):''));
   }
   function makeReadinessCard(request){
     var rd=request&&request.readiness; if(!rd||!Array.isArray(rd.checks)) return null;

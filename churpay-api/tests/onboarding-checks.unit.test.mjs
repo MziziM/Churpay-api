@@ -46,3 +46,10 @@ test("readiness: ready only when every check approval makes has passed; says wha
   assert.equal(byResolution.checks.find((c) => c.key === "authority").ok, false);
   assert.equal(onboardingReadiness({ ...request, adminEmailVerified: false }, [{ isPrimary: true, verificationStatus: "verified" }]).open, 1);
 });
+
+test("the list says what is still to fix, not only how many (founder 2026-11-20)", () => {
+  const r = onboardingReadiness({ adminEmailVerified: false, cipcFilename: "a", representativeIdFilename: "b", proofOfAddressFilename: "c", representativeAuthorityConfirmedAt: "x", registrationNumber: "1", bankProofFreshnessConfirmedAt: "x" }, []);
+  assert.equal(r.open, 2);
+  assert.deepEqual(r.openShort, ["Email not confirmed", "Bank account not confirmed"]);
+  for (const c of r.checks) assert.ok(c.short, c.key);
+});
