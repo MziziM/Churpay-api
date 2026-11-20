@@ -111,7 +111,9 @@ test("second demo run: logo is optional, the demo church takes no gifts, and a f
   assert.match(prod, /GIVE_CHURCH_IS_DEMO="\$\(json_get '\.church\.isDemo \/\/ false'\)"/);
   assert.match(prod, /if \[\[ "\$\{GIVE_CHURCH_IS_DEMO\}" == "true" && "\$\(json_get '\.code \/\/ empty'\)" == "PAYSTACK_NOT_CONNECTED" \]\]; then\n    # the demo church[^\n]*\n    assert_code "503"/);
   const routes = await read("src/routes.public.js");
-  assert.match(routes, /let emailDeliveryFailed = false;\n    try \{\n      emailDelivery = await sendChurchOnboardingVerificationEmail\(/);
+  // 2026-11-20: the code email is only sent when the email was not confirmed in the form (the owner adding a church);
+  // it is still inside a try, so a failed send is never a 500
+  assert.match(routes, /let emailDeliveryFailed = false;[\s\S]{0,1200}\} else \{\n      try \{\n        emailDelivery = await sendChurchOnboardingVerificationEmail\(/);
   assert.match(routes, /delivered: !emailDeliveryFailed,/);
   const site = await readFile(new URL("../../churpay-site/src/components/Onboarding.astro", import.meta.url), "utf8");
   assert.match(site, /const undelivered = json\?\.meta\?\.verification\?\.delivered === false;/);

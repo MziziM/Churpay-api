@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { ensureUniqueJoinCode, joinCodePrefixFromChurchName, normalizeJoinCode } from "./join-code.js";
 import { superEmailFromRequest, verifyGivingHandoffToken } from "./auth.js";
 import { sendEmail } from "./email-delivery.js";
+import { confirmEmailCheck, hasEmailProof, startEmailCheck } from "./onboarding-email-check.js";
 import { createNotification } from "./notifications.js";
 import {
   createVerificationChallenge,
@@ -2885,6 +2886,55 @@ router.get("/church-onboarding/prefill/:token", async (req, res) => {
   }
 });
 
+// The email is confirmed inside the form, before the application can be sent (onboarding-email-check.js).
+router.post("/church-onboarding/email-code", express.json({ limit: "20kb" }), async (req, res) => {
+  try {
+    const email = validateEmail(req.body?.email);
+    if (!email) return res.status(400).json({ error: "Type a valid email address.", code: "EMAIL_INVALID" });
+    const check = await startEmailCheck(db, email);
+    const churchName = normalize(req.body?.churchName).slice(0, 160);
+    const mail = buildBrandedCodeEmail({
+      subject: "Your Churpay sign-up code",
+      recipientName: normalize(req.body?.name).slice(0, 80) || "there",
+      headline: "Confirm your email",
+      intro: `Type this code in the sign-up form${churchName ? ` for ${churchName}` : ""}.`,
+      code: check.code,
+      codeLabel: "Sign-up code",
+      expiresAt: check.expiresAt.toISOString(),
+      statusPill: "CHURCH SIGN-UP",
+      details: churchName ? [["Church", churchName]] : [],
+      notes: ["If you did not start a church sign-up on Churpay, ignore this email."],
+      webBaseUrl: normalizeWebBaseUrl(),
+    });
+    let delivered = true;
+    try {
+      await sendEmail({ to: check.email, ...mail });
+    } catch (err) {
+      delivered = false;
+      console.error("[public/church-onboarding/email-code] email failed", err?.message || err);
+    }
+    if (!delivered) return res.status(502).json({ error: "We could not send an email to that address. Check it and try again.", code: "EMAIL_NOT_SENT" });
+    return res.json({ ok: true, email: check.email, expiresAt: check.expiresAt.toISOString() });
+  } catch (err) {
+    if (err?.status) return res.status(err.status).json({ error: err.message, code: err.code });
+    console.error("[public/church-onboarding/email-code]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "We could not send the code. Please try again." });
+  }
+});
+
+router.post("/church-onboarding/email-code/check", express.json({ limit: "20kb" }), async (req, res) => {
+  try {
+    const email = validateEmail(req.body?.email);
+    if (!email) return res.status(400).json({ error: "Type a valid email address.", code: "EMAIL_INVALID" });
+    const done = await confirmEmailCheck(db, email, req.body?.code);
+    return res.json({ ok: true, email: done.email, proof: done.proof, expiresAt: done.proofExpiresAt.toISOString() });
+  } catch (err) {
+    if (err?.status) return res.status(err.status).json({ error: err.message, code: err.code });
+    console.error("[public/church-onboarding/email-code/check]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "We could not check the code. Please try again." });
+  }
+});
+
 router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
   try {
     const churchName = normalize(req.body?.churchName);
@@ -3252,6 +3302,16 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         churchName,
         desiredJoinCode: null,
       }));
+    // A church must confirm its email in the form first (the owner adding a church for someone is the exception: the
+    // church then gets the code by email, as before).
+    const emailConfirmed = await hasEmailProof(db, adminEmail, req.body?.emailProof);
+    // A sign-up page opened before 2026-11-20 does not know the code step and sends no emailProof at all: it keeps the
+    // old way (code by email afterwards) so nobody half-way through a form loses it. Every page loaded since sends the
+    // field, and is refused without a confirmed email.
+    const pageKnowsCodeStep = typeof req.body?.emailProof !== "undefined";
+    if (!emailConfirmed && pageKnowsCodeStep && !superEmailFromRequest(req)) {
+      return res.status(400).json({ error: "Confirm your email with the code we sent before sending the application.", code: "EMAIL_NOT_CONFIRMED" });
+    }
     const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
     const challenge = createVerificationChallenge();
     // Legacy onboarding schema keeps these columns as NOT NULL, so use the real bank proof
@@ -3599,17 +3659,31 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
 
     let emailDelivery = null;
     let emailDeliveryFailed = false;
-    try {
-      emailDelivery = await sendChurchOnboardingVerificationEmail({
-        requestId: row.id,
-        churchName,
-        adminFullName,
-        adminEmail,
-        challenge,
-      });
-    } catch (err) {
-      emailDeliveryFailed = true;
-      console.error("[public/church-onboarding] verification email failed; application saved", row.id, err?.message || err);
+    if (emailConfirmed) {
+      // already confirmed in the form: the application arrives verified, and the church gets the "we are reviewing it"
+      // email it used to get after typing the code
+      await db.none(
+        `update church_onboarding_requests set admin_email_verified = true, admin_email_verified_at = now(),
+           admin_email_verification_token_hash = null, admin_email_verification_code_hash = null,
+           admin_email_verification_expires_at = null, updated_at = now() where id = $1`,
+        [row.id]
+      );
+      await db.none("delete from onboarding_email_checks where email = $1", [String(adminEmail).toLowerCase()]).catch(() => {});
+      try { await sendChurchOnboardingPendingReviewEmail({ requestId: row.id }); }
+      catch (err) { console.error("[public/church-onboarding] pending-review email failed", err?.message || err); }
+    } else {
+      try {
+        emailDelivery = await sendChurchOnboardingVerificationEmail({
+          requestId: row.id,
+          churchName,
+          adminFullName,
+          adminEmail,
+          challenge,
+        });
+      } catch (err) {
+        emailDeliveryFailed = true;
+        console.error("[public/church-onboarding] verification email failed; application saved", row.id, err?.message || err);
+      }
     }
 
     try {
@@ -3648,7 +3722,7 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         pastorPhone,
         pastorEmail,
         adminEmail,
-        adminEmailVerified: false,
+        adminEmailVerified: emailConfirmed,
         churchSizeCategory,
         churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(churchSizeCategory),
         subscriptionPlanCode,
@@ -3672,7 +3746,7 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       },
       meta: {
         createdAt: row.createdAt,
-        verificationRequired: true,
+        verificationRequired: !emailConfirmed,
         paymentsActivationRequested: payfastConnectRequested || paystackConnectRequested,
         verification: {
           channel: "email",

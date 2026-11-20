@@ -13,6 +13,7 @@ What changes for the portal copy, nothing else:
 - no sales rep or sign-up-together codes (the owner is not a rep);
 - drafts under their own key, so a church's draft on the same browser is never mixed in;
 - the application carries the owner's sign-in, so Onboarding shows "Added by Churpay";
+- the email is not confirmed with a code inside the form (the church is not there); it gets the code by email after;
 - once sent, the portal is told (postMessage, same origin) so it can close the window and open Onboarding.
 churpay-api tests/add-church-matches-signup.unit.test.mjs fails when the two forms' fields drift apart.
 """
@@ -66,6 +67,8 @@ def swap(text, old, new, count=1):
 
 
 script = swap(script, 'const API = "https://api.churpay.com";', 'const API = "";')
+# the owner adds a church for someone who is not there to read a code: the church confirms its email afterwards
+script = swap(script, 'const EMAIL_FIRST = true;', 'const EMAIL_FIRST = false;')
 script = re.sub(r"const repCode = \(\(\) => \{[\s\S]*?\}\)\(\);", "const repCode = '';", script, count=1)
 script = re.sub(r"const signupRef = \(\(\) => \{[\s\S]*?\}\)\(\);", "const signupRef = '';", script, count=1)
 if "const repCode = '';" not in script or "const signupRef = '';" not in script:

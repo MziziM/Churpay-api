@@ -111,6 +111,11 @@ const imgs = 'image/jpeg,image/png,image/webp';
               <label>Who uses it: full name<input name="adminFullName" type="text" required /></label>
               <label>Their phone<input name="adminPhone" type="tel" required /></label>
             </div>
+            <div class="ob-verify ob-email-code" data-email-code hidden>
+              <span class="lb">Code sent to <b data-email-code-to></b></span>
+              <div class="ob-otp" data-email-otp>{[1, 2, 3, 4, 5, 6].map((n) => <input type="text" inputmode="numeric" autocomplete={n === 1 ? 'one-time-code' : 'off'} maxlength="6" aria-label={`Code digit ${n}`} />)}</div>
+              <div class="ob-code-acts"><button class="lnk2" type="button" data-email-resend>Resend code</button><button class="lnk2" type="button" data-email-change>Use a different email</button></div>
+            </div>
           </div>
           <p class="status" data-status role="status" aria-live="polite"></p>
         </div>
@@ -374,7 +379,10 @@ const imgs = 'image/jpeg,image/png,image/webp';
 .ob-sum dt{color:var(--muted)}
 .ob-sum dd{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}
 /* after sending: the code in six boxes */
-.ob-after .lb{font-size:13.5px;color:var(--muted)}
+.ob-after .lb,.ob-email-code .lb{font-size:13.5px;color:var(--muted)}
+/* the email is confirmed inside the form, before the application can be sent (founder 2026-11-20) */
+.ob-email-code{margin-top:6px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.ob-code-acts{display:flex;flex-wrap:wrap;gap:8px}
 .ob-verify{display:grid;gap:8px}
 .ob-verify[hidden]{display:none}
 .ob-otp{display:flex;gap:8px}
@@ -399,6 +407,11 @@ const imgs = 'image/jpeg,image/png,image/webp';
     const stepEls = [...form.querySelectorAll('.ob-step')];
     const after = root.querySelector('[data-after]');
     const DRAFT_KEY = 'churpay.onboarding.draft';
+    // The admin email is confirmed with a code before the form goes on (founder 2026-11-20: applications were saved
+    // first and the code emailed afterwards, so a mistyped or dead address left a church stuck). The owner portal's
+    // copy of this form turns it off: the owner adds a church for someone who is not there to read a code.
+    const EMAIL_FIRST = true;
+    const PROOF_KEY = 'churpay.onboarding.emailproof';
     // A sales rep's link (churpay.com/onboarding?rep=code) says who brought this church in. The code rides along with
     // the application, and is kept on this device for 60 days because the form is rarely finished in one sitting.
     const REP_KEY = 'churpay.onboarding.rep';
@@ -648,8 +661,68 @@ const imgs = 'image/jpeg,image/png,image/webp';
       say(4, `${j.message || 'Paystack could not check this account.'} Fix it in step 3 or above, or press Continue again to carry on.`, 'err');
       return false;
     }
+    // the code step: proof of a confirmed email, kept for this tab only and tied to the address it was sent to
+    let emailProof = { email: '', proof: '' };
+    try { emailProof = JSON.parse(sessionStorage.getItem(PROOF_KEY) || 'null') || emailProof; } catch (_e) {}
+    const adminAddress = () => val('adminEmail').toLowerCase();
+    const emailConfirmed = () => !!emailProof.proof && emailProof.email === adminAddress();
+    const codeBox = $('[data-email-code]');
+    const codeBoxes = [...codeBox.querySelectorAll('[data-email-otp] input')];
+    let codeSentTo = '';
+    const typedCode = () => codeBoxes.map((b) => b.value).join('');
+    const hideCode = () => { codeBox.hidden = true; codeBoxes.forEach((b) => { b.value = ''; }); codeSentTo = ''; };
+    async function sendEmailCode() {
+      const email = adminAddress();
+      say(2, 'Sending a code to ' + email + '…');
+      let j = {}; let ok = false;
+      try {
+        const r = await fetch(`${API}/api/public/church-onboarding/email-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, churchName: val('churchName'), name: val('adminFullName') }) });
+        j = await r.json().catch(() => ({})); ok = r.ok;
+      } catch (_e) { j = { error: 'We could not reach Churpay. Check your connection and try again.' }; }
+      if (!ok) { say(2, j.error || 'We could not send the code. Check the email address and try again.', 'err'); return false; }
+      codeSentTo = email; codeBoxes.forEach((b) => { b.value = ''; });
+      codeBox.hidden = false; codeBox.querySelector('[data-email-code-to]').textContent = email;
+      say(2, 'We sent a 6-digit code to ' + email + '. Type it here to carry on.');
+      codeBoxes[0].focus();
+      return true;
+    }
+    async function checkEmailCode() {
+      const code = typedCode();
+      if (code.length !== 6) { say(2, 'Type the 6-digit code from the email.', 'err'); return false; }
+      say(2, 'Checking the code…');
+      let j = {}; let ok = false;
+      try {
+        const r = await fetch(`${API}/api/public/church-onboarding/email-code/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: codeSentTo, code }) });
+        j = await r.json().catch(() => ({})); ok = r.ok;
+      } catch (_e) { j = { error: 'We could not reach Churpay. Check your connection and try again.' }; }
+      if (!ok || !j.proof) { say(2, j.error || 'That code did not work.', 'err'); codeBoxes.forEach((b) => { b.value = ''; }); codeBoxes[0].focus(); return false; }
+      emailProof = { email: codeSentTo, proof: String(j.proof) };
+      try { sessionStorage.setItem(PROOF_KEY, JSON.stringify(emailProof)); } catch (_e) {}
+      hideCode(); say(2, 'Email confirmed.', 'ok');
+      return true;
+    }
+    // Next on step 2: the first press sends the code, the code typed in carries on
+    async function confirmEmailStep() {
+      if (!EMAIL_FIRST || emailConfirmed()) return true;
+      if (codeBox.hidden || codeSentTo !== adminAddress()) { await sendEmailCode(); return false; }
+      return checkEmailCode();
+    }
+    codeBoxes.forEach((b, k) => {
+      b.addEventListener('input', async () => {
+        const d = b.value.replace(/\D/g, '');
+        if (d.length > 1) { d.slice(0, 6 - k).split('').forEach((c, j) => { codeBoxes[k + j].value = c; }); codeBoxes[Math.min(k + d.length, 5)].focus(); }
+        else { b.value = d; if (d && codeBoxes[k + 1]) codeBoxes[k + 1].focus(); }
+        if (typedCode().length === 6 && step === 2 && valid(2) && (await checkEmailCode())) show(3);
+      });
+      b.addEventListener('keydown', (e) => { if (e.key === 'Backspace' && !b.value && codeBoxes[k - 1]) codeBoxes[k - 1].focus(); });
+    });
+    codeBox.querySelector('[data-email-resend]').addEventListener('click', () => { if (valid(2)) sendEmailCode(); });
+    codeBox.querySelector('[data-email-change]').addEventListener('click', () => { hideCode(); say(2, ''); form.elements.adminEmail.focus(); form.elements.adminEmail.select(); });
+    form.elements.adminEmail.addEventListener('input', () => { if (!codeBox.hidden && codeSentTo !== adminAddress()) { hideCode(); say(2, ''); } });
+
     form.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', async () => {
       if (!valid(step)) return;
+      if (step === 2) { b.disabled = true; const ok = await confirmEmailStep().finally(() => { b.disabled = false; }); if (!ok) return; }
       if (step === 4) { b.disabled = true; const ok = await checkBank().finally(() => { b.disabled = false; }); if (!ok) return; }
       show(step + 1);
     }));
@@ -678,6 +751,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       for (let n = 1; n <= 5; n += 1) { if (!valid(n)) { show(n); return; } }
+      if (EMAIL_FIRST && !emailConfirmed()) { show(2); say(2, 'Confirm the admin email to send the application: press Next for a code.', 'err'); return; }
       const btn = $('[data-submit]'); btn.disabled = true; say(5, 'Sending the application…');
       try {
         const [cipc, bank, logo, repId, addr, resolution, cover] = await Promise.all([
@@ -704,14 +778,26 @@ const imgs = 'image/jpeg,image/png,image/webp';
           bankProofDocument: bank, bankConfirmationDocument: bank,
           salesRepCode: repCode,
           salesSignupRef: signupRef,
+          emailProof: emailConfirmed() ? emailProof.proof : '',
         };
         const res = await fetch(`${API}/api/public/church-onboarding`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch (_e) { json = null; }
+        if (!res.ok && json && json.code === 'EMAIL_NOT_CONFIRMED') { emailProof = { email: '', proof: '' }; try { sessionStorage.removeItem(PROOF_KEY); } catch (_e) {} show(2); say(2, 'Confirm the admin email to send the application: press Next for a code.', 'err'); return; }
         if (!res.ok) throw new Error((json && json.error) || (res.status === 413 ? 'The documents are too large. Keep each under 10 MB.' : `Could not send the application (HTTP ${res.status}).`));
         request = { id: String(json?.data?.id || ''), email: String(json?.data?.adminEmail || val('adminEmail')).toLowerCase(), expiresAt: String(json?.meta?.verification?.expiresAt || '') };
         try { localStorage.removeItem(DRAFT_KEY); } catch (_e) {}
+        try { sessionStorage.removeItem(PROOF_KEY); } catch (_e) {}
         form.hidden = true; draftNote.hidden = true; stops.forEach((s) => { s.classList.add('done'); s.classList.remove('on'); s.removeAttribute('aria-current'); });
         after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email;
+        if (json?.data?.adminEmailVerified === true) {
+          // confirmed in the form already: straight to review, no code to type here
+          root.querySelectorAll('[data-verify]').forEach((v) => { v.hidden = true; });
+          root.querySelector('[data-after-sub]').textContent = 'Churpay is reviewing the application.';
+          afterSay('Your application is in review; we email you when it is approved.', 'ok');
+          checkStatus();
+          window.scrollTo({ top: after.getBoundingClientRect().top + window.scrollY - 20, behavior: 'smooth' });
+          return;
+        }
         const provider = String(json?.meta?.verification?.provider || '').toLowerCase();
         const undelivered = json?.meta?.verification?.delivered === false; // saved, but the code did not go out
         if (undelivered) afterSay(String(json.meta.verification.notice || 'Your application is saved, but we could not email the code. Check the address, then use Resend code.'), 'err');
