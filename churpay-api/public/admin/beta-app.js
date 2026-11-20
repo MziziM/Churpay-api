@@ -2930,7 +2930,7 @@
     var betaActionGuide = {
       recordGiving:{ title:'Record giving', detail:'Record a gift received in cash or EFT. It appears in finance immediately.', cta:'Record giving', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
-        {label:'Donor mode', name:'donorMode', type:'select', options:[{label:'Anonymous', value:'ANONYMOUS'}, {label:'Named donor', value:'NAMED'}, {label:'Unattributed', value:'UNATTRIBUTED'}], required:true},
+        {label:'Who gave', name:'donorMode', type:'select', options:[{label:'Anonymous', value:'ANONYMOUS'}, {label:'A named giver', value:'NAMED'}, {label:'Not known', value:'UNATTRIBUTED'}], required:true},
         {label:'Donor name', name:'donorName', placeholder:'Required only for named donor'},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Giving date', name:'donationDate', inputType:'date', value:isoTodayLocal, required:true},
@@ -3062,8 +3062,8 @@
         {label:'Cash count IDs', name:'cashCountIds', type:'hidden'},
         {label:'Deposit amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Deposit date', name:'depositDate', inputType:'date', value:isoTodayLocal, required:true},
-        {label:'Cash coverage start', name:'coverageStart', inputType:'date', value:isoTodayLocal, required:true},
-        {label:'Cash coverage end', name:'coverageEnd', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Cash counted from', name:'coverageStart', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Cash counted to', name:'coverageEnd', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Bank reference', name:'bankReference', placeholder:'Optional bank reference'},
         {label:'Source account', name:'sourceAccountName', placeholder:'Optional account name'}
       ] },
@@ -3116,22 +3116,22 @@
       permanentCheckInQr:{ title:'Permanent church QR', detail:'Generate, copy, open, or download the permanent church check-in QR.', cta:'Run QR action', mode:'Live data', modeClass:'live', fields:[
         {label:'Action', name:'qrAction', type:'select', options:[{label:'Copy permanent link', value:'COPY'}, {label:'Open check-in page', value:'OPEN'}, {label:'Download QR PNG', value:'DOWNLOAD'}], required:true}
       ] },
-      verifyPaystackAccount:{ title:'Verify Paystack bank account', detail:'Resolve the settlement bank account before connecting the church subaccount.', cta:'Verify account', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Bank code', name:'bankCode', placeholder:'Paystack bank code', required:true},
+      verifyPaystackAccount:{ title:'Check the bank account', detail:'', cta:'Check account', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Bank', name:'bankCode', type:'select', options:function(){ var banks = arrayOf(live.paystackBanks); return banks.length ? [{label:'Choose the bank', value:''}].concat(banks.map(function(b){ return { label:b.name, value:b.code }; })) : [{label:'The list of banks could not be loaded. Close this and try again.', value:''}]; }, required:true},
         {label:'Account number', name:'accountNumber', placeholder:'Settlement account number', required:true}
       ] },
       testSms:{ title:'Send test SMS', detail:'One welcome SMS through the connected SMS gateway (BulkSMS or Twilio) to prove the link works.', cta:'Send test SMS', mode:'Live posting', modeClass:'live', fields:[
         {label:'Mobile number', name:'phone', placeholder:'082 555 1234', inputmode:'tel', required:true}
       ] },
-      connectPaystack:{ title:'Connect Paystack subaccount', detail:'Connect or refresh this church Paystack settlement subaccount.', cta:'Connect Paystack', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Bank code', name:'bankCode', placeholder:'Optional if saved in church setup'},
+      connectPaystack:{ title:'Connect Paystack', detail:'', cta:'Connect Paystack', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Bank', name:'bankCode', type:'select', options:function(){ var banks = arrayOf(live.paystackBanks); return banks.length ? [{label:'Choose the bank', value:''}].concat(banks.map(function(b){ return { label:b.name, value:b.code }; })) : [{label:'The list of banks could not be loaded. Close this and try again.', value:''}]; }},
         {label:'Account number', name:'accountNumber', placeholder:'Optional if saved in church setup'},
         {label:'Business name', name:'businessName', value:function(){ return live.church && live.church.name || ''; }}
       ] },
       disconnectPaystack:{ title:'Disconnect Paystack', detail:'Stop this church from using its Paystack subaccount until it is reconnected.', cta:'Disconnect Paystack', mode:'Live posting', modeClass:'live', fields:[
         {label:'Confirmation', name:'confirm', type:'select', options:[{label:'Keep Paystack connected', value:'no'}, {label:'Disconnect Paystack', value:'yes'}], required:true}
       ] },
-      startRecurring:{ title:'Start recurring giving', detail:'Set up a recurring gift for a selected fund.', cta:'Start recurring setup', mode:'Live posting', modeClass:'live', fields:[
+      startRecurring:{ title:'Start recurring giving', detail:'Set up a recurring gift for a selected fund.', cta:'Start recurring giving', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Frequency', name:'frequency', type:'select', options:[{label:'Monthly', value:'monthly'}, {label:'Weekly', value:'weekly'}, {label:'Quarterly', value:'quarterly'}, {label:'Yearly', value:'yearly'}], required:true},
@@ -3279,14 +3279,14 @@
         {label:'Phone', name:'phone', placeholder:'0710000000', inputmode:'tel'},
         {label:'WhatsApp number', name:'whatsappNumber', placeholder:'Same as phone if empty', inputmode:'tel'},
         {label:'Email', name:'email', placeholder:'name@example.com', inputType:'email'},
-        {label:'Date of birth', name:'dateOfBirth', inputType:'date', required:true},
+        {label:'Date of birth', name:'dateOfBirth', inputType:'date'},
         {label:'Country', name:'country', value:'South Africa', required:true},
         {label:'Tax reference', name:'taxReference', placeholder:'Optional donor tax number'},
         {label:'ID / registration number', name:'identificationNumber', placeholder:'Optional SA ID, passport, or entity registration'},
-        {label:'Occupation', name:'occupation', placeholder:'Occupation or student', required:true},
-        {label:'Emergency contact', name:'emergencyContactName', placeholder:'Full name', required:true},
-        {label:'Emergency phone', name:'emergencyContactPhone', placeholder:'0710000000', inputmode:'tel', required:true},
-        {label:'Emergency relation', name:'emergencyContactRelation', placeholder:'Parent, spouse, friend...', required:true},
+        {label:'Occupation', name:'occupation', placeholder:'Occupation or student'},
+        {label:'Emergency contact', name:'emergencyContactName', placeholder:'Full name'},
+        {label:'Emergency phone', name:'emergencyContactPhone', placeholder:'0710000000', inputmode:'tel'},
+        {label:'Emergency relation', name:'emergencyContactRelation', placeholder:'Parent, spouse, friend...'},
         {label:'Baptism', name:'baptismStatus', type:'select', options:[{label:'Unknown', value:'UNKNOWN'}, {label:'Yes', value:'YES'}, {label:'No', value:'NO'}]},
         {label:'WhatsApp opt-in captured', name:'whatsappOptIn', inputType:'checkbox', value:false},
         {label:'Contact consent captured', name:'consentContact', inputType:'checkbox', value:false},
@@ -3335,10 +3335,19 @@
       ] },
       createFollowup:{ title:'Create care follow-up', detail:'Create a live care case for a member or visitor.', cta:'Create follow-up', mode:'Live posting', modeClass:'live', fields:[
         {label:'Title', name:'title', placeholder:'Call Rebecca after Sunday visit', required:true},
-        {label:'Member ref', name:'memberRef', placeholder:'Phone, email, or member ID'},
+        {label:'Member', name:'memberRef', placeholder:'Phone, email, or member ID'},
         {label:'Visitor name', name:'visitorName', placeholder:'Use if not linked to a member'},
         {label:'Due date', name:'dueAt', inputType:'date'},
         {label:'Details', name:'details', type:'textarea', placeholder:'Context for the care team'}
+      ] },
+      assignFollowup:{ title:'Assign follow-up', detail:'', cta:'Assign', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Follow-up', name:'followupId', type:'hidden', required:true},
+        {label:'Who follows up', name:'assignee', placeholder:'Name, phone or member number', required:true}
+      ] },
+      closeFollowup:{ title:'Close follow-up', detail:'', cta:'Close follow-up', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Follow-up', name:'followupId', type:'hidden', required:true},
+        {label:'What happened?', name:'outcome', type:'select', options:[{label:'Choose', value:''}, {label:'Reached them', value:'Reached them'}, {label:'No answer', value:'No answer'}, {label:'Wrong number', value:'Wrong number'}, {label:'They are coming back', value:'They are coming back'}, {label:'They joined the church', value:'They joined the church'}, {label:'They go to another church', value:'They go to another church'}, {label:'Not interested', value:'Not interested'}], required:true},
+        {label:'Note', name:'note'}
       ] },
       runAutoFollowups:{ title:'Run auto follow-ups', detail:'Generate follow-ups for first-time visitors, missed-three-weeks, and at-risk members.', cta:'Run follow-ups', mode:'Live posting', modeClass:'live', fields:[
         {label:'Limit per rule', name:'limitPerRule', inputType:'number', value:'100', required:true}
@@ -3382,6 +3391,19 @@
         // visitor added here never got the thank-you or the Sunday invite. Ask the visitor; their yes is kept on record.
         {label:'May the church stay in touch on WhatsApp?', name:'keepInTouch', type:'select', options:[{label:'Not asked', value:''}, {label:'They said yes', value:'yes'}, {label:'They said no', value:'no'}]},
         {label:'Notes', name:'notes', placeholder:'Optional usher note'}
+      ] },
+      // People, Visitors had no way to add one (founder 2026-11-20): the same form as Visitor check-in, under its own name
+      addVisitor:{ title:'Add visitor', detail:'', cta:'Add visitor', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Service they came to', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
+        {label:'Full name', name:'fullName', required:true},
+        {label:'Phone', name:'phone', inputmode:'tel'},
+        {label:'Email', name:'email', inputType:'email'},
+        {label:'Date of birth', name:'visitorDateOfBirth', inputType:'date'},
+        {label:'Address', name:'visitorAddress'},
+        {label:'Came with', name:'visitorCameWith'},
+        {label:'Heard about us', name:'visitorHeardAbout'},
+        {label:'May the church stay in touch on WhatsApp?', name:'keepInTouch', type:'select', options:[{label:'Not asked', value:''}, {label:'They said yes', value:'yes'}, {label:'They said no', value:'no'}]},
+        {label:'Notes', name:'notes'}
       ] },
       importCheckinsCsv:{ title:'Import check-ins CSV', detail:'Bulk import member check-ins for a selected service. CSV columns can be member/email/phone, method, notes, checkedInAt.', cta:'Import check-ins', mode:'Live import', modeClass:'live', fields:[
         {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
@@ -3578,7 +3600,7 @@
       ] },
       saveWhatsAppTemplate:{ title:'Save WhatsApp template', detail:'Create or update a provider template mapping for WhatsApp delivery.', cta:'Save template', mode:'Live posting', modeClass:'live', fields:[
         {label:'Template key', name:'templateKey', placeholder:'PICKUP_READY, BROADCAST_NOTICE...', required:true},
-        {label:'Provider template name', name:'providerTemplateName', placeholder:'approved_provider_template', required:true},
+        {label:'WhatsApp template name', name:'providerTemplateName', required:true},
         {label:'Locale', name:'locale', value:'en_ZA', required:true},
         {label:'Status', name:'status', type:'select', options:[{label:'Pending', value:'PENDING'}, {label:'Approved', value:'APPROVED'}, {label:'Rejected', value:'REJECTED'}, {label:'Paused', value:'PAUSED'}]},
         {label:'Required fields', name:'requiredFields', placeholder:'name, service, pickupCode'},
@@ -3614,8 +3636,8 @@
         {label:'Anonymous option on the Give screen', name:'anonymousGiving', inputType:'checkbox', value:function(){ return !(live.portalSettings && live.portalSettings.anonymousGiving === false); }}
       ] },
       saveBranding:{ title:'Edit branding', detail:'The illustration palette and the login shortcuts members see in the app.', cta:'Save branding', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Churpay teal', value:'churpay-teal'}], value:function(){ return 'churpay-teal'; }, required:true},
-        {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
+        {label:'Picture colours', name:'illustrationPalette', type:'select', options:[{label:'Churpay teal', value:'churpay-teal'}], value:function(){ return 'churpay-teal'; }, required:true},
+        {label:'Buttons on the app sign-in screen (give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
       ] },
       // the church's own look on member Home (founder 2026-10-27): cover photo, welcome line, links
       saveChurchLook:{ title:'Your church in the app', detail:'A cover photo across the top of member Home, one welcome line and your links. Your logo shows large on the photo.', cta:'Save', mode:'Live posting', modeClass:'live', fields:[
@@ -3901,8 +3923,8 @@
       people:{
         migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){(window.ChurpaySunsetMigration||window.ChurpayMigrations).render(card,{request:apiRequest});}},
         members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
-        visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['editMemberProfile','exportMembers'] },
-        'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup','runAutoFollowups'] },
+        visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['addVisitor','editMemberProfile','exportMembers'] },
+        'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
         households:{ title:'Households', detail:'Homes found from addresses, suggestions to confirm, and who the kiosk lets collect the kids.', render:renderHouseholdsPage, actions:['createHousehold'] },
         'add-member':{ title:'Add member', detail:'Capture a full member profile in People.', action:'addMember' }
@@ -3923,7 +3945,7 @@
         'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','addMember','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
         events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
         children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['addChildProfile','addChildAlone','importChildrenCsv','childCheckIn','childPickup'] },
-        care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup','runAutoFollowups'] },
+        care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup'] },
         'new-converts':{ title:'New Converts', detail:'People who made a first-time decision, their care status, and linked member profiles.', render:renderNewConvertsPage, actions:['recordDecision','createFollowup'] },
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
         groups:{ title:'Groups', detail:'Create connect groups, manage members, and create meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
@@ -6865,10 +6887,11 @@
         {label:'Person', render:function(row){ return row.personName || row.memberName || row.visitorName || personName(row); }},
         {label:'Phone', render:function(row){ return row.memberPhone || row.visitorContact || '-'; }},
         {label:'Due', render:function(row){ return formatDateOnly(row.dueAt || row.createdAt); }},
-        {label:'Assigned to', render:function(row){ return row.assignedToName || row.assignedMemberName || row.ownerName || 'Care team'; }},
-        {label:'Status', render:function(row){ return labelize(row.status || 'Open'); }},
-        {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'CLOSED'}
+        {label:'Assigned to', render:function(row){ return row.assignedToName || row.assignedMemberName || row.ownerName || 'Nobody yet'; }},
+        {label:'Status', render:function(row){ var result = /^Result: ([^.\n]+)/.exec(String(row.notes || '')); return labelize(row.status || 'Open') + (result && String(row.status || '').toUpperCase() === 'CLOSED' ? ' · ' + result[1] : ''); }},
+        {label:'Actions', render:function(row){ var closed = ['CLOSED','CANCELLED'].indexOf(String(row.status || '').toUpperCase()) >= 0; return actionButtons([
+          {label:(row.assignedMemberName || row.assignedToName) ? 'Reassign' : 'Assign', action:'followup-assign', id:row.id, hidden:closed},
+          {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:closed}
         ]); }}
       ], rows, 'No follow-ups yet.');
       // what Churpay sends a visitor who said yes: shown here so the church can see who was thanked, who is waiting
@@ -7030,13 +7053,10 @@
           {label:'Acknowledge', action:'apology-ack', id:row.id, hidden:String(row.status || '').toUpperCase() === 'ACKNOWLEDGED'}
         ]); }}
       ], apologies, 'No apologies yet.');
-      appendPageSubhead(card, 'Care follow-ups', '');
-      appendGeneratedTable(card, [
-        {label:'Follow-up', render:function(row){ return row.title || row.visitorName || row.memberName || 'Care case'; }},
-        {label:'Person', render:function(row){ return row.memberName || row.visitorName || personName(row); }},
-        {label:'Due', render:function(row){ return formatDateOnly(row.dueAt); }},
-        {label:'Status', render:function(row){ return labelize(row.status || 'Open'); }}
-      ], followups, 'No care follow-ups yet.');
+      // founder 2026-11-20: the follow-ups list lived here and under People. It is under People, Follow-ups only; this
+      // page keeps who is being cared for, and one button to the list.
+      var followupsLink = make('a','btn ghost','Open follow-ups'); followupsLink.setAttribute('data-go-panel','people'); followupsLink.setAttribute('data-go-section','Follow-ups'); followupsLink.setAttribute('role','button'); followupsLink.tabIndex = 0;
+      var followupsLinkRow = make('p',''); followupsLinkRow.appendChild(followupsLink); card.appendChild(followupsLinkRow);
       /* Classic's "Church members in follow-up": one row per person, however many cases they carry. */
       var byPerson = {};
       arrayOf(live.followups).forEach(function(row){
@@ -7261,7 +7281,7 @@
         arrayOf(journey.missedThreeWeeks).map(function(r){ return { rule:'Missed three weeks', row:r }; }),
         arrayOf(journey.atRiskPredicted).map(function(r){ return { rule:'At risk', row:r }; })
       );
-      appendPageSubhead(card, 'Visitor journey', 'Who the follow-up rules are pointing at right now. Run auto follow-ups to open cases for them.');
+      appendPageSubhead(card, 'Visitor journey', '');
       appendGeneratedTable(card, [
         {label:'Rule', render:function(j){ return j.rule; }},
         {label:'Person', render:function(j){ var r = j.row; return r.personName || r.memberName || r.fullName || r.visitorName || personName(r) || '-'; }},
@@ -7887,8 +7907,8 @@
       var shortcuts = arrayOf(settings.loginShortcuts);
       renderMiniCard(card, [
         ['Logo', church.logoUrl ? 'Uploaded' : 'Missing'],
-        ['Illustration palette', paletteWord(settings.illustrationPalette)],
-        ['Login shortcuts', formatCount(shortcuts.length || 5)]
+        ['Picture colours', paletteWord(settings.illustrationPalette)],
+        ['Sign-in screen buttons', formatCount(shortcuts.length || 5)]
       ]);
       appendLogoPreview(card, church, 'Change logo');
       appendPageSubhead(card, 'Brand details', '');
@@ -7898,8 +7918,8 @@
       ], [
         {label:'Church name', value:church.name},
         {label:'Logo', value:logoDisplayValue(church.logoUrl)},
-        {label:'Illustration palette', value:paletteWord(settings.illustrationPalette)},
-        {label:'Login shortcuts', value:(shortcuts.length ? shortcuts : ['give','scan','apologies','checkin','prayer']).map(labelize).join(', ')}
+        {label:'Picture colours', value:paletteWord(settings.illustrationPalette)},
+        {label:'Sign-in screen buttons', value:(shortcuts.length ? shortcuts : ['give','scan','apologies','checkin','prayer']).map(labelize).join(', ')}
       ], 'No branding settings yet.');
     }
     function feePercentWord(fee){
@@ -7994,10 +8014,10 @@
         {label:'Your WhatsApp consent', value:consent.whatsappOptIn ? 'Given' : 'Not given'},
         {label:'Messages used this period', value:formatCount(firstNumber([usage.used, usage.sent, usage.totalSent],0)) + (usage.limit || usage.included ? ' of ' + formatCount(usage.limit || usage.included) : '')}
       ], 'No WhatsApp settings yet.');
-      appendPageSubhead(card, 'Templates', 'Provider templates approved for this church.');
+      appendPageSubhead(card, 'WhatsApp templates', '');
       appendGeneratedTable(card, [
         {label:'Template key', render:function(row){ return row.templateKey || '-'; }},
-        {label:'Provider template', render:function(row){ return row.providerTemplateName || '-'; }},
+        {label:'WhatsApp template', render:function(row){ return row.providerTemplateName || '-'; }},
         {label:'Locale', render:function(row){ return row.locale || '-'; }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Active', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }},
@@ -8069,7 +8089,7 @@
       var outboxRows = firstArrayValue(live.notificationOutbox, ['rows']).slice(0,30);
       var deliveryRows = firstArrayValue(live.notificationDeliveryEvents, ['rows']).slice(0,30);
       var pushRows = firstArrayValue(live.pushTokens, ['tokens']).slice(0,25);
-      appendPageSubhead(card, 'Under the hood', 'Payment webhooks, reconciliation, message delivery and this account’s push devices. Quiet is good; anything open shows below.');
+      appendPageSubhead(card, 'Technical details', '');
       renderMiniCard(card, [
         ['Payments', labelize((live.reliability && live.reliability.severity) || alerts.severity || 'OK')],
         ['Webhook rows', formatCount(webhookRows.length)],
@@ -8093,7 +8113,7 @@
         ]); }}
       ], webhookRows, 'No webhook inbox rows yet.');
       underTheHood('reconciliation incidents', [
-        {label:'Reconciliation incident', render:function(row){ return row.issueCode || row.intentId || row.id || '-'; }},
+        {label:'Payment to check', render:function(row){ return row.issueCode || row.intentId || row.id || '-'; }},
         {label:'Severity', render:function(row){ return labelize(row.severity || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Details', render:function(row){ return shortJson(row.details); }},
@@ -8113,7 +8133,7 @@
         ]); }}
       ], alertRows, 'No webhook alert incidents yet.');
       underTheHood('message outbox', [
-        {label:'Outbox', render:function(row){ return row.subject || row.title || row.id || '-'; }},
+        {label:'Message waiting', render:function(row){ return row.subject || row.title || row.id || '-'; }},
         {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Recipient', render:function(row){ return row.recipientName || row.recipient || row.to || '-'; }},
@@ -8252,6 +8272,12 @@
       document.body.classList.remove('beta-form-modal-open');
     }
     function openActionModal(action, options){
+      // the two Paystack forms pick the bank from a list (they asked for a "bank code" before): fetch the list once,
+      // then open the form
+      if((action === 'connectPaystack' || action === 'verifyPaystackAccount') && !arrayOf(live.paystackBanks).length && !(options && options.banksTried)){
+        apiRequest('/api/churches/paystack/banks').then(function(data){ live.paystackBanks = arrayOf(data && data.banks); }).catch(function(){ /* the form says the list is not there */ }).then(function(){ openActionModal(action, Object.assign({}, options || {}, { banksTried:true })); });
+        return;
+      }
       options = options || {};
       // Your church in the app has its own modal: the cover photo is dragged to choose what shows (2026-10-28)
       if(action === 'saveChurchLook' && !options.fields && window.ChurpayChurchLook){ window.ChurpayChurchLook.open(); return null; }
@@ -11861,8 +11887,8 @@
           body:{
             amount:amount,
             depositDate:requirePayload(payload, 'depositDate', 'Deposit date'),
-            coverageStart:requirePayload(payload, 'coverageStart', 'Cash coverage start'),
-            coverageEnd:requirePayload(payload, 'coverageEnd', 'Cash coverage end'),
+            coverageStart:requirePayload(payload, 'coverageStart', 'Cash counted from'),
+            coverageEnd:requirePayload(payload, 'coverageEnd', 'Cash counted to'),
             bankReference:String(payload.bankReference || '').trim() || undefined,
             sourceAccountName:String(payload.sourceAccountName || '').trim() || undefined,
             cashCountIds:cashCountIds,
@@ -11957,7 +11983,7 @@
       },
       verifyPaystackAccount:function(payload){
         var body = {
-          bankCode:requirePayload(payload, 'bankCode', 'Bank code'),
+          bankCode:requirePayload(payload, 'bankCode', 'Bank'),
           accountNumber:requirePayload(payload, 'accountNumber', 'Account number')
         };
         return apiRequest('/api/churches/paystack/resolve-account', { method:'POST', body:body }).then(function(data){
@@ -12250,14 +12276,16 @@
           fullName:requirePayload(payload, 'fullName', 'Full name'),
           phone:phone || null,
           email:email || null,
-          dateOfBirth:requirePayload(payload, 'dateOfBirth', 'Date of birth'),
-          country:requirePayload(payload, 'country', 'Country'),
+          // founder 2026-11-20: a church adding someone quickly was stopped by five fields it did not have to hand.
+          // Only the name and a phone or an email are needed; the rest is added when it is known.
+          dateOfBirth:String(payload.dateOfBirth || '').trim() || null,
+          country:String(payload.country || '').trim() || 'South Africa',
           taxReference:String(payload.taxReference || '').trim() || null,
           identificationNumber:String(payload.identificationNumber || '').trim() || null,
-          occupation:requirePayload(payload, 'occupation', 'Occupation'),
-          emergencyContactName:requirePayload(payload, 'emergencyContactName', 'Emergency contact'),
-          emergencyContactPhone:requirePayload(payload, 'emergencyContactPhone', 'Emergency phone'),
-          emergencyContactRelation:requirePayload(payload, 'emergencyContactRelation', 'Emergency relation'),
+          occupation:String(payload.occupation || '').trim() || null,
+          emergencyContactName:String(payload.emergencyContactName || '').trim() || null,
+          emergencyContactPhone:String(payload.emergencyContactPhone || '').trim() || null,
+          emergencyContactRelation:String(payload.emergencyContactRelation || '').trim() || null,
           whatsappNumber:String(payload.whatsappNumber || '').trim() || phone || null,
           baptismStatus:String(payload.baptismStatus || 'UNKNOWN').trim().toUpperCase()
         };
@@ -12493,6 +12521,28 @@
           if(data && data.matchedMember && data.matchedMember.name) return 'Checked in and matched existing member: ' + data.matchedMember.name + '.';
           return data && data.idempotent ? 'Visitor was already checked in.' : saidYes ? 'Visitor checked in. They get a thank-you on WhatsApp tomorrow morning.' : 'Visitor checked in.';
         });
+      },
+      assignFollowup:function(payload){
+        var followupId = requirePayload(payload, 'followupId', 'Follow-up');
+        return findChurchMemberForLogin(requirePayload(payload, 'assignee', 'Who follows up')).then(function(person){
+          return apiRequest('/api/admin/church-life/followups/' + encodeURIComponent(followupId), { method:'PATCH', body:{ assignedMemberId:person.memberPk } }).then(function(){
+            return 'Assigned to ' + (personName(person) || 'them') + '. They have been told.';
+          });
+        });
+      },
+      closeFollowup:function(payload){
+        var followupId = requirePayload(payload, 'followupId', 'Follow-up');
+        var outcome = requirePayload(payload, 'outcome', 'What happened?');
+        var note = String(payload.note || '').trim();
+        var follow = rowById(live.followups, followupId) || {};
+        var result = 'Result: ' + outcome + '.' + (note ? ' ' + note : '');
+        return apiRequest('/api/admin/church-life/followups/' + encodeURIComponent(followupId), { method:'PATCH', body:{
+          status:'CLOSED',
+          notes:[result, String(follow.notes || '').replace(/^Result: [^\n]*\n?/, '').trim()].filter(Boolean).join('\n')
+        } }).then(function(){ return 'Follow-up closed · ' + outcome + '.'; });
+      },
+      addVisitor:function(payload){
+        return liveActionHandlers.checkInVisitor(payload).then(function(message){ return String(message || 'Visitor added.').replace('Visitor checked in', 'Visitor added'); });
       },
       importCheckinsCsv:function(payload){
         return checkinsImportPayload(payload).then(function(body){
@@ -13039,7 +13089,7 @@
           method:'POST',
           body:{
             templateKey:requirePayload(payload, 'templateKey', 'Template key'),
-            providerTemplateName:requirePayload(payload, 'providerTemplateName', 'Provider template name'),
+            providerTemplateName:requirePayload(payload, 'providerTemplateName', 'WhatsApp template name'),
             locale:String(payload.locale || 'en_ZA').trim(),
             status:String(payload.status || 'PENDING').trim().toUpperCase(),
             requiredFields:String(payload.requiredFields || '').split(',').map(function(part){ return part.trim(); }).filter(Boolean),
@@ -14757,16 +14807,12 @@
           openInlineActionCard('createFollowup', followup && followup.title || 'Follow-up detail', followup && (followup.details || followup.notes) || 'Review this follow-up here.', []);
           return;
         }else if(action === 'followup-close'){
-          var follow = rowById(live.followups, id) || {};
-          if(!await betaConfirm('Close this follow-up?', { title:'Close follow-up', confirmText:'Close' })) return;
-          resultPromise = apiRequest('/api/admin/church-life/followups/' + encodeURIComponent(id), { method:'PATCH', body:{
-            status:'CLOSED',
-            title:follow.title || follow.visitorName || follow.memberName || 'Follow-up',
-            followupType:follow.followupType || 'CARE',
-            priority:follow.priority || 'NORMAL',
-            details:follow.details || '',
-            notes:follow.notes || ''
-          } }).then(function(){ return 'Follow-up closed.'; });
+          // founder 2026-11-20: closing recorded nothing about what happened; it now asks
+          openInlineActionCard('closeFollowup', 'Close follow-up', '', actionFields('closeFollowup', { followupId:id }));
+          return;
+        }else if(action === 'followup-assign'){
+          openInlineActionCard('assignFollowup', 'Assign follow-up', '', actionFields('assignFollowup', { followupId:id }));
+          return;
         }else if(action === 'apology-ack'){
           var reply = await betaPrompt('Optional pastoral reply for this apology:', { title:'Acknowledge apology', confirmText:'Acknowledge', placeholder:'Optional reply' });
           if(reply === null) return;
@@ -14801,7 +14847,7 @@
           resultPromise = apiRequest('/api/admin/operations/reliability/reconciliation-incidents/' + encodeURIComponent(id) + '/resolve', {
             method:'POST',
             body:{ status:action === 'reconciliation-ignore' ? 'IGNORED' : 'RESOLVED', note:String(reconciliationNote || '').trim() }
-          }).then(function(){ return action === 'reconciliation-ignore' ? 'Reconciliation incident ignored.' : 'Reconciliation incident resolved.'; });
+          }).then(function(){ return action === 'reconciliation-ignore' ? 'Marked as ignored.' : 'Marked as resolved.'; });
         }else if(action === 'alert-resolve' || action === 'alert-ignore'){
           var alertNote = await betaPrompt('Resolution note:', { title:action === 'alert-ignore' ? 'Ignore webhook alert' : 'Resolve webhook alert', confirmText:action === 'alert-ignore' ? 'Ignore' : 'Resolve', placeholder:'Optional resolution note' });
           if(alertNote === null) return;

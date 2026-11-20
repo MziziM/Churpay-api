@@ -40,5 +40,11 @@
     "title": "Visitor follow-ups you can see",
     "body": "Visitor check-in in the portal now asks about WhatsApp, and People, Follow-ups shows each message sent to a visitor and the phone to call.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-20T21:00:00+02:00",
+    "title": "A simpler portal",
+    "body": "Follow-ups can be assigned and closed with what happened. Add member needs only a name and a phone. Groups is under Church Life.",
+    "audience": "ALL"
   }
 ]

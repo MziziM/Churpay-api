@@ -43865,6 +43865,20 @@ router.patch(
         [row.id]
       );
 
+      // the person a follow-up is given to is told (founder 2026-11-20: follow-ups had no owner; before, only a
+      // follow-up assigned when it was created told anyone)
+      if (assignedMemberId && String(assignedMemberId) !== String(current.assignedMemberId || "") && String(assignedMemberId) !== String(req.user?.id || "")) {
+        const who = formatChurchPersonName(fullRow.personName || fullRow.visitorName) || "";
+        await createNotification({
+          churchId,
+          memberId: assignedMemberId,
+          type: "FOLLOWUP_ASSIGNED",
+          title: "A follow-up is yours",
+          body: `${fullRow.title || "Church follow-up"}${who && !String(fullRow.title || "").includes(who) ? ` · ${who}` : ""}${fullRow.memberPhone || fullRow.visitorContact ? ` · ${fullRow.memberPhone || fullRow.visitorContact}` : ""}`,
+          data: { churchId, followupId: fullRow.id, followupType: fullRow.followupType, priority: fullRow.priority, status: fullRow.status },
+        }).catch((notifyErr) => console.error("[admin/church-life/followups] assign notify failed", notifyErr?.message || notifyErr));
+      }
+
       return res.json({ ok: true, followup: redactFollowupContent(normalizeChurchFollowupRow(fullRow), access) });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {

@@ -1713,6 +1713,9 @@ export async function generateChurchAutoFollowups({ churchId, actorId = null, li
     }),
   ]);
 
+  // Nobody was told when a visitor's follow-up opened (founder 2026-11-20: follow-ups had no owner): the church's
+  // admins and pastors get one notice for the day's new visitors, so someone gives each one to a person.
+  if (firstTimeRows.length) await notifyNewVisitorFollowups(churchId, firstTimeRows.length).catch((err) => console.error("[auto-followups] notify failed", err?.message || err));
   return {
     created: {
       firstTimeVisitor: firstTimeRows.length,
@@ -1721,6 +1724,28 @@ export async function generateChurchAutoFollowups({ churchId, actorId = null, li
       total: firstTimeRows.length + missedRows.length + atRiskRows.length,
     },
   };
+}
+
+export function newVisitorFollowupsNotice(count) {
+  const n = Math.max(1, Math.floor(Number(count) || 1));
+  return {
+    title: n === 1 ? "A new visitor to follow up" : `${n} new visitors to follow up`,
+    body: n === 1 ? "Give the follow-up to someone under People, Follow-ups." : "Give each follow-up to someone under People, Follow-ups.",
+  };
+}
+
+async function notifyNewVisitorFollowups(churchId, count) {
+  const people = await db.manyOrNone(
+    `select id from members where church_id = $1 and deleted_at is null and login_disabled_at is null
+        and coalesce(account_type, 'PERSONAL') <> 'DEVICE' and lower(coalesce(role, 'member')) in ('admin', 'owner', 'pastor')
+      limit 12`,
+    [churchId]
+  );
+  const notice = newVisitorFollowupsNotice(count);
+  for (const person of people) {
+    await createNotification({ churchId, memberId: person.id, type: "VISITOR_FOLLOWUPS_OPENED", title: notice.title, body: notice.body, data: { churchId, count: Number(count) || 1 } })
+      .catch((err) => console.error("[auto-followups] notify one failed", err?.message || err));
+  }
 }
 
 export async function listChurchGrowthActiveChurchIds(limit = 200) {
