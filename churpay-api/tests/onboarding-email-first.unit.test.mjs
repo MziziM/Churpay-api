@@ -87,4 +87,6 @@ test("the form asks for the code at the You step, and the owner portal copy does
   assert.match(form, /data-email-change>Use a different email</);
   assert.match(form, /emailProof: emailConfirmed\(\) \? emailProof\.proof : ''/);
   assert.match(read("public/super/add-church.html"), /const EMAIL_FIRST = false;/);
+  // the portal reads the live website page at run time (portal-signup-mirror.js), so the switch must be turned there too
+  assert.match(read("src/portal-signup-mirror.js"), /script = script\.replace\("const EMAIL_FIRST = true;", "const EMAIL_FIRST = false;"\);/);
 });

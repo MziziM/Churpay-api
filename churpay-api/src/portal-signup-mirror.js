@@ -55,6 +55,11 @@ export function mirrorSignupPage(page, cssText) {
   script = script.replace(/const repCode = \(\(\) => \{[\s\S]*?\}\)\(\);/, "const repCode = '';");
   script = script.replace(/const signupRef = \(\(\) => \{[\s\S]*?\}\)\(\);/, "const signupRef = '';");
   if (!script.includes("const repCode = '';") || !script.includes("const signupRef = '';")) throw new Error("sign-up page changed: rep codes");
+  // The website confirms the admin email with a code before the form goes on (2026-11-20). The owner adds a church for
+  // someone who is not there to read a code, so the owner's copy leaves that step out; the church gets its code by
+  // email afterwards, as before. (A website page from before the code step has no such line: nothing to change.)
+  script = script.replace("const EMAIL_FIRST = true;", "const EMAIL_FIRST = false;");
+  if (script.includes("const EMAIL_FIRST = true;")) throw new Error("sign-up page changed: code step");
   script = swap(
     script,
     "const DRAFT_KEY = 'churpay.onboarding.draft';",
