@@ -22092,12 +22092,12 @@ router.post(
         `
         select id, full_name as "fullName", role
         from members
-        where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+        where id=$1 and church_id=$2 and deleted_at is null and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         limit 1
         `,
         [memberId, churchId]
       );
-      if (!member?.id) return res.status(404).json({ error: "Person not found." });
+      if (!member?.id) return res.status(404).json({ error: "Person not found. They may have been removed from the church." });
       const pinHash = await bcrypt.hash(pin, 10);
       await db.none(
         `update members set counter_pin_hash=$3, updated_at=now() where id=$1 and church_id=$2`,
@@ -22133,6 +22133,7 @@ router.get(
           (counter_pin_hash is not null) as "hasCounterPin"
         from members
         where church_id=$1
+          and deleted_at is null
           and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         order by full_name asc
         `,
@@ -31684,6 +31685,7 @@ router.get(
           (m.counter_pin_hash is not null) as "hasCounterPin"
         from members m
         where m.church_id=$1
+          and m.deleted_at is null
           and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and m.counter_pin_hash is not null
           ${searchSql}
@@ -31739,6 +31741,7 @@ router.post(
         from members
         where church_id=$1
           and id = any($2::uuid[])
+          and deleted_at is null
           and coalesce(account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         `,
         [churchId, [people.recorderMemberId, people.witnessMemberId]]
