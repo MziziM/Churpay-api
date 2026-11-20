@@ -28,5 +28,11 @@
     "title": "Children who come alone",
     "body": "A child with no parent at church can now be saved by name, checked in, and let go by the teacher after the service. Church Life, Children.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-20T19:00:00+02:00",
+    "title": "Change a church login's email",
+    "body": "A church login's email can now be changed: Admin, Access, More, Change email. The new address confirms it; the password stays the same.",
+    "audience": "ALL"
   }
 ]

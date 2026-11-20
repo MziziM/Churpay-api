@@ -3650,6 +3650,11 @@
         {label:'loginId', name:'loginId', inputType:'hidden'},
         {label:'Who uses it now', name:'usedBy', placeholder:'Their name, phone, email or member ID', required:true}
       ] },
+      // founder 2026-11-20: a church can change the email of its login; the new address confirms it from a link
+      changeChurchLoginEmail:{ title:'Change email', detail:'', cta:'Send confirmation', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Login', name:'loginId', type:'hidden', required:true},
+        {label:'New church email', name:'email', inputType:'email', required:true}
+      ] },
       changeChurchLoginAccess:{ title:'Change access', detail:'Saving ends the sessions signed in with this login.', cta:'Save', mode:'Live posting', modeClass:'live', fields:[
         {label:'loginId', name:'loginId', inputType:'hidden'},
         {label:'Access', name:'role', type:'select', options:function(){ return CHURCH_LOGIN_ACCESS.map(function(c){ return { label:c[1], value:c[0] }; }); }, required:true}
@@ -6537,12 +6542,14 @@
           {label:'Login', render:function(row){ return row.email + (row.label ? ' · ' + row.label : ''); }},
           {label:'Access', render:function(row){ return String(row.roleLabel || row.role || '').split(' · ')[0]; }},
           {label:'Used by', render:function(row){ return row.usedByName ? row.usedByName + (row.usedSince ? ' · since ' + formatDateShort(row.usedSince) : '') : '-'; }},
-          {label:'Status', render:function(row){ return row.disabledAt ? 'Switched off' : row.passwordSet ? 'In use' : row.linkSentAt ? 'Link sent ' + formatDateShort(row.linkSentAt) : 'No password yet'; }},
+          {label:'Status', render:function(row){ return row.disabledAt ? 'Switched off' : row.pendingEmail ? 'Waiting for ' + row.pendingEmail + ' to confirm' : row.passwordSet ? 'In use' : row.linkSentAt ? 'Link sent ' + formatDateShort(row.linkSentAt) : 'No password yet'; }},
           {label:'Actions', render:function(row){
             if(row.disabledAt) return actionButtons([{label:'Switch on', action:'church-login-on', id:row.id}]);
             return actionButtons([
               {label:'Hand over', action:'church-login-handover', id:row.id},
               {label:'Change access', action:'church-login-access', id:row.id},
+              {label:'Change email', action:'church-login-email', id:row.id, more:true, hidden:!!row.pendingEmail},
+              {label:'Cancel email change', action:'church-login-email-cancel', id:row.id, more:true, hidden:!row.pendingEmail},
               {label:'Send password link', action:'church-login-link', id:row.id, more:true},
               {label:'Switch off', action:'church-login-off', id:row.id, cls:'danger', more:true}
             ]);
@@ -13112,6 +13119,12 @@
           return apiRequest('/api/admin/church-logins/' + encodeURIComponent(id), { method:'PATCH', body:{ usedByMemberPk:person.memberPk } });
         }).then(function(){ return refreshLiveResult('Handed over. The new person got a link to set a new password.'); });
       },
+      changeChurchLoginEmail:function(payload){
+        var id = requirePayload(payload, 'loginId', 'Login');
+        var email = requirePayload(payload, 'email', 'New church email');
+        return apiRequest('/api/admin/church-logins/' + encodeURIComponent(id) + '/email', { method:'POST', body:{ email:email } })
+          .then(function(){ return refreshLiveResult('Confirmation sent to ' + email + '. The email changes when they confirm.'); });
+      },
       changeChurchLoginAccess:function(payload){
         var id = requirePayload(payload, 'loginId', 'Login');
         return apiRequest('/api/admin/church-logins/' + encodeURIComponent(id), { method:'PATCH', body:{ role:String(payload.role || '') } })
@@ -14069,6 +14082,12 @@
           var al = churchLoginRow(id);
           openInlineActionCard('changeChurchLoginAccess', 'Access for ' + (al && al.email || 'this login'), betaActionConfig('changeChurchLoginAccess').detail, actionFields('changeChurchLoginAccess', { loginId:id, role:al && al.role || 'admin' }));
           return;
+        }else if(action === 'church-login-email'){
+          var el = churchLoginRow(id);
+          openInlineActionCard('changeChurchLoginEmail', 'Change email for ' + (el && el.email || 'this login'), '', actionFields('changeChurchLoginEmail', { loginId:id }));
+          return;
+        }else if(action === 'church-login-email-cancel'){
+          resultPromise = apiRequest('/api/admin/church-logins/' + encodeURIComponent(id) + '/email/cancel', { method:'POST' }).then(function(){ return refreshLiveResult('Email change cancelled.'); });
         }else if(action === 'church-login-link'){
           resultPromise = apiRequest('/api/admin/church-logins/' + encodeURIComponent(id) + '/send-link', { method:'POST' }).then(function(){ return refreshLiveResult('Password link sent to ' + ((churchLoginRow(id) || {}).email || 'the church email') + '.'); });
         }else if(action === 'church-login-off' || action === 'church-login-on'){

@@ -25,6 +25,7 @@ export const CHURCH_LOGIN_ROLES = {
   prayer_team_lead: "Prayer team lead",
 };
 const SET_PASSWORD_DAYS = 3;
+export const EMAIL_CHANGE_DAYS = 3;
 
 const clean = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
 const normalizeEmail = (v) => {
@@ -44,6 +45,7 @@ async function loadLogins(db, churchId) {
             m.password_reset_sent_at as "linkSentAt", m.created_at as "createdAt",
             (m.password_reset_used_at is not null) as "passwordSet",
             m.used_by_member_pk as "usedByMemberPk", u.full_name as "usedByName",
+            case when m.pending_email_expires_at > now() then m.pending_email end as "pendingEmail",
             (select h.started_at from church_login_holders h where h.login_member_pk = m.id and h.ended_at is null order by h.started_at desc limit 1) as "usedSince"
        from members m
        left join members u on u.id = m.used_by_member_pk
@@ -102,6 +104,99 @@ async function sendSetPasswordLink(db, login, { churchName, usedByName, reason =
   });
   await sendEmail({ to: login.email, ...mail });
   return { sentAt: new Date().toISOString() };
+}
+
+// ---- changing a login's email (founder 2026-11-20) --------------------------------------------------------------
+// The portal asks; the NEW address gets a link; the email changes only when that link is confirmed. So a typo never
+// locks the church out (the login keeps working with the old email meanwhile), and the password stays the same.
+export const hashEmailChangeToken = (token) => crypto.createHash("sha256").update(String(token || "")).digest("hex");
+export const emailChangeTokenLooksRight = (token) => /^[A-Za-z0-9_-]{24,64}$/.test(String(token || ""));
+export const emailChangeLink = (token) => `${publicBase()}/f/e/${token}`;
+
+/** The email to the new address: confirm it. */
+export function emailChangeAskParts({ churchName, currentEmail, newEmail, link }) {
+  return {
+    subject: `Confirm the new email for ${churchName}'s Churpay login`,
+    recipientName: "there",
+    headline: "Confirm this email",
+    intro: `${churchName} wants its Churpay admin login to sign in with this address in place of ${currentEmail}.`,
+    statusPill: "Church login",
+    details: [["Church", churchName], ["Signs in with now", currentEmail], ["New email", newEmail]],
+    notes: [
+      `The link works for ${EMAIL_CHANGE_DAYS} days. Until you confirm, nothing changes.`,
+      "The password stays the same.",
+      "If you did not expect this email, ignore it.",
+    ],
+    actionLabel: "Confirm this email",
+    actionUrl: link,
+    webBaseUrl: publicBase(),
+  };
+}
+/** The email to the old address once it has changed, so a change nobody asked for is seen at once. */
+export function emailChangedNoticeParts({ churchName, oldEmail, newEmail }) {
+  return {
+    subject: `${churchName}'s Churpay login has a new email`,
+    recipientName: "there",
+    headline: "This address no longer signs in",
+    intro: `${churchName}'s Churpay admin login now signs in with ${newEmail}. ${oldEmail} no longer signs in to the admin portal.`,
+    statusPill: "Church login",
+    details: [["Church", churchName], ["New email", newEmail]],
+    notes: ["If your church did not ask for this, write to support@churpay.com at once."],
+    webBaseUrl: publicBase(),
+  };
+}
+
+/** The page the new address opens (/f/e/<token>): what will change, and the confirmation itself. No sign-in. */
+export function createChurchLoginEmailPublicRouter({ db, express }) {
+  const router = express.Router();
+  const find = (t, token) => t.oneOrNone(
+    `select m.id, m.email, m.pending_email as "newEmail", m.church_id as "churchId", c.name as "churchName"
+       from members m join churches c on c.id = m.church_id
+      where m.pending_email_token_hash = $1 and m.pending_email_expires_at > now()
+        and m.account_type = 'OFFICE' and m.deleted_at is null`,
+    [hashEmailChangeToken(token)]
+  );
+  const gone = (res) => res.status(404).json({ error: "This link has been used or is too old. Ask your church to change the email again." });
+  router.get("/:token", async (req, res) => {
+    try {
+      if (!emailChangeTokenLooksRight(req.params.token)) return gone(res);
+      const row = await find(db, req.params.token);
+      if (!row) return gone(res);
+      return res.json({ ok: true, churchName: row.churchName, currentEmail: row.email, newEmail: row.newEmail });
+    } catch (err) {
+      console.error("[public/church-login-email]", err?.message || err);
+      return res.status(500).json({ error: "We could not open this page. Please try again." });
+    }
+  });
+  router.post("/:token", async (req, res) => {
+    try {
+      if (!emailChangeTokenLooksRight(req.params.token)) return gone(res);
+      const done = await db.tx(async (t) => {
+        const row = await find(t, req.params.token);
+        if (!row) return null;
+        const taken = await t.oneOrNone("select 1 from members where lower(email) = lower($1) and id <> $2 limit 1", [row.newEmail, row.id]);
+        if (taken) return { taken: true };
+        await t.none(
+          `update members set email = pending_email, email_verified = true, email_verified_at = now(),
+                  pending_email = null, pending_email_token_hash = null, pending_email_expires_at = null, pending_email_requested_by = null, updated_at = now()
+            where id = $1`,
+          [row.id]
+        );
+        await t.none("insert into church_workflow_audit(church_id,actor_id,action,entity_id,details)values($1,null,$2,$3,$4::jsonb)", [row.churchId, "CHURCH_LOGIN_EMAIL_CHANGED", row.id, JSON.stringify({ from: row.email, to: row.newEmail })]);
+        return row;
+      });
+      if (!done) return gone(res);
+      if (done.taken) return res.status(409).json({ error: "That email now belongs to another Churpay account. Ask your church to choose a different address." });
+      try { await sendEmail({ to: done.email, ...buildBrandedInfoEmail(emailChangedNoticeParts({ churchName: done.churchName, oldEmail: done.email, newEmail: done.newEmail })) }); }
+      catch (err) { console.error("[public/church-login-email] notice to the old address failed", err?.message || err); }
+      return res.json({ ok: true, churchName: done.churchName, newEmail: done.newEmail });
+    } catch (err) {
+      if (err?.code === "23505") return res.status(409).json({ error: "That email now belongs to another Churpay account. Ask your church to choose a different address." });
+      console.error("[public/church-login-email]", err?.message || err);
+      return res.status(500).json({ error: "We could not save this. Please try again." });
+    }
+  });
+  return router;
 }
 
 export function createChurchLoginsRouter({ db, express, requireAdmin, resolveChurchId }) {
@@ -243,6 +338,52 @@ export function createChurchLoginsRouter({ db, express, requireAdmin, resolveChu
       }
     }
     return reply(res, churchId, { emailed });
+  }));
+
+  // change the login's email: the new address gets a link, and the email changes when that link is confirmed
+  router.post("/admin/church-logins/:id/email", requireAdmin, wrap(async (req, res) => {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const login = await loginOf(churchId, req.params.id);
+    if (login.login_disabled_at) throw fail("Switch this login on first.", 409, "CHURCH_LOGIN_OFF");
+    const email = normalizeEmail(req.body?.email);
+    if (!email) throw fail("Type the church's email address, like admin@yourchurch.org.", 422);
+    if (email === String(login.email || "").toLowerCase()) throw fail("That is the email this login already uses.", 422, "SAME_EMAIL");
+    const taken = await db.oneOrNone(
+      `select 1 from members where id <> $2 and (lower(email) = $1 or (lower(pending_email) = $1 and pending_email_expires_at > now())) limit 1`,
+      [email, login.id]
+    );
+    if (taken) throw fail("That email already belongs to a Churpay account, maybe someone's own. Use an address only the church uses, like admin@ or office@ your church.", 409, "CHURCH_EMAIL_TAKEN");
+    const church = await churchOf(churchId);
+    const token = crypto.randomBytes(24).toString("base64url");
+    await db.tx(async (t) => {
+      await t.none(
+        `update members set pending_email = $2, pending_email_token_hash = $3, pending_email_expires_at = now() + interval '${EMAIL_CHANGE_DAYS} days',
+                pending_email_requested_by = $4, updated_at = now() where id = $1`,
+        [login.id, email, hashEmailChangeToken(token), req.user?.id || null]
+      );
+      await audit(t, churchId, req.user?.id, "CHURCH_LOGIN_EMAIL_CHANGE_ASKED", login.id, { from: login.email, to: email });
+    });
+    try {
+      await sendEmail({ to: email, ...buildBrandedInfoEmail(emailChangeAskParts({ churchName: church.name, currentEmail: login.email, newEmail: email, link: emailChangeLink(token) })) });
+    } catch (err) {
+      // nobody can confirm a link that never arrived: take the change back and say so
+      await db.none("update members set pending_email = null, pending_email_token_hash = null, pending_email_expires_at = null, pending_email_requested_by = null where id = $1", [login.id]);
+      console.error("[admin/church-logins] email-change email failed", err?.message || err);
+      throw fail("The confirmation email did not go out. Nothing was changed. Please try again.", 502, "EMAIL_NOT_SENT");
+    }
+    return reply(res, churchId, { emailed: true, pendingEmail: email });
+  }));
+
+  router.post("/admin/church-logins/:id/email/cancel", requireAdmin, wrap(async (req, res) => {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const login = await loginOf(churchId, req.params.id);
+    await db.tx(async (t) => {
+      await t.none("update members set pending_email = null, pending_email_token_hash = null, pending_email_expires_at = null, pending_email_requested_by = null, updated_at = now() where id = $1", [login.id]);
+      await audit(t, churchId, req.user?.id, "CHURCH_LOGIN_EMAIL_CHANGE_CANCELLED", login.id, { email: login.email });
+    });
+    return reply(res, churchId);
   }));
 
   router.post("/admin/church-logins/:id/send-link", requireAdmin, wrap(async (req, res) => {
