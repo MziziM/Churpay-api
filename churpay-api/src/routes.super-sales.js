@@ -89,6 +89,13 @@ function cleanChat(raw) {
 const chatSummary = (chat) => { const theirs = (chat || []).filter((m) => m.from === "CHURCH"); const all = chat || []; const last = theirs[theirs.length - 1] || all[all.length - 1]; return last ? (theirs.length ? "Reply: " : "") + last.text.slice(0, 300) : ""; };
 const LEAD_VIEWS = ["week", "booked", "followup", "promising", "won", "lost", "all"];
 const SALES_TIMEZONE = "Africa/Johannesburg";
+// Card giving commission (founder 2026-11-20): what a rep earns once a church they brought in has taken its first
+// R1 000 by card. WAPPoint pays Churpay R500 for a machine and R200 for Tap on Phone at that same point.
+export const CARD_COMMISSION_AFTER_RAND = 1000;
+export const CARD_COMMISSION = Object.freeze({
+  CARD_MACHINE: { cents: 20000, label: "Card machine (card giving)", word: "card machine" },
+  TAP_ON_PHONE: { cents: 10000, label: "Tap on Phone (card giving)", word: "Tap on Phone" },
+});
 
 const oneOf = (value, allowed, fallback) => {
   const key = text(value, 40).toUpperCase().replace(/[\s+-]+/g, "_");
@@ -914,6 +921,77 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
     await assignInbound();
     await accrueCommissions();
+    await accrueCardCommissions().catch((err) => console.error("[sales] card giving commission", err?.message || err));
+  }
+
+  // Card giving commission (founder 2026-11-20: "the machine sold by sales rep will they get a commission"; R200 a
+  // machine, R100 a Tap on Phone). WAPPoint pays Churpay a once-off per church after the church's first R1 000 of card
+  // giving; the rep earns their share at the same moment, so nothing is paid for a machine that is never used.
+  //   - once per church and per way of taking cards (the card machine, Tap on Phone), when that way's paid card gifts
+  //     first add up to R1 000;
+  //   - to whoever owned the lead at that moment (sales_lead_owners), if they are on commission;
+  //   - a church that reached it before the lead existed earns nothing (nobody sold it); demo churches never earn.
+  // It is kept as a paid line beside church kit (sales_hardware_sales, price R0, commission fixed), so it is on the
+  // rep's statement, in the month it was earned, and in the pay run without anything else having to know about it.
+  // A month already paid is closed: a line that lands in it late goes on this month's statement instead.
+  async function accrueCardCommissions() {
+    const due = await db.any(
+      `
+      with gifts as (
+        select p.church_id as church_id,
+               case when p.metadata->>'route' = 'halo' then 'TAP_ON_PHONE' else 'CARD_MACHINE' end as code,
+               p.created_at as at,
+               sum(p.amount) over (partition by p.church_id, (p.metadata->>'route' = 'halo') order by p.created_at, p.id) as running
+        from payment_intents p
+        where p.channel = 'card_machine' and p.status = 'PAID'
+      ), reached as (
+        select church_id, code, min(at) as at from gifts where running >= $1 group by church_id, code
+      )
+      select distinct on (l.church_id, r.code)
+        l.id as "leadId", l.church_id as "churchId", r.code, r.at as "reachedAt",
+        own.owner_email as "repEmail", rp.earns_commission as earns
+      from reached r
+      join sales_leads l on l.church_id = r.church_id and r.at >= l.created_at
+      join churches ch on ch.id = l.church_id and not coalesce(ch.is_demo, false)
+      left join lateral (
+        select lower(h.owner_email) as owner_email from sales_lead_owners h
+        where h.lead_id = l.id and h.from_at <= r.at order by h.from_at desc limit 1
+      ) own on true
+      left join sales_reps rp on lower(rp.email) = own.owner_email
+      where not exists (
+        select 1 from sales_hardware_sales x join sales_leads lx on lx.id = x.lead_id
+        where lx.church_id = r.church_id and x.item_code = r.code
+      )
+      order by l.church_id, r.code, (l.source = 'REP_LINK') desc, l.created_at asc
+      `,
+      [CARD_COMMISSION_AFTER_RAND]
+    );
+    for (const row of due) {
+      const terms = CARD_COMMISSION[row.code];
+      if (!terms) continue;
+      const earns = Boolean(row.repEmail && row.earns);
+      const amount = earns ? terms.cents : 0;
+      const why = earns ? `Card giving passed R${CARD_COMMISSION_AFTER_RAND} (${terms.word})` : row.repEmail ? "The lead's owner then does not earn commission" : "Nobody owned the lead when card giving passed the mark";
+      await db.none(
+        `insert into sales_hardware_sales (lead_id, rep_email, item_code, item_label, quantity, price_cents, cost_cents, commission_bp, status,
+                                           paid_at, marked_paid_by, commission_cents, commission_status, note, created_by, delivery_status, delivered_at)
+         select $1, $2, $3, $4, 1, 0, 0, 0, 'PAID',
+                case when exists (select 1 from sales_commission_statements st where lower(st.rep_email) = $2
+                                   and st.month = date_trunc('month', $5::timestamptz at time zone '${SALES_TIMEZONE}')::date)
+                     then now() else $5::timestamptz end,
+                'system', $6, 'EARNED', $7, 'system', 'DELIVERED', now()
+         where not exists (select 1 from sales_hardware_sales x join sales_leads lx on lx.id = x.lead_id
+                            where lx.church_id = $8 and x.item_code = $3)`,
+        [row.leadId, row.repEmail || "", row.code, terms.label, row.reachedAt, amount, why, row.churchId]
+      );
+      await logActivity(db, row.leadId, {
+        kind: "NOTE",
+        note: earns ? `Card giving passed R${CARD_COMMISSION_AFTER_RAND} on the ${terms.word} · commission R${(amount / 100).toFixed(0)} earned`
+                    : `Card giving passed R${CARD_COMMISSION_AFTER_RAND} on the ${terms.word} · no commission (nobody on commission owned the lead then)`,
+        actorEmail: "system",
+      });
+    }
+    return due.length;
   }
 
   // Website sign-ups, demo bookings and app-store enquiries go to the reps marked "Gets website sign-ups", the one
