@@ -45,6 +45,10 @@ test("only members count: visitors and removed people do not, and neither do tab
   assert.match(count, /coalesce\(m\.account_type, 'PERSONAL'\) not in \('DEVICE', 'OFFICE'\)/);
   assert.match(count, /and m\.deleted_at is null/);
   assert.match(count, /and not \$\{VISITOR_SQL\}/);
+  // children are not members (founder 2026-11-20: "no children are members right?")
+  assert.match(count, /and not \$\{CHILD_SQL\}/);
+  assert.match(src, /k\.child_member_pk = m\.id and k\.church_id = m\.church_id and k\.active is not false/);
+  assert.match(src, /hm\.role = 'CHILD' and hm\.status = 'CONFIRMED'/);
 });
 
 test("what a refused office reads says visitors and check-ins are not affected", () => {

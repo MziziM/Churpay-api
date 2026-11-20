@@ -4,7 +4,7 @@ import { readPlatformTierMemberLimit } from "./platform-features.js";
 // Founder 2026-11-20: "are tiers capped to members that they're have to upgrade" -> "what do you think?" -> "yes build
 // it". Before, every person record counted (visitors and removed people too) and the next person was refused outright,
 // even a visitor at the door on a Sunday. Now:
-//   - only members count: visitors and removed people do not;
+//   - only members count: visitors, children and removed people do not;
 //   - nobody is ever refused at the door, in the app, or as a visitor;
 //   - at 80% the church and Churpay's sales side are told once; when the plan is outgrown they are told again and the
 //     church has 30 days; after that only adding a member in the portal and importing members are refused.
@@ -13,6 +13,11 @@ export const MEMBER_LIMIT_GRACE_DAYS = 30;
 // a visitor: marked so on their profile, or tagged visitor (the same test the follow-up rules use)
 const VISITOR_SQL =
   "(case when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'MEMBER' then false when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'VISITOR' then true else exists (select 1 from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value) where lower(tag.value) = any('{visitor,visitors}'::text[])) end)";
+
+// a child (founder 2026-11-20: "no children are members right?"): someone saved as a family's child, or with the
+// child role in a household. Children do not count towards the plan.
+const CHILD_SQL =
+  "(exists (select 1 from church_household_children k where k.child_member_pk = m.id and k.church_id = m.church_id and k.active is not false) or exists (select 1 from church_household_members hm where hm.member_pk = m.id and hm.church_id = m.church_id and hm.role = 'CHILD' and hm.status = 'CONFIRMED'))";
 
 /** When the 30 days end, from when the plan was outgrown. */
 export function memberLimitGraceEndsAt(reachedAt) {
@@ -58,6 +63,7 @@ export async function countChurchMembersForCapacity(conn, churchId) {
         and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
         and m.deleted_at is null
         and not ${VISITOR_SQL}
+        and not ${CHILD_SQL}
       `,
       [id]
     );
