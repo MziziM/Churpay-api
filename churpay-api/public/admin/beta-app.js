@@ -3529,7 +3529,7 @@
         {label:'Registered address', name:'registeredAddress', type:'textarea', value:function(){ return live.section18aSettings.registeredAddress || ''; }},
         {label:'Notes', name:'notes', type:'textarea', value:function(){ return live.section18aSettings.notes || ''; }}
       ] },
-      saveDeviceAccount:{ title:'Create kiosk or children access', detail:'Create a restricted username and PIN without a separate member account.', cta:'Create access', mode:'Live posting', modeClass:'live', fields:[
+      saveDeviceAccount:{ title:'Create device access', detail:'Create a restricted username and PIN without a separate member account.', cta:'Create access', mode:'Live posting', modeClass:'live', fields:[
         {label:'Access type', name:'deviceMode', type:'select', options:[{label:'Church kiosk', value:'DOOR'}, {label:"Children's desk", value:'KIDS'}, {label:'Visitor desk', value:'VISITOR'}, {label:'Card machine or phone (card giving)', value:'CARD'}], required:true},
         {label:'Display name', name:'fullName', placeholder:'Main entrance kiosk', required:true},
         {label:'Username', name:'username', placeholder:'main.kiosk', required:true},
@@ -7729,7 +7729,7 @@
           {label:'Reset PIN', action:'device-reset', id:row.id || row.memberId},
           {label:'Delete', action:'device-delete', id:row.id || row.memberId, cls:'danger'}
         ]); }}
-      ], devices, 'No kiosk or children access yet. Use “Create kiosk or children access” above.');
+      ], devices, 'No device access yet. Use “Create device access” above.');
       appendPageSubhead(card, 'Offering counters', 'Give a trusted church member a personal four-digit recorder or witness PIN.');
       appendGeneratedTable(card, [
         {label:'Member', render:function(row){ return row.fullName || '-'; }},

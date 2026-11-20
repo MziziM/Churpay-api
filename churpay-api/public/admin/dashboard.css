@@ -359,7 +359,7 @@
   .btn.primary{border-color:transparent; background:var(--teal); color:var(--on-dark);}
   .btn.ghost{border-color:var(--line); background:color-mix(in srgb, var(--card) 72%, transparent); color:var(--ink);}
   .btn.danger{border-color:rgba(226,75,74,.28); background:#FFE9E9; color:#B42318;}
-  .toast{position:fixed; left:50%; bottom:22px; z-index:30; transform:translate(-50%,16px); opacity:0; pointer-events:none;
+  .toast{position:fixed; left:50%; bottom:22px; z-index:10050; transform:translate(-50%,16px); opacity:0; pointer-events:none;
     padding:11px 14px; border:1px solid var(--line); border-radius:999px; background:var(--ink); color:var(--on-dark); box-shadow:0 14px 36px rgba(15,23,42,.18);
     transition:opacity 160ms ease, transform 160ms ease; font-size:12px; font-weight:700;}
   .toast.show{opacity:1; transform:translate(-50%,0);}
