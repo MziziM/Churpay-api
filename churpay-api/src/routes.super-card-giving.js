@@ -60,7 +60,7 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
   r.get("/card-giving", requireOwner, wrap(async (_req, res) => {
     const [churches, all] = await Promise.all([
       db.any(
-        `select s.church_id as id, c.name, coalesce(c.is_demo, false) as "isDemo", s.enabled, s.merchant_no as "merchantNo", s.halo_merchant_id as "haloMerchantId",
+        `select s.church_id as id, c.name, c.join_code as "joinCode", coalesce(c.active, true) as active, coalesce(c.is_demo, false) as "isDemo", s.enabled, s.merchant_no as "merchantNo", s.halo_merchant_id as "haloMerchantId",
                 s.wappoint_ckey as "wappointCkey",
                 s.updated_at as "updatedAt",
                 (select count(*)::int from members m where m.church_id = s.church_id and m.account_type = 'DEVICE'
@@ -72,7 +72,7 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
            from church_card_giving_settings s join churches c on c.id = s.church_id order by c.name`,
         [CARD_MACHINE_DEVICE_MODE, CARD_MACHINE_CHANNEL]
       ),
-      db.any("select id, name from churches order by name limit 2000"),
+      db.any(`select id, name, join_code as "joinCode", coalesce(active, true) as active from churches order by name, coalesce(active, true) desc limit 2000`),
     ]);
     // card giving per month (South African time), last 6 months: the churches' money, shown as a growth measure
     const months = recentMonths(new Date(), 6);
@@ -142,11 +142,14 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
     if (enabled && !merchantNo) throw fail(400, "Type the church's PayCloud merchant number (from WAPPoint) first. Card gifts are only recorded from that account.");
     if (merchantNo) {
       const other = await db.oneOrNone(
-        `select c.name from church_card_giving_settings s join churches c on c.id = s.church_id
+        `select s.church_id as id, c.name, c.join_code as "joinCode", s.enabled from church_card_giving_settings s join churches c on c.id = s.church_id
           where s.merchant_no = $1 and s.church_id <> $2 limit 1`,
         [merchantNo, churchId]
       );
-      if (other) throw fail(409, `That PayCloud merchant number is already set for ${other.name}.`);
+      // a number set on the wrong church record (2026-11-20: two records share the name "The Great Commission Church of
+      // Christ") can move once that record is switched off; while it is on, it stays refused
+      if (other && (other.enabled || !enabled)) throw fail(409, `That PayCloud merchant number is already set for ${other.name}${other.joinCode ? ` (${other.joinCode})` : ""}.${other.enabled ? " Switch that one off first." : ""}`);
+      if (other) await db.none("update church_card_giving_settings set merchant_no = null, updated_by = $2, updated_at = now() where church_id = $1 and enabled = false", [other.id, who(req)]);
     }
     await db.none(
       `insert into church_card_giving_settings (church_id, enabled, merchant_no, halo_merchant_id, wappoint_ckey, updated_by, updated_at)

@@ -49,8 +49,10 @@
     return request('/card-giving/churches/'+encodeURIComponent(churchId),{method:'POST',body:body})
       .then(function(d){ C().toast(done(d)); return load(); });
   }
+  // two records can share a name (a paused duplicate beside the live church): the join code tells them apart
+  function churchLabel(c){ return c.name+(c.joinCode?' · '+c.joinCode:'')+(c.active===false?' · paused':''); }
   function switchOn(ch){
-    var options=(state.allChurches||[]).map(function(c){ return {value:c.id,label:c.name}; });
+    var options=(state.allChurches||[]).map(function(c){ return {value:c.id,label:churchLabel(c)}; });
     var fields=[];
     if(!ch) fields.push({key:'churchId',label:'Church',type:'select',value:(options[0]&&options[0].value)||'',options:options});
     fields.push({key:'merchantNo',label:'PayCloud merchant number (from WAPPoint)',value:(ch&&ch.merchantNo)||'',placeholder:'e.g. 342600241881',inputmode:'numeric',required:true});
@@ -119,7 +121,7 @@
       w.appendChild(m); w.appendChild(a); return w; };
     var two=function(top, under){ var d=U.make('span'); d.appendChild(document.createTextNode(top)); if(under) d.appendChild(U.make('small','',under)); return d; };
     if(window.BetaTables) BetaTables.renderInto(t,[
-      {label:'Church',render:function(ch){ return ch.name+(ch.isDemo?' (demo)':''); }},
+      {label:'Church',render:function(ch){ return churchLabel(ch)+(ch.isDemo?' (demo)':''); }},
       {label:'Card giving',status:false,render:function(ch){ return U.make('em','stw '+(ch.enabled?'ok':'off'),ch.enabled?'On':'Off'); }},
       {label:'Merchant number',render:function(ch){ return two(ch.merchantNo||'Not set',[ch.wappointCkey?'CKEY '+ch.wappointCkey:'No CKEY yet',ch.haloMerchantId?'Tap on Phone '+String(ch.haloMerchantId).slice(0,8)+'…':''].filter(Boolean).join(' · ')); }},
       {label:'Devices',align:'right',render:function(ch){ return num(ch.devices); }},

@@ -42,7 +42,7 @@ export function createKidBandsRouter({ db, requireSuperRole }) {
                      (select count(*)::int from kid_bands b where b.church_id = s.church_id and b.status = 'NEW') as "left",
                      (select count(*)::int from kid_bands b where b.church_id = s.church_id and b.status <> 'NEW') as used
                 from church_kid_band_settings s join churches c on c.id = s.church_id order by c.name`),
-      db.any("select id, name from churches order by name limit 2000"), // Demo Church too: the showroom can show bands
+      db.any(`select id, name, join_code as "joinCode", coalesce(active, true) as active from churches order by name, coalesce(active, true) desc limit 2000`), // Demo Church too: the showroom can show bands
     ]);
     res.json({ ok: true, packSize: BAND_PACK_SIZE, batches, packs, churches, allChurches: all });
   }));

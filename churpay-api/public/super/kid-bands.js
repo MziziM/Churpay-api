@@ -33,7 +33,7 @@
       .catch(fail);
   }
   function givePack(pack){
-    var options=(state.allChurches||[]).map(function(c){ return {value:c.id,label:c.name}; });
+    var options=(state.allChurches||[]).map(function(c){ return {value:c.id,label:c.name+(c.joinCode?' · '+c.joinCode:'')+(c.active===false?' · paused':'')}; });
     C().formPanel({title:'Give pack '+pack.id,detail:num(pack.codes)+' bands. They work only at this church’s kids desk, and wristbands switch on there: the desk scans a band onto each child instead of printing a sticker.',mode:'Kids bands',submitText:'Give the pack',fields:[
       {key:'churchId',label:'Church',type:'select',value:pack.churchId||(options[0]&&options[0].value)||'',options:options}
     ]}).then(function(v){ if(!v) return; return request('/kid-bands/packs/'+encodeURIComponent(pack.id)+'/give',{method:'POST',body:{churchId:v.churchId}}).then(function(d){ C().toast('Pack '+d.packId+' given to '+d.church); return load(); }); }).catch(fail);
