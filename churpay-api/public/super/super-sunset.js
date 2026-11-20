@@ -38,7 +38,8 @@
   function onboarding() { return arr(L().onboarding && L().onboarding.requests); }
   function onbState(r) { return String(r.verificationStatus || r.verification_status || r.status || 'SUBMITTED').toUpperCase(); }
   function onbPending() { return onboarding().filter(function (r) { return !/APPROV|REJECT|DECLIN/.test(onbState(r)); }); }
-  function onbNeedsInfo(r) { return /INFO|RESUBMI|CHANGES|INCOMPLETE/.test(onbState(r)); }
+  // a sign-up with a document asked for again (Not okay, 2026-11-20) is waiting on the church
+  function onbNeedsInfo(r) { return Number(r && r.documentsWaiting) > 0 || /INFO|RESUBMI|CHANGES|INCOMPLETE/.test(onbState(r)); }
   function onbName(r) { return r.churchName || r.church_name || 'Church'; }
   function anomalies() { var f = L().fn || {}; return f.flattenAnomalies ? arr(f.flattenAnomalies(L().anomalies)) : []; }
   function payouts() { return arr(L().payouts && L().payouts.payouts); }
