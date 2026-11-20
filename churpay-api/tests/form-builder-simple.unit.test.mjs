@@ -36,3 +36,13 @@ test("editing a saved form keeps its type and its payment setting", () => {
   assert.match(app, /PAYSTACK:'full', FULL:'full', CHECKOUT:'full', DEPOSIT:'deposit', POP:'pop', MANUAL:'pop', NONE:'none'/);
   assert.match(read("src/routes.payments.js"), /formType: Object\.prototype\.hasOwnProperty\.call\(body, "formType"\) \? body\.formType : existing\.formType,/);
 });
+
+// Founder 2026-11-20: "remove explanations in forms".
+test("the Forms pages carry no explanation cards, tables or lines", () => {
+  const kit = read("public/admin/beta-sunset.js");
+  const app = read("public/admin/beta-app.js");
+  for (const gone of ["'Trip workflow'", "'Needs controls'", "responses so far keep their answers"]) assert.ok(!kit.includes(gone), gone);
+  for (const gone of ["{label:'Best for'", "{label:'Typical fields'", "Every answer stays with its question", "Name, email and phone are always asked", "standalone organizer forms stay verification gated"]) assert.ok(!app.includes(gone), gone);
+  // no line under the title when creating a church or an organizer form
+  assert.match(app, /if\(!\/\^create\(Church\|Organizer\)Form\$\/\.test\(String\(action\)\)\) titleWrap\.appendChild/);
+});

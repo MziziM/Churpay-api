@@ -184,7 +184,8 @@ test("a word that does something is a button in every portal and app; a word tha
   assert.match(sunset, /var ROW_ACTION_WORD = \/\^\(Activate\|Add\|[^/]*\bPreview\b[^/]*\bRemove\b[^/]*\)\\b\//, "Preview, Remove and the other verbs are row buttons");
   // new look 2026-11-11 ("see how minimal"): the Finance and Church Life overviews lost their Recurring and Care cards
   // (both have pages of their own); every row there still goes somewhere through row()'s button
-  for (const fix of ["'Export', go('forms', 'Submissions')", "'new', 'Open', go('life', 'Events')"]) assert.ok(sunset.includes(fix), `an action word goes somewhere: ${fix}`);
+  // the Forms "Trip workflow" card and its Export button went with the other explanations in Forms (founder 2026-11-20)
+  for (const fix of ["'new', 'Open', go('life', 'Events')"]) assert.ok(sunset.includes(fix), `an action word goes somewhere: ${fix}`);
   const css = await read("../public/admin/beta-sunset.css");
   assert.match(css, /\.rowbtn\{gap:4px;padding:0 9px 0 12px;background:var\(--card\);box-shadow:inset 0 0 0 1px var\(--line\);color:var\(--ink\);font-size:11\.5px;font-weight:500\}/);
   assert.match(css, /\.lnk,\.tbl \.lnk,\.sunset-subview \.lnk\{display:inline-flex;align-items:center;gap:5px;height:28px;/);

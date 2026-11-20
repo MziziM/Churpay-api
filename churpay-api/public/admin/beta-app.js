@@ -4333,16 +4333,8 @@
         ['Payment types', 'Free, fee, deposit, POP'],
         ['Status', 'Live forms API']
       ]);
-      appendGeneratedTable(card, [
-        {label:'Mode', render:function(row){ return row.mode; }},
-        {label:'Best for', render:function(row){ return row.bestFor; }},
-        {label:'Controls', render:function(row){ return row.controls; }},
-        {label:'Money flow', render:function(row){ return row.money; }}
-      ], [
-        {mode:'Church forms', bestFor:'Members, visitors, camps, events, groups, projects', controls:'Uses church staff, roles, audit trail, and Churpay funds', money:'Settles through the church account when payments are enabled'},
-        {mode:'Organizer forms', bestFor:'Trips, camps, conferences, and ministry hosts without a church portal', controls:'Host verification, account holder checks, payout review, and event policy fields', money:'Payments stay gated until organiser verification is complete'}
-      ], 'No form modes configured yet.');
-      appendPageSubhead(card, 'Active forms', 'Church forms save to Churpay, while standalone organizer forms stay verification gated.');
+      // the Mode / Best for / Controls / Money flow table described how forms work: gone with the other explanations (founder 2026-11-20)
+      appendPageSubhead(card, 'Active forms', '');
       appendGeneratedTable(card, [
         {label:'Form', render:function(row){ return row.title; }},
         {label:'Owner', render:function(row){ return formOwnerLabel(row) + ' - ' + row.ownerName; }},
@@ -4361,12 +4353,7 @@
         ['Sharing', 'Link + QR ready'],
         ['Review', 'Staff queue live']
       ]);
-      appendGeneratedTable(card, [
-        {label:'Template', render:function(row){ return row.name; }},
-        {label:'Owner', render:function(row){ return row.owner; }},
-        {label:'Typical fields', render:function(row){ return formChipList(row.fields); }},
-        {label:'Payment', render:function(row){ return row.payment; }}
-      ], betaFormTemplates(), 'No form templates available yet.');
+      // the table of what each template usually asks was a description, not the church's records: gone (founder 2026-11-20)
     }
     function renderChurchFormsPage(card){
       var rows = betaFormRows().filter(function(row){ return String(row.ownerType || '').toUpperCase() !== 'ORGANIZER'; });
@@ -4442,7 +4429,6 @@
       exportAll.addEventListener('click', function(){
         betaExportFormSubmissions('').catch(function(err){ showToast(err && err.message || 'Export failed.'); });
       });
-      toolbar.appendChild(make('p','', 'Every answer stays with its question. Export the sheet or open a row to read it in full.'));
       toolbar.appendChild(exportAll);
       card.appendChild(toolbar);
       appendGeneratedTable(card, [
@@ -8214,7 +8200,8 @@
       var head = make('div','page-head');
       var titleWrap = make('div');
       titleWrap.appendChild(make('h3','', cfg.title || 'Action'));
-      titleWrap.appendChild(make('p','', cfg.detail || 'Complete this action inside this portal.'));
+      // no line under the title on the Forms pages (founder 2026-11-20: "remove explanations in forms")
+      if(!/^create(Church|Organizer)Form$/.test(String(action))) titleWrap.appendChild(make('p','', cfg.detail || 'Complete this action inside this portal.'));
       head.appendChild(titleWrap);
       var headActions = make('div','page-head-actions');
       var back = make('button','btn ghost','Back');
@@ -8255,7 +8242,7 @@
        when a saved form already uses one of them. Status sits beside Save. Nothing is removed: every field still saves. */
     function simplifyChurchFormBuilder(card, form){
       var holder = function(name){ var input = form.querySelector('[name="' + name + '"]'); return input ? (input.closest('label') || input.closest('.field') || input.parentNode) : null; };
-      if(card){ var sub = card.querySelector('.page-head p'); if(sub) sub.hidden = true; card.classList.add('form-builder-page'); }
+      if(card) card.classList.add('form-builder-page');
       form.classList.add('fb-form');
       // a saved form keeps the template it was made from: the choice only matters when starting one
       var templateHolder = holder('template'), editing = !!String((form.querySelector('[name="formId"]') || {}).value || '').trim();
@@ -11210,7 +11197,6 @@
       var head = make('div','beta-form-fields__head');
       var copy = make('div');
       copy.appendChild(make('h3','', 'Questions'));
-      copy.appendChild(make('p','', 'Name, email and phone are always asked. Tap a type to add a question, in the order people should answer.'));
       head.appendChild(copy);
       wrapper.appendChild(head);
       var palette = make('div','beta-form-fields__palette');
