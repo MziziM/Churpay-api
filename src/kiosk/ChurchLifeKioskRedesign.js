@@ -16,6 +16,10 @@ import { useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import {
   askVisitingMember,
   checkInWithChurpayPass,
+  createAdminChildAlone,
+  createAdminChurchLifeChildCheckIn,
+  listAdminChildrenAlone,
+  pickupAdminChurchLifeChildCheckIn,
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
   getChurchLifeDoorEnvelopes,
@@ -694,6 +698,7 @@ function KidsScreen(props) {
   const { landscape, selectedService, childrenParentRef, setChildrenParentRef, childrenRosterLoading, onFindChildrenHousehold, childrenHousehold, selectedKioskChildIds, toggleKioskChild, childrenMethod, setChildrenMethod, childrenSubmitting, onChildrenCheckIn, resetKioskChildren, onOpenWalkIn, walkInChildName, setWalkInChildName, walkInGuardianName, setWalkInGuardianName, walkInGuardianPhone, setWalkInGuardianPhone, onWalkInChildrenCheckIn, onPickup } = props;
   const { childrenHouseholdAdult, childrenHouseholdMatches, onPickHouseholdMatch } = props;
   const [walkInOpen, setWalkInOpen] = useState(false);
+  const [aloneOpen, setAloneOpen] = useState(false);
   const household = childrenHousehold || [];
   const parent = household[0] || null;
   // the adult the desk found: a parent, or another adult in the household who is dropping off (2026-09-26)
@@ -755,6 +760,7 @@ function KidsScreen(props) {
                 // visitors (2026-09-26): a child whose family isn't on Churpay used to have no way in; the tile only showed after a parent was found
                 <View style={{ flexDirection: "row", gap: k(12) }}>
                   <Tile dashed title={t("Visiting family?")} sub={t("Check in a child who isn't on Churpay")} onPress={() => { onOpenWalkIn && onOpenWalkIn(); setWalkInOpen(true); }} />
+                  <Tile dashed title={t("Came alone?")} sub={t("A child with no adult today")} onPress={() => setAloneOpen(true)} />
                 </View>
               ) : null}
               {(parent ? pairs : []).map((pair, i) => (
@@ -806,7 +812,145 @@ function KidsScreen(props) {
         <Big tone="teal" label={childrenSubmitting ? t("Checking in…") : t("Check in this child")} disabled={childrenSubmitting || !String(walkInChildName || "").trim() || !String(walkInGuardianName || "").trim() || String(walkInGuardianPhone || "").replace(/\D/g, "").length < 9} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} />
         <Big tone="ghost" label={t("Cancel")} onPress={() => setWalkInOpen(false)} />
       </Sheet>
+      <CameAloneSheet visible={aloneOpen} onClose={() => setAloneOpen(false)} service={selectedService} method={childrenMethod} onChanged={props.onKidsChanged} />
     </>
+  );
+}
+
+/* ---------- 4b. A child who came alone ---------- */
+// Founder 2026-11-20: "some of townships kids come alone in church unlike in city". The desk types the child's name:
+// a child who has been before is one tap to check in, a new child is saved with only a name (age, where they live and
+// an adult at home can be added). After the service the same list lets each child go home: the teacher taps
+// "Going home", nobody collects. Children arrive together, so the sheet stays open for the next one.
+export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", onChanged }) {
+  const k = useK();
+  const serviceId = String(service?.id || "");
+  const [name, setName] = useState("");
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [age, setAge] = useState("");
+  const [homeArea, setHomeArea] = useState("");
+  const [adultName, setAdultName] = useState("");
+  const [adultPhone, setAdultPhone] = useState("");
+  const [twin, setTwin] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const asked = useRef(0);
+  const typed = String(name || "").replace(/\s+/g, " ").trim();
+  const load = async (q) => {
+    const mine = ++asked.current;
+    setLoading(true);
+    try {
+      const res = await listAdminChildrenAlone({ q, serviceId });
+      if (mine === asked.current) setRows(Array.isArray(res?.children) ? res.children : []);
+    } catch (e) {
+      if (mine === asked.current) setError(e?.message || t("Could not load the children."));
+    } finally {
+      if (mine === asked.current) setLoading(false);
+    }
+  };
+  useEffect(() => {
+    if (!visible) return undefined;
+    const timer = setTimeout(() => { void load(typed); }, typed ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [visible, typed, serviceId]);
+  useEffect(() => {
+    if (visible) return;
+    setName(""); setRows([]); setAdding(false); setAge(""); setHomeArea(""); setAdultName(""); setAdultPhone(""); setTwin(false); setError(""); setDone(""); setBusy("");
+  }, [visible]);
+  const checkIn = async (child) => {
+    if (busy) return false;
+    if (!serviceId) { setError(t("Select a service first.")); return false; }
+    setBusy(child.id); setError(""); setDone("");
+    try {
+      await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId: child.id, checkInMethod: method });
+      setDone(t("{name} is checked in.", { name: firstName(child.childName) || t("Child") }));
+    } catch (e) {
+      if (String(e?.code || "").toUpperCase() !== "CHILD_ALREADY_CHECKED_IN") { setError(e?.message || t("Could not check in child")); setBusy(""); return false; }
+      setDone(t("{name} is checked in.", { name: firstName(child.childName) || t("Child") }));
+    }
+    setBusy(""); setName(""); setAdding(false); setAge(""); setHomeArea(""); setAdultName(""); setAdultPhone(""); setTwin(false);
+    onChanged && onChanged();
+    void load("");
+    return true;
+  };
+  const goHome = async (child) => {
+    if (busy) return;
+    setBusy(child.id); setError(""); setDone("");
+    try {
+      await pickupAdminChurchLifeChildCheckIn(child.openCheckInId, { checkoutMethod: method === "TEACHER" ? "TEACHER" : "USHER" });
+      setDone(t("{name} has gone home.", { name: firstName(child.childName) || t("Child") }));
+      onChanged && onChanged();
+      void load(typed);
+    } catch (e) {
+      setError(e?.message || t("Could not complete child pickup"));
+    } finally {
+      setBusy("");
+    }
+  };
+  const save = async () => {
+    if (busy || typed.length < 2) return;
+    setBusy("new"); setError(""); setDone("");
+    try {
+      const res = await createAdminChildAlone({ childName: typed, age, homeArea, adultName, adultPhone, another: twin });
+      setBusy("");
+      if (res?.child?.id) await checkIn(res.child);
+    } catch (e) {
+      setBusy("");
+      if (String(e?.code || "").toUpperCase() === "CHILD_ALREADY_SAVED") { setTwin(true); setError(t("{name} is already saved. Tap them in the list, or add another child with this name.", { name: typed })); return; }
+      setError(e?.message || t("Could not save the child."));
+    }
+  };
+  const pill = (label, onPress, { ink = false, disabled = false } = {}) => (
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => ({ height: k(44), paddingHorizontal: k(18), borderRadius: 999, borderWidth: 1, borderColor: ink ? C.line : C.action, backgroundColor: ink ? C.card : C.action, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.5 : pressed ? 0.8 : 1 })}>
+      <Text style={{ color: ink ? C.ink : "#FFFFFF", fontFamily: F.medium, fontSize: k(15) }}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(26) }}>{t("Came alone")}</Text>
+      <Field label={t("Child's full name")} value={name} onChangeText={(v) => { setName(v); setTwin(false); setError(""); }} placeholder={t("Name")} />
+      {done ? <Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(15) }}>{done}</Text> : null}
+      {error ? <Text style={{ color: C.artDark || C.ink, fontFamily: F.medium, fontSize: k(15) }}>{error}</Text> : null}
+      {!adding ? (
+        <ScrollView style={{ maxHeight: k(300) }} contentContainerStyle={{ gap: k(8) }} keyboardShouldPersistTaps="handled">
+          {loading && !rows.length ? <SkeletonCards count={2} /> : null}
+          {rows.map((child) => {
+            const here = !!child.openCheckInId;
+            const sub = [Number.isFinite(Number(child.age)) && child.age !== null ? t("{years} yrs", { years: child.age }) : null, child.homeArea || null, here ? t("Here now") : null].filter(Boolean).join(" · ");
+            return (
+              <View key={child.id} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(10), paddingHorizontal: k(14) }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{child.childName}</Text>
+                  {sub ? <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{sub}</Text> : null}
+                </View>
+                {here
+                  ? pill(busy === child.id ? t("Saving…") : t("Going home"), () => void goHome(child), { ink: true, disabled: !!busy })
+                  : pill(busy === child.id ? t("Checking in…") : t("Check in"), () => void checkIn(child), { disabled: !!busy })}
+              </View>
+            );
+          })}
+          {!loading && !rows.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{typed ? t("No saved child with that name.") : t("No children saved yet.")}</Text> : null}
+        </ScrollView>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", gap: k(12) }}>
+            <View style={{ flex: 1 }}><Field label={t("Age")} value={age} onChangeText={(v) => setAge(String(v || "").replace(/\D/g, "").slice(0, 2))} placeholder="" keyboardType="number-pad" autoCapitalize="none" /></View>
+            <View style={{ flex: 2 }}><Field label={t("Where they live")} value={homeArea} onChangeText={setHomeArea} placeholder="" /></View>
+          </View>
+          <View style={{ flexDirection: "row", gap: k(12) }}>
+            <View style={{ flex: 1 }}><Field label={t("Adult at home")} value={adultName} onChangeText={setAdultName} placeholder="" /></View>
+            <View style={{ flex: 1 }}><Field label={t("Adult's phone")} value={adultPhone} onChangeText={setAdultPhone} placeholder="" keyboardType="phone-pad" autoCapitalize="none" /></View>
+          </View>
+        </>
+      )}
+      {adding
+        ? <Big tone="teal" label={busy === "new" ? t("Saving…") : twin ? t("Add another child with this name") : t("Save and check in")} disabled={!!busy || typed.length < 2} onPress={() => void save()} />
+        : <Big tone="teal" label={t("Add a new child")} disabled={!!busy || typed.length < 2} onPress={() => { setAdding(true); setError(""); setDone(""); }} />}
+      <Big tone="ghost" label={adding ? t("Back to the list") : t("Close")} onPress={() => (adding ? (setAdding(false), setTwin(false), setError("")) : onClose())} />
+    </Sheet>
   );
 }
 
@@ -954,6 +1098,8 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
   const visitor = matches.length > 0 && matches.every((m) => m?.visitor === true);
   const visitorPhoneEnd = String(pickupResult?.parentPhone || "").replace(/\D/g, "").slice(-3);
   const needsConfirm = visitor && !pickupResult?.guardianConfirmed;
+  // children who came alone (2026-11-20): nobody collects, the teacher lets them go
+  const cameAlone = matches.length > 0 && !collectors.length && matches.every((m) => m?.cameAlone === true);
   useEffect(() => {
     const timer = setTimeout(() => inputRef.current?.focus(), 250);
     return () => clearTimeout(timer);
@@ -1054,6 +1200,8 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
                   </Pressable>
                   {!guardian ? <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(14), paddingHorizontal: k(4) }}>{t("No guardian was written down. Call the kids lead.")}</Text> : null}
                 </View>
+              ) : cameAlone ? (
+                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16), paddingTop: k(8), paddingHorizontal: k(6) }}>{t("Came alone")}</Text>
               ) : (
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), paddingTop: k(8), paddingHorizontal: k(6), paddingBottom: k(2) }}>
                   <View style={{ width: k(44), height: k(44), borderRadius: k(22), backgroundColor: "#8A5A3B" }} />
@@ -1070,7 +1218,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
             <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("The children and their registered guardian show here once the code matches.")}</Text>
           )}
           </ScrollView>
-          <Big tone="teal" label={pickupResult ? (collectors.length && !chosen ? t("Tap who is collecting") : needsConfirm ? t("Confirm the guardian") : t("Release {children} to {guardian}", { children: joinNames(matches.map((m) => firstName(m?.childName))), guardian: firstName(guardian) || t("guardian") })) : t("Release")} onPress={onRelease} disabled={!pickupResult || (collectors.length > 0 && !chosen) || needsConfirm || (visitor && !guardian) || childrenSubmitting} />
+          <Big tone="teal" label={pickupResult ? (collectors.length && !chosen ? t("Tap who is collecting") : needsConfirm ? t("Confirm the guardian") : cameAlone ? t("Let {children} go home", { children: joinNames(matches.map((m) => firstName(m?.childName))) }) : t("Release {children} to {guardian}", { children: joinNames(matches.map((m) => firstName(m?.childName))), guardian: firstName(guardian) || t("guardian") })) : t("Release")} onPress={onRelease} disabled={!pickupResult || (collectors.length > 0 && !chosen) || needsConfirm || (visitor && !guardian) || childrenSubmitting} />
         </>
       }
     />

@@ -65,7 +65,7 @@ import { PrimaryButton } from "./src/components/ui/PrimaryButton";
 import { TextField } from "./src/components/ui/TextField";
 import { BrandHeader } from "./src/components/ui/BrandHeader";
 import { BrandLogo, BrandMark } from "./src/components/ui/BrandLogo";
-import { ChurchLifeKioskRedesign } from "./src/kiosk/ChurchLifeKioskRedesign";
+import { ChurchLifeKioskRedesign, CameAloneSheet } from "./src/kiosk/ChurchLifeKioskRedesign";
 import { LinkButton } from "./src/components/ui/LinkButton";
 import { LiquidGlassSurface } from "./src/components/ui/LiquidGlassSurface";
 import { useTheme, useScheme } from "./src/components/ui/theme";
@@ -16997,6 +16997,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [printerAddressDraft, setPrinterAddressDraft] = useState("");
   const [childrenParentRef, setChildrenParentRef] = useState("");
   const [childrenDeskFlow, setChildrenDeskFlow] = useState("PROFILED");
+  // a child who came alone (founder 2026-11-20): saved with no parent, the teacher lets them go
+  const [cameAloneOpen, setCameAloneOpen] = useState(false);
   const [childrenRosterMode, setChildrenRosterMode] = useState("");
   const [childrenRosterLoading, setChildrenRosterLoading] = useState(false);
   const [childrenHousehold, setChildrenHousehold] = useState([]);
@@ -19354,6 +19356,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           walkInGuardianPhone={walkInGuardianPhone}
           setWalkInGuardianPhone={setWalkInGuardianPhone}
           onWalkInChildrenCheckIn={() => onChildCheckIn()}
+          onKidsChanged={() => { void loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {}); }}
           pickupCodeModal={pickupCodeModal}
           setPickupCodeModal={setPickupCodeModal}
           printerConfig={printerConfig}
@@ -21561,6 +21564,12 @@ function AdminCheckInsScreen({ navigation, route }) {
                   icon: "il-greeter",
                 },
                 {
+                  key: "ALONE",
+                  label: t("Came alone"),
+                  meta: t("No adult today."),
+                  icon: "ob-child",
+                },
+                {
                   key: "PICKUP",
                   label: t("Pickup"),
                   meta: t("Open check-outs."),
@@ -21576,8 +21585,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                     hint={tile.meta}
                     icon={tile.icon}
                     selected={active}
-                    style={{ flexBasis: "31%", flexGrow: 1, ...(active ? null : { backgroundColor: palette.background }) }}
+                    style={{ flexBasis: "47%", flexGrow: 1, ...(active ? null : { backgroundColor: palette.background }) }}
                     onPress={() => {
+                      // came alone opens its own sheet: find or add the child, check in, and later let them go home
+                      if (tile.key === "ALONE") { setError(""); setFeedback(""); setCameAloneOpen(true); return; }
                       setChildrenDeskFlow(tile.key);
                       setError("");
                       setFeedback("");
@@ -21599,6 +21610,13 @@ function AdminCheckInsScreen({ navigation, route }) {
                 );
               })}
             </View>
+            <CameAloneSheet
+              visible={cameAloneOpen}
+              onClose={() => setCameAloneOpen(false)}
+              service={selectedService}
+              method={childrenMethod}
+              onChanged={() => { void loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {}); }}
+            />
           </DeskCard>
 
           <DeskCard style={{ gap: spacing.md }}>

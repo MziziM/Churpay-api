@@ -23,6 +23,8 @@ import { createHouseholdChildHandler } from "./household-creation.js";
 import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
+import { createChildrenAloneRouter } from "./routes.children-alone.js";
+import { ageOfChild, LEFT_ALONE_SQL } from "./children-alone.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createFinanceCloseRouter } from "./routes.finance-close.js";
 import { createBudgetYearRouter } from "./routes.budget-year.js";
@@ -7966,8 +7968,10 @@ function normalizeChurchMemberProfileRow(row) {
 
 function normalizeChurchHouseholdChildRow(row) {
   const dateOfBirth = formatDateIsoLike(row?.dateOfBirth);
-  const age = calculateAgeFromDateOfBirth(dateOfBirth);
-  const ageGroup = resolveChurchMemberAgeGroup(dateOfBirth);
+  // a child who comes alone may have only a birth year (the age said at the desk): the age is right to within a year
+  const birthYear = Number(row?.birthYear) || null;
+  const age = dateOfBirth ? calculateAgeFromDateOfBirth(dateOfBirth) : ageOfChild({ birthYear });
+  const ageGroup = resolveChurchMemberAgeGroup(dateOfBirth || (birthYear ? `${birthYear}-07-01` : null));
   const ministryTags = normalizeStringArray(row?.ministryTags || [], { maxItems: 30, maxLen: 60 });
   return {
     id: row?.id || null,
@@ -7984,6 +7988,7 @@ function normalizeChurchHouseholdChildRow(row) {
     ageGroup: CHURCH_MEMBER_AGE_GROUPS.has(ageGroup) ? ageGroup : "UNKNOWN",
     gender: normalizeChurchHouseholdChildGender(row?.gender),
     relationship: normalizeChurchHouseholdRelationship(row?.relationship),
+    comesAlone: row?.comesAlone === true && !row?.parentMemberPk, homeArea: row?.homeArea || null, birthYear,
     schoolGrade: row?.schoolGrade || null,
     profileType: normalizeChurchMemberProfileType(row?.profileType, null),
     ministryTags,
@@ -8302,8 +8307,9 @@ function maskChurchMessagePhone(value) {
 
 function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = {}) {
   const childDateOfBirth = formatDateIsoLike(row?.childDateOfBirth || row?.dateOfBirth);
-  const childAge = calculateAgeFromDateOfBirth(childDateOfBirth);
-  const childAgeGroup = resolveChurchMemberAgeGroup(childDateOfBirth);
+  const childBirthYear = Number(row?.childBirthYear) || null;
+  const childAge = childDateOfBirth ? calculateAgeFromDateOfBirth(childDateOfBirth) : ageOfChild({ birthYear: childBirthYear });
+  const childAgeGroup = resolveChurchMemberAgeGroup(childDateOfBirth || (childBirthYear ? `${childBirthYear}-07-01` : null));
   const pickupToken = normalizeChurchChildPickupToken(row?.pickupToken || "");
   return {
     id: row?.id || null,
@@ -8327,6 +8333,8 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
     childGender: normalizeChurchHouseholdChildGender(row?.childGender || row?.gender),
     childRelationship: normalizeChurchHouseholdRelationship(row?.childRelationship || row?.relationship),
     childSchoolGrade: row?.childSchoolGrade || row?.schoolGrade || null,
+    // came alone: no parent on the profile, the teacher lets the child go; leftAlone: that is how this one went home
+    cameAlone: row?.cameAlone === true, leftAlone: row?.leftAlone === true,
     parentMemberPk: row?.parentMemberPk || null,
     parentMemberId: row?.parentMemberId || null,
     parentName: formatChurchPersonName(row?.parentName || row?.parentMemberName) || null,
@@ -37367,6 +37375,7 @@ function buildChurchHouseholdChildQueryFragments(schema = {}, options = {}) {
       c.room_id as "roomId", (select r.name from church_resources r where r.id = c.room_id) as "roomName", c.safety_version as "safetyVersion", c.collectors_reviewed_at as "collectorsReviewedAt",
       c.gender,
       c.relationship,
+      c.comes_alone as "comesAlone", c.home_area as "homeArea", c.birth_year as "birthYear",
       ${schema?.hasSchoolGrade === true ? `c.school_grade as "schoolGrade",` : `null::text as "schoolGrade",`}
       ${schema?.hasNotes === true ? `c.notes,` : `null::text as notes,`}
       c.active,
@@ -37374,7 +37383,7 @@ function buildChurchHouseholdChildQueryFragments(schema = {}, options = {}) {
       c.updated_at as "updatedAt"
     `,
     joinsSql: `
-      join members p on p.id = c.parent_member_pk and p.church_id = c.church_id
+      left join members p on p.id = c.parent_member_pk and p.church_id = c.church_id
       ${hasChildMemberPk ? `left join members cm on cm.id = c.child_member_pk and cm.church_id = c.church_id` : ""}
       ${hasProfileJoin ? `left join church_member_profiles cp on cp.member_pk = c.child_member_pk and cp.church_id = c.church_id` : ""}
     `,
@@ -37589,7 +37598,7 @@ async function listChurchChildCheckIns({
       coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
       c.gender as "childGender",
       c.relationship as "childRelationship",
-      c.school_grade as "childSchoolGrade",
+      c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
       cc.checkin_method as "checkInMethod",
       cc.checked_in_at as "checkedInAt",
       cc.checked_in_by_member_pk as "checkedInByMemberPk",
@@ -37695,7 +37704,7 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
       c.gender as "childGender",
       c.relationship as "childRelationship",
-      c.school_grade as "childSchoolGrade",
+      c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
       cc.checkin_method as "checkInMethod",
       cc.checked_in_at as "checkedInAt",
       cc.checked_in_by_member_pk as "checkedInByMemberPk",
@@ -37794,7 +37803,7 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
       c.gender as "childGender",
       c.relationship as "childRelationship",
-      c.school_grade as "childSchoolGrade",
+      c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
       cc.checkin_method as "checkInMethod",
       cc.checked_in_at as "checkedInAt",
       cc.checked_in_by_member_pk as "checkedInByMemberPk",
@@ -39996,7 +40005,8 @@ router.get(
           const childNameToken = normalizeSignatureToken(normalized?.childName || "");
           const dobToken = String(normalized?.dateOfBirth || "").trim();
           const gradeToken = normalizeSignatureToken(normalized?.schoolGrade || "");
-          const key = childMemberPk ? `member:${childMemberPk}` : `name:${childNameToken}|dob:${dobToken}|grade:${gradeToken}`;
+          // a child who comes alone is never folded into a namesake who has a parent
+          const key = normalized?.comesAlone ? `alone:${row?.id}` : childMemberPk ? `member:${childMemberPk}` : `name:${childNameToken}|dob:${dobToken}|grade:${gradeToken}`;
           if (!key || key === "name:|dob:|grade:") return;
 
           const existing = householdChildGroupMap.get(key);
@@ -40942,6 +40952,7 @@ router.post(
           // visiting child (no household profile): the desk confirms the drop-off guardian instead of picking a collector
           householdChildId: row.householdChildId || null,
           visitor: !String(row.householdChildId || "").trim(),
+          cameAlone: row.cameAlone === true,
         }));
         await writeChurchChildSecurityAudit({
           churchId,
@@ -40979,6 +40990,7 @@ router.post(
             roomName: existing?.roomName || existing?.childAgeGroup || existing?.ageGroup || null,
             householdChildId: existing?.householdChildId || null,
             visitor: !String(existing?.householdChildId || "").trim(),
+            cameAlone: existing?.cameAlone === true,
           },
           children: groupChildren,
         });
@@ -40996,6 +41008,7 @@ router.post(
           picked_up_verified_by = $3,
           picked_up_parent_member_pk = $5,
           picked_up_parent_name = $6,
+          left_alone = ($5::uuid is null and ${LEFT_ALONE_SQL}),
           updated_at = now()
         where church_id = $1
           and pickup_token = $2
@@ -41134,6 +41147,9 @@ router.post(
       if (namedCollector && !collector) {
         return res.status(409).json({ error: "This person is not linked to this child. Ask the kids lead.", code: "CHILD_SAFETY_REVIEW_REQUIRED" });
       }
+      // a child who came alone (founder 2026-11-20: "Teacher lets them go"): nobody collects, so no collector is
+      // written down and the row is marked left_alone. The database rule allows it only for a comes-alone profile.
+      const leavesAlone = existing.cameAlone === true && !namedCollector;
       const updated = await db.oneOrNone(
         `
         update church_children_checkins
@@ -41147,6 +41163,7 @@ router.post(
           picked_up_parent_member_pk = $7,
           picked_up_parent_name = $8,
           pickup_code_verified_at = case when $9::boolean then now() else pickup_code_verified_at end,
+          left_alone = $10::boolean,
           updated_at = now()
         where id=$1 and church_id=$2 and checked_out_at is null
         returning id
@@ -41158,9 +41175,10 @@ router.post(
           req.user?.id || null,
           normalizeChurchStaffRole(req.user?.role || "teacher"),
           checkoutNotes,
-          walkInVerified ? null : collector?.memberPk || existing.parentMemberPk || null,
-          walkInVerified ? existing.parentName || null : collector?.name || existing.parentName || null,
+          walkInVerified || leavesAlone ? null : collector?.memberPk || existing.parentMemberPk || null,
+          leavesAlone ? null : walkInVerified ? existing.parentName || null : collector?.name || existing.parentName || null,
           walkInVerified,
+          leavesAlone,
         ]
       );
       if (!updated) {
@@ -41191,9 +41209,10 @@ router.post(
           collectorMemberPk: collector?.memberPk || existing.parentMemberPk || null,
           collectorName: collector?.name || existing.parentName || null,
           manualOverride: true,
+          leftAlone: leavesAlone,
         },
       });
-      await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: checkoutMethod });
+      if (!leavesAlone) await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: checkoutMethod });
       return res.json({
         ok: true,
         checkIn: normalizedSaved,
@@ -41241,7 +41260,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
         c.gender as "childGender",
         c.relationship as "childRelationship",
-        c.school_grade as "childSchoolGrade",
+        c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
         cc.checkin_method as "checkInMethod",
         cc.checked_in_at as "checkedInAt",
         cc.checked_in_by_member_pk as "checkedInByMemberPk",
@@ -60818,6 +60837,7 @@ router.use(createGroupWorkspaceRouter({ db, requireAuth, growth: requireChurchGr
 router.use(createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone: normalizeImportPhone }));
 
 router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+router.use(createChildrenAloneRouter({ db, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive, findMemberByReference: findChurchMemberByReference }));
 // Money › Purchase (founder 2026-10-27): ask, quotes, approval by amount, the order to the supplier
 router.use(createPurchaseRouter({ db, requireStaff }));
 // Close the books up to a day + the accountant's account codes (finance gaps step 1, founder 2026-11-10)

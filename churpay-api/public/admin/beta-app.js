@@ -3410,6 +3410,33 @@
         {label:'School grade', name:'schoolGrade', placeholder:'Grade 4'},
         {label:'Share parent address', name:'shareAddress', inputType:'checkbox', value:true}
       ] },
+      // founder 2026-11-20: "some of townships kids come alone in church unlike in city": a child saved with no parent.
+      // Only the name is required; after the service the teacher lets the child go.
+      addChildAlone:{ title:'Add a child who comes alone', detail:'', cta:'Save child', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Child name', name:'childName', required:true},
+        {label:'Age', name:'age', inputType:'number'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:'UNSPECIFIED'}, {label:'Girl', value:'FEMALE'}, {label:'Boy', value:'MALE'}]},
+        {label:'School grade', name:'schoolGrade'},
+        {label:'Where they live', name:'homeArea'},
+        {label:'Adult at home', name:'adultName'},
+        {label:"Adult's phone", name:'adultPhone', inputType:'tel'},
+        {label:'Check in to', name:'serviceId', type:'select', options:function(){ return [{label:'Not now', value:''}].concat(arrayOf(serviceSelectOptions()).filter(function(o){ return o && o.value; })); }}
+      ] },
+      editChildAlone:{ title:'Edit child', detail:'', cta:'Save changes', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Child ID', name:'childId', type:'hidden', required:true},
+        {label:'Child name', name:'childName', required:true},
+        {label:'Age', name:'age', inputType:'number'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:'UNSPECIFIED'}, {label:'Girl', value:'FEMALE'}, {label:'Boy', value:'MALE'}]},
+        {label:'School grade', name:'schoolGrade'},
+        {label:'Where they live', name:'homeArea'},
+        {label:'Adult at home', name:'adultName'},
+        {label:"Adult's phone", name:'adultPhone', inputType:'tel'},
+        {label:'Link to a parent', name:'parentRef', placeholder:'Parent phone, email or member number'}
+      ] },
+      checkInChildAlone:{ title:'Check in child', detail:'', cta:'Check in', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Child ID', name:'childId', type:'hidden', required:true},
+        {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true}
+      ] },
       editChildProfile:{ title:'Edit child profile', detail:'Update a saved household or returning walk-in child record.', cta:'Save changes', fields:[
         {label:'Source', name:'source', type:'hidden', required:true},
         {label:'Child ID', name:'childId', type:'hidden'},
@@ -3887,7 +3914,7 @@
         services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
         'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','addMember','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
         events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
-        children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['addChildProfile','importChildrenCsv','childCheckIn','childPickup'] },
+        children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['addChildProfile','addChildAlone','importChildrenCsv','childCheckIn','childPickup'] },
         care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup','runAutoFollowups'] },
         'new-converts':{ title:'New Converts', detail:'People who made a first-time decision, their care status, and linked member profiles.', render:renderNewConvertsPage, actions:['recordDecision','createFollowup'] },
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
@@ -6897,6 +6924,17 @@
       if(/quota|limit|budget/i.test(err)) return 'Message allowance used up';
       return err.length > 90 ? err.slice(0, 87) + '…' : err;
     }
+    function childAloneBody(payload){
+      return {
+        childName:requirePayload(payload, 'childName', 'Child name'),
+        age:String(payload.age == null ? '' : payload.age).trim(),
+        gender:String(payload.gender || 'UNSPECIFIED').trim().toUpperCase(),
+        schoolGrade:String(payload.schoolGrade || '').trim(),
+        homeArea:String(payload.homeArea || '').trim(),
+        adultName:String(payload.adultName || '').trim(),
+        adultPhone:String(payload.adultPhone || '').trim()
+      };
+    }
     function renderChildrenPage(card){
       var rows = firstArrayValue(live.childrenCheckins, ['checkIns']).slice(0,60);
       var profiles = firstArrayValue(live.childrenHousehold, ['children']).slice(0,120);
@@ -6910,24 +6948,26 @@
       appendPageSubhead(card, 'Child profiles', 'Saved household children and returning walk-ins.');
       appendGeneratedTable(card, [
         {label:'Child', render:function(row){ return row.childName || row.childMemberName || 'Child'; }},
-        {label:'Parent', render:function(row){ return row.parentMemberName || row.parentName || '-'; }},
-        {label:'Contact', render:function(row){ return [row.parentPhone, row.parentEmail].filter(Boolean).join(' · ') || '-'; }},
-        {label:'Source', render:function(row){ return labelize(row.source || 'Household'); }},
+        {label:'Parent', render:function(row){ return row.comesAlone ? (row.emergencyContactName || '-') : (row.parentMemberName || row.parentName || '-'); }},
+        {label:'Contact', render:function(row){ return row.comesAlone ? (row.emergencyContactPhone || row.homeArea || '-') : ([row.parentPhone, row.parentEmail].filter(Boolean).join(' · ') || '-'); }},
+        {label:'Source', render:function(row){ return row.comesAlone ? 'Comes alone' : labelize(row.source || 'Household'); }},
         {label:'Grade', render:function(row){ return row.schoolGrade || '-'; }},
         {label:'Last seen', render:function(row){ return formatDateOnly(row.lastSeenAt || row.updatedAt); }},
         {label:'Actions', render:function(row){ return actionButtons([
+          {label:'Check in', action:'child-alone-checkin', id:row.id, hidden:!row.comesAlone},
           {label:'Edit', action:'child-profile-edit', id:row.selectionKey || row.id}
         ]); }}
       ], profiles, 'No household or walk-in child records yet.');
       appendPageSubhead(card, 'Check-in history', 'Current and recent child check-ins and pickups.');
       appendGeneratedTable(card, [
         {label:'Child', render:function(row){ return row.childName || row.childMemberName || 'Child'; }},
-        {label:'Parent', render:function(row){ return row.parentName || row.parentMemberName || row.guardianName || '-'; }},
+        {label:'Parent', render:function(row){ return row.cameAlone ? 'Came alone' : (row.parentName || row.parentMemberName || row.guardianName || '-'); }},
         {label:'Service', render:function(row){ return row.serviceName || '-'; }},
         {label:'Checked in', render:function(row){ return formatDateTime(row.checkedInAt || row.createdAt); }},
-        {label:'Picked up', render:function(row){ return row.checkedOutAt || row.checked_out_at ? formatDateTime(row.checkedOutAt || row.checked_out_at) : 'Open'; }},
-        {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Record pickup', action:'child-pickup-row', id:row.id, hidden:!!(row.checkedOutAt || row.checked_out_at)}
+        {label:'Picked up', render:function(row){ var out = row.checkedOutAt || row.checked_out_at; return out ? formatDateTime(out) + (row.leftAlone ? ' · Went home alone' : '') : 'Open'; }},
+        {label:'Actions', render:function(row){ var out = !!(row.checkedOutAt || row.checked_out_at); return actionButtons([
+          {label:'Going home', action:'child-going-home', id:row.id, hidden:out || !row.cameAlone},
+          {label:'Record pickup', action:'child-pickup-row', id:row.id, hidden:out || !!row.cameAlone}
         ]); }}
       ], rows, 'No children check-ins yet.');
       var delivery = live.childrenMessageDelivery || {};
@@ -12483,6 +12523,31 @@
           });
         }).then(function(){ return 'Child profile added.'; });
       },
+      addChildAlone:function(payload){
+        var serviceId = String(payload.serviceId || '').trim();
+        var checkIn = function(child){
+          if(!serviceId) return 'Child saved.';
+          return apiRequest('/api/admin/church-life/children-check-ins', { method:'POST', body:{ serviceId:serviceId, householdChildId:child.id, checkInMethod:'TEACHER' } }).then(function(){ return 'Child saved and checked in.'; });
+        };
+        return apiRequest('/api/admin/church-life/children-alone', { method:'POST', body:childAloneBody(payload) }).then(function(data){ return checkIn(data.child); });
+      },
+      editChildAlone:function(payload){
+        var id = encodeURIComponent(requirePayload(payload, 'childId', 'Child'));
+        var parentRef = String(payload.parentRef || '').trim();
+        return apiRequest('/api/admin/church-life/children-alone/' + id, { method:'PATCH', body:childAloneBody(payload) }).then(function(){
+          if(!parentRef) return 'Child updated.';
+          return apiRequest('/api/admin/church-life/children-alone/' + id, { method:'PATCH', body:{ parentRef:parentRef } }).then(function(data){
+            return 'Child linked to ' + (data && data.parentName || 'the parent') + '.';
+          });
+        });
+      },
+      checkInChildAlone:function(payload){
+        return apiRequest('/api/admin/church-life/children-check-ins', { method:'POST', body:{
+          serviceId:requirePayload(payload, 'serviceId', 'Service'),
+          householdChildId:requirePayload(payload, 'childId', 'Child'),
+          checkInMethod:'TEACHER'
+        } }).then(function(){ return 'Child checked in.'; });
+      },
       editChildProfile:function(payload){
         var source = String(payload.source || 'HOUSEHOLD').trim().toUpperCase();
         var body = {
@@ -14593,10 +14658,31 @@
           resultPromise = liveActionHandlers.generateQr({ fundId:id, amount:'' });
         }else if(action === 'fund-link'){
           resultPromise = liveActionHandlers.createGivingLink({ fundId:id, amountType:'OPEN', expiresInHours:'48', maxUses:'1' });
+        }else if(action === 'child-alone-checkin'){
+          openInlineActionCard('checkInChildAlone', 'Check in child', '', actionFields('checkInChildAlone', { childId:id }));
+          return;
+        }else if(action === 'child-going-home'){
+          // a child who came alone: the teacher lets them go, nobody collects (founder 2026-11-20)
+          var goingHome = rowById(firstArrayValue(live.childrenCheckins, ['checkIns']), id) || {};
+          if(!await betaConfirm('Let ' + (goingHome.childName || 'this child') + ' go home?', { title:'Going home', confirmText:'Going home' })) return;
+          resultPromise = apiRequest('/api/admin/church-life/children-check-ins/' + encodeURIComponent(id) + '/pickup', { method:'POST', body:{ checkoutMethod:'TEACHER' } }).then(function(){ return (goingHome.childName || 'Child') + ' has gone home.'; });
         }else if(action === 'child-profile-edit'){
           var childProfile = firstArrayValue(live.childrenHousehold, ['children']).find(function(row){
             return String(row.selectionKey || row.id || '') === id;
           }) || {};
+          if(childProfile.comesAlone){
+            openInlineActionCard('editChildAlone', 'Edit child', '', actionFields('editChildAlone', {
+              childId:childProfile.id || '',
+              childName:childProfile.childName || '',
+              age:childProfile.age == null ? '' : String(childProfile.age),
+              gender:String(childProfile.gender || 'UNSPECIFIED').toUpperCase(),
+              schoolGrade:childProfile.schoolGrade || '',
+              homeArea:childProfile.homeArea || '',
+              adultName:childProfile.emergencyContactName || '',
+              adultPhone:childProfile.emergencyContactPhone || ''
+            }));
+            return;
+          }
           openInlineActionCard('editChildProfile', 'Edit child profile', 'Update this household or returning walk-in child record.', actionFields('editChildProfile', {
             source:String(childProfile.source || 'HOUSEHOLD').toUpperCase(),
             childId:childProfile.id || '',

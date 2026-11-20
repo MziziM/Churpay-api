@@ -2055,6 +2055,25 @@ export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, c
   return request(`/admin/church-life/children-check-ins/${encodeURIComponent(id)}/pickup`, { method: "POST", body });
 }
 
+// Children who come alone (founder 2026-11-20): saved with no parent, found by name at the desk
+export function listAdminChildrenAlone({ q, serviceId } = {}) {
+  const params = new URLSearchParams();
+  if (q) params.append("q", String(q).trim());
+  if (serviceId) params.append("serviceId", String(serviceId));
+  const qs = params.toString();
+  return request(`/admin/church-life/children-alone${qs ? `?${qs}` : ""}`);
+}
+
+export function createAdminChildAlone({ childName, age, homeArea, adultName, adultPhone, another } = {}) {
+  const body = { childName: String(childName || "").trim() };
+  if (String(age ?? "").trim()) body.age = String(age).trim();
+  if (String(homeArea || "").trim()) body.homeArea = String(homeArea).trim();
+  if (String(adultName || "").trim()) body.adultName = String(adultName).trim();
+  if (String(adultPhone || "").trim()) body.adultPhone = String(adultPhone).trim();
+  if (another === true) body.another = true;
+  return request("/admin/church-life/children-alone", { method: "POST", body });
+}
+
 // Kids wristbands (2026-10-28): is this church's desk on bands, and the band the desk just put on a checked-in child
 export function getAdminChurchLifeKidBands() {
   return request("/admin/church-life/kid-bands");
