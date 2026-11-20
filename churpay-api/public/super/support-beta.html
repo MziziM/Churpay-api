@@ -1061,7 +1061,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var needsInfo=onboarding.filter(function(r){ return onbBucket(r)==='needsinfo'; });
     var approved=onboarding.filter(function(r){ return onbBucket(r)==='approved'; });
     renderTable('spOnbPendingBody', TABLE_COLUMNS.spOnbPendingBody, pending, 'No FICA reviews pending');
-    fillList('spOnbNeedsInfo', needsInfo, function(r){ return listItem('info-circle', onbName(r), onbStatus(r), onbDate(r)); }, 'Nothing waiting on churches');
+    fillList('spOnbNeedsInfo', needsInfo, function(r){
+      // a church we are waiting on can still be opened: to see what was asked, ask again or send the WhatsApp message
+      var it=listItem('info-circle', onbName(r), Number(r.documentsWaiting)>0?'Document asked again':onbStatus(r), onbDate(r));
+      var view=make('button','btn ghost','View'); view.type='button';
+      view.setAttribute('data-onb-action','view'); view.setAttribute('data-onb-id',onbId(r)); view.setAttribute('data-onb-name',onbName(r));
+      it.appendChild(view); return it;
+    }, 'Nothing waiting on churches');
     fillList('spOnbApproved', approved, function(r){ return listItem('circle-check', onbName(r), 'Approved', onbDate(r)); }, 'No approvals yet');
   }
 
@@ -1087,6 +1093,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       no.setAttribute('data-onb-action','doc-ask'); no.setAttribute('data-onb-id',onbId(request)); no.setAttribute('data-onb-doc',d[1]); no.setAttribute('data-onb-name',title);
       docs.appendChild(no);
       var ask=null; asks.forEach(function(x){ if(x.documentType===d[1] && (!ask || new Date(x.askedAt)>new Date(ask.askedAt))) ask=x; });
+      if(ask && !ask.receivedAt && !ask.replacedAt && ask.whatsappUrl){ var wa=make('a','btn ghost','WhatsApp'); wa.href=ask.whatsappUrl; wa.target='_blank'; wa.rel='noopener'; docs.appendChild(wa); }
       if(ask) docs.appendChild(make('span','sub',ask.receivedAt?('New file '+formatDateShort(ask.receivedAt)):ask.replacedAt?'':('Asked '+formatDateShort(ask.askedAt)+' · '+ask.reason)));
       node.appendChild(docs);
     });
@@ -1101,7 +1108,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       btn.disabled=true;
       if(action==='view'){
         var detail=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id));
+        // the record opens on the page the button was pressed on (Pending or Needs info), not only on Pending
+        var box=$('spOnbDetail'), page=btn.closest('.section-page');
+        if(box && page && !page.contains(box)) page.appendChild(box);
         renderOnboardingDetailBox(detail);
+        if(box && box.scrollIntoView) box.scrollIntoView({block:'nearest'});
         toast('Loaded '+name);
       } else if(action==='doc-ask'){
         var docType=btn.getAttribute('data-onb-doc');

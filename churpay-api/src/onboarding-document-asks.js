@@ -158,6 +158,51 @@ export function askEmailParts({ churchName, adminFullName, items, link }) {
   };
 }
 
+// The link is kept sealed (AES-256-GCM under a key made from the server's own secret) so the portals can offer it again
+// as a WhatsApp message. The church's page is still checked against token_hash only.
+const sealKey = (secret) => crypto.createHash("sha256").update(`churpay:document-ask-link:${secret}`).digest();
+export function sealLinkToken(token, secret) {
+  if (!token || !secret) return null;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", sealKey(secret), iv);
+  const body = Buffer.concat([cipher.update(String(token), "utf8"), cipher.final()]);
+  return `v1.${iv.toString("base64url")}.${cipher.getAuthTag().toString("base64url")}.${body.toString("base64url")}`;
+}
+export function openLinkToken(sealed, secret) {
+  try {
+    const [v, iv, tag, body] = String(sealed || "").split(".");
+    if (v !== "v1" || !secret) return "";
+    const decipher = crypto.createDecipheriv("aes-256-gcm", sealKey(secret), Buffer.from(iv, "base64url"));
+    decipher.setAuthTag(Buffer.from(tag, "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+  } catch (_err) {
+    return "";
+  }
+}
+
+/** A South African number as WhatsApp wants it (27…), or "" when it is not a phone number. */
+export function whatsappDigits(phone) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = `27${digits.slice(1)}`;
+  else if (digits.length === 9) digits = `27${digits}`;
+  return digits.length >= 11 && digits.length <= 15 ? digits : "";
+}
+
+/** The same message as the email, as a WhatsApp link the owner or support opens and sends themselves. "" without a phone. */
+export function askWhatsappUrl({ phone, churchName, adminFullName, items, link }) {
+  const digits = whatsappDigits(phone);
+  if (!digits || !items?.length || !link) return "";
+  const name = String(adminFullName || "").trim();
+  const lines = [
+    `Hello${name ? ` ${name}` : ""}, this is Churpay.`,
+    `We looked at the sign-up for ${churchName || "your church"}. ${items.length === 1 ? "One document is" : "These documents are"} not right yet:`,
+    ...items.map((it) => `• ${ASK_DOCUMENTS[it.documentType]?.label || "Document"}: ${it.note ? `${it.reason} ${it.note}` : it.reason}`),
+    `Please send ${items.length === 1 ? "the right one" : "the right ones"} here: ${link}`,
+  ];
+  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
 /** What a portal shows on a document card: the newest ask for that document, or null. */
 export function latestAskByDocument(rows) {
   const by = {};

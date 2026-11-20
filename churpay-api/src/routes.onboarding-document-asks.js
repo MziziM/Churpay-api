@@ -6,8 +6,10 @@ import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import {
   ASK_DOCUMENTS, LINK_DAYS, MAX_UPLOADS_PER_DOCUMENT, askCatalogue, askEmailParts, askLink, documentKey, hashToken,
-  newLinkToken, readAsk, readUpload, tokenLooksRight,
+  askWhatsappUrl, newLinkToken, openLinkToken, readAsk, readUpload, sealLinkToken, tokenLooksRight,
 } from "./onboarding-document-asks.js";
+// the same secret the sign-in tokens use (auth.js): always set on the live servers
+const linkSecret = () => process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "churpay-dev-insecure-secret-change-me");
 
 const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || ""));
 const apiBase = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").trim().replace(/\/+$/, "");
@@ -19,10 +21,28 @@ const ASK_COLUMNS = `id, document_type as "documentType", reason_code as "reason
 
 export async function listDocumentAsks(requestId) {
   const rows = await db.manyOrNone(
-    `select ${ASK_COLUMNS} from church_onboarding_document_asks where request_id = $1 order by asked_at desc limit 60`,
+    `select ${ASK_COLUMNS}, token_hash as "tokenHash", link_token_encrypted as "linkEnc" from church_onboarding_document_asks where request_id = $1 order by asked_at desc limit 60`,
     [requestId]
   );
-  return rows.map((r) => ({ ...r, label: ASK_DOCUMENTS[r.documentType]?.label || r.documentType }));
+  // the same message as a WhatsApp link, for asks still waiting on the church (one link can cover several documents)
+  const open = rows.filter((r) => !r.receivedAt && !r.replacedAt && r.linkEnc && new Date(r.expiresAt) > new Date());
+  const whatsappBy = new Map();
+  if (open.length && linkSecret()) {
+    const request = await db.oneOrNone(
+      `select church_name as "churchName", admin_full_name as "adminFullName", admin_phone as "adminPhone" from church_onboarding_requests where id = $1`,
+      [requestId]
+    );
+    for (const hash of new Set(open.map((r) => r.tokenHash))) {
+      const group = open.filter((r) => r.tokenHash === hash);
+      const token = openLinkToken(group[0].linkEnc, linkSecret()); // a link that cannot be read is simply not offered
+      if (token) whatsappBy.set(hash, askWhatsappUrl({ phone: request?.adminPhone, churchName: request?.churchName, adminFullName: request?.adminFullName, items: group, link: askLink(apiBase(), token) }));
+    }
+  }
+  return rows.map(({ tokenHash, linkEnc, ...r }) => ({
+    ...r,
+    label: ASK_DOCUMENTS[r.documentType]?.label || r.documentType,
+    whatsappUrl: (!r.receivedAt && !r.replacedAt && whatsappBy.get(tokenHash)) || "",
+  }));
 }
 
 /** Owner and support: the reasons to choose from, what was asked, and the ask itself. */
@@ -47,7 +67,7 @@ export function createOnboardingDocumentAsksRouter({ requireSuperAdmin, recordSu
       if (ask.error) return res.status(422).json({ error: ask.error });
 
       const request = await db.oneOrNone(
-        `select id, church_name as "churchName", admin_full_name as "adminFullName", admin_email as "adminEmail"
+        `select id, church_name as "churchName", admin_full_name as "adminFullName", admin_email as "adminEmail", admin_phone as "adminPhone"
          from church_onboarding_requests where id = $1`,
         [requestId]
       );
@@ -57,6 +77,8 @@ export function createOnboardingDocumentAsksRouter({ requireSuperAdmin, recordSu
       const { token, tokenHash } = newLinkToken();
       const askedBy = String(req.superAdmin?.email || "super-admin").toLowerCase();
       const types = ask.items.map((it) => it.documentType);
+      const linkEnc = sealLinkToken(token, linkSecret());
+      const whatsappUrl = askWhatsappUrl({ phone: request.adminPhone, churchName: request.churchName, adminFullName: request.adminFullName, items: ask.items, link: askLink(apiBase(), token) });
       await db.tx(async (t) => {
         // a new ask for the same document takes the place of one the church has not answered yet
         await t.none(
@@ -66,9 +88,9 @@ export function createOnboardingDocumentAsksRouter({ requireSuperAdmin, recordSu
         );
         for (const it of ask.items) {
           await t.none(
-            `insert into church_onboarding_document_asks (request_id, document_type, reason_code, reason, note, token_hash, asked_by, expires_at)
-             values ($1, $2, $3, $4, nullif($5, ''), $6, $7, now() + make_interval(days => $8))`,
-            [requestId, it.documentType, it.reasonCode, it.reason, it.note, tokenHash, askedBy, LINK_DAYS]
+            `insert into church_onboarding_document_asks (request_id, document_type, reason_code, reason, note, token_hash, asked_by, expires_at, link_token_encrypted)
+             values ($1, $2, $3, $4, nullif($5, ''), $6, $7, now() + make_interval(days => $8), $9)`,
+            [requestId, it.documentType, it.reasonCode, it.reason, it.note, tokenHash, askedBy, LINK_DAYS, linkEnc]
           );
         }
       });
@@ -95,8 +117,8 @@ export function createOnboardingDocumentAsksRouter({ requireSuperAdmin, recordSu
         metadata: { churchName: request.churchName || null, documents: ask.items.map((it) => ({ type: it.documentType, reason: it.reasonCode })), emailOk },
       });
 
-      if (!emailOk) return res.status(502).json({ error: "The email could not be sent. Check the church's email address and try again.", asks: await listDocumentAsks(requestId) });
-      return res.json({ ok: true, sentTo: request.adminEmail, asks: await listDocumentAsks(requestId) });
+      if (!emailOk) return res.status(502).json({ error: "The email could not be sent. Check the church's email address and try again.", whatsappUrl, asks: await listDocumentAsks(requestId) });
+      return res.json({ ok: true, sentTo: request.adminEmail, whatsappUrl, asks: await listDocumentAsks(requestId) });
     } catch (err) {
       console.error("[super/document-asks] ask", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Could not send the message." });

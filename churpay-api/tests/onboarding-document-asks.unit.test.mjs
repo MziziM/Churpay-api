@@ -4,7 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  ASK_DOCUMENTS, askCatalogue, askEmailParts, askLink, documentKey, hashToken, newLinkToken, readAsk, readUpload, tokenLooksRight,
+  ASK_DOCUMENTS, askCatalogue, askEmailParts, askLink, askWhatsappUrl, openLinkToken, sealLinkToken, whatsappDigits, documentKey, hashToken, newLinkToken, readAsk, readUpload, tokenLooksRight,
 } from "../src/onboarding-document-asks.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -79,4 +79,29 @@ test("owner and support can ask; the church's page sits where the servers alread
   assert.match(read("public/super/support-beta.html"), /'data-onb-action','doc-ask'/);
   // a sign-up with a document asked for again reads as waiting on the church in support
   assert.match(read("public/super/support-sunset.js"), /documentsWaiting\) > 0\) return 'needsinfo'/);
+});
+
+// Founder 2026-11-20: "add whatsapp message link too". The owner or support opens it and sends it themselves.
+test("the same message opens in WhatsApp for the church's number", () => {
+  assert.equal(whatsappDigits("082 555 0192"), "27825550192");
+  assert.equal(whatsappDigits("+27 82 555 0192"), "27825550192");
+  assert.equal(whatsappDigits("12345"), "");
+  const { items } = readAsk({ documentType: "bank", reasonCode: "TOO_OLD" });
+  const url = askWhatsappUrl({ phone: "0825550192", churchName: "Faith Tabernacle", adminFullName: "Thabo", items, link: "https://api.churpay.com/f/d/abc" });
+  assert.ok(url.startsWith("https://wa.me/27825550192?text="));
+  const text = decodeURIComponent(url.split("text=")[1]);
+  assert.match(text, /Faith Tabernacle/);
+  assert.match(text, /Proof of bank account: The proof is older than three months\./);
+  assert.match(text, /https:\/\/api\.churpay\.com\/f\/d\/abc/);
+  assert.equal(askWhatsappUrl({ phone: "", churchName: "x", items, link: "y" }), "");
+  // the link is kept encrypted, never in the clear
+  const routes = read("src/routes.onboarding-document-asks.js");
+  assert.match(routes, /sealLinkToken\(token, linkSecret\(\)\)/);
+  const sealed = sealLinkToken("abc123", "secret-one");
+  assert.ok(!sealed.includes("abc123"));
+  assert.equal(openLinkToken(sealed, "secret-one"), "abc123");
+  assert.equal(openLinkToken(sealed, "secret-two"), "");
+  assert.equal(openLinkToken("rubbish", "secret-one"), "");
+  assert.match(read("public/super/beta.html"), /ask\.whatsappUrl/);
+  assert.match(read("public/super/support-beta.html"), /ask\.whatsappUrl/);
 });

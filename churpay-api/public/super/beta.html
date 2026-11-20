@@ -60,6 +60,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   .doc-actions{display:flex;gap:6px;flex-wrap:wrap}
   .doc-actions .btn{padding:7px 10px;font-size:11px}
   .doc-card p.doc-ask{margin:0;color:var(--ink)}
+  .doc-actions a.btn{text-decoration:none;display:inline-flex;align-items:center}
   .doc-pills{display:flex;gap:5px;flex-wrap:wrap}
   .doc-preview-frame{width:100%;height:min(72vh,760px);border:0;border-radius:12px;background:var(--card)}
   .doc-preview-card{padding:10px}
@@ -2463,6 +2464,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       actions.appendChild(onbDocButton('Download','doc-download',id,doc.type,!info.ready));
       if(opts.allowReplace!==false) actions.appendChild(onbDocButton(info.ready?'Replace':'Upload','doc-replace',id,doc.type,false,'ghost'));
       if(opts.allowReplace!==false) actions.appendChild(onbDocButton('Not okay','doc-ask',id,doc.type,false,'ghost'));
+      // the same message on WhatsApp, opened ready to send, while the church still owes the file (founder 2026-11-20)
+      if(opts.allowReplace!==false && askOpen && ask.whatsappUrl){ var wa=make('a','btn ghost','WhatsApp'); wa.href=ask.whatsappUrl; wa.target='_blank'; wa.rel='noopener'; actions.appendChild(wa); }
       card.appendChild(actions);
       docs.appendChild(card);
     });
