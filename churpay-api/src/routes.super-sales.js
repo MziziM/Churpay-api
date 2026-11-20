@@ -21,7 +21,8 @@ import { readChurchScreenshot, readerConfigured } from "./screenshot-reader.js";
 import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVINCES as PROVINCE_NAMES } from "./sa-regions.js";
 import { buildLeadHealth } from "./sales-lead-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
-import { createSignupHandoff, signupStatus, settleSignupHandoffs, repBestHours } from "./sales-rep-tools.js";
+import { createSignupHandoff, signupStatus, settleSignupHandoffs, repBestHours, notifyRep } from "./sales-rep-tools.js";
+import { repSignupEmailParts, salesSignupHook } from "./sales-signup-email.js";
 import { recordPromise, promiseScore, unresolvedAppointments } from "./sales-promises.js";
 import { IDEA_AREAS, IDEA_STATUSES, IDEA_COLUMNS, IDEA_FROM, ideaInput, insertIdea } from "./sales-ideas.js";
 import { eventOf, repEvents, guardBooking, forcedNote, planFreeSlots, freeTimes, repsFreeForLead, stepKind, drivingBlocks, clashesFor, isAppointment } from "./sales-calendar.js";
@@ -922,6 +923,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     await assignInbound();
     await accrueCommissions();
     await accrueCardCommissions().catch((err) => console.error("[sales] card giving commission", err?.message || err));
+    await sendRepSignupEmails().catch((err) => { if (err?.code !== "42703") console.error("[super/sales] sign-up emails failed", err?.message || err); });
   }
 
   // Card giving commission (founder 2026-11-20: "the machine sold by sales rep will they get a commission"; R200 a
@@ -993,6 +995,49 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     }
     return due.length;
   }
+
+  // A sign-up is the rep's win (founder 2026-11-20): the rep whose church just signed up gets a congratulation email
+  // and a line under the CRM bell. Once per sign-up (rep_signup_email_at), claimed before sending so two processes
+  // never both send. A church nobody owns sends nothing; if it is given to a rep within two days, that rep gets it.
+  async function sendRepSignupEmails() {
+    const rows = await db.any(
+      `select o.id, o.church_name as "churchName", o.church_city as town, o.subscription_plan_code as "planCode",
+              o.admin_full_name as "contactName", o.created_at as "signedUpAt", l.id as "leadId",
+              lower(r.email) as "repEmail", r.full_name as "repFullName"
+         from church_onboarding_requests o
+         join sales_leads l on l.onboarding_request_id = o.id and l.owner_email is not null
+         join sales_reps r on lower(r.email) = lower(l.owner_email) and r.active
+        where o.rep_signup_email_at is null and o.created_at >= now() - interval '2 days'
+          and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
+          and lower(coalesce(o.admin_email, '')) not like '%@example.com'
+        order by o.created_at asc limit 25`
+    );
+    const base = String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+    for (const row of rows) {
+      const claimed = await db.oneOrNone(`update church_onboarding_requests set rep_signup_email_at = now() where id = $1 and rep_signup_email_at is null returning id`, [row.id]);
+      if (!claimed) continue;
+      try {
+        const month = await db.one(
+          `select count(*)::int as n, trim(to_char(($2::timestamptz at time zone '${SALES_TIMEZONE}'), 'Month')) as name
+             from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
+            where lower(l.owner_email) = $1
+              and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
+              and date_trunc('month', o.created_at at time zone '${SALES_TIMEZONE}') = date_trunc('month', $2::timestamptz at time zone '${SALES_TIMEZONE}')
+              and o.created_at <= $2::timestamptz`,
+          [row.repEmail, row.signedUpAt]
+        );
+        const parts = repSignupEmailParts({ ...row, monthCount: month.n, monthName: month.name, crmUrl: `${base}/super/sales` });
+        await sendEmail({ to: row.repEmail, ...buildBrandedInfoEmail(parts) });
+        await notifyRep(db, { to: row.repEmail, leadId: row.leadId, kind: "SIGNUP", title: parts.headline, body: parts.intro }).catch(() => {});
+      } catch (err) {
+        // not sent: free it so the next sync tries again
+        await db.none(`update church_onboarding_requests set rep_signup_email_at = null where id = $1`, [row.id]).catch(() => {});
+        console.error("[super/sales] sign-up email failed", err?.message || err);
+      }
+    }
+  }
+  // the public sign-up route calls this, so the email goes within seconds of the sign-up
+  salesSignupHook.run = () => syncLeads({ force: true });
 
   // Website sign-ups, demo bookings and app-store enquiries go to the reps marked "Gets website sign-ups", the one
   // with the fewest open churches first (founder 2026-10-12: a church was won with no rep on it, so nobody followed it

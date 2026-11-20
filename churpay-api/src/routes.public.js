@@ -49,6 +49,7 @@ import { platformTierSupportsAdvancedFinance } from "./platform-features.js";
 import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
 import { busyDemoSlots } from "./sales-calendar.js";
 import { openSignupHandoff } from "./sales-rep-tools.js";
+import { salesSignupHook } from "./sales-signup-email.js";
 
 const router = express.Router();
 
@@ -3702,6 +3703,12 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       });
     } catch (err) {
       console.error("[public/church-onboarding] internal notification failed", err?.message || err, err?.stack);
+    }
+    // the rep whose church this is gets their congratulation email now (and once more shortly, in case another CRM
+    // sync held the lock at that moment); it never holds up or fails the sign-up
+    for (const wait of [1500, 30000]) {
+      const timer = setTimeout(() => { Promise.resolve(salesSignupHook.run?.()).catch(() => {}); }, wait);
+      timer.unref?.();
     }
 
     return res.status(201).json({

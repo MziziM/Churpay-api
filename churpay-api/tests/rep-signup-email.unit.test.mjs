@@ -1,0 +1,57 @@
+// Founder 2026-11-20: "i want to make it special for sales rep everytime we get a sign up by send email to them".
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { repSignupEmailParts, ordinal, planLabel, salesSignupHook } from "../src/sales-signup-email.js";
+import { buildBrandedInfoEmail } from "../src/email-branding.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+
+test("the email names the church, says which sign-up of the month it is, and opens the CRM", () => {
+  const parts = repSignupEmailParts({ repFullName: "Sine Mokoena", churchName: " Faith  Tabernacle ", town: "Soweto", planCode: "growth_monthly", contactName: "Pastor John Dube", signedUpAt: "2026-11-20T09:42:00Z", monthCount: 3, monthName: "November", crmUrl: "https://api.churpay.com/super/sales" });
+  assert.equal(parts.subject, "Faith Tabernacle has signed up");
+  assert.equal(parts.recipientName, "Sine");
+  assert.equal(parts.headline, "Faith Tabernacle has signed up");
+  assert.equal(parts.intro, "Well done. This is your 3rd sign-up in November.");
+  assert.deepEqual(parts.details, [["Church", "Faith Tabernacle"], ["Town", "Soweto"], ["Plan", "Growth"], ["Contact", "Pastor John Dube"], ["Signed up", "20 November at 11:42"]]);
+  assert.equal(parts.actionUrl, "https://api.churpay.com/super/sales");
+  const mail = buildBrandedInfoEmail(parts);
+  assert.match(mail.html, /Faith Tabernacle has signed up/);
+  assert.match(mail.html, /Open the church in the CRM/);
+});
+
+test("a first sign-up says first; missing details are left out, never shown blank", () => {
+  const parts = repSignupEmailParts({ repFullName: "", churchName: "Hope City", monthCount: 1, monthName: "November", crmUrl: "x" });
+  assert.equal(parts.intro, "Well done. This is your first sign-up in November.");
+  assert.equal(parts.recipientName, "there");
+  assert.deepEqual(parts.details, [["Church", "Hope City"], ["Plan", "Starter"]]);
+});
+
+test("ordinals and plan names", () => {
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
+  assert.equal(planLabel("CHURCH_PLUS_ANNUAL"), "Church+");
+  assert.equal(planLabel(""), "Starter");
+});
+
+test("it goes once, to the rep who owns the church, at the moment of the sign-up", () => {
+  const crm = read("src/routes.super-sales.js");
+  // claimed before sending, freed if the send fails
+  assert.match(crm, /update church_onboarding_requests set rep_signup_email_at = now\(\) where id = \$1 and rep_signup_email_at is null returning id/);
+  assert.match(crm, /update church_onboarding_requests set rep_signup_email_at = null where id = \$1/);
+  // only a church a rep owns; refused and test sign-ups stay out; nothing older than two days
+  assert.match(crm, /join sales_leads l on l\.onboarding_request_id = o\.id and l\.owner_email is not null\s+join sales_reps r on lower\(r\.email\) = lower\(l\.owner_email\) and r\.active/);
+  assert.match(crm, /o\.rep_signup_email_at is null and o\.created_at >= now\(\) - interval '2 days'/);
+  assert.match(crm, /not like '%@example\.com'/);
+  assert.match(crm, /await sendRepSignupEmails\(\)\.catch/);
+  assert.match(crm, /salesSignupHook\.run = \(\) => syncLeads\(\{ force: true \}\);/);
+  const pub = read("src/routes.public.js");
+  assert.match(pub, /salesSignupHook\.run\?\.\(\)\)\.catch\(\(\) => \{\}\)/);
+  assert.equal(typeof salesSignupHook, "object");
+  // old sign-ups are marked done by the migration: no burst of old news
+  const sql = read("migrations/20261120_1500__rep_signup_email.sql");
+  assert.match(sql, /add column if not exists rep_signup_email_at timestamptz/);
+  assert.match(sql, /update church_onboarding_requests set rep_signup_email_at = now\(\) where rep_signup_email_at is null/);
+});
