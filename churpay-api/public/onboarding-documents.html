@@ -51,6 +51,25 @@
     .done p{color:var(--muted);font-size:15px;line-height:1.5;margin:8px 0 0}
     .fine{font-size:12.5px;color:var(--faint);line-height:1.5;margin:0}
     [hidden]{display:none!important}
+    /* the list is as wide as the page: as a grid item with auto side margins it shrank to the width of its words */
+    #list{margin:0;max-width:none;width:100%}
+    /* On a desk the page is a page, not a phone column (founder 2026-11-20: "this page looks like a phone page on
+       desk"): the 760 column the emails use, a larger headline, and each document's buttons beside its words. */
+    @media (min-width:860px){
+      .wrap{max-width:760px;padding-top:44px;gap:20px}
+      .hd{padding-bottom:18px}
+      .hd img{height:26px}
+      h1{font-size:48px}
+      .intro{padding:22px 0 6px}
+      .intro p{font-size:18px}
+      .q{grid-template-columns:minmax(0,1fr) auto;column-gap:28px;row-gap:8px;padding:24px 28px;align-items:start}
+      .q > *{grid-column:1}
+      .q .acts{grid-column:2;grid-row:1 / span 3;align-self:center;flex-wrap:nowrap}
+      .q h2{font-size:19px}
+      .q .why{font-size:16px}
+      .done{padding:26px 28px}
+      .fine{font-size:13px}
+    }
     @media (prefers-reduced-motion:reduce){*{transition:none!important}}
   </style>
 </head>
