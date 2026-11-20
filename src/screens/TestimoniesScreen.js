@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { Alert, Pressable, RefreshControl, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../components/ui/Screen";
@@ -250,7 +251,7 @@ export function TestimoniesScreen({ navigation }) {
 
       <Mon>{t("Yours")}</Mon>
       {data === null ? (
-        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Loading…")}</Text>
+        <SkeletonCards count={2} />
       ) : mine.length ? mine.map((x) => {
         const st = statusOf(x);
         return (

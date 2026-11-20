@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { RefreshControl, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
@@ -63,7 +64,7 @@ export function MyTeamScreen({ navigation }) {
       <Ttl title={t("My team")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {error ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{error}</Text> : null}
       {teams === null ? (
-        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Loading…")}</Text>
+        <SkeletonCards count={2} />
       ) : teams.length ? (
         <View style={{ gap: ui(10) }}>
           {teams.map((team) => (

@@ -3,6 +3,7 @@
 // the portal (Money › Purchase). API: /api/admin/purchase (churpay-api/src/routes.purchase.js). Locked app language:
 // Ttl, Row, StatusWord, WideButton, SumRows, OptToggle, pop-ups through appAlert.
 import React, { useCallback, useContext, useEffect, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { ActivityIndicator, BackHandler, Linking, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Screen } from "../components/ui/Screen";
@@ -312,10 +313,7 @@ export function PurchaseScreen({ navigation, route }) {
       {error ? <EmptyState icon="ob-checklist" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
       {notice ? <Text style={{ ...body, color: palette.primary, textAlign: "center" }}>{notice}</Text> : null}
       {loading ? (
-        <View style={{ paddingVertical: ui(24), alignItems: "center", gap: ui(8) }}>
-          <ActivityIndicator color={palette.primary} />
-          <Text style={label}>{t("Loading…")}</Text>
-        </View>
+        <SkeletonCards count={3} />
       ) : null}
       {!loading && data && !isOn ? (
         <EmptyState icon="ob-checklist" title={t("Purchase is not on yet")} text={access === "UPGRADE" ? t("Purchase comes with Church+, or Growth with the Purchase add-on. Ask your church office.") : t("Your church office can switch Purchase on in the portal, under Money › Purchase.")} band />

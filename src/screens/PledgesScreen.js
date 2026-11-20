@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { RefreshControl, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
@@ -110,7 +111,7 @@ export function PledgesScreen({ navigation }) {
       {error ? <Text style={{ color: NLC.ink, fontFamily: NLF.medium, fontSize: nls(13) }}>{error}</Text> : null}
 
       {data === null ? (
-        <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{t("Loading…")}</Text>
+        <SkeletonCards count={2} />
       ) : pledges.length ? (
         pledges.map((p) => {
           const pledged = Number(p.pledgedAmount || 0);

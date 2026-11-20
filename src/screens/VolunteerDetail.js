@@ -2,6 +2,7 @@
 // team leaders in the member app (My team) and pastors in the pastors app (Volunteers) see each person's position,
 // since when, how they are doing and every rating with its comment, and add their own. The volunteer never sees it.
 import React, { useCallback, useEffect, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../components/ui/theme";
@@ -162,7 +163,7 @@ export function VolunteerDetail({ person, teamName, loadRatings, saveRating, onB
 
       <Mon>{t("Ratings")}</Mon>
       {ratings === null ? (
-        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Loading…")}</Text>
+        <SkeletonCards count={2} />
       ) : list.length ? (
         list.map((r) => (
           <View key={String(r.id)} style={[card, { gap: ui(3) }]}>

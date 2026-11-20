@@ -69,6 +69,7 @@ import { ChurchLifeKioskRedesign } from "./src/kiosk/ChurchLifeKioskRedesign";
 import { LinkButton } from "./src/components/ui/LinkButton";
 import { LiquidGlassSurface } from "./src/components/ui/LiquidGlassSurface";
 import { useTheme, useScheme } from "./src/components/ui/theme";
+import { SkeletonCards } from "./src/components/ui/skeleton";
 import { withTimeout, safe } from "./src/utils/boot";
 import { Brand } from "./brand";
 import { NoticeHost, NoticeCard, showNotice, appAlert } from "./src/components/ui/notice";
@@ -2511,25 +2512,8 @@ const EmptyStateCard = ({ icon = "info", title, subtitle, actionLabel, onAction 
   );
 };
 
-const LoadingCards = ({ count = 3 }) => {
-  const { palette, spacing } = useTheme();
-  return (
-    <View style={{ gap: spacing.sm }}>
-      {Array.from({ length: count }).map((_, index) => (
-        <View
-          key={index}
-          style={{
-            height: 84,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: palette.border,
-            backgroundColor: palette.elevated || palette.card,
-          }}
-        />
-      ))}
-    </View>
-  );
-};
+// the shared skeleton (src/components/ui/skeleton.js): a card shape that breathes, instead of blank boxes
+const LoadingCards = ({ count = 3 }) => <SkeletonCards count={count} />;
 
 const SectionTitle = ({ title, subtitle, churchName, align = "left" }) => {
   const { palette, spacing, typography, fonts } = useTheme();
@@ -11261,10 +11245,7 @@ function ChurchLifeScreen({ navigation, route }) {
             ].filter(Boolean)}
           >
             {eventTicketLoading ? (
-              <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: spacing.xl, gap: spacing.sm }}>
-                <ActivityIndicator color={palette.primary} />
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("Loading ticket...")}</Text>
-              </View>
+              <SkeletonCards count={2} />
             ) : eventTicketData?.error ? (
               <ErrorBanner message={eventTicketData.error} />
             ) : activeEventTicket ? (
@@ -21301,9 +21282,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   )}
                 </>
               ) : childrenRosterLoading ? (
-                <Text style={{ color: palette.muted, fontSize: ui(12) }}>
-                  {t("Loading {list}…", { list: childrenRosterModeLabel || t("child list") })}
-                </Text>
+                <SkeletonCards count={3} />
               ) : (
                 <DeskBody muted>
                   {childrenProfiledFlowActive ? t("Search parent to link a saved child.") : t("Enter the child name to check in.")}

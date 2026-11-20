@@ -75,7 +75,7 @@
     C().formPanel({title:(off?'Switch off ':'Switch on ')+s.fullName+'?',detail:off?'They are signed out at once and cannot sign in until you switch them on again.':'They can sign in again with their password.',mode:'Staff access',submitText:off?'Switch off':'Switch on',danger:off,fields:[]})
       .then(function(v){ if(!v) return; return request('/staff/'+s.id,{method:'PATCH',body:{active:!off}}).then(function(){ C().toast(off?'Switched off':'Switched on'); return load(); }); }).catch(fail);
   }
-  function mount(el){ if(!el) return; host=el; host.classList.add('sales-crm','finance'); load(); }
+  function mount(el){ if(!el) return; host=el; host.classList.add('sales-crm','finance'); if(!host.firstChild) host.appendChild(make('p','sub','Loading…')); load(); }
   // Churches › At risk: churches going quiet, worst first, with who to call
   function atRisk(el){
     if(!el) return; el.classList.add('sales-crm','finance'); clear(el);

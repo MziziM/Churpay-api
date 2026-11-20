@@ -2,6 +2,7 @@
 // GuestGive → GuestDetails → hosted Paystack checkout (PaymentCheckout) → GuestSuccess.
 // Scan: read a Churpay QR (giving link or join code) without an account.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { Linking, Pressable, Share, Text, TextInput, View, useWindowDimensions } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
@@ -271,7 +272,7 @@ export function GuestGiveScreen({ navigation, route }) {
           })}
         </View>
       ) : loading ? (
-        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Loading funds\u2026")}</Text>
+        <SkeletonCards count={2} />
       ) : null}
 
       {/* amount */}

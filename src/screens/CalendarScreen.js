@@ -1,6 +1,7 @@
 // What's on at church (2026-09-15): the year the church published, month by month, with the day-before
 // answer ("I'm coming" / "Can't make it") on anything that is a real service. Locked member-app language.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { ActivityIndicator, Alert, Image, Linking, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
@@ -168,10 +169,7 @@ export function CalendarScreen({ navigation, route }) {
       </View>
 
       {loading ? (
-        <View style={{ paddingVertical: ui(26), alignItems: "center", gap: ui(8) }}>
-          <ActivityIndicator color={NLC.teal} />
-          <Text style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(13) }}>{t("Loading the church calendar…")}</Text>
-        </View>
+        <SkeletonCards count={3} />
       ) : null}
 
       {!loading && !error && loadedYear === year && !months.length ? (

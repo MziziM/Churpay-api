@@ -4,6 +4,7 @@
 // the kiosk exchanges it server-side. A church that scans it sees a name and a home church. Phone, birthday,
 // address and giving stay with the member's own church. Locked member-app language: MemberCard, SumRows.
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { ActivityIndicator, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { Screen } from "../components/ui/Screen";
@@ -48,9 +49,7 @@ export function ChurpayPassScreen({ navigation }) {
       <Ttl title={t("My Churpay pass")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
 
       {loading ? (
-        <View style={{ paddingVertical: ui(60), alignItems: "center" }}>
-          <ActivityIndicator color={palette.primary} />
-        </View>
+        <SkeletonCards count={2} />
       ) : error && !pass ? (
         <EmptyState failed title={t("Couldn't load your pass")} text={error} actionLabel={t("Try again")} onAction={load} />
       ) : (

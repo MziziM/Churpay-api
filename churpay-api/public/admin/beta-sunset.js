@@ -2002,11 +2002,28 @@
       });
     });
   }
+  /* ---------- skeleton pages (founder 2026-11-20: "when apps and portals are loading pages please make sure they are
+     using skeleton loading"). Until the first load lands, a tab shows the shape of its cards instead of an empty page
+     (owner, support) or a page of zeros (church). Only the first load: a refresh keeps the figures already there. A
+     failed load or a signed-out page shows what it showed before, never a skeleton that waits for ever. ---------- */
+  var SEEN_LOADED = false;
+  function firstLoadPending() {
+    if (SEEN_LOADED) return false;
+    var l = live();
+    if (l.loaded) { SEEN_LOADED = true; return false; }
+    return !(l.signedOut || document.body.classList.contains('has-live-errors'));
+  }
+  var SKEL_ROWS = '<span class="skel-rows"><span class="skel-row"><i class="skel-sq"></i><span class="skel-lines"><i class="skel-l1"></i><i class="skel-l2"></i></span></span><span class="skel-row"><i class="skel-sq"></i><span class="skel-lines"><i class="skel-l1"></i><i class="skel-l2"></i></span></span><span class="skel-row"><i class="skel-sq"></i><span class="skel-lines"><i class="skel-l1"></i><i class="skel-l2"></i></span></span></span>';
+  var SKEL_CARD = '<section class="card sunset skel-card"><i class="skel-title"></i><i class="skel-big"></i>' + SKEL_ROWS + '</section>';
+  function skeletonOverview(name, sub) {
+    return '<div class="sunset-overview' + (sub ? ' sunset-subview' : '') + ' is-loading"' + (name ? ' data-sunset="' + name + '"' : '') + ' aria-busy="true" aria-label="Loading"><div class="nv-grid hy">' + SKEL_CARD + SKEL_CARD + SKEL_CARD + '</div></div>';
+  }
   function placePortalOverviews() {
     Object.keys(EXT.overviews).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
       var html; try { html = EXT.overviews[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
-      if (!html) return;
+      if (!html && firstLoadPending()) html = skeletonOverview('', false);
+      if (!html) { var stale = $(':scope > .sunset-overview.is-loading', panel); if (stale) stale.remove(); return; }
       var host = $(':scope > .sunset-overview', panel);
       if (!host) {
         host = el(html); var tabs = $(':scope > .section-tabs', panel), hero = $(':scope > .greet.sun', panel);
@@ -2023,6 +2040,7 @@
     Object.keys(EXT.subviews || {}).forEach(function (key) {
       var parts = key.split(':'); var page = $('.panel[data-panel="' + parts[0] + '"] > .section-page[data-page="' + parts[1] + '"]'); if (!page) return;
       var html; try { html = EXT.subviews[key](); } catch (err) { if (window.console) console.warn('sunset subview', key, err); return; }
+      if (!html && firstLoadPending()) html = skeletonOverview('', true);
       var host = $(':scope > .sunset-subview', page) || $(':scope > .section-page-generated > .card > .sunset-subview', page);
       if (!html) { if (host) host.remove(); return; }
       if (!host) { host = el(html); page.insertBefore(host, page.firstChild); page.parentNode.classList.add('has-sunset'); }
@@ -2036,7 +2054,7 @@
     if (!IS_ADMIN) { placePortalOverviews(); return; }
     Object.keys(OVERVIEWS).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
-      var html; try { html = OVERVIEWS[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
+      var html; try { html = firstLoadPending() ? skeletonOverview(panelName, false) : OVERVIEWS[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
       // Only the tab overviews carry data-sunset. Service plans, the calendar and record pages also use the
       // .sunset-overview class for their look; matching the bare class took them for a stray overview and wiped them.
       var hosts = $$(':scope > .sunset-overview[data-sunset]:not(.sunset-subview)', panel).concat($$(':scope > .section-page-generated > .card > .sunset-overview[data-sunset]:not(.sunset-subview)', panel)); var host = hosts[0] || null;

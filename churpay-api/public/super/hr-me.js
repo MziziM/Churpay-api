@@ -88,6 +88,6 @@
       {key:'note',label:'Note',type:'textarea'}
     ]}).then(function(v){ if(!v) return; return request('/hr/leave',{method:'POST',body:{kind:v.kind,fromDate:v.fromDate,toDate:v.toDate,halfDay:v.half==='yes',note:v.note}}).then(function(){ C().toast('Leave request sent'); load(); }); }).catch(fail);
   }
-  function mount(el){ host=el; host.classList.add('sales-crm','finance','hr'); load(); }
+  function mount(el){ host=el; host.classList.add('sales-crm','finance','hr'); if(!host.firstChild) host.appendChild(make('p','sub','Loading…')); load(); }
   window.ChurpayHrMe={mount:mount,reload:load};
 })();

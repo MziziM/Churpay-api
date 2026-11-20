@@ -61,6 +61,8 @@
       payHost.appendChild(sarsNote); payHost.appendChild(runCard); payHost.appendChild(teamCard); payHost.appendChild(pastCard);
     }
 
+    // until the first load lands each card shows rows in outline (admin/skeleton.js)
+    [runCard,teamCard,pastCard].forEach(function(c){ c.appendChild(window.ChurpaySkeleton?ChurpaySkeleton.rows(3):make('p','sub','Loading…')); });
     function fail(err){ C().toast((err&&err.message)||'Something went wrong'); }
     function load(openRunId){
       return C().request('/team-pay').then(function(d){

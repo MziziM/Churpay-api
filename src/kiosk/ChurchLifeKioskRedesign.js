@@ -2,6 +2,7 @@
 // Ten frames at 1200×834: idle, door, doorok, kids, kidsdone, pickup, visitor, visitorok, cashcount, cashok.
 // Every size below is the prototype's pixel value passed through k(), which scales from the 1200pt frame.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { ActivityIndicator, Alert, Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1696,7 +1697,8 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
                   </Pressable>
                 );
               })}
-              {!counters.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{loadingCounters ? t("Loading approved counters…") : t("No approved offering counters yet.")}</Text> : null}
+              {!counters.length && loadingCounters ? <SkeletonCards count={2} /> : null}
+              {!counters.length && !loadingCounters ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{loadingCounters ? t("Loading approved counters…") : t("No approved offering counters yet.")}</Text> : null}
             </View>
             {envelopeList && envelopeList.length ? (
               <>

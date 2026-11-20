@@ -89,12 +89,16 @@
     .then(function(v){ if(!v) return; return api('/owner-todos',{method:'POST',body:{title:v.title,detail:v.detail}}).then(function(){ toast('Added'); loadTodos(); }); }).catch(function(err){ toast(err.message); }); }
   function toggleTodo(it){ api('/owner-todos/'+it.id,{method:'PATCH',body:{done:!it.doneAt}}).then(function(){ toast(it.doneAt?'Back on your list':'Done'); loadTodos(); }).catch(function(err){ toast(err.message); }); }
   function loadTodos(){ return api('/owner-todos').then(function(d){ renderTodos(d.items||[]); }).catch(function(){ todoHost.innerHTML=''; }); }
+  function dropSkeleton(){ var sk=host&&host.querySelector(':scope > .skel-grid'); if(sk) sk.remove(); }
   function load(){
     var token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(_e){}
     return fetch('/api/super/today',{headers:{Authorization:'Bearer '+token},credentials:'same-origin'})
-      .then(function(r){ return r.ok?r.json():null; }).then(function(d){ if(d) render(d); }).catch(function(){});
+      .then(function(r){ return r.ok?r.json():null; }).then(function(d){ if(d) render(d); else dropSkeleton(); }).catch(dropSkeleton);
   }
-  function mount(el){ if(!el||host) return; host=el; load(); timer=window.setInterval(load,5*60*1000);
+  function mount(el){ if(!el||host) return; host=el;
+    // while Today is fetched for the first time the page shows its cards in outline, not an empty page (admin/skeleton.js)
+    if(window.ChurpaySkeleton&&!host.firstChild) host.appendChild(ChurpaySkeleton.cards(3));
+    load(); timer=window.setInterval(load,5*60*1000);
     // the moment the overview cards are put into the panel, Today goes back above them, before the screen is drawn
     // (founder 2026-10-16: 'today comes then goes down then comes up again' — timers at 0.8 s, 2.5 s and 6 s moved it late)
     if(window.MutationObserver&&host.parentElement) new MutationObserver(place).observe(host.parentElement,{childList:true});

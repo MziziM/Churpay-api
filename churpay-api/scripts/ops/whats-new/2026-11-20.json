@@ -1,0 +1,8 @@
+[
+  {
+    "at": "2026-11-20T12:00:00+02:00",
+    "title": "Pages show their shape while they load",
+    "body": "While a page loads in the portal or the app, you now see the outline of what is coming instead of zeros, a spinner or a Loading line.",
+    "audience": "ALL"
+  }
+]

@@ -1,6 +1,7 @@
 import { isoDateFieldProps, typeIsoDate } from "../utils/dateTyping";
 import { readMoney } from "../utils/money";
 import React, { useState, useEffect, useMemo, useCallback, useContext } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import {
   View,
   Text as RNText,
@@ -1040,26 +1041,8 @@ const StatusChip = ({ label, active = true, tone }) => {
   );
 };
 
-const LoadingCards = ({ count = 3 }) => {
-  const { palette, spacing } = useTheme();
-  useI18n();
-  return (
-    <View style={{ gap: spacing.sm }}>
-      {Array.from({ length: count }).map((_, index) => (
-        <View
-          key={index}
-          style={{
-            height: 84,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: palette.border,
-            backgroundColor: palette.elevated || palette.card,
-          }}
-        />
-      ))}
-    </View>
-  );
-};
+// the shared skeleton (src/components/ui/skeleton.js): a card shape that breathes, instead of blank boxes
+const LoadingCards = ({ count = 3 }) => <SkeletonCards count={count} />;
 
 const ErrorBanner = ({ message }) => {
   const { palette, spacing, typography, fonts } = useTheme();
@@ -3085,7 +3068,7 @@ function BroadcastComposerScreen({ navigation, route }) {
           </View>
           <PMon>{t("Start from a template")}</PMon>
           {libraryLoading ? (
-            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Loading templates…")}</RNText>
+            <SkeletonCards count={2} />
           ) : templates.length ? (
             <PGroup>
               {templates.map((template) => {

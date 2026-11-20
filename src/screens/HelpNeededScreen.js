@@ -8,6 +8,7 @@
 // Pastors and admins also see what members reported (founder 2026-10-04: "someone needs help on pastor dont show
 // when members record"): the church's open needs, the same list as the portal's Care page, with I'll go / Helped.
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { SkeletonCards } from "../components/ui/skeleton";
 import { ActivityIndicator, Alert, BackHandler, Linking, Pressable, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { TextField } from "../components/ui/TextField";
@@ -284,10 +285,7 @@ export function HelpNeededScreen({ navigation, route }) {
       <WideButton label={t("Report a need")} icon="add-outline" onPress={() => setMode("report")} />
 
       {loading ? (
-        <View style={{ paddingVertical: ui(24), alignItems: "center", gap: ui(8) }}>
-          <ActivityIndicator color={palette.primary} />
-          <Text style={label}>{t("Loading…")}</Text>
-        </View>
+        <SkeletonCards count={3} />
       ) : null}
 
       {!loading && church.length ? (

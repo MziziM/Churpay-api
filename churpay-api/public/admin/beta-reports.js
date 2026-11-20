@@ -422,7 +422,7 @@
   function render() {
     var panel = state.panel; if (!panel) return;
     if (state.error && !state.data) { panel.innerHTML = '<div class="greet sun"><div><h1>Reports</h1><p>' + esc(state.error) + '</p></div></div>'; return; }
-    if (!state.data) { panel.innerHTML = '<div class="greet sun"><div><h1>Reports</h1><p>Gathering your numbers…</p></div></div>'; return; }
+    if (!state.data) { panel.innerHTML = '<div class="greet sun"><div><h1>Reports</h1></div></div>'; if (window.ChurpaySkeleton) panel.appendChild(ChurpaySkeleton.cards(3)); else panel.insertAdjacentHTML('beforeend', '<p class="rp-empty">Loading…</p>'); return; }
     panel.innerHTML = shell();
     renderPage();
   }

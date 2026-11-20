@@ -2297,3 +2297,40 @@ html.portal-staff .panel [hidden]:not(#_),html.portal-staff .beta-modal [hidden]
 .bars.duo > i.in{justify-self:end;margin-right:1px;background:var(--chart-data,#09A895)!important}
 .bars.duo > i.out{justify-self:start;margin-left:1px;background:var(--chart-data-mid,#9ED9CF)!important}
 .io-key{margin-top:12px;font-size:12px;color:var(--muted)}
+
+/* ===== skeleton loading (admin/skeleton.js; founder 2026-11-20: "when apps and portals are loading pages please make
+   sure they are using skeleton loading"). A placeholder that says "Loading…" becomes the shape of what is coming:
+   one bar for a figure or a line, rows for a list or a table. The bars use the hairline colour, so they read on
+   white cards and on dark ones, and they stop breathing when the computer asks for less motion. ===== */
+@keyframes skel-breathe{0%,100%{opacity:1}50%{opacity:.45}}
+.is-skel:not(#_){display:inline-block;min-width:4.5em;max-width:100%;color:transparent!important;-webkit-text-fill-color:transparent!important;background:var(--line)!important;border-radius:8px!important;box-shadow:none!important;border-color:transparent!important;text-shadow:none!important;line-height:1.15;vertical-align:middle;user-select:none;pointer-events:none;overflow:hidden;white-space:nowrap;animation:skel-breathe 1.4s ease-in-out infinite}
+.is-skel:not(#_)::before,.is-skel:not(#_)::after{content:none!important}
+.is-skel:not(#_) > *{visibility:hidden!important}
+/* the small line beside a loading title is still coming too */
+.is-skel:not(#_) + span,.is-skel:not(#_) + small{display:block;width:70%;max-width:260px;color:transparent!important;-webkit-text-fill-color:transparent!important;background:var(--line)!important;border-radius:6px;font-size:10px!important;line-height:1!important;margin-top:6px;user-select:none;overflow:hidden;white-space:nowrap;animation:skel-breathe 1.4s ease-in-out infinite}
+.is-skel-block:not(#_){display:block;font-size:0!important;line-height:0!important;color:transparent!important;-webkit-text-fill-color:transparent!important;background:transparent!important;box-shadow:none!important;border:0!important;padding:6px 0!important;margin:0!important;text-align:left!important;user-select:none}
+td.is-skel-block:not(#_),th.is-skel-block:not(#_){display:table-cell;padding:10px!important}
+.skel-rows{display:grid;gap:14px;width:100%;animation:skel-breathe 1.4s ease-in-out infinite}
+.skel-row{display:flex;align-items:center;gap:12px;min-width:0}
+.skel-row i{display:block;background:var(--line);flex:none}
+.skel-sq{width:38px;height:38px;border-radius:11px}
+.skel-lines{display:grid;gap:8px;flex:1;min-width:0}
+.skel-l1{height:12px;border-radius:6px;width:46%}
+.skel-l2{height:9px;border-radius:5px;width:30%}
+.skel-row:nth-child(2) .skel-l1{width:58%}.skel-row:nth-child(2) .skel-l2{width:24%}
+.skel-row:nth-child(3) .skel-l1{width:38%}.skel-row:nth-child(3) .skel-l2{width:34%}
+.skel-end{width:64px;height:12px;border-radius:6px}
+.skel-rows.is-table{gap:18px}
+.skel-rows.is-table .skel-l2{display:none}
+@media (prefers-reduced-motion:reduce){.is-skel:not(#_),.is-skel:not(#_) + span,.is-skel:not(#_) + small,.skel-rows{animation:none}}
+/* a whole tab still loading for the first time (skeletonOverview in beta-sunset.js): its cards in outline */
+.skel-card{display:grid;gap:16px;align-content:start;min-height:232px;animation:skel-breathe 1.4s ease-in-out infinite}
+.skel-card > i{display:block;background:var(--line)}
+.skel-card .skel-title{width:42%;height:13px;border-radius:6px}
+.skel-card .skel-big{width:30%;height:34px;border-radius:10px}
+.skel-card .skel-rows{animation:none}
+/* the line and figures in the page head are still coming too: they read as bars, not as zeros */
+.panel:has(.sunset-overview.is-loading) > .greet.sun :is(.hello-words p,.ov-tile b,.hero-line,p){color:transparent!important;-webkit-text-fill-color:transparent!important;background:var(--line);border-radius:8px;width:fit-content;max-width:100%;user-select:none;animation:skel-breathe 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.skel-card,.panel:has(.sunset-overview.is-loading) > .greet.sun :is(.hello-words p,.ov-tile b,.hero-line,p){animation:none}}
+.skel-grid:not(#_){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:100%}
+@media (max-width:900px){.skel-grid:not(#_){grid-template-columns:1fr}}
