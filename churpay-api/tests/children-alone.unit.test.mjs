@@ -131,3 +131,18 @@ test("the app: Came alone on the kiosk and the staff kids desk, in all three lan
     for (const key of ["Came alone", "Came alone?", "Going home", "Add a new child", "Where they live", "Adult at home", "{name} has gone home."]) assert.ok(table[key], `${lang}: ${key}`);
   }
 });
+
+test("a child who came alone gets a wristband at a church on bands (founder 2026-11-20)", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  assert.match(kiosk, /const bandsOn = kidBands\?\.enabled === true && !!onAttachKidBand;/);
+  assert.match(kiosk, /if \(bandsOn && checkedIn\?\.id && !checkedIn\.bandCode\) setBandRow\(/);
+  assert.match(kiosk, /<BandRow row=\{bandRow\} onAttach=\{attachBand\} \/>/);
+  assert.match(kiosk, /t\("Next child"\)/);
+  assert.match(kiosk, /<CameAloneSheet visible=\{aloneOpen\}.*kidBands=\{props\.kidBands\} onAttachKidBand=\{props\.onAttachKidBand\}/);
+  assert.match(read("../App.js"), /kidBands=\{kidBands\}\s+onAttachKidBand=\{onAttachKidBand\}\s+\/>\s+<\/DeskCard>/);
+  // the list says which band is on the child today
+  assert.match(read("src/routes.children-alone.js"), /as "openBandCode"/);
+  const shown = showAloneChild({ id: "x", childName: "Thabo", openCheckInId: "c1", openBandCode: "4JM7J4" }, today);
+  assert.equal(shown.bandCode, "4JM-7J4");
+  assert.equal(showAloneChild({ id: "x", childName: "Thabo" }, today).bandCode, null);
+});

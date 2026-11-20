@@ -3,6 +3,7 @@
 // the database rule enforce_child_collector_policy has the last word on who may leave alone.
 import express from "express";
 import { readAloneChild, nameWords, ageOfChild, personName } from "./children-alone.js";
+import { showBandCode } from "./kid-bands.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -39,6 +40,8 @@ export function showAloneChild(row, today = new Date()) {
     lastSeenAt: row.lastSeenAt || null,
     timesSeen: Number(row.timesSeen || 0),
     openCheckInId: row.openCheckInId || null,
+    // the wristband on the child today (kids wristbands), shown TKZ-349; null without one
+    bandCode: row.openBandCode ? showBandCode(row.openBandCode) : null,
     createdAt: row.createdAt || null,
   };
 }
@@ -64,7 +67,9 @@ export function createChildrenAloneRouter({ db, staff, permission, growth, findM
     const rows = await db.manyOrNone(
       `select ${SELECT},
               (select cc.id from church_children_checkins cc
-                where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null limit 1) as "openCheckInId"
+                where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null limit 1) as "openCheckInId",
+              (select cc.band_code from church_children_checkins cc
+                where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null limit 1) as "openBandCode"
          from church_household_children c
         where c.church_id = $1 and c.comes_alone and c.parent_member_pk is null and c.active
           and ($2::text[] = '{}' or lower(coalesce(c.child_name, '')) like all ($2::text[]))

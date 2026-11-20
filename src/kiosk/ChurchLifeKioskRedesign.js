@@ -812,7 +812,7 @@ function KidsScreen(props) {
         <Big tone="teal" label={childrenSubmitting ? t("Checking in…") : t("Check in this child")} disabled={childrenSubmitting || !String(walkInChildName || "").trim() || !String(walkInGuardianName || "").trim() || String(walkInGuardianPhone || "").replace(/\D/g, "").length < 9} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} />
         <Big tone="ghost" label={t("Cancel")} onPress={() => setWalkInOpen(false)} />
       </Sheet>
-      <CameAloneSheet visible={aloneOpen} onClose={() => setAloneOpen(false)} service={selectedService} method={childrenMethod} onChanged={props.onKidsChanged} />
+      <CameAloneSheet visible={aloneOpen} onClose={() => setAloneOpen(false)} service={selectedService} method={childrenMethod} onChanged={props.onKidsChanged} kidBands={props.kidBands} onAttachKidBand={props.onAttachKidBand} />
     </>
   );
 }
@@ -822,7 +822,7 @@ function KidsScreen(props) {
 // a child who has been before is one tap to check in, a new child is saved with only a name (age, where they live and
 // an adult at home can be added). After the service the same list lets each child go home: the teacher taps
 // "Going home", nobody collects. Children arrive together, so the sheet stays open for the next one.
-export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", onChanged }) {
+export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", onChanged, kidBands, onAttachKidBand }) {
   const k = useK();
   const serviceId = String(service?.id || "");
   const [name, setName] = useState("");
@@ -837,6 +837,15 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  // wristbands (founder 2026-11-20: "we should allow these to get wrist bands"): at a church on bands the desk puts a
+  // band on the child straight after check-in, and the band is what the desk scans when the child goes home
+  const bandsOn = kidBands?.enabled === true && !!onAttachKidBand;
+  const [bandRow, setBandRow] = useState(null);
+  const attachBand = async (checkInId, code) => {
+    const result = await onAttachKidBand(checkInId, code);
+    if (result?.ok) { setBandRow((cur) => (cur && cur.id === checkInId ? { ...cur, bandCode: result.bandCode } : cur)); void load(""); }
+    return result;
+  };
   const asked = useRef(0);
   const typed = String(name || "").replace(/\s+/g, " ").trim();
   const load = async (q) => {
@@ -858,19 +867,23 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
   }, [visible, typed, serviceId]);
   useEffect(() => {
     if (visible) return;
-    setName(""); setRows([]); setAdding(false); setAge(""); setHomeArea(""); setAdultName(""); setAdultPhone(""); setTwin(false); setError(""); setDone(""); setBusy("");
+    setName(""); setRows([]); setAdding(false); setAge(""); setHomeArea(""); setAdultName(""); setAdultPhone(""); setTwin(false); setError(""); setDone(""); setBusy(""); setBandRow(null);
   }, [visible]);
   const checkIn = async (child) => {
     if (busy) return false;
     if (!serviceId) { setError(t("Select a service first.")); return false; }
     setBusy(child.id); setError(""); setDone("");
+    let checkedIn = null;
     try {
-      await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId: child.id, checkInMethod: method });
+      const res = await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId: child.id, checkInMethod: method });
+      checkedIn = res?.checkIn || null;
       setDone(t("{name} is checked in.", { name: firstName(child.childName) || t("Child") }));
     } catch (e) {
       if (String(e?.code || "").toUpperCase() !== "CHILD_ALREADY_CHECKED_IN") { setError(e?.message || t("Could not check in child")); setBusy(""); return false; }
+      checkedIn = e?.data?.checkIn || null;
       setDone(t("{name} is checked in.", { name: firstName(child.childName) || t("Child") }));
     }
+    if (bandsOn && checkedIn?.id && !checkedIn.bandCode) setBandRow({ id: checkedIn.id, childName: child.childName, bandCode: "" });
     setBusy(""); setName(""); setAdding(false); setAge(""); setHomeArea(""); setAdultName(""); setAdultPhone(""); setTwin(false);
     onChanged && onChanged();
     void load("");
@@ -914,18 +927,21 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
       <Field label={t("Child's full name")} value={name} onChangeText={(v) => { setName(v); setTwin(false); setError(""); }} placeholder={t("Name")} />
       {done ? <Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(15) }}>{done}</Text> : null}
       {error ? <Text style={{ color: C.artDark || C.ink, fontFamily: F.medium, fontSize: k(15) }}>{error}</Text> : null}
-      {!adding ? (
+      {bandRow ? (
+        <BandRow row={bandRow} onAttach={attachBand} />
+      ) : !adding ? (
         <ScrollView style={{ maxHeight: k(300) }} contentContainerStyle={{ gap: k(8) }} keyboardShouldPersistTaps="handled">
           {loading && !rows.length ? <SkeletonCards count={2} /> : null}
           {rows.map((child) => {
             const here = !!child.openCheckInId;
-            const sub = [Number.isFinite(Number(child.age)) && child.age !== null ? t("{years} yrs", { years: child.age }) : null, child.homeArea || null, here ? t("Here now") : null].filter(Boolean).join(" · ");
+            const sub = [Number.isFinite(Number(child.age)) && child.age !== null ? t("{years} yrs", { years: child.age }) : null, child.homeArea || null, here ? t("Here now") : null, here && child.bandCode ? t("Band: {bands}", { bands: child.bandCode }) : null].filter(Boolean).join(" · ");
             return (
               <View key={child.id} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(10), paddingHorizontal: k(14) }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{child.childName}</Text>
                   {sub ? <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{sub}</Text> : null}
                 </View>
+                {here && bandsOn && !child.bandCode ? pill(t("Band"), () => { setError(""); setDone(""); setBandRow({ id: child.openCheckInId, childName: child.childName, bandCode: "" }); }, { ink: true, disabled: !!busy }) : null}
                 {here
                   ? pill(busy === child.id ? t("Saving…") : t("Going home"), () => void goHome(child), { ink: true, disabled: !!busy })
                   : pill(busy === child.id ? t("Checking in…") : t("Check in"), () => void checkIn(child), { disabled: !!busy })}
@@ -946,10 +962,12 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
           </View>
         </>
       )}
-      {adding
+      {bandRow
+        ? <Big tone="teal" label={t("Next child")} onPress={() => setBandRow(null)} />
+        : adding
         ? <Big tone="teal" label={busy === "new" ? t("Saving…") : twin ? t("Add another child with this name") : t("Save and check in")} disabled={!!busy || typed.length < 2} onPress={() => void save()} />
         : <Big tone="teal" label={t("Add a new child")} disabled={!!busy || typed.length < 2} onPress={() => { setAdding(true); setError(""); setDone(""); }} />}
-      <Big tone="ghost" label={adding ? t("Back to the list") : t("Close")} onPress={() => (adding ? (setAdding(false), setTwin(false), setError("")) : onClose())} />
+      {bandRow ? null : <Big tone="ghost" label={adding ? t("Back to the list") : t("Close")} onPress={() => (adding ? (setAdding(false), setTwin(false), setError("")) : onClose())} />}
     </Sheet>
   );
 }

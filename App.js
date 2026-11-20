@@ -21616,6 +21616,8 @@ function AdminCheckInsScreen({ navigation, route }) {
               service={selectedService}
               method={childrenMethod}
               onChanged={() => { void loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {}); }}
+              kidBands={kidBands}
+              onAttachKidBand={onAttachKidBand}
             />
           </DeskCard>
 

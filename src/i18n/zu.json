@@ -2830,5 +2830,7 @@
   "Where they live": "Lapho ihlala khona",
   "{name} has gone home.": "U-{name} usegodukile.",
   "{name} is already saved. Tap them in the list, or add another child with this name.": "U-{name} usegciniwe kakade. Mthephe ohlwini, noma wengeze enye ingane enaleli gama.",
-  "{name} is checked in.": "U-{name} usengenisiwe."
+  "{name} is checked in.": "U-{name} usengenisiwe.",
+  "Band": "Ibhande",
+  "Next child": "Ingane elandelayo"
 }
