@@ -43,7 +43,7 @@ import {
 } from "./src/ui";
 import { setScaleBoost } from "../src/components/ui/scale";
 import { C as NLC } from "../src/components/newlook/tokens";
-import { Appearance, Dimensions } from "react-native";
+import { Appearance, AppState, Dimensions } from "react-native";
 // the card machine is light only (app.json userInterfaceStyle "light"); a phone or POS in dark mode turned the shared
 // kit's colours dark and left dark text on a dark screen (founder 2026-11-11). Hold the whole app in light.
 try { if (Appearance && typeof Appearance.setColorScheme === "function") Appearance.setColorScheme("light"); } catch (_e) {}
@@ -184,10 +184,22 @@ function UsherScreen({ onSignedIn, onBack }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The list keeps itself up to date (founder 2026-11-20: "make the refresh it self"): an usher given a PIN in the
+  // portal shows here without leaving the screen. It asks again every 15 seconds and when the app comes back to the
+  // front. A failed refresh keeps the names already shown; only the first load shows an error.
   useEffect(() => {
-    api("/card-machine/ushers")
-      .then((d) => setUshers(d.ushers || []))
-      .catch((err) => setError(err.message));
+    let alive = true;
+    let first = true;
+    let failed = false;
+    const load = () =>
+      api("/card-machine/ushers")
+        .then((d) => { if (!alive) return; setUshers(d.ushers || []); if (failed) { failed = false; setError(""); } })
+        .catch((err) => { if (alive && (first || failed)) { failed = true; setError(err.message); } })
+        .finally(() => { first = false; });
+    load();
+    const timer = setInterval(load, 15000);
+    const sub = AppState.addEventListener("change", (state) => { if (state === "active") load(); });
+    return () => { alive = false; clearInterval(timer); sub.remove(); };
   }, []);
   const tryPin = async (value) => {
     setBusy(true);
