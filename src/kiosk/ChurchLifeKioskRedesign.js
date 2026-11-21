@@ -1384,9 +1384,8 @@ function VisitorScreen(props) {
               {String(query).trim().length >= 2 && !searching && !results.length ? (
                 <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Nobody by that name yet.")}</Text>
               ) : null}
-              <Pressable onPress={() => { setFormForDecision(true); setChosen(null); setRegisterNewConvert && setRegisterNewConvert(true); if (!registerFullName && query && !/\d/.test(query)) setRegisterFullName(query); }}>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Not on the list?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Fill in their details")}</Text></Text>
-              </Pressable>
+              {/* a button, not a line of underlined words (founder 2026-11-21: "make those buttons") */}
+              <Big tone="ghost" label={t("Fill in their details")} onPress={() => { setFormForDecision(true); setChosen(null); setRegisterNewConvert && setRegisterNewConvert(true); if (!registerFullName && query && !/\d/.test(query)) setRegisterFullName(query); }} />
             </View>
           ) : null}
           {showForm ? (
@@ -1429,9 +1428,7 @@ function VisitorScreen(props) {
           {shown ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(15) }}>{shown}</Text> : null}
           <View style={{ flex: 1 }} />
           {showForm ? (
-          <Pressable onPress={() => setMore((v) => !v)}>
-            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}><Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{more ? t("Fewer details") : t("More details")}</Text> {t("· email, birthday, address")}</Text>
-          </Pressable>
+          <Big tone="ghost" label={more ? t("Fewer details") : t("More details")} onPress={() => setMore((v) => !v)} />
           ) : null}
         </ScrollView>
       }
@@ -1688,9 +1685,7 @@ function VisitingAskScreen({ landscape, ask, churchName, busy, error, onConfirme
             trailing={<Ionicons name="lock-closed-outline" size={k(22)} color={C.tealDeep} />}
           />
           {error ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{error}</Text> : null}
-          <Pressable onPress={onCancel} style={{ marginTop: "auto" }}>
-            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>{t("Wrong number?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Search again")}</Text></Text>
-          </Pressable>
+          <Big tone="ghost" label={t("Search again")} onPress={onCancel} style={{ marginTop: "auto" }} />
         </>
       }
       side={

@@ -121,3 +121,11 @@ test("the kids screen: Pickup and release is a button, not a line of underlined 
   assert.match(kiosk, /<Big tone="ghost" label=\{t\("Pickup and release"\)\} onPress=\{onPickup\} \/>/);
   assert.doesNotMatch(kiosk, /textDecorationLine: "underline" \}\}>\{t\("Pickup and release"\)\}/);
 });
+
+test("the kiosk has no lines of underlined words acting as buttons (founder 2026-11-21: make those buttons)", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  assert.doesNotMatch(kiosk, /textDecorationLine: "underline"/);
+  assert.match(kiosk, /<Big tone="ghost" label=\{t\("Fill in their details"\)\} onPress=/);
+  assert.match(kiosk, /<Big tone="ghost" label=\{more \? t\("Fewer details"\) : t\("More details"\)\} onPress=\{\(\) => setMore\(\(v\) => !v\)\} \/>/);
+  assert.match(kiosk, /<Big tone="ghost" label=\{t\("Search again"\)\} onPress=\{onCancel\} style=\{\{ marginTop: "auto" \}\} \/>/);
+});
