@@ -205,6 +205,19 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .rows span b{display:block;font-weight:500;font-size:13px}
 .rows span small{display:block;font-size:11.5px;color:var(--muted)}
 .rows>div.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+/* notifications: the owner portal's window (founder 2026-11-21). The lines are the cards' illustrated rows. */
+.notif-backdrop[hidden]{display:none!important}
+/* the owner window's inside: paper ground, the button on the right, the list in a white card with a hairline */
+body .beta-modal.beta-form-modal.notif-modal .notif-body{padding:18px 20px 22px!important;background:var(--page)!important;display:block!important;border-radius:0 0 24px 24px}
+.notif-tools{display:flex;justify-content:flex-end;margin:0 0 14px}
+body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid var(--line)!important;border-radius:22px!important;background:var(--card)!important;box-shadow:none!important;margin:0!important}
+.notif-body .rows{max-height:min(560px,calc(100vh - 300px));overflow:auto}
+.notif-body .rows>div{background:transparent;border-radius:0;padding:14px 4px;grid-template-columns:40px minmax(0,1fr) auto}
+.notif-body .rows>div+div{border-top:1px solid var(--line)}
+.notif-body .rows>div.is-unread>.stw{font-weight:600;color:var(--ink)}
+.notif-body .rows>div[role="button"]{cursor:pointer}
+.notif-body .rows>div[role="button"]:focus-visible{outline:3px solid var(--teal-deep);outline-offset:2px;border-radius:10px}
+.notif-body .rows>div>span>small{white-space:normal}
 /* a block shows three lines; the rest sit under "Show all" (capRows in beta-sunset.js, founder 2026-11-21) */
 .rows.is-capped>div.is-extra{display:none}
 .card>.rows-more{align-self:flex-start;margin-top:10px;margin-bottom:6px}

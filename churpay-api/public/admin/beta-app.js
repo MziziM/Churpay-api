@@ -15269,6 +15269,9 @@
       if(type.indexOf('COMMUNITY_HELP') === 0) return { tab:'life', sub:'Care' };
       if(type.indexOf('PASTOR_DIARY') === 0) return { tab:'life', sub:'Pastor diaries' };
       if(type.indexOf('TESTIMONY_SUBMITTED') === 0) return { tab:'life', sub:'Testimonies' };
+      if(type.indexOf('VISITOR_FOLLOWUPS') === 0 || type.indexOf('FOLLOWUP_') === 0) return { tab:'people', sub:'Follow-ups' };
+      if(type.indexOf('MEMBER_LIMIT') === 0) return { tab:'admin', sub:'Subscription' };
+      if(type.indexOf('CHURCH_APOLOGY') === 0) return { tab:'life', sub:'Care' };
       return null;
     }
     function notificationDigestVisual(item){
@@ -15311,53 +15314,42 @@
       var unread = Math.max(0, Number(live.notifications && live.notifications.unreadCount || 0));
       if(markAll) markAll.disabled = !unread || !!(live.notifications && live.notifications.unavailable);
       if(live.notifications && live.notifications.unavailable){
-        var unavailable = make('div','notification-item');
-        unavailable.appendChild(make('i','notification-item__icon is-neutral ti ti-bell-off'));
-        var unavailableText = make('div');
-        unavailableText.appendChild(make('b','','Notifications unavailable'));
-        unavailableText.appendChild(make('span','','The notification service is not available on this deployment.'));
-        unavailable.appendChild(unavailableText);
-        list.appendChild(unavailable);
+        var off = make('div','');
+        off.innerHTML = '<svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg>';
+        var offWords = make('span',''); offWords.appendChild(make('b','','Notifications are not available')); off.appendChild(offWords);
+        list.appendChild(off);
         return;
       }
       var items = notificationDigestItems();
+      // a line as the owner portal draws it: the drawing, the title, the words under it, and on the right New and the time
+      var line = function(illo, title, meta, right){
+        var d = make('div','');
+        d.innerHTML = '<svg viewBox="0 0 64 60" aria-hidden="true"><use href="#' + illo + '"/></svg>';
+        var sp = make('span',''); sp.appendChild(make('b','',title)); if(meta) sp.appendChild(make('small','',meta)); d.appendChild(sp);
+        if(right) d.appendChild(right);
+        return d;
+      };
       if(!items.length){
-        var empty = make('div','notification-item');
-        empty.appendChild(make('i','notification-item__icon ti ti-circle-check'));
-        var emptyText = make('div');
-        emptyText.appendChild(make('b','','No notifications yet'));
-        emptyText.appendChild(make('span','','New account alerts will appear here.'));
-        empty.appendChild(emptyText);
-        list.appendChild(empty);
+        list.appendChild(line('ob-bell', 'Nothing yet', ''));
         return;
       }
       items.forEach(function(item){
         var isUnread = !item.readAt;
-        var row = make('div','notification-item' + (isUnread ? ' unread' : ''));
-        var visual = notificationDigestVisual(item);
-        var iconWrap = make('i','notification-item__icon ' + visual.tone);
-        iconWrap.innerHTML = '<svg viewBox="0 0 64 60" aria-hidden="true"><use href="#' + visual.illo + '"/></svg>';
-        row.appendChild(iconWrap);
-        var text = make('div');
-        text.appendChild(make('b','', item.title || 'Notification'));
-        text.appendChild(make('span','', item.body || 'No additional message.'));
-        text.appendChild(make('span','', [labelize(item.type || 'Alert'), item.createdAt ? formatDateTime(item.createdAt) : ''].filter(Boolean).join(' · ')));
-        if(isUnread && item.id){
-          var btn = make('button','', 'Mark read');
-          btn.type = 'button';
-          btn.setAttribute('data-notification-id', item.id);
-          text.appendChild(btn);
-        }
+        var when = item.createdAt ? formatDateTime(item.createdAt) : '';
+        var row = line(notificationDigestVisual(item).illo, item.title || 'Notification', item.body || '', make('em','stw ' + (isUnread ? 'new' : 'off'), (isUnread ? 'New' + (when ? ' · ' : '') : '') + when));
+        if(isUnread) row.classList.add('is-unread');
         var target = notificationDigestTarget(item);
-        if(target){
-          row.classList.add('is-linked');
+        // opening a line marks it read, as in the owner portal; one with somewhere to go takes you there
+        if(isUnread || target){
           row.setAttribute('role', 'button');
           row.setAttribute('tabindex', '0');
-          var go = function(){ if(isUnread && item.id) markNotificationRead(item.id); closeNotificationDigest(); jumpToSection(target.tab, target.sub); };
-          row.addEventListener('click', function(e){ if(e.target.closest('[data-notification-id]')) return; go(); });
+          var go = function(){
+            if(isUnread && item.id) markNotificationRead(item.id);
+            if(target){ closeNotificationDigest(); jumpToSection(target.tab, target.sub); }
+          };
+          row.addEventListener('click', go);
           row.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
         }
-        row.appendChild(text);
         list.appendChild(row);
       });
     }
@@ -15409,13 +15401,16 @@
       panel.hidden = false;
       panel.classList.add('open');
       panel.setAttribute('aria-hidden','false');
+      document.body.classList.add('beta-form-modal-open');
+      var closeBtn = document.getElementById('notificationDigestClose'); if(closeBtn) closeBtn.focus();
     }
     function closeNotificationDigest(){
       var panel = document.getElementById('notificationDigest');
       if(!panel) return;
       panel.classList.remove('open');
       panel.setAttribute('aria-hidden','true');
-      setTimeout(function(){ if(!panel.classList.contains('open')) panel.hidden = true; }, 170);
+      panel.hidden = true;
+      if(!document.getElementById('betaFormModal')) document.body.classList.remove('beta-form-modal-open');
     }
     function toggleNotificationDigest(){
       var panel = document.getElementById('notificationDigest');
