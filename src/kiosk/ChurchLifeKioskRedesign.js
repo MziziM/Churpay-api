@@ -185,7 +185,7 @@ function Chip({ children, neutral = false, dot = false }) {
   return <Text numberOfLines={1} style={{ color: neutral ? C.muted : C.ink, fontFamily: neutral ? F.regular : F.medium, fontSize: k(16) }}>{children}</Text>;
 }
 
-function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMenu, onStart, topInset = 0 }) {
+function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMenu, onStart, onPrinter, onSignOut, topInset = 0 }) {
   const k = useK();
   const logo = profile?.churchLogoUrl || profile?.organizationLogoUrl || "";
   // a quiet bar (founder 2026-11-15: "the top part is not clean, too much is happening"): the church and the service
@@ -205,13 +205,11 @@ function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMen
         <View style={{ flex: 1, minWidth: k(8) }} />
         {countText ? <Chip>{countText}</Chip> : null}
         {deviceLabel ? <Chip neutral>{deviceLabel}</Chip> : null}
-        {onStart ? <KB label={t("Start")} onPress={onStart} /> : null}
-        {onMenu ? (
-          // the tablet menu: a visible button (the long press on the bar still works for anyone who learned it)
-          <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={t("Tablet menu")} hitSlop={10} style={({ pressed }) => ({ width: k(44), height: k(44), borderRadius: k(22), alignItems: "center", justifyContent: "center", backgroundColor: C.card, borderWidth: 1, borderColor: pressed ? C.ink : C.line })}>
-            <Ionicons name="ellipsis-horizontal" size={k(20)} color={C.ink} />
-          </Pressable>
-        ) : null}
+        {/* founder 2026-11-21: "start button should be home" and "three dots button can we have printer near home button
+            and signout button": the three are buttons side by side; the tablet menu still opens on a long press of the bar */}
+        {onStart ? <KB label={t("Home")} onPress={onStart} /> : null}
+        {onPrinter ? <KB label={t("Printer")} onPress={onPrinter} /> : null}
+        {onSignOut ? <KB label={t("Sign out")} onPress={onSignOut} /> : null}
       </View>
     </View>
   );
@@ -876,7 +874,9 @@ export function CameAloneSheet({ visible, onClose, service, services, onChanged,
     const mine = ++asked.current;
     setLoading(true);
     try {
-      const res = await listAdminChildrenAlone({ q, serviceId });
+      // no name typed: only the children who are here now, so one who has gone home leaves the list (founder
+      // 2026-11-21: "after check out the child still shows his name what happens if there are ten kids")
+      const res = await listAdminChildrenAlone({ q, serviceId, hereOnly: !q });
       if (mine === asked.current) setRows(Array.isArray(res?.children) ? res.children : []);
     } catch (e) {
       if (mine === asked.current) setError(e?.message || t("Could not load the children."));
@@ -968,7 +968,7 @@ export function CameAloneSheet({ visible, onClose, service, services, onChanged,
       {bandRow ? (
         <BandRow row={bandRow} onAttach={attachBand} />
       ) : !adding ? (
-        <ScrollView style={{ maxHeight: k(300) }} contentContainerStyle={{ gap: k(8) }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+        <ScrollView style={{ maxHeight: k(420) }} contentContainerStyle={{ gap: k(8) }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
           {loading && !rows.length ? <SkeletonCards count={2} /> : null}
           {rows.map((child) => {
             const here = !!child.openCheckInId;
@@ -986,7 +986,7 @@ export function CameAloneSheet({ visible, onClose, service, services, onChanged,
               </View>
             );
           })}
-          {!loading && !rows.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{typed ? t("No saved child with that name.") : t("No children saved yet.")}</Text> : null}
+          {!loading && !rows.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{typed ? t("No saved child with that name.") : t("No children here yet.")}</Text> : null}
         </ScrollView>
       ) : (
         <>
@@ -1135,7 +1135,7 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
 }
 
 /* ---------- 6. Pickup / release ---------- */
-function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease, onChooseCollector, onConfirmGuardian, bandsOn = false }) {
+function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease, onChooseCollector, onConfirmGuardian, onBack, bandsOn = false }) {
   const k = useK();
   const inputRef = useRef(null);
   const LEN = 4;
@@ -1274,6 +1274,8 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
             <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("The children and their registered guardian show here once the code matches.")}</Text>
           )}
           </ScrollView>
+          {/* founder 2026-11-21: "on pick up and release we dont have back button" */}
+          {onBack ? <Big tone="ghost" label={t("Back")} onPress={onBack} /> : null}
           <Big tone="teal" label={pickupResult ? (collectors.length && !chosen ? t("Tap who is collecting") : needsConfirm ? t("Confirm the guardian") : cameAlone ? t("Let {children} go home", { children: joinNames(matches.map((m) => firstName(m?.childName))) }) : t("Release {children} to {guardian}", { children: joinNames(matches.map((m) => firstName(m?.childName))), guardian: firstName(guardian) || t("guardian") })) : t("Release")} onPress={onRelease} disabled={!pickupResult || (collectors.length > 0 && !chosen) || needsConfirm || (visitor && !guardian) || childrenSubmitting} />
         </>
       }
@@ -2102,7 +2104,7 @@ export function ChurchLifeKioskRedesign(props) {
   else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} kidBands={props.kidBands} onAttachKidBand={props.onAttachKidBand} />;
   else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} onScanPass={() => { setVisitingError(""); setPassScannerOpen(true); }} onAskVisiting={onAskVisiting} visitingBusy={visitingBusy} visitingError={visitingError} />;
   else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} onDecisionRecorded={(done) => setVisitorSaved({ ...done, countdown: 6 })} />;
-  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onConfirmGuardian={props.onConfirmPickupGuardian} onRelease={props.onReleaseVerifiedPickup} bandsOn={props.kidBands?.enabled === true} />;
+  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onConfirmGuardian={props.onConfirmPickupGuardian} onRelease={props.onReleaseVerifiedPickup} onBack={() => setChildrenDeskFlow("PROFILED")} bandsOn={props.kidBands?.enabled === true} />;
   else if (activeMode === "children") body = <KidsScreen {...props} landscape={landscape} onPickup={() => setChildrenDeskFlow("PICKUP")} />;
   else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={deviceLabel} envelopes={props.doorEnvelopeTally} onDone={backToIdle} />;
 
@@ -2118,13 +2120,18 @@ export function ChurchLifeKioskRedesign(props) {
     : `${serviceLabel(selectedService) || serviceName(selectedService)}${endedText}`;
   const [menuOpen, setMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
+  // anyone at the door can press this: ask first, since signing back in needs the tablet's password
+  const askSignOut = () => appAlert(t("Sign this tablet out?"), t("You'll need the tablet's username and password to sign back in."), [
+    { text: t("Cancel"), style: "cancel" },
+    { text: t("Sign out"), style: "destructive", onPress: () => props.signOutTablet && props.signOutTablet() },
+  ]);
   return (
     <ScaleContext.Provider value={scale}>
       <StatusBar hidden />
       <View style={{ flex: 1, backgroundColor: C.page }}>
         {idle ? null : (
           <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
-            <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" ? "" : countText} deviceLabel="" onRefresh={backToIdle} onStart={backToIdle} onMenu={() => setMenuOpen(true)} topInset={insets.top || 0} />
+            <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" ? "" : countText} deviceLabel="" onRefresh={backToIdle} onStart={backToIdle} onPrinter={() => props.setPrinterSettingsOpen?.(true)} onSignOut={askSignOut} topInset={insets.top || 0} />
           </Pressable>
         )}
         {props.error && !idle && !kioskDoorConfirmation && !visitorSaved && !visiting && !visitingDone ? (
@@ -2161,14 +2168,7 @@ export function ChurchLifeKioskRedesign(props) {
           <Big tone="ghost" label={t("Printer")} onPress={() => { setMenuOpen(false); props.setPrinterSettingsOpen?.(true); }} />
           <Big
             label={t("Sign out")}
-            onPress={() => {
-              setMenuOpen(false);
-              // anyone at the door can open this menu: ask first, since signing back in needs the tablet's password
-              appAlert(t("Sign this tablet out?"), t("You'll need the tablet's username and password to sign back in."), [
-                { text: t("Cancel"), style: "cancel" },
-                { text: t("Sign out"), style: "destructive", onPress: () => props.signOutTablet && props.signOutTablet() },
-              ]);
-            }}
+            onPress={() => { setMenuOpen(false); askSignOut(); }}
           />
         </Sheet>
       </View>

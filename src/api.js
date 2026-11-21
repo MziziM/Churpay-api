@@ -2059,10 +2059,11 @@ export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, c
 }
 
 // Children who come alone (founder 2026-11-20): saved with no parent, found by name at the desk
-export function listAdminChildrenAlone({ q, serviceId } = {}) {
+export function listAdminChildrenAlone({ q, serviceId, hereOnly } = {}) {
   const params = new URLSearchParams();
   if (q) params.append("q", String(q).trim());
   if (serviceId) params.append("serviceId", String(serviceId));
+  if (hereOnly) params.append("hereOnly", "1");
   const qs = params.toString();
   return request(`/admin/church-life/children-alone${qs ? `?${qs}` : ""}`);
 }

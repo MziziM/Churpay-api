@@ -2836,5 +2836,6 @@
   "Choose the service first.": "Khetha inkonzo kuqala.",
   "No service is open for check-in.": "Ayikho inkonzo evulelwe ukungena.",
   "Which service?": "Iyiphi inkonzo?",
-  "{name} is saved.": "U-{name} usegciniwe."
+  "{name} is saved.": "U-{name} usegciniwe.",
+  "No children here yet.": "Azikho izingane lapha okwamanje."
 }

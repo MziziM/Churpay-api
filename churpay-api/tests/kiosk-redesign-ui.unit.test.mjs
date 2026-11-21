@@ -178,7 +178,9 @@ test("deep links skip the idle stage; the tablet menu has a visible button and s
   assert.match(appSource, /directMode=\{requestedDeskMode\}/);
   // 2026-09-22: nobody discovered the long press, so the top bar got a button that opens the same sheet
   assert.match(kioskSource, /accessibilityLabel="Tablet menu"/);
-  assert.match(kioskSource, /onMenu=\{\(\) => setMenuOpen\(true\)\}/);
+  // 2026-11-21 (founder: "three dots button can we have printer near home button and signout button"): on the top bar
+  // the three dots became Printer and Sign out beside Home; the start screen keeps its menu button
+  assert.match(kioskSource, /onPrinter=\{\(\) => props\.setPrinterSettingsOpen\?\.\(true\)\} onSignOut=\{askSignOut\}/);
   assert.match(kioskSource, /onLongPress=\{\(\) => setMenuOpen\(true\)\}/);
   assert.match(kioskSource, /label="Sign out"/);
   assert.match(kioskSource, /label="Printer"/);

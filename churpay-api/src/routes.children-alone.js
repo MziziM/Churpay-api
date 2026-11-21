@@ -67,6 +67,9 @@ export function createChildrenAloneRouter({ db, staff, permission, growth, findM
   admin("get", "/admin/church-life/children-alone", "children.household.read", async (req, res) => {
     const words = nameWords(req.query?.q);
     const serviceId = UUID.test(String(req.query?.serviceId || "")) ? String(req.query.serviceId) : null;
+    // the desk's list with no name typed: only the children who are here now, so a child who has gone home leaves it
+    // (founder 2026-11-21). An app from before this sends no hereOnly and gets the saved children as before.
+    const hereOnly = !words.length && ["1", "true"].includes(String(req.query?.hereOnly || "").toLowerCase());
     const rows = await db.manyOrNone(
       `select ${SELECT},
               (select cc.id from church_children_checkins cc
@@ -85,10 +88,12 @@ export function createChildrenAloneRouter({ db, staff, permission, growth, findM
             or exists (select 1 from church_children_checkins cc where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null and cc.came_alone)
           )
           and ($2::text[] = '{}' or lower(coalesce(c.child_name, '')) like all ($2::text[]))
+          and (not $4::boolean or exists (select 1 from church_children_checkins cc where cc.household_child_id = c.id and cc.service_id = $3::uuid
+                                           and cc.checked_out_at is null and (c.parent_member_pk is null or cc.came_alone)))
         order by (select max(cc.checked_in_at) from church_children_checkins cc where cc.household_child_id = c.id) desc nulls last,
                  c.created_at desc
         limit 60`,
-      [church(req), words, serviceId]
+      [church(req), words, serviceId, hereOnly]
     );
     res.json({ ok: true, children: rows.map((row) => showAloneChild(row)) });
   });

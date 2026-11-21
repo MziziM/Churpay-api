@@ -129,3 +129,30 @@ test("the kiosk has no lines of underlined words acting as buttons (founder 2026
   assert.match(kiosk, /<Big tone="ghost" label=\{more \? t\("Fewer details"\) : t\("More details"\)\} onPress=\{\(\) => setMore\(\(v\) => !v\)\} \/>/);
   assert.match(kiosk, /<Big tone="ghost" label=\{t\("Search again"\)\} onPress=\{onCancel\} style=\{\{ marginTop: "auto" \}\} \/>/);
 });
+
+// Founder 2026-11-21: "why on came alone after check out the child still shows his name what happens if there are ten
+// kids and start button should be home and on pick up and release we dont have back button and three dots button can
+// we have printer near home button and signout button".
+test("Came alone: with no name typed the list is who is here now, so a child who has gone home leaves it", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  assert.match(kiosk, /listAdminChildrenAlone\(\{ q, serviceId, hereOnly: !q \}\)/);
+  assert.match(kiosk, /t\("No children here yet\."\)/);
+  assert.match(read("../src/api.js"), /if \(hereOnly\) params\.append\("hereOnly", "1"\);/);
+  const api = read("src/routes.children-alone.js");
+  // only when no name is typed; an app from before this sends no hereOnly and is unchanged
+  assert.match(api, /const hereOnly = !words\.length && \["1", "true"\]\.includes\(String\(req\.query\?\.hereOnly \|\| ""\)\.toLowerCase\(\)\);/);
+  assert.match(api, /and \(not \$4::boolean or exists \(select 1 from church_children_checkins cc where cc\.household_child_id = c\.id and cc\.service_id = \$3::uuid\s+and cc\.checked_out_at is null and \(c\.parent_member_pk is null or cc\.came_alone\)\)\)/);
+});
+
+test("the kiosk bar: Home, Printer and Sign out are buttons side by side; Pickup has a Back button", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  const bar = kiosk.slice(kiosk.indexOf("function TopBar("), kiosk.indexOf("// the demo's small pill button (.kb)"));
+  assert.match(bar, /\{onStart \? <KB label=\{t\("Home"\)\} onPress=\{onStart\} \/> : null\}\s+\{onPrinter \? <KB label=\{t\("Printer"\)\} onPress=\{onPrinter\} \/> : null\}\s+\{onSignOut \? <KB label=\{t\("Sign out"\)\} onPress=\{onSignOut\} \/> : null\}/);
+  assert.doesNotMatch(bar, /t\("Start"\)/);
+  assert.doesNotMatch(bar, /ellipsis-horizontal/);
+  // signing out still asks first
+  assert.match(kiosk, /const askSignOut = \(\) => appAlert\(t\("Sign this tablet out\?"\)/);
+  assert.match(kiosk, /onPrinter=\{\(\) => props\.setPrinterSettingsOpen\?\.\(true\)\} onSignOut=\{askSignOut\}/);
+  assert.match(kiosk, /\{onBack \? <Big tone="ghost" label=\{t\("Back"\)\} onPress=\{onBack\} \/> : null\}/);
+  assert.match(kiosk, /onBack=\{\(\) => setChildrenDeskFlow\("PROFILED"\)\}/);
+});
