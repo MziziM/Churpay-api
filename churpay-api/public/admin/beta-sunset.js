@@ -2449,7 +2449,33 @@
       hd.appendChild(box);
     });
   }
-  function renderAll() { refreshWho(); placeHeroes(); dockActions(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); rewordAll(); markFailures(); dressTables(); }
+  /* A block shows three lines (founder 2026-11-21, on Finance, Transactions: "can these block show only 3 lines instead
+     of be long"). A block with more keeps the rest one press away under "Show all", so no line and no button on a line
+     is lost; pressing it again folds the block back. Which blocks are open is remembered while the page is open. */
+  var ROWS_SHOWN = 3, rowsOpen = {};
+  function capRows() {
+    if (!IS_ADMIN) return;
+    $$('.panel .card > .rows').forEach(function (rows) {
+      if (rows.closest('.cal-month')) return;
+      var lines = [].filter.call(rows.children, function (el) { return el.tagName === 'DIV'; });
+      var card = rows.closest('.card'); var next = rows.nextElementSibling; var old = next && next.classList.contains('rows-more') ? next : null;
+      var setClass = function (el, name, on) { if (el.classList.contains(name) !== !!on) el.classList[on ? 'add' : 'remove'](name); };
+      if (lines.length <= ROWS_SHOWN) { if (old) old.parentNode.removeChild(old); setClass(rows, 'is-capped', false); lines.forEach(function (el) { setClass(el, 'is-extra', false); }); return; }
+      var panel = rows.closest('.panel'); var title = card && $(':scope > h3', card);
+      var key = (panel ? panel.getAttribute('data-panel') || panel.id : '') + '|' + (title ? title.textContent.trim() : '') + '|' + [].indexOf.call(card.querySelectorAll(':scope > .rows'), rows);
+      var open = !!rowsOpen[key];
+      lines.forEach(function (el, i) { setClass(el, 'is-extra', i >= ROWS_SHOWN); });
+      setClass(rows, 'is-capped', !open);
+      var label = open ? 'Show less' : 'Show all ' + lines.length;
+      if (old && old.getAttribute('data-key') === key) { if (old.textContent !== label) old.textContent = label; if (old.getAttribute('aria-expanded') !== (open ? 'true' : 'false')) old.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
+      if (old) old.parentNode.removeChild(old);
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn ghost rows-more'; btn.setAttribute('data-key', key);
+      btn.textContent = label; btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.addEventListener('click', function (ev) { ev.stopPropagation(); rowsOpen[key] = !rowsOpen[key]; capRows(); });
+      rows.parentNode.insertBefore(btn, rows.nextSibling);
+    });
+  }
+  function renderAll() { refreshWho(); placeHeroes(); dockActions(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); rewordAll(); markFailures(); dressTables(); capRows(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar(); watchPwEyes();
     document.documentElement.classList.add('sunset-ready');
@@ -2463,7 +2489,12 @@
       try { requestAnimationFrame(run); } catch (_e) {}
       window.setTimeout(run, 120);
     }
+    // a block that fills in later, inside a page the redraw below leaves alone (People, Migration: Past moves), is still
+    // folded to three lines; a pass that changes nothing ends it
+    var capPending = false;
+    function scheduleCap() { if (capPending) return; capPending = true; window.setTimeout(function () { capPending = false; try { capRows(); } catch (_e) {} if (mo) mo.takeRecords(); }, 60); }
     var mo = new MutationObserver(function (muts) {
+      scheduleCap();
       if (pending) return;
       if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .sunset-subview, .greet.sun, .nv-top, .rail, .page-pills, .command-palette, .notification-digest, .it[data-sunset-illo] > .ic'); })) return;
       scheduleRender();
