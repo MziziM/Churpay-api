@@ -89,3 +89,31 @@ test("wiring: owner-only routes, nightly job, church payout date, alerts", async
   assert.match(mig, /create table if not exists wappoint_transactions/);
   assert.match(mig, /unique \(ckey, wappoint_id\)/);
 });
+
+// The first real rows from WAPPoint (2026-11-21, The Great Commission): read as declined with no time, so six approved
+// sales showed as "Declined at WAPPoint" and none matched its gift.
+test("WAPPoint's real rows: BankResponse, a time ending in a full stop, CardNum; matched to gifts by amount and time", () => {
+  const real = (id, amount, at, card) => ({ CKEY: "WH2654", Paid: "", Amount: amount, CardNum: card, Settled: "Yes", Terminal: "37036407", Unique_ID: "098836", PaidAmount: amount, BankResponse: "Approved", BankReference: "SjV9DH009183", UserReference: "ABSA AP5L0050 37036407B009", Transaction_ID: id, Transaction_Date: at });
+  const a = readWappointRow(real("23604837", 5, "2026-11-20 11:32:54.", "541340******8603"));
+  assert.equal(a.wappointId, "23604837");
+  assert.equal(a.amount, 5);
+  assert.equal(a.approved, true);
+  assert.equal(a.statusRaw, "Approved");
+  assert.equal(a.cardLast4, "8603");
+  assert.equal(a.reference, null, "the terminal's own note is not our order number");
+  assert.equal(a.occurredAt.toISOString(), "2026-11-20T09:32:54.000Z");
+  assert.equal(readWappointRow({ ...real("1", 5, "2026-11-20 11:32:54.", ""), BankResponse: "Declined" }).approved, false);
+
+  // four gifts of the same amount within two minutes: each sale takes its own gift
+  const gifts = [["g1", "09:42:49"], ["g2", "09:43:15"], ["g3", "09:43:45"], ["g4", "09:44:09"]].map(([id, t]) => ({ id, amount: 1280, createdAt: `2026-11-20T${t}Z`, reference: "CPM" + id, providerRef: "5442" + id }));
+  const sales = [["23604835", "11:42:56."], ["23604834", "11:43:21."], ["23604836", "11:43:50."], ["23604833", "11:44:21."]].map(([id, t]) => readWappointRow(real(id, 1280, `2026-11-20 ${t}`, "461243******1825")));
+  const taken = new Set();
+  const got = sales.map((s) => { const m = matchSale(s, gifts, taken); taken.add(String(m.gift.id)); return [m.gift.id, m.by]; });
+  assert.deepEqual(got, [["g1", "amount-time"], ["g2", "amount-time"], ["g3", "amount-time"], ["g4", "amount-time"]]);
+});
+
+test("sales saved before a field was known are read again from WAPPoint's own copy", async () => {
+  const source = await src("src/wappoint-check.js");
+  assert.match(source, /payment_intent_id is null and \(occurred_at is null or status_raw is null\)/);
+  assert.match(source, /readWappointRow\(u\.raw \|\| \{\}\)/);
+});

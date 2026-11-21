@@ -13,7 +13,12 @@
 // API (portal.wappoint.co.za › API Documentation, read 2026-11-09): Bearer token, scoped to the companies (CKEYs) it was
 // given. GET /transactions/sync?ckey&updated_since&cursor&limit (has_more, next_cursor, watermark; rows keyed by
 // Transaction_ID / Unique_ID), GET /paid-transactions/details?ckey&date. The docs do not list the row fields, so
-// readWappointRow() and readPaidIds() accept the likely names; the first real call must confirm them (TODO then).
+// readWappointRow() and readPaidIds() accept the likely names.
+// First real rows, 2026-11-21 (The Great Commission, WH2654): Transaction_ID, Amount (a number), Transaction_Date
+// "2026-11-20 11:32:54." (South African, with a full stop at the end), BankResponse "Approved", Settled "Yes",
+// CardNum "541340******8603", Paid "" until paid out. There is no field carrying our own order number, so a sale is
+// matched to its gift by amount and time (the sale is stamped 5 to 15 seconds after the gift is made).
+// paid-transactions/details answers { success, payment_date, payment_reference, transactions: [], statements: [] }.
 //
 // Off until the servers have WAPPOINT_CHECK_ENABLED=1 and WAPPOINT_API_TOKEN (a read-only token: Transactions and Paid
 // Transactions). WAPPOINT_API_BASE is for tests only.
@@ -51,7 +56,8 @@ function readTime(row) {
   const whole = pickKey(row, ["Transaction_DateTime", "TransactionDateTime", "date_time", "datetime", "created_at", "createdAt", "timestamp"]);
   const day = pickKey(row, ["Transaction_Date", "TransactionDate", "Trans_Date", "Date", "date"]);
   const time = pickKey(row, ["Transaction_Time", "TransactionTime", "Trans_Time", "Time", "time"]);
-  const text = whole ? String(whole) : day ? `${day}${time && !/[T ]\d/.test(String(day)) ? ` ${time}` : ""}` : "";
+  const written = whole ? String(whole) : day ? `${day}${time && !/[T ]\d/.test(String(day)) ? ` ${time}` : ""}` : "";
+  const text = written.trim().replace(/\.$/, ""); // WAPPoint ends its times with a full stop
   if (!text) return null;
   // WAPPoint's times are South African; a time with no zone is read as +02:00
   const iso = /[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : `${text.replace(" ", "T")}+02:00`;
@@ -62,7 +68,7 @@ function readTime(row) {
 // One WAPPoint transaction row, whatever the field names turn out to be.
 export function readWappointRow(row) {
   const id = pickKey(row, ["Transaction_ID", "TransactionID", "transaction_id", "Unique_ID", "UniqueID", "unique_id", "id"]);
-  const statusRaw = pickKey(row, ["Status", "Transaction_Status", "Result", "Response", "Response_Description", "status"]);
+  const statusRaw = pickKey(row, ["BankResponse", "Bank_Response", "Status", "Transaction_Status", "Result", "Response", "Response_Description", "status"]);
   const code = pickKey(row, ["Response_Code", "ResponseCode", "Result_Code", "response_code", "code"]);
   const approvedFlag = pickKey(row, ["Approved", "is_approved", "approved", "Successful", "success"]);
   const type = String(pickKey(row, ["Transaction_Type", "TransactionType", "Type", "trans_type", "type"]) || "");
@@ -73,7 +79,7 @@ export function readWappointRow(row) {
   else approved = /approv|success|authori[sz]ed|complete|settled|paid/i.test(status) && !/declin|fail|revers|void|cancel/i.test(status);
   // refunds and reversals are never gifts
   if (/refund|revers|void|credit/i.test(type)) approved = false;
-  const pan = String(pickKey(row, ["Card_Last4", "card_last4", "Last4", "Card_Number", "CardNumber", "Masked_PAN", "PAN", "card"]) || "");
+  const pan = String(pickKey(row, ["Card_Last4", "card_last4", "Last4", "CardNum", "Card_Number", "CardNumber", "Masked_PAN", "PAN", "card"]) || "");
   const last4 = (pan.match(/(\d{4})\D*$/) || [])[1] || null;
   return {
     wappointId: id === undefined ? null : String(id).trim(),
@@ -211,6 +217,22 @@ export async function runWappointCheck({ db, env = process.env, fetchImpl = fetc
           [ckey, churchId, s.wappointId, s.amount, s.occurredAt, s.approved, s.statusRaw, s.cardLast4, s.reference, JSON.stringify(raw)]
         );
         result.saved += 1;
+      }
+      // Sales saved before the reading above knew a field (no time, or no status) are read again from the copy
+      // WAPPoint sent, so a correction here reaches the rows already kept. Matched sales are left alone.
+      const unread = await db.any(
+        `select id, raw from wappoint_transactions
+          where ckey = $1 and payment_intent_id is null and (occurred_at is null or status_raw is null)`,
+        [ckey]
+      );
+      for (const u of unread) {
+        const s = readWappointRow(u.raw || {});
+        await db.none(
+          `update wappoint_transactions set amount = coalesce($2, amount), occurred_at = coalesce($3, occurred_at), approved = $4,
+             status_raw = coalesce($5, status_raw), card_last4 = coalesce($6, card_last4), reference = coalesce($7, reference), updated_at = now()
+            where id = $1`,
+          [u.id, s.amount, s.occurredAt, s.approved, s.statusRaw, s.cardLast4, s.reference]
+        );
       }
       // match every approved sale of the last 30 days that has no gift yet
       const open = await db.any(
