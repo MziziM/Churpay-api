@@ -40,6 +40,7 @@ const VARIABLE_EXAMPLES = Object.freeze({
   teamName: "Worship Team",
   summary: "Tomorrow: Wedding at 14:00 at Soweto; Hospital visit at Bara",
   serviceDate: "Sun 5 Oct",
+  serviceTime: "09:00",
 });
 
 function getTwilioClient() {

@@ -47,7 +47,7 @@ test("follow-ups show the phone number, and the messages sent to visitors", () =
   assert.match(portal, /\{label:'Phone', render:function\(row\)\{ return row\.memberPhone \|\| row\.visitorContact \|\| '-'; \}\},\s+\{label:'Due'/);
   // 2026-11-21: the list of messages became a report, one line per visitor
   assert.match(portal, /appendPageSubhead\(visitorMessagesHost, 'Visitors followed up by Churpay', ''\)/);
-  assert.match(portal, /\{label:'Status', render:function\(v\)\{ return v\.status \+ \(v\.why \? ' · ' \+ v\.why : ''\); \}\}/);
+  assert.match(portal, /\{label:'Status', render:function\(v\)\{ return v\.status \+ \(v\.why \? ' · ' \+ v\.why : ''\) \+ \(v\.assignedTo \? ' · with ' \+ v\.assignedTo : ''\); \}\}/);
 });
 
 test("a page's header button presses the button that is on the page now, not one that was replaced", () => {

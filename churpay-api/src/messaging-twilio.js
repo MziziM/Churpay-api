@@ -9,6 +9,11 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   visitor_welcome: "MARKETING",
   visitor_welcome_app: "MARKETING",
   visitor_sunday_invite: "MARKETING",
+  // the warm wording, and two more messages (founder 2026-11-21: "add more automatic messages ... warmly and humanly")
+  visitor_thanks_warm: "MARKETING",
+  visitor_invite_warm: "MARKETING",
+  visitor_second_invite: "MARKETING",
+  visitor_welcome_back: "MARKETING",
   pastor_month: "MARKETING", // Meta approved it as MARKETING (2026-10-21), so it is counted and charged as one
   visiting_checkin_ask: "UTILITY",
   giving_receipt: "UTILITY",
@@ -42,6 +47,16 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   visitor_welcome: "Hi {{firstName}}, thank you for visiting {{churchName}}. We are glad you joined us.",
   // the invite before the next Sunday, sent only to visitors who said yes at the desk (founder 2026-10-19); needs Meta's approval
   visitor_sunday_invite: "Hi {{firstName}}, it was good to have you at {{churchName}}. We would love to see you again this Sunday at {{serviceTime}}. Reply STOP to stop these messages.",
+  // Founder 2026-11-21: "add more automatic messages and the messages be warmly and humanly instead of being just plain
+  // and personal". Four messages in a person's voice, each needing Meta's approval; until a warm one is approved the
+  // plain one above goes instead, and the two new messages are not planned at all. None asks for money. Each starts
+  // and ends on words, not a variable (Meta's rule).
+  visitor_thanks_warm: "Hi {{firstName}}, it is all of us at {{churchName}}. Thank you for worshipping with us. It really was good to have you in the house, and we hope you felt at home. You are always welcome here. Reply STOP to stop these messages.",
+  visitor_invite_warm: "Hi {{firstName}}, we have been thinking about you since you visited {{churchName}}. We meet again this Sunday at {{serviceTime}} and we would love to have you with us. Come as you are, we will keep a seat for you. Reply STOP to stop these messages.",
+  // two weeks after the first invite, only if they have not come back; it is the last invite
+  visitor_second_invite: "Hi {{firstName}}, it is {{churchName}} again. We have not forgotten you, and we wanted you to know the door is always open. We are together this Sunday at {{serviceTime}}, and seeing you would make our day. Reply STOP to stop these messages.",
+  // the morning after they come a second time
+  visitor_welcome_back: "Hi {{firstName}}, seeing you back at {{churchName}} made our day. Thank you for coming again. We are so glad you are here, and we hope this is starting to feel like home. Reply STOP to stop these messages.",
   // the Pastor's month on the 1st, to pastors and main admins (founder 2026-10-21); needs Meta's approval
   pastor_month: "Hi {{firstName}}, {{churchName}} in {{month}}: giving {{giving}}, {{attendance}} a Sunday, {{people}} people. The full report is in your email and under Reports in the admin portal.",
   // The link is last, and SMS drivers cut at 160 characters, so the sender caps firstName and churchName to keep it.

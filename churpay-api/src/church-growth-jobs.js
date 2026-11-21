@@ -1,5 +1,6 @@
 import { db } from "./db.js";
 import { createNotification } from "./notifications.js";
+import { churpayFollowsSql, closeTasksChurpayFollows } from "./visitor-followups.js";
 import { materializeCalendarServicesForChurches } from "./church-calendar.js";
 
 const BROADCAST_SEGMENTS = new Set([
@@ -1374,7 +1375,7 @@ export async function previewAutoFollowups({ churchId, sampleLimit = 25 } = {}) 
         and ${VISITOR_MEMBER_SQL}
         and fc.first_service_date >= (current_date - interval '14 day')::date
         -- Churpay follows these up itself (visitor-followups.js): they are not a person's task
-        and not exists (select 1 from visitor_followups vf where vf.member_pk = m.id and vf.church_id = $1)
+        and not ${churpayFollowsSql("m.id", "$1")}
       order by fc.first_service_date desc, m.created_at desc
       limit $2
       `,
@@ -1549,7 +1550,7 @@ async function insertAutoFollowupsByRule({
           and ${VISITOR_MEMBER_SQL}
           and fc.first_service_date >= (current_date - interval '14 day')::date
           -- Churpay follows these up itself (founder 2026-11-21): no task is opened for a person
-          and not exists (select 1 from visitor_followups vf where vf.member_pk = m.id and vf.church_id = $1)
+          and not ${churpayFollowsSql("m.id", "$1")}
           and not exists (
             select 1
             from church_followups f
@@ -1559,6 +1560,8 @@ async function insertAutoFollowupsByRule({
                 coalesce(f.details, '') like '%' || $2 || '%'
                 or coalesce(f.details, '') like '%First service on ' || to_char(fc.first_service_date, 'YYYY-MM-DD') || '%'
                 or (f.followup_type = $3 and f.title = $5)
+                or (f.followup_type = 'VISITOR_CALL' and f.created_at >= fc.first_service_date
+                    and not (f.status = 'CLOSED' and coalesce(f.notes, '') like 'Result: Churpay is following up.%'))
               )
           )
         order by fc.first_service_date desc, m.created_at desc
@@ -1719,6 +1722,7 @@ export async function generateChurchAutoFollowups({ churchId, actorId = null, li
 
   // A visitor who came back needs no follow-up: it closes itself, so nobody has to remember to (founder 2026-11-21:
   // the system does the follow-up and reports it).
+  await closeTasksChurpayFollows({ churchId }).catch((err) => { if (err?.code !== "42P01" && err?.code !== "42703") console.error("[auto-followups] churpay follows", err?.message || err); });
   await closeVisitorFollowupsThatCameBack(churchId).catch((err) => { if (err?.code !== "42P01" && err?.code !== "42703") console.error("[auto-followups] came back", err?.message || err); });
   return {
     created: {

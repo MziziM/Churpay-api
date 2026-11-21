@@ -6,7 +6,7 @@
 // and the few visitors Churpay cannot reach, who are the only ones left for a person.
 import express from "express";
 
-const KIND = { THANKS: "Thank-you", SUNDAY_INVITE: "Sunday invite" };
+const KIND = { THANKS: "Thank-you", SUNDAY_INVITE: "Sunday invite", SECOND_INVITE: "Second invite", WELCOME_BACK: "Welcome back" };
 const WHY = {
   STOP: "They replied STOP",
   NO_CONSENT: "They no longer agree to WhatsApp",
@@ -64,10 +64,13 @@ export function showVisitorFollowup(row) {
   const visits = Number(row?.visits || 0);
   const thanks = step(row?.thanksStatus, row?.thanksSentAt, row?.thanksDueAt, row?.thanksReason);
   const invite = step(row?.inviteStatus, row?.inviteSentAt, row?.inviteDueAt, row?.inviteReason);
+  const secondInvite = step(row?.secondStatus, row?.secondSentAt, row?.secondDueAt, row?.secondReason);
+  const welcomeBack = step(row?.backStatus, row?.backSentAt, row?.backDueAt, row?.backReason);
+  const all = [thanks, invite, secondInvite, welcomeBack];
   const planned = Boolean(thanks.word || invite.word);
-  const waiting = [thanks, invite].some((x) => x.word === "Goes" || x.word === "Waiting");
-  const failed = [thanks, invite].some((x) => x.word === "Not sent" || x.word === "Stopped");
-  const sent = [thanks, invite].some((x) => x.word === "Sent");
+  const waiting = all.some((x) => x.word === "Goes" || x.word === "Waiting");
+  const failed = all.some((x) => x.word === "Not sent" || x.word === "Stopped");
+  const sent = all.some((x) => x.word === "Sent");
   const cameBack = visits >= 2;
   const status = cameBack ? "Came back" : waiting ? "Churpay is following up" : planned && sent && !failed ? "Followed up" : "Needs a person";
   const why = status !== "Needs a person" ? "" : !planned ? (row?.phone ? "Did not say yes to WhatsApp" : "No phone number") : thanks.why || invite.why || "A message did not go";
@@ -79,9 +82,14 @@ export function showVisitorFollowup(row) {
     visits,
     thanks,
     invite,
+    secondInvite,
+    welcomeBack,
     cameBack,
     status,
     why,
+    // the follow-up a person holds for this visitor, so the report line can give it to someone
+    taskId: status === "Needs a person" ? row?.taskId || null : null,
+    assignedTo: status === "Needs a person" ? String(row?.assignedTo || "").trim() || null : null,
   };
 }
 
@@ -127,12 +135,20 @@ export function createVisitorMessagesRouter({ db, staff, permission }) {
          )
          select m.id as "memberPk", m.full_name as "fullName", m.phone, f.first_at as "firstAt", f.visits,
                 t.status as "thanksStatus", t.sent_at as "thanksSentAt", t.due_at as "thanksDueAt", t.reason as "thanksReason",
-                i.status as "inviteStatus", i.sent_at as "inviteSentAt", i.due_at as "inviteDueAt", i.reason as "inviteReason"
+                i.status as "inviteStatus", i.sent_at as "inviteSentAt", i.due_at as "inviteDueAt", i.reason as "inviteReason",
+                i2.status as "secondStatus", i2.sent_at as "secondSentAt", i2.due_at as "secondDueAt", i2.reason as "secondReason",
+                wb.status as "backStatus", wb.sent_at as "backSentAt", wb.due_at as "backDueAt", wb.reason as "backReason",
+                task.id as "taskId", task.assigned_to as "assignedTo"
            from firsts f
            join members m on m.id = f.member_pk and m.church_id = $1 and m.deleted_at is null
            left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
            left join visitor_followups t on t.member_pk = m.id and t.church_id = $1 and t.kind = 'THANKS'
            left join visitor_followups i on i.member_pk = m.id and i.church_id = $1 and i.kind = 'SUNDAY_INVITE'
+           left join visitor_followups i2 on i2.member_pk = m.id and i2.church_id = $1 and i2.kind = 'SECOND_INVITE'
+           left join visitor_followups wb on wb.member_pk = m.id and wb.church_id = $1 and wb.kind = 'WELCOME_BACK'
+           left join lateral (select cf.id, am.full_name as assigned_to from church_followups cf left join members am on am.id = cf.assigned_member_id
+                               where cf.church_id = $1 and cf.member_pk = m.id and cf.followup_type = 'VISITOR_CALL' and cf.status in ('OPEN', 'IN_PROGRESS')
+                               order by cf.created_at desc limit 1) task on true
           where f.first_at >= now() - interval '60 days'
             and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
             and (${VISITOR_SQL} or t.id is not null or i.id is not null)

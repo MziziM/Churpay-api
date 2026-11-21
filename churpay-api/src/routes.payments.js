@@ -1,4 +1,4 @@
-import { recordVisitorKeepInTouch } from "./visitor-followups.js";
+import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
 import { sendPastorMonth } from "./pastor-month.js";
 import { reportFacts, READ_INSTRUCTIONS, ASK_INSTRUCTIONS, readingScope } from "./pastor-reports-ai.js";
@@ -31365,6 +31365,8 @@ router.post(
       if (visitorMode && visitorKeepInTouch && visitorCreatedNow && !row.idempotent && member?.id && String(member?.phone || "").trim()) {
         await recordVisitorKeepInTouch({ churchId, memberPk: member.id, consentText: visitorConsentText,
           device: req.user?.full_name || req.user?.fullName || "Door tablet", appLinkSent: appInvite?.sent === true })
+          // Churpay follows them up from here: the follow-up the desk just opened closes itself (founder 2026-11-21)
+          .then(() => closeTasksChurpayFollows({ churchId, memberPk: member.id }))
           .catch((err) => console.error("[church-life/check-ins] keep in touch", err?.message || err));
       }
 
@@ -32457,6 +32459,7 @@ router.post(
       if (visitorKeepInTouch && rowPhone) {
         keepInTouch = await recordVisitorKeepInTouch({ churchId, memberPk: (member || created).id, consentText: visitorConsentText,
           device: req.user?.full_name || req.user?.fullName || "Door tablet", appLinkSent: appInvite?.sent === true })
+          .then(async (kept) => { await closeTasksChurpayFollows({ churchId, memberPk: (member || created).id }); return kept; })
           .catch((err) => { console.error("[church-life/register-member] keep in touch", err?.message || err); return null; });
       }
       return res.status(201).json({

@@ -53,7 +53,7 @@ test("wired in: both desk routes, the job, the STOP webhook, the person sheet, a
 
 test("the Sunday invite waits for Meta's approval instead of failing once", async () => {
   const lib = await read("../src/visitor-followups.js");
-  assert.match(lib, /if \(!sid \|\| !\(await approved\(sid\)\)\)/);
+  assert.match(lib, /if \(sid && \(await approved\(sid\)\)\) return key;/);
   assert.match(lib, /2 \* 864e5\) await db\.none\(`update visitor_followups set status = 'SKIPPED', reason = 'TEMPLATE_NOT_APPROVED'/);
   let calls = 0;
   const fakeFetch = async () => { calls += 1; return { json: async () => ({ whatsapp: { status: "pending" } }) }; };

@@ -28,5 +28,11 @@
     "title": "Visitor follow-up, done for you",
     "body": "Churpay follows visitors up itself. People, Follow-ups shows who was thanked, invited and came back. Only those it cannot reach need you.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-21T18:00:00+02:00",
+    "title": "Warmer messages to visitors",
+    "body": "Visitors who said yes now get warmer messages: a thank-you, an invite, one more invite if they stay away, and a welcome back.",
+    "audience": "ALL"
   }
 ]

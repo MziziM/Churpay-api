@@ -5,6 +5,9 @@
 //   marketing, so it needs their yes and a record of it).
 // - A yes brings a thank-you the next morning (unless the app link already thanked them) and an invite on the Friday
 //   before the next Sunday. Nothing asks a first-time visitor for money.
+// - Founder 2026-11-21 ("add more automatic messages ... warmly and humanly"): the two messages have warm wording, and
+//   two more follow. A visitor who has not come back gets ONE more invite two weeks after the first; a visitor who
+//   comes a second time gets a welcome back the next morning. That is the end: four at most, never a fifth.
 // - A reply of STOP (or Yeka, Emisa) ends every church's WhatsApp messages to that number, and cancels what is waiting.
 import { db } from "./db.js";
 
@@ -35,6 +38,67 @@ export function sundayInviteDueAt(visitAt = new Date()) {
     if (due.getTime() - new Date(visitAt).getTime() >= 36 * 3600e3) return due;
   }
   return null;
+}
+
+/** SQL: is Churpay following this visitor up itself? Yes while a message is waiting or has gone and none has failed
+ *  (a "came back" skip is not a failure). The daily job, the check-in desk and the report all use this one rule, so a
+ *  visitor is either Churpay's or a person's, never both and never neither. */
+export const churpayFollowsSql = (memberPk, churchId) =>
+  `(exists (select 1 from visitor_followups vf where vf.member_pk = ${memberPk} and vf.church_id = ${churchId} and vf.status in ('PENDING', 'SENT'))
+    and not exists (select 1 from visitor_followups vf where vf.member_pk = ${memberPk} and vf.church_id = ${churchId} and vf.status in ('SKIPPED', 'CANCELLED') and coalesce(vf.reason, '') <> 'CAME_BACK'))`;
+
+/** A visitor's follow-up that nobody has picked up closes itself while Churpay is following them up (founder
+ *  2026-11-21: the system does it and reports). One a person was given, or is working on, is left alone. */
+export async function closeTasksChurpayFollows({ churchId, memberPk = null, tx = null } = {}) {
+  const rows = await (tx || db).any(
+    `update church_followups f
+        set status = 'CLOSED', completed_at = now(), updated_at = now(),
+            notes = 'Result: Churpay is following up.' || case when coalesce(f.notes, '') <> '' then E'\n' || f.notes else '' end
+      where f.church_id = $1 and ($2::uuid is null or f.member_pk = $2::uuid)
+        and f.status = 'OPEN' and f.assigned_member_id is null and f.followup_type = 'VISITOR_CALL' and f.member_pk is not null
+        and ${churpayFollowsSql("f.member_pk", "f.church_id")}
+      returning f.id`, [churchId, memberPk || null]);
+  return rows.length;
+}
+
+/** the second and last invite: two weeks after the first, the same Friday hour (SAST has no clock change) */
+export function secondInviteDueAt(firstInviteDueAt) {
+  return new Date(new Date(firstInviteDueAt).getTime() + 14 * 864e5);
+}
+
+// Each message tries its warm wording first; the plain one stands in while Meta has not approved the warm one yet.
+export const VISITOR_TEMPLATES = Object.freeze({
+  THANKS: ["visitor_thanks_warm"], // falls back to visitor_welcome, which needs no check here
+  SUNDAY_INVITE: ["visitor_invite_warm", "visitor_sunday_invite"],
+  SECOND_INVITE: ["visitor_second_invite"],
+  WELCOME_BACK: ["visitor_welcome_back"],
+});
+async function readyTemplate(kind, contentSidFor, approved) {
+  for (const key of VISITOR_TEMPLATES[kind] || []) {
+    const sid = contentSidFor ? contentSidFor(key) : null;
+    if (sid && (await approved(sid))) return key;
+  }
+  return null;
+}
+
+/** A welcome back for visitors who came a second time in the last two days: planned for the morning after, once only.
+ *  Only once WhatsApp has approved its wording, and never for visits before this was built (the two-day window). */
+export async function planWelcomeBacks({ contentSidFor, approved = whatsappTemplateApproved, now = new Date() } = {}) {
+  if (!(await readyTemplate("WELCOME_BACK", contentSidFor, approved))) return 0;
+  const rows = await db.any(
+    `insert into visitor_followups (church_id, member_pk, kind, due_at)
+     select v.church_id, v.member_pk, 'WELCOME_BACK',
+            ((date_trunc('day', back.at at time zone '${TZ}') + interval '1 day 9 hours') at time zone '${TZ}')
+       from (select distinct on (member_pk) church_id, member_pk, created_at from visitor_followups
+              where kind in ('THANKS', 'SUNDAY_INVITE') and created_at >= $1::timestamptz - interval '90 days'
+              order by member_pk, created_at) v
+       join lateral (select max(c.checked_in_at) as at from church_checkins c
+                      where c.church_id = v.church_id and c.member_pk = v.member_pk
+                        and c.checked_in_at > v.created_at + interval '12 hours'
+                        and c.checked_in_at >= $1::timestamptz - interval '2 days') back on back.at is not null
+     on conflict (member_pk, kind) do nothing
+     returning id`, [now]).catch((err) => { if (err?.code !== "23514" && err?.code !== "42P01") throw err; return []; });
+  return rows.length;
 }
 
 /** the visitor's yes at the desk: kept with its words and device, and the two messages planned */
@@ -103,6 +167,7 @@ export async function whatsappTemplateApproved(contentSid, { env = process.env, 
 
 /** the job: send what is due, to people who still agree, and never twice */
 export async function runVisitorFollowups({ dispatchMessage, contentSidFor, approved = whatsappTemplateApproved, now = new Date(), limit = 50 } = {}) {
+  const welcomeBacks = await planWelcomeBacks({ contentSidFor, approved, now }).catch((err) => { console.error("[visitor-followups] welcome back", err?.message || err); return 0; });
   const due = await db.any(
     `select f.id, f.kind, f.due_at as "dueAt", f.church_id as "churchId", f.member_pk as "memberPk", f.created_at as "visitAt", m.full_name as "fullName", c.name as "churchName",
             coalesce(mmc.whatsapp_opt_in, false) and mmc.opted_out_at is null as "stillAgrees"
@@ -112,23 +177,23 @@ export async function runVisitorFollowups({ dispatchMessage, contentSidFor, appr
       order by f.due_at limit $2`, [now, limit]);
   let sent = 0, skipped = 0;
   for (const f of due) {
-    // claimed first, so two workers never send the same one
-    if (f.kind === "SUNDAY_INVITE") {
-      const sid = contentSidFor ? contentSidFor("visitor_sunday_invite") : null;
-      if (!sid || !(await approved(sid))) {
-        // waiting for Meta: try again on the next run, until two days after the Friday it was due (its Sunday has passed)
-        if (now.getTime() - new Date(f.dueAt).getTime() > 2 * 864e5) await db.none(`update visitor_followups set status = 'SKIPPED', reason = 'TEMPLATE_NOT_APPROVED' where id = $1 and status = 'PENDING'`, [f.id]).then(() => { skipped += 1; });
-        continue;
-      }
+    // the wording: warm if WhatsApp has approved it, else the plain one. A thank-you always has the plain one to fall
+    // back on; the others wait for Meta and try again on the next run, until two days after they were due.
+    let templateKey = await readyTemplate(f.kind, contentSidFor, approved);
+    if (!templateKey && f.kind === "THANKS") templateKey = "visitor_welcome";
+    if (!templateKey) {
+      if (now.getTime() - new Date(f.dueAt).getTime() > 2 * 864e5) await db.none(`update visitor_followups set status = 'SKIPPED', reason = 'TEMPLATE_NOT_APPROVED' where id = $1 and status = 'PENDING'`, [f.id]).then(() => { skipped += 1; });
+      continue;
     }
+    // claimed first, so two workers never send the same one
     const claimed = await db.oneOrNone(`update visitor_followups set status = 'SENT', sent_at = now() where id = $1 and status = 'PENDING' returning id`, [f.id]);
     if (!claimed) continue;
     const undo = (reason) => db.none(`update visitor_followups set status = 'SKIPPED', reason = $2, sent_at = null where id = $1`, [f.id, reason]).then(() => { skipped += 1; });
     if (!f.stillAgrees) { await undo("NO_CONSENT"); continue; }
     const firstName = String(f.fullName || "Friend").trim().split(/\s+/)[0].slice(0, 20) || "Friend";
     const churchName = String(f.churchName || "your church").trim().slice(0, 40);
-    let templateKey = "visitor_welcome"; let vars = { firstName, churchName };
-    if (f.kind === "SUNDAY_INVITE") {
+    let vars = { firstName, churchName };
+    if (f.kind === "SUNDAY_INVITE" || f.kind === "SECOND_INVITE") {
       // they came back, or said they cannot: no invite needed
       const back = await db.oneOrNone(`select 1 from church_checkins where member_pk = $1 and checked_in_at > $2::timestamptz + interval '12 hours' limit 1`, [f.memberPk, f.visitAt]);
       if (back) { await undo("CAME_BACK"); continue; }
@@ -137,14 +202,20 @@ export async function runVisitorFollowups({ dispatchMessage, contentSidFor, appr
           where s.church_id = $1 and s.starts_at > now() and extract(isodow from s.starts_at at time zone '${TZ}') = 7 and coalesce(s.published, true) and not coalesce(s.is_online, false)
           order by s.starts_at limit 1`, [f.churchId]).catch(() => null);
       if (!service) { await undo("NO_SUNDAY_SERVICE"); continue; }
-      templateKey = "visitor_sunday_invite"; vars = { firstName, churchName, serviceTime: service.time };
+      vars = { firstName, churchName, serviceTime: service.time };
     }
     try {
       const r = await dispatchMessage({ churchId: f.churchId, memberPk: f.memberPk, templateKey, vars, preferredChannels: ["WHATSAPP"] });
-      if (r && r.ok === false) await undo(String(r.reason || r.error || "NOT_SENT").slice(0, 80)); else sent += 1;
+      if (r && r.ok === false) { await undo(String(r.reason || r.error || "NOT_SENT").slice(0, 80)); continue; }
+      sent += 1;
+      // the first invite went: one more is planned for two weeks on, and is dropped then if they have come back
+      if (f.kind === "SUNDAY_INVITE" && (await readyTemplate("SECOND_INVITE", contentSidFor, approved))) {
+        await db.none(`insert into visitor_followups (church_id, member_pk, kind, due_at) values ($1, $2, 'SECOND_INVITE', $3) on conflict (member_pk, kind) do nothing`,
+          [f.churchId, f.memberPk, secondInviteDueAt(f.dueAt)]).catch(() => {});
+      }
     } catch (err) {
       await undo(String(err?.message || "SEND_FAILED").slice(0, 80));
     }
   }
-  return { ok: true, due: due.length, sent, skipped };
+  return { ok: true, due: due.length, sent, skipped, welcomeBacks };
 }

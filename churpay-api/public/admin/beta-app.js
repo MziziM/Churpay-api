@@ -6894,6 +6894,9 @@
     }
     function renderFollowupsPage(card){
       var rows = arrayOf(live.followups).slice(0,60);
+      // what still needs someone comes first; the finished ones follow (the order within each is kept)
+      var isDone = function(row){ return ['CLOSED','CANCELLED'].indexOf(String(row.status || '').toUpperCase()) >= 0 ? 1 : 0; };
+      rows = rows.map(function(row, i){ return [row, i]; }).sort(function(a, b){ return (isDone(a[0]) - isDone(b[0])) || (a[1] - b[1]); }).map(function(pair){ return pair[0]; });
       var firstTime = arrayOf(live.autoPreview && live.autoPreview.firstTimeVisitors).slice(0,30);
       renderMiniCard(card, [
         ['Open follow-ups', formatCount(rows.filter(function(row){ return String(row.status || '').toUpperCase() !== 'CLOSED'; }).length)],
@@ -6901,21 +6904,10 @@
         ['Missed three weeks', formatCount(arrayOf(live.autoPreview && live.autoPreview.missedThreeWeeks).length)],
         ['At-risk predicted', formatCount(arrayOf(live.autoPreview && live.autoPreview.atRiskPredicted).length)]
       ]);
-      appendGeneratedTable(card, [
-        {label:'Title', render:function(row){ return row.title || row.visitorName || row.memberName || 'Follow-up'; }},
-        {label:'Person', render:function(row){ return row.personName || row.memberName || row.visitorName || personName(row); }},
-        {label:'Phone', render:function(row){ return row.memberPhone || row.visitorContact || '-'; }},
-        {label:'Due', render:function(row){ return formatDateOnly(row.dueAt || row.createdAt); }},
-        {label:'Assigned to', render:function(row){ return row.assignedToName || row.assignedMemberName || row.ownerName || 'Nobody yet'; }},
-        {label:'Status', render:function(row){ var result = /^Result: ([^.\n]+)/.exec(String(row.notes || '')); return labelize(row.status || 'Open') + (result && String(row.status || '').toUpperCase() === 'CLOSED' ? ' · ' + result[1] : ''); }},
-        {label:'Actions', render:function(row){ var closed = ['CLOSED','CANCELLED'].indexOf(String(row.status || '').toUpperCase()) >= 0; return actionButtons([
-          {label:(row.assignedMemberName || row.assignedToName) ? 'Reassign' : 'Assign', action:'followup-assign', id:row.id, hidden:closed},
-          {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:closed}
-        ]); }}
-      ], rows, 'No follow-ups yet.');
       // Churpay follows visitors up itself and reports it here (founder 2026-11-21: "follow up should be done by system
       // ... then the system reports"): one line per visitor with what was sent and whether they came back. The only
-      // ones left for a person are those Churpay cannot message.
+      // ones left for a person are those Churpay cannot message. It comes first on the page: what was done, then
+      // what is left for people (founder 2026-11-21: "the reporting in follow ups in portal check the flow").
       var visitorMessagesHost = make('div',''); card.appendChild(visitorMessagesHost);
       apiRequest('/api/admin/church-life/visitor-messages').then(function(data){
         var visitors = arrayOf(data && data.visitors);
@@ -6935,9 +6927,26 @@
           {label:'Visited', render:function(v){ return v.visitedAt ? formatDateShort(v.visitedAt) : '-'; }},
           {label:'Thank-you', render:function(v){ return stepWord(v.thanks); }},
           {label:'Sunday invite', render:function(v){ return stepWord(v.invite); }},
-          {label:'Status', render:function(v){ return v.status + (v.why ? ' · ' + v.why : ''); }}
+          {label:'Second invite', render:function(v){ return stepWord(v.secondInvite); }},
+          {label:'Welcome back', render:function(v){ return stepWord(v.welcomeBack); }},
+          {label:'Status', render:function(v){ return v.status + (v.why ? ' · ' + v.why : '') + (v.assignedTo ? ' · with ' + v.assignedTo : ''); }},
+          // only a visitor Churpay cannot message has a button: give them to someone
+          {label:'Actions', render:function(v){ return actionButtons([{label:v.assignedTo ? 'Reassign' : 'Assign', action:'followup-assign', id:v.taskId, hidden:!v.taskId}]); }}
         ], visitors, '');
       }).catch(function(){ /* the report is extra: the page stands without it */ });
+      appendPageSubhead(card, 'Follow-ups for your team', '');
+      appendGeneratedTable(card, [
+        {label:'Title', render:function(row){ return row.title || row.visitorName || row.memberName || 'Follow-up'; }},
+        {label:'Person', render:function(row){ return row.personName || row.memberName || row.visitorName || personName(row); }},
+        {label:'Phone', render:function(row){ return row.memberPhone || row.visitorContact || '-'; }},
+        {label:'Due', render:function(row){ return formatDateOnly(row.dueAt || row.createdAt); }},
+        {label:'Assigned to', render:function(row){ return row.assignedToName || row.assignedMemberName || row.ownerName || 'Nobody yet'; }},
+        {label:'Status', render:function(row){ var result = /^Result: ([^.\n]+)/.exec(String(row.notes || '')); return labelize(row.status || 'Open') + (result && String(row.status || '').toUpperCase() === 'CLOSED' ? ' · ' + result[1] : ''); }},
+        {label:'Actions', render:function(row){ var closed = ['CLOSED','CANCELLED'].indexOf(String(row.status || '').toUpperCase()) >= 0; return actionButtons([
+          {label:(row.assignedMemberName || row.assignedToName) ? 'Reassign' : 'Assign', action:'followup-assign', id:row.id, hidden:closed},
+          {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:closed}
+        ]); }}
+      ], rows, 'No follow-ups yet.');
       // the first-time visitors list gets its own title, as every list in the demo has one (hidden while empty)
       appendPageSubhead(card, 'First-time visitors to follow up', '');
       appendGeneratedTable(card, [
