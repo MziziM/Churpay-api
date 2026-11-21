@@ -1143,7 +1143,9 @@
     return subwrap('people:households', '<div class="nv-grid hy">' +
       card('', 'Households', hw ? confirmed.length + ' home' + (confirmed.length === 1 ? '' : 's') + ' on record' : 'Looking at addresses…',
         '<div class="close-num"><b class="num">' + placed + '</b><span>people placed' + (members ? ' of ' + members + ' members' : '') + '</span></div>' + bricks(members ? pct(placed, members) : 0, 10) +
-        '<div class="kpis two" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px"><div><span>Suggestions</span><b class="num">' + sg.length + '</b></div><div><span>Found from addresses</span><b class="num">' + src.AUTO + '</b></div><div><span>Need a look</span><b class="num">' + needLook + '</b></div></div>') +
+        // founder 2026-11-21 ("house hold ui/ux old"): rows as on the other cards, not a strip of tiles
+        '<div class="rows">' + row('ob-people', 'Suggestions', sg.length ? sg.length + ' waiting for a yes' : 'Nobody waiting', sg.length ? 'wait' : 'ok', sg.length ? 'Waiting' : 'Clear') +
+        row('ob-house', 'Need a look', needLook ? needLook + (needLook === 1 ? ' home' : ' homes') + ' with someone to confirm' : 'Every home is confirmed', needLook ? 'wait' : 'ok', needLook ? 'Open' : 'Clear') + '</div>') +
       card('', 'Waiting for a yes', sg.length ? sg.length + ' to confirm' : 'Nobody waiting', '<div class="rows">' + (sg.length ? sg.slice(0, 4).map(function (r) {
         var sid = r.householdId + ':' + r.memberPk;
         return row('ob-house', r.name || 'Member', [r.householdName, why[r.reason] || r.reason].filter(Boolean).join(' · '), 'wait', 'Waiting').replace('</div>', rowActs([['Confirm', 'household-confirm', sid], ['Not family', 'household-dismiss', sid, 'ghost']]) + '</div>');

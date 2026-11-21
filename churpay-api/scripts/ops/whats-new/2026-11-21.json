@@ -34,5 +34,11 @@
     "title": "Warmer messages to visitors",
     "body": "Visitors who said yes now get warmer messages: a thank-you, an invite, one more invite if they stay away, and a welcome back.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-21T19:00:00+02:00",
+    "title": "Households, easier to work with",
+    "body": "Households has a search box, and a home now opens as its own page: change roles, add or move people, rename, merge or remove it there.",
+    "audience": "ALL"
   }
 ]
