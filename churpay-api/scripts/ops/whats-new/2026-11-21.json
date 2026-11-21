@@ -22,5 +22,11 @@
     "title": "When a child comes alone this week",
     "body": "A child with a parent who walks in alone can be checked in from Came alone. The teacher lets them go and the parent is told both times.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-21T17:00:00+02:00",
+    "title": "Visitor follow-up, done for you",
+    "body": "Churpay follows visitors up itself. People, Follow-ups shows who was thanked, invited and came back. Only those it cannot reach need you.",
+    "audience": "ALL"
   }
 ]

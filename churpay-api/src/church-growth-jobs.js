@@ -1373,6 +1373,8 @@ export async function previewAutoFollowups({ churchId, sampleLimit = 25 } = {}) 
         and lower(coalesce(m.role, 'member')) = 'member'
         and ${VISITOR_MEMBER_SQL}
         and fc.first_service_date >= (current_date - interval '14 day')::date
+        -- Churpay follows these up itself (visitor-followups.js): they are not a person's task
+        and not exists (select 1 from visitor_followups vf where vf.member_pk = m.id and vf.church_id = $1)
       order by fc.first_service_date desc, m.created_at desc
       limit $2
       `,
@@ -1546,6 +1548,8 @@ async function insertAutoFollowupsByRule({
           and lower(coalesce(m.role, 'member')) = 'member'
           and ${VISITOR_MEMBER_SQL}
           and fc.first_service_date >= (current_date - interval '14 day')::date
+          -- Churpay follows these up itself (founder 2026-11-21): no task is opened for a person
+          and not exists (select 1 from visitor_followups vf where vf.member_pk = m.id and vf.church_id = $1)
           and not exists (
             select 1
             from church_followups f
@@ -1713,9 +1717,9 @@ export async function generateChurchAutoFollowups({ churchId, actorId = null, li
     }),
   ]);
 
-  // Nobody was told when a visitor's follow-up opened (founder 2026-11-20: follow-ups had no owner): the church's
-  // admins and pastors get one notice for the day's new visitors, so someone gives each one to a person.
-  if (firstTimeRows.length) await notifyNewVisitorFollowups(churchId, firstTimeRows.length).catch((err) => console.error("[auto-followups] notify failed", err?.message || err));
+  // A visitor who came back needs no follow-up: it closes itself, so nobody has to remember to (founder 2026-11-21:
+  // the system does the follow-up and reports it).
+  await closeVisitorFollowupsThatCameBack(churchId).catch((err) => { if (err?.code !== "42P01" && err?.code !== "42703") console.error("[auto-followups] came back", err?.message || err); });
   return {
     created: {
       firstTimeVisitor: firstTimeRows.length,
@@ -1726,26 +1730,19 @@ export async function generateChurchAutoFollowups({ churchId, actorId = null, li
   };
 }
 
-export function newVisitorFollowupsNotice(count) {
-  const n = Math.max(1, Math.floor(Number(count) || 1));
-  return {
-    title: n === 1 ? "A new visitor to follow up" : `${n} new visitors to follow up`,
-    body: n === 1 ? "Give the follow-up to someone under People, Follow-ups." : "Give each follow-up to someone under People, Follow-ups.",
-  };
-}
-
-async function notifyNewVisitorFollowups(churchId, count) {
-  const people = await db.manyOrNone(
-    `select id from members where church_id = $1 and deleted_at is null and login_disabled_at is null
-        and coalesce(account_type, 'PERSONAL') <> 'DEVICE' and lower(coalesce(role, 'member')) in ('admin', 'owner', 'pastor')
-      limit 12`,
+/** Open visitor follow-ups whose visitor has checked in again since: closed as "Came back". Returns how many. */
+export async function closeVisitorFollowupsThatCameBack(churchId) {
+  const rows = await db.manyOrNone(
+    `update church_followups f
+        set status = 'CLOSED', completed_at = now(), updated_at = now(),
+            notes = 'Result: Came back.' || case when coalesce(f.notes, '') <> '' then E'\n' || f.notes else '' end
+      where f.church_id = $1 and f.status in ('OPEN', 'IN_PROGRESS') and f.followup_type = 'VISITOR_CALL' and f.member_pk is not null
+        and exists (select 1 from church_checkins c where c.church_id = $1 and c.member_pk = f.member_pk
+                     and c.checked_in_at > f.created_at + interval '12 hours')
+      returning f.id`,
     [churchId]
   );
-  const notice = newVisitorFollowupsNotice(count);
-  for (const person of people) {
-    await createNotification({ churchId, memberId: person.id, type: "VISITOR_FOLLOWUPS_OPENED", title: notice.title, body: notice.body, data: { churchId, count: Number(count) || 1 } })
-      .catch((err) => console.error("[auto-followups] notify one failed", err?.message || err));
-  }
+  return rows.length;
 }
 
 export async function listChurchGrowthActiveChurchIds(limit = 200) {

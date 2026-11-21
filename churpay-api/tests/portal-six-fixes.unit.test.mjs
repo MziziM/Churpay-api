@@ -20,12 +20,9 @@ test("1. a follow-up has an owner and a result", () => {
   // the person it is given to is told, also when it is given after it was created
   const api = read("src/routes.payments.js");
   assert.match(api, /String\(assignedMemberId\) !== String\(current\.assignedMemberId \|\| ""\)[\s\S]{0,400}title: "A follow-up is yours"/);
-  // and the church's admins and pastors are told when new visitors' follow-ups open
+  // 2026-11-21: the notice to admins and pastors about new visitors is gone: Churpay follows visitors up and reports it
   const jobs = read("src/church-growth-jobs.js"); // (it opens the database when loaded, so its words are read from the file)
-  assert.match(jobs, /title: n === 1 \? "A new visitor to follow up" : `\$\{n\} new visitors to follow up`/);
-  assert.match(jobs, /"Give the follow-up to someone under People, Follow-ups\."/);
-  assert.match(jobs, /if \(firstTimeRows\.length\) await notifyNewVisitorFollowups\(churchId, firstTimeRows\.length\)/);
-  assert.match(jobs, /lower\(coalesce\(role, 'member'\)\) in \('admin', 'owner', 'pastor'\)/);
+  assert.doesNotMatch(jobs, /notifyNewVisitorFollowups|new visitors to follow up/);
 });
 
 test("2. no page is in two places", () => {

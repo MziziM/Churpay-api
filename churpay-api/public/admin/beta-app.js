@@ -6913,22 +6913,31 @@
           {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:closed}
         ]); }}
       ], rows, 'No follow-ups yet.');
-      // what Churpay sends a visitor who said yes: shown here so the church can see who was thanked, who is waiting
-      // and why a message did not go (founder 2026-11-20: check the communication flow of follow-ups to visitors)
+      // Churpay follows visitors up itself and reports it here (founder 2026-11-21: "follow up should be done by system
+      // ... then the system reports"): one line per visitor with what was sent and whether they came back. The only
+      // ones left for a person are those Churpay cannot message.
       var visitorMessagesHost = make('div',''); card.appendChild(visitorMessagesHost);
       apiRequest('/api/admin/church-life/visitor-messages').then(function(data){
-        var messages = arrayOf(data && data.messages);
-        if(!messages.length) return;
-        appendPageSubhead(visitorMessagesHost, 'WhatsApp messages to visitors', '');
+        var visitors = arrayOf(data && data.visitors);
+        if(!visitors.length) return;
+        var report = data.report || {};
+        var stepWord = function(step){ if(!step || !step.word) return '-'; return step.word + (step.at ? ' ' + formatDateShort(step.at) : ''); };
+        appendPageSubhead(visitorMessagesHost, 'Visitors followed up by Churpay', '');
+        renderMiniCard(visitorMessagesHost, [
+          ['Visitors', formatCount(report.visitors)],
+          ['Came back', formatCount(report.cameBack)],
+          ['Being followed up', formatCount(firstNumber([report.followingUp], 0) + firstNumber([report.followedUp], 0))],
+          ['Need a person', formatCount(report.needsPerson)]
+        ]);
         appendGeneratedTable(visitorMessagesHost, [
-          {label:'Visitor', render:function(m){ return m.name; }},
-          {label:'Phone', render:function(m){ return m.phone || '-'; }},
-          {label:'Message', render:function(m){ return m.message; }},
-          {label:'Status', render:function(m){ return m.state; }},
-          {label:'When', render:function(m){ return m.at ? formatDateTime(m.at) : '-'; }},
-          {label:'Why', render:function(m){ return m.why || '-'; }}
-        ], messages, '');
-      }).catch(function(){ /* the list is extra: the page stands without it */ });
+          {label:'Visitor', render:function(v){ return v.name; }},
+          {label:'Phone', render:function(v){ return v.phone || '-'; }},
+          {label:'Visited', render:function(v){ return v.visitedAt ? formatDateShort(v.visitedAt) : '-'; }},
+          {label:'Thank-you', render:function(v){ return stepWord(v.thanks); }},
+          {label:'Sunday invite', render:function(v){ return stepWord(v.invite); }},
+          {label:'Status', render:function(v){ return v.status + (v.why ? ' · ' + v.why : ''); }}
+        ], visitors, '');
+      }).catch(function(){ /* the report is extra: the page stands without it */ });
       // the first-time visitors list gets its own title, as every list in the demo has one (hidden while empty)
       appendPageSubhead(card, 'First-time visitors to follow up', '');
       appendGeneratedTable(card, [

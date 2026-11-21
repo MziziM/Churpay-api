@@ -29,7 +29,7 @@ test("the list is the signed-in church's only, behind staff sign-in", () => {
   const src = read("src/routes.visitor-messages.js");
   assert.match(src, /r\.get\("\/admin\/church-life\/visitor-messages", staff, permission\("followups\.read"\)/);
   assert.match(src, /where f\.church_id = \$1/);
-  assert.match(src, /\[req\.user\.church_id\]/);
+  assert.match(src, /const churchId = req\.user\.church_id;/);
   assert.match(read("src/routes.payments.js"), /router\.use\(createVisitorMessagesRouter\(/);
 });
 
@@ -45,8 +45,9 @@ test("the portal's visitor form asks the WhatsApp question the door tablet asks,
 test("follow-ups show the phone number, and the messages sent to visitors", () => {
   const portal = read("public/admin/beta-app.js");
   assert.match(portal, /\{label:'Phone', render:function\(row\)\{ return row\.memberPhone \|\| row\.visitorContact \|\| '-'; \}\},\s+\{label:'Due'/);
-  assert.match(portal, /appendPageSubhead\(visitorMessagesHost, 'WhatsApp messages to visitors', ''\)/);
-  assert.match(portal, /\{label:'Why', render:function\(m\)\{ return m\.why \|\| '-'; \}\}/);
+  // 2026-11-21: the list of messages became a report, one line per visitor
+  assert.match(portal, /appendPageSubhead\(visitorMessagesHost, 'Visitors followed up by Churpay', ''\)/);
+  assert.match(portal, /\{label:'Status', render:function\(v\)\{ return v\.status \+ \(v\.why \? ' · ' \+ v\.why : ''\); \}\}/);
 });
 
 test("a page's header button presses the button that is on the page now, not one that was replaced", () => {
