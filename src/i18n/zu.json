@@ -2832,5 +2832,9 @@
   "{name} is already saved. Tap them in the list, or add another child with this name.": "U-{name} usegciniwe kakade. Mthephe ohlwini, noma wengeze enye ingane enaleli gama.",
   "{name} is checked in.": "U-{name} usengenisiwe.",
   "Band": "Ibhande",
-  "Next child": "Ingane elandelayo"
+  "Next child": "Ingane elandelayo",
+  "Choose the service first.": "Khetha inkonzo kuqala.",
+  "No service is open for check-in.": "Ayikho inkonzo evulelwe ukungena.",
+  "Which service?": "Iyiphi inkonzo?",
+  "{name} is saved.": "U-{name} usegciniwe."
 }

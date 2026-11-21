@@ -1,0 +1,80 @@
+// Founder 2026-11-21:
+//  - "why children are in church life not in people?" -> "yes build it"
+//  - "notification should have modal and notifications that need an action should be in that modal"
+//  - "on app on children check in we cant check in children that came alone only can be registered and remove usher in
+//    children check only teachers"
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+const portal = read("public/admin/beta-app.js");
+const html = read("public/admin/beta.html");
+
+test("who the children are is under People; Sunday's desk stays under Church Life", () => {
+  assert.match(html, /<span class="qa-label">Visitors<\/span><\/button>[\s\S]{0,420}<span class="qa-label">Children<\/span><\/button>\s+<button type="button">[\s\S]{0,120}<span class="qa-label">Follow-ups<\/span>/);
+  assert.match(portal, /children:\{ title:'Children', detail:'', render:renderChildProfilesPage, actions:\['addChildProfile','addChildAlone','importChildrenCsv'\] \},/);
+  assert.match(portal, /render:renderChildrenPage, actions:\['childCheckIn','childPickup'\] \}/);
+  assert.match(portal, /children:\['members','operations'\],/);
+  // the list of children is drawn once, on the People page
+  const desk = portal.slice(portal.indexOf("    function renderChildrenPage(card){"), portal.indexOf("    function renderCarePage(card){"));
+  assert.doesNotMatch(desk, /action:'child-profile-edit'/);
+  assert.match(desk, /'Open the children list'/);
+  assert.match(desk, /appendPageSubhead\(card, 'Check-in history'/);
+  const people = portal.slice(portal.indexOf("    function renderChildProfilesPage(card){"), portal.indexOf("    function renderChildrenPage(card){"));
+  assert.match(people, /action:'child-profile-edit'/);
+  assert.match(people, /\{label:'Check in', action:'child-alone-checkin', id:row\.id, hidden:!row\.comesAlone\}/);
+});
+
+test("a notification opens inside the window, and one that needs you carries its buttons", () => {
+  const detail = portal.slice(portal.indexOf("function notificationDetail(item){"), portal.indexOf("function notificationPageShown(page){"));
+  // the same row buttons the pages use, so they do exactly what they do there
+  for (const action of ["followup-assign", "followup-close", "cash-confirm", "cash-reject", "apology-ack", "help-assign", "help-helped", "prayer-reply", "prayer-close"]) {
+    assert.ok(detail.includes(`action:'${action}'`), action);
+  }
+  // what is already dealt with is said, not offered again
+  assert.match(detail, /!cashGivingClosed\(cash\)/);
+  assert.match(detail, /String\(apology\.status \|\| ''\)\.toUpperCase\(\) !== 'ACKNOWLEDGED'/);
+  assert.match(detail, /out\.done = data\.followupId \? 'This follow-up is closed' : 'Every follow-up has someone';/);
+  const render = portal.slice(portal.indexOf("function renderNotificationDigest(){"), portal.indexOf("function forgetNotificationFeeds(){"));
+  assert.match(render, /var buttons = actionButtons\(entry\.buttons\);/);
+  assert.match(render, /if\(!detail\.lines\.length && detail\.done\) list\.appendChild\(line\('ob-checklist', detail\.done, ''\)\);/);
+  // a page the person's access hides is not offered
+  assert.match(render, /if\(pageBtn && notificationPageShown\(detail\.page\)\)\{/);
+  assert.match(html, /<button id="notificationDigestBack" class="btn ghost" type="button" hidden>All notifications<\/button>/);
+  // the window always opens on the list
+  assert.match(portal, /if\(!panel\) return;\s+notificationOpenId = '';\s+renderNotificationDigest\(\);/);
+});
+
+test("the app: a child who came alone is checked in to a service the sheet itself holds", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  const sheet = kiosk.slice(kiosk.indexOf("export function CameAloneSheet("), kiosk.indexOf("/* ---------- 5. Pickup code + label ---------- */"));
+  assert.match(sheet, /const chosen = service\?\.id \? service : open\.find\(\(s\) => String\(s\.id\) === pickedServiceId\) \|\| \(open\.length === 1 \? open\[0\] : null\);/);
+  assert.match(sheet, /t\("Which service\?"\)/);
+  assert.match(sheet, /t\("No service is open for check-in\."\)/);
+  // saved without a service says so, and never pretends the child was checked in
+  assert.match(sheet, /if \(res\?\.child\?\.id && serviceId\) await checkIn\(res\.child\);/);
+  assert.match(sheet, /setDone\(t\("\{name\} is saved\."/);
+  assert.match(sheet, /serviceId \? t\("Save and check in"\) : t\("Save"\)/);
+  assert.match(kiosk, /services=\{props\.kioskServices\}/);
+  assert.match(read("../App.js"), /service=\{selectedService\}\s+services=\{services\}/);
+});
+
+test("the app: children are checked in by teachers; the Usher choice is gone", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  assert.doesNotMatch(kiosk, /\{ key: "USHER", label: t\("Usher"\) \}, \{ key: "TEACHER", label: t\("Teacher"\) \}/);
+  assert.doesNotMatch(kiosk, /t\("Checked in by"\)/);
+  assert.match(kiosk, /const method = "TEACHER";/);
+  const app = read("../App.js");
+  assert.match(app, /const \[childrenMethod, setChildrenMethod\] = useState\("TEACHER"\);/);
+  assert.match(app, /setChildrenMethod\("TEACHER"\);/);
+  assert.doesNotMatch(app, /\{ value: "USHER", label: t\("Usher"\) \},\s+\{ value: "QR", label: "QR" \}/);
+  assert.match(app, /checkoutMethod: "TEACHER",\s+collectorMemberPk/);
+  for (const lang of ["en", "zu", "st"]) {
+    const table = JSON.parse(read(`../src/i18n/${lang}.json`));
+    for (const key of ["Which service?", "No service is open for check-in.", "Choose the service first.", "{name} is saved."]) assert.ok(table[key], `${lang}: ${key}`);
+  }
+});

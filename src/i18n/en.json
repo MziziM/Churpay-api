@@ -2832,5 +2832,9 @@
   "{name} is already saved. Tap them in the list, or add another child with this name.": "{name} is already saved. Tap them in the list, or add another child with this name.",
   "{name} is checked in.": "{name} is checked in.",
   "Band": "Band",
-  "Next child": "Next child"
+  "Next child": "Next child",
+  "Choose the service first.": "Choose the service first.",
+  "No service is open for check-in.": "No service is open for check-in.",
+  "Which service?": "Which service?",
+  "{name} is saved.": "{name} is saved."
 }

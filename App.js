@@ -17012,7 +17012,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [walkInGuardianName, setWalkInGuardianName] = useState("");
   const [walkInGuardianPhone, setWalkInGuardianPhone] = useState("");
   const [childrenRosterSearch, setChildrenRosterSearch] = useState("");
-  const [childrenMethod, setChildrenMethod] = useState(["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER");
+  // children are checked in by teachers only (founder 2026-11-21: "remove usher in children check only teachers")
+  const [childrenMethod, setChildrenMethod] = useState("TEACHER");
   const [childrenNotes, setChildrenNotes] = useState("");
   const [childrenStatusFilter, setChildrenStatusFilter] = useState("open");
   const [childrenAttendanceSearch, setChildrenAttendanceSearch] = useState("");
@@ -17250,7 +17251,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     if (kioskMode && kioskDeviceMode === "DOOR") allowedModes.push("cashCount");
     const nextMode = allowedModes.includes(activeMode) ? activeMode : allowedModes[0] || "members";
     if (nextMode !== activeMode) setActiveMode(nextMode);
-    setChildrenMethod(["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER");
+    setChildrenMethod("TEACHER");
     if (kioskVisitorOnly && checkInSubject !== "visitor") {
       setCheckInSubject("visitor");
     }
@@ -18706,7 +18707,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       const id = String(checkInId || "").trim();
       if (!id) throw new Error(t("Child check-in record is missing."));
       await pickupAdminChurchLifeChildCheckIn(id, {
-        checkoutMethod: ["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER",
+        checkoutMethod: "TEACHER",
         collectorMemberPk: collectorMemberPk || undefined,
         pickupToken: pickupToken || undefined,
         guardianConfirmed: guardianConfirmed === true,
@@ -21292,17 +21293,6 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </DeskBody>
               )}
 
-              <DeskPills
-                options={[
-                  { value: "TEACHER", label: t("Teacher") },
-                  { value: "USHER", label: t("Usher") },
-                  { value: "QR", label: "QR" },
-                  { value: "KIOSK", label: t("Kiosk") },
-                  { value: "MANUAL", label: t("Manual") },
-                ]}
-                value={childrenMethod}
-                onChange={(next) => setChildrenMethod(String(next || "TEACHER"))}
-              />
               <DeskField
                 label={t("Notes (optional)")}
                 value={childrenNotes}
@@ -21614,7 +21604,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               visible={cameAloneOpen}
               onClose={() => setCameAloneOpen(false)}
               service={selectedService}
-              method={childrenMethod}
+              services={services}
               onChanged={() => { void loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {}); }}
               kidBands={kidBands}
               onAttachKidBand={onAttachKidBand}

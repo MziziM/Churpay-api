@@ -31,7 +31,7 @@ test("1. a follow-up has an owner and a result", () => {
 test("2. no page is in two places", () => {
   const html = read("public/admin/beta.html");
   const people = html.slice(html.indexOf('<section class="panel" data-panel="people">'), html.indexOf('data-section-page="members"'));
-  assert.deepEqual([...people.matchAll(/qa-label">([^<]+)</g)].map((m) => m[1]), ["Members", "Visitors", "Follow-ups", "Households"]);
+  assert.deepEqual([...people.matchAll(/qa-label">([^<]+)</g)].map((m) => m[1]), ["Members", "Visitors", "Children", "Follow-ups", "Households"]);
   // Care points to the one follow-ups list instead of repeating it
   assert.match(portal, /followupsLink\.setAttribute\('data-go-panel','people'\); followupsLink\.setAttribute\('data-go-section','Follow-ups'\)/);
   assert.doesNotMatch(portal, /appendPageSubhead\(card, 'Care follow-ups', ''\)/);

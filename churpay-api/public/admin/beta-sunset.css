@@ -209,7 +209,9 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .notif-backdrop[hidden]{display:none!important}
 /* the owner window's inside: paper ground, the button on the right, the list in a white card with a hairline */
 body .beta-modal.beta-form-modal.notif-modal .notif-body{padding:18px 20px 22px!important;background:var(--page)!important;display:block!important;border-radius:0 0 24px 24px}
-.notif-tools{display:flex;justify-content:flex-end;margin:0 0 14px}
+.notif-tools{display:flex;justify-content:flex-end;gap:8px;margin:0 0 14px}
+.notif-tools.is-detail{justify-content:space-between}
+.notif-body .rows>div>.beta-row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid var(--line)!important;border-radius:22px!important;background:var(--card)!important;box-shadow:none!important;margin:0!important}
 .notif-body .rows{max-height:min(560px,calc(100vh - 300px));overflow:auto}
 .notif-body .rows>div{background:transparent;border-radius:0;padding:14px 4px;grid-template-columns:40px minmax(0,1fr) auto}

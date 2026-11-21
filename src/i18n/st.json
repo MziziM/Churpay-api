@@ -2832,5 +2832,9 @@
   "{name} is already saved. Tap them in the list, or add another child with this name.": "{name} o se a bolokilwe. Mo tobetse lenaneng, kapa o kenye ngwana e mong ya nang le lebitso lena.",
   "{name} is checked in.": "{name} o kene.",
   "Band": "Lebanta",
-  "Next child": "Ngwana ya latelang"
+  "Next child": "Ngwana ya latelang",
+  "Choose the service first.": "Kgetha tshebeletso pele.",
+  "No service is open for check-in.": "Ha ho tshebeletso e buletsweng ho kena.",
+  "Which service?": "Tshebeletso efe?",
+  "{name} is saved.": "{name} o bolokilwe."
 }

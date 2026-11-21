@@ -31,8 +31,9 @@ test("a line is the drawing, the title, the words, and New with the time; no cod
   assert.match(render, /list\.appendChild\(line\('ob-bell', 'Nothing yet', ''\)\);/);
 });
 
-test("opening a line marks it read; one with somewhere to go takes you there", () => {
-  assert.match(render, /if\(isUnread && item\.id\) markNotificationRead\(item\.id\);\s+if\(target\)\{ closeNotificationDigest\(\); jumpToSection\(target\.tab, target\.sub\); \}/);
+test("opening a line marks it read and shows it in the window; its page is one button away", () => {
+  assert.match(render, /notificationOpenId = String\(item\.id \|\| ''\);\s+if\(isUnread && item\.id\) markNotificationRead\(item\.id\); else renderNotificationDigest\(\);/);
+  assert.match(render, /pageBtn\.onclick = function\(\)\{ notificationOpenId = ''; closeNotificationDigest\(\); jumpToSection\(detail\.page\.tab, detail\.page\.sub\); \};/);
   assert.match(app, /type\.indexOf\('VISITOR_FOLLOWUPS'\) === 0 \|\| type\.indexOf\('FOLLOWUP_'\) === 0\) return \{ tab:'people', sub:'Follow-ups' \};/);
   assert.match(app, /type\.indexOf\('MEMBER_LIMIT'\) === 0\) return \{ tab:'admin', sub:'Subscription' \};/);
 });

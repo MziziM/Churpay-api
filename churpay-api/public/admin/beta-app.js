@@ -3923,6 +3923,7 @@
       people:{
         migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){(window.ChurpaySunsetMigration||window.ChurpayMigrations).render(card,{request:apiRequest});}},
         members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
+        children:{ title:'Children', detail:'', render:renderChildProfilesPage, actions:['addChildProfile','addChildAlone','importChildrenCsv'] },
         visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['addVisitor','editMemberProfile','exportMembers'] },
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
@@ -3944,7 +3945,7 @@
         services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
         'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','addMember','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
         events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
-        children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['addChildProfile','addChildAlone','importChildrenCsv','childCheckIn','childPickup'] },
+        children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['childCheckIn','childPickup'] },
         care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup'] },
         'new-converts':{ title:'New Converts', detail:'People who made a first-time decision, their care status, and linked member profiles.', render:renderNewConvertsPage, actions:['recordDecision','createFollowup'] },
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
@@ -4000,6 +4001,7 @@
         members:['members'],
         households:['members','operations'],
         visitors:['members'],
+        children:['members','operations'],
         'add-member':['members'],
         'follow-ups':['operations'],
         groups:['operations']
@@ -7002,17 +7004,14 @@
         adultPhone:String(payload.adultPhone || '').trim()
       };
     }
-    function renderChildrenPage(card){
-      var rows = firstArrayValue(live.childrenCheckins, ['checkIns']).slice(0,60);
-      var profiles = firstArrayValue(live.childrenHousehold, ['children']).slice(0,120);
-      var openRows = rows.filter(function(row){ return !(row.checkedOutAt || row.checked_out_at); });
+    // People, Children: who the children are (founder 2026-11-21). The Sunday desk is Church Life, Children.
+    function renderChildProfilesPage(card){
+      var profiles = firstArrayValue(live.childrenHousehold, ['children']).slice(0,200);
       renderMiniCard(card, [
-        ['Child profiles', formatCount(profiles.length)],
-        ['Open pickups', formatCount(openRows.length)],
-        ['Picked up', formatCount(rows.length - openRows.length)],
-        ['Services', formatCount(new Set(rows.map(function(row){ return row.serviceId || row.serviceName || ''; }).filter(Boolean)).size)]
+        ['Children', formatCount(profiles.length)],
+        ['With a parent', formatCount(profiles.filter(function(row){ return !row.comesAlone && (row.parentMemberName || row.parentName); }).length)],
+        ['Come alone', formatCount(profiles.filter(function(row){ return !!row.comesAlone; }).length)]
       ]);
-      appendPageSubhead(card, 'Child profiles', 'Saved household children and returning walk-ins.');
       appendGeneratedTable(card, [
         {label:'Child', render:function(row){ return row.childName || row.childMemberName || 'Child'; }},
         {label:'Parent', render:function(row){ return row.comesAlone ? (row.emergencyContactName || '-') : (row.parentMemberName || row.parentName || '-'); }},
@@ -7025,6 +7024,18 @@
           {label:'Edit', action:'child-profile-edit', id:row.selectionKey || row.id}
         ]); }}
       ], profiles, 'No household or walk-in child records yet.');
+    }
+    // Church Life, Children: Sunday's desk (check-in, pickup, messages to parents)
+    function renderChildrenPage(card){
+      var rows = firstArrayValue(live.childrenCheckins, ['checkIns']).slice(0,60);
+      var openRows = rows.filter(function(row){ return !(row.checkedOutAt || row.checked_out_at); });
+      renderMiniCard(card, [
+        ['Here now', formatCount(openRows.length)],
+        ['Gone home', formatCount(rows.length - openRows.length)],
+        ['Services', formatCount(new Set(rows.map(function(row){ return row.serviceId || row.serviceName || ''; }).filter(Boolean)).size)]
+      ]);
+      var profilesLink = make('a','btn ghost','Open the children list'); profilesLink.setAttribute('data-go-panel','people'); profilesLink.setAttribute('data-go-section','Children'); profilesLink.setAttribute('role','button'); profilesLink.tabIndex = 0;
+      var profilesLinkRow = make('p',''); profilesLinkRow.appendChild(profilesLink); card.appendChild(profilesLinkRow);
       appendPageSubhead(card, 'Check-in history', 'Current and recent child check-ins and pickups.');
       appendGeneratedTable(card, [
         {label:'Child', render:function(row){ return row.childName || row.childMemberName || 'Child'; }},
@@ -15274,6 +15285,65 @@
       if(type.indexOf('CHURCH_APOLOGY') === 0) return { tab:'life', sub:'Care' };
       return null;
     }
+    /* What a notification asks of you, with the buttons that do it (founder 2026-11-21: "notifications that need an
+       action should be in that modal"). The buttons are the same row buttons the pages use, so they do exactly what they
+       do there. `lines` are the things to act on, `done` is said when nothing is left, `page` is where the rest lives. */
+    function notificationDetail(item){
+      var type = String((item && item.type) || '').toUpperCase(); var data = (item && item.data) || {};
+      var out = { lines:[], done:'', page:notificationDigestTarget(item) };
+      var open = function(f){ return ['CLOSED','CANCELLED','DONE'].indexOf(String(f && f.status || '').toUpperCase()) < 0; };
+      if(type.indexOf('VISITOR_FOLLOWUPS') === 0 || type.indexOf('FOLLOWUP_') === 0){
+        var all = arrayOf(live.followups).filter(open);
+        var mine = data.followupId ? all.filter(function(f){ return String(f.id) === String(data.followupId); }) : all.filter(function(f){ return !f.assignedMemberId && !f.assignedMemberName; });
+        out.lines = mine.slice(0, 8).map(function(f){
+          return { illo:'ob-people', title:f.personName || f.visitorName || f.memberName || f.title || 'Follow-up',
+            meta:[f.memberPhone || f.visitorContact, f.dueAt ? 'due ' + formatDateOnly(f.dueAt) : '', f.assignedMemberName ? 'with ' + f.assignedMemberName : ''].filter(Boolean).join(' · '),
+            buttons:[{label:f.assignedMemberName ? 'Reassign' : 'Assign', action:'followup-assign', id:f.id}, {label:'Close', action:'followup-close', id:f.id, cls:'ghost'}] };
+        });
+        out.done = data.followupId ? 'This follow-up is closed' : 'Every follow-up has someone';
+        out.page = { tab:'people', sub:'Follow-ups' };
+      }else if(type === 'CASH_RECORDED'){
+        var cashRows = firstArrayValue(live.cashGivings, ['cashGivings']);
+        var cash = cashRows.filter(function(row){ return String(cashGivingRowId(row)) === String(data.paymentIntentId); })[0];
+        if(cash && !cashGivingClosed(cash)) out.lines = [{ illo:'ob-coins', title:(cash.payerName || cash.donorName || 'Cash gift') + ' · ' + formatMoney(firstNumber([cash.amount, data.amount], 0)), meta:[cash.fundName, cash.reference || data.reference].filter(Boolean).join(' · '),
+          buttons:[{label:'Approve', action:'cash-confirm', id:data.paymentIntentId}, {label:'Reject', action:'cash-reject', id:data.paymentIntentId, cls:'danger'}] }];
+        out.done = 'This cash gift has been dealt with';
+        out.page = { tab:'giving', sub:'Cash giving' };
+      }else if(type.indexOf('CHURCH_APOLOGY') === 0){
+        var apology = rowById(live.apologies, data.apologyId);
+        if(apology && String(apology.status || '').toUpperCase() !== 'ACKNOWLEDGED') out.lines = [{ illo:'ob-church', title:apology.memberName || apology.fullName || 'Apology', meta:[apology.serviceName, apology.reason || apology.message].filter(Boolean).join(' · '),
+          buttons:[{label:'Acknowledge', action:'apology-ack', id:apology.id}] }];
+        out.done = 'This apology has been acknowledged';
+        out.page = { tab:'life', sub:'Care' };
+      }else if(type.indexOf('COMMUNITY_HELP') === 0){
+        var help = arrayOf(live.helpRequests && live.helpRequests.requests).filter(function(r){ return String(r.id) === String(data.helpRequestId); })[0];
+        if(help && ['HELPED','CLOSED','CANCELLED'].indexOf(String(help.status || '').toUpperCase()) < 0) out.lines = [{ illo:'ob-house', title:help.title || labelize(help.needType || 'Help needed'), meta:[help.householdName, help.suburb, help.assignedMemberName ? 'with ' + help.assignedMemberName : ''].filter(Boolean).join(' · '),
+          buttons:[{label:help.assignedMemberName ? 'Reassign' : 'Assign', action:'help-assign', id:help.id}, {label:'Helped', action:'help-helped', id:help.id, cls:'ghost'}] }];
+        out.done = 'This has been helped';
+      }else if(type.indexOf('PRAYER_REQUEST') === 0){
+        var prayer = rowById(live.prayerRequests, data.prayerRequestId);
+        if(prayer && String(prayer.status || '').toUpperCase() !== 'CLOSED') out.lines = [{ illo:'ob-pray', title:prayer.memberName || prayer.requesterName || 'Prayer request', meta:String(prayer.request || prayer.message || prayer.category || '').slice(0, 140),
+          buttons:[{label:'Reply', action:'prayer-reply', id:prayer.id}, {label:'Close', action:'prayer-close', id:prayer.id, cls:'ghost'}] }];
+        out.done = prayer ? 'This prayer request is closed' : '';
+        out.page = { tab:'life', sub:'Prayer' };
+      }else if(type.indexOf('GIVING_RECEIVED') === 0 || type.indexOf('EVENT_TICKET') === 0 || type === 'CASH_CONFIRMED'){
+        out.page = { tab:'giving', sub:'Transactions' };
+      }else if(type.indexOf('PLEDGE') === 0){
+        out.page = { tab:'giving', sub:'Pledges' };
+      }else if(type.indexOf('MESSAGING_ALLOWANCE') === 0){
+        out.page = { tab:'admin', sub:'Messaging' };
+      }else if(type.indexOf('CHILD_') === 0){
+        out.page = { tab:'life', sub:'Children' };
+      }
+      return out;
+    }
+    // does the place a notification points to exist for this person? (a tab their access hides is not offered)
+    function notificationPageShown(page){
+      if(!page) return false;
+      var panel = document.querySelector('.panel[data-panel="' + page.tab + '"]'); if(!panel) return false;
+      return Array.prototype.some.call(panel.querySelectorAll(':scope > .section-tabs button'), function(b){ return !b.hidden && (b.querySelector('.qa-label') || b).textContent.trim().replace(/\d+$/, '').trim() === page.sub; });
+    }
+    var notificationOpenId = '';
     function notificationDigestVisual(item){
       // The digest draws the same illustration the app's notification list draws for the same notification,
       // instead of a generic line icon. The sprite is injected by the sunset layer; if it has not arrived yet
@@ -15329,6 +15399,28 @@
         if(right) d.appendChild(right);
         return d;
       };
+      var tools = document.querySelector('#notificationDigest .notif-tools');
+      var back = document.getElementById('notificationDigestBack'), pageBtn = document.getElementById('notificationDigestPage');
+      var opened = notificationOpenId ? items.filter(function(item){ return String(item.id) === notificationOpenId; })[0] : null;
+      if(tools) tools.classList.toggle('is-detail', !!opened);
+      if(back) back.hidden = !opened;
+      if(markAll) markAll.hidden = !!opened;
+      if(pageBtn) pageBtn.hidden = true;
+      // one notification, opened: what it says, then what it asks of you with the buttons that do it
+      if(opened){
+        var detail = notificationDetail(opened);
+        list.appendChild(line(notificationDigestVisual(opened).illo, opened.title || 'Notification', opened.body || '', make('em','stw off', opened.createdAt ? formatDateTime(opened.createdAt) : '')));
+        detail.lines.forEach(function(entry){
+          var buttons = actionButtons(entry.buttons);
+          list.appendChild(line(entry.illo, entry.title, entry.meta, buttons));
+        });
+        if(!detail.lines.length && detail.done) list.appendChild(line('ob-checklist', detail.done, ''));
+        if(pageBtn && notificationPageShown(detail.page)){
+          pageBtn.hidden = false; pageBtn.textContent = 'Open ' + detail.page.sub;
+          pageBtn.onclick = function(){ notificationOpenId = ''; closeNotificationDigest(); jumpToSection(detail.page.tab, detail.page.sub); };
+        }
+        return;
+      }
       if(!items.length){
         list.appendChild(line('ob-bell', 'Nothing yet', ''));
         return;
@@ -15338,18 +15430,15 @@
         var when = item.createdAt ? formatDateTime(item.createdAt) : '';
         var row = line(notificationDigestVisual(item).illo, item.title || 'Notification', item.body || '', make('em','stw ' + (isUnread ? 'new' : 'off'), (isUnread ? 'New' + (when ? ' · ' : '') : '') + when));
         if(isUnread) row.classList.add('is-unread');
-        var target = notificationDigestTarget(item);
-        // opening a line marks it read, as in the owner portal; one with somewhere to go takes you there
-        if(isUnread || target){
-          row.setAttribute('role', 'button');
-          row.setAttribute('tabindex', '0');
-          var go = function(){
-            if(isUnread && item.id) markNotificationRead(item.id);
-            if(target){ closeNotificationDigest(); jumpToSection(target.tab, target.sub); }
-          };
-          row.addEventListener('click', go);
-          row.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
-        }
+        // opening a line marks it read and shows it in this window, with its action when it needs one
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
+        var go = function(){
+          notificationOpenId = String(item.id || '');
+          if(isUnread && item.id) markNotificationRead(item.id); else renderNotificationDigest();
+        };
+        row.addEventListener('click', go);
+        row.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
         list.appendChild(row);
       });
     }
@@ -15397,6 +15486,7 @@
     function openNotificationDigest(){
       var panel = document.getElementById('notificationDigest');
       if(!panel) return;
+      notificationOpenId = '';
       renderNotificationDigest();
       panel.hidden = false;
       panel.classList.add('open');
@@ -15592,6 +15682,7 @@
       if(ev.target.id === 'commandPaletteBackdrop') closeCommandPalette();
     });
     document.getElementById('notificationDigestClose').addEventListener('click',closeNotificationDigest);
+    document.getElementById('notificationDigestBack').addEventListener('click',function(){ notificationOpenId = ''; renderNotificationDigest(); });
     document.getElementById('notificationDigestMarkAll').addEventListener('click',markAllNotificationsRead);
     document.getElementById('portalStatusFilter').addEventListener('change',function(){
       filterCurrentPanel(document.getElementById('portalSearch').value);

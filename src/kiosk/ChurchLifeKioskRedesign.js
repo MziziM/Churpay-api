@@ -796,8 +796,6 @@ function KidsScreen(props) {
               ))}
               {!selected.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("Tap each child staying today.")}</Text> : null}
             </View>
-            <Lab>{t("Checked in by")}</Lab>
-            <ChipsRow seg options={[{ key: "USHER", label: t("Usher") }, { key: "TEACHER", label: t("Teacher") }]} value={childrenMethod} onChange={setChildrenMethod} />
             <Pressable onPress={onPickup}><Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Collecting instead?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Pickup and release")}</Text></Text></Pressable>
             <View style={{ flex: 1 }} />
             <Big tone="teal" label={childrenSubmitting ? t("Checking in…") : t(selected.length === 1 ? tk("Check in 1 child") : selected.length ? tk("Check in {n} children") : tk("Check in children"), { n: selected.length })} onPress={onChildrenCheckIn} disabled={childrenSubmitting || !selected.length} />
@@ -812,7 +810,7 @@ function KidsScreen(props) {
         <Big tone="teal" label={childrenSubmitting ? t("Checking in…") : t("Check in this child")} disabled={childrenSubmitting || !String(walkInChildName || "").trim() || !String(walkInGuardianName || "").trim() || String(walkInGuardianPhone || "").replace(/\D/g, "").length < 9} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} />
         <Big tone="ghost" label={t("Cancel")} onPress={() => setWalkInOpen(false)} />
       </Sheet>
-      <CameAloneSheet visible={aloneOpen} onClose={() => setAloneOpen(false)} service={selectedService} method={childrenMethod} onChanged={props.onKidsChanged} kidBands={props.kidBands} onAttachKidBand={props.onAttachKidBand} />
+      <CameAloneSheet visible={aloneOpen} onClose={() => setAloneOpen(false)} service={selectedService} services={props.kioskServices} onChanged={props.onKidsChanged} kidBands={props.kidBands} onAttachKidBand={props.onAttachKidBand} />
     </>
   );
 }
@@ -822,9 +820,19 @@ function KidsScreen(props) {
 // a child who has been before is one tap to check in, a new child is saved with only a name (age, where they live and
 // an adult at home can be added). After the service the same list lets each child go home: the teacher taps
 // "Going home", nobody collects. Children arrive together, so the sheet stays open for the next one.
-export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", onChanged, kidBands, onAttachKidBand }) {
+export function CameAloneSheet({ visible, onClose, service, services, onChanged, kidBands, onAttachKidBand }) {
   const k = useK();
-  const serviceId = String(service?.id || "");
+  // Founder 2026-11-21: "on children check in we cant check in children that came alone only can be registered". The
+  // sheet checked in to the service chosen elsewhere on the desk; with none chosen the child was saved and the check-in
+  // stopped with nothing to show why. It now holds the service itself: the desk's own, or the only one there is, or it
+  // asks which. With no service to check in to it says so and still saves the child.
+  const method = "TEACHER"; // children are checked in by teachers (founder 2026-11-21)
+  const open = (Array.isArray(services) ? services : []).filter((s) => s && s.id);
+  const [pickedServiceId, setPickedServiceId] = useState("");
+  const chosen = service?.id ? service : open.find((s) => String(s.id) === pickedServiceId) || (open.length === 1 ? open[0] : null);
+  const serviceId = String(chosen?.id || "");
+  const mustChoose = !serviceId && open.length > 1;
+  const noService = !serviceId && !open.length;
   const [name, setName] = useState("");
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -871,7 +879,7 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
   }, [visible]);
   const checkIn = async (child) => {
     if (busy) return false;
-    if (!serviceId) { setError(t("Select a service first.")); return false; }
+    if (!serviceId) { setError(noService ? t("No service is open for check-in.") : t("Choose the service first.")); return false; }
     setBusy(child.id); setError(""); setDone("");
     let checkedIn = null;
     try {
@@ -909,7 +917,13 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
     try {
       const res = await createAdminChildAlone({ childName: typed, age, homeArea, adultName, adultPhone, another: twin });
       setBusy("");
-      if (res?.child?.id) await checkIn(res.child);
+      if (res?.child?.id && serviceId) await checkIn(res.child);
+      else if (res?.child?.id) {
+        // saved, and said so: there is no service to check in to yet
+        setDone(t("{name} is saved.", { name: firstName(res.child.childName) || t("Child") }));
+        setName(""); setAdding(false); setAge(""); setHomeArea(""); setAdultName(""); setAdultPhone(""); setTwin(false);
+        void load("");
+      }
     } catch (e) {
       setBusy("");
       if (String(e?.code || "").toUpperCase() === "CHILD_ALREADY_SAVED") { setTwin(true); setError(t("{name} is already saved. Tap them in the list, or add another child with this name.", { name: typed })); return; }
@@ -924,6 +938,14 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
   return (
     <Sheet visible={visible} onClose={onClose}>
       <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(26) }}>{t("Came alone")}</Text>
+      {serviceId ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{serviceLabel(chosen) || serviceName(chosen)}</Text> : null}
+      {mustChoose ? (
+        <View style={{ gap: k(8) }}>
+          <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{t("Which service?")}</Text>
+          <ChipsRow options={open.slice(0, 6).map((s) => ({ key: String(s.id), label: serviceLabel(s) || serviceName(s) }))} value={pickedServiceId} onChange={(v) => { setPickedServiceId(String(v || "")); setError(""); }} />
+        </View>
+      ) : null}
+      {noService ? <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(15) }}>{t("No service is open for check-in.")}</Text> : null}
       <Field label={t("Child's full name")} value={name} onChangeText={(v) => { setName(v); setTwin(false); setError(""); }} placeholder={t("Name")} />
       {done ? <Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(15) }}>{done}</Text> : null}
       {error ? <Text style={{ color: C.artDark || C.ink, fontFamily: F.medium, fontSize: k(15) }}>{error}</Text> : null}
@@ -944,7 +966,7 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
                 {here && bandsOn && !child.bandCode ? pill(t("Band"), () => { setError(""); setDone(""); setBandRow({ id: child.openCheckInId, childName: child.childName, bandCode: "" }); }, { ink: true, disabled: !!busy }) : null}
                 {here
                   ? pill(busy === child.id ? t("Saving…") : t("Going home"), () => void goHome(child), { ink: true, disabled: !!busy })
-                  : pill(busy === child.id ? t("Checking in…") : t("Check in"), () => void checkIn(child), { disabled: !!busy })}
+                  : pill(busy === child.id ? t("Checking in…") : t("Check in"), () => void checkIn(child), { disabled: !!busy || !serviceId })}
               </View>
             );
           })}
@@ -965,7 +987,7 @@ export function CameAloneSheet({ visible, onClose, service, method = "TEACHER", 
       {bandRow
         ? <Big tone="teal" label={t("Next child")} onPress={() => setBandRow(null)} />
         : adding
-        ? <Big tone="teal" label={busy === "new" ? t("Saving…") : twin ? t("Add another child with this name") : t("Save and check in")} disabled={!!busy || typed.length < 2} onPress={() => void save()} />
+        ? <Big tone="teal" label={busy === "new" ? t("Saving…") : twin ? t("Add another child with this name") : serviceId ? t("Save and check in") : t("Save")} disabled={!!busy || typed.length < 2 || mustChoose} onPress={() => void save()} />
         : <Big tone="teal" label={t("Add a new child")} disabled={!!busy || typed.length < 2} onPress={() => { setAdding(true); setError(""); setDone(""); }} />}
       {bandRow ? null : <Big tone="ghost" label={adding ? t("Back to the list") : t("Close")} onPress={() => (adding ? (setAdding(false), setTwin(false), setError("")) : onClose())} />}
     </Sheet>
