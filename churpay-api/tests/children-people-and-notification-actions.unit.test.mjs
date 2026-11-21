@@ -102,3 +102,16 @@ test("People, Children has a search box that narrows the list as you type (found
   assert.match(people, /input\.addEventListener\('input', draw\);/);
   assert.match(people, /q\.length \? 'No child matches that\.' : /);
 });
+
+test("the app's pop-ups move up above the keyboard while typing (founder 2026-11-21, on Came alone)", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  const sheet = kiosk.slice(kiosk.indexOf("function Sheet({ visible, onClose, children, width = 520 }) {"), kiosk.indexOf("/* ---------- 1. Idle ---------- */"));
+  // the screen is edge to edge on Android, so the keyboard comes up over the app: the pop-up makes its own room
+  assert.match(sheet, /<KeyboardAvoidingView behavior="padding" style=\{\{ flex: 1, backgroundColor: "rgba\(18,21,20,0\.38\)" \}\}>/);
+  assert.match(sheet, /justifyContent: typing \? "flex-start" : "center"/);
+  assert.match(sheet, /Keyboard\.addListener\(ios \? "keyboardWillShow" : "keyboardDidShow", \(\) => setTyping\(true\)\)/);
+  assert.match(sheet, /return \(\) => \{ show\.remove\(\); hide\.remove\(\); \};/);
+  assert.match(kiosk, /import \{[^}]*KeyboardAvoidingView,[^}]*Platform,[^}]*\} from "react-native";/);
+  // still never closes on a tap outside
+  assert.doesNotMatch(sheet, /onPress=\{onClose\}/);
+});

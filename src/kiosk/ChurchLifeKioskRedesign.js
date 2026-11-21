@@ -3,7 +3,7 @@
 // Every size below is the prototype's pixel value passed through k(), which scales from the 1200pt frame.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { SkeletonCards } from "../components/ui/skeleton";
-import { ActivityIndicator, Alert, Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
@@ -445,12 +445,27 @@ function PinPad({ value, onChange, disabled = false }) {
 
 function Sheet({ visible, onClose, children, width = 520 }) {
   const k = useK();
+  const insets = useSafeAreaInsets();
+  // Founder 2026-11-21, on Came alone: "when typing name it does not go up so the name doesn't hide by the keyboard".
+  // The pop-up sat in the middle of the screen and the keyboard came up over the box being typed in. While the keyboard
+  // is up the pop-up now sits at the top of the space left above it, so its title and the box being typed in stay in
+  // sight; when the keyboard goes it returns to the middle.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (!visible) { setTyping(false); return undefined; }
+    const ios = Platform.OS === "ios";
+    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () => setTyping(true));
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setTyping(false));
+    return () => { show.remove(); hide.remove(); };
+  }, [visible]);
   // pop-ups sit in the middle, white, and never close on a tap outside (founder rule)
   return (
     <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: k(24), backgroundColor: "rgba(18,21,20,0.38)" }}>
-        <View style={{ width: "100%", maxWidth: k(Math.max(width, 600)), backgroundColor: C.card, borderRadius: k(30), padding: k(28), gap: k(14) }}>{children}</View>
-      </View>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: "rgba(18,21,20,0.38)" }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: typing ? "flex-start" : "center", padding: k(24), paddingTop: typing ? Math.max(k(24), insets.top + k(12)) : k(24) }}>
+          <View style={{ width: "100%", maxWidth: k(Math.max(width, 600)), backgroundColor: C.card, borderRadius: k(30), padding: k(28), gap: k(14) }}>{children}</View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -952,7 +967,7 @@ export function CameAloneSheet({ visible, onClose, service, services, onChanged,
       {bandRow ? (
         <BandRow row={bandRow} onAttach={attachBand} />
       ) : !adding ? (
-        <ScrollView style={{ maxHeight: k(300) }} contentContainerStyle={{ gap: k(8) }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ maxHeight: k(300) }} contentContainerStyle={{ gap: k(8) }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
           {loading && !rows.length ? <SkeletonCards count={2} /> : null}
           {rows.map((child) => {
             const here = !!child.openCheckInId;
