@@ -163,3 +163,26 @@ test("the kiosk start screen has Printer and Sign out as buttons too; the menu s
   assert.doesNotMatch(kiosk, /ellipsis-horizontal/);
   assert.equal((kiosk.match(/onLongPress=\{\(\) => setMenuOpen\(true\)\}/g) || []).length, 2);
 });
+
+// Founder 2026-11-21: "remove explanations" -> asked where -> "Whole kiosk".
+test("the kiosk has no explanation lines; safety, consent, privacy and money lines stay", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  for (const gone of ["Members and families", "Drop off and pick up", "Release to a guardian", "Visitor, or a decision today", "Staff, after the service",
+    "Check in a child who isn't on Churpay", "A child with no adult today", "Walk-in, not on this list", "Tap each child staying today.",
+    "Hold the band's QR code up to the camera.", "They open Profile › My Churpay pass", "Show it at pickup, or the usher scans it.",
+    "The children and their registered guardian show here once the code matches.", "To give and check in from your phone",
+    "The new-converts team follows up", "We'll send a link now, with a thank-you", "An usher will walk you in", "Today you're our guest",
+    "In the app, or on WhatsApp if it's closed", "Ask again, or register them as a new visitor", "tick each one you find",
+    "everything not in a ticked envelope", "Count everything as loose cash per fund.", "Reconcile against the count in the portal."]) {
+    assert.ok(!kiosk.includes(gone), gone);
+  }
+  for (const kept of ["Call the kids lead. Never release on a name alone.", "Nobody here may collect yet. Call the kids lead.",
+    "Visiting family. Ask their name and phone, then tap to confirm.", "Give this code to the guardian. They show it at pickup, with their name and phone.",
+    "A thank-you, service times and events. Reply STOP any time.", "The pass shares a name and a home church. Nothing else.",
+    "Their name shows only if they say yes", "Both counters confirm with their own PIN.", "Note it for the count. Nothing is booked here."]) {
+    assert.ok(kiosk.includes(kept), kept);
+  }
+  // a line with nothing to say leaves no empty space
+  assert.match(kiosk, /\{pickup\?\.visitor \? <Text/);
+  assert.match(kiosk, /\{line \? <Text style=\{\{ color: "#FFFFFF"/);
+});

@@ -472,10 +472,10 @@ function Sheet({ visible, onClose, children, width = 520 }) {
 function IdleScreen({ landscape, deviceMode, service, services, onPick, profile, look }) {
   const k = useK();
   const tiles = [
-    deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: t("Check in"), sub: t("Members and families"), first: true } : { key: "children", icon: "ob-child", title: t("Kids church"), sub: t("Drop off and pick up"), first: true },
-    deviceMode !== "KIDS" ? { key: "children", icon: "ob-child", title: t("Kids church"), sub: t("Drop off and pick up") } : { key: "pickup", icon: "ob-qr", title: t("Pickup"), sub: t("Release to a guardian") },
-    { key: "register", icon: "ob-cert", title: t("I'm new here"), sub: t("Visitor, or a decision today") },
-    deviceMode === "DOOR" ? { key: "cashCount", icon: "ob-coins", title: t("Count offering"), sub: t("Staff, after the service"), soft: true } : { key: "members", icon: "ob-people", title: t("Check in"), sub: t("Members and families") },
+    deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: t("Check in"), first: true } : { key: "children", icon: "ob-child", title: t("Kids church"), first: true },
+    deviceMode !== "KIDS" ? { key: "children", icon: "ob-child", title: t("Kids church") } : { key: "pickup", icon: "ob-qr", title: t("Pickup") },
+    { key: "register", icon: "ob-cert", title: t("I'm new here") },
+    deviceMode === "DOOR" ? { key: "cashCount", icon: "ob-coins", title: t("Count offering"), soft: true } : { key: "members", icon: "ob-people", title: t("Check in") },
   ];
   const today = new Date().toDateString();
   const dayServices = (services || []).filter((s) => new Date(s?.startsAt || s?.startTime || 0).toDateString() === today);
@@ -772,14 +772,14 @@ function KidsScreen(props) {
               {!parent ? (
                 // visitors (2026-09-26): a child whose family isn't on Churpay used to have no way in; the tile only showed after a parent was found
                 <View style={{ flexDirection: "row", gap: k(12) }}>
-                  <Tile dashed title={t("Visiting family?")} sub={t("Check in a child who isn't on Churpay")} onPress={() => { onOpenWalkIn && onOpenWalkIn(); setWalkInOpen(true); }} />
-                  <Tile dashed title={t("Came alone?")} sub={t("A child with no adult today")} onPress={() => setAloneOpen(true)} />
+                  <Tile dashed title={t("Visiting family?")} onPress={() => { onOpenWalkIn && onOpenWalkIn(); setWalkInOpen(true); }} />
+                  <Tile dashed title={t("Came alone?")} onPress={() => setAloneOpen(true)} />
                 </View>
               ) : null}
               {(parent ? pairs : []).map((pair, i) => (
                 <View key={i} style={{ flexDirection: "row", gap: k(12) }}>
                   {pair.map((item) => {
-                    if (item.kind === "add") return <Tile key="add" dashed title={t("Add a child")} sub={t("Walk-in, not on this list")} onPress={() => { onOpenWalkIn && onOpenWalkIn(); setWalkInOpen(true); }} />;
+                    if (item.kind === "add") return <Tile key="add" dashed title={t("Add a child")} onPress={() => { onOpenWalkIn && onOpenWalkIn(); setWalkInOpen(true); }} />;
                     const child = item.child;
                     const key = childKey(child);
                     const youth = isYouth(child);
@@ -807,7 +807,6 @@ function KidsScreen(props) {
                   <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{roomName(child, selectedService)}</Text>
                 </View>
               ))}
-              {!selected.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("Tap each child staying today.")}</Text> : null}
             </View>
             <View style={{ flex: 1 }} />
             {/* founder 2026-11-21: "pick up and release should be a button" (it was a line of underlined words) */}
@@ -1054,7 +1053,6 @@ function BandRow({ row, onAttach }) {
         visible={scanning}
         startFacing="back"
         title={t("Scan the band on {name}", { name: firstName(row.childName) || t("the child") })}
-        line={t("Hold the band's QR code up to the camera.")}
         onClose={() => setScanning(false)}
         onScanned={(data) => { setScanning(false); void save(data); }}
       />
@@ -1086,7 +1084,7 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
             <View style={{ flex: 1, minWidth: 0, gap: k(4) }}>
               <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15) }}>{family ? t("Pickup code · {family} family", { family }) : t("Pickup code")}</Text>
               <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: "#FFFFFF", fontFamily: F.semi, fontSize: k(96), lineHeight: k(100), letterSpacing: k(8) }}>{token || "—"}</Text>
-              <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15), maxWidth: k(420) }}>{pickup?.visitor ? t("Give this code to the guardian. They show it at pickup, with their name and phone.") : t("Show it at pickup, or the usher scans it. It's also in the parent's Churpay app.")}</Text>
+              {pickup?.visitor ? <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15), maxWidth: k(420) }}>{pickup?.visitor ? t("Give this code to the guardian. They show it at pickup, with their name and phone.") : ""}</Text> : null}
             </View>
             {qr ? <View style={{ padding: k(8), borderRadius: k(14), backgroundColor: "#FFFFFF" }}><QRCode value={qr} size={k(104)} /></View> : null}
           </View>
@@ -1271,7 +1269,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
               )}
             </View>
           ) : (
-            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("The children and their registered guardian show here once the code matches.")}</Text>
+            null
           )}
           </ScrollView>
           {/* founder 2026-11-21: "on pick up and release we dont have back button" */}
@@ -1422,7 +1420,7 @@ function VisitorScreen(props) {
               <Illo id="ob-qr" width={k(48)} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{t("And send me the Churpay app link")}</Text>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("To give and check in from your phone")}</Text>
+                
               </View>
               <Ionicons name={registerAppInvite ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerAppInvite ? C.tealDeep : C.faint} />
             </Pressable>
@@ -1442,10 +1440,10 @@ function VisitorScreen(props) {
               mode === "decision"
                 ? { icon: "il-give", title: t("Welcome to the family"), sub: t("Recorded as a first-time decision today") }
                 : { icon: "ob-people", title: t("You're checked in"), sub: serviceLabel(selectedService) || serviceName(selectedService) },
-              { icon: "ob-cal", title: t("A call this week"), sub: mode === "decision" ? t("The new-converts team follows up") : t("From the pastor's team") },
-              registerKeepInTouch && hasPhone && registerAppInvite ? { icon: "ob-qr", title: t("The Churpay app"), sub: t("We'll send a link now, with a thank-you") } : null,
+              { icon: "ob-cal", title: t("A call this week") },
+              registerKeepInTouch && hasPhone && registerAppInvite ? { icon: "ob-qr", title: t("The Churpay app") } : null,
               registerKeepInTouch && hasPhone && !registerAppInvite ? { icon: "ob-chat", title: t("A thank-you tomorrow"), sub: t("On WhatsApp, from {church}", { church }) } : null,
-              registerKeepInTouch && hasPhone ? { icon: "ob-cal", title: t("An invite before next Sunday"), sub: t("On WhatsApp, on Friday") } : null,
+              registerKeepInTouch && hasPhone ? { icon: "ob-cal", title: t("An invite before next Sunday") } : null,
             ].filter(Boolean).map((row) => (
               <View key={row.title} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(12), paddingHorizontal: k(14) }}>
                 <Illo id={row.icon} width={k(48)} />
@@ -1483,10 +1481,10 @@ function VisitorOk({ saved, onDone }) {
         line={line}
         minis={
           saved?.decisionOnly
-            ? [{ icon: "ob-cal", title: t("A call this week"), sub: t("From the new-converts team") }]
+            ? [{ icon: "ob-cal", title: t("A call this week") }]
             : [
-                saved?.cameWith ? { icon: "ob-people", title: t("Sit with the {cameWith} row", { cameWith: surname(saved.cameWith) }), sub: t("An usher will walk you in") } : { icon: "ob-people", title: t("Sit anywhere you like"), sub: t("An usher will walk you in") },
-                { icon: "ob-gift", title: t("No pressure to give"), sub: t("Today you're our guest") },
+                saved?.cameWith ? { icon: "ob-people", title: t("Sit with the {cameWith} row", { cameWith: surname(saved.cameWith) }) } : { icon: "ob-people", title: t("Sit anywhere you like") },
+                { icon: "ob-gift", title: t("No pressure to give") },
               ]
         }
         autoLine={t("Next person in {n}…", { n: saved?.countdown ?? 4 })}
@@ -1553,7 +1551,7 @@ function PassScanner({ visible, onClose, onScanned, title, line, startFacing = "
         <View pointerEvents="none" style={{ position: "absolute", top: k(40), left: 0, right: 0, alignItems: "center" }}>
           <View style={{ backgroundColor: "rgba(27,36,48,0.82)", borderRadius: k(22), paddingVertical: k(16), paddingHorizontal: k(28), alignItems: "center", gap: k(4) }}>
             <Text style={{ color: "#FFFFFF", fontFamily: F.semi, fontSize: k(28) }}>{title || t("Scan their Churpay pass")}</Text>
-            <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(16) }}>{line || t("They open Profile › My Churpay pass and hold it up to the camera.")}</Text>
+            {line ? <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(16) }}>{line}</Text> : null}
           </View>
         </View>
         <View style={{ position: "absolute", left: k(40), right: k(40), bottom: k(40), flexDirection: "row", gap: k(12), justifyContent: "center" }}>
@@ -1665,8 +1663,8 @@ function VisitingAskScreen({ landscape, ask, churchName, busy, error, onConfirme
   const steps = [
     { icon: "ob-qr", title: t("Asked at {askedAt}", { askedAt }), sub: `"${t("Check in at {church}?", { church })}"` },
     waiting
-      ? { icon: "ob-people", title: t("Waiting for yes"), sub: t("In the app, or on WhatsApp if it's closed") }
-      : { icon: "ob-people", title: t("No yes yet"), sub: t("Ask again, or register them as a new visitor") },
+      ? { icon: "ob-people", title: t("Waiting for yes") }
+      : { icon: "ob-people", title: t("No yes yet") },
   ];
   return (
     <Split
@@ -1734,7 +1732,7 @@ function VisitingOk({ done, service, churchName, onDone }) {
         line={line}
         minis={[
           { icon: "ob-church", title: t("Your details stayed home"), sub: t("{church} sees your name and church only", { church: churchName || t("This church") }) },
-          { icon: "ob-gift", title: t("No pressure to give"), sub: t("Today you're our guest") },
+          { icon: "ob-gift", title: t("No pressure to give") },
         ]}
         autoLine={t("Next person in {n}…", { n: 4 })}
       />
@@ -1903,7 +1901,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
             </View>
             {envelopeList && envelopeList.length ? (
               <>
-                <Lab>{t("Envelopes members recorded · tick each one you find")}</Lab>
+                <Lab>{t("Envelopes members recorded")}</Lab>
                 {envelopeList.map((env) => {
                   const on = !!found[env.id];
                   return (
@@ -1920,7 +1918,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
                 })}
               </>
             ) : null}
-            <Lab>{envelopeList && envelopeList.length ? t("Loose cash per fund · everything not in a ticked envelope") : t("Amount per fund")}</Lab>
+            <Lab>{envelopeList && envelopeList.length ? t("Loose cash per fund") : t("Amount per fund")}</Lab>
             {(funds || []).map((fund) => {
               const filled = Number(String(amounts[fund.id] || "0").replace(",", ".")) > 0;
               return (
@@ -1951,12 +1949,11 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
                 {envelopeList ? (
                   <>
                     <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{envelopeList.length ? t("{a} of {b} found · {amount}", { a: foundEnvelopes.length, b: envelopeList.length, amount: money(envelopeCents) }) : t("No envelopes recorded for this service")}</Text>
-                    <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{envelopeList.length ? t("Loose cash {amount} · an envelope not ticked stays with the church to check", { amount: money(looseCents) }) : t("Count everything as loose cash per fund.")}</Text>
+                    {envelopeList.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{envelopeList.length ? t("Loose cash {amount} · an envelope not ticked stays with the church to check", { amount: money(looseCents) }) : ""}</Text> : null}
                   </>
                 ) : (
                   <>
                     <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{t(Number(envelopeTally?.count || 0) === 1 ? tk("1 envelope · {amount} expected") : tk("{n} envelopes · {amount} expected"), { n: Number(envelopeTally?.count || 0), amount: money(envelopeTally?.cents || 0).replace(",00", "") })}</Text>
-                    <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{t("Reconcile against the count in the portal.")}</Text>
                   </>
                 )}
               </View>

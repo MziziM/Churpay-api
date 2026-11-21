@@ -112,7 +112,8 @@ test("door confirmation: charcoal frame with kids-church and next-event cards, e
 test("kids: steps, parent card, child tiles, rooms side, already-present children reuse the family code", () => {
   assert.match(kioskSource, /\["Parent", "Children", "Done"\]/);
   assert.match(kioskSource, /Change parent/);
-  assert.match(kioskSource, /dashed title="Add a child" sub="Walk-in, not on this list"/);
+  // 2026-11-21 (founder: "remove explanations", whole kiosk): the tile keeps its title, the line under it is gone
+  assert.match(kioskSource, /dashed title="Add a child" onPress=/);
   assert.match(kioskSource, /Youth · checks in at the door/);
   assert.match(appSource, /existingCheckIns\.push\(result\.checkIn\)/);
   assert.match(appSource, /token: String\(existing\?\.pickup\?\.token \|\| existing\?\.pickupToken \|\| ""\)\.trim\(\)/);
