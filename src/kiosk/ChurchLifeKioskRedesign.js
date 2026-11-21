@@ -811,8 +811,9 @@ function KidsScreen(props) {
               ))}
               {!selected.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("Tap each child staying today.")}</Text> : null}
             </View>
-            <Pressable onPress={onPickup}><Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{t("Collecting instead?")} <Text style={{ color: C.tealDeep, fontFamily: F.semi, textDecorationLine: "underline" }}>{t("Pickup and release")}</Text></Text></Pressable>
             <View style={{ flex: 1 }} />
+            {/* founder 2026-11-21: "pick up and release should be a button" (it was a line of underlined words) */}
+            <Big tone="ghost" label={t("Pickup and release")} onPress={onPickup} />
             <Big tone="teal" label={childrenSubmitting ? t("Checking in…") : t(selected.length === 1 ? tk("Check in 1 child") : selected.length ? tk("Check in {n} children") : tk("Check in children"), { n: selected.length })} onPress={onChildrenCheckIn} disabled={childrenSubmitting || !selected.length} />
           </>
         }

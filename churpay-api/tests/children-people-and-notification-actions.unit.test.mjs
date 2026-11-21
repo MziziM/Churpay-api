@@ -115,3 +115,9 @@ test("the app's pop-ups move up above the keyboard while typing (founder 2026-11
   // still never closes on a tap outside
   assert.doesNotMatch(sheet, /onPress=\{onClose\}/);
 });
+
+test("the kids screen: Pickup and release is a button, not a line of underlined words (founder 2026-11-21)", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  assert.match(kiosk, /<Big tone="ghost" label=\{t\("Pickup and release"\)\} onPress=\{onPickup\} \/>/);
+  assert.doesNotMatch(kiosk, /textDecorationLine: "underline" \}\}>\{t\("Pickup and release"\)\}/);
+});
