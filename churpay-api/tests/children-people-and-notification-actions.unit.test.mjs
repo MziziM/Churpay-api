@@ -91,3 +91,14 @@ test("People, Children opens with the People pages' blocks, not a bare row of fi
   const people = portal.slice(portal.indexOf("    function renderChildProfilesPage(card){"), portal.indexOf("    function renderChildrenPage(card){"));
   assert.doesNotMatch(people, /renderMiniCard\(/);
 });
+
+test("People, Children has a search box that narrows the list as you type (founder 2026-11-21)", () => {
+  const people = portal.slice(portal.indexOf("    function renderChildProfilesPage(card){"), portal.indexOf("    // Church Life, Children: Sunday's desk"));
+  assert.match(people, /var form = make\('form','drawer-form directory-search'\);/);
+  assert.match(people, /input\.placeholder = 'Child, parent or phone';/);
+  // by the child, the parent or adult at home, the phone, the grade, or "comes alone"; every word typed must match
+  assert.match(people, /row\.comesAlone \? 'comes alone' : ''/);
+  assert.match(people, /return q\.every\(function\(w\)\{ return hay\.indexOf\(w\) >= 0; \}\);/);
+  assert.match(people, /input\.addEventListener\('input', draw\);/);
+  assert.match(people, /q\.length \? 'No child matches that\.' : /);
+});

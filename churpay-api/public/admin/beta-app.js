@@ -7008,7 +7008,24 @@
     function renderChildProfilesPage(card){
       var profiles = firstArrayValue(live.childrenHousehold, ['children']).slice(0,200);
       // the figures are in the block above the list (subPeopleChildren in beta-sunset.js), as on the other People pages
-      appendGeneratedTable(card, [
+      // a search box as Members and Visitors have (founder 2026-11-21: "next week how do i search for child that came
+      // alone?"): the list narrows as you type, by the child's name, the parent or adult at home, the phone, the grade,
+      // or "comes alone"
+      var form = make('form','drawer-form directory-search');
+      form.setAttribute('role','search');
+      form.setAttribute('aria-label','Search children');
+      var label = make('label','');
+      label.appendChild(make('span','','Search children'));
+      var input = make('input',''); input.type = 'search'; input.placeholder = 'Child, parent or phone'; input.value = renderChildProfilesPage.search || ''; label.appendChild(input);
+      form.appendChild(label); card.appendChild(form);
+      var listHost = make('div',''); card.appendChild(listHost);
+      var wordsOf = function(row){ return [row.childName, row.childMemberName, row.parentMemberName, row.parentName, row.emergencyContactName, row.emergencyContactPhone, row.parentPhone, row.parentEmail, row.homeArea, row.schoolGrade, row.comesAlone ? 'comes alone' : ''].filter(Boolean).join(' ').toLowerCase(); };
+      var draw = function(){
+        var q = String(input.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+        renderChildProfilesPage.search = input.value;
+        var shown = q.length ? profiles.filter(function(row){ var hay = wordsOf(row); return q.every(function(w){ return hay.indexOf(w) >= 0; }); }) : profiles;
+        clear(listHost);
+      appendGeneratedTable(listHost, [
         {label:'Child', render:function(row){ return row.childName || row.childMemberName || 'Child'; }},
         {label:'Parent', render:function(row){ return row.comesAlone ? (row.emergencyContactName || '-') : (row.parentMemberName || row.parentName || '-'); }},
         {label:'Contact', render:function(row){ return row.comesAlone ? (row.emergencyContactPhone || row.homeArea || '-') : ([row.parentPhone, row.parentEmail].filter(Boolean).join(' · ') || '-'); }},
@@ -7019,7 +7036,11 @@
           {label:'Check in', action:'child-alone-checkin', id:row.id, hidden:!row.comesAlone},
           {label:'Edit', action:'child-profile-edit', id:row.selectionKey || row.id}
         ]); }}
-      ], profiles, 'No household or walk-in child records yet.');
+      ], shown, q.length ? 'No child matches that.' : 'No household or walk-in child records yet.');
+      };
+      input.addEventListener('input', draw);
+      form.addEventListener('submit', function(ev){ ev.preventDefault(); draw(); });
+      draw();
     }
     // Church Life, Children: Sunday's desk (check-in, pickup, messages to parents)
     function renderChildrenPage(card){
