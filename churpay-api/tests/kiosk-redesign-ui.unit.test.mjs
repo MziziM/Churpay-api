@@ -17,7 +17,6 @@ const screenSource = await readFile(new URL("../../src/components/ui/Screen.js",
 test("kiosk carries the ten locked frames' copy", () => {
   for (const copy of [
     "Welcome home.",
-    "Tap what you're here for.",
     "Who's checking in?",
     "Who's with you today?",
     "Brought an envelope?",

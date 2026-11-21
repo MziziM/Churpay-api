@@ -173,7 +173,9 @@ test("the kiosk has no explanation lines; safety, consent, privacy and money lin
     "The children and their registered guardian show here once the code matches.", "To give and check in from your phone",
     "The new-converts team follows up", "We'll send a link now, with a thank-you", "An usher will walk you in", "Today you're our guest",
     "In the app, or on WhatsApp if it's closed", "Ask again, or register them as a new visitor", "tick each one you find",
-    "everything not in a ticked envelope", "Count everything as loose cash per fund.", "Reconcile against the count in the portal."]) {
+    "everything not in a ticked envelope", "Count everything as loose cash per fund.", "Reconcile against the count in the portal.",
+    // missed the first time (founder: "you didnt remove tap what you're"): short lines are explanations too
+    "Tap what you're here for.", "Phone or surname works too"]) {
     assert.ok(!kiosk.includes(gone), gone);
   }
   for (const kept of ["Call the kids lead. Never release on a name alone.", "Nobody here may collect yet. Call the kids lead.",

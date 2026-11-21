@@ -495,7 +495,6 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick, profile,
       <View style={{ paddingTop: k(56), paddingHorizontal: k(30), paddingBottom: k(28), gap: k(6) }}>
         <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.semi, fontSize: k(20) }}>{churchName}</Text>
         <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(64), lineHeight: k(68), letterSpacing: -k(64) * 0.04 }}>{t("Welcome home.")}</Text>
-        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(18) }}>{t("Tap what you're here for.")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: k(8), marginTop: k(14) }}>
           {pills.map((item) => {
             const on = String(item?.id || "") === String(service?.id || "");
@@ -573,7 +572,7 @@ function DoorScreen(props) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), borderWidth: 1.5, borderColor: C.line, height: k(76), paddingHorizontal: k(20) }}>
               <Ionicons name="search-outline" size={k(24)} color={C.muted} />
               <TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder={t("Name")} placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
-              {memberSearchLoading ? <ActivityIndicator color={C.teal} /> : <Text style={{ color: C.faint, fontFamily: F.regular, fontSize: k(13) }}>{t("Phone or surname works too")}</Text>}
+              {memberSearchLoading ? <ActivityIndicator color={C.teal} /> : null}
             </View>
             <ScrollView contentContainerStyle={{ gap: k(10) }} keyboardShouldPersistTaps="handled">
               {(memberSearchResults?.length ? memberSearchResults : selectedDoorMember ? [selectedDoorMember] : []).slice(0, 6).map((person, _i, shownList) => {
