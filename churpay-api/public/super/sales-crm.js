@@ -359,9 +359,9 @@
       var terms=cardEl(state.canPay?'What a church earns the rep':'What a church earns you','Paid once, when its first invoice clears');
       terms.style.marginTop='14px';
       var tf=make('div','ov-tiles'); tf.style.marginTop='12px'; tf.style.marginBottom='0';
-      [['Growth · monthly',rands(data.rep.growthCents)],['Church+ · monthly',rands(data.rep.churchPlusCents)],['Paid a year upfront',rands(data.rep.annualCents)]].forEach(function(x){ var t=make('div','ov-tile'); t.appendChild(make('span','',x[0])); t.appendChild(make('b','num',x[1])); tf.appendChild(t); });
+      var ct=data.cardTerms||null; [['Growth · monthly',rands(data.rep.growthCents)],['Church+ · monthly',rands(data.rep.churchPlusCents)],['Paid a year upfront',rands(data.rep.annualCents)]].concat(ct?[['Card machine',rands(ct.cardMachineCents)],['Tap on Phone',rands(ct.tapOnPhoneCents)]]:[]).forEach(function(x){ var t=make('div','ov-tile'); t.appendChild(make('span','',x[0])); t.appendChild(make('b','num',x[1])); tf.appendChild(t); });
       terms.appendChild(tf);
-      terms.appendChild(make('p','sales-crm-fine','Starter: no commission until the church moves to a paid plan · Church kit: '+(data.hardwareRate!=null?data.hardwareRate:10)+'% of what Churpay keeps, when the church has paid'));
+      terms.appendChild(make('p','sales-crm-fine','Starter: no commission until the church moves to a paid plan · Church kit: '+(data.hardwareRate!=null?data.hardwareRate:10)+'% of what Churpay keeps, when the church has paid'+(ct?' · Card machine and Tap on Phone: once a church, when its card giving passes '+rands(ct.afterRand*100):'')));
       container.appendChild(terms);
 
       var list=make('section','card'); list.style.marginTop='14px'; list.appendChild(make('h3','','Churches')); list.appendChild(make('div','sub','Each church earns once, when its first paid invoice clears'));
@@ -2920,7 +2920,7 @@
     function openTeam(){
       var p=openPanel('Sales team','Who can own leads. A rep signs in at '+SIGN_IN_URL+' and sees only their own leads.','Owner only'); p.focus(); p.onClose=function(){ loadReps().then(load); };
       var card=make('div','card'); var top=make('div','sales-crm-head'); top.appendChild(make('h3','','People')); var add=make('button','btn primary'); add.type='button'; add.appendChild(icon('plus')); add.appendChild(document.createTextNode(' Add sales rep')); top.appendChild(add); card.appendChild(top);
-      var teamHost=make('div','beta-table-host'); teamHost.id='salesCrmTeamTable'; card.appendChild(teamHost); p.shell.appendChild(card);
+      var teamHost=make('div','beta-table-host sales-team-table'); teamHost.id='salesCrmTeamTable'; card.appendChild(teamHost); p.shell.appendChild(card);
       var calHost=make('div'); p.shell.appendChild(calHost); calendarCard(calHost,state.me);
       var sigHost=make('div'); p.shell.appendChild(sigHost); signatureCard(sigHost,state.me,'Founder and CEO');
       function showPassword(rep, password){

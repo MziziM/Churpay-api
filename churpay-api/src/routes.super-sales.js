@@ -4069,6 +4069,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       hardware,
       hardwareCents: paid ? Number(paid.hardwareCents || 0) : hardwareCents,
       hardwareRate: Number(rep.hardwareBp ?? 1000) / 100,
+      // card giving commission is the same for every rep; sent so the portal shows it beside the plan amounts
+      cardTerms: { afterRand: CARD_COMMISSION_AFTER_RAND, cardMachineCents: CARD_COMMISSION.CARD_MACHINE.cents, tapOnPhoneCents: CARD_COMMISSION.TAP_ON_PHONE.cents },
       bonus: { target: Number(rep.bonusTarget || 0), cents: bonusCents, reached: paid ? bonusCents > 0 : reached, toGo: Math.max(0, Number(rep.bonusTarget || 0) - liveChurches) },
       totalCents: commissionCents + bonusCents + (paid ? Number(paid.hardwareCents || 0) : hardwareCents),
       paid: paid || null,

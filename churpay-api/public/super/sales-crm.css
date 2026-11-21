@@ -588,3 +588,12 @@
 .sales-crm-cal-todo .rows>div{min-width:0}
 .sales-crm-cal-todo .rows>div>span{min-width:0}
 .sales-crm-cal-on{display:block;margin-top:3px;white-space:normal;font-size:11.5px}
+
+/* Sales team table (founder 2026-11-21: 'the ui/ux is off'): with More open the six row buttons sat on one line, pushed
+   the table past the window's edge and squeezed every other column until headings and phone numbers broke over two
+   and three lines. Headings and short values stay on one line; the buttons wrap inside their own column instead. */
+.sales-team-table table th{white-space:nowrap}
+.sales-team-table table td:nth-child(2),.sales-team-table table td:nth-child(5),.sales-team-table table td:nth-child(7),.sales-team-table table td:nth-child(8){white-space:nowrap}
+.sales-team-table table td.beta-list-actions{white-space:normal!important;width:1%}
+.sales-team-table .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end!important;width:300px!important;max-width:300px}
+@media (max-width:1100px){.sales-team-table{overflow-x:auto}.sales-team-table .page-table-actions.beta-row-actions{width:auto!important}}
