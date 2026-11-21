@@ -27141,13 +27141,15 @@
       const qs = new URLSearchParams(window.location.search);
       const loginEmail = String(qs.get("churchLogin") || "").trim();
       const setToken = String(qs.get("setToken") || "").trim();
+      // own=1: a person's own account (a pastor choosing their first password, 2026-11-21), not the church's login
+      const ownAccount = String(qs.get("own") || "") === "1";
       if (!loginEmail || !setToken) return;
       try { window.history.replaceState(null, "", window.location.pathname); } catch (_err) {}
       if (el.identifierInput) el.identifierInput.value = loginEmail;
       for (;;) {
         const pw = await promptAction({
           title: "Set the password",
-          body: `Choose a password for ${loginEmail}. It belongs to the church login, not to your own Churpay account.`,
+          body: ownAccount ? `Choose a password for ${loginEmail}.` : `Choose a password for ${loginEmail}. It belongs to the church login, not to your own Churpay account.`,
           label: "New password (at least 8 characters)",
           placeholder: "",
           value: "",
@@ -27183,7 +27185,7 @@
           showAuthStatus(`Password set. Sign in with ${loginEmail}.`);
           toast("Password set.", "success");
         } catch (err) {
-          showAuthError(`${err.message || "Could not set the password."} If the link is old, ask your church admin to send a new one.`);
+          showAuthError(`${err.message || "Could not set the password."} ${ownAccount ? "If the link is old, press Forgot password." : "If the link is old, ask your church admin to send a new one."}`);
         }
         return;
       }

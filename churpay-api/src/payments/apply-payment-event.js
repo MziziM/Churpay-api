@@ -25,6 +25,7 @@ import {
   buildSuperAdminPaymentSuccessNotifications,
   sendPaymentSuccessNotification,
   sendPaymentFailedNotification,
+  buildChurchGiftNotifications,
 } from "../payment-notification-email.js";
 import { createReceiptToken } from "../routes.receipts.js";
 import { platformFeeFor, readPlatformFeeConfig } from "../platform-fees.js";
@@ -2456,6 +2457,20 @@ export async function applyPaymentEvent(event) {
             });
             result.emails = [...(result.emails || []), emailPayload, ...superAdminCopies];
           }
+          // the church is emailed for every gift, also when the giver has no email and when the gift is anonymous
+          const churchCopies = await buildChurchGiftNotifications(db, {
+            churchId: intent.church_id,
+            giverEmail: memberEmail,
+            churchName: normalize(church?.name),
+            amount: toCurrencyNumber(intent.amount || 0),
+            fundName: normalize(fund?.name),
+            payerName: normalize(transactionPayerName),
+            anonymous: isAnonymousIntent,
+            provider: providerDisplayName,
+            reference: normalize(intent.m_payment_id),
+            createdAt: new Date().toISOString(),
+          }).catch((err) => { console.error("[payment-events] church gift email failed", err?.message || err); return []; });
+          if (churchCopies.length) result.emails = [...(result.emails || []), ...churchCopies];
         } catch (emailErr) {
           console.error("[payment-events] giving receipt email failed", emailErr?.message || emailErr);
         }

@@ -233,6 +233,60 @@ export function buildCashReceiptEmail({
  * Look up a member's email by ID, build the email, and send it.
  * Returns null silently if disabled, no email found, or on error.
  */
+// The church is emailed for every gift (founder 2026-11-21: "why emails dont go to the church when someone gave" ...
+// "notify churches per gift vial email" ... "even if anonymous"). An anonymous gift is emailed too, and the giver is
+// named "Anonymous": the email never carries the name or address of someone who asked not to be named.
+export function buildChurchGiftEmail({ churchName = "", amount, fundName = "", payerName = "", anonymous = false, provider = "", reference = "", createdAt, webBaseUrl }) {
+  const fund = normalize(fundName) || "General";
+  const amountLabel = formatAmount(amount);
+  const giver = anonymous ? "Anonymous" : normalize(payerName) || "Someone";
+  const details = [
+    ["Amount", amountLabel],
+    ["Fund", fund],
+    ["Giver", giver],
+    ["Method", normalize(provider) || "Online"],
+    ["Date", formatEmailDateTime(createdAt) || ""],
+    ["Reference", normalize(reference)],
+  ].filter(([, v]) => v);
+  return buildBrandedInfoEmail({
+    subject: `New gift — ${fund} — ${amountLabel}`,
+    recipientName: normalize(churchName),
+    headline: "A gift came in",
+    intro: anonymous ? `An anonymous gift of ${amountLabel} came in for ${fund}.` : `${giver} gave ${amountLabel} to ${fund}.`,
+    statusPill: "Gift received",
+    details,
+    notes: ["It is in your admin portal under Finance, Transactions, and is paid out to the church's bank account with your next payout."],
+    actionLabel: "Open the portal",
+    actionUrl: `${String(process.env.PUBLIC_BASE_URL || process.env.API_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/admin/`,
+    accent: TEAL,
+    webBaseUrl,
+  });
+}
+
+/** Who at the church is emailed: its own logins (admin@thechurch…) that are switched on; a church with none, its admins. */
+export async function churchGiftEmailRecipients(db, churchId) {
+  const rows = await db.manyOrNone(
+    `select lower(m.email) as email, coalesce(m.account_type, 'PERSONAL') as kind
+       from members m
+      where m.church_id = $1 and m.deleted_at is null and coalesce(m.email, '') <> ''
+        and ((m.account_type = 'OFFICE' and to_jsonb(m)->>'login_disabled_at' is null)
+          or (coalesce(m.account_type, 'PERSONAL') = 'PERSONAL' and lower(coalesce(m.role, 'member')) in ('admin', 'owner')))`,
+    [churchId]
+  );
+  const office = rows.filter((r) => r.kind === "OFFICE").map((r) => r.email);
+  return parseEmailList((office.length ? office : rows.map((r) => r.email)).join(","));
+}
+
+/** The emails to queue for one gift: one per church address, never to the giver's own address. */
+export async function buildChurchGiftNotifications(db, { churchId, giverEmail = "", ...gift }) {
+  if (!isEnabled() || !churchId) return [];
+  const giver = normalize(giverEmail).toLowerCase();
+  const to = (await churchGiftEmailRecipients(db, churchId)).filter((email) => email !== giver);
+  if (!to.length) return [];
+  const payload = buildChurchGiftEmail(gift);
+  return to.map((email) => ({ to: email, ...payload }));
+}
+
 export async function sendPaymentSuccessNotification(db, {
   memberId,
   memberEmail,

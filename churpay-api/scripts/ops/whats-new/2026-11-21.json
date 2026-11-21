@@ -40,5 +40,11 @@
     "title": "Households, easier to work with",
     "body": "Search for a home, open it as its own page, and see members with no home yet. Place them with one button. A profile opens its household.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-21T20:00:00+02:00",
+    "title": "An email for every gift",
+    "body": "Your church login now gets an email for every gift: the amount, the fund and who gave. An anonymous giver is shown as Anonymous.",
+    "audience": "ALL"
   }
 ]

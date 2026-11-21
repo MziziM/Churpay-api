@@ -36,6 +36,7 @@ import {
 import { db } from "./db.js";
 import { ensureUniqueJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
+import { sendPastorWelcome } from "./pastor-welcome-email.js";
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 import { buildChurchGivingNotice } from "./church-giving-notice.js";
 import {
@@ -6773,6 +6774,14 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         },
       };
     }).catch((err) => { if (err?.approvalRefusal) return err.approvalRefusal; throw err; });
+
+    // The pastor's profile was just made with a password nobody knows: they are emailed a link to choose their own
+    // (founder 2026-11-21). After the approval is saved, and never in its way.
+    if (result?.pastor?.status === "created" && result.pastor.memberId) {
+      sendPastorWelcome(db, result.pastor.memberId)
+        .then((r) => { if (!r.sent) console.log("[super/church-onboarding] pastor welcome not sent:", r.why); })
+        .catch((err) => console.error("[super/church-onboarding] pastor welcome", err?.message || err));
+    }
 
     if (result?.notFound) return res.status(404).json({ error: "Onboarding request not found" });
     if (result?.payfastFailed) {
