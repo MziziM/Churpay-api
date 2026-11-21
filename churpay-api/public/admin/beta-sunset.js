@@ -445,7 +445,7 @@
     var l = live(), people = peopleCounts(), kids = kidsSummary(), care = careCounts(), forms = formsSummary();
     var counts = {
       giving: { 'Transactions': first([l.recentMeta && l.recentMeta.total, l.recentMeta && l.recentMeta.count], arr(l.recent).length), 'Cash giving': pendingCash().length, 'Recurring': first([l.recurringGivings && l.recurringGivings.meta && l.recurringGivings.meta.total], arr(l.recurringGivings && l.recurringGivings.recurringGivings).length), 'Funds': arr(l.funds).length, 'Pledges': first([l.pledges && l.pledges.meta && l.pledges.meta.total], arr(l.pledges && l.pledges.pledges).length), '18A': first([l.section18a && l.section18a.summary && l.section18a.summary.certificates, l.section18a && l.section18a.summary && l.section18a.summary.count], arr(l.section18a && l.section18a.donors).length) },
-      people: { 'Members': people.members, 'Visitors': people.visitorsMonth, 'Follow-ups': care.openFollowups, 'Groups': arr(l.groups).length },
+      people: { 'Members': people.members, 'Visitors': people.visitorsMonth, 'Children': arr(l.childrenHousehold && l.childrenHousehold.children).length, 'Follow-ups': care.openFollowups, 'Groups': arr(l.groups).length },
       life: { 'Services': servicesThisWeek().length, 'Children': kids.present, 'Care': care.openFollowups + care.newPrayer, 'Groups': arr(l.groups).length, 'Serving': arr(l.schedules).length },
       forms: { 'Church forms': forms.churchForms, 'Organizer forms': forms.organiserForms, 'Submissions': forms.responses, 'Payments': forms.paymentsTotal ? money(forms.paymentsTotal) : 0 },
       admin: { 'Access': adminCount(), 'Projects': arr(l.projects).length, 'Church Jobs': arr(l.jobs).length }
@@ -1110,6 +1110,27 @@
   function subVisitors() {
     var l = live(); var p = peopleCounts(); var care = careCounts();
     return subwrap('people:visitors', '<div class="nv-grid hy2">' + peopleSideCards(p, care) + '</div>');
+  }
+  /* People, Children (founder 2026-11-21: "children ui/ux on people not matching the tab"): the page had a bare row of
+     figures and a table while Visitors, Follow-ups and Households open with their blocks. Same anatomy now: the figure
+     block, then a block of lines (who was here most recently), then the list. */
+  function subPeopleChildren() {
+    var l = live(); var kids = arr(l.childrenHousehold && l.childrenHousehold.children);
+    var alone = kids.filter(function (k) { return !!k.comesAlone; });
+    var family = kids.filter(function (k) { return !k.comesAlone && String(k.source || 'HOUSEHOLD').toUpperCase() !== 'WALK_IN'; });
+    var visiting = kids.length - alone.length - family.length;
+    var seen = kids.filter(function (k) { return dt(k.lastSeenAt); }).sort(function (a, b) { return dt(b.lastSeenAt) - dt(a.lastSeenAt); }).slice(0, 4);
+    var seenRows = seen.map(function (k) {
+      var who = k.comesAlone ? 'Comes alone' : (k.parentMemberName || k.parentName || '');
+      return row('ob-child', k.childName || k.childMemberName || 'Child', [who, k.schoolGrade].filter(Boolean).join(' · '), 'off', dayShort(dt(k.lastSeenAt)));
+    });
+    if (!seenRows.length) seenRows.push(row('ob-child', 'No check-ins yet', '', 'off', ''));
+    var mix = [family.length + ' with their family', alone.length + ' come alone'].concat(visiting > 0 ? [visiting + ' visiting'] : []).join(' · ');
+    return subwrap('people:children', '<div class="nv-grid hy2">' +
+      card('', 'Children', mix, '<div class="close-num"><b class="num">' + kids.length + '</b><span>on the list</span></div>' +
+        '<div class="rows">' + row('ob-people', 'With their family', family.length + (family.length === 1 ? ' child' : ' children'), 'off', '') + row('ob-child', 'Come alone', alone.length + (alone.length === 1 ? ' child' : ' children'), 'off', '') + (visiting > 0 ? row('ob-greeter', 'Visiting', visiting + (visiting === 1 ? ' child' : ' children'), 'off', '') : '') + '</div>') +
+      card('', 'Last seen', '', '<div class="rows">' + seenRows.join('') + '</div>', go('life', 'Children')) +
+      '</div>');
   }
   function subHouseholds() {
     var l = live(); var hw = l.households; var hs = arr(hw && hw.households); var sg = arr(hw && hw.suggestions);
@@ -1929,7 +1950,7 @@
       card('', 'Form settings', 'Who, where, money', '<div class="rows">' + (function () { var org = !!(form && /organi[sz]er/i.test(String(form.ownerType || form.owner_type || form.scope || ''))); var pay = !!(form && (form.paymentRequired || form.hasPayment || form.paymentsEnabled || num(form.amount || form.fee))); return row('ob-church', 'Owner', org ? (form.ownerName || form.organiserName || 'Organiser') + ' · organiser form' : (churchName() || 'Church') + ' · church form', 'ok', form ? 'Set' : 'Example') + row('ob-people', 'Links to', 'Member and household · check-in list', 'ok', 'On') + row('ob-coins', 'Payments', pay ? 'Paystack · deposits and POP as set on the form' : 'This form takes no money', pay ? 'ok' : 'off', pay ? 'On' : 'Off'); })() + row('ob-cal', 'Closes', form && form.closesAt ? dayWeek(form.closesAt) + (form.capacity ? ' · ' + form.capacity + ' places' : '') : 'No close date', form && form.closesAt ? 'wait' : 'off', form && form.closesAt ? 'Open' : 'Not set') + (function () { var shared = !!(form && (form.shareUrl || form.publicUrl || form.slug || form.publicPath || form.status === 'PUBLISHED' || form.published)); return row('ob-qr', 'Share', shared ? 'One link and QR · WhatsApp ready' : 'Publish the form to get its link and QR', shared ? 'new' : 'off', shared ? 'Ready' : 'Not yet'); })() + '</div>') + '</div>');
   }
 
-  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:transactions': subTransactions, 'giving:payouts': subPayouts, 'giving:expenses': subExpenses, 'giving:assets': subAssets, 'giving:liabilities': subLiabilities, 'giving:payroll': subPayroll, 'giving:budget': subBudget, 'giving:bank-imports': subStatements, 'giving:reports': subReports, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'admin:church-jobs': subJobs, 'people:follow-ups': subFollowups, 'people:groups': subPeopleGroups, 'life:groups': subLifeGroups, 'life:services': subServices, 'life:check-in': subCheckin, 'life:children': subChildren, 'life:care': subCare, 'life:new-converts': subNewConverts, 'life:prayer': subPrayer, 'life:broadcasts': subBroadcasts, 'life:events': subEvents, 'life:insights': subInsights, 'admin:branding': subBranding, 'admin:subscription': subSubscription, 'admin:support': subSupport, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors, 'people:households': subHouseholds };
+  var SUBVIEWS = { 'people:children': subPeopleChildren, 'giving:cash-giving': subCashGiving, 'giving:transactions': subTransactions, 'giving:payouts': subPayouts, 'giving:expenses': subExpenses, 'giving:assets': subAssets, 'giving:liabilities': subLiabilities, 'giving:payroll': subPayroll, 'giving:budget': subBudget, 'giving:bank-imports': subStatements, 'giving:reports': subReports, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'admin:church-jobs': subJobs, 'people:follow-ups': subFollowups, 'people:groups': subPeopleGroups, 'life:groups': subLifeGroups, 'life:services': subServices, 'life:check-in': subCheckin, 'life:children': subChildren, 'life:care': subCare, 'life:new-converts': subNewConverts, 'life:prayer': subPrayer, 'life:broadcasts': subBroadcasts, 'life:events': subEvents, 'life:insights': subInsights, 'admin:branding': subBranding, 'admin:subscription': subSubscription, 'admin:support': subSupport, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors, 'people:households': subHouseholds };
   function actionPageOpen(panel) { var pg = $(':scope > .section-page-generated', panel); return !!(pg && !pg.hidden && pg.getAttribute('data-action-page') === 'true'); }
   function placeSubviews() {
     if (!IS_ADMIN) return;

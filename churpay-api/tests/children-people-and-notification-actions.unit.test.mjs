@@ -78,3 +78,16 @@ test("the app: children are checked in by teachers; the Usher choice is gone", (
     for (const key of ["Which service?", "No service is open for check-in.", "Choose the service first.", "{name} is saved."]) assert.ok(table[key], `${lang}: ${key}`);
   }
 });
+
+test("People, Children opens with the People pages' blocks, not a bare row of figures (founder 2026-11-21)", () => {
+  const sunset = read("public/admin/beta-sunset.js");
+  assert.match(sunset, /var SUBVIEWS = \{ 'people:children': subPeopleChildren,/);
+  const fn = sunset.slice(sunset.indexOf("function subPeopleChildren() {"), sunset.indexOf("function subHouseholds() {"));
+  assert.match(fn, /return subwrap\('people:children', '<div class="nv-grid hy2">' \+/);
+  assert.match(fn, /card\('', 'Children', mix,/);
+  assert.match(fn, /card\('', 'Last seen', '',/);
+  // the tab shows how many children there are, like Members and Visitors
+  assert.match(sunset, /'Children': arr\(l\.childrenHousehold && l\.childrenHousehold\.children\)\.length, 'Follow-ups': care\.openFollowups/);
+  const people = portal.slice(portal.indexOf("    function renderChildProfilesPage(card){"), portal.indexOf("    function renderChildrenPage(card){"));
+  assert.doesNotMatch(people, /renderMiniCard\(/);
+});

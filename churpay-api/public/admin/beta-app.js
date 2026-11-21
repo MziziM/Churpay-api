@@ -7007,11 +7007,7 @@
     // People, Children: who the children are (founder 2026-11-21). The Sunday desk is Church Life, Children.
     function renderChildProfilesPage(card){
       var profiles = firstArrayValue(live.childrenHousehold, ['children']).slice(0,200);
-      renderMiniCard(card, [
-        ['Children', formatCount(profiles.length)],
-        ['With a parent', formatCount(profiles.filter(function(row){ return !row.comesAlone && (row.parentMemberName || row.parentName); }).length)],
-        ['Come alone', formatCount(profiles.filter(function(row){ return !!row.comesAlone; }).length)]
-      ]);
+      // the figures are in the block above the list (subPeopleChildren in beta-sunset.js), as on the other People pages
       appendGeneratedTable(card, [
         {label:'Child', render:function(row){ return row.childName || row.childMemberName || 'Child'; }},
         {label:'Parent', render:function(row){ return row.comesAlone ? (row.emergencyContactName || '-') : (row.parentMemberName || row.parentName || '-'); }},
