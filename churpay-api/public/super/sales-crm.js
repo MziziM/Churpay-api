@@ -285,46 +285,47 @@
   function bigEl(value, note){ var d=make('div','close-num'); d.appendChild(make('b','num',value)); d.appendChild(make('span','',note||'')); return d; }
 
   /* ---- commission: one month for one person. The owner can mark an ended month paid; the rep only reads. ---- */
-  /* The statement on paper, in the language of the bank statement (routes.payments.js): wordmark, letter avatar,
-     the total as the hero, then the churches. Opened in a new window and printed from there. */
+  /* The statement on paper (founder 2026-11-21: "statemnt is not updated still shows old ui/ux and only churches"):
+     Churpay's own document page (LockUI.doc: white card, title left, real logo right, ruled tables, outlined tiles),
+     with card machines and church kit beside the churches. Card giving commission is kept as a church-kit line with
+     its own item code, so it is split out here by that code. */
+  var CARD_ITEMS={CARD_MACHINE:'Card machine',TAP_ON_PHONE:'Tap on Phone'};
+  function splitKit(data){
+    var all=data.hardware||[]; var card=all.filter(function(h){ return !!CARD_ITEMS[h.itemCode]; }); var kit=all.filter(function(h){ return !CARD_ITEMS[h.itemCode]; });
+    var cardCents=card.reduce(function(a,h){ return a+Number(h.amountCents||0); },0);
+    return {card:card,kit:kit,cardCents:cardCents,kitCents:Math.max(0,Number(data.hardwareCents||0)-cardCents)};
+  }
   function statementHtml(data){
     function e(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
     function day(v){ return v?new Date(v).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}):''; }
-    var name=data.rep.fullName||'Sales rep'; var initial=name.trim().charAt(0).toUpperCase()||'S';
-    var rows=data.rows.map(function(r){ return '<tr><td>'+e(r.churchName)+'</td><td>'+e(KIND_LABEL[r.kind]||r.kind)+'</td><td>'+e(day(r.earnedAt))+'</td><td class="num">'+e(rands(r.amountCents))+'</td><td class="st">'+(r.status==='PAID'?'Paid':'Earned')+'</td></tr>'; }).join('');
-    var hw=data.hardware||[]; var hwRows=hw.map(function(h){ return '<tr><td>'+e(h.churchName)+'</td><td>'+e(h.quantity+' × '+h.itemLabel)+'</td><td>'+e(day(h.paidAt))+'</td><td class="num">'+e(rands(h.amountCents))+'</td><td class="st">'+(h.status==='PAID'?'Paid':'Earned')+'</td></tr>'; }).join('');
+    function st(x){ return x==='PAID'?'Paid':'Earned'; }
+    function none(text){ return '<tr><td colspan="5" class="mu">'+e(text)+'</td></tr>'; }
+    var name=data.rep.fullName||'Sales rep'; var month=monthLabel(data.month); var sp=splitKit(data);
+    var rows=data.rows.map(function(r){ return '<tr><td>'+e(r.churchName)+'</td><td>'+e(KIND_LABEL[r.kind]||r.kind)+'</td><td>'+e(day(r.earnedAt))+'</td><td class="n">'+e(rands(r.amountCents))+'</td><td class="n">'+st(r.status)+'</td></tr>'; }).join('');
+    var cardRows=sp.card.map(function(h){ return '<tr><td>'+e(h.churchName)+'</td><td>'+e(CARD_ITEMS[h.itemCode])+'</td><td>'+e(day(h.paidAt))+'</td><td class="n">'+e(rands(h.amountCents))+'</td><td class="n">'+st(h.status)+'</td></tr>'; }).join('');
+    var kitRows=sp.kit.map(function(h){ return '<tr><td>'+e(h.churchName)+'</td><td>'+e(h.quantity+' × '+h.itemLabel)+'</td><td>'+e(day(h.paidAt))+'</td><td class="n">'+e(rands(h.amountCents))+'</td><td class="n">'+st(h.status)+'</td></tr>'; }).join('');
     var paidLine=data.paid?'Paid '+day(data.paid.paidAt)+(data.paid.note?' · '+data.paid.note:''):'Not yet paid';
-    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commission · '+e(name)+' · '+e(monthLabel(data.month))+'</title><style>'+
-      '@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2"),url("/assets/fonts/Figtree-Regular.ttf") format("truetype");font-weight:300 800;font-display:swap}'+
-      ':root{--page:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--ink:#121514;--muted:#5B6360;--faint:#8A918E;--tint:#F0F2F0;--action:#121514;--art-dark:#5B6360;--art-pale:#E1E4E1;--art-pale2:#F0F2F0;--teal-deep:#067A6C;--r:20px}'+
-      'html,body{margin:0;background:var(--page);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased}'+
-      '.num{font-variant-numeric:tabular-nums}.sheet{max-width:960px;margin:0 auto;padding:22px 20px 36px;display:grid;gap:12px}'+
-      '.card{background:var(--card);border-radius:var(--r);padding:18px 20px;box-shadow:0 2px 10px rgba(16,24,40,.04)}'+
-      '.hd{display:flex;align-items:center;justify-content:space-between;gap:16px}.hd .who{display:flex;align-items:center;gap:12px;min-width:0}'+
-      '.hd .logo{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--action);color:#fff;font-size:16px;font-weight:500}'+
-      '.hd h1{margin:0;font-size:18px;letter-spacing:-.01em;line-height:1.2}.hd .sub{margin:3px 0 0;font-size:12px;color:var(--muted)}'+
-      '.hd .brand{text-align:right;flex:none}.hd .brand img{height:22px;width:auto;display:block;margin-left:auto}.hd .brand span{display:block;margin-top:6px;font-size:10.5px;color:var(--faint)}'+
-      '.hero{background:var(--art-pale2);display:grid;grid-template-columns:1.1fr 2fr;gap:18px;align-items:end;box-shadow:none}'+
-      '.hero .lead span{font-size:12px;color:var(--muted)}.hero .lead b{display:block;font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:6px}.hero .lead small{display:block;margin-top:8px;font-size:11px;color:var(--art-dark)}'+
-      '.two-num{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.two-num div{background:rgba(255,255,255,.6);border-radius:14px;padding:10px 12px}.two-num span{display:block;font-size:11.5px;color:var(--muted)}.two-num b{display:block;font-size:18px;font-weight:500;margin-top:2px}'+
-      'h3{margin:0;font-size:15px;font-weight:500}.sub2{margin:2px 0 10px;font-size:12px;color:var(--muted)}'+
-      'table{width:100%;border-collapse:collapse}th{font-size:10.5px;font-weight:500;color:var(--faint);text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}td{padding:9px 8px 9px 0;border-top:1px solid var(--line);font-size:12.5px}th.num,td.num{text-align:right;white-space:nowrap}td.st{color:var(--teal-deep);font-weight:500;text-align:right}'+
-      'tfoot td{border-top:0;font-weight:500}tfoot tr:last-child td{font-size:15px;font-weight:600;border-top:1px solid var(--ink);padding-top:12px}'+
-      '.ft{font-size:11px;color:var(--faint);padding:0 4px}'+
-      '@media (max-width:640px){.hero{grid-template-columns:1fr}.two-num{grid-template-columns:1fr 1fr}.hd{flex-direction:column;align-items:flex-start}.hd .brand{text-align:left}.hd .brand img{margin-left:0}.card{overflow-x:auto}}'+
-      '@media print{html,body{background:#fff}.sheet{max-width:none;padding:0;gap:10px}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}.hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-      '</style></head><body><main class="sheet">'+
-      '<header class="card hd"><div class="who"><div class="logo">'+e(initial)+'</div><div><h1>'+e(name)+'</h1><p class="sub">Commission statement · '+e(monthLabel(data.month))+'</p></div></div>'+
-      '<div class="brand"><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay" /><span>Generated '+e(day(new Date()))+'</span></div></header>'+
-      '<section class="card hero"><div class="lead"><span>Total for '+e(monthLabel(data.month))+'</span><b class="num">'+e(rands(data.totalCents))+'</b><small>'+e(paidLine)+'</small></div>'+
-      '<div class="two-num"><div><span>Paid churches</span><b class="num">'+e(String(data.churches))+'</b></div><div><span>Commission</span><b class="num">'+e(rands(data.commissionCents))+'</b></div><div><span>Target bonus · '+e(String(data.bonus.target))+' churches</span><b class="num">'+e(rands(data.bonus.cents))+'</b></div></div></section>'+
-      '<section class="card"><h3>Churches</h3><p class="sub2">Each church earns once, when its first paid invoice clears</p><table><thead><tr><th>Church</th><th>Plan</th><th>First invoice cleared</th><th class="num">Commission</th><th class="num">Status</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" style="color:var(--muted)">Nothing earned in '+e(monthLabel(data.month))+'</td></tr>')+'</tbody>'+
-      '<tfoot><tr><td colspan="3">Commission · '+e(String(data.churches))+' church'+(data.churches===1?'':'es')+'</td><td class="num">'+e(rands(data.commissionCents))+'</td><td></td></tr>'+(hw.length||data.hardwareCents?'<tr><td colspan="3">Church kit · '+hw.length+' sale'+(hw.length===1?'':'s')+'</td><td class="num">'+e(rands(data.hardwareCents))+'</td><td></td></tr>':'')+'<tr><td colspan="3">Target bonus</td><td class="num">'+e(rands(data.bonus.cents))+'</td><td></td></tr><tr><td colspan="3">Total</td><td class="num">'+e(rands(data.totalCents))+'</td><td></td></tr></tfoot></table></section>'+
-      (hwRows?'<section class="card"><h3>Church kit</h3><p class="sub2">Earned in the month the church paid Churpay for it</p><table><thead><tr><th>Church</th><th>Items</th><th>Church paid</th><th class="num">Commission</th><th class="num">Status</th></tr></thead><tbody>'+hwRows+'</tbody></table></section>':'')+
-      '<p class="ft">Churpay (Pty) Ltd · Commission is earned per church when its first paid subscription payment clears, and on church kit when the church has paid for it, on the terms agreed with the rep.</p>'+
-      '</main></body></html>';
+    var ct=data.cardTerms||null;
+    var body=
+      '<div class="k"><div><span>Total for '+e(month)+'</span><b>'+e(rands(data.totalCents))+'</b><span>'+e(paidLine)+'</span></div>'+
+      '<div><span>Churches · '+e(String(data.churches))+'</span><b>'+e(rands(data.commissionCents))+'</b></div>'+
+      '<div><span>Card machines · '+sp.card.length+'</span><b>'+e(rands(sp.cardCents))+'</b></div>'+
+      '<div><span>Church kit · '+sp.kit.length+'</span><b>'+e(rands(sp.kitCents))+'</b></div></div>'+
+      '<h3>Churches</h3><table><thead><tr><th>Church</th><th>Plan</th><th>First invoice cleared</th><th class="n">Commission</th><th class="n">Status</th></tr></thead><tbody>'+(rows||none('Nothing earned in '+month))+'</tbody></table>'+
+      '<h3>Card machines</h3><table><thead><tr><th>Church</th><th>Item</th><th>Card giving passed '+e(rands((ct?ct.afterRand:1000)*100))+'</th><th class="n">Commission</th><th class="n">Status</th></tr></thead><tbody>'+(cardRows||none('Nothing earned in '+month))+'</tbody></table>'+
+      '<h3>Church kit</h3><table><thead><tr><th>Church</th><th>Items</th><th>Church paid</th><th class="n">Commission</th><th class="n">Status</th></tr></thead><tbody>'+(kitRows||none('Nothing earned in '+month))+'</tbody></table>'+
+      '<h3>Total</h3><table><tbody>'+
+      '<tr><td>Churches · '+e(String(data.churches))+'</td><td class="n">'+e(rands(data.commissionCents))+'</td></tr>'+
+      '<tr><td>Card machines · '+sp.card.length+'</td><td class="n">'+e(rands(sp.cardCents))+'</td></tr>'+
+      '<tr><td>Church kit · '+sp.kit.length+'</td><td class="n">'+e(rands(sp.kitCents))+'</td></tr>'+
+      '<tr><td>Target bonus · '+e(String(data.bonus.target))+' churches</td><td class="n">'+e(rands(data.bonus.cents))+'</td></tr>'+
+      '<tr class="t"><td>Total</td><td class="n">'+e(rands(data.totalCents))+'</td></tr></tbody></table>'+
+      '<p class="fine" style="margin-top:18px">Churpay (Pty) Ltd · Commission is earned per church when its first paid subscription payment clears, and on church kit when the church has paid for it, on the terms agreed with the rep.</p>';
+    return LockUI.doc('Commission statement', name+' · '+month, body, 'td.mu{color:#5B6360}.k span+b+span{margin-top:2px}');
   }
   function printStatement(data){
+    var title='Commission statement · '+(data.rep.fullName||'Sales rep');
+    if(window.LockUI&&LockUI.viewer){ LockUI.viewer(title,statementHtml(data),monthLabel(data.month)); return; }
     var w=window.open('','_blank'); if(!w){ toast('Allow pop-ups to print the statement'); return; }
     w.document.write(statementHtml(data)); w.document.close(); w.focus(); window.setTimeout(function(){ w.print(); },400);
   }
@@ -341,7 +342,9 @@
       total.appendChild(bigEl(rands(data.totalCents), data.churches+' paid church'+(data.churches===1?'':'es')+(data.bonus.cents?' · bonus included':'')));
       var rows=make('div','rows');
       rows.appendChild(illoRow('ob-coins','Commission',rands(data.commissionCents)+' · '+data.churches+' church'+(data.churches===1?'':'es'),make('em','stw '+(data.churches?'ok':'off'),data.churches?'Earned':'Nothing yet')));
-      var hw=data.hardware||[]; if(hw.length||data.hardwareCents) rows.appendChild(illoRow('ob-qr','Church kit',rands(data.hardwareCents)+' · '+hw.length+' paid sale'+(hw.length===1?'':'s'),make('em','stw ok','Earned')));
+      var sp=splitKit(data);
+      rows.appendChild(illoRow('ob-machine','Card machines',rands(sp.cardCents)+' · '+sp.card.length+' church'+(sp.card.length===1?'':'es'),make('em','stw '+(sp.card.length?'ok':'off'),sp.card.length?'Earned':'Nothing yet')));
+      if(sp.kit.length||sp.kitCents) rows.appendChild(illoRow('ob-qr','Church kit',rands(sp.kitCents)+' · '+sp.kit.length+' paid sale'+(sp.kit.length===1?'':'s'),make('em','stw ok','Earned')));
       rows.appendChild(illoRow('ob-gift','Target bonus · '+data.bonus.target+' churches in the month', data.bonus.reached?rands(data.bonus.cents)+' reached':(ended?'Not reached':data.bonus.toGo+' to go · worth '+rands(data.rep.bonusCents)), make('em','stw '+(data.bonus.reached?'ok':(ended?'off':'wait')), data.bonus.reached?'Reached':(ended?'Missed':'Open'))));
       rows.appendChild(illoRow('ob-cal', data.paid?'Paid '+whenLabel(data.paid.paidAt):(ended?'Ready to pay':'Pays after the month ends'), data.paid?(data.paid.note||'Marked paid by '+data.paid.paidBy):(ended?'The month is closed; nothing more can land in it':'So a payment that clears on the last day is not missed'), make('em','stw '+(data.paid?'ok':(ended?'new':'wait')), data.paid?'Paid':(ended?'Due':'Open'))));
       total.appendChild(rows);
@@ -369,10 +372,17 @@
       var tb=make('tbody'); if(!data.rows.length){ var er=make('tr'); var ed=make('td','', 'Nothing earned in '+monthLabel(data.month)+' yet'); ed.colSpan=5; ed.style.color='var(--muted)'; ed.style.padding='16px 0'; er.appendChild(ed); tb.appendChild(er); }
       data.rows.forEach(function(r){ var row=make('tr'); row.appendChild(make('td','',r.churchName)); row.appendChild(make('td','',KIND_LABEL[r.kind]||r.kind)); row.appendChild(make('td','',whenLabel(r.earnedAt))); row.appendChild(make('td','r',rands(r.amountCents))); var st=make('td','r'); var em=make('em','stw '+(r.status==='PAID'?'ok':'wait')); em.appendChild(icon(r.status==='PAID'?'circle-check-filled':'clock')); em.appendChild(document.createTextNode(r.status==='PAID'?'Paid':'Earned')); st.appendChild(em); row.appendChild(st); tb.appendChild(row); });
       table.appendChild(tb); wrap.appendChild(table); list.appendChild(wrap); container.appendChild(list);
-      if((data.hardware||[]).length){
+      (function(){
+        var cs=make('section','card'); cs.style.marginTop='14px'; cs.appendChild(make('h3','','Card machines'));
+        var cw=make('div'); cw.style.overflowX='auto'; var ctb=make('table','tbl full'); var ch=make('thead'); var chr=make('tr'); [['Church',''],['Item',''],['Card giving passed '+rands((data.cardTerms?data.cardTerms.afterRand:1000)*100),''],['Commission','r'],['Status','r']].forEach(function(h){ chr.appendChild(make('th',h[1],h[0])); }); ch.appendChild(chr); ctb.appendChild(ch);
+        var cb=make('tbody'); if(!sp.card.length){ var er=make('tr'); var ed=make('td','','Nothing earned in '+monthLabel(data.month)+' yet'); ed.colSpan=5; ed.style.color='var(--muted)'; ed.style.padding='16px 0'; er.appendChild(ed); cb.appendChild(er); }
+        sp.card.forEach(function(h){ var row=make('tr'); row.appendChild(make('td','',h.churchName)); row.appendChild(make('td','',CARD_ITEMS[h.itemCode])); row.appendChild(make('td','',whenLabel(h.paidAt))); row.appendChild(make('td','r',rands(h.amountCents))); var st=make('td','r'); var em=make('em','stw '+(h.status==='PAID'?'ok':'wait')); em.appendChild(document.createTextNode(h.status==='PAID'?'Paid':'Earned')); st.appendChild(em); row.appendChild(st); cb.appendChild(row); });
+        ctb.appendChild(cb); cw.appendChild(ctb); cs.appendChild(cw); container.appendChild(cs);
+      })();
+      if(sp.kit.length){
         var kit=make('section','card'); kit.style.marginTop='14px'; kit.appendChild(make('h3','','Church kit')); kit.appendChild(make('div','sub','Earned in the month the church paid Churpay for it'));
         var kw=make('div'); kw.style.overflowX='auto'; var kt=make('table','tbl full'); var kh=make('thead'); var khr=make('tr'); [['Church',''],['Items',''],['Church paid',''],['Commission','r'],['Status','r']].forEach(function(h){ khr.appendChild(make('th',h[1],h[0])); }); kh.appendChild(khr); kt.appendChild(kh);
-        var kb=make('tbody'); data.hardware.forEach(function(h){ var row=make('tr'); row.appendChild(make('td','',h.churchName)); row.appendChild(make('td','',h.quantity+' × '+h.itemLabel)); row.appendChild(make('td','',whenLabel(h.paidAt))); row.appendChild(make('td','r',rands(h.amountCents))); var st=make('td','r'); var em=make('em','stw '+(h.status==='PAID'?'ok':'wait')); em.appendChild(document.createTextNode(h.status==='PAID'?'Paid':'Earned')); st.appendChild(em); row.appendChild(st); kb.appendChild(row); });
+        var kb=make('tbody'); sp.kit.forEach(function(h){ var row=make('tr'); row.appendChild(make('td','',h.churchName)); row.appendChild(make('td','',h.quantity+' × '+h.itemLabel)); row.appendChild(make('td','',whenLabel(h.paidAt))); row.appendChild(make('td','r',rands(h.amountCents))); var st=make('td','r'); var em=make('em','stw '+(h.status==='PAID'?'ok':'wait')); em.appendChild(document.createTextNode(h.status==='PAID'?'Paid':'Earned')); st.appendChild(em); row.appendChild(st); kb.appendChild(row); });
         kt.appendChild(kb); kw.appendChild(kt); kit.appendChild(kw); container.appendChild(kit);
       }
       return data;

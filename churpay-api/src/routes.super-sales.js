@@ -4023,7 +4023,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     );
     // church kit the church paid for in this month; commission is fixed when the sale is marked paid
     const hardware = await db.any(
-      `select h.id, coalesce(ch.name, l.church_name, 'Church') as "churchName", h.item_label as "itemLabel", h.quantity,
+      `select h.id, coalesce(ch.name, l.church_name, 'Church') as "churchName", h.item_code as "itemCode", h.item_label as "itemLabel", h.quantity,
               h.commission_cents as "amountCents", h.paid_at as "paidAt", h.commission_status as status
        from sales_hardware_sales h
        join sales_leads l on l.id = h.lead_id
