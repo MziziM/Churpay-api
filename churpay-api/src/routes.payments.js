@@ -38826,7 +38826,20 @@ async function adminHouseholdsPayload(churchId) {
   const households = await listHouseholdsForChurch(db, churchId);
   const suggestions = [];
   for (const h of households) for (const m of h.members) if (m.status === "SUGGESTED") suggestions.push({ householdId: h.id, householdName: h.name, address: h.address, memberPk: m.memberPk, name: m.name, phone: m.phone, reason: m.reason, role: m.role });
-  return { households, suggestions, meta: { count: households.filter((h) => h.status === "CONFIRMED").length, suggested: suggestions.length } };
+  // Members who are in no household at all, confirmed or suggested: the work still to do (founder 2026-11-21, "improve
+  // all"). Visitors and the church's own device logins are not counted. The first 60 names come with the count.
+  const noHomeRows = await db.manyOrNone(
+    `select m.id as "memberPk", m.full_name as "name", m.phone, count(*) over()::int as "total"
+       from members m
+       left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+      where m.church_id = $1 and m.deleted_at is null
+        and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+        and not (case when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'MEMBER' then false when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'VISITOR' then true
+                      else exists (select 1 from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value) where lower(tag.value) = any('{visitor,visitors}'::text[])) end)
+        and not exists (select 1 from church_household_members hm where hm.church_id = $1 and hm.member_pk = m.id)
+      order by m.full_name limit 60`, [churchId]).catch(() => []);
+  const noHome = { count: noHomeRows[0]?.total || 0, people: noHomeRows.map((r) => ({ memberPk: r.memberPk, name: r.name || "Member", phone: r.phone || null })) };
+  return { households, suggestions, noHome, meta: { count: households.filter((h) => h.status === "CONFIRMED").length, suggested: suggestions.length } };
 }
 
 router.get("/admin/households/workspace", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {

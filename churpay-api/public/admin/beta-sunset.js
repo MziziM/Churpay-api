@@ -1138,6 +1138,7 @@
     var placed = hs.reduce(function (n, h) { return n + num(h.confirmedCount); }, 0);
     var src = { AUTO: 0, MEMBER: 0, ADMIN: 0, IMPORT: 0 }; hs.forEach(function (h) { if (src[h.source] != null) src[h.source]++; });
     var needLook = hs.filter(function (h) { return num(h.suggestedCount); }).length;
+    var noHome = { count: num(hw && hw.noHome && hw.noHome.count), people: arr(hw && hw.noHome && hw.noHome.people) };
     var why = { address: 'Same address', surname: 'Same address and surname', kids: 'Parent of a child on record', invited: 'Invited from the app', import: 'From the old household field', admin: 'Added by the office', member: 'Created in the app' };
     var p = peopleCounts(); var members = num(p.members);
     return subwrap('people:households', '<div class="nv-grid hy">' +
@@ -1146,15 +1147,14 @@
         // founder 2026-11-21 ("house hold ui/ux old"): rows as on the other cards, not a strip of tiles
         '<div class="rows">' + row('ob-people', 'Suggestions', sg.length ? sg.length + ' waiting for a yes' : 'Nobody waiting', sg.length ? 'wait' : 'ok', sg.length ? 'Waiting' : 'Clear') +
         row('ob-house', 'Need a look', needLook ? needLook + (needLook === 1 ? ' home' : ' homes') + ' with someone to confirm' : 'Every home is confirmed', needLook ? 'wait' : 'ok', needLook ? 'Open' : 'Clear') + '</div>') +
-      card('', 'Waiting for a yes', sg.length ? sg.length + ' to confirm' : 'Nobody waiting', '<div class="rows">' + (sg.length ? sg.slice(0, 4).map(function (r) {
+      card('', 'Waiting for a yes', sg.length ? sg.length + ' to confirm' : 'Nobody waiting', '<div class="rows">' + (sg.length ? sg.map(function (r) {
         var sid = r.householdId + ':' + r.memberPk;
         return row('ob-house', r.name || 'Member', [r.householdName, why[r.reason] || r.reason].filter(Boolean).join(' · '), 'wait', 'Waiting').replace('</div>', rowActs([['Confirm', 'household-confirm', sid], ['Not family', 'household-dismiss', sid, 'ghost']]) + '</div>');
-      }).join('') + (sg.length > 4 ? '<p class="fine">' + (sg.length - 4) + ' more in the table below.</p>' : '') : quiet('ob-house', 'Nobody waiting', 'A different surname at the same address lands here')) + '</div>') +
-      card('', 'How homes were found', hs.length + ' household' + (hs.length === 1 ? '' : 's'), '<div class="rows">' +
-        row('ob-house', 'From addresses', 'joined automatically', src.AUTO ? 'ok' : 'off', String(src.AUTO)) +
-        row('ob-people', 'In the app', 'made by members', src.MEMBER ? 'ok' : 'off', String(src.MEMBER)) +
-        row('ob-church', 'By the office', 'added here', src.ADMIN ? 'ok' : 'off', String(src.ADMIN)) +
-        row('ob-laptop', 'Old household field', 'from the import', src.IMPORT ? 'ok' : 'off', String(src.IMPORT)) + '</div>') +
+      }).join('') : quiet('ob-house', 'Nobody waiting', '')) + '</div>') +
+      // the work still to do, in place of the card that said how each home was made (founder 2026-11-21, "improve all")
+      card('', 'No home yet', noHome.count ? noHome.count + (noHome.count === 1 ? ' member' : ' members') + ' in no household' : 'Every member has a home', '<div class="rows">' + (noHome.people.length ? noHome.people.slice(0, 12).map(function (r) {
+        return row('ob-people', r.name || 'Member', r.phone || '', 'wait', 'No home').replace('</div>', rowActs([['Place', 'household-place', r.memberPk]]) + '</div>');
+      }).join('') + (noHome.count > 12 ? '<p class="fine">' + (noHome.count - 12) + ' more</p>' : '') : quiet('ob-house', 'Every member has a home', '')) + '</div>') +
       '</div>');
   }
   function peopleOverview() {

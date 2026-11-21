@@ -27,5 +27,32 @@ test("a household opens as a page of its own, not the old narrow pop-up", () => 
   assert.match(page, /var again = function\(r\)\{ if\(r && r\.message\) showToast\(r\.message\); betaOpenHousehold\(id\); \};/);
   assert.match(page, /back\.addEventListener\('click', function\(\)\{ refreshSectionPageNow\(\); \}\)/);
   assert.match(portal, /action === 'household-rename'/);
-  assert.match(portal, /action === 'household-recheck'/);
+});
+
+// Founder 2026-11-21: "improve all" (the six flow points).
+test("1 and 6: Waiting for a yes is the card only; Look at addresses again is a header button that runs at once", () => {
+  assert.doesNotMatch(page, /appendPageSubhead\(card, 'Waiting for a yes'/);
+  const sunset = read("public/admin/beta-sunset.js");
+  assert.doesNotMatch(sunset, /more in the table below/);
+  assert.match(portal, /render:renderHouseholdsPage, actions:\['createHousehold','recheckHouseholds'\]/);
+  assert.equal((portal.match(/if\(action === 'recheckHouseholds'\)\{ recheckHouseholdsNow\(\); return/g) || []).length, 2);
+});
+
+test("2 and 3: the third card is the members with no home yet, each with Place; nothing says how a home was found", () => {
+  const sunset = read("public/admin/beta-sunset.js");
+  assert.match(sunset, /card\('', 'No home yet', /);
+  assert.match(sunset, /rowActs\(\[\['Place', 'household-place', r\.memberPk\]\]\)/);
+  assert.doesNotMatch(sunset, /How homes were found/);
+  assert.doesNotMatch(page, /label:'Found'|HOUSEHOLD_FOUND/);
+  const api = read("src/routes.payments.js");
+  assert.match(api, /not exists \(select 1 from church_household_members hm where hm\.church_id = \$1 and hm\.member_pk = m\.id\)/);
+  assert.match(api, /return \{ households, suggestions, noHome, meta:/);
+  assert.match(portal, /placeInHousehold:function\(payload\)\{/);
+});
+
+test("4 and 5: full names when surnames differ; a member's profile opens their home; merge picks from a list", () => {
+  assert.match(page, /return inHome\.map\(function\(m\)\{ return oneFamily \? String\(m\.name \|\| ''\)\.split\(' '\)\[0\] : m\.name; \}\)/);
+  assert.match(portal, /\{label:'Open household', action:'household-open', id:home\.id, cls:'ghost'\}/);
+  assert.match(portal, /openInlineActionCard\('mergeHousehold', 'Merge ' \+ row\.name/);
+  assert.doesNotMatch(portal, /Type the name of the household to keep/);
 });

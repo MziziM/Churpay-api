@@ -3265,6 +3265,19 @@
         {label:'Default audience', name:'defaultSegmentKey', type:'select', options:[{label:'All members', value:'ALL_MEMBERS'}, {label:'First-time visitors', value:'FIRST_TIME_VISITORS'}, {label:'Missed 3 weeks', value:'MISSED_3_WEEKS'}, {label:'At-risk predicted high', value:'AT_RISK_PREDICTED_HIGH'}, {label:'Tag', value:'TAG'}]},
         {label:'Default tag', name:'defaultSegmentTag', placeholder:'Optional tag'}
       ] },
+      // a header button with nothing to fill in: it runs at once (openActionModal)
+      recheckHouseholds:{ title:'Look at addresses again', detail:'', cta:'Look again', mode:'Live posting', modeClass:'live', fields:[] },
+      // a member with no home yet is put into one (founder 2026-11-21, "improve all")
+      placeInHousehold:{ title:'Place in a household', detail:'', cta:'Place', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Person', name:'memberPk', type:'hidden', required:true},
+        {label:'Household', name:'householdId', type:'select', required:true, options:function(){ return [{label:'Choose a household', value:''}].concat(arrayOf((live.households || {}).households).map(function(h){ return { label:h.name + (h.address ? ' · ' + h.address : ''), value:String(h.id) }; })); }},
+        {label:'Role', name:'role', type:'select', options:[{label:'Member', value:'MEMBER'}, {label:'Head', value:'HEAD'}, {label:'Spouse', value:'SPOUSE'}, {label:'Parent', value:'PARENT'}, {label:'Child', value:'CHILD'}, {label:'Relative', value:'RELATIVE'}, {label:'Lodger', value:'LODGER'}]}
+      ] },
+      // merging picks the household to keep from a list (it asked you to type its name before)
+      mergeHousehold:{ title:'Merge households', detail:'', cta:'Merge', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Household', name:'sourceId', type:'hidden', required:true},
+        {label:'Merge into', name:'targetId', type:'select', required:true, options:function(){ var from = String(betaMergeHousehold.sourceId || ''); return [{label:'Choose the household to keep', value:''}].concat(arrayOf((live.households || {}).households).filter(function(h){ return String(h.id) !== from; }).map(function(h){ return { label:h.name + (h.address ? ' · ' + h.address : ''), value:String(h.id) }; })); }}
+      ] },
       createHousehold:{ title:'New household', detail:'Group people who live together. The address goes onto every member’s profile.', cta:'Save household', mode:'Live posting', modeClass:'live', fields:[
         {label:'Household name', name:'name', placeholder:'Dlamini household'},
         {label:'Head of household', name:'headMemberPk', type:'select', onChange:fillHouseholdFromHead, options:function(){ return [{label:'Choose a member', value:''}].concat(arrayOf(live.profiles).slice(0, 400).map(function(p){ return { label:(p.fullName || p.name || 'Member') + (p.phone ? ' · ' + p.phone : ''), value:String(p.memberPk || p.id || '') }; })); }},
@@ -3927,7 +3940,7 @@
         visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['addVisitor','editMemberProfile','exportMembers'] },
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
-        households:{ title:'Households', detail:'Homes found from addresses, suggestions to confirm, and who the kiosk lets collect the kids.', render:renderHouseholdsPage, actions:['createHousehold'] },
+        households:{ title:'Households', detail:'Homes found from addresses, suggestions to confirm, and who the kiosk lets collect the kids.', render:renderHouseholdsPage, actions:['createHousehold','recheckHouseholds'] },
         'add-member':{ title:'Add member', detail:'Capture a full member profile in People.', action:'addMember' }
       },
       life:{
@@ -6714,22 +6727,8 @@
       var placed = households.reduce(function(n, h){ return n + Number(h.confirmedCount || 0); }, 0);
       // Founder 2026-11-21: "house hold ui/ux old". The figures are in the cards above the list (subHouseholds in
       // beta-sunset.js), the explanation lines are gone, and the one page-wide action is a row button like any other.
-      var pageActions = make('div','inline-page-actions');
-      pageActions.appendChild(actionButtons([{label:'Look at addresses again', action:'household-recheck', id:'all', cls:'ghost'}]));
-      card.appendChild(pageActions);
-      if(suggestions.length){
-        appendPageSubhead(card, 'Waiting for a yes', '');
-        appendGeneratedTable(card, [
-          {label:'Person', render:function(row){ return row.name; }},
-          {label:'Household', render:function(row){ return row.householdName; }},
-          {label:'Why', render:function(row){ return householdReason(row.reason); }},
-          {label:'Phone', render:function(row){ return row.phone || '-'; }},
-          {label:'Actions', render:function(row){ return actionButtons([
-            {label:'Confirm', action:'household-confirm', id:row.householdId + ':' + row.memberPk},
-            {label:'Not family', action:'household-dismiss', id:row.householdId + ':' + row.memberPk, cls:'ghost'}
-          ]); }}
-        ], suggestions, 'Nobody waiting.');
-      }
+      // "Waiting for a yes" is the card above the list and nowhere else; "Look at addresses again" is a button at the
+      // top beside New household (founder 2026-11-21, "improve all")
       // find one home among hundreds: by its name, its address, anyone in it, or a phone number
       var form = make('form','drawer-form directory-search');
       form.setAttribute('role','search');
@@ -6750,8 +6749,13 @@
           {label:'Household', render:function(row){ return row.name; }},
           {label:'Head', render:function(row){ var head = row.members.filter(function(m){ return m.role === 'HEAD' && m.status === 'CONFIRMED'; })[0]; return head ? head.name : '-'; }},
           {label:'Address', render:function(row){ return row.address || '-'; }},
-          {label:'People', render:function(row){ return row.members.filter(function(m){ return m.status === 'CONFIRMED'; }).map(function(m){ return m.name.split(' ')[0]; }).join(', ') + (row.suggestedCount ? ' · +' + row.suggestedCount + ' suggested' : ''); }},
-          {label:'Found', render:function(row){ return { AUTO:'From addresses', MEMBER:'In the app', ADMIN:'By the office', IMPORT:'Old household field' }[row.source] || labelize(row.source); }},
+          // first names for one family; full names when the surnames in the home differ, so nobody is guessed at
+          {label:'People', render:function(row){
+            var inHome = row.members.filter(function(m){ return m.status === 'CONFIRMED'; });
+            var surname = function(m){ var parts = String(m.name || '').trim().split(/\s+/); return parts.length > 1 ? parts[parts.length - 1].toLowerCase() : ''; };
+            var oneFamily = inHome.every(function(m){ return surname(m) === surname(inHome[0]); });
+            return inHome.map(function(m){ return oneFamily ? String(m.name || '').split(' ')[0] : m.name; }).join(', ') + (row.suggestedCount ? ' · +' + row.suggestedCount + ' suggested' : '');
+          }},
           {label:'Status', render:function(row){ return statusNode({ label:row.suggestedCount ? 'Needs a look' : 'All confirmed', cls:row.suggestedCount ? 'warn' : 'ok' }); }},
           {label:'Actions', render:function(row){ return actionButtons([
             {label:'Open', action:'household-open', id:row.id}
@@ -6760,6 +6764,19 @@
       };
       input.addEventListener('input', draw);
       draw();
+    }
+    // a header button with nothing to fill in: the addresses are looked at again straight away
+    function recheckHouseholdsNow(){
+      showToast('Looking at addresses…');
+      loadHouseholdsWorkspace(true).then(function(){ showToast('Addresses checked.'); householdsChanged(); }).catch(function(err){ showToast(err && err.message || 'Could not check addresses.'); });
+    }
+    // after a change made from a pop-up: the cards and the list show the households as they are now
+    function householdsChanged(){
+      window.setTimeout(function(){
+        var tab = document.querySelector('.panel.active .section-tabs button.active');
+        if(tab && /^Households/.test(String(tab.textContent || '').trim())) refreshSectionPageNow();
+        try{ document.dispatchEvent(new CustomEvent('beta:live-rendered', { detail:{ panel:'people' } })); }catch(_e){}
+      }, 60);
     }
     function refreshSectionPageNow(){
       var panel = document.querySelector('.panel.active');
@@ -6771,7 +6788,6 @@
       return apiRequest(path, options).then(function(data){ if(data && data.households) live.households = data; return { message:data && data.message || 'Done.', refresh:false, rerender:true }; });
     }
     var HOUSEHOLD_ROLES = ['HEAD','SPOUSE','PARENT','CHILD','RELATIVE','LODGER','MEMBER'];
-    var HOUSEHOLD_FOUND = { AUTO:'From addresses', MEMBER:'In the app', ADMIN:'By the office', IMPORT:'Old household field' };
     function householdRoleSelect(value){
       var wrap = make('div','beta-household-line__tools');
       var role = make('select'); role.setAttribute('aria-label','Role in the household');
@@ -6797,7 +6813,7 @@
       if(!row) throw new Error('Household not found.');
       var base = '/api/admin/households/' + encodeURIComponent(row.id);
       var again = function(r){ if(r && r.message) showToast(r.message); betaOpenHousehold(id); };
-      var body = openBetaDetailPage(row.name, [row.address || 'No address yet', HOUSEHOLD_FOUND[row.source] || labelize(row.source)].filter(Boolean).join(' · '), function(_body, card){
+      var body = openBetaDetailPage(row.name, row.address || 'No address yet', function(_body, card){
         // Back shows the list as it is now, not as it was before the changes made here
         var back = card.querySelector('.page-head-actions .btn'); if(back) back.addEventListener('click', function(){ refreshSectionPageNow(); });
       });
@@ -6875,14 +6891,10 @@
       var data = live.households || {};
       var row = arrayOf(data.households).find(function(h){ return h.id === id; });
       if(!row) throw new Error('Household not found.');
-      var others = arrayOf(data.households).filter(function(h){ return h.id !== id; });
-      if(!others.length) throw new Error('There is no other household to merge into.');
-      return betaPrompt('Type the name of the household to keep. ' + row.name + ' will be folded into it:', { title:'Merge households', placeholder:others[0].name, confirmText:'Merge' }).then(function(name){
-        if(!name) return { message:'', refresh:false };
-        var target = others.find(function(h){ return h.name.toLowerCase() === String(name).trim().toLowerCase(); }) || others.find(function(h){ return h.name.toLowerCase().indexOf(String(name).trim().toLowerCase()) >= 0; });
-        if(!target) throw new Error('No household called "' + name + '".');
-        return betaHouseholdRequest('/api/admin/households/merge', { method:'POST', body:{ sourceId:id, targetId:target.id } }).then(function(r){ refreshSectionPageNow(); return r; });
-      });
+      if(arrayOf(data.households).length < 2) throw new Error('There is no other household to merge into.');
+      betaMergeHousehold.sourceId = id; // the list to pick from leaves this one out
+      openInlineActionCard('mergeHousehold', 'Merge ' + row.name, '', actionFields('mergeHousehold', { sourceId:id }));
+      return Promise.resolve({ message:'', refresh:false });
     }
     function renderMembersPage(card){ renderDirectoryPage(card,'MEMBER',false); }
     function renderVisitorsPage(card){ renderDirectoryPage(card,'VISITOR',false); }
@@ -8372,6 +8384,7 @@
         showToast('This action is not available for your role or plan.');
         return null;
       }
+      if(action === 'recheckHouseholds'){ recheckHouseholdsNow(); return null; }
       var cfg = betaActionConfig(action);
       closeActionModal();
       closeSearchFilters();
@@ -8428,6 +8441,7 @@
     function openActionPage(action, options){
       options = options || {};
       if(action === 'saveChurchLook' && window.ChurpayChurchLook){ window.ChurpayChurchLook.open(); return; }
+      if(action === 'recheckHouseholds'){ recheckHouseholdsNow(); return; }
       if(!betaActionAllowed(action)){
         showToast('This action is not available for your role or plan.');
         return;
@@ -12336,6 +12350,16 @@
           }
         }).then(function(){ return { message:'18A donor tax details saved.', refresh:true }; });
       },
+      placeInHousehold:function(payload){
+        var memberPk = requirePayload(payload, 'memberPk', 'Person');
+        var householdId = requirePayload(payload, 'householdId', 'Household');
+        return betaHouseholdRequest('/api/admin/households/' + encodeURIComponent(householdId) + '/members', { method:'POST', body:{ memberPk:memberPk, role:String(payload.role || 'MEMBER') } }).then(function(r){ householdsChanged(); return r.message || 'Placed.'; });
+      },
+      mergeHousehold:function(payload){
+        var sourceId = requirePayload(payload, 'sourceId', 'Household');
+        var targetId = requirePayload(payload, 'targetId', 'Merge into');
+        return betaHouseholdRequest('/api/admin/households/merge', { method:'POST', body:{ sourceId:sourceId, targetId:targetId } }).then(function(r){ householdsChanged(); return r.message || 'Merged.'; });
+      },
       createHousehold:function(payload){
         var profiles = arrayOf(live.profiles);
         var digits = function(v){ return String(v || '').replace(/\D/g, ''); };
@@ -13417,6 +13441,11 @@
           {label:'Record first-time decision', action:'record-decision', id:key, cls:'ghost', more:true},
           {label:'Delete', action:'delete', id:key, cls:'danger', more:true}
         ]));
+        // their home, one press away (founder 2026-11-21, "improve all"): added once the households are known
+        loadHouseholdsWorkspace(false).then(function(hw){
+          var home = arrayOf(hw && hw.households).find(function(h){ return arrayOf(h.members).some(function(m){ return String(m.memberPk) === pk && m.status === 'CONFIRMED'; }); });
+          if(home && actions.isConnected) actions.appendChild(actionButtons([{label:'Open household', action:'household-open', id:home.id, cls:'ghost'}]));
+        }).catch(function(){ /* the profile stands without it */ });
         actions.querySelectorAll('[data-beta-row-action]').forEach(function(btn){ if(btn.getAttribute('data-beta-row-action') === 'person-followup') return; btn.setAttribute('data-person-action', btn.getAttribute('data-beta-row-action')); btn.setAttribute('data-person-id', key); btn.removeAttribute('data-beta-row-action'); btn.removeAttribute('data-id'); });
         body.appendChild(actions);
         var K = window.BetaSunsetKit;
@@ -14404,8 +14433,10 @@
             if(!name) return { message:'', refresh:false };
             return betaHouseholdRequest('/api/admin/households/' + encodeURIComponent(id), { method:'PATCH', body:{ name:name } }).then(function(r){ betaOpenHousehold(id); return r; });
           });
-        }else if(action === 'household-recheck'){
-          resultPromise = loadHouseholdsWorkspace(true).then(function(){ refreshSectionPageNow(); return { message:'Addresses checked.', refresh:false }; });
+        }else if(action === 'household-place'){
+          var placeWho = arrayOf(((live.households || {}).noHome || {}).people).find(function(x){ return String(x.memberPk) === String(id); }) || {};
+          openInlineActionCard('placeInHousehold', 'Place ' + (placeWho.name || 'this member'), '', actionFields('placeInHousehold', { memberPk:id }));
+          return;
         }else if(action === 'household-merge'){
           resultPromise = betaMergeHousehold(id);
         }else if(action === 'household-remove'){
