@@ -2155,9 +2155,10 @@ export function ChurchLifeKioskRedesign(props) {
             </Pressable>
             <View style={{ flex: 1, minWidth: 8 }} />
             <Text numberOfLines={1} style={{ flexShrink: 1, color: C.muted, fontFamily: F.regular, fontSize: 15 }}>{[deviceLabel, countText].filter(Boolean).join(" · ")}</Text>
-            <Pressable onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel={t("Tablet menu")} hitSlop={10} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.card, borderWidth: 1, borderColor: pressed ? C.ink : C.line })}>
-              <Ionicons name="ellipsis-horizontal" size={18} color={C.ink} />
-            </Pressable>
+            {/* founder 2026-11-21 ("yes add them"): Printer and Sign out as buttons here too, where the three dots were.
+                The tablet menu (Home screen, Refresh) still opens on a long press of this bar. */}
+            <KB label={t("Printer")} onPress={() => props.setPrinterSettingsOpen?.(true)} />
+            <KB label={t("Sign out")} onPress={askSignOut} />
           </Pressable>
         ) : null}
         <PassScanner visible={passScannerOpen} onClose={() => setPassScannerOpen(false)} onScanned={(token) => void onPassScanned(token)} />

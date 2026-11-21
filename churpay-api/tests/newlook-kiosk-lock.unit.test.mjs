@@ -26,7 +26,8 @@ test("the start screen is the church's own card beside four big tiles; no street
   assert.doesNotMatch(idle, /il-hero|LinearGradient/);
   assert.match(kiosk, /getPublicChurchVisit\(lookChurchId\)/);
   assert.match(kiosk, /\/\/ the start screen's footer \(\.kfoot\)/);
-  assert.match(kiosk, /accessibilityLabel=\{t\("Tablet menu"\)\}/);
+  // 2026-11-21 (founder: "yes add them"): the footer's three dots are Printer and Sign out buttons
+  assert.match(kiosk, /<KB label=\{t\("Printer"\)\} onPress=\{\(\) => props\.setPrinterSettingsOpen\?\.\(true\)\} \/>/);
 });
 
 test("the other screens: white top bar with Start, a header card per flow, the white panel on the right", () => {

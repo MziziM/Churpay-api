@@ -156,3 +156,10 @@ test("the kiosk bar: Home, Printer and Sign out are buttons side by side; Pickup
   assert.match(kiosk, /\{onBack \? <Big tone="ghost" label=\{t\("Back"\)\} onPress=\{onBack\} \/> : null\}/);
   assert.match(kiosk, /onBack=\{\(\) => setChildrenDeskFlow\("PROFILED"\)\}/);
 });
+
+test("the kiosk start screen has Printer and Sign out as buttons too; the menu still opens on a long press", () => {
+  const kiosk = read("../src/kiosk/ChurchLifeKioskRedesign.js");
+  assert.match(kiosk, /<KB label=\{t\("Printer"\)\} onPress=\{\(\) => props\.setPrinterSettingsOpen\?\.\(true\)\} \/>\s+<KB label=\{t\("Sign out"\)\} onPress=\{askSignOut\} \/>/);
+  assert.doesNotMatch(kiosk, /ellipsis-horizontal/);
+  assert.equal((kiosk.match(/onLongPress=\{\(\) => setMenuOpen\(true\)\}/g) || []).length, 2);
+});
