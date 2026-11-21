@@ -6914,13 +6914,15 @@
         if(!visitors.length) return;
         var report = data.report || {};
         var stepWord = function(step){ if(!step || !step.word) return '-'; return step.word + (step.at ? ' ' + formatDateShort(step.at) : ''); };
-        appendPageSubhead(visitorMessagesHost, 'Visitors followed up by Churpay', '');
-        renderMiniCard(visitorMessagesHost, [
-          ['Visitors', formatCount(report.visitors)],
-          ['Came back', formatCount(report.cameBack)],
-          ['Being followed up', formatCount(firstNumber([report.followingUp], 0) + firstNumber([report.followedUp], 0))],
-          ['Need a person', formatCount(report.needsPerson)]
-        ]);
+        // founder 2026-11-21: "i hate these stats that is floating between tables can we not do that anymore": the
+        // figures are one line under the title, not a strip of tiles
+        var following = firstNumber([report.followingUp], 0) + firstNumber([report.followedUp], 0);
+        appendPageSubhead(visitorMessagesHost, 'Visitors followed up by Churpay', [
+          formatCount(report.visitors) + (Number(report.visitors) === 1 ? ' visitor' : ' visitors'),
+          formatCount(report.cameBack) + ' came back',
+          formatCount(following) + ' being followed up',
+          formatCount(report.needsPerson) + (Number(report.needsPerson) === 1 ? ' needs a person' : ' need a person')
+        ].join(' · '));
         appendGeneratedTable(visitorMessagesHost, [
           {label:'Visitor', render:function(v){ return v.name; }},
           {label:'Phone', render:function(v){ return v.phone || '-'; }},

@@ -62,8 +62,10 @@ test("no task and no notice for a visitor Churpay is following up; a follow-up c
 
 test("the portal shows the report on People, Follow-ups", () => {
   const portal = read("public/admin/beta-app.js");
-  assert.match(portal, /\['Came back', formatCount\(report\.cameBack\)\]/);
-  assert.match(portal, /\['Need a person', formatCount\(report\.needsPerson\)\]/);
+  // 2026-11-21: no strip of figure tiles between the tables; the figures are one line under the title
+  assert.match(portal, /formatCount\(report\.cameBack\) \+ ' came back'/);
+  const page = portal.slice(portal.indexOf("function renderFollowupsPage"), portal.indexOf("function renderAttendancePage"));
+  assert.doesNotMatch(page, /renderMiniCard\(visitorMessagesHost/);
   assert.match(portal, /\{label:'Thank-you', render:function\(v\)\{ return stepWord\(v\.thanks\); \}\}/);
   assert.match(portal, /\{label:'Sunday invite', render:function\(v\)\{ return stepWord\(v\.invite\); \}\}/);
 });
@@ -133,7 +135,7 @@ test("a visitor is Churpay's or a person's: never both, never neither", () => {
 
 test("the page reads top to bottom: what Churpay did, then what is left for the team, with Assign on the line", () => {
   const portal = read("public/admin/beta-app.js");
-  const report = portal.indexOf("appendPageSubhead(visitorMessagesHost, 'Visitors followed up by Churpay', '')");
+  const report = portal.indexOf("appendPageSubhead(visitorMessagesHost, 'Visitors followed up by Churpay', [");
   const team = portal.indexOf("appendPageSubhead(card, 'Follow-ups for your team', '')");
   assert.ok(report > 0 && team > report, "the report comes first");
   assert.match(portal, /\{label:v\.assignedTo \? 'Reassign' : 'Assign', action:'followup-assign', id:v\.taskId, hidden:!v\.taskId\}/);
