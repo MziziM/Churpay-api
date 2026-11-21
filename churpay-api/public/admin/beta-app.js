@@ -7034,6 +7034,9 @@
         {label:'Last seen', render:function(row){ return formatDateOnly(row.lastSeenAt || row.updatedAt); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Check in', action:'child-alone-checkin', id:row.id, hidden:!row.comesAlone},
+          // a child who has a parent but walked in alone this week (founder 2026-11-21): checked in as came alone, so
+          // the teacher can let them go; the parent is told
+          {label:'Came alone today', action:'child-alone-checkin', id:row.id, cls:'ghost', hidden:!!row.comesAlone || !row.id || String(row.source || 'HOUSEHOLD').toUpperCase() === 'WALK_IN'},
           {label:'Edit', action:'child-profile-edit', id:row.selectionKey || row.id}
         ]); }}
       ], shown, q.length ? 'No child matches that.' : 'No household or walk-in child records yet.');
@@ -12673,6 +12676,7 @@
         return apiRequest('/api/admin/church-life/children-check-ins', { method:'POST', body:{
           serviceId:requirePayload(payload, 'serviceId', 'Service'),
           householdChildId:requirePayload(payload, 'childId', 'Child'),
+          cameAlone:true,
           checkInMethod:'TEACHER'
         } }).then(function(){ return 'Child checked in.'; });
       },

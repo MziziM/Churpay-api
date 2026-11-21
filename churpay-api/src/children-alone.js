@@ -97,3 +97,5 @@ export function nameWords(query) {
 export const LEFT_ALONE_SQL = `exists (select 1 from church_household_children hc
   where hc.id = church_children_checkins.household_child_id and hc.church_id = church_children_checkins.church_id
     and hc.comes_alone and hc.parent_member_pk is null)`;
+/** ...or the check-in itself is marked "came alone today" (a child who has a parent but walked in alone this week). */
+export const LEFT_ALONE_TODAY_SQL = `(church_children_checkins.came_alone or ${LEFT_ALONE_SQL})`;

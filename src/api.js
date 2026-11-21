@@ -2019,8 +2019,11 @@ export function createAdminChurchLifeChildCheckIn({
   checkInMethod = "TEACHER",
   checkInNotes,
   droppedOffByMemberPk,
+  cameAlone,
 } = {}) {
   const body = { serviceId, checkInMethod };
+  // the child walked in without an adult today: the teacher may let them go home after the service
+  if (cameAlone === true) body.cameAlone = true;
   if (droppedOffByMemberPk) body.droppedOffByMemberPk = String(droppedOffByMemberPk).trim();
   if (householdChildId) body.householdChildId = householdChildId;
   if (Array.isArray(householdChildIds) && householdChildIds.length) body.householdChildIds = householdChildIds;

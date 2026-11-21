@@ -97,8 +97,8 @@ test("the routes: save, find, edit and link are staff-only; release marks left_a
   assert.match(main, /left join members p on p\.id = c\.parent_member_pk/);
   assert.match(main, /const leavesAlone = existing\.cameAlone === true && !namedCollector;/);
   assert.match(main, /left_alone = \$10::boolean/);
-  assert.match(main, /left_alone = \(\$5::uuid is null and \$\{LEFT_ALONE_SQL\}\)/);
-  assert.match(main, /\(c\.comes_alone and c\.parent_member_pk is null\) as "cameAlone"/);
+  assert.match(main, /left_alone = \(\$5::uuid is null and \$\{LEFT_ALONE_TODAY_SQL\}\)/);
+  assert.match(main, /\(\(c\.comes_alone and c\.parent_member_pk is null\) or cc\.came_alone\) as "cameAlone"/);
   assert.match(main, /normalized\?\.comesAlone \? `alone:\$\{row\?\.id\}`/);
 });
 
@@ -145,4 +145,42 @@ test("a child who came alone gets a wristband at a church on bands (founder 2026
   const shown = showAloneChild({ id: "x", childName: "Thabo", openCheckInId: "c1", openBandCode: "4JM7J4" }, today);
   assert.equal(shown.bandCode, "4JM-7J4");
   assert.equal(showAloneChild({ id: "x", childName: "Thabo" }, today).bandCode, null);
+});
+
+// Founder 2026-11-21: "what if a child that has parent came alone this week" -> "the fact parent allowed a child to come
+// to church they also allow him to go".
+test("a child who has a parent but came alone this week is checked in as came-alone, and the teacher may let them go", () => {
+  const sql = read("migrations/20261121_1000__child_came_alone_today.sql");
+  assert.match(sql, /add column if not exists came_alone boolean not null default false/);
+  // the mark must already be on the check-in before the release: it cannot be put on at the moment of letting go
+  assert.match(sql, /\(\(child\.comes_alone and child\.parent_member_pk is null\) or \(old\.came_alone and new\.came_alone\)\)/);
+  assert.match(sql, /new\.left_alone and new\.picked_up_parent_member_pk is null and new\.checked_out_by_member_pk is not null/);
+  assert.match(sql, /if new\.left_alone then raise exception 'Only a child who came alone may go home alone\.'/);
+  for (const kept of ["Walk-in pickup needs a supervisor", "not allowed to collect this child", "if is_parent then return new", "Collector permissions must be reviewed", "not approved for this child"]) assert.ok(sql.includes(kept), kept);
+  const main = read("src/routes.payments.js");
+  // only a saved child, and never with an adult who brought them
+  assert.match(main, /householdChildId && !droppedOffByMemberPk && toBoolean\(req\.body\?\.cameAlone\) === true,/);
+  // the parent is told at check-in and when the child goes home
+  assert.match(main, /came on their own and was checked in/);
+  assert.match(main, /const title = leftAlone \? "Child went home" : "Child picked up";/);
+  assert.match(main, /await notifyChurchChildPickupParent\(\{ churchId, checkIn: normalizedSaved, collector: leavesAlone \? null : collector, method: checkoutMethod, leftAlone: leavesAlone \}\);/);
+});
+
+test("the desk's name search finds any saved child; with no name it lists only those who come alone or are here alone", () => {
+  const alone = read("src/routes.children-alone.js");
+  assert.match(alone, /\(c\.comes_alone and c\.parent_member_pk is null\)\s+or \(\$2::text\[\] <> '\{\}' and nullif\(trim\(coalesce\(c\.child_name, ''\)\), ''\) is not null\)/);
+  assert.match(alone, /cc\.checked_out_at is null and cc\.came_alone\)/);
+  // Going home is offered only for a check-in that may go home alone
+  assert.match(alone, /and \(c\.parent_member_pk is null or cc\.came_alone\) limit 1\) as "openCheckInId"/);
+  const withParent = showAloneChild({ id: "x", childName: "naledi khumalo", parentName: "lerato khumalo" }, today);
+  assert.deepEqual([withParent.comesAlone, withParent.parentName], [false, "Lerato Khumalo"]);
+  assert.equal(showAloneChild({ id: "y", childName: "Thabo" }, today).comesAlone, true);
+});
+
+test("the app and the portal send the mark when a child is checked in from Came alone", () => {
+  assert.match(read("../src/api.js"), /if \(cameAlone === true\) body\.cameAlone = true;/);
+  assert.match(read("../src/kiosk/ChurchLifeKioskRedesign.js"), /householdChildId: child\.id, checkInMethod: method, cameAlone: true \}/);
+  const portal = read("public/admin/beta-app.js");
+  assert.match(portal, /\{label:'Came alone today', action:'child-alone-checkin', id:row\.id, cls:'ghost', hidden:!!row\.comesAlone \|\| !row\.id \|\| String\(row\.source \|\| 'HOUSEHOLD'\)\.toUpperCase\(\) === 'WALK_IN'\}/);
+  assert.match(portal, /householdChildId:requirePayload\(payload, 'childId', 'Child'\),\s+cameAlone:true,/);
 });

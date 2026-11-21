@@ -883,7 +883,7 @@ export function CameAloneSheet({ visible, onClose, service, services, onChanged,
     setBusy(child.id); setError(""); setDone("");
     let checkedIn = null;
     try {
-      const res = await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId: child.id, checkInMethod: method });
+      const res = await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId: child.id, checkInMethod: method, cameAlone: true });
       checkedIn = res?.checkIn || null;
       setDone(t("{name} is checked in.", { name: firstName(child.childName) || t("Child") }));
     } catch (e) {
@@ -956,7 +956,7 @@ export function CameAloneSheet({ visible, onClose, service, services, onChanged,
           {loading && !rows.length ? <SkeletonCards count={2} /> : null}
           {rows.map((child) => {
             const here = !!child.openCheckInId;
-            const sub = [Number.isFinite(Number(child.age)) && child.age !== null ? t("{years} yrs", { years: child.age }) : null, child.homeArea || null, here ? t("Here now") : null, here && child.bandCode ? t("Band: {bands}", { bands: child.bandCode }) : null].filter(Boolean).join(" · ");
+            const sub = [Number.isFinite(Number(child.age)) && child.age !== null ? t("{years} yrs", { years: child.age }) : null, child.parentName ? t("Parent {labelParent}", { labelParent: child.parentName }) : null, child.homeArea || null, here ? t("Here now") : null, here && child.bandCode ? t("Band: {bands}", { bands: child.bandCode }) : null].filter(Boolean).join(" · ");
             return (
               <View key={child.id} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(10), paddingHorizontal: k(14) }}>
                 <View style={{ flex: 1, minWidth: 0 }}>

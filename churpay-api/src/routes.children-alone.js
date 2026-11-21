@@ -13,6 +13,7 @@ const SELECT = `
   c.emergency_contact_phone as "adultPhone", c.notes, c.allergy_notes as "allergyNotes", c.medical_notes as "medicalNotes",
   c.room_id as "roomId", (select r.name from church_resources r where r.id = c.room_id) as "roomName",
   c.comes_alone as "comesAlone", c.active, c.created_at as "createdAt",
+  (select p.full_name from members p where p.id = c.parent_member_pk) as "parentName",
   (select max(cc.checked_in_at) from church_children_checkins cc where cc.household_child_id = c.id) as "lastSeenAt",
   (select count(*)::int from church_children_checkins cc where cc.household_child_id = c.id) as "timesSeen"`;
 
@@ -21,7 +22,9 @@ export function showAloneChild(row, today = new Date()) {
   return {
     id: row.id,
     source: "HOUSEHOLD",
-    comesAlone: true,
+    // saved as coming alone (no parent), or a child with a parent who is checked in here as having come alone today
+    comesAlone: !row.parentName,
+    parentName: row.parentName ? personName(row.parentName) : null,
     childName: personName(row.childName) || "Child",
     dateOfBirth,
     birthYear: row.birthYear || null,
@@ -67,11 +70,20 @@ export function createChildrenAloneRouter({ db, staff, permission, growth, findM
     const rows = await db.manyOrNone(
       `select ${SELECT},
               (select cc.id from church_children_checkins cc
-                where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null limit 1) as "openCheckInId",
+                where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null
+                  and (c.parent_member_pk is null or cc.came_alone) limit 1) as "openCheckInId",
               (select cc.band_code from church_children_checkins cc
                 where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null limit 1) as "openBandCode"
          from church_household_children c
-        where c.church_id = $1 and c.comes_alone and c.parent_member_pk is null and c.active
+        where c.church_id = $1 and c.active
+          -- with no name typed: the children saved as coming alone, and any child checked in alone at this service.
+          -- With a name: every saved child of that name, because a child who has a parent may have walked in alone
+          -- this week (founder 2026-11-21).
+          and (
+            (c.comes_alone and c.parent_member_pk is null)
+            or ($2::text[] <> '{}' and nullif(trim(coalesce(c.child_name, '')), '') is not null)
+            or exists (select 1 from church_children_checkins cc where cc.household_child_id = c.id and cc.service_id = $3::uuid and cc.checked_out_at is null and cc.came_alone)
+          )
           and ($2::text[] = '{}' or lower(coalesce(c.child_name, '')) like all ($2::text[]))
         order by (select max(cc.checked_in_at) from church_children_checkins cc where cc.household_child_id = c.id) desc nulls last,
                  c.created_at desc

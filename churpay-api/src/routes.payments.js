@@ -25,7 +25,7 @@ import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createChildrenAloneRouter } from "./routes.children-alone.js";
 import { createVisitorMessagesRouter } from "./routes.visitor-messages.js";
-import { ageOfChild, LEFT_ALONE_SQL } from "./children-alone.js";
+import { ageOfChild, LEFT_ALONE_TODAY_SQL } from "./children-alone.js";
 import { createPurchaseRouter, createPurchasePublicRouter, matchPurchaseBankLines } from "./routes.purchase.js";
 import { createFinanceCloseRouter } from "./routes.finance-close.js";
 import { createBudgetYearRouter } from "./routes.budget-year.js";
@@ -8376,7 +8376,7 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
   };
 }
 
-async function notifyChurchChildCheckInParent({ churchId, checkIn, service, droppedOffBy = "" }) {
+async function notifyChurchChildCheckInParent({ churchId, checkIn, service, droppedOffBy = "", cameAlone = false }) {
   const parentMemberPk = String(checkIn?.parentMemberPk || "").trim();
   if (!churchId || !UUID_REGEX.test(parentMemberPk)) return null;
 
@@ -8386,7 +8386,10 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service, drop
   const pickupQrPayload = checkIn?.pickup?.qrPayload || checkIn?.pickupTokenQrPayload || (pickupToken ? buildChurchChildPickupQrPayload(pickupToken) : "");
   const title = "Child checked in";
   const byWho = String(droppedOffBy || "").trim();
-  const body = serviceName
+  // a child who came alone: the parent is told so, and that the teacher will let them go home after the service
+  const body = cameAlone
+    ? `${childName} came on their own and was checked in${serviceName ? ` for ${serviceName}` : ""}. The teacher will let them go home after the service.`
+    : serviceName
     ? `${childName} was checked in for ${serviceName}${byWho ? ` by ${byWho}` : ""}. Show the pickup QR when collecting.`
     : `${childName} was checked in${byWho ? ` by ${byWho}` : ""}. Show the pickup QR when collecting.`;
 
@@ -8535,7 +8538,7 @@ async function listChurchChildPickupNotificationRecipients(churchId, checkIn) {
   }
 }
 
-async function notifyChurchChildPickupParent({ churchId, checkIn, collector = null, method = null } = {}) {
+async function notifyChurchChildPickupParent({ churchId, checkIn, collector = null, method = null, leftAlone = false } = {}) {
   if (!churchId) return null;
 
   const childName = formatChurchPersonName(checkIn?.childName) || "Your child";
@@ -8543,8 +8546,9 @@ async function notifyChurchChildPickupParent({ churchId, checkIn, collector = nu
   const collectorName =
     formatChurchPersonName(collector?.name || checkIn?.pickedUpParentName || checkIn?.parentName) || "an authorised collector";
   const methodLabel = normalizeChurchChildCheckoutMethod(method || checkIn?.checkoutMethod || "PARENT", "PARENT");
-  const title = "Child picked up";
-  const body = `${childName} was picked up by ${collectorName}.`;
+  // a child who came alone goes home alone: the parent is told when, and that nobody collected them
+  const title = leftAlone ? "Child went home" : "Child picked up";
+  const body = leftAlone ? `${childName} went home on their own. The teacher let them go.` : `${childName} was picked up by ${collectorName}.`;
   const pickedUpAt = checkIn?.checkedOutAt || new Date().toISOString();
   const pickupTime = pickedUpAt
     ? new Date(pickedUpAt).toLocaleString("en-ZA", {
@@ -37604,7 +37608,7 @@ async function listChurchChildCheckIns({
       coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
       c.gender as "childGender",
       c.relationship as "childRelationship",
-      c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
+      c.school_grade as "childSchoolGrade", ((c.comes_alone and c.parent_member_pk is null) or cc.came_alone) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
       cc.checkin_method as "checkInMethod",
       cc.checked_in_at as "checkedInAt",
       cc.checked_in_by_member_pk as "checkedInByMemberPk",
@@ -37710,7 +37714,7 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
       c.gender as "childGender",
       c.relationship as "childRelationship",
-      c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
+      c.school_grade as "childSchoolGrade", ((c.comes_alone and c.parent_member_pk is null) or cc.came_alone) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
       cc.checkin_method as "checkInMethod",
       cc.checked_in_at as "checkedInAt",
       cc.checked_in_by_member_pk as "checkedInByMemberPk",
@@ -37809,7 +37813,7 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
       c.gender as "childGender",
       c.relationship as "childRelationship",
-      c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
+      c.school_grade as "childSchoolGrade", ((c.comes_alone and c.parent_member_pk is null) or cc.came_alone) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
       cc.checkin_method as "checkInMethod",
       cc.checked_in_at as "checkedInAt",
       cc.checked_in_by_member_pk as "checkedInByMemberPk",
@@ -40504,10 +40508,11 @@ router.post(
           checkin_notes,
           pickup_token,
           pickup_token_qr_payload,
-          dropped_off_by_member_pk
+          dropped_off_by_member_pk,
+          came_alone
         )
         values (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12,$13,$14,$15,$16,$17
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12,$13,$14,$15,$16,$17,$18
         )
         returning id
         `,
@@ -40529,6 +40534,8 @@ router.post(
           pickupToken,
           pickupTokenQrPayload,
           droppedOffByMemberPk,
+          // came alone today (founder 2026-11-21): only a saved child can carry it, and never with an adult who brought them
+          householdChildId && !droppedOffByMemberPk && toBoolean(req.body?.cameAlone) === true,
         ]
       );
 
@@ -40551,7 +40558,7 @@ router.post(
       });
       try {
         const dropper = droppedOffByMemberPk ? await db.oneOrNone("select full_name from members where id=$1 and church_id=$2", [droppedOffByMemberPk, churchId]) : null;
-        await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service, droppedOffBy: dropper ? formatChurchPersonName(dropper.full_name) || "a family member" : "" });
+        await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service, droppedOffBy: dropper ? formatChurchPersonName(dropper.full_name) || "a family member" : "", cameAlone: normalized.cameAlone === true });
       } catch (notifyErr) {
       console.error("[admin/church-life/children-check-ins] parent notify failed", notifyErr?.message || notifyErr);
       }
@@ -41014,7 +41021,7 @@ router.post(
           picked_up_verified_by = $3,
           picked_up_parent_member_pk = $5,
           picked_up_parent_name = $6,
-          left_alone = ($5::uuid is null and ${LEFT_ALONE_SQL}),
+          left_alone = ($5::uuid is null and ${LEFT_ALONE_TODAY_SQL}),
           updated_at = now()
         where church_id = $1
           and pickup_token = $2
@@ -41218,7 +41225,8 @@ router.post(
           leftAlone: leavesAlone,
         },
       });
-      if (!leavesAlone) await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: checkoutMethod });
+      // a child with a parent who came alone today: the parent is told they went home (a child with no parent has nobody to tell)
+      await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector: leavesAlone ? null : collector, method: checkoutMethod, leftAlone: leavesAlone });
       return res.json({
         ok: true,
         checkIn: normalizedSaved,
@@ -41266,7 +41274,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
         c.gender as "childGender",
         c.relationship as "childRelationship",
-        c.school_grade as "childSchoolGrade", (c.comes_alone and c.parent_member_pk is null) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
+        c.school_grade as "childSchoolGrade", ((c.comes_alone and c.parent_member_pk is null) or cc.came_alone) as "cameAlone", c.birth_year as "childBirthYear", cc.left_alone as "leftAlone",
         cc.checkin_method as "checkInMethod",
         cc.checked_in_at as "checkedInAt",
         cc.checked_in_by_member_pk as "checkedInByMemberPk",

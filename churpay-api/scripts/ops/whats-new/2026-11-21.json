@@ -16,5 +16,11 @@
     "title": "Blocks show three lines",
     "body": "Long blocks in the portal now show three lines. Press Show all to see the rest.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-21T15:00:00+02:00",
+    "title": "When a child comes alone this week",
+    "body": "A child with a parent who walks in alone can be checked in from Came alone. The teacher lets them go and the parent is told both times.",
+    "audience": "ALL"
   }
 ]
