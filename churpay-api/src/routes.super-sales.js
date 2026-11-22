@@ -1026,7 +1026,18 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
               and o.created_at <= $2::timestamptz`,
           [row.repEmail, row.signedUpAt]
         );
-        const parts = repSignupEmailParts({ ...row, monthCount: month.n, monthName: month.name, crmUrl: `${base}/super/sales` });
+        // every church of theirs that has signed up, this one included, and their target for a month
+        const career = await db.one(
+          `select count(*)::int as n, coalesce((select monthly_target from sales_reps where lower(email) = $1), 0)::int as target
+             from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
+            where lower(l.owner_email) = $1
+              and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
+              and lower(coalesce(o.admin_email, '')) not like '%@example.com'
+              and o.created_at <= $2::timestamptz`,
+          [row.repEmail, row.signedUpAt]
+        ).catch(() => ({ n: 0, target: 0 }));
+        const figures = { monthCount: month.n, monthName: month.name, totalCount: career.n, monthlyTarget: career.target };
+        const parts = repSignupEmailParts({ ...row, ...figures, crmUrl: `${base}/super/sales` });
         await sendEmail({ to: row.repEmail, ...buildBrandedInfoEmail(parts) });
         await notifyRep(db, { to: row.repEmail, leadId: row.leadId, kind: "SIGNUP", title: parts.headline, body: parts.intro }).catch(() => {});
         // the owner's copy (founder 2026-11-20: "copy me always"): every portal owner, unless the owner is the rep.
@@ -1036,7 +1047,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
              from super_admin_credentials c
             where upper(coalesce(c.super_role, '')) = 'OWNER' and lower(c.email) <> $1`, [row.repEmail]).catch(() => []);
         for (const owner of owners) {
-          await sendEmail({ to: owner.email, ...buildBrandedInfoEmail(repSignupEmailParts({ ...row, monthCount: month.n, monthName: month.name, crmUrl: `${base}/super/sales`, copyFor: owner.name })) })
+          await sendEmail({ to: owner.email, ...buildBrandedInfoEmail(repSignupEmailParts({ ...row, ...figures, crmUrl: `${base}/super/sales`, copyFor: owner.name })) })
             .catch((err) => console.error("[super/sales] sign-up copy failed", err?.message || err));
         }
       } catch (err) {

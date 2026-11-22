@@ -12,20 +12,22 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
 test("the email names the church, says which sign-up of the month it is, and opens the CRM", () => {
   const parts = repSignupEmailParts({ repFullName: "Sine Mokoena", churchName: " Faith  Tabernacle ", town: "Soweto", planCode: "growth_monthly", contactName: "Pastor John Dube", signedUpAt: "2026-11-20T09:42:00Z", monthCount: 3, monthName: "November", crmUrl: "https://api.churpay.com/super/sales" });
-  assert.equal(parts.subject, "Faith Tabernacle has signed up");
+  assert.equal(parts.subject, "Congratulations, Faith Tabernacle has signed up");
   assert.equal(parts.recipientName, "Sine");
-  assert.equal(parts.headline, "Faith Tabernacle has signed up");
-  assert.equal(parts.intro, "Well done. This is your 3rd sign-up in November.");
+  // 2026-11-21: a congratulation, counting every church of theirs and the month beside it
+  assert.equal(parts.headline, "Congratulations, Sine!");
+  assert.equal(parts.intro, "Faith Tabernacle has signed up on Churpay. You brought them in. This is your 3rd church, and your 3rd in November. Well done.");
+  assert.equal(parts.statusPill, "NEW CHURCH SIGNED UP");
   assert.deepEqual(parts.details, [["Church", "Faith Tabernacle"], ["Town", "Soweto"], ["Plan", "Growth"], ["Contact", "Pastor John Dube"], ["Signed up", "20 November at 11:42"]]);
   assert.equal(parts.actionUrl, "https://api.churpay.com/super/sales");
   const mail = buildBrandedInfoEmail(parts);
-  assert.match(mail.html, /Faith Tabernacle has signed up/);
+  assert.match(mail.html, /Faith Tabernacle has signed up on Churpay/);
   assert.match(mail.html, /Open the church in the CRM/);
 });
 
 test("a first sign-up says first; missing details are left out, never shown blank", () => {
   const parts = repSignupEmailParts({ repFullName: "", churchName: "Hope City", monthCount: 1, monthName: "November", crmUrl: "x" });
-  assert.equal(parts.intro, "Well done. This is your first sign-up in November.");
+  assert.equal(parts.intro, "Hope City has signed up on Churpay. You brought them in. This is your first church. Well done.");
   assert.equal(parts.recipientName, "there");
   assert.deepEqual(parts.details, [["Church", "Hope City"], ["Plan", "Starter"]]);
 });
@@ -59,8 +61,8 @@ test("it goes once, to the rep who owns the church, at the moment of the sign-up
 test("the owner is always copied, with who brought the church in (founder 2026-11-20: copy me always)", () => {
   const copy = repSignupEmailParts({ repFullName: "Sine Mokoena", churchName: "Faith Tabernacle", town: "Soweto", planCode: "GROWTH", monthCount: 3, monthName: "November", crmUrl: "x", copyFor: "Mzwakhe Mzizi" });
   assert.equal(copy.recipientName, "Mzwakhe");
-  assert.equal(copy.subject, "Faith Tabernacle has signed up");
-  assert.equal(copy.intro, "Sine brought this one in: their 3rd sign-up in November. This is your copy of the email they got.");
+  assert.equal(copy.subject, "Sine signed up Faith Tabernacle");
+  assert.equal(copy.intro, "Faith Tabernacle has signed up on Churpay. It is Sine's 3rd church, and their 3rd in November. This is your copy of the email they got.");
   assert.deepEqual(copy.details.slice(0, 2), [["Church", "Faith Tabernacle"], ["Rep", "Sine Mokoena"]]);
   assert.deepEqual(copy.notes, []);
   assert.equal(repSignupEmailParts({ repFullName: "Sine", churchName: "A", crmUrl: "x", copyFor: "" }).recipientName, "there");
@@ -68,4 +70,19 @@ test("the owner is always copied, with who brought the church in (founder 2026-1
   assert.match(crm, /upper\(coalesce\(c\.super_role, ''\)\) = 'OWNER' and lower\(c\.email\) <> \$1/);
   assert.match(crm, /copyFor: owner\.name/);
   assert.match(crm, /sign-up copy failed/);
+});
+
+// Founder 2026-11-21: "so everyemail will say your fisrst sign up even when it is the second to sales rep".
+test("a rep's second church never reads as their first: all their churches are counted, with the month beside it", async () => {
+  const { buildBrandedInfoEmail } = await import("../src/email-branding.js");
+  // the first church signed up in October, this one is the first of November
+  const parts = repSignupEmailParts({ repFullName: "Sine Mokoena", churchName: "The Saint Tabernacle", monthCount: 1, totalCount: 2, monthlyTarget: 10, monthName: "November", crmUrl: "https://api.churpay.com/super/sales" });
+  assert.equal(parts.intro, "The Saint Tabernacle has signed up on Churpay. You brought them in. This is your 2nd church, and your first in November. Well done.");
+  const html = buildBrandedInfoEmail(parts).html;
+  assert.match(html, />Your churches</);
+  assert.match(html, />2</);
+  assert.match(html, />1 of 10</);
+  assert.match(html, /nl-gift\.png/);
+  const crm = fs.readFileSync(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  assert.match(crm, /const figures = \{ monthCount: month\.n, monthName: month\.name, totalCount: career\.n, monthlyTarget: career\.target \};/);
 });

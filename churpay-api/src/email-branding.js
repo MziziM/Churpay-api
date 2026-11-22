@@ -401,6 +401,8 @@ export function buildBrandedInfoEmail({
   notes = [],
   extraText = [],
   extraHtml = "",
+  // true puts extraHtml straight under the intro, above the details (the rep's sign-up figures, 2026-11-21)
+  extraHtmlFirst = false,
   actionLabel = "",
   actionUrl = "",
   accent = BRAND.teal,
@@ -411,7 +413,7 @@ export function buildBrandedInfoEmail({
   const detailRows = normalizeRows(details);
   const extraTextLines = (Array.isArray(extraText) ? extraText : [extraText]).map((entry) => normalize(entry)).filter(Boolean);
   const extraBodyHtml = normalize(extraHtml) ? `<div style="margin:0 0 16px;">${extraHtml}</div>` : "";
-  const bodyHtml = [renderDetailTable(detailRows), renderNotes(notes), extraBodyHtml].filter(Boolean).join("");
+  const bodyHtml = (extraHtmlFirst ? [extraBodyHtml, renderDetailTable(detailRows), renderNotes(notes)] : [renderDetailTable(detailRows), renderNotes(notes), extraBodyHtml]).filter(Boolean).join("");
   const baseText = buildTextBody({
     recipientName,
     intro,
