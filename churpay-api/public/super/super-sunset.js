@@ -328,7 +328,10 @@
       '<div class="crm-target-figs">' +
       '<div class="ov-tile"><span>Calls and notes</span><b class="num">' + count(notes30) + '</b><small>last 30 days</small></div>' +
       '<div class="ov-tile"><span>Demos booked</span><b class="num">' + count(booked().length) + '</b><small>' + plural(num(st.DEMO), 'church', 'churches') + ' at demo</small></div>' +
-      '<div class="ov-tile"><span>Signing up</span><b class="num">' + count(st.ONBOARDING) + '</b><small>' + plural(num(st.TRIAL), 'church', 'churches') + ' on trial</small></div>' +
+      // Founder 2026-11-22: "Signing up 0 / 2 churches on trial not working". The big figure counted only churches still
+      // filling in the form, so two churches that HAD signed up read as nought. It now counts every church that has
+      // signed up and is not paying yet; the line under it says how many are still finishing and how many are on trial.
+      '<div class="ov-tile"><span>Signed up</span><b class="num">' + count(num(st.ONBOARDING) + num(st.TRIAL)) + '</b><small>' + count(num(st.TRIAL)) + ' on trial · ' + count(num(st.ONBOARDING)) + ' finishing sign-up</small></div>' +
       '</div></section>';
     var todayRows = needs.slice(0, 7).map(function (l) { var late = overdue.indexOf(l) >= 0; return row(late ? 'ob-call' : 'ob-people', l.churchName || 'Lead', late ? (l.nextStep || 'Next step') + ' · was due ' + when(l.nextStepAt) + (l.ownerName ? ' · ' + l.ownerName : '') : 'No rep yet · ' + label(l.source), late ? 'late' : 'wait', late ? 'Late' : 'No rep', leadAttr(l)); }).join('') || row('ob-cal', 'Nothing due', 'Every next step is in the future', 'ok', 'Clear');
     var funnel = STAGES.map(function (s) { return [s[1], num(st[s[0]])]; }).concat([['Paying this month', num(t.won)]]);
