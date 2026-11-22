@@ -13,7 +13,7 @@
 //   … send-signup-email-sample.mjs --rep=sine --to-rep            (shows only)
 //   … send-signup-email-sample.mjs --rep=sine --to-rep --send
 import { db } from "../../src/db.js";
-import { repSignupEmailParts } from "../../src/sales-signup-email.js";
+import { repSignupEmailParts, repSignupFigures, REP_SIGNUPS_SQL } from "../../src/sales-signup-email.js";
 import { buildBrandedInfoEmail } from "../../src/email-branding.js";
 import { sendEmail } from "../../src/email-delivery.js";
 
@@ -40,20 +40,12 @@ try {
     const rep = await db.oneOrNone(`select lower(email) as email, full_name from sales_reps where active order by created_at asc limit 1`);
     row.repEmail = rep?.email || ""; row.repFullName = rep?.full_name || "Your rep";
   }
-  const month = await db.one(
-    `select count(*)::int as n, trim(to_char(($2::timestamptz at time zone 'Africa/Johannesburg'), 'Month')) as name
-       from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
-      where lower(l.owner_email) = $1
-        and date_trunc('month', o.created_at at time zone 'Africa/Johannesburg') = date_trunc('month', $2::timestamptz at time zone 'Africa/Johannesburg')
-        and o.created_at <= $2::timestamptz`, [row.repEmail, row.signedUpAt]);
   const base = String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
-  const career = await db.one(
-    `select count(*)::int as n, coalesce((select monthly_target from sales_reps where lower(email) = $1), 0)::int as target
-       from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
-      where lower(l.owner_email) = $1 and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
-        and lower(coalesce(o.admin_email, '')) not like '%@example.com' and o.created_at <= $2::timestamptz`, [row.repEmail, row.signedUpAt]);
-  const common = { ...row, monthCount: Math.max(1, month.n), monthName: month.name, totalCount: career.n, monthlyTarget: career.target, crmUrl: `${base}/super/sales` };
-  console.log(`From: ${row.churchName} · rep ${row.repFullName} · ${career.n} in all · ${common.monthCount} this ${month.name}${career.target ? " of " + career.target : ""}`);
+  const counted = repSignupFigures(await db.any(REP_SIGNUPS_SQL, [row.repEmail]), row.signedUpAt);
+  const target = await db.oneOrNone(`select coalesce(monthly_target, 0)::int as n from sales_reps where lower(email) = $1`, [row.repEmail]).catch(() => null);
+  const month = { name: counted.monthName };
+  const common = { ...row, monthCount: counted.monthCount, monthName: counted.monthName, totalCount: counted.totalCount, monthlyTarget: target?.n || 0, crmUrl: `${base}/super/sales` };
+  console.log(`From: ${row.churchName} · rep ${row.repFullName} · ${counted.totalCount} in all (${counted.churches.join("; ") || "this one"}) · ${counted.monthCount} this ${month.name}${target?.n ? " of " + target.n : ""}`);
   if (toRep) {
     const mail = buildBrandedInfoEmail(repSignupEmailParts(common));
     if (!row.repEmail) { console.log("That sign-up has no rep to send to."); process.exit(0); }

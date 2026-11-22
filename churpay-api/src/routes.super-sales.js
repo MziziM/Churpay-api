@@ -22,7 +22,7 @@ import { regionFromText, normalizeProvince, citiesByProvince, regionMatch, PROVI
 import { buildLeadHealth } from "./sales-lead-health.js";
 import { db as defaultDb } from "./db.js"; // the router gets its db handed in; the morning planner runs outside it
 import { createSignupHandoff, signupStatus, settleSignupHandoffs, repBestHours, notifyRep } from "./sales-rep-tools.js";
-import { repSignupEmailParts, salesSignupHook } from "./sales-signup-email.js";
+import { repSignupEmailParts, repSignupFigures, REP_SIGNUPS_SQL, salesSignupHook } from "./sales-signup-email.js";
 import { recordPromise, promiseScore, unresolvedAppointments } from "./sales-promises.js";
 import { IDEA_AREAS, IDEA_STATUSES, IDEA_COLUMNS, IDEA_FROM, ideaInput, insertIdea } from "./sales-ideas.js";
 import { eventOf, repEvents, guardBooking, forcedNote, planFreeSlots, freeTimes, repsFreeForLead, stepKind, drivingBlocks, clashesFor, isAppointment } from "./sales-calendar.js";
@@ -1017,26 +1017,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const claimed = await db.oneOrNone(`update church_onboarding_requests set rep_signup_email_at = now() where id = $1 and rep_signup_email_at is null returning id`, [row.id]);
       if (!claimed) continue;
       try {
-        const month = await db.one(
-          `select count(*)::int as n, trim(to_char(($2::timestamptz at time zone '${SALES_TIMEZONE}'), 'Month')) as name
-             from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
-            where lower(l.owner_email) = $1
-              and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
-              and date_trunc('month', o.created_at at time zone '${SALES_TIMEZONE}') = date_trunc('month', $2::timestamptz at time zone '${SALES_TIMEZONE}')
-              and o.created_at <= $2::timestamptz`,
-          [row.repEmail, row.signedUpAt]
-        );
-        // every church of theirs that has signed up, this one included, and their target for a month
-        const career = await db.one(
-          `select count(*)::int as n, coalesce((select monthly_target from sales_reps where lower(email) = $1), 0)::int as target
-             from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
-            where lower(l.owner_email) = $1
-              and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
-              and lower(coalesce(o.admin_email, '')) not like '%@example.com'
-              and o.created_at <= $2::timestamptz`,
-          [row.repEmail, row.signedUpAt]
-        ).catch(() => ({ n: 0, target: 0 }));
-        const figures = { monthCount: month.n, monthName: month.name, totalCount: career.n, monthlyTarget: career.target };
+        // every church of theirs that has signed up, this one included, the month's share of them, and their target
+        const signups = await db.any(REP_SIGNUPS_SQL, [row.repEmail]);
+        const target = await db.oneOrNone(`select coalesce(monthly_target, 0)::int as n from sales_reps where lower(email) = $1`, [row.repEmail]).catch(() => null);
+        const counted = repSignupFigures(signups, row.signedUpAt);
+        const figures = { monthCount: counted.monthCount, monthName: counted.monthName, totalCount: counted.totalCount, monthlyTarget: target?.n || 0 };
         const parts = repSignupEmailParts({ ...row, ...figures, crmUrl: `${base}/super/sales` });
         await sendEmail({ to: row.repEmail, ...buildBrandedInfoEmail(parts) });
         await notifyRep(db, { to: row.repEmail, leadId: row.leadId, kind: "SIGNUP", title: parts.headline, body: parts.intro }).catch(() => {});

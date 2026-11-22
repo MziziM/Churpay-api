@@ -13,6 +13,38 @@ export const ordinal = (n) => {
   return `${v}${end}`;
 };
 
+/**
+ * Every church of a rep's that has signed up, with when. Founder 2026-11-22: Sine's email said "1 in all" with two
+ * churches on trial. The count only saw churches that came through the churpay.com sign-up form (a lead tied to an
+ * onboarding request). A church the owner added, or one tied to the lead by its church record, was missed. A church
+ * counts when the rep's lead is tied to a sign-up or to a church, or stands at Signing up, On trial or Paying; not
+ * when it is lost, refused, a test address or the demo church. $1 = the rep's email (lower case).
+ */
+export const REP_SIGNUPS_SQL = `
+  select l.church_name as "churchName", coalesce(o.created_at, c.created_at, l.won_at, l.created_at) as at
+    from sales_leads l
+    left join church_onboarding_requests o on o.id = l.onboarding_request_id
+    left join churches c on c.id = l.church_id
+   where lower(l.owner_email) = $1 and l.stage <> 'LOST'
+     and (l.onboarding_request_id is not null or l.church_id is not null or l.stage in ('ONBOARDING', 'TRIAL', 'WON'))
+     and lower(coalesce(o.verification_status, '')) not in ('rejected', 'declined')
+     and lower(coalesce(o.admin_email, '')) not like '%@example.com'
+     and coalesce(c.is_demo, false) = false`;
+
+/** The figures for the email from those rows: all of them up to this sign-up, and those in its month (church time). */
+export function repSignupFigures(rows, signedUpAt) {
+  const at = signedUpAt ? new Date(signedUpAt) : new Date();
+  const monthKey = (d) => new Date(new Date(d).getTime() + 2 * 3600e3).toISOString().slice(0, 7); // SAST is UTC+2 all year
+  const upTo = (Array.isArray(rows) ? rows : []).filter((r) => r?.at && new Date(r.at).getTime() <= at.getTime() + 60e3);
+  const monthName = new Date(at.getTime() + 2 * 3600e3).toLocaleString("en-ZA", { month: "long", timeZone: "UTC" });
+  return {
+    totalCount: Math.max(1, upTo.length),
+    monthCount: Math.max(1, upTo.filter((r) => monthKey(r.at) === monthKey(at)).length),
+    monthName,
+    churches: upTo.map((r) => r.churchName).filter(Boolean),
+  };
+}
+
 const PLAN = { STARTER: "Starter", GROWTH: "Growth", CHURCH_PLUS: "Church+" };
 export const planLabel = (code) => {
   const c = String(code || "").toUpperCase();

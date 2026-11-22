@@ -84,5 +84,26 @@ test("a rep's second church never reads as their first: all their churches are c
   assert.match(html, />1 of 10</);
   assert.match(html, /nl-gift\.png/);
   const crm = fs.readFileSync(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
-  assert.match(crm, /const figures = \{ monthCount: month\.n, monthName: month\.name, totalCount: career\.n, monthlyTarget: career\.target \};/);
+  assert.match(crm, /const counted = repSignupFigures\(signups, row\.signedUpAt\);/);
+});
+
+// Founder 2026-11-22: Sine's email said "1 in all" with two churches on trial.
+test("a church counts however it reached the rep: the sign-up form, a church record, or its stage", async () => {
+  const { repSignupFigures, REP_SIGNUPS_SQL } = await import("../src/sales-signup-email.js");
+  assert.match(REP_SIGNUPS_SQL, /l\.onboarding_request_id is not null or l\.church_id is not null or l\.stage in \('ONBOARDING', 'TRIAL', 'WON'\)/);
+  assert.match(REP_SIGNUPS_SQL, /l\.stage <> 'LOST'/);
+  assert.match(REP_SIGNUPS_SQL, /coalesce\(c\.is_demo, false\) = false/);
+  const rows = [
+    { churchName: "Faith Tabernacle", at: "2026-10-30T09:00:00Z" },
+    { churchName: "The Saint Tabernacle", at: "2026-11-21T18:57:00Z" },
+    { churchName: "Later Church", at: "2026-11-25T10:00:00Z" }, // after this sign-up: not counted yet
+  ];
+  const f = repSignupFigures(rows, "2026-11-21T18:57:00Z");
+  assert.equal(f.totalCount, 2);
+  assert.equal(f.monthCount, 1);
+  assert.equal(f.monthName, "November");
+  assert.deepEqual(f.churches, ["Faith Tabernacle", "The Saint Tabernacle"]);
+  // 31 Oct 23:30 in South Africa is still October there
+  assert.equal(repSignupFigures([{ churchName: "A", at: "2026-10-31T21:30:00Z" }], "2026-10-31T21:30:00Z").monthName, "October");
+  assert.equal(repSignupFigures([], "2026-11-21T18:57:00Z").totalCount, 1);
 });
