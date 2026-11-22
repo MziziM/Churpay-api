@@ -1,4 +1,5 @@
 import { db } from "./db.js";
+import { keptBanks } from "./paystack-banks-cache.js";
 
 const PAYSTACK_CHURCH_COLUMNS = [
   "payment_provider",
@@ -395,11 +396,15 @@ export async function disablePaystackSubscriptionByCode(subscriptionCode) {
   return disablePaystackSubscription({ subscriptionCode, emailToken });
 }
 
+// The list is kept for 12 hours and outlives a Paystack outage (paystack-banks-cache.js, 2026-11-22).
 export async function listPaystackBanks({ country = "south africa", perPage = 100 } = {}) {
   const params = new URLSearchParams();
   params.set("country", normalizePaystackCountry(country));
   params.set("perPage", String(Math.min(Math.max(Number(perPage || 100), 1), 100)));
-  const result = await paystackRequest(`/bank?${params.toString()}`);
+  const key = params.toString();
+  return keptBanks({ key, fetchBanks: async () => listFromPaystack(await paystackRequest(`/bank?${key}`)) });
+}
+function listFromPaystack(result) {
   return Array.isArray(result?.data)
     ? result.data.map((bank) => ({
         id: bank?.id || null,
