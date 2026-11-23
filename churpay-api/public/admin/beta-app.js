@@ -4026,6 +4026,7 @@
         groups:['operations']
       },
       life:{
+        forms:['forms'],
         planning:['operations'],'pastor-diary':['operations'],testimonies:['operations'],availability:['operations'],committees:['operations'],facilities:['operations'],safety:['operations'],
         broadcasts:['communications'],
         'church-jobs':['jobs'],
@@ -4086,6 +4087,7 @@
     var BETA_STARTER_HIDDEN_ACTIONS = ['createFollowup','runAutoFollowups'];
     function betaChurchLifeStarter(){ return !!(live.portalAccess && live.portalAccess.churchOperations && live.portalAccess.churchOperations.starter); }
     function betaSectionTierAllowed(panelName, sectionKey){
+      if(panelName === 'life' && sectionKey === 'forms') return true; // Forms is on every plan, as its own tab was
       if(panelName === 'life' && betaChurchLifeStarter()) return BETA_STARTER_LIFE_SECTIONS.indexOf(sectionKey) >= 0;
       if(panelName !== 'giving') return true;
       var tier = betaPlatformTierCode();
@@ -4147,7 +4149,7 @@
       if(panelName === 'home') return betaHasPortalAccess(['dashboard']);
       if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs) || betaHasPortalAccess(['projects']) || betaPurchaseVisible() || betaLabVisible('GEAR'); // a pastor or ministry leader sees Money › Purchase only
       if(panelName === 'people') return betaHasPortalAccess(['members','operations']);
-      if(panelName === 'life') return betaHasPortalAccess(['operations','communications','jobs']) || betaLabVisible('PASS_IT_ON');
+      if(panelName === 'life') return betaHasPortalAccess(['operations','communications','jobs','forms']) || betaLabVisible('PASS_IT_ON');
       if(panelName === 'forms') return betaHasPortalAccess(['forms']);
       if(panelName === 'admin') return betaHasPortalAccess(['settings','projects','jobs','forms']);
       // Reports (2026-10-21): the main admin, the pastor, finance and group or team leaders; the server says what each sees
@@ -9246,7 +9248,9 @@
 	      closeTransientUi();
 	      betaRememberRoute(tab, '');
 	      document.querySelectorAll('#nav button').forEach(function(x){x.classList.toggle('active',x===button);});
-	      // Forms lives under Admin (its pill sits after Church Jobs): the Forms tab stays the active one, Admin lights up.
+	      // Forms lives under Church Life (founder 2026-11-23: its pill sits after Church Jobs): the Forms tab, hidden from the
+	      // top bar, stays the active one and Church Life lights up.
+	      document.querySelectorAll('#nav button[data-tab="life"]').forEach(function(x){x.classList.toggle('is-parent',tab==='forms');});
 	      document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.getAttribute('data-panel')===tab);});
       var search = document.getElementById('portalSearch');
       if(search){

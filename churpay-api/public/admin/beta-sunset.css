@@ -67,6 +67,8 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .nv-top .nav button.active{background:var(--action);color:var(--on-action);border-color:var(--action);font-weight:500}
 .nv-top .nav button.active i{color:var(--on-action)}
 .nv-top .nav button[data-in-admin],#nav button[data-in-admin]{display:none!important}
+/* Forms opens from its pill in Church Life (founder 2026-11-23); its tab stays in the bar, hidden, so #forms and every jump to it work */
+.nv-top .nav button[data-in-life],#nav button[data-in-life]{display:none!important}
 .nv-top .nav button.is-parent{background:var(--action);color:var(--on-action);border-color:var(--action);font-weight:500}
 .nv-top .nav button.is-parent i{color:var(--on-action)}
 .chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--ink);cursor:pointer;text-decoration:none}

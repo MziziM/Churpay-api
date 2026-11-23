@@ -37,7 +37,7 @@ test("Projects sits with Funds in Finance, Church Jobs in Church Life, and both 
   assert.match(app, /broadcasts:\['communications'\],\n        'church-jobs':\['jobs'\],/);
   // someone whose only access is Projects or Jobs still reaches the tab it lives in now
   assert.match(app, /if\(panelName === 'giving'\) return betaHasPortalAccess\(betaFinanceAccessTabs\) \|\| betaHasPortalAccess\(\['projects'\]\)/);
-  assert.match(app, /if\(panelName === 'life'\) return betaHasPortalAccess\(\['operations','communications','jobs'\]\)/);
+  assert.match(app, /if\(panelName === 'life'\) return betaHasPortalAccess\(\['operations','communications','jobs','forms'\]\)/); // Forms too, since 2026-11-23
   // Church Jobs was on every plan as an Admin pill; it stays on Starter
   assert.match(app, /BETA_STARTER_LIFE_SECTIONS = \['attendance','services','calendar','check-in','care','prayer','church-jobs'\]/);
   assert.match(sunset, /\['funds', 'Funds', \[\['funds', 'Funds'\], \['projects', 'Projects'\]\]\]/);

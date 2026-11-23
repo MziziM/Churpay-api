@@ -7,13 +7,21 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 
-// Founder 2026-11-20, on Create church form: "simplify this page and widen it and i think its hidden in admin".
-test("Forms is a tab of its own, not a pill under Admin", () => {
+// Founder 2026-11-20: "i think its hidden in admin" (Forms was the ninth pill under Admin), then 2026-11-23: "i think
+// forms should be moved to church life". Forms opens from a pill in Church Life, after Church Jobs; its own tab stays in
+// the bar, hidden, so #forms and every jump to it still work, and Church Life lights up while it is open.
+test("Forms is a pill in Church Life, not under Admin", () => {
   const html = read("public/admin/beta.html");
-  assert.match(html, /<button type="button" data-tab="forms"><i class="ti ti-forms"/);
+  assert.match(html, /<button type="button" data-tab="forms" data-in-life><i class="ti ti-forms"/);
   assert.doesNotMatch(html, /data-tab="forms" data-in-admin/);
-  assert.doesNotMatch(html, /data-section="forms" data-open-panel="forms"/);
-  assert.doesNotMatch(read("public/admin/beta-app.js"), /toggle\('is-parent',tab==='forms'\)/);
+  const life = html.slice(html.indexOf('<section class="panel" data-panel="life">'), html.indexOf('<section class="panel" data-panel="forms">'));
+  assert.match(life, /Church Jobs<\/span><\/button>\n\s*<button type="button" data-section="forms" data-open-panel="forms">/);
+  const app = read("public/admin/beta-app.js");
+  assert.ok(app.includes(`document.querySelectorAll('#nav button[data-tab="life"]').forEach(function(x){x.classList.toggle('is-parent',tab==='forms');});`));
+  assert.ok(!app.includes(`document.querySelectorAll('#nav button[data-tab="admin"]').forEach(function(x){x.classList.toggle('is-parent',tab==='forms');});`));
+  assert.ok(app.includes("if(panelName === 'life') return betaHasPortalAccess(['operations','communications','jobs','forms'])"));
+  assert.ok(read("public/admin/beta-sunset.css").includes("#nav button[data-in-life]{display:none!important}"));
+  assert.ok(read("public/admin/beta-sunset.js").includes("['forms', 'Forms', []]\n  ];"));
 });
 
 test("the form builder shows fewer fields at once and uses the page's width", () => {

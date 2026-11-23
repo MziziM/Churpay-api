@@ -10,5 +10,11 @@
     "title": "Male or female on a person's record",
     "body": "Add member, Edit member and Add visitor now have a Gender line: Female, Male or Not said. It is never required. It shows on the person's profile, and it is what attendance by gender will be counted from.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-23T20:30:00+02:00",
+    "title": "Forms is now in Church Life",
+    "body": "Forms has moved from the top bar into Church Life, after Church Jobs. Your forms, answers and payments are all still there.",
+    "audience": "ALL"
   }
 ]
