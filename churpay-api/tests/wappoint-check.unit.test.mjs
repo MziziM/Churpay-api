@@ -189,3 +189,8 @@ test("both portals show a WAPPoint payout with its fee", async () => {
   assert.match(await src("public/admin/beta-sunset.js"), /card\('', 'Card machine payouts'/);
   assert.match(await src("migrations/20261123_1500__wappoint_payouts.sql"), /create table if not exists wappoint_payouts/);
 });
+
+// Live, 2026-11-23: WAPPoint's statement for 17 November held one R287.50 line and no sales; it showed as a payout.
+test("a statement day with no card gifts in it is not listed as a payout", async () => {
+  assert.match(await src("src/card-giving-payments.js"), /and p\.gross > 0/);
+});

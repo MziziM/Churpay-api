@@ -290,6 +290,7 @@ export async function listCardPayouts(db, { churchId = null, limit = 50 } = {}) 
               p.gross::float8 as gross, p.fee::float8 as fee, p.net::float8 as net, p.rate::float8 as rate, p.sales
          from wappoint_payouts p left join churches c on c.id = p.church_id
         where ($1::uuid is null or p.church_id = $1::uuid)
+          and p.gross > 0 -- a statement day with no card gifts in it (a WAPPoint charge or adjustment) is not a payout of gifts
         order by p.paid_on desc, p.id desc limit $2`,
       [churchId, Math.min(200, Math.max(1, Number(limit) || 50))]
     );
