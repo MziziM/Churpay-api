@@ -155,3 +155,13 @@ test("the logo, Paystack's Disconnect and the invoices each sit in a titled bloc
   assert.match(app, /appendPageSubhead\(card, 'Invoice history', ''\);/);
   assert.doesNotMatch(app, /make\('h4','','Invoice history'\)/);
 });
+
+// Founder 2026-11-23, of Support › Technical details (webhook rows, payment checks, message ids): "remove".
+test("Support shows the church its requests, readiness reviews and audit log, not Churpay's plumbing", () => {
+  const page = app.slice(app.indexOf("    function renderSupportPage(card){"), app.indexOf("    function ", app.indexOf("    function renderSupportPage(card){") + 20));
+  assert.match(page, /appendPageSubhead\(card, 'Audit log'/);
+  for (const gone of ["Technical details", "Webhook event", "Payment to check", "Message waiting", "Delivery event", "Push device", "shortJson("]) assert.ok(!page.includes(gone), gone);
+  const sub = sunset.slice(sunset.indexOf("  function subSupport() {"), sunset.indexOf("  var FIELD_TYPES"));
+  assert.match(sub, /card\('', 'Talk to Churpay'/);
+  assert.doesNotMatch(sub, /'Technical details'/);
+});

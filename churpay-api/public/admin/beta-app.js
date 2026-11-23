@@ -8220,77 +8220,8 @@
         {label:'Target', render:function(row){ return row.targetType || row.entityType || row.subject || '-'; }},
         {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
       ], auditRows, 'No audit log rows yet.');
-      var alerts = live.paymentAlerts || {};
-      var webhookRows = firstArrayValue(live.reliabilityWebhookInbox, ['rows']).slice(0,30);
-      var reconciliationRows = firstArrayValue(live.reliabilityReconciliationIncidents, ['incidents']).slice(0,30);
-      var alertRows = firstArrayValue(live.reliabilityAlerts, ['incidents']).slice(0,30);
-      var outboxRows = firstArrayValue(live.notificationOutbox, ['rows']).slice(0,30);
-      var deliveryRows = firstArrayValue(live.notificationDeliveryEvents, ['rows']).slice(0,30);
-      var pushRows = firstArrayValue(live.pushTokens, ['tokens']).slice(0,25);
-      appendPageSubhead(card, 'Technical details', '');
-      renderMiniCard(card, [
-        ['Payments', labelize((live.reliability && live.reliability.severity) || alerts.severity || 'OK')],
-        ['Webhook rows', formatCount(webhookRows.length)],
-        ['Open incidents', formatCount(reconciliationRows.concat(alertRows).filter(function(row){ return String(row.status || '').toUpperCase() === 'OPEN'; }).length)],
-        ['Messages queued', formatCount(outboxRows.length)],
-        ['Push devices', formatCount(pushRows.length)]
-      ]);
-      var quiet = [];
-      function underTheHood(name, columns, rows, empty){
-        if(!rows.length){ quiet.push(name); return; }
-        appendGeneratedTable(card, columns, rows, empty);
-      }
-      underTheHood('webhook inbox', [
-        {label:'Webhook event', render:function(row){ return row.eventType || row.type || row.providerEventId || row.id || '-'; }},
-        {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
-        {label:'Attempts', align:'right', render:function(row){ return formatCount(firstNumber([row.attempts, row.attemptCount],0)); }},
-        {label:'Last error', render:function(row){ return row.lastError || row.errorMessage || '-'; }},
-        {label:'Updated', render:function(row){ return formatDateTime(row.updatedAt || row.createdAt); }},
-        {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Retry', action:'webhook-retry', id:row.id, hidden:['PROCESSED'].indexOf(String(row.status || '').toUpperCase()) >= 0}
-        ]); }}
-      ], webhookRows, 'No webhook inbox rows yet.');
-      underTheHood('reconciliation incidents', [
-        {label:'Payment to check', render:function(row){ return row.issueCode || row.intentId || row.id || '-'; }},
-        {label:'Severity', render:function(row){ return labelize(row.severity || '-'); }},
-        {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
-        {label:'Details', render:function(row){ return shortJson(row.details); }},
-        {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Resolve', action:'reconciliation-resolve', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'},
-          {label:'Ignore', action:'reconciliation-ignore', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'}
-        ]); }}
-      ], reconciliationRows, 'No reconciliation incidents yet.');
-      underTheHood('webhook alerts', [
-        {label:'Webhook alert', render:function(row){ return row.issueCode || row.scopeKey || row.id || '-'; }},
-        {label:'Severity', render:function(row){ return labelize(row.severity || '-'); }},
-        {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
-        {label:'Details', render:function(row){ return shortJson(row.details); }},
-        {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Resolve', action:'alert-resolve', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'},
-          {label:'Ignore', action:'alert-ignore', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'}
-        ]); }}
-      ], alertRows, 'No webhook alert incidents yet.');
-      underTheHood('message outbox', [
-        {label:'Message waiting', render:function(row){ return row.subject || row.title || row.id || '-'; }},
-        {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
-        {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
-        {label:'Recipient', render:function(row){ return row.recipientName || row.recipient || row.to || '-'; }},
-        {label:'Updated', render:function(row){ return formatDateTime(row.updatedAt || row.createdAt); }}
-      ], outboxRows, 'No notification outbox rows yet.');
-      underTheHood('delivery events', [
-        {label:'Delivery event', render:function(row){ return row.eventType || row.messageType || row.id || '-'; }},
-        {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
-        {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
-        {label:'Error', render:function(row){ return row.errorMessage || row.reason || '-'; }},
-        {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
-      ], deliveryRows, 'No notification delivery events yet.');
-      underTheHood('push devices', [
-        {label:'Push device', render:function(row){ return labelize(row.platform || 'Device'); }},
-        {label:'Device', render:function(row){ return row.deviceId || row.tokenMasked || '-'; }},
-        {label:'Token', render:function(row){ return row.tokenMasked || '-'; }},
-        {label:'Last seen', render:function(row){ return formatDateTime(row.lastSeenAt || row.createdAt); }}
-      ], pushRows, 'No linked mobile push devices found.');
-      if(quiet.length) card.appendChild(make('p','sub','Nothing to show for ' + quiet.join(', ') + '.'));
+      // Founder 2026-11-23 ("remove"): the church no longer sees the technical lists here. It was Churpay's own
+      // plumbing: webhook rows, payment checks with a line of code as their detail, message ids, push devices.
     }
     function sectionKeyFromLabel(label){
       return String(label || '').trim().toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'overview';
