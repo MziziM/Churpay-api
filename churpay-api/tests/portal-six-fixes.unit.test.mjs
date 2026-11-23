@@ -52,7 +52,7 @@ test("5. words a church knows", () => {
   for (const gone of ["'Member ref'", "'Donor mode'", "Cash coverage", "Start recurring setup", "Connect Paystack subaccount", "'Bank code'", "Verify Paystack bank account", "Login shortcuts", "Illustration palette", "Provider template", "Reconciliation incident", "{label:'Outbox'", "'Under the hood'", "Limit per rule*"]) {
     assert.ok(!portal.includes(gone), gone);
   }
-  for (const now of ["{label:'Who gave', name:'donorMode'", "{label:'Cash counted from', name:'coverageStart'", "cta:'Start recurring giving'", "title:'Check the bank account'", "{label:'Picture colours', name:'illustrationPalette'", "{label:'WhatsApp template'", "{label:'Payment to check'", "{label:'Message waiting'", "'Technical details'"]) {
+  for (const now of ["{label:'Who gave', name:'donorMode'", "{label:'Cash counted from', name:'coverageStart'", "cta:'Start recurring giving'", "title:'Check the bank account'", "{label:'Picture colours', name:'illustrationPalette'", "{label:'WhatsApp template'"]) { // 2026-11-23: the technical lists (Payment to check, Message waiting) left the church's Support page
     assert.ok(portal.includes(now), now);
   }
   // the bank is picked from a list, fetched before the form opens
