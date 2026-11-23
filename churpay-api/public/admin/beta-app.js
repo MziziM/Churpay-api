@@ -9494,10 +9494,9 @@
       var wrapper = make('section','beta-service-schedule');
       var head = make('div','beta-service-schedule__head');
       var copy = make('div');
-      copy.appendChild(make('h3','', 'Weekly service times'));
-      copy.appendChild(make('p','', 'Add this church’s own services. Automated service records and reminders will use these times.'));
+      copy.appendChild(make('h4','', 'Weekly service times'));
       head.appendChild(copy);
-      var addButton = make('button','beta-service-schedule__add','+ Add service');
+      var addButton = make('button','btn ghost beta-service-schedule__add','Add service');
       addButton.type = 'button';
       head.appendChild(addButton);
       wrapper.appendChild(head);
@@ -9583,7 +9582,7 @@
         durationLabel.appendChild(durationSelect);
         row.appendChild(durationLabel);
 
-        var removeButton = make('button','beta-service-schedule__remove','Remove');
+        var removeButton = make('button','btn ghost danger beta-service-schedule__remove','Remove');
         removeButton.type = 'button';
         removeButton.addEventListener('click', function(){
           if(list.children.length <= 1) return;

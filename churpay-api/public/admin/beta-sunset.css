@@ -2388,3 +2388,13 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
 .access-people td.beta-list-actions{min-width:300px}
 :is(.panel.has-sunset,.beta-full-panel) .access-people .beta-app-list tbody td.beta-list-actions{white-space:normal!important}
 :is(.panel.has-sunset,.beta-full-panel) .access-people .beta-app-list .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end!important;max-width:440px;row-gap:6px}
+
+/* Service times pop-up (founder 2026-11-23: "still uses old ui/ux"): one line a service, the portal's buttons. */
+.beta-service-schedule{display:flex;flex-direction:column;gap:14px;grid-column:1/-1}
+.beta-service-schedule__head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.beta-service-schedule__head h4{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.beta-service-schedule__list{display:flex;flex-direction:column;gap:12px}
+.beta-service-schedule__row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) auto;gap:12px;align-items:end;padding:14px 16px;border-radius:16px;background:var(--page)}
+.beta-service-schedule__row label{margin:0;min-width:0}
+.beta-service-schedule__row .beta-service-schedule__remove{height:40px}
+@media (max-width:760px){.beta-service-schedule__row{grid-template-columns:1fr 1fr}.beta-service-schedule__row label:first-child{grid-column:1/-1}.beta-service-schedule__row .beta-service-schedule__remove{justify-self:start}}

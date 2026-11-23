@@ -117,3 +117,13 @@ test("Church: the cards that repeated other pills are gone; only an unfinished s
 test("the staff list gives each person's title, so an associate pastor shows as one", () => {
   assert.match(read("src/routes.payments.js"), /m\.device_mode as "deviceMode", m\.staff_title as "staffTitle",/);
 });
+
+// Founder 2026-11-23, of the Service times pop-up: "still uses old ui/ux".
+test("Service times: one line a service, the portal's own buttons, no line explaining the form", () => {
+  const fn = app.slice(app.indexOf("    function renderBetaServiceScheduleField(form){"), app.indexOf("list.appendChild(row);", app.indexOf("    function renderBetaServiceScheduleField(form){")));
+  assert.match(fn, /make\('button','btn ghost beta-service-schedule__add','Add service'\)/);
+  assert.match(fn, /make\('button','btn ghost danger beta-service-schedule__remove','Remove'\)/);
+  assert.doesNotMatch(fn, /Automated service records and reminders will use these times/);
+  const css = read("public/admin/beta-sunset.css");
+  assert.match(css, /\.beta-service-schedule__row\{display:grid;grid-template-columns:minmax\(0,2\.2fr\) minmax\(0,1fr\) minmax\(0,1fr\) minmax\(0,1\.1fr\) auto;/);
+});
