@@ -184,3 +184,13 @@ test("the menu under your name is the More menu's piece: plain lines on a white 
   assert.doesNotMatch(pop, /button\{[^}]*(background:var\(--page\)|border:1px solid)/);
   assert.match(pop, /border-radius:18px;box-shadow:0 18px 40px rgba\(18,21,20,\.12\);padding:6px/);
 });
+
+// Founder 2026-11-23, circling Home's month close card and "Church Life this week": "the circled uses old ui/ux".
+test("Home: the month close is a figure and rows, and Church Life's figures are the white tile", () => {
+  const css = read("public/admin/beta-sunset.css");
+  for (const gone of ["nl-segs", "nl-stages", "nl-now"]) { assert.ok(!sunset.includes(gone), gone); assert.ok(!css.includes(gone), gone); }
+  assert.match(sunset, /row\('ob-coins', close\.now, 'Now · step ' \+ \(close\.nowIdx \+ 1\) \+ ' of ' \+ close\.steps\.length, 'wait', 'Open', go\('giving', 'Overview'\)\)/);
+  assert.match(sunset, /'Still to come', 'off', 'Next'\)/);
+  assert.doesNotMatch(css, /\.kpis\.two div\{background:var\(--page\)/);
+  assert.match(css, /\.kpis>div\{border:1px solid var\(--line\);border-radius:14px;padding:12px 14px;background:var\(--card\)\}/);
+});

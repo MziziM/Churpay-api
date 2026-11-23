@@ -241,9 +241,10 @@ body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid 
 .kpis div b em.dn{color:var(--art-dark)}
 .kpis div i{position:absolute;top:9px;right:10px;font-size:12px;color:var(--tint-4)}
 .kpis.two{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin:0 0 14px}
-.kpis.two div{background:var(--page);border-radius:14px;padding:10px 12px}
-.kpis.two span{font-size:11.5px;color:var(--muted);display:block}
-.kpis.two b{font-size:20px;font-weight:500;margin:0}
+/* founder 2026-11-23 ("the circled uses old ui/ux"): these four are the same white tile as Giving performance's
+   (.kpis>div, further down), not a grey block of their own */
+.kpis.two span{display:block}
+.kpis.two b{margin:0}
 .kpis.two em{font-style:normal;color:var(--teal-deep);font-size:12px;margin-left:4px}
 .card .kpis.two{margin:12px 0 0}
 .bars{display:flex;align-items:flex-end;gap:6px;height:118px;margin-top:14px;position:relative;padding-top:18px}
@@ -1713,16 +1714,6 @@ body.no-money [data-money]{display:none!important}
 /* stays two-thirds / one-third on laptops; one column only on phones and small tablets */
 @media (max-width:760px){.nv-grid.hy2:has(> :nth-child(2):last-child),[data-sunset="home"] .nv-grid:is(.hy,.hy2):has(> :nth-child(2):last-child){grid-template-columns:1fr!important}}
 /* month close, as the portal demo: ten flat segments, five stages with a line above, then the Now box */
-.nl-segs{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:14px}
-.nl-segs i{height:8px;border-radius:2px;background:var(--line-2)}
-.nl-segs i.on{background:var(--teal)}
-.nl-stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px;font-size:12.5px;color:var(--faint)}
-.nl-stages div{border-top:2px solid var(--line);padding-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nl-stages .done{color:var(--muted);border-color:var(--teal)}
-.nl-stages .now{color:var(--ink);font-weight:500;border-color:var(--ink)}
-.nl-now{background:var(--line-2);border-radius:14px;padding:14px 16px;margin-top:14px}
-.nl-now span{display:block;font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.nl-now b{display:block;font-size:16px;font-weight:500;margin-top:2px}
 /* Giving performance chart, as the demo: one slot per bar, slim bars (at most 36px) centred in their slot, labels under them */
 .bars[style*="--n"]{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:100%;align-items:end;justify-items:center;gap:0}
 .bars[style*="--n"] > i{width:min(36px,56%)}
