@@ -2533,7 +2533,7 @@
               if(state.role==='OWNER'||c.authorEmail===me){ var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(){ editComment(a,c); }); tools.appendChild(ed); }
               if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action danger','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); tools.appendChild(x); }
               var crb=reactionBar({id:c.id,reactions:c.reactions||[]}, me, '/activity-comments/'+c.id+'/reactions'); if(crb) tools.appendChild(crb);
-              foldRow(tools, crb&&(c.reactions||[]).length?[crb]:[]); if(tools.children.length) top.appendChild(tools);
+              foldRow(tools, crb?[crb]:[]); if(tools.children.length) top.appendChild(tools);
               cl.appendChild(item);
             });
             span.appendChild(cl);
@@ -2552,10 +2552,11 @@
             if(state.role==='OWNER'){ var del=make('button','btn ghost'); del.type='button'; del.appendChild(icon('trash')); del.appendChild(document.createTextNode(' Delete')); del.addEventListener('click',function(){ deleteActivity(a); }); fix.appendChild(del); }
           }
           var cb=make('button','btn ghost'); cb.type='button'; cb.appendChild(icon('message-circle')); cb.appendChild(document.createTextNode(' Comment')); cb.addEventListener('click',function(){ commentOn(a); }); fix.appendChild(cb);
-          // one quiet row: Comment stays out on an entry of its own; on one part of a conversation everything but
-          // "What do they mean?" is behind More. Reactions already given stay in view.
+          // one quiet row under the words
           if(rb) fix.insertBefore(rb, fix.firstChild);
-          var stay=[]; if(!isPart) stay.push(cb); if(typeof rd!=='undefined'&&rd) stay.push(rd); if(rb&&(a.reactions||[]).length) stay.push(rb);
+          // founder 2026-11-23 (later): "dont hide it and reaction but they should not be bigger than message": Comment
+          // and the reaction stay in view on every entry and every part; only Edit and Delete go behind More
+          var stay=[cb]; if(typeof rd!=='undefined'&&rd) stay.push(rd); if(rb) stay.push(rb);
           foldRow(fix, stay);
           span.appendChild(fix);
         }

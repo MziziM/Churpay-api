@@ -15,10 +15,18 @@ test("seldom-used buttons sit behind one More, shown in place when pressed (neve
   assert.doesNotMatch(css, /sales-crm-(partline|comment-tools)[^{]*:hover[^{]*\{[^}]*display/);
 });
 
-test("what stays in view: Comment on an entry of its own, What do they mean?, and reactions already given", () => {
-  assert.match(crm, /var stay=\[\]; if\(!isPart\) stay\.push\(cb\); if\(typeof rd!=='undefined'&&rd\) stay\.push\(rd\); if\(rb&&\(a\.reactions\|\|\[\]\)\.length\) stay\.push\(rb\);/);
+test("Comment and the reaction are never hidden; only Edit and Delete go behind More", () => {
+  assert.match(crm, /var stay=\[cb\]; if\(typeof rd!=='undefined'&&rd\) stay\.push\(rd\); if\(rb\) stay\.push\(rb\);/);
   assert.match(crm, /foldRow\(fix, stay\);/);
-  assert.match(crm, /foldRow\(tools, crb&&\(c\.reactions\|\|\[\]\)\.length\?\[crb\]:\[\]\);/);
+  assert.match(crm, /foldRow\(tools, crb\?\[crb\]:\[\]\);/);
+});
+
+test("the buttons under what was said are smaller than the words", () => {
+  const size = (re) => Number(re.exec(css)[1]);
+  const button = size(/\.sales-crm-notes \.sales-crm-quick \.btn,[^{]*\{height:22px;min-height:0;padding:0 8px;font-size:([\d.]+)px/);
+  const note = size(/\.sales-crm-notes>div>span>small\{font-size:([\d.]+)px/);
+  const chat = size(/\.sales-crm-bubble p\{margin:0;font-size:([\d.]+)px/);
+  assert.ok(button < chat && button < note, `${button} < ${chat} and ${note}`);
 });
 
 test("one line a conversation part, and a comment reads as name, time, words", () => {
