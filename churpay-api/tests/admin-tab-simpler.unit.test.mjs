@@ -204,3 +204,11 @@ test("no grey block inside a card, and a title joins its list on a record page",
   assert.match(css, /\.plan-lines \.pl\{[^}]*background:var\(--card\);border:1px solid var\(--line\);/);
   for (const grey of [".sum{background:var(--page)", ".tiles6 .tile{background:var(--page)", ".kpis.two div{background:var(--page)"]) assert.ok(!css.includes(grey), grey);
 });
+
+// Founder 2026-11-23: "Church Life this week the numbers are no straightly aligned".
+test("Church Life's four numbers sit on one line whatever the length of their labels", () => {
+  const css = read("public/admin/beta-sunset.css");
+  assert.match(css, /\.kpis\.two\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\);/);
+  assert.match(css, /\.kpis\.two>div\{display:flex;flex-direction:column;justify-content:space-between;gap:6px\}/);
+  assert.match(css, /\.kpis\.two b\{margin:auto 0 0\}/);
+});

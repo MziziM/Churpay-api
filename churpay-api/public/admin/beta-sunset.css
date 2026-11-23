@@ -240,11 +240,14 @@ body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid 
 .kpis div b em{font-style:normal;font-size:10px;color:var(--teal-deep);margin-left:6px}
 .kpis div b em.dn{color:var(--art-dark)}
 .kpis div i{position:absolute;top:9px;right:10px;font-size:12px;color:var(--tint-4)}
-.kpis.two{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin:0 0 14px}
+.kpis.two{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
 /* founder 2026-11-23 ("the circled uses old ui/ux"): these four are the same white tile as Giving performance's
    (.kpis>div, further down), not a grey block of their own */
 .kpis.two span{display:block}
-.kpis.two b{margin:0}
+/* founder 2026-11-23: "the numbers are no straightly aligned". A label that takes two lines pushed its number lower
+   than its neighbours'. Every number sits on the tile's bottom line, and the four tiles are the same width. */
+.kpis.two>div{display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.kpis.two b{margin:auto 0 0}
 .kpis.two em{font-style:normal;color:var(--teal-deep);font-size:12px;margin-left:4px}
 .card .kpis.two{margin:12px 0 0}
 .bars{display:flex;align-items:flex-end;gap:6px;height:118px;margin-top:14px;position:relative;padding-top:18px}
