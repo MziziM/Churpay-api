@@ -300,7 +300,7 @@ body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid 
 .rails .h{display:flex;justify-content:space-between;font-size:13px}.rails .h b{font-weight:500}
 .fine{font-size:12.5px;color:var(--muted);margin-top:12px;line-height:1.45}
 .tiles6{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.tiles6 .tile{background:var(--page);border-radius:16px;padding:12px 8px 10px;text-align:center;font-size:12px;cursor:pointer}
+.tiles6 .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 8px 10px;text-align:center;font-size:12px;cursor:pointer}
 .tiles6 .tile svg{width:44px;height:41px;margin:0 auto 6px;display:block}
 .tiles6 .tile b{font-weight:500;display:block}
 .tiles6 .tile small{display:block;font-size:10.5px;color:var(--faint)}
@@ -556,7 +556,7 @@ body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--fon
 .plans .team-person{display:grid;grid-template-columns:28px 1fr auto auto;gap:10px;align-items:center;padding:6px 0 0 12px;border-top:1px solid var(--line)}.plans .team-person>svg{width:28px;height:26px}
 .plans .teams .rows{margin-top:0}
 .plan-lines{display:grid;gap:4px;margin-top:12px}
-.plan-lines .pl{display:grid;grid-template-columns:44px 1fr auto 14px;gap:10px;align-items:center;background:var(--page);border-radius:12px;padding:6px 10px;cursor:pointer}
+.plan-lines .pl{display:grid;grid-template-columns:44px 1fr auto 14px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;cursor:pointer}
 .plan-lines .pl:hover{background:var(--tint)}
 .plan-lines .pl-d{display:grid;justify-items:center;line-height:1}.plan-lines .pl-d b{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}.plan-lines .pl-d em{font-style:normal;font-size:10px;color:var(--muted);margin-top:2px}
 .plan-lines .pl-n{display:grid;min-width:0}.plan-lines .pl-n b{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-lines .pl-n small{font-size:11.5px;color:var(--muted)}
@@ -1178,7 +1178,9 @@ body.beta-form-modal-open{overflow:hidden}
 .panel.has-sunset .directory-pager .btn + .btn::before{content:"\ea61"}
 .panel.has-sunset .directory-pager .btn[disabled]{opacity:.35}
 /* Record pages (a member's profile) in the lock's language: cards carry the figures, tables carry the records (2026-09-18) */
-.sum{background:var(--page);border-radius:14px;padding:4px 12px;margin:10px 0 0}
+/* founder 2026-11-23 ("we still see gaps and grey blocks"): a label and value list is plain lines on its card, not a
+   grey block inside it */
+.sum{background:transparent;border-radius:0;padding:0;margin:10px 0 0}
 .sum>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
 .sum>div:last-child{border:0}
 .sum span{color:var(--muted);flex:none}
@@ -2361,7 +2363,8 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
 @media (max-width:900px){.fb-modal .form-builder-page .drawer-form.inline-action-form:not(#_){grid-template-columns:1fr!important}.fb-modal .form-builder-page .drawer-form .fb-wide:not(#_),.fb-modal .form-builder-page .drawer-form .fb-status:not(#_){grid-column:1/-1}}
 /* a heading and the table under it are one card (founder 2026-11-20: "close the gaps between heading and list"): the
    card's own 12px row gap, and the table's top margin, opened a strip of page colour between them */
-.card > .page-subhead + .page-table-wrap:not(#_){margin-top:-12px!important}
+/* a title joins its list on a record page too (a member's profile: Attendance, Care), not only on a section page */
+:is(.card,.beta-detail-body) > .page-subhead + .page-table-wrap:not(#_){margin-top:-12px!important}
 .page-subhead + .page-table-wrap:not(#_) > table{margin-top:0}
 
 /* Admin, simpler (founder 2026-11-23). The Admin landing has no cards once setup is done; Access › People shows a
@@ -2405,3 +2408,6 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
 /* No blue line around the whole page when it takes the keyboard's place (founder 2026-11-23, same screenshot); the
    buttons and fields inside keep their own focus mark. */
 .panel[tabindex]:focus,.panel[tabindex]:focus-visible{outline:none!important}
+
+/* A title with nothing under it (a section that is switched off) is a whole block, not the open top of one. */
+.panel.has-sunset .section-page-generated .page-subhead:last-child:not(#_){border-bottom:1px solid var(--line)!important;border-radius:22px!important;padding-bottom:16px!important}

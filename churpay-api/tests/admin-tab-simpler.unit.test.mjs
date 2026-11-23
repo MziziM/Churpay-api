@@ -194,3 +194,13 @@ test("Home: the month close is a figure and rows, and Church Life's figures are 
   assert.doesNotMatch(css, /\.kpis\.two div\{background:var\(--page\)/);
   assert.match(css, /\.kpis>div\{border:1px solid var\(--line\);border-radius:14px;padding:12px 14px;background:var\(--card\)\}/);
 });
+
+// Founder 2026-11-23, with a member's profile: "we still see gaps and grey blocks please all those things in admin portal".
+test("no grey block inside a card, and a title joins its list on a record page", () => {
+  const css = read("public/admin/beta-sunset.css");
+  assert.match(css, /\.sum\{background:transparent;border-radius:0;padding:0;margin:10px 0 0\}/);
+  assert.match(css, /:is\(\.card,\.beta-detail-body\) > \.page-subhead \+ \.page-table-wrap:not\(#_\)\{margin-top:-12px!important\}/);
+  assert.match(css, /\.tiles6 \.tile\{background:var\(--card\);border:1px solid var\(--line\);/);
+  assert.match(css, /\.plan-lines \.pl\{[^}]*background:var\(--card\);border:1px solid var\(--line\);/);
+  for (const grey of [".sum{background:var(--page)", ".tiles6 .tile{background:var(--page)", ".kpis.two div{background:var(--page)"]) assert.ok(!css.includes(grey), grey);
+});
