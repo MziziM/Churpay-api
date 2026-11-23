@@ -624,3 +624,20 @@
 .sales-crm-notes .sales-crm-demo .close-num{flex-wrap:wrap}
 .sales-crm-notes .sales-crm-demo>.sum{display:block;max-width:720px;flex-basis:auto;width:100%}
 @media (max-width:640px){.sales-crm-notes .sum>div{display:block}.sales-crm-notes .sum span{display:block;width:auto;margin-bottom:2px}}
+
+/* Founder 2026-11-23: "we see action buttons more than messages". One line a conversation part with its buttons at the
+   end; a comment's name and time on one line with one More; the comment itself at reading size. */
+.sales-crm-partline{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;flex:0 0 100%;margin-top:6px}
+.sales-crm-partline>.sales-crm-edited{margin:0;flex:1 1 320px}
+.sales-crm-partline>.sales-crm-quick{margin:0}
+.sales-crm-partline>.sales-crm-comments,.sales-crm-partline>.sales-crm-strip,.sales-crm-partline>.sales-crm-reply-read{flex:0 0 100%}
+.sales-crm-comment-top{display:flex!important;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.sales-crm-comment-top b{display:inline!important}
+.sales-crm-comment-tools{margin:0 0 0 auto!important;gap:6px}
+.sales-crm-comment-tools .sales-crm-text-action{margin:0!important}
+.sales-crm-comments{gap:12px}
+.sales-crm-comment p{font-size:15px;line-height:1.5;margin-top:2px}
+.sales-crm-quick [hidden]{display:none!important}
+.sales-crm-partline>.sales-crm-comments,.sales-crm-partline>.sales-crm-strip,.sales-crm-partline>.sales-crm-reply-read{order:3}
+.sales-crm-partline .btn,.sales-crm-comment-tools .btn{height:28px;min-height:0;padding:0 11px;font-size:11.5px}
+.sales-crm-notes .sales-crm-comment p{font-size:15px!important;line-height:1.5!important;color:var(--ink)!important;margin-top:2px}

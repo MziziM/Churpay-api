@@ -296,6 +296,16 @@
     return out;
   }
   function daysUntil(date){ var a=new Date(); a.setHours(12,0,0,0); var b=new Date(date); b.setHours(12,0,0,0); return Math.round((b.getTime()-a.getTime())/864e5); }
+  // Founder 2026-11-23: "how can we clean these up also we see action buttons more than messages". The buttons that
+  // are seldom needed (Edit, Delete, react) sit behind one More; pressing it shows them in place. `keep` stay out.
+  function foldRow(row, keep){
+    var extra=[].slice.call(row.children).filter(function(el){ return keep.indexOf(el)<0; });
+    if(extra.length<2) return row;
+    extra.forEach(function(el){ el.hidden=true; });
+    var more=make('button','btn ghost','More'); more.type='button'; more.setAttribute('aria-expanded','false');
+    more.addEventListener('click',function(){ var open=more.getAttribute('aria-expanded')!=='true'; extra.forEach(function(el){ el.hidden=!open; }); more.setAttribute('aria-expanded',open?'true':'false'); more.textContent=open?'Less':'More'; });
+    row.appendChild(more); return row;
+  }
   function illoRow(illo,title,meta,right){
     var d=make('div'); var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true');
     var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); d.appendChild(svg);
@@ -2510,7 +2520,7 @@
         // the parts of one WhatsApp conversation, pasted one after the other, read as one chat (founder 2026-10-14:
         // 'why this not becoming one convo with the time added'): back-to-back WhatsApp entries join into one card, oldest
         // message first like WhatsApp, each part keeping its own Edit, Delete and Comment
-        function entryExtras(a, span){
+        function entryExtras(a, span, isPart){
           var strip=attachmentStrip(a); if(strip) span.appendChild(strip);
           if(a.editedAt) span.appendChild(make('small','sales-crm-edited','Edited '+whenLabel(a.editedAt)));
           // comments under the entry: the owner coaches, the rep answers (founder 2026-10-07)
@@ -2519,14 +2529,16 @@
             var cl=make('div','sales-crm-comments');
             a.comments.forEach(function(c){
               var item=make('div','sales-crm-comment'); var top=make('div','sales-crm-comment-top'); top.appendChild(make('b','',(c.authorName||c.authorEmail||'').split(' ')[0])); top.appendChild(make('small','',' · '+whenLabel(c.createdAt)+(c.editedAt?' · edited':''))); item.appendChild(top); item.appendChild(make('p','',c.body));
-              if(state.role==='OWNER'||c.authorEmail===me){ var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(){ editComment(a,c); }); item.appendChild(ed); }
-              if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action danger','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); item.appendChild(x); }
-              var crb=reactionBar({id:c.id,reactions:c.reactions||[]}, me, '/activity-comments/'+c.id+'/reactions'); if(crb) item.appendChild(crb);
+              var tools=make('span','sales-crm-quick sales-crm-comment-tools');
+              if(state.role==='OWNER'||c.authorEmail===me){ var ed=make('button','sales-crm-text-action','Edit'); ed.type='button'; ed.addEventListener('click',function(){ editComment(a,c); }); tools.appendChild(ed); }
+              if(state.role==='OWNER'){ var x=make('button','sales-crm-text-action danger','Delete'); x.type='button'; x.addEventListener('click',function(){ request('/activity-comments/'+c.id,{method:'DELETE'}).then(function(){ toast('Comment deleted'); return refresh(); }).catch(function(err){ toast(err.message||'Could not delete it'); }); }); tools.appendChild(x); }
+              var crb=reactionBar({id:c.id,reactions:c.reactions||[]}, me, '/activity-comments/'+c.id+'/reactions'); if(crb) tools.appendChild(crb);
+              foldRow(tools, crb&&(c.reactions||[]).length?[crb]:[]); if(tools.children.length) top.appendChild(tools);
               cl.appendChild(item);
             });
             span.appendChild(cl);
           }
-          var rb=reactionBar(a, me); if(rb) span.appendChild(rb);
+          var rb=reactionBar(a, me);
           // a church's reply, read for the rep (founder 2026-10-19: 'build all'): what they mean and the step it asks for
           var isReply=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; })||a.outcome==='REPLIED'||(a.kind==='EMAIL'&&a.actorEmail==='system');
           if(a.aiRead) span.appendChild(replyReadNode(lead,a.aiRead));
@@ -2540,6 +2552,11 @@
             if(state.role==='OWNER'){ var del=make('button','btn ghost'); del.type='button'; del.appendChild(icon('trash')); del.appendChild(document.createTextNode(' Delete')); del.addEventListener('click',function(){ deleteActivity(a); }); fix.appendChild(del); }
           }
           var cb=make('button','btn ghost'); cb.type='button'; cb.appendChild(icon('message-circle')); cb.appendChild(document.createTextNode(' Comment')); cb.addEventListener('click',function(){ commentOn(a); }); fix.appendChild(cb);
+          // one quiet row: Comment stays out on an entry of its own; on one part of a conversation everything but
+          // "What do they mean?" is behind More. Reactions already given stay in view.
+          if(rb) fix.insertBefore(rb, fix.firstChild);
+          var stay=[]; if(!isPart) stay.push(cb); if(typeof rd!=='undefined'&&rd) stay.push(rd); if(rb&&(a.reactions||[]).length) stay.push(rb);
+          foldRow(fix, stay);
           span.appendChild(fix);
         }
         var items=[];
@@ -2558,8 +2575,10 @@
               // which part the buttons below belong to
               var mine=(a.chat||[]).some(function(m){ return m.from==='REP'; }), theirs=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; });
               var what=mine&&theirs?'Messages':theirs?'Their reply':'What was sent';
-              cspan.appendChild(make('small','sales-crm-edited',[what+' · logged '+whenLabel(a.createdAt)+(a.actorName&&a.actorName!=='system'?' by '+a.actorName:''),a.note].filter(Boolean).join(' — ')));
-              entryExtras(a, cspan);
+              // one line a part: what it was, when and who, and its buttons at the end of that line
+              var pline=make('div','sales-crm-partline');
+              pline.appendChild(make('small','sales-crm-edited',[what+' · logged '+whenLabel(a.createdAt)+(a.actorName&&a.actorName!=='system'?' by '+a.actorName:''),a.note].filter(Boolean).join(' — ')));
+              entryExtras(a, pline, true); cspan.appendChild(pline);
             });
             tl.appendChild(crow); return;
           }
