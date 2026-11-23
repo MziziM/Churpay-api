@@ -16,5 +16,11 @@
     "title": "Forms is now in Church Life",
     "body": "Forms has moved from the top bar into Church Life, after Church Jobs. Your forms, answers and payments are all still there.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-23T21:00:00+02:00",
+    "title": "Card machine payouts, with the fee",
+    "body": "Finance, Payouts now lists each card machine payout: the gifts in it, WAPPoint's fee and what reached your bank.",
+    "audience": "ALL"
   }
 ]

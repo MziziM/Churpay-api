@@ -2,6 +2,7 @@ import { normalizeMemberGender, saveMemberGender as saveMemberGenderOn } from ".
 import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
 import { sendPastorMonth } from "./pastor-month.js";
+import { listCardPayouts } from "./card-giving-payments.js";
 import { reportFacts, READ_INSTRUCTIONS, ASK_INSTRUCTIONS, readingScope } from "./pastor-reports-ai.js";
 import { churAiWrite, churAiUsageFor } from "./routes.ai.js";
 import {
@@ -46553,6 +46554,8 @@ router.get(
       return res.json({
         payouts: rows.map(serializePayoutRow),
         summary,
+        // card machine payouts come from WAPPoint, not Paystack: gifts, WAPPoint's fee and what reached the bank
+        cardPayouts: await listCardPayouts(db, { churchId, limit: 30 }).catch(() => []),
         meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
       });
     } catch (err) {

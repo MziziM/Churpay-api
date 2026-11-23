@@ -5,7 +5,7 @@ import { CARD_MACHINE_CHANNEL, CARD_MACHINE_DEVICE_MODE, CARD_MACHINE_PROVIDER, 
 import { churchVolumes, recentMonths } from "./card-giving-volume.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import { listWappointIssues, runWappointCheck, wappointCheckConfig, wappointCheckSummary } from "./wappoint-check.js";
-import { PAYMENT_RANGES, allCardPayments, cardPaymentSummary, listCardPayments, paymentsCsv } from "./card-giving-payments.js";
+import { PAYMENT_RANGES, allCardPayments, cardPaymentSummary, listCardPayments, listCardPayouts, paymentsCsv } from "./card-giving-payments.js";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -105,6 +105,7 @@ export function createCardGivingRouter({ db, requireSuperRole }) {
       totals,
       allChurches: all,
       check: { enabled: config.enabled, hasToken: Boolean(config.token) },
+      payouts: await listCardPayouts(db, { limit: 30 }),
     });
   }));
 

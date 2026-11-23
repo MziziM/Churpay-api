@@ -89,6 +89,7 @@
     var pc=U.card('Every card payment',''); host.appendChild(pc);
     payHost=U.make('div','cg-pay'); pc.appendChild(payHost); renderPayments();
     churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
+    renderPayouts(U);
     renderCheck(U);
     drawMonths(monthCanvas,(state.totals||[]).slice().reverse());
     // nothing given yet (Demo Church is left out): say so instead of an empty chart
@@ -234,10 +235,20 @@
 
   // Checked with WAPPoint: each night our server reads every church's WAPPoint sales and payouts and ticks off the card
   // gifts. What is left here needs the owner: nothing is recorded or removed on its own.
+  // WAPPoint's payouts with their fees (founder 2026-11-23): what the gifts came to, the fee WAPPoint kept (VAT
+  // included) and what reached the church's bank. Shown once there is a payout.
+  function renderPayouts(U){
+    var rows=(state&&state.payouts)||[]; if(!rows.length) return;
+    var pc=U.card('Paid out by WAPPoint',''); host.appendChild(pc);
+    U.list(pc,rows,function(p){
+      return {illo:'ob-bank',title:p.churchName+' · '+dayShort(p.paidOn),
+        meta:num(p.sales)+(p.sales===1?' gift':' gifts')+' '+rand2(p.gross)+' · WAPPoint fee '+rand2(p.fee)+(p.rate?' ('+p.rate+'% + VAT)':'')+' · '+rand2(p.net)+' to the bank',
+        kind:'ok',word:'Paid'}; },'');
+  }
   function renderCheck(U){
     var ck=state.check||{}, on=ck.enabled&&ck.hasToken;
     var g=U.grid('two cg-bottom'); host.appendChild(g);
-    var cc=U.card('Checked with WAPPoint',on?'Each night at 02:15':'Off until the WAPPoint token is on the servers',on?{icon:'refresh',label:'Check now',onClick:checkNow}:null);
+    var cc=U.card('Checked with WAPPoint',on?'Each day at 02:15 and 12:30':'Off until the WAPPoint token is on the servers',on?{icon:'refresh',label:'Check now',onClick:checkNow}:null);
     g.appendChild(cc);
     var withKey=(state.churches||[]).filter(function(ch){ return ch.wappointCkey; });
     U.list(cc,withKey,function(ch){ var c=ch.check||{};

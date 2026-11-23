@@ -20,6 +20,14 @@
 // matched to its gift by amount and time (the sale is stamped 5 to 15 seconds after the gift is made).
 // paid-transactions/details answers { success, payment_date, payment_reference, transactions: [], statements: [] }.
 //
+// First real payout, 2026-11-23 (The Great Commission): paid-transactions/details lists the sales WITHOUT their
+// Transaction_ID ({ Transaction_Date, UserReference, BankReference, Unique_ID, Amount }), so a paid sale is found by
+// Unique_ID + BankReference in the copy we keep. Its "statements" are the settlement report line by line:
+// { StatementDate, Reference, Description, StatementAmount "- R 1,280.00", Balance, TXRate "2.95%", Type } with Type
+// "Transaction" (a sale), "TX Fee" (WAPPoint's fee, VAT included) and "Payment" (what reached the church's bank).
+// After the payout the sale's own row changes too: Paid "2026-11-23", TXRate 2.95, PaidAmount 1236.576 (the sale less
+// its fee and VAT), StatementRef. Each run reads the last two weeks again so those changes reach the rows we hold.
+//
 // WAPPoint's own timing (their answer, 2026-11-23): a sale is on PayCloud at once, and on WAPPoint's portal and this
 // API "the following business day, around 11am", after they import the bank's files. So the check also runs at 12:30
 // (Sunday's gifts are matched on Monday, not Tuesday), and "Not at WAPPoint" counts business days: a Friday evening
@@ -113,7 +121,18 @@ export function readWappointRow(row) {
       const r = pickKey(row, ["Merchant_Reference", "MerchantReference", "merchant_order_no", "Order_No", "OrderNumber", "Reference", "reference"]);
       return r === undefined ? null : String(r).trim().slice(0, 120);
     })(),
+    ...readPaidFields(row),
   };
+}
+
+// What a sale's row says once WAPPoint has paid it out: the day, the rate charged and what reached the church for it.
+// Before the payout Paid is "" and PaidAmount is only the sale's amount again, so nothing is read then.
+function readPaidFields(row) {
+  const paid = String(row?.Paid ?? "").trim();
+  const paidOn = /^\d{4}-\d{2}-\d{2}/.test(paid) ? paid.slice(0, 10) : null;
+  if (!paidOn) return { paidOn: null, txRate: null, netAmount: null };
+  const rate = Number.parseFloat(String(row?.TXRate ?? row?.TXRateFormatted ?? ""));
+  return { paidOn, txRate: Number.isFinite(rate) && rate > 0 ? rate : null, netAmount: readAmount(row?.PaidAmount) };
 }
 
 function rowsOf(body) {
@@ -133,6 +152,33 @@ function rowsOf(body) {
 export function readPaidIds(body) {
   const rows = rowsOf(body?.transactions ? { transactions: body.transactions } : body?.data?.transactions ? { transactions: body.data.transactions } : body);
   return rows.map((r) => readWappointRow(r).wappointId).filter(Boolean);
+}
+
+// One day's payout (paid-transactions/details): the sales in it and the settlement figures.
+//   gross  the sales paid out          fee  WAPPoint's fee, VAT included          net  what reached the church's bank
+export function readPaidBatch(body) {
+  const b = body?.data && !Array.isArray(body.data) && typeof body.data === "object" ? body.data : body || {};
+  const tx = Array.isArray(b.transactions) ? b.transactions : [];
+  const lines = Array.isArray(b.statements) ? b.statements : [];
+  const text = (v) => (v === undefined || v === null ? "" : String(v).trim());
+  const sales = tx.map((r) => ({
+    wappointId: text(r?.Transaction_ID ?? r?.TransactionID ?? r?.transaction_id) || null,
+    uniqueId: text(r?.Unique_ID), bankReference: text(r?.BankReference), amount: readAmount(r?.Amount),
+  }));
+  let gross = 0, fee = 0, net = 0, rate = null;
+  for (const l of lines) {
+    const type = text(l?.Type).toLowerCase();
+    const amount = Math.abs(readAmount(l?.StatementAmount) ?? 0);
+    if (type === "transaction") {
+      gross += amount;
+      const r = Number.parseFloat(text(l?.TXRate));
+      if (rate === null && Number.isFinite(r) && r > 0) rate = r;
+    } else if (type === "payment") net += amount;
+    else if (type.includes("fee")) fee += amount;
+  }
+  if (!lines.length) gross = sales.reduce((a, x) => a + (x.amount || 0), 0);
+  const cents = (n) => Math.round(n * 100) / 100;
+  return { reference: text(b.payment_reference) || null, sales, lines, gross: cents(gross), fee: cents(fee), net: cents(net), rate, settled: lines.length > 0 };
 }
 
 async function call(config, path, query, fetchImpl) {
@@ -164,6 +210,17 @@ export async function syncTransactions({ config, ckey, updatedSince, fetchImpl =
 
 export async function paidOutOn({ config, ckey, date, fetchImpl = fetch }) {
   return readPaidIds(await call(config, "/paid-transactions/details", { ckey, date }, fetchImpl));
+}
+export async function paidBatchOn({ config, ckey, date, fetchImpl = fetch }) {
+  return readPaidBatch(await call(config, "/paid-transactions/details", { ckey, date }, fetchImpl));
+}
+
+// The checkpoint moved back two weeks: WAPPoint changes a sale's row when it pays it out (days after the sale), and
+// only a second read brings that change in. A checkpoint that is not a date is used as it is.
+export const REREAD_DAYS = 14;
+export function rereadFrom(watermark) {
+  const at = Date.parse(String(watermark || "").trim().replace(" ", "T").replace(/(\.\d+)?$/, "$1Z"));
+  return Number.isFinite(at) ? new Date(at - REREAD_DAYS * 24 * 3600 * 1000).toISOString() : watermark;
 }
 
 // Which Churpay card gift a WAPPoint sale is. Our own order number first, then WAPPoint's transaction number, then the
@@ -224,18 +281,23 @@ export async function runWappointCheck({ db, env = process.env, fetchImpl = fetc
         [ckey]
       );
       // first run: from a week before the check started for this company
-      const since = state.watermark || new Date(new Date(state.startedAt).getTime() - 7 * 24 * 3600 * 1000).toISOString();
+      const since = state.watermark ? rereadFrom(state.watermark) : new Date(new Date(state.startedAt).getTime() - 7 * 24 * 3600 * 1000).toISOString();
       const { rows, watermark } = await syncTransactions({ config, ckey, updatedSince: since, fetchImpl });
       for (const raw of rows) {
         const s = readWappointRow(raw);
         if (!s.wappointId) continue;
         await db.none(
-          `insert into wappoint_transactions (ckey, church_id, wappoint_id, amount, occurred_at, approved, status_raw, card_last4, reference, raw)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+          `insert into wappoint_transactions (ckey, church_id, wappoint_id, amount, occurred_at, approved, status_raw, card_last4, reference, raw,
+                                              paid_out_on, tx_rate, net_amount)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12,$13)
            on conflict (ckey, wappoint_id) do update set amount = excluded.amount, occurred_at = excluded.occurred_at,
              approved = excluded.approved, status_raw = excluded.status_raw, card_last4 = coalesce(excluded.card_last4, wappoint_transactions.card_last4),
-             reference = coalesce(excluded.reference, wappoint_transactions.reference), raw = excluded.raw, updated_at = now()`,
-          [ckey, churchId, s.wappointId, s.amount, s.occurredAt, s.approved, s.statusRaw, s.cardLast4, s.reference, JSON.stringify(raw)]
+             reference = coalesce(excluded.reference, wappoint_transactions.reference), raw = excluded.raw,
+             paid_out_on = coalesce(wappoint_transactions.paid_out_on, excluded.paid_out_on),
+             tx_rate = coalesce(excluded.tx_rate, wappoint_transactions.tx_rate),
+             net_amount = coalesce(excluded.net_amount, wappoint_transactions.net_amount), updated_at = now()`,
+          [ckey, churchId, s.wappointId, s.amount, s.occurredAt, s.approved, s.statusRaw, s.cardLast4, s.reference, JSON.stringify(raw),
+            s.paidOn, s.txRate, s.netAmount]
         );
         result.saved += 1;
       }
@@ -281,14 +343,30 @@ export async function runWappointCheck({ db, env = process.env, fetchImpl = fetc
       // payouts: the last week's payment dates
       for (let i = 0; i < PAYOUT_DAYS; i += 1) {
         const date = sastDate(new Date(now.getTime() - i * 24 * 3600 * 1000));
-        const ids = await paidOutOn({ config, ckey, date, fetchImpl });
-        if (ids.length) {
+        const batch = await paidBatchOn({ config, ckey, date, fetchImpl });
+        if (batch.sales.length) {
+          // by WAPPoint's transaction number when the list has it; otherwise by Unique_ID + BankReference
           const r = await db.result(
-            `update wappoint_transactions set paid_out_on = $3::date, updated_at = now()
-              where ckey = $1 and wappoint_id = any($2::text[]) and paid_out_on is null`,
-            [ckey, ids, date]
+            `update wappoint_transactions w set paid_out_on = $3::date, updated_at = now()
+              where w.ckey = $1 and w.paid_out_on is null
+                and (w.wappoint_id = any($2::text[])
+                  or exists (select 1 from unnest($4::text[], $5::text[]) as p(unique_id, bank_ref)
+                              where p.unique_id <> '' and p.bank_ref <> ''
+                                and p.unique_id = w.raw->>'Unique_ID' and p.bank_ref = w.raw->>'BankReference'))`,
+            [ckey, batch.sales.map((x) => x.wappointId).filter(Boolean), date, batch.sales.map((x) => x.uniqueId), batch.sales.map((x) => x.bankReference)]
           );
           result.paidOut += r.rowCount;
+        }
+        if (batch.settled) {
+          // the payout itself: what the sales came to, WAPPoint's fee and what reached the church's bank
+          await db.none(
+            `insert into wappoint_payouts (ckey, church_id, paid_on, reference, gross, fee, net, rate, sales, lines)
+             values ($1,$2,$3::date,$4,$5,$6,$7,$8,$9,$10)
+             on conflict (ckey, paid_on) do update set church_id = excluded.church_id, reference = excluded.reference, gross = excluded.gross,
+               fee = excluded.fee, net = excluded.net, rate = excluded.rate, sales = excluded.sales, lines = excluded.lines, updated_at = now()`,
+            [ckey, churchId, date, batch.reference, batch.gross, batch.fee, batch.net, batch.rate, batch.sales.length, JSON.stringify(batch.lines)]
+          );
+          result.payouts = (result.payouts || 0) + 1;
         }
         if (pauseMs) await sleep(pauseMs); // 60 calls a minute per token
       }

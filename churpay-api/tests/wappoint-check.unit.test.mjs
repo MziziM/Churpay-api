@@ -141,3 +141,51 @@ test("Not at WAPPoint counts business days from WAPPoint's 11:00 load, and the c
   const index = await src("src/index.js");
   assert.match(index, /scheduleDailySast\(run, 2, 15\);\s+scheduleDailySast\(run, 12, 30\);/);
 });
+
+// The first real payout (2026-11-23, The Great Commission): the paid-out list has no Transaction_ID, so no payout date
+// was ever stamped, and the fee WAPPoint kept was shown nowhere.
+test("a payout is read from WAPPoint's real answer: gifts, fee, what reached the bank, and the sales by Unique_ID + BankReference", async () => {
+  const { readPaidBatch, rereadFrom } = await import("../src/wappoint-check.js");
+  const body = {
+    success: true, payment_date: "2026-11-23", payment_reference: "20261123 WH2654",
+    transactions: [
+      { Transaction_Date: "2026-11-20 11:32", UserReference: "ABSA AP5L0050 37036407B009", BankReference: "SjV9DH009183", Unique_ID: "098836", Amount: "5.00", TransactionAmount: "R 5.00" },
+      { Transaction_Date: "2026-11-20 11:42", UserReference: "ABSA AP5L0050 37036407B009", BankReference: "SjV9Wg009187", Unique_ID: "010627", Amount: "1280.00", TransactionAmount: "R 1,280.00" },
+    ],
+    statements: [
+      { StatementDate: "2026-11-23 13:22", Reference: "27321560", StatementAmount: "- R 5.00", Balance: "- R 5.00", TXRate: "2.95%", Type: "Transaction" },
+      { StatementDate: "2026-11-23 13:22", Reference: "27321561", StatementAmount: "- R 1,280.00", Balance: "- R 1,285.00", TXRate: "2.95%", Type: "Transaction" },
+      { StatementDate: "2026-11-23 13:22", Reference: "27321566", Description: "Cycle:Transaction Fee AB", StatementAmount: "R 43.59", TXRate: "0.00%", Type: "TX Fee" },
+      { StatementDate: "2026-11-23 13:22", Reference: "27321567", Description: "Cycle:WAPPoint-MobileCash Payment", StatementAmount: "R 1,241.41", TXRate: "0.00%", Type: "Payment" },
+    ],
+  };
+  const b = readPaidBatch(body);
+  assert.equal(b.reference, "20261123 WH2654");
+  assert.deepEqual([b.gross, b.fee, b.net, b.rate, b.settled], [1285, 43.59, 1241.41, 2.95, true]);
+  assert.deepEqual(b.sales.map((x) => [x.wappointId, x.uniqueId, x.bankReference, x.amount]), [[null, "098836", "SjV9DH009183", 5], [null, "010627", "SjV9Wg009187", 1280]]);
+  // a day with no payout
+  assert.deepEqual([readPaidBatch({ success: true, transactions: [], statements: [] }).settled, readPaidBatch(null).sales.length], [false, 0]);
+
+  // the sale's own row once paid: the day, the rate and what reached the church; nothing before the payout
+  const paid = readWappointRow({ Transaction_ID: "23604835", Amount: 1280, BankResponse: "Approved", Paid: "2026-11-23", TXRate: 2.95, PaidAmount: 1236.576, Transaction_Date: "2026-11-20 11:42:56." });
+  assert.deepEqual([paid.paidOn, paid.txRate, paid.netAmount], ["2026-11-23", 2.95, 1236.58]);
+  const open = readWappointRow({ Transaction_ID: "23615296", Amount: 10, BankResponse: "Approved", Paid: "", TXRate: 0, PaidAmount: 10, Transaction_Date: "2026-11-21 19:06:12." });
+  assert.deepEqual([open.paidOn, open.txRate, open.netAmount], [null, null, null]);
+
+  // each run reads two weeks back, so a row changed by a payout is read again
+  assert.equal(rereadFrom("2026-11-21 19:06:12.000"), "2026-11-07T19:06:12.000Z");
+  assert.equal(rereadFrom("cursor-abc"), "cursor-abc");
+
+  const source = await src("src/wappoint-check.js");
+  assert.match(source, /p\.unique_id = w\.raw->>'Unique_ID' and p\.bank_ref = w\.raw->>'BankReference'/);
+  assert.match(source, /insert into wappoint_payouts \(ckey, church_id, paid_on, reference, gross, fee, net, rate, sales, lines\)/);
+  assert.match(source, /state\.watermark \? rereadFrom\(state\.watermark\)/);
+});
+
+test("both portals show a WAPPoint payout with its fee", async () => {
+  assert.match(await src("src/routes.super-card-giving.js"), /payouts: await listCardPayouts\(db, \{ limit: 30 \}\)/);
+  assert.match(await src("src/routes.payments.js"), /cardPayouts: await listCardPayouts\(db, \{ churchId, limit: 30 \}\)/);
+  assert.match(await src("public/super/card-giving.js"), /U\.card\('Paid out by WAPPoint',''\)/);
+  assert.match(await src("public/admin/beta-sunset.js"), /card\('', 'Card machine payouts'/);
+  assert.match(await src("migrations/20261123_1500__wappoint_payouts.sql"), /create table if not exists wappoint_payouts/);
+});

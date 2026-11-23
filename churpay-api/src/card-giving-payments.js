@@ -279,3 +279,23 @@ export async function cardPaymentSummary(db, now = new Date()) {
     paidOut: { total: num(paid.total), lastOn: day(paid.lastOn) },
   };
 }
+
+// WAPPoint's payouts with their fees (founder 2026-11-23: "okay with the fees taken by them?"): one line per payment
+// date and church, from the settlement WAPPoint reports. gross = the card gifts in it, fee = WAPPoint's fee with VAT,
+// net = what reached the church's bank. Newest first. A table that is not there yet reads as no payouts.
+export async function listCardPayouts(db, { churchId = null, limit = 50 } = {}) {
+  try {
+    const rows = await db.any(
+      `select p.id, p.church_id as "churchId", c.name as "churchName", to_char(p.paid_on, 'YYYY-MM-DD') as "paidOn", p.reference,
+              p.gross::float8 as gross, p.fee::float8 as fee, p.net::float8 as net, p.rate::float8 as rate, p.sales
+         from wappoint_payouts p left join churches c on c.id = p.church_id
+        where ($1::uuid is null or p.church_id = $1::uuid)
+        order by p.paid_on desc, p.id desc limit $2`,
+      [churchId, Math.min(200, Math.max(1, Number(limit) || 50))]
+    );
+    return rows.map((r) => ({ ...r, id: String(r.id), churchName: r.churchName || "Church" }));
+  } catch (err) {
+    if (err?.code === "42P01") return [];
+    throw err;
+  }
+}
