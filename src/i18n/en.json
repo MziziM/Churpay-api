@@ -2839,5 +2839,8 @@
   "{name} is saved.": "{name} is saved.",
   "No children here yet.": "No children here yet.",
   "Envelopes members recorded": "Envelopes members recorded",
-  "Loose cash per fund": "Loose cash per fund"
+  "Loose cash per fund": "Loose cash per fund",
+  "Female": "Female",
+  "Male": "Male",
+  "Female or male · optional": "Female or male · optional"
 }

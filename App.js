@@ -15284,6 +15284,8 @@ function ProfileScreen({ navigation, route }) {
   const [phone, setPhone] = useState(profile?.phone || "");
   const [email, setEmail] = useState(profile?.email || "");
   const [dateOfBirth, setDateOfBirth] = useState(profile?.dateOfBirth || "");
+  // female or male, as the person says it; "" = not said (founder 2026-11-23: attendance reports by gender)
+  const [gender, setGender] = useState(/^(MALE|FEMALE)$/.test(String(profile?.gender || "").toUpperCase()) ? String(profile.gender).toUpperCase() : "");
   const [addressLine1, setAddressLine1] = useState(profile?.addressLine1 || "");
   const [addressLine2, setAddressLine2] = useState(profile?.addressLine2 || "");
   const [suburb, setSuburb] = useState(profile?.suburb || "");
@@ -15390,6 +15392,7 @@ function ProfileScreen({ navigation, route }) {
     setPhone(profile?.phone || "");
     setEmail(profile?.email || "");
     setDateOfBirth(profile?.dateOfBirth || "");
+    setGender(/^(MALE|FEMALE)$/.test(String(profile?.gender || "").toUpperCase()) ? String(profile.gender).toUpperCase() : "");
     setAddressLine1(profile?.addressLine1 || "");
     setAddressLine2(profile?.addressLine2 || "");
     setSuburb(profile?.suburb || "");
@@ -15756,6 +15759,9 @@ function ProfileScreen({ navigation, route }) {
         }
         if (normalizedDob !== currentDobNormalized) updates.dateOfBirth = normalizedDob;
       }
+      // "" clears it on the server
+      const currentGender = /^(MALE|FEMALE)$/.test(String(profile?.gender || "").toUpperCase()) ? String(profile.gender).toUpperCase() : "";
+      if ((gender || "") !== currentGender) updates.gender = gender || "";
 
       if (requireCompletion) {
         if (!nextFirstName) throw new Error(t("Name is required."));
@@ -16116,6 +16122,12 @@ function ProfileScreen({ navigation, route }) {
             <TextField label={t("Name")} value={firstName} onChangeText={setFirstName} />
             <TextField label={t("Surname")} value={lastName} onChangeText={setLastName} />
             <TextField label={t("Date of birth")} value={dateOfBirth} onChangeText={setDateOfBirth} placeholder={t("YYYY-MM-DD (or DD-MM-YYYY)")} keyboardType="numbers-and-punctuation" />
+            <Mon>{t("Female or male \u00b7 optional")}</Mon>
+            <SunsetChips
+              options={[{ key: "FEMALE", label: t("Female") }, { key: "MALE", label: t("Male") }]}
+              value={gender}
+              onChange={(next) => setGender((cur) => (cur === next ? "" : next))}
+            />
             <TextField label={t("Mobile number")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
             <TextField label={t("Email")} value={email} onChangeText={setEmail} keyboardType="email-address" />
           </View>
@@ -16926,6 +16938,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [visitorPhone, setVisitorPhone] = useState("");
   const [visitorEmail, setVisitorEmail] = useState("");
   const [visitorDateOfBirth, setVisitorDateOfBirth] = useState("");
+  const [visitorGender, setVisitorGender] = useState(""); // female or male; "" = not said
   const [visitorAddress, setVisitorAddress] = useState("");
   const [visitorCameWith, setVisitorCameWith] = useState("");
   const [visitorHeardAbout, setVisitorHeardAbout] = useState("");
@@ -17781,6 +17794,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         visitorPhone: visitorMode ? visitorPhoneValue || undefined : undefined,
         visitorEmail: visitorMode ? visitorEmailValue || undefined : undefined,
         visitorDateOfBirth: visitorMode ? visitorDateOfBirthValue || undefined : undefined,
+        visitorGender: visitorMode ? visitorGender || undefined : undefined,
         visitorAddress: visitorMode ? visitorAddressValue || undefined : undefined,
         visitorCameWith: visitorMode ? visitorCameWithValue || undefined : undefined,
         visitorHeardAbout: visitorMode ? visitorHeardAboutValue || undefined : undefined,
@@ -17905,6 +17919,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setVisitorPhone("");
       setVisitorEmail("");
       setVisitorDateOfBirth("");
+      setVisitorGender("");
       setVisitorAddress("");
       setVisitorCameWith("");
       setVisitorHeardAbout("");
@@ -19625,6 +19640,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                         />
                       </View>
                     </View>
+                    <View style={{ gap: spacing.sm }}>
+                      <Mon>{t("Female or male \u00b7 optional")}</Mon>
+                      <SunsetChips
+                        options={[{ key: "FEMALE", label: t("Female") }, { key: "MALE", label: t("Male") }]}
+                        value={visitorGender}
+                        onChange={(next) => setVisitorGender((cur) => (cur === next ? "" : next))}
+                      />
+                    </View>
                     <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                       <View style={{ flex: 1 }}>
                         <TextField
@@ -20252,6 +20275,12 @@ function AdminCheckInsScreen({ navigation, route }) {
                     onChangeText={setVisitorDateOfBirth}
                     placeholder="DD-MM-YYYY"
                     keyboardType="numbers-and-punctuation"
+                  />
+                  <Mon>{t("Female or male \u00b7 optional")}</Mon>
+                  <SunsetChips
+                    options={[{ key: "FEMALE", label: t("Female") }, { key: "MALE", label: t("Male") }]}
+                    value={visitorGender}
+                    onChange={(next) => setVisitorGender((cur) => (cur === next ? "" : next))}
                   />
                   <DeskField
                     label={t("Visitor phone (optional)")}

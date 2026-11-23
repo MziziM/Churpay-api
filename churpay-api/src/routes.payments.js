@@ -1,3 +1,4 @@
+import { normalizeMemberGender, saveMemberGender as saveMemberGenderOn } from "./member-gender.js";
 import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
 import { sendPastorMonth } from "./pastor-month.js";
@@ -2696,26 +2697,8 @@ function normalizeChurchHouseholdChildGender(value) {
   return CHURCH_HOUSEHOLD_CHILD_GENDERS.has(key) ? key : "UNSPECIFIED";
 }
 
-// An adult's gender (founder 2026-11-23: "add them becuase i think churches will want to know attendance reports
-// using genders"). Asked on the member and visitor forms, never required: MALE, FEMALE, or null when not said.
-function normalizeMemberGender(value) {
-  const key = String(value || "").trim().toUpperCase();
-  if (["MALE", "M", "MAN", "BOY"].includes(key)) return "MALE";
-  if (["FEMALE", "F", "WOMAN", "GIRL"].includes(key)) return "FEMALE";
-  return null;
-}
-// Kept on the person's profile in this church. A person with no profile yet gets one only when a gender was given.
-async function saveMemberGender(churchId, memberPk, value) {
-  const gender = normalizeMemberGender(value);
-  const done = await db.result("update church_member_profiles set gender = $3, updated_at = now() where church_id = $1 and member_pk = $2", [churchId, memberPk, gender]);
-  if (!done.rowCount && gender) {
-    await db.none(
-      "insert into church_member_profiles (church_id, member_pk, gender) values ($1, $2, $3) on conflict (church_id, member_pk) do update set gender = excluded.gender",
-      [churchId, memberPk, gender]
-    );
-  }
-  return gender;
-}
+// An adult's gender lives in member-gender.js; these keep the short names the routes below use.
+const saveMemberGender = (churchId, memberPk, value) => saveMemberGenderOn(db, churchId, memberPk, value);
 
 function normalizeChurchHouseholdRelationship(value) {
   return String(value || "CHILD")

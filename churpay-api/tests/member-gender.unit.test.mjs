@@ -8,9 +8,9 @@ const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8")
 const api = read("src/routes.payments.js");
 const portal = read("public/admin/beta-app.js");
 
-test("the server keeps an adult's gender as MALE, FEMALE or nothing, and never requires it", () => {
-  const src = api.slice(api.indexOf("function normalizeMemberGender(value) {"), api.indexOf("async function saveMemberGender"));
-  const normalizeMemberGender = new Function(src + "; return normalizeMemberGender;")();
+test("the server keeps an adult's gender as MALE, FEMALE or nothing, and never requires it", async () => {
+  const { normalizeMemberGender } = await import("../src/member-gender.js");
+  const api = read("src/member-gender.js");
   assert.equal(normalizeMemberGender("male"), "MALE");
   assert.equal(normalizeMemberGender(" F "), "FEMALE");
   assert.equal(normalizeMemberGender("Woman"), "FEMALE");
@@ -40,4 +40,28 @@ test("the portal asks on Add member, Edit member and Add visitor, with Not said 
   assert.match(portal, /visitorGender:String\(payload\.gender \|\| ''\)\.trim\(\)\.toUpperCase\(\) \|\| undefined,/);
   assert.equal((portal.match(/\['Gender', memberGenderWord\(profile\.gender\)\],/g) || []).length, 2);
   assert.match(portal, /function memberGenderWord\(value\)\{ var g = String\(value \|\| ''\)\.toUpperCase\(\); return g === 'MALE' \? 'Male' : g === 'FEMALE' \? 'Female' : ''; \}/);
+});
+
+test("the app reads and saves its own gender through the profile route", () => {
+  const auth = read("src/routes.auth.js");
+  assert.match(auth, /if \(profile\) profile\.gender = await readMemberGender\(db, row\?\.church_id, req\.user\.id\)/);
+  assert.match(auth, /\? await saveMemberGender\(db, fresh\.church_id, req\.user\.id, req\.body\.gender\)/);
+  // a change that is only the gender is not refused as "No updates supplied"
+  assert.match(auth, /if \(!updates\.length && !profileDetailsTouched && !genderTouched\) return res\.status\(400\)/);
+});
+
+test("the app's profile and the door tablet's visitor form offer Female or Male, never required, in three languages", () => {
+  const app = read("../App.js");
+  assert.match(app, /const \[gender, setGender\] = useState\(/);
+  assert.match(app, /if \(\(gender \|\| ""\) !== currentGender\) updates\.gender = gender \|\| "";/);
+  assert.match(app, /const \[visitorGender, setVisitorGender\] = useState\(""\);/);
+  assert.match(app, /visitorGender: visitorMode \? visitorGender \|\| undefined : undefined,/);
+  assert.match(app, /setVisitorDateOfBirth\(""\);\n      setVisitorGender\(""\);/);
+  assert.equal((app.match(/options=\{\[\{ key: "FEMALE", label: t\("Female"\) \}, \{ key: "MALE", label: t\("Male"\) \}\]\}/g) || []).length, 3);
+  // choosing the same one again clears it
+  assert.equal((app.match(/onChange=\{\(next\) => set(Visitor)?Gender\(\(cur\) => \(cur === next \? "" : next\)\)\}/g) || []).length, 3);
+  for (const lang of ["en", "zu", "st"]) {
+    const table = JSON.parse(read("../src/i18n/" + lang + ".json"));
+    for (const key of ["Female", "Male", "Female or male · optional"]) assert.ok(table[key], lang + ": " + key);
+  }
 });

@@ -35,6 +35,7 @@ import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform
 import { normalizeDeviceUsername } from "./device-credentials.js";
 import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
 import { loadChurchLook } from "./church-look.js";
+import { readMemberGender, saveMemberGender } from "./member-gender.js";
 
 const router = express.Router();
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
@@ -3840,6 +3841,8 @@ async function handleGetMe(req, res) {
       .oneOrNone("select u.full_name as name from members m left join members u on u.id = m.used_by_member_pk where m.id = $1 and m.account_type = 'OFFICE'", [req.user.id])
       .catch(() => null);
     if (office && profile) Object.assign(profile, { churchLogin: true, usedByName: office.name || null });
+    // male or female, as the person said it (the app's profile shows and changes it)
+    if (profile) profile.gender = await readMemberGender(db, row?.church_id, req.user.id).catch(() => null);
     return res.json({ profile, member: profile });
   } catch (err) {
     console.error("[profile/me]", err?.message || err, err?.stack);
@@ -4127,7 +4130,9 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
       }
     }
 
-    if (!updates.length && !profileDetailsTouched) return res.status(400).json({ error: "No updates supplied" });
+    // a change that is only the gender is a change too
+    const genderTouched = Object.prototype.hasOwnProperty.call(req.body || {}, "gender");
+    if (!updates.length && !profileDetailsTouched && !genderTouched) return res.status(400).json({ error: "No updates supplied" });
 
     if (updates.length) {
       if (membersColumns.has("updated_at")) updates.push("updated_at = now()");
@@ -4151,6 +4156,12 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
 
     const fresh = await fetchMember(req.user.id);
     const profile = toProfile(fresh);
+    // male or female, when the app sends it ("" clears it); kept on their profile in their church
+    if (profile && fresh?.church_id) {
+      profile.gender = Object.prototype.hasOwnProperty.call(req.body || {}, "gender")
+        ? await saveMemberGender(db, fresh.church_id, req.user.id, req.body.gender)
+        : await readMemberGender(db, fresh.church_id, req.user.id).catch(() => null);
+    }
     res.json({ profile, member: profile });
   } catch (err) {
     console.error("[profile/update]", err?.message || err, err?.stack);

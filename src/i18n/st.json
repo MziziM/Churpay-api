@@ -2839,5 +2839,8 @@
   "{name} is saved.": "{name} o bolokilwe.",
   "No children here yet.": "Ha ho bana mona hajwale.",
   "Envelopes members recorded": "Dienfelopo tse ngotsweng ke ditho",
-  "Loose cash per fund": "Tjhelete e seng ka enfelopong ka letlole ka leng"
+  "Loose cash per fund": "Tjhelete e seng ka enfelopong ka letlole ka leng",
+  "Female": "Mosadi",
+  "Male": "Monna",
+  "Female or male · optional": "Mosadi kapa monna · ha e qobelle"
 }

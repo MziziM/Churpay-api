@@ -2839,5 +2839,8 @@
   "{name} is saved.": "U-{name} usegciniwe.",
   "No children here yet.": "Azikho izingane lapha okwamanje.",
   "Envelopes members recorded": "Izimvilophu ezibhalwe ngamalungu",
-  "Loose cash per fund": "Imali engekho emvilophini ngesikhwama ngasinye"
+  "Loose cash per fund": "Imali engekho emvilophini ngesikhwama ngasinye",
+  "Female": "Owesifazane",
+  "Male": "Owesilisa",
+  "Female or male · optional": "Owesifazane noma owesilisa · akuphoqelekile"
 }
