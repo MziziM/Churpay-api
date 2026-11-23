@@ -127,3 +127,12 @@ test("Service times: one line a service, the portal's own buttons, no line expla
   const css = read("public/admin/beta-sunset.css");
   assert.match(css, /\.beta-service-schedule__row\{display:grid;grid-template-columns:minmax\(0,2\.2fr\) minmax\(0,1fr\) minmax\(0,1fr\) minmax\(0,1\.1fr\) auto;/);
 });
+
+// Founder 2026-11-23, of "Your app link" on the Church page: "this part also".
+test("Your app link is one line of a list: the link, then Copy link and Copy WhatsApp message", () => {
+  const fn = app.slice(app.indexOf("    function appendChurchAppLink(card, church){"), app.indexOf("    function appendLogoPreview("));
+  assert.match(fn, /appendPageSubhead\(card, 'Your app link'/);
+  assert.match(fn, /appendGeneratedTable\(card, \[\n        \{label:'Link'/);
+  assert.match(fn, /\{label:'Copy link', action:'app-link-copy', id:'link'\}, \{label:'Copy WhatsApp message', action:'app-link-invite', id:'invite'\}/);
+  assert.doesNotMatch(fn, /profile-action-row/);
+});

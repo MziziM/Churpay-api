@@ -7672,18 +7672,18 @@
       var link = churchAppLink(church);
       if(!link) return;
       appendPageSubhead(card, 'Your app link', 'Post it on your WhatsApp channel, groups or Facebook. Members tap it, get the app and paste your join code at sign-up.');
-      var row = make('div','profile-action-row');
-      var shown = make('span','app-link-text', link.replace(/^https:\/\//, ''));
-      var copyLink = make('button','btn', 'Copy link');
-      copyLink.type = 'button';
-      copyLink.addEventListener('click', function(){ copyText(link).then(function(){ showToast('App link copied.'); }).catch(function(){ showToast('Could not copy the link.'); }); });
-      var copyInvite = make('button','btn primary', 'Copy WhatsApp message');
-      copyInvite.type = 'button';
-      copyInvite.addEventListener('click', function(){ copyText(churchAppInvite(church)).then(function(){ showToast('Message copied. Paste it in your WhatsApp channel or group.'); }).catch(function(){ showToast('Could not copy the message.'); }); });
-      row.appendChild(shown);
-      row.appendChild(copyLink);
-      row.appendChild(copyInvite);
-      card.appendChild(row);
+      // Founder 2026-11-23: "this part also" (old look): the link and its buttons sat loose under the title. They are
+      // one line of a list now, like the rest of the page: the link, then its two buttons.
+      appendGeneratedTable(card, [
+        {label:'Link', render:function(){ return make('span','app-link-text', link.replace(/^https:\/\//, '')); }},
+        {label:'Actions', render:function(){
+          var acts = actionButtons([{label:'Copy link', action:'app-link-copy', id:'link'}, {label:'Copy WhatsApp message', action:'app-link-invite', id:'invite'}]);
+          var wire = function(name, run){ var btn = acts.querySelector('[data-beta-row-action="' + name + '"]'); if(!btn) return; btn.removeAttribute('data-beta-row-action'); btn.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); run(); }); };
+          wire('app-link-copy', function(){ copyText(link).then(function(){ showToast('App link copied.'); }).catch(function(){ showToast('Could not copy the link.'); }); });
+          wire('app-link-invite', function(){ copyText(churchAppInvite(church)).then(function(){ showToast('Message copied. Paste it in your WhatsApp channel or group.'); }).catch(function(){ showToast('Could not copy the message.'); }); });
+          return acts;
+        }}
+      ], [{}], '', {noPaging:true});
     }
     function appendLogoPreview(card, church, actionLabel){
       var logoUrl = String(church.logoUrl || '').trim();
