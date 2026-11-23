@@ -20,8 +20,12 @@ try { inUse = JSON.parse(process.env.TWILIO_CONTENT_SIDS_JSON || "{}") || {}; } 
 
 const client = twilio(sid, token);
 const listed = await client.content.v1.contents.list({ limit: 1000 });
-const all = listed.filter((c) => String(c.friendlyName || "").startsWith("churpay_"));
-console.log(`Twilio lists ${listed.length} templates, ${all.length} of them Churpay's.\n`);
+// A registration is this template when its name says so (churpay_<key>…) or, since most registrations carry no name
+// at Twilio (2026-11-23: 94 listed, 3 named), when its words are exactly this template's words.
+const bodyOf = (c) => String(c?.types?.["twilio/text"]?.body || c?.types?.["twilio/text"]?.Body || "").trim();
+const isTemplate = (c, key) => { const n = String(c?.friendlyName || ""); const words = String(WHATSAPP_CONTENT_TEMPLATE_BODIES[key] || "").trim(); return n === "churpay_" + key || n.startsWith("churpay_" + key + "_") || (!!words && bodyOf(c) === words); };
+const all = listed;
+console.log(`Twilio lists ${listed.length} templates.\n`);
 async function approvalOf(contentSid) {
   try {
     const a = await client.content.v1.contents(contentSid).approvalFetch().fetch();
@@ -35,12 +39,13 @@ const keys = (only || Object.keys(WHATSAPP_CONTENT_TEMPLATE_BODIES)).filter((k) 
 const tally = {};
 for (const key of keys) {
   // every registration of this template, newest first (a rejected one may have been made again)
-  const found = all.filter((c) => { const n = String(c.friendlyName); return n === "churpay_" + key || n.startsWith("churpay_" + key + "_"); }).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated));
+  const found = all.filter((c) => isTemplate(c, key)).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated));
   const used = String(inUse[key] || "");
-  if (!found.length && !used) { console.log(`${key}\n   Twilio's list shows no registration named churpay_${key}… (not sent to Meta, or Twilio's list has not caught up).\n`); tally["not sent"] = (tally["not sent"] || 0) + 1; continue; }
+  if (!found.length && !used) { console.log(`${key}\n   Twilio's list has no registration with this template's name or words: it has not been sent to Meta.\n`); tally["not sent"] = (tally["not sent"] || 0) + 1; continue; }
   const list = found.length ? found : [{ sid: used, friendlyName: "(ID from this server's settings)", dateCreated: null }];
   console.log(key);
   let headline = "";
+  if (found.length > 3) console.log(`   ${found.length} registrations with these words; the newest 3:`);
   for (const c of list.slice(0, 3)) {
     const a = await approvalOf(c.sid);
     const made = c.dateCreated ? new Date(c.dateCreated).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", year: "numeric" }) : "-";

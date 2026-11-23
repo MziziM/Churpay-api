@@ -14,6 +14,7 @@
 //   … add-content-sids.mjs --only=… --apply && pm2 reload churpay-api --update-env
 import { readFileSync, writeFileSync, copyFileSync, accessSync, constants } from "node:fs";
 import twilio from "twilio";
+import { WHATSAPP_CONTENT_TEMPLATE_BODIES } from "../../src/messaging-twilio.js";
 
 const FILE = process.env.CHURPAY_ENV_FILE || "/etc/churpay/churpay-api.env";
 const apply = process.argv.includes("--apply");
@@ -40,20 +41,23 @@ if (line) {
 
 const client = twilio(sid, token);
 const listed = await client.content.v1.contents.list({ limit: 1000 });
-const all = listed.filter((c) => String(c.friendlyName || "").startsWith("churpay_"));
-console.log(`Twilio lists ${listed.length} templates, ${all.length} of them Churpay's.\n`);
+// A registration is this template when its name says so (churpay_<key>…) or, since most registrations carry no name
+// at Twilio (2026-11-23: 94 listed, 3 named), when its words are exactly this template's words.
+const bodyOf = (c) => String(c?.types?.["twilio/text"]?.body || c?.types?.["twilio/text"]?.Body || "").trim();
+const isTemplate = (c, key) => { const n = String(c?.friendlyName || ""); const words = String(WHATSAPP_CONTENT_TEMPLATE_BODIES[key] || "").trim(); return n === "churpay_" + key || n.startsWith("churpay_" + key + "_") || (!!words && bodyOf(c) === words); };
+const all = listed;
+console.log(`Twilio lists ${listed.length} templates.\n`);
 const next = { ...map };
 let adding = 0;
 for (const key of only) {
-  let found = all.filter((c) => { const n = String(c.friendlyName); return n === "churpay_" + key || n.startsWith("churpay_" + key + "_"); }).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated))[0];
+  let found = all.filter((c) => isTemplate(c, key)).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated))[0];
   if (given[key]) {
     // an ID given outright: Twilio must know it, and it must be this template
-    try { const c = await client.content.v1.contents(given[key]).fetch(); const n = String(c.friendlyName || ""); if (n !== "churpay_" + key && !n.startsWith("churpay_" + key + "_")) { console.log(`${key}: that ID is Twilio's "${n}", not this template. Left out.`); continue; } found = c; }
+    try { const c = await client.content.v1.contents(given[key]).fetch(); if (!isTemplate(c, key)) { console.log(`${key}: that ID's words at Twilio are not this template's words ("${bodyOf(c).slice(0, 60)}…"). Left out.`); continue; } found = c; }
     catch (err) { console.log(`${key}: Twilio does not know that ID (${String(err?.message || err).slice(0, 80)}). Left out.`); continue; }
   }
   if (!found) {
-    const near = all.map((c) => String(c.friendlyName)).filter((n) => n.includes(key.split("_").slice(0, 2).join("_"))).slice(0, 4);
-    console.log(`${key}: Twilio's list has no registration named churpay_${key}…${near.length ? " Nearest names: " + near.join(", ") : ""} Left out.`); continue;
+    console.log(`${key}: Twilio's list has no registration with this template's name or words. Left out.`); continue;
   }
   if (map[key] === found.sid) { console.log(`${key}: this server already has it.`); continue; }
   console.log(`${key}: ${map[key] ? "replaces an older registration" : "new on this server"} (${apply ? "added" : "would be added"}).`);
