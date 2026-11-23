@@ -3293,6 +3293,7 @@
         {label:'WhatsApp number', name:'whatsappNumber', placeholder:'Same as phone if empty', inputmode:'tel'},
         {label:'Email', name:'email', placeholder:'name@example.com', inputType:'email'},
         {label:'Date of birth', name:'dateOfBirth', inputType:'date'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:''}, {label:'Female', value:'FEMALE'}, {label:'Male', value:'MALE'}]},
         {label:'Country', name:'country', value:'South Africa', required:true},
         {label:'Tax reference', name:'taxReference', placeholder:'Optional donor tax number'},
         {label:'ID / registration number', name:'identificationNumber', placeholder:'Optional SA ID, passport, or entity registration'},
@@ -3312,6 +3313,7 @@
         {label:'Email', name:'email', placeholder:'name@example.com', inputType:'email'},
         {label:'Other phone', name:'alternatePhone', placeholder:'A second number · also signs in', inputmode:'tel'},
         {label:'Other email', name:'alternateEmail', placeholder:'A second email · also signs in', inputType:'email'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:''}, {label:'Female', value:'FEMALE'}, {label:'Male', value:'MALE'}]},
         {label:'Join date', name:'joinDate', inputType:'date'},
         {label:'Household name', name:'householdName', placeholder:'Household'},
         {label:'Household role', name:'householdRole', placeholder:'HEAD, CHILD, SPOUSE...'},
@@ -3397,6 +3399,7 @@
         {label:'Phone', name:'phone', placeholder:'0710000000'},
         {label:'Email', name:'email', inputType:'email', placeholder:'name@example.com'},
         {label:'Date of birth', name:'visitorDateOfBirth', inputType:'date'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:''}, {label:'Female', value:'FEMALE'}, {label:'Male', value:'MALE'}]},
         {label:'Address', name:'visitorAddress', placeholder:'Home address'},
         {label:'Came with', name:'visitorCameWith', placeholder:'Person they came with'},
         {label:'Heard about us', name:'visitorHeardAbout', placeholder:'Friend, social media, outreach...'},
@@ -3412,6 +3415,7 @@
         {label:'Phone', name:'phone', inputmode:'tel'},
         {label:'Email', name:'email', inputType:'email'},
         {label:'Date of birth', name:'visitorDateOfBirth', inputType:'date'},
+        {label:'Gender', name:'gender', type:'select', options:[{label:'Not said', value:''}, {label:'Female', value:'FEMALE'}, {label:'Male', value:'MALE'}]},
         {label:'Address', name:'visitorAddress'},
         {label:'Came with', name:'visitorCameWith'},
         {label:'Heard about us', name:'visitorHeardAbout'},
@@ -8058,6 +8062,8 @@
         if(window.ChurpayPasskeys){ var pkHost = document.createElement('div'); pkHost.className = 'pk-host'; body.appendChild(pkHost); ChurpayPasskeys.mount(pkHost, { token: live.token }); }
       });
     };
+    // Male, Female, or nothing when it was not said (a line with no value is left off the profile)
+    function memberGenderWord(value){ var g = String(value || '').toUpperCase(); return g === 'MALE' ? 'Male' : g === 'FEMALE' ? 'Female' : ''; }
     function paletteWord(key){
       return ({ 'churpay-teal':'Churpay teal', 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String(key || 'churpay-teal').toLowerCase()] || 'Churpay sunset';
     }
@@ -12360,6 +12366,7 @@
           // founder 2026-11-20: a church adding someone quickly was stopped by five fields it did not have to hand.
           // Only the name and a phone or an email are needed; the rest is added when it is known.
           dateOfBirth:String(payload.dateOfBirth || '').trim() || null,
+          gender:String(payload.gender || '').trim().toUpperCase() || null,
           country:String(payload.country || '').trim() || 'South Africa',
           taxReference:String(payload.taxReference || '').trim() || null,
           identificationNumber:String(payload.identificationNumber || '').trim() || null,
@@ -12397,6 +12404,7 @@
             email:String(payload.email || '').trim() || null,
             alternatePhone:String(payload.alternatePhone || '').trim() || null,
             alternateEmail:String(payload.alternateEmail || '').trim() || null,
+            gender:String(payload.gender || '').trim().toUpperCase() || null,
             joinDate:String(payload.joinDate || '').trim() || null,
             householdName:String(payload.householdName || '').trim() || null,
             householdRole:String(payload.householdRole || '').trim() || null,
@@ -12584,6 +12592,7 @@
           visitorPhone:String(payload.phone || '').trim() || null,
           visitorEmail:String(payload.email || '').trim() || null,
           visitorDateOfBirth:String(payload.visitorDateOfBirth || '').trim() || null,
+          visitorGender:String(payload.gender || '').trim().toUpperCase() || undefined,
           visitorAddress:String(payload.visitorAddress || '').trim() || null,
           visitorCameWith:String(payload.visitorCameWith || '').trim() || null,
           visitorHeardAbout:String(payload.visitorHeardAbout || '').trim() || null,
@@ -13437,7 +13446,7 @@
           var tx = arrayOf(giving.transactions); var total = firstNumber([gsum.totalAmount],0); var gifts = firstNumber([gsum.transactionCount],0);
           var now = new Date();
           var contactCard = K.card('sunset', 'Contact', [isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member'), joinedOn ? 'joined ' + joinedOn : ''].filter(Boolean).join(' · '),
-            sum([['Phone', member.phone || profile.phone], ['Other phone', profile.alternatePhone], ['Other email', profile.alternateEmail], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''], ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''], ['Emergency contact', emergency], ['Consent', consent]]) || fine('No contact details on this record.'));
+            sum([['Phone', member.phone || profile.phone], ['Other phone', profile.alternatePhone], ['Other email', profile.alternateEmail], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''], ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''], ['Gender', memberGenderWord(profile.gender)], ['Emergency contact', emergency], ['Consent', consent]]) || fine('No contact details on this record.'));
           var givingCard = K.card('sunset', 'Giving', gsum.lastGiftAt ? 'Last gift ' + formatDateOnly(gsum.lastGiftAt) : 'No gifts yet',
             '<div class="close-num"><b class="num">' + K.money(total) + '</b><span>' + formatCount(gifts) + ' gift' + (gifts === 1 ? '' : 's') + ' in total</span></div>' +
             (tx.length ? '<div class="rows">' + tx.slice(0,3).map(function(t){ var st = String(t.status || '').toLowerCase(); var ok = /paid|success|settled|complete|confirm/.test(st); return K.row('ob-coins', t.fundName || t.fundCode || 'Giving', [formatDateOnly(t.paidAt || t.createdAt), labelize(t.provider || t.channel || '')].filter(Boolean).join(' · '), ok ? 'ok' : 'wait', K.money2(firstNumber([t.amount],0))); }).join('') + '</div>' : fine('Gifts through the app or recorded here will show up in this card.')));
@@ -13468,7 +13477,7 @@
           appendPageSubhead(body, 'Contact', 'How to reach ' + name.split(' ')[0] + '.');
           appendGeneratedTable(body, kvCols, kv([
             ['Phone', member.phone || profile.phone], ['Other phone', profile.alternatePhone], ['Other email', profile.alternateEmail], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''],
-            ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''],
+            ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''], ['Gender', memberGenderWord(profile.gender)],
             ['Emergency contact', [profile.emergencyContactName, profile.emergencyContactRelation ? '(' + profile.emergencyContactRelation + ')' : '', profile.emergencyContactPhone].filter(Boolean).join(' ')],
             ['Consent', [profile.consentContact ? 'contact' : '', profile.consentData ? 'data' : ''].filter(Boolean).join(' · ') || 'None recorded']
           ]), 'No contact details on this record.');
@@ -13629,6 +13638,7 @@
             email:row.email || '',
             alternatePhone:row.alternatePhone || row.alternate_phone || '',
             alternateEmail:row.alternateEmail || row.alternate_email || '',
+            gender:/^(MALE|FEMALE)$/.test(String(row.gender || '').toUpperCase()) ? String(row.gender).toUpperCase() : '',
             joinDate:dateInputValue(row.joinDate || row.joinedAt || row.createdAt || row.created_at),
             householdName:row.householdName || row.household_name || '',
             householdRole:row.householdRole || row.household_role || '',

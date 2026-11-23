@@ -4,5 +4,11 @@
     "title": "A simpler Admin tab",
     "body": "Admin now has six pages: Church, Access, Payments, Messaging, Plan and Support. Access is three lists: People, Devices, and Ushers and counters. Projects moved to Finance, under Funds. Church Jobs moved to Church Life. Your own account opens from your name at the top right.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-23T20:00:00+02:00",
+    "title": "Male or female on a person's record",
+    "body": "Add member, Edit member and Add visitor now have a Gender line: Female, Male or Not said. It is never required. It shows on the person's profile, and it is what attendance by gender will be counted from.",
+    "audience": "ALL"
   }
 ]

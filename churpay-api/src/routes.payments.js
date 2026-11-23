@@ -2696,6 +2696,27 @@ function normalizeChurchHouseholdChildGender(value) {
   return CHURCH_HOUSEHOLD_CHILD_GENDERS.has(key) ? key : "UNSPECIFIED";
 }
 
+// An adult's gender (founder 2026-11-23: "add them becuase i think churches will want to know attendance reports
+// using genders"). Asked on the member and visitor forms, never required: MALE, FEMALE, or null when not said.
+function normalizeMemberGender(value) {
+  const key = String(value || "").trim().toUpperCase();
+  if (["MALE", "M", "MAN", "BOY"].includes(key)) return "MALE";
+  if (["FEMALE", "F", "WOMAN", "GIRL"].includes(key)) return "FEMALE";
+  return null;
+}
+// Kept on the person's profile in this church. A person with no profile yet gets one only when a gender was given.
+async function saveMemberGender(churchId, memberPk, value) {
+  const gender = normalizeMemberGender(value);
+  const done = await db.result("update church_member_profiles set gender = $3, updated_at = now() where church_id = $1 and member_pk = $2", [churchId, memberPk, gender]);
+  if (!done.rowCount && gender) {
+    await db.none(
+      "insert into church_member_profiles (church_id, member_pk, gender) values ($1, $2, $3) on conflict (church_id, member_pk) do update set gender = excluded.gender",
+      [churchId, memberPk, gender]
+    );
+  }
+  return gender;
+}
+
 function normalizeChurchHouseholdRelationship(value) {
   return String(value || "CHILD")
     .trim()
@@ -7949,6 +7970,7 @@ function normalizeChurchMemberProfileRow(row) {
     whatsappConsentAt: row?.whatsappConsentAt || null,
     whatsappConsentSource: row?.whatsappConsentSource || null,
     occupation: row?.occupation || null,
+    gender: normalizeMemberGender(row?.gender),
     emergencyContactName: row?.emergencyContactName || null,
     emergencyContactPhone: row?.emergencyContactPhone || null,
     emergencyContactRelation: row?.emergencyContactRelation || null,
@@ -8913,6 +8935,7 @@ function buildChurchMemberProfileAuditSnapshot(row) {
     alternateEmail: row?.alternateEmail || null,
     whatsappNumber: row?.whatsappNumber || null,
     occupation: row?.occupation || null,
+    gender: normalizeMemberGender(row?.gender),
     emergencyContactName: row?.emergencyContactName || null,
     emergencyContactPhone: row?.emergencyContactPhone || null,
     emergencyContactRelation: row?.emergencyContactRelation || null,
@@ -31341,6 +31364,11 @@ router.post(
         }
       }
 
+      // male or female, when the desk asked (founder 2026-11-23); a failure here never fails the check-in
+      if (visitorMode && member?.id && normalizeMemberGender(req.body?.visitorGender)) {
+        await saveMemberGender(churchId, member.id, req.body.visitorGender).catch((err) => console.error("[church-life/check-ins] visitor gender", err?.message || err));
+      }
+
       // Typed in by hand, but the number belongs to a Churpay member of another church: ask them quietly whether it
       // was them. The kiosk's answer is the same either way; a yes links this row so the next visit reuses it.
       if (visitorMode && visitorCreatedNow && !row.idempotent && visitorPhone) {
@@ -32407,6 +32435,7 @@ router.post(
       if (!created?.id) {
         return res.status(500).json({ error: "Could not create member profile." });
       }
+      if (normalizeMemberGender(req.body?.gender)) await saveMemberGender(churchId, created.id, req.body.gender);
       await upsertMemberMessageWhatsAppConsent({
         churchId,
         memberPk: created.id,
@@ -35631,6 +35660,7 @@ router.get(
           mmc.consent_device as "whatsappConsentDevice",
           mmc.opted_out_at as "whatsappOptedOutAt",
           p.occupation,
+          p.gender,
           p.emergency_contact_name as "emergencyContactName",
           p.emergency_contact_phone as "emergencyContactPhone",
           p.emergency_contact_relation as "emergencyContactRelation",
@@ -35843,6 +35873,7 @@ router.put(
           alternate_email as "alternateEmail",
           whatsapp_number as "whatsappNumber",
           occupation,
+          gender,
           emergency_contact_name as "emergencyContactName",
           emergency_contact_phone as "emergencyContactPhone",
           emergency_contact_relation as "emergencyContactRelation",
@@ -36143,6 +36174,7 @@ router.put(
           alternate_email as "alternateEmail",
           whatsapp_number as "whatsappNumber",
           occupation,
+          gender,
           emergency_contact_name as "emergencyContactName",
           emergency_contact_phone as "emergencyContactPhone",
           emergency_contact_relation as "emergencyContactRelation",
@@ -36194,6 +36226,11 @@ router.put(
         if (otherEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(otherEmail)) return res.status(400).json({ error: "The other email is not a valid address." });
         await db.none("update church_member_profiles set alternate_email = $3, updated_at = now() where church_id = $1 and member_pk = $2", [churchId, memberPk, otherEmail]);
         if (row) row.alternateEmail = otherEmail;
+      }
+      // male or female, when the office says (never required; "Not said" clears it)
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, "gender")) {
+        const savedGender = await saveMemberGender(churchId, memberPk, req.body.gender);
+        if (row) row.gender = savedGender;
       }
       await upsertMemberMessageWhatsAppConsent({
         churchId,
@@ -36294,6 +36331,7 @@ router.put(
           mmc.consent_device as "whatsappConsentDevice",
           mmc.opted_out_at as "whatsappOptedOutAt",
           p.occupation,
+          p.gender,
           p.emergency_contact_name as "emergencyContactName",
           p.emergency_contact_phone as "emergencyContactPhone",
           p.emergency_contact_relation as "emergencyContactRelation",
@@ -57049,6 +57087,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             p.alternate_email as "alternateEmail",
             p.whatsapp_number as "whatsappNumber",
             p.occupation,
+            p.gender,
             p.emergency_contact_name as "emergencyContactName",
             p.emergency_contact_phone as "emergencyContactPhone",
             p.emergency_contact_relation as "emergencyContactRelation",
