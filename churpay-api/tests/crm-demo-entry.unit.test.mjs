@@ -58,6 +58,8 @@ test("CRM, Activity shows a finished demo as the same pieces", () => {
 });
 
 test("the newest demo of each church on Activity carries Call them, WhatsApp and Add a note", () => {
-  assert.match(crm, /if\(e\.leadId&&!demoShown\[e\.leadId\]\)\{ demoShown\[e\.leadId\]=true;/);
+  // and never on a church already won or lost
+  assert.match(crm, /if\(e\.leadId&&!demoShown\[e\.leadId\]&&e\.stage!=='WON'&&e\.stage!=='LOST'\)\{ demoShown\[e\.leadId\]=true;/);
+  assert.match(read("src/sales-team-activity.js"), /l\.id as "leadId", l\.church_name as "churchName", l\.stage, l\.area,/);
   assert.match(crm, /openLead\(e\.leadId,\{log:\[x\[0\],x\[1\],x\[2\]\]\}\);/);
 });

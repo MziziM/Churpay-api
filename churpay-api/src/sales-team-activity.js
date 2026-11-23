@@ -35,7 +35,7 @@ export async function loadTeamActivity({ from, to, rep = "", q = "" } = {}) {
   const [items, counts, added, won, reps] = await Promise.all([
     db.any(
       `select a.id, a.kind, a.outcome, a.note, a.place, a.chat, a.created_at as "at", a.edited_at as "editedAt",
-              l.id as "leadId", l.church_name as "churchName", l.area,
+              l.id as "leadId", l.church_name as "churchName", l.stage, l.area,
               ${REPLY} as reply,
               ${who} as "repEmail", coalesce(r.full_name, ${who}) as "repName",
               (select count(*)::int from sales_activity_files f where f.activity_id = a.id and f.kind = 'PHOTO') as photos,

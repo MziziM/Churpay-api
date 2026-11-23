@@ -1976,7 +1976,8 @@
             if(dn){ step.classList.add('sales-crm-demo'); head.lastChild.textContent=' '+when+'Demo done'; demoPieces(dn).forEach(function(n){ step.appendChild(n); }); if(dn.words) step.appendChild(make('small','',dn.words));
               // the next move, as on the church's page ("yes"): on the newest demo of each church in this list; each
               // opens the church with that logging form ready
-              if(e.leadId&&!demoShown[e.leadId]){ demoShown[e.leadId]=true;
+              // not on a church already won or lost, as on its own page (founder 2026-11-23: "yes add")
+              if(e.leadId&&!demoShown[e.leadId]&&e.stage!=='WON'&&e.stage!=='LOST'){ demoShown[e.leadId]=true;
                 var go=make('div','sales-crm-quick');
                 [['CALL','REACHED','Called','phone',' Call them'],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',' WhatsApp'],['NOTE',null,'Note','note',' Add a note']].forEach(function(x){
                   var gb=make('button','btn ghost'); gb.type='button'; gb.appendChild(icon(x[3])); gb.appendChild(document.createTextNode(x[4]));
