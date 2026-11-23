@@ -1527,7 +1527,8 @@ body.beta-form-modal-open{overflow:hidden}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child,
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child .name,
 :is(.panel.has-sunset,.beta-full-panel) .beta-person .name{font-size:14.5px!important;font-weight:500!important;color:var(--ink)}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:rgba(9,168,149,.04)!important}
+/* founder 2026-11-23, of the pale blue on a hovered line: "is not our ui/ux". A hovered line is the soft grey. */
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--soft,#F0F2F0)!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .btn{height:28px;min-height:28px;border-radius:999px;padding:0 11px;font-size:11.5px}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .beta-person .av{width:30px;height:30px;font-size:10.5px}
 
@@ -2413,3 +2414,7 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
 .beta-service-schedule__row label{margin:0;min-width:0}
 .beta-service-schedule__row .beta-service-schedule__remove{height:40px}
 @media (max-width:760px){.beta-service-schedule__row{grid-template-columns:1fr 1fr}.beta-service-schedule__row label:first-child{grid-column:1/-1}.beta-service-schedule__row .beta-service-schedule__remove{justify-self:start}}
+
+/* No blue line around the whole page when it takes the keyboard's place (founder 2026-11-23, same screenshot); the
+   buttons and fields inside keep their own focus mark. */
+.panel[tabindex]:focus,.panel[tabindex]:focus-visible{outline:none!important}
