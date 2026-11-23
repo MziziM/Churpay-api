@@ -16,7 +16,11 @@ function pills(label) {
 }
 
 test("Admin has six pills, Network a seventh only for a church in a network", () => {
-  assert.deepEqual(pills("Admin sections"), ["Church", "Access", "Payments", "Messaging", "Plan", "Network", "Support", "More settings"]);
+  assert.deepEqual(pills("Admin sections"), ["Church", "Access", "Payments", "Messaging", "Plan", "Network", "Support"]);
+  // "do we still need more stiing if we have six pills?" (founder 2026-11-23): no pill folds the others away any more
+  assert.doesNotMatch(html, /data-admin-more/);
+  assert.doesNotMatch(app, /admin-lite|admin-more/);
+  assert.doesNotMatch(read("public/admin/beta-sunset.css"), /admin-lite|admin-more/);
   assert.match(app, /if\(panelName === 'admin' && sectionKey === 'network' && !betaInNetwork\(\)\) return false;/);
   assert.match(app, /function betaInNetwork\(\)\{ var n = live\.networks \|\| \{\}; return !!\(n\.headOf \|\| arrayOf\(n\.memberOf\)\.length \|\| arrayOf\(n\.invites\)\.length\); \}/);
   // a church not in one can still start one, from Church › More
