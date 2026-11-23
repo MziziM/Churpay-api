@@ -227,6 +227,9 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
         username = case when $14 then coalesce(k.username, $16) else k.username end,
         apple_user_id = case when $14 then coalesce(k.apple_user_id, $17) else k.apple_user_id end,
         payfast_adhoc_token = coalesce(k.payfast_adhoc_token, $22),
+        -- the usher's or counter's PIN goes with the person (founder 2026-11-23: Lesedi was no longer offered as a
+        -- witness: her PIN was on the record a merge closed, and the record kept had none)
+        counter_pin_hash = coalesce(k.counter_pin_hash, $25),
         paystack_authorization_code = case when $18 then $19 else k.paystack_authorization_code end,
         paystack_authorization_email = case when $18 then $20 else k.paystack_authorization_email end,
         paystack_authorization_signature = case when $18 then $21 else k.paystack_authorization_signature end,
@@ -234,7 +237,7 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
       where k.id = $1`,
     [keep.id, dup.phone, dup.email, dup.date_of_birth, dup.member_id, dup.staff_title, dup.linked_member_pk === keep.id ? null : dup.linked_member_pk, role,
      dup.created_at, dup.last_active_at, dup.terms_accepted_at, dup.terms_version, dup.profile_claimed_at,
-     takeSignIn, dup.password_hash, dup.username, dup.apple_user_id, takeCard, dup.paystack_authorization_code, dup.paystack_authorization_email, dup.paystack_authorization_signature, dup.payfast_adhoc_token, fullName, keptEmail]
+     takeSignIn, dup.password_hash, dup.username, dup.apple_user_id, takeCard, dup.paystack_authorization_code, dup.paystack_authorization_email, dup.paystack_authorization_signature, dup.payfast_adhoc_token, fullName, keptEmail, dup.counter_pin_hash || null]
   );
   if (takeCard) {
     await t.none(
@@ -316,7 +319,8 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
 const MEMBER_RESTORE_FIELDS = ["full_name", "phone", "email", "date_of_birth", "member_id", "staff_title", "linked_member_pk", "role",
   "created_at", "last_active_at", "terms_accepted_at", "terms_version", "profile_claimed_at", "password_hash", "username", "apple_user_id",
   "payfast_adhoc_token", "paystack_authorization_code", "paystack_authorization_email", "paystack_authorization_signature", "paystack_card_type",
-  "paystack_card_brand", "paystack_card_last4", "paystack_card_exp_month", "paystack_card_exp_year", "paystack_authorization_created_at"];
+  "paystack_card_brand", "paystack_card_last4", "paystack_card_exp_month", "paystack_card_exp_year", "paystack_authorization_created_at",
+  "counter_pin_hash"]; // undoing a merge takes the carried PIN back off the kept record
 
 async function setMemberFrom(t, id, before) {
   const cols = MEMBER_RESTORE_FIELDS.filter((c) => Object.prototype.hasOwnProperty.call(before, c));
