@@ -1,4 +1,4 @@
-import { cardPayoutRow, cardPayoutStatus, listCardPayouts, mergePayoutRows } from "./card-giving-payments.js";
+import { cardGiftsWaiting, cardPayoutRow, cardPayoutStatus, listCardPayouts, mergePayoutRows } from "./card-giving-payments.js";
 import { applyOnboardingLook } from "./church-look.js";
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
 import { createOnboardingDocumentAsksRouter, listDocumentAsks } from "./routes.onboarding-document-asks.js";
@@ -8337,7 +8337,17 @@ router.get("/payouts", requireSuperAdmin, supportFocus("churchId", "churchSearch
     }
 
     // card machine payouts (paid by WAPPoint) sit in the same list, under the same filters
-    const cardAll = offset === 0 && (status === "ALL" || status === "SUCCESS" || status === "PENDING") ? await listCardPayouts(db, { limit: 100 }).catch(() => []) : [];
+    const cardEvery = await listCardPayouts(db, { limit: 100 }).catch(() => []);
+    const cardAll = offset === 0 && (status === "ALL" || status === "SUCCESS" || status === "PENDING") ? cardEvery : [];
+    // the page's figures count WAPPoint too: payouts still on their way to the bank, and card gifts not paid out yet
+    const cardOnWay = cardEvery.filter((p) => cardPayoutStatus(p.paidOn) === "PENDING");
+    if (cardOnWay.length) {
+      summary.pending = {
+        count: summary.pending.count + cardOnWay.length,
+        totalZar: Math.round((summary.pending.totalZar + cardOnWay.reduce((a, p) => a + p.net, 0)) * 100) / 100,
+      };
+    }
+    const cardWaiting = await cardGiftsWaiting(db).catch(() => ({ count: 0, total: 0 }));
     const dayKey = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
     const search = churchSearch.toLowerCase();
     const cardRows = cardAll.filter((p) => (!search || String(p.churchName || "").toLowerCase().includes(search))
@@ -8345,6 +8355,7 @@ router.get("/payouts", requireSuperAdmin, supportFocus("churchId", "churchSearch
     return res.json({
       payouts: mergePayoutRows(rows.map(serializeSuperPayout), cardRows.map(cardPayoutRow)),
       summary,
+      cardWaiting,
       meta: { limit, offset, count: Number(countRow.count || 0) + cardRows.length, returned: rows.length + cardRows.length },
     });
   } catch (err) {

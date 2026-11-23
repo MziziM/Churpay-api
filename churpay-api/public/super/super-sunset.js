@@ -502,9 +502,10 @@
     var byProv = f.aggregateProviders ? f.aggregateProviders(L().summary && L().summary.providerPayouts) : {};
     var held = pays.filter(function (p) { return payoutWord(p)[0] === 'late'; });
     void byProv;
+    var cw = (L().payouts && L().payouts.cardWaiting) || {}; // card gifts WAPPoint has not paid out yet
     // owner demo: three figures over the payouts table
     return subview(figs([
-      ['Waiting to pay', money(s.providerPayoutNetPayable), plural(s.providerPayoutTransactions, 'gift', 'gifts') + ' to settle'],
+      ['Waiting to pay', money(num(s.providerPayoutNetPayable) + num(cw.total)), plural(num(s.providerPayoutTransactions) + num(cw.count), 'gift', 'gifts') + ' to settle'],
       ['On their way', money(sum.pending && sum.pending.totalZar), plural(num(sum.pending && sum.pending.count), 'payout', 'payouts') + (held.length + an.length ? ' · ' + count(held.length + an.length) + ' held' : '')],
       ['Platform fees', money2(s.monthFeeTotal), 'this month']
     ]));

@@ -359,3 +359,27 @@ export async function cardPayoutDetail(db, { id, churchId }) {
   );
   return { payout: cardPayoutRow(p), transactions: gifts.map((g) => ({ ...g, id: `wp-sale-${g.id}`, platformFee: 0 })) };
 }
+
+// Card gifts WAPPoint has not paid out yet (founder 2026-11-23, on the owner's Payouts figures, which counted Paystack
+// only). Real churches on the WAPPoint check, the last two weeks; each gift less WAPPoint's fee at the church's last
+// known rate (VAT added), so it is the same kind of figure as "net to the church". No rate yet: the gift as given.
+export async function cardGiftsWaiting(db) {
+  try {
+    const r = await db.one(
+      `select count(*)::int as count,
+              coalesce(sum(p.amount * (1 - coalesce(r.rate, 0) * 1.15 / 100)), 0)::float8 as total
+         from payment_intents p
+         join churches c on c.id = p.church_id and not coalesce(c.is_demo, false)
+         join church_card_giving_settings s on s.church_id = p.church_id and s.wappoint_ckey is not null
+         left join lateral (select wp.rate from wappoint_payouts wp where wp.church_id = p.church_id and wp.rate is not null
+                             order by wp.paid_on desc limit 1) r on true
+        where p.channel = $1 and p.status = 'PAID' and p.created_at > now() - interval '14 days'
+          and not exists (select 1 from wappoint_transactions w where w.payment_intent_id = p.id and w.paid_out_on is not null)`,
+      [CARD_MACHINE_CHANNEL]
+    );
+    return { count: r.count, total: Math.round(r.total * 100) / 100 };
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return { count: 0, total: 0 };
+    throw err;
+  }
+}

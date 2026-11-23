@@ -226,3 +226,13 @@ test("a WAPPoint payout is on its way for three days from the day it was paid, t
   assert.deepEqual([early.status, early.settlementDate, early.settledAt], ["PENDING", "2026-11-23", null]);
   assert.equal(cardPayoutRow(p, new Date("2026-11-27T08:00:00Z")).settledAt, "2026-11-23");
 });
+
+// Founder 2026-11-23: the three figures over the owner's Payouts list still counted Paystack only.
+test("the owner's Payouts figures count WAPPoint: payouts on their way and card gifts not paid out yet", async () => {
+  const api = await src("src/routes.super.js");
+  assert.match(api, /const cardOnWay = cardEvery\.filter\(\(p\) => cardPayoutStatus\(p\.paidOn\) === "PENDING"\);/);
+  assert.match(api, /count: summary\.pending\.count \+ cardOnWay\.length,/);
+  assert.match(api, /cardWaiting,/);
+  assert.match(await src("public/super/super-sunset.js"), /money\(num\(s\.providerPayoutNetPayable\) \+ num\(cw\.total\)\)/);
+  assert.match(await src("src/card-giving-payments.js"), /w\.payment_intent_id = p\.id and w\.paid_out_on is not null/);
+});
