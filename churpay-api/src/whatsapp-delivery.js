@@ -303,8 +303,17 @@ export async function sendWhatsAppMessage(context) {
   }
 
   if (provider === "TWILIO") {
-    const data = payload?.data && typeof payload.data === "object" ? payload.data : {};
+    let data = payload?.data && typeof payload.data === "object" ? payload.data : {};
     const templateKey = normalize(context?.templateKey || context?.template?.templateKey || payload?.templateKey);
+    // a row queued before 2026-11-23 carries the notification's raw data: work the name, church and amount out now
+    if (context?.churchId && context?.memberId && (!normalize(data.firstName) || !normalize(data.churchName))) {
+      try {
+        const [member, settings] = await Promise.all([loadMemberWhatsAppContext(context.churchId, context.memberId), loadChurchWhatsAppSettings(context.churchId)]);
+        if (member) data = enrichPayloadForTemplate({ payload: { ...payload, data }, member, settings, templateKey }).data;
+      } catch (err) {
+        console.error("[whatsapp] could not fill the template's values", err?.message || err);
+      }
+    }
     const result = await sendWhatsAppContentViaTwilio({
       to: context.toPhone,
       templateKey,

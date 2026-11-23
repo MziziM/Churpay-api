@@ -238,6 +238,12 @@ function failure(error, conversationType = null) {
   };
 }
 
+/** The places of a known template that have no words to go in them (the one-time code template is checked on its own). */
+export function missingTemplateValues(templateKey, variables = {}) {
+  if (templateKey === "otp_code") return [];
+  return (WHATSAPP_CONTENT_VARIABLE_KEYS[templateKey] || []).filter((key) => !String(variables?.[key] ?? "").trim());
+}
+
 export function isKnownMessageTemplateKey(value) {
   return KNOWN_MESSAGE_TEMPLATE_KEYS.includes(String(value || "").trim());
 }
@@ -257,6 +263,11 @@ export async function sendWhatsAppContentViaTwilio({ to, templateKey, contentSid
     const variables = isKnownMessageTemplateKey(normalizedTemplateKey)
       ? contentVariablesForTemplate(normalizedTemplateKey, vars)
       : vars || {};
+    // Every place in the template must have its own words. A place left empty is filled by WhatsApp with the sample
+    // the template was approved with ("Sipho", "Grace Church"), so a real person got someone else's name and church
+    // (founder 2026-11-04 and 2026-11-23). Such a message is not sent at all.
+    const missing = missingTemplateValues(normalizedTemplateKey, variables);
+    if (missing.length) return failure(`Not sent: the ${normalizedTemplateKey} message has no value for ${missing.join(", ")}.`, conversationType);
     const message = await client().messages.create({
       from,
       to: target.startsWith("whatsapp:") ? target : `whatsapp:${target}`,

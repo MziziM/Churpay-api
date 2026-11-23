@@ -181,8 +181,13 @@ async function enqueueOutbox(conn, { churchId, memberId, notification, payload, 
     console.error("[notifications] messaging cap check failed", err?.message || err);
   }
 
+  // Founder 2026-11-23: Thabiso got "Hi Sipho, Grace Church received your gift of 10" after his R10 cash gift was
+  // confirmed. The WhatsApp copy was queued with the notification's own data (the amount as a bare number, no name, no
+  // church), not the values worked out for the template (resolveWhatsAppDeliveryContext: first name, church name,
+  // amount as "R10.00"). With the name and church missing, WhatsApp showed the template's sample words in their place.
   const whatsappPayload = {
     ...payload,
+    data: whatsappContext?.payload?.data && typeof whatsappContext.payload.data === "object" ? whatsappContext.payload.data : payload.data,
     channel: "WHATSAPP",
     whatsapp: {
       templateKey: whatsappContext.templateKey,
