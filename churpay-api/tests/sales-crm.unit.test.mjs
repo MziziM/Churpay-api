@@ -389,7 +389,13 @@ test("a WhatsApp chat is pasted as text, not a screenshot, and each message land
   // one message copied on its own has no header: it is their reply on the reply form
   assert.deepEqual(parse("We will discuss with the board.", "CHURCH", lead, "Sine").map((m) => m.from), ["CHURCH"]);
   assert.match(js, /\['WHATSAPP','REACHED','WhatsApp reply received','message-reply'/);
-  assert.match(js, /function chatView\(chat, loggedAt, box\)/);
+  assert.match(js, /function chatView\(chat, loggedAt, box, newestFirst\)/);
+  // founder 2026-11-23: "allow new texts be the one that come first to avoid scrolling down"
+  assert.match(js, /\(newestFirst\?\(chat\|\|\[\]\)\.slice\(\)\.reverse\(\):\(chat\|\|\[\]\)\)\.forEach/);
+  assert.match(js, /var parts=item\.acts\.slice\(\); var newest=item\.acts\[0\];/);
+  assert.match(js, /parts\.forEach\(function\(a\)\{ chatView\(a\.chat,a\.createdAt,chatBox,true\); \}\);/);
+  assert.match(js, /appendChild\(chatView\(a\.chat,a\.createdAt,null,true\)\)/);
+  assert.match(js, /prev\.appendChild\(chatView\(chat\)\)/); // the preview while pasting keeps WhatsApp's order
 });
 
 test("back-to-back WhatsApp entries read as one conversation with a time on every message (founder 2026-10-14)", async () => {

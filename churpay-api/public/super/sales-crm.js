@@ -550,9 +550,12 @@
       return {from:from,name:m.name,at:m.at,text:m.text}; });
   }
   function chatText(chat){ return (chat||[]).map(function(m){ return (m.at||m.name?'['+(m.at||'')+'] '+(m.name||(m.from==='REP'?'Me':'Them'))+': ':'')+m.text; }).join('\n'); }
-  function chatView(chat, loggedAt, box){
+  // `newestFirst` (founder 2026-11-23: "allow new texts be the one that come first to avoid scrolling down"): where a
+  // chat is read back (a church's page, Activity) the latest message is at the top. The preview while pasting keeps
+  // WhatsApp's own order, so the rep sees what they pasted.
+  function chatView(chat, loggedAt, box, newestFirst){
     box=box||make('div','sales-crm-chat');
-    (chat||[]).forEach(function(m){ var b=make('div','sales-crm-bubble '+(m.from==='REP'?'rep':'church'));
+    (newestFirst?(chat||[]).slice().reverse():(chat||[])).forEach(function(m){ var b=make('div','sales-crm-bubble '+(m.from==='REP'?'rep':'church'));
       // every message carries a time: WhatsApp's own when it was copied with one, else when it was logged (2026-10-14)
       var who=[m.name||(m.from==='REP'?'Sent':'Their reply'),m.at||(loggedAt?whenLabel(loggedAt):'')].filter(Boolean).join(' · '); b.appendChild(make('small','',who));
       b.appendChild(make('p','',m.text)); box.appendChild(b); });
@@ -1970,7 +1973,7 @@
             var k=KINDS[e.kind]||['note',e.kind]; var head=make('b'); head.appendChild(icon(k[0]));
             var when=many&&i>0?hm(e.at)+((e.repName||'')!==(a.repName||'')?' '+(e.repName||'').split(' ')[0]:'')+' · ':'';
             head.appendChild(document.createTextNode(' '+when+k[1]+(e.reply?' · they replied':OUT[e.outcome]?' · '+(e.kind==='CALL'?OUT[e.outcome]:e.outcome==='REACHED'?'sent':OUT[e.outcome]):'')+(e.photos?' · '+e.photos+' photo'+(e.photos===1?'':'s'):'')+(e.voice?' · voice note':'')));
-            step.appendChild(head); if((e.chat||[]).length) step.appendChild(chatView(e.chat,e.at));
+            step.appendChild(head); if((e.chat||[]).length) step.appendChild(chatView(e.chat,e.at,null,true));
             // a finished demo shows as its parts here too (founder 2026-11-23: "yes do the same")
             var dn=e.kind==='DEMO'?parseDemoNote(e.note,e.at):null;
             if(dn){ step.classList.add('sales-crm-demo'); head.lastChild.textContent=' '+when+'Demo done'; demoPieces(dn).forEach(function(n){ step.appendChild(n); }); if(dn.words) step.appendChild(make('small','',dn.words));
@@ -2543,8 +2546,9 @@
           request('/leads/'+lead.id+'/comments',{method:'POST',body:{body:v}}).then(function(){ toast('Comment added'); return refresh(); }).catch(function(err){ csend.disabled=false; toast(err.message||'Could not add the comment'); }); });
         cbox.appendChild(cta); cbox.appendChild(csend); timeline.appendChild(cbox);
         // the parts of one WhatsApp conversation, pasted one after the other, read as one chat (founder 2026-10-14:
-        // 'why this not becoming one convo with the time added'): back-to-back WhatsApp entries join into one card, oldest
-        // message first like WhatsApp, each part keeping its own Edit, Delete and Comment
+        // 'why this not becoming one convo with the time added'): back-to-back WhatsApp entries join into one card, each
+        // part keeping its own Edit, Delete and Comment. The newest message is at the top (founder 2026-11-23), so a
+        // long chat is read without scrolling down to its end.
         function entryExtras(a, span, isPart){
           var strip=attachmentStrip(a); if(strip) span.appendChild(strip);
           if(a.editedAt) span.appendChild(make('small','sales-crm-edited','Edited '+whenLabel(a.editedAt)));
@@ -2590,12 +2594,12 @@
           if(isChat&&last&&last.chat) last.acts.push(a); else items.push({chat:isChat,acts:[a]}); });
         items.forEach(function(item){
           if(item.acts.length>1){
-            var parts=item.acts.slice().reverse(); var newest=item.acts[0];
+            var parts=item.acts.slice(); var newest=item.acts[0]; // the list is newest first already
             var anyReply=parts.some(function(a){ return (a.chat||[]).some(function(m){ return m.from==='CHURCH'; }); });
             var people=parts.map(function(a){ return a.actorName==='system'?'Churpay':a.actorName; }).filter(function(n,i,arr){ return n&&arr.indexOf(n)===i; });
             var crow=illoRow(KIND_ILLO.WHATSAPP||'ob-cert', (KINDS.WHATSAPP||KINDS.NOTE)[1]+' · conversation'+(anyReply?' · reply received':''), [parts.length+' parts',people.join(', ')].filter(Boolean).join(' — '), make('em','stw off',whenLabel(newest.createdAt)));
             var cspan=crow.querySelector('span'); var chatBox=make('div','sales-crm-chat');
-            parts.forEach(function(a){ chatView(a.chat,a.createdAt,chatBox); });
+            parts.forEach(function(a){ chatView(a.chat,a.createdAt,chatBox,true); });
             cspan.appendChild(chatBox);
             parts.forEach(function(a){
               // which part the buttons below belong to
@@ -2639,7 +2643,7 @@
             entryExtras(a,dspan); tl.appendChild(drow); return;
           }
           var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?(a.outcome==='VOICEMAIL'?' · voicemail left':' · no answer'):'')+(replied?' · reply received':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
-          if((a.chat||[]).length) row.querySelector('span').appendChild(chatView(a.chat,a.createdAt));
+          if((a.chat||[]).length) row.querySelector('span').appendChild(chatView(a.chat,a.createdAt,null,true));
           entryExtras(a, row.querySelector('span'));
           tl.appendChild(row); });
         if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps, notes and comments land here'));
