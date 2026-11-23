@@ -50,8 +50,9 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .rail button{width:54px;background:none;border:0;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:0}
 .rail .ri{width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:15px;position:relative}
 .rail button.on .ri{background:var(--action);color:var(--on-action);border-color:var(--action)}
-.rail button:focus-visible .ri{border-color:var(--ink)}
+.rail button:hover .ri,.rail button:focus-visible .ri{border-color:var(--ink)}
 .rail .rl{font-size:10.5px;line-height:1.1;letter-spacing:.01em;color:var(--muted);white-space:nowrap}
+.rail button:hover .rl{color:var(--ink)}
 .rail button b{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--bad)}
 .rail .gap{flex:1}
 .nv-main{padding:18px 26px 34px 6px;min-width:0}
@@ -86,7 +87,7 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .admin-acct-pop b{font-size:14.5px;font-weight:600;color:var(--ink);padding:10px 12px 0}.admin-acct-pop span{font-size:12.5px;color:var(--muted);padding:2px 12px 8px;margin:0 0 6px;border-bottom:1px solid var(--line)}
 .admin-acct-pop button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 12px;border-radius:12px;font:400 14.5px var(--font,"Figtree",sans-serif);color:var(--ink);white-space:nowrap}
 .admin-acct-pop button[hidden]{display:none}
-.admin-acct-pop button:focus-visible{background:var(--soft,#F0F2F0)}
+.admin-acct-pop button:hover,.admin-acct-pop button:focus-visible{background:var(--soft,#F0F2F0)}
 /* beta chrome the rail replaces */
 .topnav{display:contents}
 .topnav .logo,.topnav .church-context,#churAiLauncher,#portalSearchShell,.topnav .theme-switch,.topnav .ic-btn,.topnav .beta-badge{display:none!important}
@@ -249,6 +250,7 @@ body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid 
 .bars i{flex:1;border-radius:6px 6px 3px 3px;background:var(--art-pale);min-height:4px}
 .bars i.on{background:var(--art)}
 .bars i{cursor:default;transition:background .12s}
+.bars i:hover{background:var(--art)}
 .bars .tip{position:absolute;top:0;right:0;font-size:10.5px;padding:2px 7px;border-radius:999px;background:var(--action);color:var(--on-action);font-weight:500}
 .bars .tip.hov{right:auto;transform:translateX(-50%);white-space:nowrap;pointer-events:none;z-index:2}
 .bars .tip[hidden]{display:none}
@@ -929,6 +931,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 
 /* Rows that open an action or a section */
 .rows>div.act{cursor:pointer}
+.rows>div.act:hover{background:var(--card);box-shadow:0 1px 3px rgba(16,24,40,.08)}
 
 /* Approve / decline inside a row */
 .rows>div .row-acts{display:flex;gap:6px;margin-left:8px}
@@ -1339,9 +1342,10 @@ body.beta-form-modal-open{overflow:hidden}
 .rowbtn{display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 7px 0 12px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--teal-deep);font-size:12px;font-weight:600;font-style:normal;white-space:nowrap;transition:background .12s,color .12s,box-shadow .12s}
 .rowbtn i{font-size:14px}
 .rowbtn.wait,.rowbtn.late{color:var(--art-dark);background:var(--art-pale2);box-shadow:inset 0 0 0 1px var(--art-pale)}
-.rows>div.act:focus-visible .rowbtn{background:var(--action);color:var(--card);box-shadow:none}
-.rows>div.act:focus-visible .rowbtn.wait,.rows>div.act:focus-visible .rowbtn.late{background:var(--art-dark);color:var(--card)}
+.rows>div.act:hover .rowbtn,.rows>div.act:focus-visible .rowbtn{background:var(--action);color:var(--card);box-shadow:none}
+.rows>div.act:hover .rowbtn.wait,.rows>div.act:hover .rowbtn.late,.rows>div.act:focus-visible .rowbtn.wait,.rows>div.act:focus-visible .rowbtn.late{background:var(--art-dark);color:var(--card)}
 .stw i.nav{font-size:14px;color:var(--faint);margin-left:2px;transition:transform .12s}
+.rows>div.act:hover .stw i.nav{transform:translateX(2px);color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.rowbtn,.stw i.nav{transition:none}}
 /* Form action rows (filters, inline forms): buttons sized to their words with the label centred, not 128px
    boxes with left-aligned text that read as input fields (founder 2026-09-24). */
@@ -1596,9 +1600,9 @@ body.beta-form-modal-open{overflow:hidden}
 .rowbtn i{font-size:13px;color:var(--muted)}
 .rowbtn.wait,.rowbtn.late,.rowbtn.new,.rowbtn.ok,.rowbtn.off{color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 .rowbtn.danger{color:var(--art-dark);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--art-dark) 35%,var(--line))}
-.rows>div.act:focus-visible .rowbtn,
-.rows>div.act:focus-visible .rowbtn.wait,.rows>div.act:focus-visible .rowbtn.late{background:var(--action);color:var(--on-action);box-shadow:none}
-.rows>div.act:focus-visible .rowbtn i{color:var(--on-action)}
+.rows>div.act:hover .rowbtn,.rows>div.act:focus-visible .rowbtn,
+.rows>div.act:hover .rowbtn.wait,.rows>div.act:hover .rowbtn.late,.rows>div.act:focus-visible .rowbtn.wait,.rows>div.act:focus-visible .rowbtn.late{background:var(--action);color:var(--on-action);box-shadow:none}
+.rows>div.act:hover .rowbtn i,.rows>div.act:focus-visible .rowbtn i{color:var(--on-action)}
 .lnk,.tbl .lnk,.sunset-subview .lnk{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer}
 .lnk:hover,.lnk:focus-visible{background:var(--action);color:var(--on-action);border-color:var(--action)}
 
@@ -1682,10 +1686,10 @@ body.no-money [data-money]{display:none!important}
 /* the rail (portal demo): plain line icons with their word under them, a white square on hover, no circles */
 .rail{border-right:1px solid var(--line);gap:6px;padding:18px 0}
 .rail button{width:56px;padding:8px 0;border-radius:12px;gap:4px;transition:background .2s,color .2s}
-.rail button:focus-visible{background:var(--card)}
+.rail button:hover,.rail button:focus-visible{background:var(--card)}
 .rail .ri,.rail button.on .ri{width:auto;height:auto;border:0;border-radius:0;background:transparent;color:inherit}
 .rail .ri svg{width:20px;height:20px;display:block}
-.rail button:focus-visible .ri{border-color:transparent;color:var(--ink)}
+.rail button:hover .ri,.rail button:focus-visible .ri{border-color:transparent;color:var(--ink)}
 .rail .rl{font-size:11px}
 .rail button b{top:-1px;right:-3px;width:7px;height:7px;background:var(--teal)}
 .rail button[data-rail="theme"]{display:none!important}
@@ -2053,7 +2057,7 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 .page-hd .hd-acts .hd-more-menu{position:absolute;right:0;top:46px;z-index:40;min-width:240px;display:grid;background:var(--card,#fff);border:1px solid var(--line);border-radius:18px;padding:6px;box-shadow:0 18px 40px rgba(18,21,20,.12)}
 .page-hd .hd-acts .hd-more-menu[hidden]{display:none}
 .page-hd .hd-acts .hd-more-menu button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:12px;font:400 14.5px var(--font,"Figtree",sans-serif);color:var(--ink);white-space:nowrap}
-.page-hd .hd-acts .hd-more-menu button:focus-visible{background:var(--soft,#F0F2F0)}
+.page-hd .hd-acts .hd-more-menu button:hover,.page-hd .hd-acts .hd-more-menu button:focus-visible{background:var(--soft,#F0F2F0)}
 /* the church portal's in-page cards (Recurring expenses, Event ticket refunds, Payment settings…) as the demo's
    panels: white with a hairline, the title 17px, no shadow */
 .panel.has-sunset .inline-action-card{background:var(--card,#fff)!important;border:1px solid var(--line)!important;border-radius:22px!important;box-shadow:none!important;padding:18px 16px!important}
