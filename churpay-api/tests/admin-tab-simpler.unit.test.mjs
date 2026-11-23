@@ -184,3 +184,11 @@ test("the menu under your name is the More menu's piece: plain lines on a white 
   assert.doesNotMatch(pop, /button\{[^}]*(background:var\(--page\)|border:1px solid)/);
   assert.match(pop, /border-radius:18px;box-shadow:0 18px 40px rgba\(18,21,20,\.12\);padding:6px/);
 });
+
+// Founder 2026-11-23: "remove those too on home" (the hover colours).
+test("nothing on Home or in a menu changes colour under the mouse; the keyboard's mark stays", () => {
+  const css = read("public/admin/beta-sunset.css");
+  for (const sel of [".rows>div.act:hover", ".bars i:hover", ".rail button:hover", ".admin-acct-pop button:hover", ".hd-more-menu button:hover"]) assert.ok(!css.includes(sel), sel);
+  assert.match(css, /\.admin-acct-pop button:focus-visible\{background:var\(--soft,#F0F2F0\)\}/);
+  assert.match(css, /\.rail button:focus-visible\{background:var\(--card\)\}/);
+});
