@@ -651,3 +651,9 @@
 .sales-crm-notes .sales-crm-reaction.add{width:22px;padding:0}
 .sales-crm-notes .sales-crm-reaction b{font-size:10.5px}
 .sales-crm-notes .sales-crm-reaction-tray button{width:24px;height:22px;font-size:13px}
+
+/* CRM › Activity (founder 2026-11-23: "can you increase font also here"): what the rep wrote is the point of the row,
+   so it reads at the same size as the notes on a church's page; the label above it steps back. */
+.sales-crm-hist-row .crm-h-step>small{font-size:15px!important;line-height:1.5!important;color:var(--ink)!important;white-space:normal}
+.sales-crm-hist-row .crm-h-step>b{font-size:13px;font-weight:600;color:var(--muted)}
+.sales-crm-hist-row .sales-crm-bubble p{font-size:15px;line-height:1.45}
