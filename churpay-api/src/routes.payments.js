@@ -56459,7 +56459,7 @@ router.get("/admin/staff-branches", requireAdmin, async (req, res) => {
     if (!churchId) return;
     const rows = await db.manyOrNone(
       `select m.id as "memberId", m.full_name as "fullName", lower(coalesce(m.role, 'member')) as role,
-              coalesce(m.account_type, 'PERSONAL') as "accountType", m.device_mode as "deviceMode",
+              coalesce(m.account_type, 'PERSONAL') as "accountType", m.device_mode as "deviceMode", m.staff_title as "staffTitle",
               coalesce(array_agg(sb.campus_id) filter (where sb.campus_id is not null), '{}') as "campusIds"
          from members m
          left join church_staff_branches sb on sb.member_id = m.id and sb.church_id = m.church_id

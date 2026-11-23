@@ -2379,3 +2379,16 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
    card's own 12px row gap, and the table's top margin, opened a strip of page colour between them */
 .card > .page-subhead + .page-table-wrap:not(#_){margin-top:-12px!important}
 .page-subhead + .page-table-wrap:not(#_) > table{margin-top:0}
+
+/* Admin, simpler (founder 2026-11-23). The Admin landing has no cards once setup is done; Access › People shows a
+   church login's email with who uses it beneath. */
+.sunset-overview.is-empty{display:none!important}
+.access-who{display:flex;flex-direction:column;gap:2px}
+.access-who small{font-size:12.5px;font-weight:400;color:var(--muted)}
+.access-figures{margin:0 0 4px}
+.access-people{min-width:0;max-width:100%;overflow-x:auto}
+.access-people td{white-space:normal}
+.access-people td:first-child{min-width:200px}
+.access-people td.beta-list-actions{min-width:300px}
+:is(.panel.has-sunset,.beta-full-panel) .access-people .beta-app-list tbody td.beta-list-actions{white-space:normal!important}
+:is(.panel.has-sunset,.beta-full-panel) .access-people .beta-app-list .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end!important;max-width:440px;row-gap:6px}

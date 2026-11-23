@@ -61,9 +61,10 @@ test("the email changes only when the new address confirms; refusals are 4xx, ne
 test("the portal: Change email on a login, the wait shown as a word, and a way to cancel", () => {
   const portal = read("public/admin/beta-app.js");
   assert.match(portal, /changeChurchLoginEmail:\{ title:'Change email', detail:'', cta:'Send confirmation'/);
-  assert.match(portal, /\{label:'Change email', action:'church-login-email', id:row\.id, more:true, hidden:!!row\.pendingEmail\}/);
+  // 2026-11-23: a church login is a line of Access › People now; its buttons and words are the same
+  assert.match(portal, /\{label:'Change email', action:'church-login-email', id:g\.id, more:true, hidden:!!g\.pendingEmail\}/);
   assert.match(portal, /\{label:'Cancel email change', action:'church-login-email-cancel'/);
-  assert.match(portal, /'Waiting for ' \+ row\.pendingEmail \+ ' to confirm'/);
+  assert.match(portal, /'Waiting for ' \+ g\.pendingEmail \+ ' to confirm'/);
   const page = read("public/church-login-email.html");
   assert.match(page, /Confirm this email/);
   assert.match(page, /method: 'POST'/); // opening the link changes nothing; the button does

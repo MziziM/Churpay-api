@@ -3924,6 +3924,7 @@
         pledges:{ title:'Pledges', detail:'Track donor commitments, received giving, remaining balances, and fulfilment.', render:renderPledgesPage, action:'recordPledge' },
         'cash-giving':{ title:'Cash giving', detail:'Live cash giving rows, cash confirmations, deposit creation, and deposit reconciliation.', render:renderCashGivingPage, actions:['confirmCashGivings','rejectCashGivings','cashDeposit'] },
         budget:{ title:'Budget', detail:'Board-ready income, expenditure, reserves, assumptions, approval and live variance reporting.', render:renderBudgetPage, actions:['budgetDocument','saveBudget'] },
+        projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
         funds:{ title:'Funds', detail:'Live funds, QR generation, giving links, and campaign readiness.', render:renderFundsPage, actions:['createFund','moveFunds','generateQr'] },
         recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' },
         // Money › Purchase (founder 2026-10-27): ask to buy, quotes, approval by amount, orders to suppliers (admin/beta-purchase.js)
@@ -3964,6 +3965,7 @@
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
         groups:{ title:'Groups', detail:'Create connect groups, manage members, and create meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
         volunteers:{ title:'Serving', detail:'Teams, who is on them, and how Sunday is going.', render:function(card){ if(window.ChurpaySunsetServing) window.ChurpaySunsetServing.render(card,{mode:'SERVING'}); else renderVolunteersPage(card); } },
+        'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
         broadcasts:{ title:'Broadcasts', detail:'Live broadcasts, audiences, templates, and message usage.', render:renderBroadcastsPage, actions:['broadcast','createBroadcastAudience','createBroadcastTemplate'] }
       },
       forms:{
@@ -3975,14 +3977,13 @@
         payments:{ title:'Form payments', detail:'Track fees, deposits, POP uploads, and reconciliation for form-based events.', render:renderFormPaymentsPage }
       },
       admin:{
-        'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['editServiceTimes','saveChurchProfile','saveCampus'] },
+        // Admin, simpler (founder 2026-11-23): six pills. Branding is part of Church; Projects sits with Funds in Finance
+        // and Church Jobs in Church Life (betaSectionAlias sends old links there); Network shows once the church is in one.
+        'church-profile':{ title:'Church', detail:'Church details, the look members see, weekly service times and campuses.', render:renderChurchProfilePage, actions:['editServiceTimes','saveChurchProfile','saveCampus','saveBranding','saveChurchLook','createNetwork'] },
         users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, device logins, ushers and counters, and accountant access.', render:renderAccessPage, actions:['addChurchLogin','saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
-        branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding', 'saveChurchLook'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
         messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates, usage and extra messages.', render:renderMessagingPage, actions:['buyMessages','saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
-        subscription:{ title:'Subscription', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','requestSubscriptionInvoice','cancelSubscription'] },
-        projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
-        'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
+        subscription:{ title:'Plan', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','requestSubscriptionInvoice','cancelSubscription'] },
         network:{ title:'Network', detail:'Churches that work together under one head office: invitations, each assembly\'s totals (never member details) and the monthly levy.', render:renderNetworkPage, actions:['createNetwork','editNetwork','inviteAssembly','generateLevies','sendLevyStatements'] },
         support:{ title:'Support', detail:'Talk to Churpay support, record readiness reviews, and see the audit log and what happened under the hood.', render:renderSupportPage }
       }
@@ -3995,6 +3996,7 @@
         'cash-giving':['finance','transactions','statements'],
         recurring:['finance','transactions','statements'],
         funds:['finance','funds'],
+        projects:['projects'],
         pledges:['finance','transactions','statements'],
         '18a':['finance','transactions','statements'],
         payouts:['finance','transactions','statements'],
@@ -4022,6 +4024,7 @@
       life:{
         planning:['operations'],'pastor-diary':['operations'],testimonies:['operations'],availability:['operations'],committees:['operations'],facilities:['operations'],safety:['operations'],
         broadcasts:['communications'],
+        'church-jobs':['jobs'],
         attendance:['operations'],
         calendar:['operations'],
         insights:['operations'],
@@ -4075,7 +4078,7 @@
       ).trim().toUpperCase();
     }
     // Church Life on Starter (2026-11-10): the server sends churchOperations.starter; only the basics show.
-    var BETA_STARTER_LIFE_SECTIONS = ['attendance','services','calendar','check-in','care','prayer'];
+    var BETA_STARTER_LIFE_SECTIONS = ['attendance','services','calendar','check-in','care','prayer','church-jobs']; // Church Jobs is on every plan (it was an Admin pill)
     var BETA_STARTER_HIDDEN_ACTIONS = ['createFollowup','runAutoFollowups'];
     function betaChurchLifeStarter(){ return !!(live.portalAccess && live.portalAccess.churchOperations && live.portalAccess.churchOperations.starter); }
     function betaSectionTierAllowed(panelName, sectionKey){
@@ -4114,11 +4117,23 @@
       return !!(window.ChurpayLabs && window.ChurpayLabs.has(code)) && BETA_LAB_ROLES.indexOf(role) >= 0;
     }
     window.addEventListener('churpay:labs', function(){ applyBetaAccessVisibility(); });
+    function betaInNetwork(){ var n = live.networks || {}; return !!(n.headOf || arrayOf(n.memberOf).length || arrayOf(n.invites).length); }
+    // Pills that moved or were renamed (2026-11-23): old links, bookmarks and buttons that name them still land right.
+    var BETA_MOVED_SECTIONS = {
+      'admin|church profile':['admin','church-profile'], 'admin|church-profile':['admin','church-profile'], 'admin|branding':['admin','church-profile'],
+      'admin|subscription':['admin','subscription'],
+      'admin|projects':['giving','projects'], 'admin|church jobs':['life','church-jobs'], 'admin|church-jobs':['life','church-jobs']
+    };
+    function betaSectionAlias(panelName, label){ return BETA_MOVED_SECTIONS[String(panelName || '') + '|' + String(label || '').trim().toLowerCase()] || null; }
+    window.betaSectionAlias = betaSectionAlias;
     function betaSectionVisible(panelName, sectionKey){
       if(panelName === 'reports') return true;
       if(panelName === 'giving' && sectionKey === 'gear') return betaLabVisible('GEAR');
       if(panelName === 'life' && sectionKey === 'pass-it-on') return betaLabVisible('PASS_IT_ON');
       if(panelName === 'giving' && sectionKey === 'purchase') return betaPurchaseVisible();
+      // Network is a pill only for a church that heads a network, belongs to one or has been invited; any other church
+      // starts one from Church › More
+      if(panelName === 'admin' && sectionKey === 'network' && !betaInNetwork()) return false;
       if(betaIsSecretary()) return panelName === 'life' && (sectionKey === 'calendar' || sectionKey === 'pastor-diary');
       if(betaSectionAllowed(panelName, sectionKey)) return true;
       return panelName === 'giving' && sectionKey === 'pledges' && betaHasPortalAccess(['finance','transactions','statements']);
@@ -4126,9 +4141,9 @@
     function betaMainPanelAllowed(panelName){
       if(betaIsSecretary()) return panelName === 'life';
       if(panelName === 'home') return betaHasPortalAccess(['dashboard']);
-      if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs) || betaPurchaseVisible() || betaLabVisible('GEAR'); // a pastor or ministry leader sees Money › Purchase only
+      if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs) || betaHasPortalAccess(['projects']) || betaPurchaseVisible() || betaLabVisible('GEAR'); // a pastor or ministry leader sees Money › Purchase only
       if(panelName === 'people') return betaHasPortalAccess(['members','operations']);
-      if(panelName === 'life') return betaHasPortalAccess(['operations','communications']) || betaLabVisible('PASS_IT_ON');
+      if(panelName === 'life') return betaHasPortalAccess(['operations','communications','jobs']) || betaLabVisible('PASS_IT_ON');
       if(panelName === 'forms') return betaHasPortalAccess(['forms']);
       if(panelName === 'admin') return betaHasPortalAccess(['settings','projects','jobs','forms']);
       // Reports (2026-10-21): the main admin, the pastor, finance and group or team leaders; the server says what each sees
@@ -6556,74 +6571,35 @@
         return rows[0];
       });
     }
-    function renderChurchLogins(card){
-      // the title sits with its list (below), so title and list are one box as the demo's (founder 2026-11-11)
-      if(false) appendPageSubhead(card, 'Church logins', 'Admin and Finance access belong to the church: a login with the church\u2019s email, used by the person you choose. They keep their own account for giving and the app. When someone hands over, choose the new person and the password is reset.');
-      var host = make('div',''); card.appendChild(host);
-      var acts = make('div','page-actions');
-      var add = make('button','btn primary','Add a church login'); add.type = 'button';
-      add.addEventListener('click', function(){ openInlineActionCard('addChurchLogin', 'Add a church login', betaActionConfig('addChurchLogin').detail, actionFields('addChurchLogin', { role:'admin', removePersonalAccess:true })); });
-      acts.appendChild(add); card.appendChild(acts);
-      host.appendChild(make('p','sub','Loading church logins…'));
-      apiRequest('/api/admin/church-logins').then(function(data){
-        churchLoginsCache = data || {};
-        host.replaceChildren();
-        var personal = arrayOf(data && data.personalAdmins);
-        if(personal.length){
-          appendPageSubhead(host, 'On their own accounts', '');
-          appendGeneratedTable(host, [
-            {label:'On their own account', render:function(row){ return row.fullName || row.email || '-'; }},
-            {label:'Access', render:function(row){ return row.role === 'admin' ? 'Admin' : 'Finance'; }},
-            {label:'Actions', render:function(row){ return actionButtons([{label:'Move to a church login', action:'church-login-move', id:row.id}]); }}
-          ], personal, '');
-        }
-        appendPageSubhead(host, 'Church logins', '');
-        appendGeneratedTable(host, [
-          {label:'Login', render:function(row){ return row.email + (row.label ? ' · ' + row.label : ''); }},
-          {label:'Access', render:function(row){ return String(row.roleLabel || row.role || '').split(' · ')[0]; }},
-          {label:'Used by', render:function(row){ return row.usedByName ? row.usedByName + (row.usedSince ? ' · since ' + formatDateShort(row.usedSince) : '') : '-'; }},
-          {label:'Status', render:function(row){ return row.disabledAt ? 'Switched off' : row.pendingEmail ? 'Waiting for ' + row.pendingEmail + ' to confirm' : row.passwordSet ? 'In use' : row.linkSentAt ? 'Link sent ' + formatDateShort(row.linkSentAt) : 'No password yet'; }},
-          {label:'Actions', render:function(row){
-            if(row.disabledAt) return actionButtons([{label:'Switch on', action:'church-login-on', id:row.id}]);
-            return actionButtons([
-              {label:'Hand over', action:'church-login-handover', id:row.id},
-              {label:'Change access', action:'church-login-access', id:row.id},
-              {label:'Change email', action:'church-login-email', id:row.id, more:true, hidden:!!row.pendingEmail},
-              {label:'Cancel email change', action:'church-login-email-cancel', id:row.id, more:true, hidden:!row.pendingEmail},
-              {label:'Send password link', action:'church-login-link', id:row.id, more:true},
-              {label:'Switch off', action:'church-login-off', id:row.id, cls:'danger', more:true}
-            ]);
-          }}
-        ], arrayOf(data && data.logins), 'No church logins yet. Add one with the church\u2019s email, like admin@ your church.');
-      }).catch(function(err){ host.replaceChildren(make('p','sub','Church logins could not be loaded: ' + (err && err.message || 'try again') + '.')); });
-    }
     function churchLoginRow(id){ return arrayOf(churchLoginsCache && churchLoginsCache.logins).filter(function(r){ return String(r.id) === String(id); })[0] || null; }
-    function renderStaffRoleTable(host, rows){
+    // The role of one person: a list and Save. `onSaved` runs after the role has changed (Access redraws its list).
+    function staffRoleEditor(row, onSaved){
       var me = String(live.profile && live.profile.id || '');
+      var wrap = make('div','role-cell');
+      var select = make('select',''); select.setAttribute('aria-label','Role for ' + personName(row));
+      var saved = staffRoleValue(row);
+      // Admin and Finance are church logins now; someone who already has it on their own account still sees it
+      STAFF_ROLE_CHOICES.forEach(function(c){ if((c[0] === 'admin' || c[0] === 'finance') && saved !== c[0]) return; var o = make('option','', c[1] + (c[0] === 'admin' || c[0] === 'finance' ? ' (move to a church login)' : '')); o.value = c[0]; select.appendChild(o); });
+      select.value = saved;
+      var save = make('button','btn','Save'); save.type = 'button'; save.hidden = true;
+      var self = String(row.memberPk) === me;
+      if(self){ select.disabled = true; select.title = 'You cannot change your own role'; }
+      select.addEventListener('change', function(){ save.hidden = select.value === saved; });
+      save.addEventListener('click', function(){
+        save.disabled = true; save.textContent = 'Saving';
+        apiRequest('/api/admin/members/' + encodeURIComponent(row.memberPk) + '/role', { method:'PATCH', body:{ role:select.value } })
+          .then(function(res){ var m = (res && res.member) || {}; row.role = m.role || row.role; row.staffTitle = m.staffTitle || null; saved = staffRoleValue(row); select.value = saved; save.hidden = true; showToast(personName(row) + ' is now ' + (STAFF_ROLE_CHOICES.filter(function(c){ return c[0] === saved; })[0] || [0,'updated'])[1].split(' · ')[0] + '. Their old sessions have ended.'); if(typeof onSaved === 'function') onSaved(row); })
+          .catch(function(err){ showToast(err && err.message ? err.message : 'Could not save the role.'); })
+          .finally(function(){ save.disabled = false; save.textContent = 'Save'; });
+      });
+      wrap.appendChild(select); wrap.appendChild(save);
+      return wrap;
+    }
+    function renderStaffRoleTable(host, rows, onSaved){
       appendGeneratedTable(host, [
         {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); cell.appendChild(personAvatar(row, nm)); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : 'Member'; }},
-        {label:'Role', render:function(row){
-          var wrap = make('div','role-cell');
-          var select = make('select',''); select.setAttribute('aria-label','Role for ' + personName(row));
-          var saved = staffRoleValue(row);
-          // Admin and Finance are church logins now; someone who already has it on their own account still sees it
-          STAFF_ROLE_CHOICES.forEach(function(c){ if((c[0] === 'admin' || c[0] === 'finance') && saved !== c[0]) return; var o = make('option','', c[1] + (c[0] === 'admin' || c[0] === 'finance' ? ' (move to a church login)' : '')); o.value = c[0]; select.appendChild(o); });
-          select.value = saved;
-          var save = make('button','btn','Save'); save.type = 'button'; save.hidden = true;
-          var self = String(row.memberPk) === me;
-          if(self){ select.disabled = true; select.title = 'You cannot change your own role'; }
-          select.addEventListener('change', function(){ save.hidden = select.value === saved; });
-          save.addEventListener('click', function(){
-            save.disabled = true; save.textContent = 'Saving';
-            apiRequest('/api/admin/members/' + encodeURIComponent(row.memberPk) + '/role', { method:'PATCH', body:{ role:select.value } })
-              .then(function(res){ var m = (res && res.member) || {}; row.role = m.role || row.role; row.staffTitle = m.staffTitle || null; saved = staffRoleValue(row); select.value = saved; save.hidden = true; showToast(personName(row) + ' is now ' + (STAFF_ROLE_CHOICES.filter(function(c){ return c[0] === saved; })[0] || [0,'updated'])[1].split(' · ')[0] + '. Their old sessions have ended.'); })
-              .catch(function(err){ showToast(err && err.message ? err.message : 'Could not save the role.'); })
-              .finally(function(){ save.disabled = false; save.textContent = 'Save'; });
-          });
-          wrap.appendChild(select); wrap.appendChild(save);
-          return wrap;
-        }},
+        {label:'Role', render:function(row){ return staffRoleEditor(row, onSaved); }},
         {label:'Phone', render:function(row){ return row.phone || row.mobile || '-'; }},
         {label:'Email', render:function(row){ return row.email || '-'; }}
       ], rows, 'No matching people. Try another name or identifier.', {noPaging:true});
@@ -7698,12 +7674,6 @@
       });
       return btn;
     }
-    function appendProfileActions(card, primaryLabel){
-      var row = make('div','profile-action-row');
-      row.appendChild(profileEditButton(primaryLabel || 'Edit profile details'));
-      card.appendChild(row);
-      return row;
-    }
     // the church's own app link (churpay.com/app?church=CODE): posted on its WhatsApp channel, groups or Facebook, it
     // shows the church, the store buttons and the code, and the app pastes the code at sign-up
     function churchAppLink(church){
@@ -7825,7 +7795,6 @@
         ['Campuses', formatCount(campuses.length)],
         ['Status', church.active === false ? 'Paused' : 'Active']
       ]);
-      appendProfileActions(card, 'Edit profile details');
       appendChurchAppLink(card, church);
       appendLogoPreview(card, church, 'Edit logo');
       appendPageSubhead(card, 'Church details', '');
@@ -7837,7 +7806,9 @@
         {label:'Contact email', value:church.contactEmail || church.pastorEmail},
         {label:'Contact phone', value:church.contactPhone || church.pastorPhone},
         {label:'Address', value:[church.addressLine1, church.city, church.province, church.country].filter(Boolean).join(', ')},
-        {label:'Logo', value:logoDisplayValue(church.logoUrl)}
+        {label:'Logo', value:logoDisplayValue(church.logoUrl)},
+        {label:'Picture colours', value:paletteWord((live.portalSettings || {}).illustrationPalette)},
+        {label:'Sign-in screen buttons', value:(arrayOf((live.portalSettings || {}).loginShortcuts).length ? arrayOf(live.portalSettings.loginShortcuts) : ['give','scan','apologies','checkin','prayer']).map(labelize).join(', ')}
       ], 'No church profile yet.');
       appendPageSubhead(card, 'Weekly service times', 'These times drive this church’s automated service records and reminders.');
       appendGeneratedTable(card, [
@@ -7868,43 +7839,124 @@
       var r = String(role || '').toLowerCase();
       return ({ admin:'Owner · all tabs', super:'Owner · all tabs', finance:'Finance', accountant:'Finance · accountant', pastor:'Pastor · pastors app', usher:'Usher lead · kiosk', teacher:'Kids lead · children’s desk', kids_team:'Kids team', comms:'Communications', connect_group_leader:'Group leader', prayer_team_lead:'Prayer team lead', volunteer:'Volunteer' })[r] || labelize(r || 'Member');
     }
+    // What each role may do (it was a card of its own above the lists; now it opens from a button under People).
+    var ACCESS_ROLE_MATRIX = [['See giving totals','Yes','Yes','Yes','No','Read only'],['See individual gifts','Yes','Yes','No','No','Read only'],['Approve cash counts','Yes','Yes','No','No','No'],['Approve refunds','Yes','Yes','No','No','Request only'],['Run payouts','Yes','No','No','No','No'],['Check people in','Yes','No','Yes','Yes','No'],['Kids pickup release','Yes','No','Yes','Yes','No'],['Send broadcasts','Yes','No','Yes','No','No'],['Change funds and branding','Yes','No','No','No','No'],['Invite users','Yes','No','No','No','No']];
+    // Founder 2026-11-23: "admin tab how can make it more simple for churches". Access was ten blocks that showed the
+    // same people up to five times (three summary cards, On their own accounts, Church logins, Staff access with every
+    // member of the church, Branch access). It is three lists now: People, Devices, Ushers and counters. People is one
+    // line for each person or church login with a role; anyone else is found by searching. Every action is kept.
     function renderAccessPage(card){
-      var staff = arrayOf(live.profiles).filter(function(row){ return /admin|super|finance|accountant|pastor|usher|teacher|kids_team|comms|connect_group_leader|prayer_team_lead/i.test(String(row.role || '')); });
+      var everyone = arrayOf(live.staffBranches && live.staffBranches.staff);
       var devices = firstArrayValue(live.deviceAccounts, ['accounts']).slice(0,50);
       var counters = arrayOf(live.cashCounters);
-      var me = live.profile || {};
-      var accountantTabs = arrayOf(live.portalSettings && live.portalSettings.accountantTabs);
-      renderMiniCard(card, [
-        ['Staff with a role', formatCount(staff.length)],
-        ['Device logins', formatCount(devices.length)],
-        ['Ushers and counters', formatCount(counters.filter(function(row){ return row.hasCounterPin; }).length)],
-        ['Accountant tabs', accountantTabs.length ? accountantTabs.map(labelize).join(', ') : 'Default']
-      ]);
-      appendPageSubhead(card, 'Your account', 'Signed in as ' + (me.fullName || me.email || 'you') + '. Use “Your account” above to change your name, phone, email or password.');
-      appendGeneratedTable(card, [
-        {label:'Field', render:function(row){ return row.label; }},
-        {label:'Value', render:function(row){ return row.value || '-'; }}
-      ], [
-        {label:'Name', value:me.fullName},
-        {label:'Email', value:me.email},
-        {label:'Phone', value:me.phone},
-        {label:'Role', value:staffRoleWord(me.role)}
-      ], 'Your profile has not loaded yet.');
-      if(window.ChurpayPasskeys){ var pkHost = document.createElement('div'); pkHost.className = 'pk-host'; card.appendChild(pkHost); ChurpayPasskeys.mount(pkHost, { token: live.token }); }
-      renderChurchLogins(card);
-      appendPageSubhead(card, 'Staff access', 'Find a person and give them the role they need, like pastor, kids team or usher. Admin and Finance are church logins above. Saving a changed role ends their existing sessions.');
-      renderDirectoryPage(card, '', true);
-      if(hasBranches()){
-        var staffBranches = arrayOf(live.staffBranches && live.staffBranches.staff);
-        appendPageSubhead(card, 'Branch access', 'Limit a pastor, treasurer or kiosk tablet to the branches they serve. They then see and act on those branches only. Nobody limited keeps the whole church, and the church always keeps one admin who is not limited.');
-        appendGeneratedTable(card, [
-          {label:'Person', render:function(row){ return row.fullName || '-'; }},
-          {label:'Role', render:function(row){ return row.accountType === 'DEVICE' ? (String(row.deviceMode || '').toUpperCase() === 'CARD' ? 'Card giving device' : 'Kiosk tablet' + (row.deviceMode ? ' · ' + labelize(row.deviceMode) : '')) : staffRoleWord(row.role); }},
-          {label:'Branches', render:function(row){ var ids = arrayOf(row.campusIds); return ids.length ? ids.map(branchNameFor).filter(Boolean).join(', ') : 'Whole church'; }},
-          {label:'Actions', render:function(row){ return actionButtons([{label:'Change', action:'staff-branches-edit', id:row.memberId}]); }}
-        ], staffBranches, 'No staff, pastors or kiosk tablets yet.');
+      var me = String(live.profile && live.profile.id || '');
+      var branches = hasBranches();
+      var profileByPk = {}; arrayOf(live.profiles).forEach(function(p){ if(p && p.memberPk) profileByPk[String(p.memberPk)] = p; });
+      // people with a role on their own account (the staff list; the loaded profiles stand in if it did not load)
+      var people = everyone.length
+        ? everyone.filter(function(r){ var t = String(r.accountType || 'PERSONAL').toUpperCase(); return t !== 'DEVICE' && t !== 'OFFICE'; }).map(function(r){ var p = profileByPk[String(r.memberId)] || {}; return { kind:'person', memberPk:r.memberId, fullName:r.fullName || p.fullName, role:r.role, staffTitle:r.staffTitle || p.staffTitle || null, campusIds:arrayOf(r.campusIds) }; })
+        : arrayOf(live.profiles).filter(function(row){ return /admin|super|finance|accountant|pastor|usher|teacher|kids_team|comms|connect_group_leader|prayer_team_lead|secretary/i.test(String(row.role || '')); }).map(function(p){ return { kind:'person', memberPk:p.memberPk, fullName:personName(p), role:p.role, staffTitle:p.staffTitle || null, campusIds:[] }; });
+      var loginBranches = {}; everyone.forEach(function(r){ if(String(r.accountType || '').toUpperCase() === 'OFFICE') loginBranches[String(r.memberId)] = arrayOf(r.campusIds); });
+      var withPin = counters.filter(function(row){ return row.hasCounterPin; });
+      var figures = make('p','sub access-figures',''); card.appendChild(figures);
+      function paintFigures(loginCount){ var n = people.length + loginCount; figures.textContent = formatCount(n) + (n === 1 ? ' person or login' : ' people and logins') + ' · ' + formatCount(devices.length) + (devices.length === 1 ? ' device' : ' devices') + ' · ' + formatCount(withPin.length) + (withPin.length === 1 ? ' usher or counter' : ' ushers and counters'); }
+      paintFigures(0);
+
+      appendPageSubhead(card, 'People', '');
+      // give someone access: search for them, choose the role
+      var giveForm = make('form','drawer-form directory-search'); giveForm.setAttribute('role','search'); giveForm.setAttribute('aria-label','Give someone access');
+      var giveLabel = make('label',''); giveLabel.appendChild(make('span','','Give someone access'));
+      var giveInput = make('input',''); giveInput.type = 'search'; giveInput.placeholder = 'Give someone access: name, member ID, phone or email'; giveLabel.appendChild(giveInput);
+      var giveGo = make('button','btn','Search'); giveGo.type = 'submit';
+      giveForm.appendChild(giveLabel); giveForm.appendChild(giveGo); card.appendChild(giveForm);
+      var giveFound = make('div',''); card.appendChild(giveFound);
+      var giveRun = 0, giveTimer = null;
+      function findPeople(){
+        var q = String(giveInput.value || '').trim(); var run = ++giveRun;
+        if(q.length < 2){ giveFound.replaceChildren(); return; }
+        apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ search:q, profileType:'', limit:8, offset:0 })).then(function(data){
+          if(run !== giveRun || !card.isConnected) return;
+          giveFound.replaceChildren();
+          renderStaffRoleTable(giveFound, arrayOf(data && data.profiles), function(){ loadLiveData(); });
+        }).catch(function(err){ if(run !== giveRun) return; giveFound.replaceChildren(make('p','sub','People could not be searched: ' + (err && err.message || 'try again') + '.')); });
       }
-      appendPageSubhead(card, 'Device logins', 'Restricted usernames and PINs for the door, kids and visitor desks and card machines.');
+      giveForm.addEventListener('submit', function(ev){ ev.preventDefault(); window.clearTimeout(giveTimer); findPeople(); });
+      giveInput.addEventListener('input', function(){ window.clearTimeout(giveTimer); giveTimer = window.setTimeout(findPeople, 300); });
+
+      var peopleHost = make('div','access-people'); card.appendChild(peopleHost);
+      peopleHost.appendChild(make('p','sub','Loading people…'));
+      function branchWord(ids){ ids = arrayOf(ids); return ids.length ? ids.map(branchNameFor).filter(Boolean).join(', ') : 'Whole church'; }
+      function paintPeople(data, failed){
+        var logins = arrayOf(data && data.logins).map(function(g){ return { kind:'login', login:g, campusIds:loginBranches[String(g.id)] || [] }; });
+        var personal = {}; arrayOf(data && data.personalAdmins).forEach(function(r){ personal[String(r.id)] = r; });
+        paintFigures(logins.length);
+        peopleHost.replaceChildren();
+        if(failed) peopleHost.appendChild(make('p','sub','Church logins could not be loaded: ' + failed + '.'));
+        var columns = [
+          {label:'Person or login', render:function(row){
+            if(row.kind !== 'login') return row.fullName || '-';
+            var cell = make('span','access-who'); cell.appendChild(make('span','', row.login.email));
+            cell.appendChild(make('small','', 'Church login' + (row.login.usedByName ? ' · used by ' + row.login.usedByName + (row.login.usedSince ? ' since ' + formatDateShort(row.login.usedSince) : '') : '')));
+            return cell;
+          }},
+          {label:'Access', render:function(row){
+            if(row.kind === 'login') return String(row.login.roleLabel || row.login.role || '').split(' · ')[0];
+            var host = make('span','access-role', staffRoleWord(staffRoleValue(row) === 'associate_pastor' ? 'associate_pastor' : row.role)); row.accessHost = host; return host;
+          }}
+        ];
+        if(branches) columns.push({label:'Branches', render:function(row){ return branchWord(row.campusIds); }});
+        columns.push({label:'Status', render:function(row){
+          if(row.kind !== 'login') return 'Their own account';
+          var g = row.login; return g.disabledAt ? 'Switched off' : g.pendingEmail ? 'Waiting for ' + g.pendingEmail + ' to confirm' : g.passwordSet ? 'In use' : g.linkSentAt ? 'Link sent ' + formatDateShort(g.linkSentAt) : 'No password yet';
+        }});
+        columns.push({label:'Actions', render:function(row){
+          if(row.kind === 'login'){
+            var g = row.login;
+            if(g.disabledAt) return actionButtons([{label:'Switch on', action:'church-login-on', id:g.id}]);
+            return actionButtons([
+              {label:'Hand over', action:'church-login-handover', id:g.id},
+              {label:'Change access', action:'church-login-access', id:g.id},
+              {label:'Branches', action:'staff-branches-edit', id:g.id, more:true, hidden:!branches},
+              {label:'Change email', action:'church-login-email', id:g.id, more:true, hidden:!!g.pendingEmail},
+              {label:'Cancel email change', action:'church-login-email-cancel', id:g.id, more:true, hidden:!g.pendingEmail},
+              {label:'Send password link', action:'church-login-link', id:g.id, more:true},
+              {label:'Switch off', action:'church-login-off', id:g.id, cls:'danger', more:true}
+            ]);
+          }
+          var self = String(row.memberPk) === me;
+          var acts = actionButtons([
+            {label:'Change role', action:'access-role', id:row.memberPk, hidden:self},
+            {label:'Branches', action:'staff-branches-edit', id:row.memberPk, hidden:!branches, more:!self},
+            {label:'Move to a church login', action:'church-login-move', id:row.memberPk, more:true, hidden:!personal[String(row.memberPk)]}
+          ]);
+          var change = acts.querySelector('[data-beta-row-action="access-role"]');
+          if(change){
+            change.removeAttribute('data-beta-row-action');
+            change.addEventListener('click', function(ev){
+              ev.preventDefault(); ev.stopPropagation();
+              if(!row.accessHost) return;
+              row.accessHost.replaceChildren(staffRoleEditor(row, function(){ loadLiveData(); }));
+              change.hidden = true;
+            });
+          }
+          return acts;
+        }});
+        appendGeneratedTable(peopleHost, columns, logins.concat(people), 'Nobody has a role yet. Search for a member above, or add a church login.');
+      }
+      apiRequest('/api/admin/church-logins').then(function(data){ if(!card.isConnected) return; churchLoginsCache = data || {}; paintPeople(churchLoginsCache, ''); })
+        .catch(function(err){ if(!card.isConnected) return; paintPeople({}, err && err.message || 'try again'); });
+
+      // what each role can do: closed until asked for
+      var rolesBar = make('div','page-actions');
+      var rolesBtn = make('button','btn ghost','What each role can do'); rolesBtn.type = 'button'; rolesBtn.setAttribute('aria-expanded','false');
+      rolesBar.appendChild(rolesBtn); card.appendChild(rolesBar);
+      var rolesHost = make('div',''); rolesHost.hidden = true; card.appendChild(rolesHost);
+      rolesBtn.addEventListener('click', function(){
+        var open = rolesHost.hidden; rolesHost.hidden = !open; rolesBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); rolesBtn.textContent = open ? 'Hide what each role can do' : 'What each role can do';
+        if(open && !rolesHost.firstChild) appendGeneratedTable(rolesHost, ['Area','Owner','Finance','Pastor','Usher lead','Support (Churpay)'].map(function(label, i){ return {label:label, render:function(row){ return row[i]; }}; }), ACCESS_ROLE_MATRIX, '', {noPaging:true});
+      });
+
+      appendPageSubhead(card, 'Devices', '');
       appendGeneratedTable(card, [
         {label:'Access', render:function(row){ return row.fullName || row.name || row.username || 'Desk access'; }},
         {label:'Mode', render:function(row){ return labelize(row.deviceMode || row.mode || '-'); }},
@@ -7996,29 +8048,28 @@
       counterForm.addEventListener('submit', function(ev){ ev.preventDefault(); findCounters(); });
       counterInput.addEventListener('input', findCounters);
     }
+    // Your own account opens from your name at the top right (it was two blocks in the middle of Access).
+    window.betaOpenMyAccount = function(){
+      var me = live.profile || {};
+      openBetaDetailPage('Your account', '', function(body){
+        appendGeneratedTable(body, [
+          {label:'Field', render:function(row){ return row.label; }},
+          {label:'Value', render:function(row){ return row.value || '-'; }}
+        ], [
+          {label:'Name', value:me.fullName},
+          {label:'Email', value:me.email},
+          {label:'Phone', value:me.phone},
+          {label:'Role', value:staffRoleWord(me.role)}
+        ], 'Your profile has not loaded yet.', {noPaging:true});
+        var bar = make('div','page-actions');
+        var edit = make('button','btn primary','Change name, phone, email or password'); edit.type = 'button';
+        edit.addEventListener('click', function(){ openActionPage('updateMyAccount', { panel:document.querySelector('.panel.active') }); });
+        bar.appendChild(edit); body.appendChild(bar);
+        if(window.ChurpayPasskeys){ var pkHost = document.createElement('div'); pkHost.className = 'pk-host'; body.appendChild(pkHost); ChurpayPasskeys.mount(pkHost, { token: live.token }); }
+      });
+    };
     function paletteWord(key){
       return ({ 'churpay-teal':'Churpay teal', 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String(key || 'churpay-teal').toLowerCase()] || 'Churpay sunset';
-    }
-    function renderBrandingPage(card){
-      var church = live.church || {};
-      var settings = live.portalSettings || {};
-      var shortcuts = arrayOf(settings.loginShortcuts);
-      renderMiniCard(card, [
-        ['Logo', church.logoUrl ? 'Uploaded' : 'Missing'],
-        ['Picture colours', paletteWord(settings.illustrationPalette)],
-        ['Sign-in screen buttons', formatCount(shortcuts.length || 5)]
-      ]);
-      appendLogoPreview(card, church, 'Change logo');
-      appendPageSubhead(card, 'Brand details', '');
-      appendGeneratedTable(card, [
-        {label:'Brand item', render:function(row){ return row.label; }},
-        {label:'Value', render:function(row){ return row.value || '-'; }}
-      ], [
-        {label:'Church name', value:church.name},
-        {label:'Logo', value:logoDisplayValue(church.logoUrl)},
-        {label:'Picture colours', value:paletteWord(settings.illustrationPalette)},
-        {label:'Sign-in screen buttons', value:(shortcuts.length ? shortcuts : ['give','scan','apologies','checkin','prayer']).map(labelize).join(', ')}
-      ], 'No branding settings yet.');
     }
     function feePercentWord(fee){
       var pct = Number(fee.percent != null ? fee.percent : fee.pct);
@@ -9130,6 +9181,7 @@
     function betaRestoreRoute(){
       if(betaRouteRestored) return; betaRouteRestored = true;
       var m = /^#([a-z]+)(?:\/([a-z0-9-]+))?$/.exec(window.location.hash || ''); if(!m) return;
+      var movedTo = m[2] ? betaSectionAlias(m[1], m[2]) : null; if(movedTo){ m[1] = movedTo[0]; m[2] = movedTo[1]; }
       var navBtn = document.querySelector('#nav button[data-tab="' + m[1] + '"]'); if(!navBtn || navBtn.hidden) return;
       if(!navBtn.classList.contains('active')) setActiveTab(m[1], navBtn);
       if(m[2]){
@@ -16016,6 +16068,7 @@
       return EXP_MAP[pkey + '|' + title] || { refresh:true };
     }
     function jumpToSection(tabKey, subLabel){
+      var movedTo = subLabel ? betaSectionAlias(tabKey, subLabel) : null; if(movedTo){ tabKey = movedTo[0]; subLabel = movedTo[1]; }
       var navBtn = document.querySelector('#nav button[data-tab="' + tabKey + '"]');
       if(navBtn) setActiveTab(tabKey, navBtn);
       if(subLabel){

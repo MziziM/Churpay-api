@@ -66,7 +66,7 @@ test("a need opens as the app's own page, not the phone's plain alert; Care open
 test("portal: service times have their own sheet, and a second Sunday service is its own line", async () => {
   const app = await read("../public/admin/beta-app.js");
   assert.match(app, /editServiceTimes:\{ title:'Service times'/);
-  assert.match(app, /actions:\['editServiceTimes','saveChurchProfile','saveCampus'\]/);
+  assert.match(app, /actions:\['editServiceTimes','saveChurchProfile','saveCampus','saveBranding','saveChurchLook','createNetwork'\]/); // 2026-11-23: Branding is part of Church
   assert.match(app, /body:\{ serviceSchedule:serviceSchedule \}/);
   assert.match(app, /saveChurchProfile:\{ title:'Edit church profile'/);
 });

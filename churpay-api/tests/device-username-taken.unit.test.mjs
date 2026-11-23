@@ -29,8 +29,8 @@ test("the refusal says why and offers a free one", () => {
 });
 
 test("the Access page calls them devices, card machines included", () => {
-  assert.match(read("public/admin/beta-sunset.js"), /card\('', 'Devices', 'Tablets and card machines'/);
+  // 2026-11-23: the summary card above the lists is gone; the list itself is titled Devices
   const app = read("public/admin/beta-app.js");
-  assert.match(app, /appendPageSubhead\(card, 'Device logins'/);
+  assert.match(app, /appendPageSubhead\(card, 'Devices', ''\)/);
   assert.doesNotMatch(app, /Kiosk and children logins/);
 });
