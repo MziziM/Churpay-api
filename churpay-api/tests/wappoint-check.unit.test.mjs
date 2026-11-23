@@ -196,7 +196,7 @@ test("a statement day with no card gifts in it is not listed as a payout", async
 // Founder 2026-11-23, on the owner's Payouts page (Paystack rows only): "why and churches should see the also".
 test("a WAPPoint payout sits in the Payouts lists of both portals, and its Details open", async () => {
   const { cardPayoutRow, mergePayoutRows, CARD_PAYOUT_ID } = await import("../src/card-giving-payments.js");
-  const row = cardPayoutRow({ id: "7", churchId: "c1", churchName: "Church", paidOn: "2026-11-23", reference: "20261123 WH2654", gross: 5130, fee: 174.04, net: 4955.96, rate: 2.95, sales: 6 });
+  const row = cardPayoutRow({ id: "7", churchId: "c1", churchName: "Church", paidOn: "2026-11-23", reference: "20261123 WH2654", gross: 5130, fee: 174.04, net: 4955.96, rate: 2.95, sales: 6 }, new Date("2026-11-30T10:00:00Z"));
   assert.deepEqual([row.id, row.provider, row.status, row.grossProcessedAmount, row.providerFeeAmount, row.netToChurchAmount, row.settlementDate, row.paystackTransferCode, row.transactionCount, row.feeBreakdownPending],
     ["wp-7", "WAPPoint", "SUCCESS", 5130, 174.04, 4955.96, "2026-11-23", "20261123 WH2654", 6, false]);
   assert.equal(CARD_PAYOUT_ID.exec("wp-7")[1], "7");
@@ -213,4 +213,16 @@ test("a WAPPoint payout sits in the Payouts lists of both portals, and its Detai
   assert.match(await src("public/super/beta.html"), /\/\^wappoint\$\/i\.test\(String\(pick\(p,'provider','channel'\)\|\|''\)\)\?'WAPPoint'/);
   const app = await src("public/admin/beta-app.js");
   assert.match(app, /var feeName = viaWappoint \? 'WAPPoint fees' : 'Paystack fees';/);
+});
+
+// WAPPoint's settlement email, 2026-11-23: the amount "should appear in your bank account within 24-72 hours".
+test("a WAPPoint payout is on its way for three days from the day it was paid, then received", async () => {
+  const { cardPayoutRow, cardPayoutStatus } = await import("../src/card-giving-payments.js");
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T16:00:00Z")), "PENDING");
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-25T21:59:00Z")), "PENDING"); // 23:59 on the 25th in South Africa
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-25T22:01:00Z")), "SUCCESS"); // 00:01 on the 26th
+  const p = { id: "7", paidOn: "2026-11-23", gross: 5130, fee: 174.04, net: 4955.96, sales: 6 };
+  const early = cardPayoutRow(p, new Date("2026-11-24T08:00:00Z"));
+  assert.deepEqual([early.status, early.settlementDate, early.settledAt], ["PENDING", "2026-11-23", null]);
+  assert.equal(cardPayoutRow(p, new Date("2026-11-27T08:00:00Z")).settledAt, "2026-11-23");
 });

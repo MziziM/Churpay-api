@@ -304,12 +304,22 @@ export async function listCardPayouts(db, { churchId = null, limit = 50 } = {}) 
 // A WAPPoint payout shaped like a Paystack payout row, so it sits in the same Payouts lists (founder 2026-11-23, on
 // the owner's Payouts page: "why and churches should see the also"). Its id starts with "wp-" so Details knows it.
 export const CARD_PAYOUT_ID = /^wp-(\d+)$/;
-export function cardPayoutRow(p) {
+// WAPPoint's settlement email (2026-11-23): the amount "should appear in your bank account within 24-72 hours". It
+// does not tell us when the bank credits it, so a payout is on its way for three days from the day WAPPoint paid it,
+// and received after that.
+export const CARD_PAYOUT_BANK_DAYS = 3;
+export function cardPayoutStatus(paidOn, now = new Date()) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const due = new Date(Date.parse(`${String(paidOn).slice(0, 10)}T12:00:00Z`) + CARD_PAYOUT_BANK_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  return today >= due ? "SUCCESS" : "PENDING";
+}
+export function cardPayoutRow(p, now = new Date()) {
+  const status = cardPayoutStatus(p.paidOn, now);
   return {
     id: `wp-${p.id}`, provider: "WAPPoint", churchId: p.churchId || undefined, churchName: p.churchName || undefined, campusId: null,
-    status: "SUCCESS", amountZar: p.net, grossProcessedAmount: p.gross, providerFeeAmount: p.fee, platformFeeAmount: 0,
+    status, amountZar: p.net, grossProcessedAmount: p.gross, providerFeeAmount: p.fee, platformFeeAmount: 0,
     netToChurchAmount: p.net, unallocatedFeeAmount: 0, feeBreakdownPending: false,
-    settlementDate: p.paidOn, initiatedAt: p.paidOn, settledAt: p.paidOn,
+    settlementDate: p.paidOn, initiatedAt: p.paidOn, settledAt: status === "SUCCESS" ? p.paidOn : null,
     bankName: "Card machine · WAPPoint", bankAccountLast4: null, recipientName: null,
     paystackTransferCode: p.reference || null, transactionCount: Number(p.sales || 0), failureReason: null,
     feeRate: p.rate ?? null,

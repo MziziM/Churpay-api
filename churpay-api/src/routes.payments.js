@@ -2,7 +2,7 @@ import { normalizeMemberGender, saveMemberGender as saveMemberGenderOn } from ".
 import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
 import { sendPastorMonth } from "./pastor-month.js";
-import { CARD_PAYOUT_ID, cardPayoutDetail, cardPayoutRow, listCardPayouts, mergePayoutRows } from "./card-giving-payments.js";
+import { CARD_PAYOUT_ID, cardPayoutDetail, cardPayoutRow, cardPayoutStatus, listCardPayouts, mergePayoutRows } from "./card-giving-payments.js";
 import { reportFacts, READ_INSTRUCTIONS, ASK_INSTRUCTIONS, readingScope } from "./pastor-reports-ai.js";
 import { churAiWrite, churAiUsageFor } from "./routes.ai.js";
 import {
@@ -46560,10 +46560,10 @@ router.get(
 
       // Card machine payouts come from WAPPoint, not Paystack. They sit in the same list (first page, and only when
       // the list is not filtered to a status they cannot have), and count in this month's figure.
-      const cardAll = offset === 0 && (status === "ALL" || status === "SUCCESS")
+      const cardAll = offset === 0 && (status === "ALL" || status === "SUCCESS" || status === "PENDING")
         ? await listCardPayouts(db, { churchId, limit: 60 }).catch(() => [])
         : [];
-      const cardRows = cardAll.filter((p) => (!from || p.paidOn >= from) && (!to || p.paidOn <= to));
+      const cardRows = cardAll.filter((p) => (!from || p.paidOn >= from) && (!to || p.paidOn <= to) && (status === "ALL" || cardPayoutStatus(p.paidOn) === status));
       const thisMonthKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit" }).format(new Date());
       const cardThisMonth = cardAll.filter((p) => p.paidOn.slice(0, 7) === thisMonthKey);
       if (cardThisMonth.length && summary?.thisMonth) {
