@@ -14,6 +14,6 @@ test("the church training manual is a PDF the portal opens from Admin › Suppor
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   assert.ok(pdf.length > 500000, "the manual carries its screenshots");
   const sunset = read("public/admin/beta-sunset.js");
-  assert.ok(sunset.includes("row('ob-statement', 'Training manual', 'PDF · 28 pages', 'ok', 'Open', ' data-open-manual')"));
+  assert.ok(sunset.includes("row('ob-statement', 'Training manual', 'PDF · 26 pages', 'ok', 'Open', ' data-open-manual')"));
   assert.ok(sunset.includes("if (e.target.closest('[data-open-manual]')) { window.open('/assets/docs/church-training-manual.pdf', '_blank', 'noopener'); return; }"));
 });

@@ -48,19 +48,30 @@ html,body{margin:0;background:#F4F5F3}
 .nl .phones .label{text-align:center}
 .nl .fig{gap:10px;padding:14px}
 .nl .fig .label{padding-left:4px}
+.nl .lay{display:grid;gap:16px;align-content:start}
 .nl .checks{display:grid;gap:12px}
 .nl .checks .check{font-size:15px}
 .nl .foot{display:flex;justify-content:space-between;align-items:center;color:var(--faint);font-size:13px;margin-top:12px}
 .nl .foot img{height:18px;display:block}
 @media screen and (max-width:760px){.nl .cover{grid-template-columns:1fr}.nl .hello-big{font-size:40px}.nl .phones.p4,.nl .phones.p5{grid-template-columns:repeat(2,minmax(0,1fr))}.nl .phones.p3{grid-template-columns:repeat(2,minmax(0,1fr))}.nl .pcols.c2{grid-template-columns:1fr}.nl td:first-child{white-space:normal}}
-@media print{@page{size:A4;margin:12mm}
+@media print{@page{size:A4 landscape;margin:10mm 12mm}
   html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .nl.doc-page{padding:0}.nl .doc{max-width:none}.nl nav.pp{display:none}
   .nl section{break-before:page}
   .nl .panel,.nl .tablewrap,.nl tr,.nl .phones,.nl .pcols{break-inside:avoid}
   .nl .pagehd{break-after:avoid}
-  .nl .fig .shot{max-height:118mm;object-fit:contain;object-position:top}
-  .nl .phones .shot{max-height:105mm;object-fit:contain}}
+  .nl .lay{grid-template-columns:minmax(0,44fr) minmax(0,56fr);grid-auto-flow:dense;align-items:start;break-inside:avoid}
+  .nl .lay>*{grid-column:1}.nl .lay>.fig,.nl .lay>.phones{grid-column:2;grid-row:1/span 6}
+  .nl .lay:not(.even):not(.c3):not(.tl){row-gap:0}.nl .lay>:not(.fig):not(.phones)~:not(.fig):not(.phones){margin-top:16px}
+  .nl .lay.even{grid-template-columns:repeat(2,minmax(0,1fr))}.nl .lay.even>*{grid-column:auto;grid-row:auto}
+  .nl .lay.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.nl .lay.c3>*{grid-column:auto;grid-row:auto}
+  .nl .lay.tl{grid-template-columns:minmax(0,60fr) minmax(0,40fr)}.nl .lay.tl>*{grid-column:auto;grid-row:auto}
+  .nl .fig .shot{max-height:126mm;object-fit:contain;object-position:top}
+  .nl .lay .fig .shot{max-height:120mm}
+  .nl .lay.h{grid-template-columns:minmax(0,52fr) minmax(0,48fr)}
+  .nl .lay.pt{grid-template-columns:minmax(0,58fr) minmax(0,42fr)}
+  .nl .checks{gap:7px}.nl .checks .check{font-size:14px}
+  .nl .phones .shot{max-height:118mm;object-fit:contain}}
 </style>
 </head><body class="nl doc-page">
 {{NEWLOOK_SPRITE}}
@@ -101,24 +112,26 @@ html,body{margin:0;background:#F4F5F3}
   <!-- 1 · who does what -->
   <section id="who">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-people"/></svg></span><h1>Who does what</h1></div><div class="hd2"><p>Read your own part first. Everyone should read the first-Sunday checklist.</p></div></div>
-    <div class="tablewrap"><table>
-      <thead><tr><th>Person</th><th>Where they work</th><th>Read</th></tr></thead>
-      <tbody>
-        <tr><td>Pastor</td><td>The pastor app on the phone, and the portal for reports</td><td>Home, Reports, Pastor and admin apps</td></tr>
-        <tr><td>Church admin</td><td>The portal on a computer, the admin app on the phone</td><td>The whole manual</td></tr>
-        <tr><td>Finance person</td><td>The portal: Finance and Reports</td><td>Finance, Reports, Card machine</td></tr>
-        <tr><td>Ushers and counters</td><td>The door tablet, the card machine</td><td>Door and kids tablet, Card machine</td></tr>
-        <tr><td>Door volunteers</td><td>The door tablet</td><td>Door and kids tablet</td></tr>
-        <tr><td>Kids volunteers and teachers</td><td>The kids tablet and its label printer</td><td>Door and kids tablet</td></tr>
-        <tr><td>Members</td><td>The members’ app, or the church’s giving page</td><td>Members’ app</td></tr>
-      </tbody>
-    </table></div>
-    <div class="panel">
-      <div class="ph"><div><h2>Three things to know first</h2></div></div>
-      <div class="rows">
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-bank"/></svg></span><div><b>The money goes to the church’s own bank account.</b><span class="s">Churpay never holds it. Card and app gifts are paid out to the church’s bank.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-profile"/></svg></span><div><b>One account per person.</b><span class="s">Never sign up twice. A second phone or email is added to the same account.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-badge"/></svg></span><div><b>Keep your password and PIN to yourself.</b><span class="s">Each person signs in with their own. Tablets and the card machine have their own username and PIN.</span></div></div>
+    <div class="lay tl">
+      <div class="tablewrap"><table>
+        <thead><tr><th>Person</th><th>Where they work</th><th>Read</th></tr></thead>
+        <tbody>
+          <tr><td>Pastor</td><td>The pastor app on the phone, and the portal for reports</td><td>Home, Reports, Pastor and admin apps</td></tr>
+          <tr><td>Church admin</td><td>The portal on a computer, the admin app on the phone</td><td>The whole manual</td></tr>
+          <tr><td>Finance person</td><td>The portal: Finance and Reports</td><td>Finance, Reports, Card machine</td></tr>
+          <tr><td>Ushers and counters</td><td>The door tablet, the card machine</td><td>Door and kids tablet, Card machine</td></tr>
+          <tr><td>Door volunteers</td><td>The door tablet</td><td>Door and kids tablet</td></tr>
+          <tr><td>Kids volunteers and teachers</td><td>The kids tablet and its label printer</td><td>Door and kids tablet</td></tr>
+          <tr><td>Members</td><td>The members’ app, or the church’s giving page</td><td>Members’ app</td></tr>
+        </tbody>
+      </table></div>
+      <div class="panel">
+        <div class="ph"><div><h2>Three things to know first</h2></div></div>
+        <div class="rows">
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-bank"/></svg></span><div><b>The money goes to the church’s own bank account.</b><span class="s">Churpay never holds it. Card and app gifts are paid out to the church’s bank.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-profile"/></svg></span><div><b>One account per person.</b><span class="s">Never sign up twice. A second phone or email is added to the same account.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-badge"/></svg></span><div><b>Keep your password and PIN to yourself.</b><span class="s">Each person signs in with their own. Tablets and the card machine have their own username and PIN.</span></div></div>
+        </div>
       </div>
     </div>
   </section>
@@ -126,11 +139,13 @@ html,body{margin:0;background:#F4F5F3}
   <!-- 2 · the portal -->
   <section id="portal">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-laptop"/></svg></span><h1>The church portal</h1></div><div class="hd2"><p>Where the admin, the finance person and the pastor work on a computer.</p></div></div>
-    <div class="panel">
-      <div class="ph"><div><h2>Sign in</h2></div></div>
-      <p>Open <b>churpay.com</b> and choose Sign in. Type your phone, email or username and your password or PIN. On your own computer you can add a passkey and sign in with your fingerprint or face next time.</p>
+    <div class="lay">
+      <div class="panel">
+        <div class="ph"><div><h2>Sign in</h2></div></div>
+        <p>Open <b>churpay.com</b> and choose Sign in. Type your phone, email or username and your password or PIN. On your own computer you can add a passkey and sign in with your fingerprint or face next time.</p>
+      </div>
+      <div class="panel fig"><img class="shot" src="{{IMG:tm-signin}}" alt="The portal sign-in page"><span class="label">Sign in</span></div>
     </div>
-    <div class="panel fig"><img class="shot" src="{{IMG:tm-signin}}" alt="The portal sign-in page"><span class="label">Sign in</span></div>
     <div class="panel">
       <div class="ph"><div><h2>Find your way</h2></div></div>
       <p>The top bar has the portal’s tabs: <b>Home, Finance, People, Church Life, Reports and Admin</b>. Under each page title is a row of page pills. The black pill is the page you are on.</p>
@@ -146,14 +161,16 @@ html,body{margin:0;background:#F4F5F3}
   <!-- 3 · home -->
   <section id="home">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-house"/></svg></span><h1>Home</h1></div><div class="hd2"><p>The church’s week on one page. Open it first every day.</p></div></div>
-    <div class="panel fig"><img class="shot" src="{{IMG:tm-home}}" alt="The portal Home page"><span class="label">Home</span></div>
-    <div class="panel">
-      <div class="rows">
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-church"/></svg></span><div><b>This Sunday</b><span class="s">The service, the serving teams and kids church. Open the service plan from here.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-bell"/></svg></span><div><b>Awaiting you</b><span class="s">What needs you now, such as a cash count to witness. Review it from the black button.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-checklist"/></svg></span><div><b>The month close</b><span class="s">How far the month’s books are: cash counts, reconciling, payouts and 18A.</span></div></div>
+    <div class="lay">
+      <div class="panel fig"><img class="shot" src="{{IMG:tm-home}}" alt="The portal Home page"><span class="label">Home</span></div>
+      <div class="panel">
+        <div class="rows">
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-church"/></svg></span><div><b>This Sunday</b><span class="s">The service, the serving teams and kids church. Open the service plan from here.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-bell"/></svg></span><div><b>Awaiting you</b><span class="s">What needs you now, such as a cash count to witness. Review it from the black button.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-checklist"/></svg></span><div><b>The month close</b><span class="s">How far the month’s books are: cash counts, reconciling, payouts and 18A.</span></div></div>
+        </div>
+        <p>Change the look lets the church choose its own cover picture and colours.</p>
       </div>
-      <p>Change the look lets the church choose its own cover picture and colours.</p>
     </div>
   </section>
 
@@ -174,37 +191,41 @@ html,body{margin:0;background:#F4F5F3}
         <tr><td>Books, Ledger</td><td>The church’s books for the accountant</td></tr>
       </tbody>
     </table></div>
-    <div class="panel">
-      <div class="ph"><div><h2>Cash after the service</h2></div></div>
-      <div class="tablewrap" style="border:0;border-radius:0"><table>
-        <tbody>
-          <tr><td class="step">1</td><td>Two counters count the offering together on the door tablet, with Count offering.</td></tr>
-          <tr><td class="step">2</td><td>Each counter enters their own PIN. Envelopes with a member’s name are counted under that member.</td></tr>
-          <tr><td class="step">3</td><td>The admin opens Finance › Cash giving, checks the count and approves it.</td></tr>
-          <tr><td class="step">4</td><td>When the cash goes to the bank, choose the approved counts and make one deposit.</td></tr>
-        </tbody>
-      </table></div>
-      <p>Cash only reaches the register after it is approved. Cash gifts carry no fee.</p>
-    </div>
-    <div class="panel">
-      <div class="ph"><div><h2>A gift that came in another way</h2></div></div>
-      <p>Use <b>Record giving</b> for an EFT into the church’s bank or a gift handed to the office. Choose the member, the fund, the amount and the date. It counts on the member’s 18A certificate.</p>
+    <div class="lay even">
+      <div class="panel">
+        <div class="ph"><div><h2>Cash after the service</h2></div></div>
+        <div class="tablewrap" style="border:0;border-radius:0"><table>
+          <tbody>
+            <tr><td class="step">1</td><td>Two counters count the offering together on the door tablet, with Count offering.</td></tr>
+            <tr><td class="step">2</td><td>Each counter enters their own PIN. Envelopes with a member’s name are counted under that member.</td></tr>
+            <tr><td class="step">3</td><td>The admin opens Finance › Cash giving, checks the count and approves it.</td></tr>
+            <tr><td class="step">4</td><td>When the cash goes to the bank, choose the approved counts and make one deposit.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Cash only reaches the register after it is approved. Cash gifts carry no fee.</p>
+      </div>
+      <div class="panel">
+        <div class="ph"><div><h2>A gift that came in another way</h2></div></div>
+        <p>Use <b>Record giving</b> for an EFT into the church’s bank or a gift handed to the office. Choose the member, the fund, the amount and the date. It counts on the member’s 18A certificate.</p>
+      </div>
     </div>
   </section>
 
   <!-- 5 · people -->
   <section id="people">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-people"/></svg></span><h1>People</h1></div><div class="hd2"><p>Members, visitors, children and households, with the follow-ups.</p></div></div>
-    <div class="panel fig"><img class="shot" src="{{IMG:tm-people}}" alt="People, Members page"><span class="label">People · Members</span></div>
-    <div class="panel">
-      <div class="rows">
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-avatar"/></svg></span><div><b>Add member</b><span class="s">For one person. Members who join on the app add themselves.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-statement"/></svg></span><div><b>Migration</b><span class="s">Bring in your member list from Excel or another system, once, at the start.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-greeter"/></svg></span><div><b>Visitors</b><span class="s">Everyone who came for the first time, from the door tablet or a visitor card.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-call"/></svg></span><div><b>Follow-ups</b><span class="s">Who to welcome or call this week. Open one, make the call, and mark it done.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-house"/></svg></span><div><b>Households</b><span class="s">Families together, so parents can check their children in.</span></div></div>
+    <div class="lay h">
+      <div class="panel fig"><img class="shot" src="{{IMG:tm-people}}" alt="People, Members page"><span class="label">People · Members</span></div>
+      <div class="panel">
+        <div class="rows">
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-avatar"/></svg></span><div><b>Add member</b><span class="s">For one person. Members who join on the app add themselves.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-statement"/></svg></span><div><b>Migration</b><span class="s">Bring in your member list from Excel or another system, once, at the start.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-greeter"/></svg></span><div><b>Visitors</b><span class="s">Everyone who came for the first time, from the door tablet or a visitor card.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-call"/></svg></span><div><b>Follow-ups</b><span class="s">Who to welcome or call this week. Open one, make the call, and mark it done.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-house"/></svg></span><div><b>Households</b><span class="s">Families together, so parents can check their children in.</span></div></div>
+        </div>
+        <p>If two records look like the same person, Churpay shows them as possible duplicates. Merge them so one person has one record.</p>
       </div>
-      <p>If two records look like the same person, Churpay shows them as possible duplicates. Merge them so one person has one record.</p>
     </div>
   </section>
 
@@ -225,38 +246,44 @@ html,body{margin:0;background:#F4F5F3}
         <tr><td>Forms</td><td>Sign-up forms, their answers and their payments</td></tr>
       </tbody>
     </table></div>
-    <div class="panel">
-      <div class="ph"><div><h2>Forms</h2></div></div>
-      <p>Open Church Life › Forms. Start from a template: a visitor card, a prayer request, a camp or trip, volunteers, membership or a project pledge. Members answer on the app or a link, and a form can take payment. Answers are under Submissions, and money under Payments.</p>
+    <div class="lay">
+      <div class="panel">
+        <div class="ph"><div><h2>Forms</h2></div></div>
+        <p>Open Church Life › Forms. Start from a template: a visitor card, a prayer request, a camp or trip, volunteers, membership or a project pledge. Members answer on the app or a link, and a form can take payment. Answers are under Submissions, and money under Payments.</p>
+      </div>
+      <div class="panel fig"><img class="shot" src="{{IMG:tm-forms}}" alt="Forms overview"><span class="label">Church Life · Forms</span></div>
     </div>
-    <div class="panel fig"><img class="shot" src="{{IMG:tm-forms}}" alt="Forms overview"><span class="label">Church Life · Forms</span></div>
   </section>
 
   <!-- 7 · reports and forms -->
   <section id="reports">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-statement"/></svg></span><h1>Reports</h1></div><div class="hd2"><p>For the pastor, the board and the accountant.</p></div></div>
-    <div class="panel fig"><img class="shot" src="{{IMG:tm-reports}}" alt="Reports, Pastor's view"><span class="label">Reports · Pastor’s view</span></div>
-    <div class="panel">
-      <p>Start with <b>Pastor’s view</b>: giving, attendance and people on one page. Then Giving, Finance, People, Services, and Groups and serving.</p>
-      <p>Choose the period: This month, Last month, Quarter, Financial year or Custom. <b>Download PDF</b> makes a copy for the board meeting. Reports sent out shows the reports Churpay has already emailed.</p>
+    <div class="lay">
+      <div class="panel fig"><img class="shot" src="{{IMG:tm-reports}}" alt="Reports, Pastor's view"><span class="label">Reports · Pastor’s view</span></div>
+      <div class="panel">
+        <p>Start with <b>Pastor’s view</b>: giving, attendance and people on one page. Then Giving, Finance, People, Services, and Groups and serving.</p>
+        <p>Choose the period: This month, Last month, Quarter, Financial year or Custom. <b>Download PDF</b> makes a copy for the board meeting. Reports sent out shows the reports Churpay has already emailed.</p>
+      </div>
     </div>
   </section>
 
   <!-- 8 · admin -->
   <section id="admin">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-cert"/></svg></span><h1>Admin</h1></div><div class="hd2"><p>The church’s details, who can sign in, and the plan.</p></div></div>
-    <div class="panel fig"><img class="shot" src="{{IMG:tm-admin}}" alt="Admin, Church page"><span class="label">Admin · Church</span></div>
-    <div class="tablewrap"><table>
-      <thead><tr><th>Page</th><th>What it is for</th></tr></thead>
-      <tbody>
-        <tr><td>Church</td><td>The setup checklist, service times, the church profile, your app link and your logo</td></tr>
-        <tr><td>Access</td><td>Who signs in to the portal and what each person may see. Tablet and card machine sign-ins.</td></tr>
-        <tr><td>Payments</td><td>The bank account giving is paid into (through Paystack), and Section 18A details</td></tr>
-        <tr><td>Messaging</td><td>WhatsApp and app messages to members</td></tr>
-        <tr><td>Plan</td><td>Your Churpay plan and invoices</td></tr>
-        <tr><td>Support</td><td>Ask Churpay for help</td></tr>
-      </tbody>
-    </table></div>
+    <div class="lay">
+      <div class="panel fig"><img class="shot" src="{{IMG:tm-admin}}" alt="Admin, Church page"><span class="label">Admin · Church</span></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Page</th><th>What it is for</th></tr></thead>
+        <tbody>
+          <tr><td>Church</td><td>The setup checklist, service times, the church profile, your app link and your logo</td></tr>
+          <tr><td>Access</td><td>Who signs in to the portal and what each person may see. Tablet and card machine sign-ins.</td></tr>
+          <tr><td>Payments</td><td>The bank account giving is paid into (through Paystack), and Section 18A details</td></tr>
+          <tr><td>Messaging</td><td>WhatsApp and app messages to members</td></tr>
+          <tr><td>Plan</td><td>Your Churpay plan and invoices</td></tr>
+          <tr><td>Support</td><td>Ask Churpay for help</td></tr>
+        </tbody>
+      </table></div>
+    </div>
     <div class="panel">
       <div class="ph"><div><h2>Sign-ins for the tablets and the card machine</h2></div></div>
       <div class="tablewrap" style="border:0;border-radius:0"><table>
@@ -281,56 +308,62 @@ html,body{margin:0;background:#F4F5F3}
       <div class="panel"><img class="shot" src="{{IMG:tm-m-life}}" alt=""><span class="label">Church Life</span></div>
       <div class="panel"><img class="shot" src="{{IMG:tm-m-profile}}" alt=""><span class="label">Profile</span></div>
     </div>
-    <div class="panel">
-      <div class="ph"><div><h2>What members do on it</h2></div></div>
-      <div class="rows">
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-gift"/></svg></span><div><b>Give</b><span class="s">Choose a fund and an amount, once, weekly or monthly, then confirm. The receipt arrives at once.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-cert"/></svg></span><div><b>Their giving and the 18A certificate</b><span class="s">Every gift is listed, and the year’s total counts on the certificate.</span></div></div>
-        <div class="row"><span class="ic"><svg class="o"><use href="#ob-cal"/></svg></span><div><b>Church Life</b><span class="s">Check in, can’t attend, prayer, what’s on, events, serving, testimonies and their family.</span></div></div>
+    <div class="lay even">
+      <div class="panel">
+        <div class="ph"><div><h2>What members do on it</h2></div></div>
+        <div class="rows">
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-gift"/></svg></span><div><b>Give</b><span class="s">Choose a fund and an amount, once, weekly or monthly, then confirm. The receipt arrives at once.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-cert"/></svg></span><div><b>Their giving and the 18A certificate</b><span class="s">Every gift is listed, and the year’s total counts on the certificate.</span></div></div>
+          <div class="row"><span class="ic"><svg class="o"><use href="#ob-cal"/></svg></span><div><b>Church Life</b><span class="s">Check in, can’t attend, prayer, what’s on, events, serving, testimonies and their family.</span></div></div>
+        </div>
       </div>
-    </div>
-    <div class="panel">
-      <div class="ph"><div><h2>Getting members onto the app</h2></div></div>
-      <div class="tablewrap" style="border:0;border-radius:0"><table>
-        <tbody>
-          <tr><td class="step">1</td><td>In the portal, open Admin › Church. Under Your app link, choose <b>Copy WhatsApp message</b>.</td></tr>
-          <tr><td class="step">2</td><td>Send it to the church’s WhatsApp groups. The link opens the app store, and the app joins your church.</td></tr>
-          <tr><td class="step">3</td><td>On Sunday, put the QR poster on the screen and at the door. The admin app prints QR posters under Sunday.</td></tr>
-          <tr><td class="step">4</td><td>The pastor gives one minute from the front: download, join, and give the first gift in the service.</td></tr>
-          <tr><td class="step">5</td><td>Ushers help at the door. A new visitor checked in at the door tablet is sent the app link.</td></tr>
-        </tbody>
-      </table></div>
-      <p>Members without the app can scan the church’s giving QR code and give on the giving page. No download is needed.</p>
+      <div class="panel">
+        <div class="ph"><div><h2>Getting members onto the app</h2></div></div>
+        <div class="tablewrap" style="border:0;border-radius:0"><table>
+          <tbody>
+            <tr><td class="step">1</td><td>In the portal, open Admin › Church. Under Your app link, choose <b>Copy WhatsApp message</b>.</td></tr>
+            <tr><td class="step">2</td><td>Send it to the church’s WhatsApp groups. The link opens the app store, and the app joins your church.</td></tr>
+            <tr><td class="step">3</td><td>On Sunday, put the QR poster on the screen and at the door. The admin app prints QR posters under Sunday.</td></tr>
+            <tr><td class="step">4</td><td>The pastor gives one minute from the front: download, join, and give the first gift in the service.</td></tr>
+            <tr><td class="step">5</td><td>Ushers help at the door. A new visitor checked in at the door tablet is sent the app link.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Members without the app can scan the church’s giving QR code and give on the giving page. No download is needed.</p>
+      </div>
     </div>
   </section>
 
   <!-- 10 · pastor and admin apps -->
   <section id="staff">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-chat"/></svg></span><h1>The pastor and admin apps</h1></div><div class="hd2"><p>The pastor and the admin sign in to the Churpay app with their own account. The app opens on their own Home.</p></div></div>
-    <div class="phones p3">
-      <div class="panel"><img class="shot" src="{{IMG:tm-p-home}}" alt=""><span class="label">Pastor · Home</span></div>
-      <div class="panel"><img class="shot" src="{{IMG:tm-p-finance}}" alt=""><span class="label">Pastor · Finance</span></div>
-      <div class="panel"><img class="shot" src="{{IMG:tm-p-care}}" alt=""><span class="label">Pastor · Care</span></div>
+    <div class="lay">
+      <div class="phones p3">
+        <div class="panel"><img class="shot" src="{{IMG:tm-p-home}}" alt=""><span class="label">Pastor · Home</span></div>
+        <div class="panel"><img class="shot" src="{{IMG:tm-p-finance}}" alt=""><span class="label">Pastor · Finance</span></div>
+        <div class="panel"><img class="shot" src="{{IMG:tm-p-care}}" alt=""><span class="label">Pastor · Care</span></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><div><h2>The pastor app</h2></div></div>
+        <p><b>Home</b> shows this Sunday, what needs the pastor and last Sunday’s numbers. <b>Finance</b> shows the month’s giving and approvals. <b>Care</b> holds prayer requests, visits and calls, and first-time decisions.</p>
+      </div>
     </div>
-    <div class="panel">
-      <div class="ph"><div><h2>The pastor app</h2></div></div>
-      <p><b>Home</b> shows this Sunday, what needs the pastor and last Sunday’s numbers. <b>Finance</b> shows the month’s giving and approvals. <b>Care</b> holds prayer requests, visits and calls, and first-time decisions.</p>
-    </div>
-    <div class="phones p3">
-      <div class="panel"><img class="shot" src="{{IMG:tm-a-home}}" alt=""><span class="label">Admin · Home</span></div>
-      <div class="panel"><img class="shot" src="{{IMG:tm-a-money}}" alt=""><span class="label">Admin · Money</span></div>
-      <div class="panel"><img class="shot" src="{{IMG:tm-a-sunday}}" alt=""><span class="label">Admin · Sunday</span></div>
-    </div>
-    <div class="panel">
-      <div class="ph"><div><h2>The admin app</h2></div></div>
-      <p><b>Home</b> shows what needs the admin. <b>Money</b> shows giving, the cash count to approve and the next payout. <b>People</b> finds anyone. <b>Sunday</b> opens the door desk and the kids desk on the phone, prints QR posters and lists the church’s tablets.</p>
+    <div class="lay">
+      <div class="phones p3">
+        <div class="panel"><img class="shot" src="{{IMG:tm-a-home}}" alt=""><span class="label">Admin · Home</span></div>
+        <div class="panel"><img class="shot" src="{{IMG:tm-a-money}}" alt=""><span class="label">Admin · Money</span></div>
+        <div class="panel"><img class="shot" src="{{IMG:tm-a-sunday}}" alt=""><span class="label">Admin · Sunday</span></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><div><h2>The admin app</h2></div></div>
+        <p><b>Home</b> shows what needs the admin. <b>Money</b> shows giving, the cash count to approve and the next payout. <b>People</b> finds anyone. <b>Sunday</b> opens the door desk and the kids desk on the phone, prints QR posters and lists the church’s tablets.</p>
+      </div>
     </div>
   </section>
 
   <!-- 11 · door and kids tablet -->
   <section id="tablet">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-greeter"/></svg></span><h1>The door and kids tablet</h1></div><div class="hd2"><p>A tablet at the door or at the kids desk, signed in with its own username and PIN.</p></div></div>
-    <div class="pcols c2">
+    <div class="lay pt">
       <div class="panel fig"><img class="shot" src="{{IMG:tm-kp-idle}}" alt="The tablet welcome screen"><span class="label">Welcome home</span></div>
       <div class="panel">
         <div class="ph"><div><h2>Four buttons</h2></div></div>
@@ -343,28 +376,32 @@ html,body{margin:0;background:#F4F5F3}
         <p>Each one goes back to the welcome screen by itself. Home, Printer and Sign out are on the top bar.</p>
       </div>
     </div>
-    <div class="panel fig"><img class="shot" src="{{IMG:tm-kl-search}}" alt="Who is checking in"><span class="label">Check in · who is checking in</span></div>
-    <div class="panel">
-      <div class="ph"><div><h2>Kids church: drop-off</h2></div></div>
-      <div class="tablewrap" style="border:0;border-radius:0"><table>
-        <tbody>
-          <tr><td class="step">1</td><td>The parent finds their family and chooses the children staying today.</td></tr>
-          <tr><td class="step">2</td><td>Check in. The printer prints a label for each child and a pickup label with the same code.</td></tr>
-          <tr><td class="step">3</td><td>The child wears their label. The parent keeps the pickup label or the code in the app.</td></tr>
-        </tbody>
-      </table></div>
+    <div class="lay">
+      <div class="panel fig"><img class="shot" src="{{IMG:tm-kl-search}}" alt="Who is checking in"><span class="label">Check in · who is checking in</span></div>
+      <div class="panel">
+        <div class="ph"><div><h2>Kids church: drop-off</h2></div></div>
+        <div class="tablewrap" style="border:0;border-radius:0"><table>
+          <tbody>
+            <tr><td class="step">1</td><td>The parent finds their family and chooses the children staying today.</td></tr>
+            <tr><td class="step">2</td><td>Check in. The printer prints a label for each child and a pickup label with the same code.</td></tr>
+            <tr><td class="step">3</td><td>The child wears their label. The parent keeps the pickup label or the code in the app.</td></tr>
+          </tbody>
+        </table></div>
+      </div>
     </div>
-    <div class="pcols c2">
+    <div class="lay even">
       <div class="panel fig"><img class="shot" src="{{IMG:tm-kk-children}}" alt="Who is staying with us today"><span class="label">Who’s staying with us today</span></div>
       <div class="panel fig"><img class="shot" src="{{IMG:tm-kk-done}}" alt="Pickup code"><span class="label">The pickup code</span></div>
     </div>
-    <div class="panel">
-      <div class="ph"><div><h2>Kids church: pick-up</h2></div></div>
-      <p>A child goes home only with the person who shows the matching code or label, or a person the parent has allowed. The teacher checks the code before the child leaves. If the codes do not match, call the kids leader. Never let a child go with someone you cannot check.</p>
-    </div>
-    <div class="panel">
-      <div class="ph"><div><h2>Setting up the tablet</h2></div></div>
-      <p>Install the Churpay app on the tablet and sign in with the tablet’s username and PIN from Admin › Access. Keep it charged and on a stand. Pair the label printer with Printer on the top bar, and print one test label before the service.</p>
+    <div class="lay even">
+      <div class="panel">
+        <div class="ph"><div><h2>Kids church: pick-up</h2></div></div>
+        <p>A child goes home only with the person who shows the matching code or label, or a person the parent has allowed. The teacher checks the code before the child leaves. If the codes do not match, call the kids leader. Never let a child go with someone you cannot check.</p>
+      </div>
+      <div class="panel">
+        <div class="ph"><div><h2>Setting up the tablet</h2></div></div>
+        <p>Install the Churpay app on the tablet and sign in with the tablet’s username and PIN from Admin › Access. Keep it charged and on a stand. Pair the label printer with Printer on the top bar, and print one test label before the service.</p>
+      </div>
     </div>
   </section>
 
@@ -395,7 +432,7 @@ html,body{margin:0;background:#F4F5F3}
   <!-- 13 · first sunday -->
   <section id="sunday">
     <div class="pagehd"><div class="hd1"><span class="art"><svg><use href="#ob-checklist"/></svg></span><h1>First-Sunday checklist</h1></div><div class="hd2"><p>Tick each line before your first Sunday on Churpay.</p></div></div>
-    <div class="pcols c2">
+    <div class="lay c3">
       <div class="panel">
         <div class="ph"><div><h2>The week before</h2></div></div>
         <div class="checks">
@@ -420,7 +457,9 @@ html,body{margin:0;background:#F4F5F3}
           <label class="check"><input type="checkbox"> Ushers know who holds the card machine</label>
           <label class="check"><input type="checkbox"> The pastor has one minute for the app in the service</label>
         </div>
-        <div class="ph" style="margin-top:8px"><div><h2>After the service</h2></div></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><div><h2>After the service</h2></div></div>
         <div class="checks">
           <label class="check"><input type="checkbox"> Every child has gone home with the right person</label>
           <label class="check"><input type="checkbox"> Two counters have counted the offering on the tablet</label>
