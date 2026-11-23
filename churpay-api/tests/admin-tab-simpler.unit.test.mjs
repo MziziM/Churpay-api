@@ -179,7 +179,7 @@ test("a line in a list does not change colour under the mouse, and the page has 
 // Founder 2026-11-23, with a screenshot of the menu under the name: "those grey blocks are using [old] ui/ux".
 test("the menu under your name is the More menu's piece: plain lines on a white card, no grey bordered blocks", () => {
   const css = read("public/admin/beta-sunset.css");
-  const pop = css.slice(css.indexOf(".admin-acct-pop{"), css.indexOf(".admin-acct-pop button:hover"));
+  const pop = css.slice(css.indexOf(".admin-acct-pop{"), css.indexOf(".admin-acct-pop button:focus-visible"));
   assert.match(pop, /\.admin-acct-pop button\{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 12px;border-radius:12px;font:400 14\.5px/);
   assert.doesNotMatch(pop, /button\{[^}]*(background:var\(--page\)|border:1px solid)/);
   assert.match(pop, /border-radius:18px;box-shadow:0 18px 40px rgba\(18,21,20,\.12\);padding:6px/);

@@ -23,7 +23,7 @@ test("Awaiting you rows use the same ends, and the button style exists", () => {
   // new look 2026-11-11: Awaiting you rows go through row(), like every other row (status in the line, a button at the end)
   assert.match(sunset, /awaiting\.map\(function \(a\) \{ return row\(a\.illo, a\.title, a\.meta, a\.kind, a\.word, ' data-go-panel="' \+ a\.go\[0\]/);
   assert.match(css, /\.rowbtn\{display:inline-flex/);
-  assert.match(css, /\.rows>div\.act:hover \.rowbtn/);
+  assert.match(css, /\.rows>div\.act:focus-visible \.rowbtn/); // 2026-11-23: no hover colours; the keyboard's mark stays
 });
 
 test("table actions are buttons again, not underlined coloured words", () => {
