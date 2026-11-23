@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+// READ-ONLY. Has Meta approved our WhatsApp templates? For each template Churpay knows, this asks Twilio:
+//   - is there a template registered under that name (churpay_<key>_…), and what does Meta say about it
+//     (approved, pending, rejected with the reason);
+//   - is its ID in TWILIO_CONTENT_SIDS_JSON on this server, which is what makes Churpay use it.
+// It creates nothing, submits nothing and changes nothing. No secret is printed.
+//
+//   ssh churpay-jnb "cd /var/www/churpay/repo/churpay-api && node --env-file=/etc/churpay/churpay-api.env scripts/ops/whatsapp-template-status.mjs"
+//   … whatsapp-template-status.mjs --only=visitor_thanks_warm,visitor_invite_warm,visitor_second_invite,visitor_welcome_back
+import twilio from "twilio";
+import { WHATSAPP_CONTENT_TEMPLATE_BODIES } from "../../src/messaging-twilio.js";
+
+const sid = process.env.TWILIO_ACCOUNT_SID;
+const token = process.env.TWILIO_AUTH_TOKEN;
+if (!sid || !token) { console.error("TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN missing: run with --env-file=/etc/churpay/churpay-api.env"); process.exit(2); }
+const onlyArg = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
+const only = onlyArg ? onlyArg.split(",").map((k) => k.trim()).filter(Boolean) : null;
+let inUse = {};
+try { inUse = JSON.parse(process.env.TWILIO_CONTENT_SIDS_JSON || "{}") || {}; } catch { inUse = {}; }
+
+const client = twilio(sid, token);
+const all = (await client.content.v1.contents.list({ limit: 1000 })).filter((c) => String(c.friendlyName || "").startsWith("churpay_"));
+async function approvalOf(contentSid) {
+  try {
+    const a = await client.content.v1.contents(contentSid).approvalFetch().fetch();
+    const w = a?.whatsapp && typeof a.whatsapp === "object" ? a.whatsapp : {};
+    return { status: String(w.status || w.approval_status || "unknown").toLowerCase(), reason: w.rejection_reason || w.rejectionReason || "", category: w.category || "" };
+  } catch (err) {
+    return { status: "not submitted", reason: "", category: "" };
+  }
+}
+const keys = (only || Object.keys(WHATSAPP_CONTENT_TEMPLATE_BODIES)).filter((k) => WHATSAPP_CONTENT_TEMPLATE_BODIES[k] || (only && only.includes(k)));
+const tally = {};
+for (const key of keys) {
+  // every registration of this template, newest first (a rejected one may have been made again)
+  const found = all.filter((c) => new RegExp("^churpay_" + key + "(_[0-9a-z]+)?$").test(String(c.friendlyName))).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated));
+  const used = String(inUse[key] || "");
+  if (!found.length && !used) { console.log(`${key}\n   NOT REGISTERED at Twilio: it has not been sent to Meta.\n`); tally["not sent"] = (tally["not sent"] || 0) + 1; continue; }
+  const list = found.length ? found : [{ sid: used, friendlyName: "(ID from this server's settings)", dateCreated: null }];
+  console.log(key);
+  let headline = "";
+  for (const c of list.slice(0, 3)) {
+    const a = await approvalOf(c.sid);
+    const made = c.dateCreated ? new Date(c.dateCreated).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", year: "numeric" }) : "-";
+    const mark = c.sid === used ? "IN USE by Churpay" : "not in use";
+    console.log(`   ${a.status.toUpperCase()}${a.category ? " · " + a.category : ""} · made ${made} · ${mark}${a.reason ? "\n      Meta's reason: " + String(a.reason).slice(0, 300) : ""}`);
+    if (!headline) headline = a.status;
+  }
+  if (used && !list.some((c) => c.sid === used)) console.log("   The ID in this server's settings is not one of the registrations above.");
+  if (!used) console.log("   Its ID is not in this server's settings yet: Churpay sends the older wording until it is added.");
+  console.log("");
+  tally[headline] = (tally[headline] || 0) + 1;
+}
+console.log(Object.entries(tally).map(([k, n]) => `${n} ${k}`).join(" · "));
+process.exit(0);
