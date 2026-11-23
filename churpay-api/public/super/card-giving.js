@@ -77,23 +77,12 @@
   // read"; demo 7ZMuwE5yxjEiQz26BNdUKH approved): the four figures, then the months beside the churches, then every payment
   // as one table, the churches as a table, and the WAPPoint check beside what to look at. Every action stays.
   var monthCanvas=null;
-  // Card giving is folded into Money (founder 2026-11-23: "card giving cant we incoroperate if with money?" → fold into
-  // the lists): card gifts are in Transactions and WAPPoint's payouts in Payouts, so this page opens on what is only
-  // here: switching a church on, its merchant numbers and the WAPPoint check. The figures, the chart and every card
-  // payment (declined and waiting ones too) are kept behind one button; a payment that is waiting or unclear opens
-  // them by itself, so "don't take the card again" is never out of sight.
-  var moreOpen=null; // null: follow whether anything is waiting; true/false once the button is pressed
+  // Card giving beside Money's lists (founder 2026-11-23): card gifts are also in Transactions and WAPPoint's payouts
+  // are in Payouts. The page itself shows everything, as before; the payments were put behind a button for an hour
+  // and the founder asked "why card payment is hidden", so nothing here is folded away.
   function render(){
     var U=L(); host.textContent='';
     host.appendChild(U.head('Card giving','',[btn('Switch a church on','plus','primary',function(){ switchOn(null); })]));
-    churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
-    renderCheck(U);
-    var sm=(pay.data&&pay.data.summary)||null, waitingNow=!!(sm&&sm.waiting&&sm.waiting.count);
-    var open=moreOpen===null?waitingNow:moreOpen;
-    var bar=U.actions([btn(open?'Hide card payments':'Show card payments',open?'chevron-up':'chevron-down','ghost',function(){ moreOpen=!open; render(); })]);
-    bar.setAttribute('data-cg-more',open?'open':'closed'); host.appendChild(bar);
-    kpiHost=null; payHost=null; monthCanvas=null;
-    if(!open) return;
     kpiHost=U.make('div'); host.appendChild(kpiHost); renderKpis();
     var top=U.grid('two cg-top'); host.appendChild(top);
     var tc=U.card('Card giving by month','All churches · churches’ money, not Churpay income'); top.appendChild(tc);
@@ -102,6 +91,8 @@
     var rc=U.card('By church this month','WAPPoint’s rate band and free rental'); top.appendChild(rc); renderRank(rc);
     var pc=U.card('Every card payment',''); host.appendChild(pc);
     payHost=U.make('div','cg-pay'); pc.appendChild(payHost); renderPayments();
+    churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
+    renderCheck(U);
     drawMonths(monthCanvas,(state.totals||[]).slice().reverse());
     // nothing given yet (Demo Church is left out): say so instead of an empty chart
     if(!(state.totals||[]).some(function(t){ return Number(t.total)>0; })) tc.appendChild(U.fine('No card gifts yet.'));

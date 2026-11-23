@@ -236,15 +236,11 @@ test("the owner's Payouts figures count WAPPoint: payouts on their way and card 
   assert.match(await src("src/card-giving-payments.js"), /w\.payment_intent_id = p\.id and w\.paid_out_on is not null/);
 });
 
-// Founder 2026-11-23: "card giving cant we incoroperate if with money?" → fold into the lists.
-test("Card giving opens on setup and the WAPPoint check; payments fold away but open when one is waiting", async () => {
+// Founder 2026-11-23: "card giving cant we incoroperate if with money?", then "why card payment is hidden".
+test("Card giving shows its payments on the page, not behind a button; card gifts read Card machine in Transactions", async () => {
   const js = await src("public/super/card-giving.js");
-  const at = js.indexOf("  function render(){");
-  const body = js.slice(at, js.indexOf("  // each church's card giving this month", at));
-  assert.ok(body.indexOf("renderChurches();") < body.indexOf("renderCheck(U);") && body.indexOf("renderCheck(U);") < body.indexOf("'Every card payment'"), "setup and the check come first");
-  assert.match(body, /var open=moreOpen===null\?waitingNow:moreOpen;/);
-  assert.match(body, /if\(!open\) return;/);
-  assert.match(body, /U\.card\('Every card payment',''\)/, "nothing is removed: the payments are still on the page");
+  assert.doesNotMatch(js, /Show card payments|data-cg-more|moreOpen/);
+  assert.match(js, /U\.card\('Every card payment',''\)/);
   assert.doesNotMatch(js, /Paid out by WAPPoint/, "payouts live in Money, Payouts now");
   assert.match(await src("public/super/beta.html"), /String\(pick\(t,'channel'\)\|\|''\)==='card_machine'\?'Card machine'/);
 });
