@@ -2382,12 +2382,27 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
 .access-who{display:flex;flex-direction:column;gap:2px}
 .access-who small{font-size:12.5px;font-weight:400;color:var(--muted)}
 .access-figures{margin:0 0 4px}
-.access-people{min-width:0;max-width:100%;overflow-x:auto}
-.access-people td{white-space:normal}
-.access-people td:first-child{min-width:200px}
-.access-people td.beta-list-actions{min-width:300px}
-:is(.panel.has-sunset,.beta-full-panel) .access-people .beta-app-list tbody td.beta-list-actions{white-space:normal!important}
-:is(.panel.has-sunset,.beta-full-panel) .access-people .beta-app-list .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end!important;max-width:440px;row-gap:6px}
+.page-table-wrap.access-people{min-width:0;max-width:100%;overflow-x:auto}
+.page-table-wrap.access-people td{white-space:normal}
+.page-table-wrap.access-people td:first-child{min-width:200px}
+.page-table-wrap.access-people td.beta-list-actions{min-width:350px}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list.access-people tbody td.beta-list-actions{white-space:normal!important}
+:is(.panel.has-sunset,.beta-full-panel) .beta-app-list.access-people .page-table-actions.beta-row-actions{flex-wrap:wrap!important;justify-content:flex-end!important;max-width:440px;row-gap:6px}
+/* One block: title, search, list (founder 2026-11-23: People and Ushers and counters "uses old ui/ux"). The search is
+   the strip between the title and the list; what a search finds shows under it, inside the same block. A block with a
+   search never hides when its list is empty, or nobody could be added. */
+.panel.has-sunset .section-page-generated .inline-page-actions.access-strip{padding:6px 16px 14px!important;gap:10px}
+.panel.has-sunset .section-page-generated .access-strip .drawer-form.directory-search{margin:0!important;flex:1 1 100%}
+.card > .page-subhead + .inline-page-actions:is(.access-strip,.block-strip):not(#_){margin-top:-12px!important}
+.card > .page-subhead + .inline-page-actions:is(.access-strip,.block-strip) + .page-table-wrap:not(#_){margin-top:-12px!important}
+.panel.has-sunset .section-page-generated .access-strip > .access-found,.panel.has-sunset .section-page-generated .access-strip > .fopts{flex:0 0 100%;min-width:0}
+.panel.has-sunset .section-page-generated .access-strip > .access-found:empty,.panel.has-sunset .section-page-generated .access-strip > .fopts:empty{display:none}
+.panel.has-sunset .section-page-generated .page-subhead.keep-block:not(#_){display:block!important}
+.panel.has-sunset .section-page-generated .page-subhead.keep-block + .inline-page-actions:not(#_){display:flex!important}
+.panel.has-sunset .section-page-generated .page-subhead.keep-block + .inline-page-actions + .page-table-wrap:not(#_){display:block!important}
+/* Logo block: the logo itself as the first cell */
+.logo-thumb{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;overflow:hidden;background:var(--page);font-size:11.5px;color:var(--muted);text-align:center}
+.logo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 
 /* Service times pop-up (founder 2026-11-23: "still uses old ui/ux"): one line a service, the portal's buttons. */
 .beta-service-schedule{display:flex;flex-direction:column;gap:14px;grid-column:1/-1}

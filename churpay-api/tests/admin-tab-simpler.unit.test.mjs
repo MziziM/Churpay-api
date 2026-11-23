@@ -68,6 +68,13 @@ test("Access is three lists: People, Devices, Ushers and counters", () => {
   const page = app.slice(app.indexOf("    function renderAccessPage(card){"), app.indexOf("    function paletteWord(key){"));
   const heads = [...page.matchAll(/appendPageSubhead\(card, '([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(heads, ["People", "Devices", "Ushers and counters"]);
+  // "People and ushers and counters uses old ui/ux" (founder 2026-11-23): title, search and list are one block
+  assert.match(page, /var peopleStrip = make\('div','inline-page-actions access-strip'\); card\.appendChild\(peopleStrip\);/);
+  assert.match(page, /var counterStrip = make\('div','inline-page-actions access-strip'\); card\.appendChild\(counterStrip\);/);
+  assert.match(page, /counterStrip\.appendChild\(counterForm\);/);
+  // a block with a search stays even when its list is empty, or nobody could be added
+  assert.equal((page.match(/classList\.add\('keep-block'\)/g) || []).length, 2);
+  assert.match(read("public/admin/beta-sunset.css"), /\.page-subhead\.keep-block \+ \.inline-page-actions:not\(#_\)\{display:flex!important\}/);
   // no summary tiles, and the whole church is no longer listed with a Save on every line
   assert.doesNotMatch(page, /renderMiniCard\(/);
   assert.doesNotMatch(page, /renderDirectoryPage\(/);
@@ -135,4 +142,16 @@ test("Your app link is one line of a list: the link, then Copy link and Copy Wha
   assert.match(fn, /appendGeneratedTable\(card, \[\n        \{label:'Link'/);
   assert.match(fn, /\{label:'Copy link', action:'app-link-copy', id:'link'\}, \{label:'Copy WhatsApp message', action:'app-link-invite', id:'invite'\}/);
   assert.doesNotMatch(fn, /profile-action-row/);
+});
+
+// Founder 2026-11-23: "fix the logo bloc to use new ui … can you check if other uses the old ui/ux in admin tab".
+test("the logo, Paystack's Disconnect and the invoices each sit in a titled block", () => {
+  const logo = app.slice(app.indexOf("    function appendLogoPreview(card, church, actionLabel){"), app.indexOf("    function renderNetworkPage(card){"));
+  assert.match(logo, /appendPageSubhead\(card, 'Logo', ''\);/);
+  assert.match(logo, /\{label:'Status', render:function\(\)\{ return logoUrl \? 'Uploaded' : 'Missing'; \}\}/);
+  assert.doesNotMatch(logo, /brand-preview-card|Use Change logo to paste/);
+  const pay = app.slice(app.indexOf("    function renderPaymentsPage(card){"), app.indexOf("appendPageSubhead(card, 'Giving options'"));
+  assert.match(pay, /appendPageSubhead\(card, 'Paystack settlement', ''\);\n[^\n]*\n      if\(paystack\.connected\)\{\n        var bar = make\('div','inline-page-actions block-strip'\);/);
+  assert.match(app, /appendPageSubhead\(card, 'Invoice history', ''\);/);
+  assert.doesNotMatch(app, /make\('h4','','Invoice history'\)/);
 });

@@ -7685,32 +7685,29 @@
         }}
       ], [{}], '', {noPaging:true});
     }
+    // Founder 2026-11-23: "fix the logo bloc to use new ui". It was a card of its own kind, with a line explaining
+    // itself and the file's name in code type. It is a titled block now: the logo, whether one is saved, its button.
     function appendLogoPreview(card, church, actionLabel){
       var logoUrl = String(church.logoUrl || '').trim();
-      var block = make('div','brand-preview-card');
-      var preview = make('div','brand-logo-preview');
-      if(logoUrl){
-        var img = make('img');
-        img.src = logoUrl;
-        img.alt = (church.name || 'Church') + ' logo';
-        img.addEventListener('error', function(){
-          clear(preview);
-          preview.appendChild(make('span','', 'Logo not loading'));
-        });
-        preview.appendChild(img);
-      }else{
-        preview.appendChild(make('span','', 'No logo'));
-      }
-      block.appendChild(preview);
-      var copy = make('div','brand-preview-copy');
-      copy.appendChild(make('h4','', church.name || 'Church branding'));
-      copy.appendChild(make('p','', logoUrl ? 'Logo is saved. Use Change logo to paste a public image URL or upload a replacement.' : 'No logo is saved yet. Add one by pasting a public image URL or uploading an image.'));
-      copy.appendChild(make('div','brand-url-short', logoDisplayValue(logoUrl)));
-      var actions = make('div','profile-action-row');
-      actions.appendChild(profileEditButton(actionLabel || 'Change logo', 'ghost'));
-      copy.appendChild(actions);
-      block.appendChild(copy);
-      card.appendChild(block);
+      appendPageSubhead(card, 'Logo', '');
+      appendGeneratedTable(card, [
+        {label:'Logo', render:function(){
+          var preview = make('span','logo-thumb');
+          if(logoUrl){
+            var img = make('img'); img.src = logoUrl; img.alt = (church.name || 'Church') + ' logo';
+            img.addEventListener('error', function(){ clear(preview); preview.appendChild(make('span','', 'Not loading')); });
+            preview.appendChild(img);
+          }else preview.appendChild(make('span','', 'No logo'));
+          return preview;
+        }},
+        {label:'Status', render:function(){ return logoUrl ? 'Uploaded' : 'Missing'; }},
+        {label:'Actions', render:function(){
+          var acts = actionButtons([{label:actionLabel || 'Change logo', action:'logo-edit', id:'logo'}]);
+          var btn = acts.querySelector('[data-beta-row-action="logo-edit"]');
+          if(btn){ btn.removeAttribute('data-beta-row-action'); btn.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); openActionPage('saveChurchProfile', { panel:document.querySelector('.panel.active') }); }); }
+          return acts;
+        }}
+      ], [{}], '', {noPaging:true});
     }
     // Networks (branches stage 4): head office sees each assembly's totals and levies; an assembly sees its
     // invitations, the networks it is in and what it owes.
@@ -7844,14 +7841,17 @@
       function paintFigures(loginCount){ var n = people.length + loginCount; figures.textContent = formatCount(n) + (n === 1 ? ' person or login' : ' people and logins') + ' · ' + formatCount(devices.length) + (devices.length === 1 ? ' device' : ' devices') + ' · ' + formatCount(withPin.length) + (withPin.length === 1 ? ' usher or counter' : ' ushers and counters'); }
       paintFigures(0);
 
-      appendPageSubhead(card, 'People', '');
+      // one block: the title, the search, the list (founder 2026-11-23: People and Ushers and counters "uses old ui/ux":
+      // the title, the search box and the list were three separate pieces)
+      appendPageSubhead(card, 'People', ''); card.lastElementChild.classList.add('keep-block');
+      var peopleStrip = make('div','inline-page-actions access-strip'); card.appendChild(peopleStrip);
       // give someone access: search for them, choose the role
       var giveForm = make('form','drawer-form directory-search'); giveForm.setAttribute('role','search'); giveForm.setAttribute('aria-label','Give someone access');
       var giveLabel = make('label',''); giveLabel.appendChild(make('span','','Give someone access'));
       var giveInput = make('input',''); giveInput.type = 'search'; giveInput.placeholder = 'Give someone access: name, member ID, phone or email'; giveLabel.appendChild(giveInput);
       var giveGo = make('button','btn','Search'); giveGo.type = 'submit';
-      giveForm.appendChild(giveLabel); giveForm.appendChild(giveGo); card.appendChild(giveForm);
-      var giveFound = make('div',''); card.appendChild(giveFound);
+      giveForm.appendChild(giveLabel); giveForm.appendChild(giveGo); peopleStrip.appendChild(giveForm);
+      var giveFound = make('div','access-found'); peopleStrip.appendChild(giveFound);
       var giveRun = 0, giveTimer = null;
       function findPeople(){
         var q = String(giveInput.value || '').trim(); var run = ++giveRun;
@@ -7865,15 +7865,22 @@
       giveForm.addEventListener('submit', function(ev){ ev.preventDefault(); window.clearTimeout(giveTimer); findPeople(); });
       giveInput.addEventListener('input', function(){ window.clearTimeout(giveTimer); giveTimer = window.setTimeout(findPeople, 300); });
 
-      var peopleHost = make('div','access-people'); card.appendChild(peopleHost);
-      peopleHost.appendChild(make('p','sub','Loading people…'));
+      // the list sits straight after the search so the three join; it is rebuilt in place when the logins arrive
+      var peopleNodes = [];
+      function placePeople(build){
+        var tmp = make('div',''); build(tmp);
+        peopleNodes.forEach(function(n){ n.remove(); });
+        peopleNodes = Array.prototype.slice.call(tmp.children);
+        var after = peopleStrip;
+        peopleNodes.forEach(function(n){ if(n.classList.contains('page-table-wrap')) n.classList.add('access-people'); after.insertAdjacentElement('afterend', n); after = n; });
+      }
+      placePeople(function(host){ appendGeneratedTable(host, [{label:'Person or login', render:function(){ return 'Loading people…'; }}], [{}], '', {noPaging:true}); });
       function branchWord(ids){ ids = arrayOf(ids); return ids.length ? ids.map(branchNameFor).filter(Boolean).join(', ') : 'Whole church'; }
       function paintPeople(data, failed){
         var logins = arrayOf(data && data.logins).map(function(g){ return { kind:'login', login:g, campusIds:loginBranches[String(g.id)] || [] }; });
         var personal = {}; arrayOf(data && data.personalAdmins).forEach(function(r){ personal[String(r.id)] = r; });
         paintFigures(logins.length);
-        peopleHost.replaceChildren();
-        if(failed) peopleHost.appendChild(make('p','sub','Church logins could not be loaded: ' + failed + '.'));
+        if(failed) showToast('Church logins could not be loaded: ' + failed + '.');
         var columns = [
           {label:'Person or login', render:function(row){
             if(row.kind !== 'login') return row.fullName || '-';
@@ -7923,7 +7930,7 @@
           }
           return acts;
         }});
-        appendGeneratedTable(peopleHost, columns, logins.concat(people), 'Nobody has a role yet. Search for a member above, or add a church login.');
+        placePeople(function(host){ appendGeneratedTable(host, columns, logins.concat(people), 'Nobody has a role yet. Search for a member above, or add a church login.'); });
       }
       apiRequest('/api/admin/church-logins').then(function(data){ if(!card.isConnected) return; churchLoginsCache = data || {}; paintPeople(churchLoginsCache, ''); })
         .catch(function(err){ if(!card.isConnected) return; paintPeople({}, err && err.message || 'try again'); });
@@ -7949,7 +7956,8 @@
           {label:'Delete', action:'device-delete', id:row.id || row.memberId, cls:'danger'}
         ]); }}
       ], devices, 'No device access yet. Use “Create device access” above.');
-      appendPageSubhead(card, 'Ushers and counters', 'Give a trusted church member a personal four-digit PIN to take card gifts or count cash.');
+      appendPageSubhead(card, 'Ushers and counters', ''); card.lastElementChild.classList.add('keep-block');
+      var counterStrip = make('div','inline-page-actions access-strip'); card.appendChild(counterStrip);
       // Only the people who have a PIN are listed; anyone else is found by searching (founder 2026-11-20: "how can we
       // show all the church members just add people by searching"). The list used to be every member of the church.
       var counterColumns = [
@@ -7969,8 +7977,8 @@
       counterLabel.appendChild(make('span','','Add an usher or counter'));
       var counterInput = make('input',''); counterInput.type='search'; counterInput.placeholder='Search for a member to add'; counterLabel.appendChild(counterInput);
       var counterGo = make('button','btn','Search'); counterGo.type='submit';
-      counterForm.appendChild(counterLabel); counterForm.appendChild(counterGo); card.appendChild(counterForm);
-      var counterFound = make('div',''); card.appendChild(counterFound);
+      counterForm.appendChild(counterLabel); counterForm.appendChild(counterGo); counterStrip.appendChild(counterForm);
+      var counterFound = make('div','access-found'); counterStrip.appendChild(counterFound);
       appendGeneratedTable(card, counterColumns, counters.filter(function(row){ return row.hasCounterPin; }), 'Nobody has a PIN yet. Search for a member above.');
       function findCounters(){
         var q = String(counterInput.value || '').trim().toLowerCase();
@@ -8073,7 +8081,13 @@
         ['Quick amounts', quick.length ? quick.map(function(v){ return 'R' + v; }).join(' · ') : 'R50 · R100 · R200 · R500'],
         ['Section 18A', s18.section18aEnabled ? 'Enabled' : 'Off']
       ]);
-      appendPageSubhead(card, 'Paystack settlement', 'Connection, checkout capability and the saved settlement bank account.');
+      appendPageSubhead(card, 'Paystack settlement', '');
+      // the button belongs to this block: it used to float between two blocks (old look, 2026-11-23)
+      if(paystack.connected){
+        var bar = make('div','inline-page-actions block-strip');
+        bar.appendChild(actionButtons([{label:'Disconnect Paystack', action:'paystack-disconnect', id:'paystack', cls:'danger'}]));
+        card.appendChild(bar);
+      }
       appendGeneratedTable(card, [
         {label:'Setting', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value; }}
@@ -8093,11 +8107,6 @@
           {label:'Account', render:function(row){ return row.accountLast4 ? 'Ending ' + row.accountLast4 : '-'; }},
           {label:'Use', render:function(row){ return row.isPrimary ? 'Primary' : 'Candidate'; }}
         ], candidates, 'No saved onboarding bank-account candidates.');
-      }
-      if(paystack.connected){
-        var bar = make('div','page-actions');
-        bar.appendChild(actionButtons([{label:'Disconnect Paystack', action:'paystack-disconnect', id:'paystack', cls:'danger'}]));
-        card.appendChild(bar);
       }
       appendPageSubhead(card, 'Giving options', 'What members see when they give.');
       appendGeneratedTable(card, [
@@ -8185,9 +8194,7 @@
       ], 'No subscription details yet.');
       var invoiceData = live.subscriptionInvoices || {};
       var invoices = arrayOf(invoiceData.invoices);
-      card.appendChild(make('h4','','Invoice history'));
-      card.appendChild(make('p','sub','Every payment for your Churpay plan, by card or by EFT, with its invoice. Newest first.'));
-      appendPageSubhead(card, 'Invoices', '');
+      appendPageSubhead(card, 'Invoice history', '');
       appendGeneratedTable(card, [
         {label:'Invoice', render:function(row){ return row.invoiceNumber; }},
         {label:'Plan', render:function(row){ return String(row.planLabel || '').replace('Churpay ', ''); }},
