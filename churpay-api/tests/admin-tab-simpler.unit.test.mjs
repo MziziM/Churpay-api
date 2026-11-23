@@ -168,9 +168,10 @@ test("Support shows the church its requests, readiness reviews and audit log, no
 
 // Founder 2026-11-23, with a screenshot of the app link line tinted pale blue: "light blue selector please remove coz
 // is not our ui/ux … the blue on the link".
-test("a hovered line in a list is soft grey, never pale blue, and the page has no blue line around it", () => {
+// Then: "the hover color we dont need please remove it as it not part of our ui/ux".
+test("a line in a list does not change colour under the mouse, and the page has no blue line around it", () => {
   const css = read("public/admin/beta-sunset.css");
-  assert.doesNotMatch(css, /tr:not\(\.is-empty\):hover td\{background:rgba\(9,168,149/);
-  assert.match(css, /:is\(\.panel\.has-sunset,\.beta-full-panel\) \.beta-app-list tbody tr:not\(\.is-empty\):hover td\{background:var\(--soft,#F0F2F0\)!important\}/);
+  const tables = read("public/admin/beta-tables.css");
+  for (const sheet of [css, tables]) assert.doesNotMatch(sheet, /tr[^{}]*:hover td[^{}]*\{[^}]*(background|box-shadow:inset)/);
   assert.match(css, /\.panel\[tabindex\]:focus,\.panel\[tabindex\]:focus-visible\{outline:none!important\}/);
 });

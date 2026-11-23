@@ -319,7 +319,6 @@ body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid 
 .tbl{width:100%;border-collapse:collapse;font-size:14.5px}
 .tbl th{text-align:left;font-weight:500;font-size:11.5px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:transparent}
 .tbl td{padding:10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
-.tbl tr:hover td{background:var(--page)}
 .tbl .r{text-align:right}
 .tbl .name{font-weight:500}
 .tbl .av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--tint);color:var(--ink);font-size:9.5px;font-weight:500;margin-right:8px;vertical-align:middle}
@@ -357,7 +356,6 @@ body .notif-modal .notif-body>.card{padding:6px 20px!important;border:1px solid 
 table{font-size:14.5px}
 th{font-weight:500;color:var(--muted);font-size:11.5px;letter-spacing:0;text-transform:none}
 .page-table-wrap thead th{background:var(--card)}
-tbody tr:hover td{background:var(--page)}
 .cw canvas{--chart-line:var(--art)}
 .empty-state:not(.sunset){flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 8px 10px}
 .empty-state:not(.sunset) > i{font-size:0;width:72px;height:68px;background:var(--art-pale2);border-radius:20px;display:grid;place-items:center;position:relative}
@@ -677,7 +675,6 @@ html:not(.icons-ready) .ti{visibility:hidden}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td{height:auto;padding:11px 10px!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;color:var(--ink);font-weight:400;vertical-align:middle}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:first-child td{border-top:0!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child{font-weight:500!important;color:var(--ink);box-shadow:none!important}
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line)!important;box-shadow:none!important}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list td.beta-list-number{font-weight:500;font-variant-numeric:tabular-nums}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tr.is-empty td{color:var(--muted);font-size:14.5px;padding:18px 0!important}
 .panel.has-sunset .section-page-generated .page-table-actions{gap:4px}
@@ -1527,8 +1524,8 @@ body.beta-form-modal-open{overflow:hidden}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child,
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody td:first-child .name,
 :is(.panel.has-sunset,.beta-full-panel) .beta-person .name{font-size:14.5px!important;font-weight:500!important;color:var(--ink)}
-/* founder 2026-11-23, of the pale blue on a hovered line: "is not our ui/ux". A hovered line is the soft grey. */
-:is(.panel.has-sunset,.beta-full-panel) .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--soft,#F0F2F0)!important}
+/* founder 2026-11-23: "the hover color we dont need please remove it as it not part of our ui/ux". A line in a
+   list does not change colour under the mouse. */
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .btn{height:28px;min-height:28px;border-radius:999px;padding:0 11px;font-size:11.5px}
 :is(.panel.has-sunset,.beta-full-panel) .beta-app-list .beta-person .av{width:30px;height:30px;font-size:10.5px}
 
@@ -1793,7 +1790,6 @@ body.no-money [data-money]{display:none!important}
 .crm-funnel em{font-style:normal;text-align:right}
 /* the reps table sits inside the card's own padding like every other card (founder 2026-11-12: "table is cramped") */
 .crm-reps{margin-top:16px;padding:8px 22px!important;overflow:hidden}
-.crm-reps tbody tr:hover .av{background:var(--white,#fff)}
 .crm-reps .av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--line-2);font:500 11px var(--mono);margin-right:10px;vertical-align:middle}
 .crm-reps .stw-in{color:var(--muted);font-weight:500}.crm-reps .stw-in.need{color:var(--ink);font-weight:700}
 @media (max-width:1000px){.crm-target{grid-template-columns:1fr}}
@@ -1989,10 +1985,8 @@ body .sales-crm-lead .ls-hist > .card{display:flex!important;flex-direction:colu
 .beta-app-list table td, table.tbl td, table.opt-tbl td, table.fin-pnl td, .sales-crm-modal .tbl td{padding:13px 16px!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--ink)!important;font-size:14.5px!important;font-weight:400!important;height:auto!important;vertical-align:middle;display:table-cell!important}
 .beta-app-list table tbody tr:last-child td, table.tbl tbody tr:last-child td, table.opt-tbl tbody tr:last-child td, table.fin-pnl tbody tr:last-child td, .sales-crm-modal .tbl tbody tr:last-child td{border-bottom:0!important}
 .beta-app-list tbody tr,table.tbl tbody tr{filter:none!important;animation:none!important;display:table-row!important;transition:background .15s}
-.beta-app-list table tbody tr:not(.is-empty):hover td, table.tbl tbody tr:not(.is-empty):hover td, table.opt-tbl tbody tr:not(.is-empty):hover td, table.fin-pnl tbody tr:not(.is-empty):hover td, .sales-crm-modal .tbl tbody tr:not(.is-empty):hover td{background:var(--soft,#F0F2F0)!important}
 .beta-app-list thead{display:table-header-group!important}.beta-app-list tbody{display:table-row-group!important}
 .beta-app-list tbody td::before{display:none!important;content:none!important}
-.beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none!important}
 .beta-app-list th.r,.beta-app-list td.r,.beta-app-list td.beta-list-number,table.tbl th.r,table.tbl td.r,table.tbl .r{text-align:right!important;font-variant-numeric:tabular-nums}
 .beta-app-list tbody tr.is-empty td{text-align:center!important;color:var(--muted)!important;padding:22px 16px!important}
 .beta-app-list td small,.beta-app-list td .g,table.tbl td small{display:block;color:var(--muted);font-size:12.5px}
@@ -2184,7 +2178,6 @@ html.portal-staff .panel.has-sunset .lock .beta-app-list table{border-collapse:c
 html.portal-staff .panel.has-sunset .lock .beta-app-list thead th{font:400 11.5px var(--font,"Figtree",sans-serif)!important;letter-spacing:.07em!important;text-transform:uppercase!important;color:var(--muted)!important;padding:14px 16px!important;border:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important}
 html.portal-staff .panel.has-sunset .lock .beta-app-list tbody td{padding:13px 16px!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;font-weight:400!important;line-height:1.4}
 html.portal-staff .panel.has-sunset .lock .beta-app-list tbody tr:last-child td{border-bottom:0!important}
-html.portal-staff .panel.has-sunset .lock .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--soft,#F0F2F0)!important}
 html.portal-staff .panel.has-sunset .lock :is(.card.sunset,.lock-card) .beta-app-list :is(thead th,tbody td):first-child{padding-left:0!important}
 html.portal-staff .panel.has-sunset .lock :is(.card.sunset,.lock-card) .beta-app-list :is(thead th,tbody td):last-child{padding-right:0!important}
 html.portal-staff .panel .beta-app-list tbody tr:not(.is-empty) td{padding-top:13px!important;padding-bottom:13px!important}

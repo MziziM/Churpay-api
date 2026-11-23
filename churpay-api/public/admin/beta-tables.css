@@ -9,8 +9,6 @@
 .beta-app-list tbody td{height:44px;padding:11px 13px!important;border-top:1px solid var(--line,#e4eaee)!important;border-bottom:1px solid var(--line,#e4eaee)!important;background:color-mix(in srgb,var(--card,#fff) 96%,var(--faint,#f5f8fa));color:var(--muted,#6b7280);font-size:14.5px;line-height:1.35;vertical-align:middle!important;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
 .beta-app-list tbody td:first-child{border-left:1px solid var(--line,#e4eaee)!important;border-radius:14px 0 0 14px;color:var(--ink,#0f172a);font-weight:850}
 .beta-app-list tbody td:last-child{border-right:1px solid var(--line,#e4eaee)!important;border-radius:0 14px 14px 0}
-.beta-app-list tbody tr:not(.is-empty):hover td{border-color:color-mix(in srgb,var(--teal,#09a895) 27%,var(--line,#e4eaee))!important;background:color-mix(in srgb,var(--teal,#09a895) 4%,var(--card,#fff))}
-.beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:inset 3px 0 0 var(--teal,#09a895)}
 .beta-app-list td.beta-list-number{color:var(--ink,#0f172a);font-variant-numeric:tabular-nums;font-weight:800}
 .beta-app-list td.beta-list-actions{width:1%;white-space:nowrap}
 .beta-row-status{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 9px;border-radius:999px;background:var(--faint,#f5f8fa);color:var(--muted,#6b7280);font-size:10.5px;font-weight:900;white-space:nowrap}
@@ -41,7 +39,6 @@
   .beta-app-list tbody td.beta-list-actions{width:auto;white-space:normal}
   .beta-app-list tbody td.beta-list-actions .page-table-actions.beta-row-actions{flex-wrap:wrap;justify-content:flex-end}
   .beta-app-list tbody td.beta-list-actions::before{display:none}
-  .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none}
   .beta-app-list tbody tr.is-empty{grid-template-columns:1fr;padding:18px}
   .beta-app-list tbody tr.is-empty td{display:block!important;border:0!important;padding:0!important;text-align:center!important}
 }

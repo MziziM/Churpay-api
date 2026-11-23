@@ -80,8 +80,6 @@
 .sales-crm-modal .beta-row-status.is-negative{color:var(--art-dark)}.sales-crm-modal .beta-row-status.is-negative::before{content:"\ea06"}
 /* the sheet takes focus for the keyboard trap, but never draws a ring; rows in its tables hover the portal's way */
 .sales-crm-modal:focus,.sales-crm-modal:focus-visible{outline:none!important;box-shadow:0 24px 60px rgba(20,27,34,.18)!important}
-.sales-crm-modal .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line-2,var(--line))!important;box-shadow:none!important}
-.sales-crm-modal .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none!important}
 .sales-crm-modal .beta-app-list tbody td:first-child{border-left:0!important;border-radius:0!important}
 .sales-crm-modal .beta-app-list tbody td:last-child{border-right:0!important;border-radius:0!important}
 
@@ -450,8 +448,6 @@
 .panel.has-sunset .lock .beta-app-list tbody td{padding:9px 12px!important;height:auto;line-height:1.4;background:var(--page)!important;border:0!important;color:var(--ink)}
 .panel.has-sunset .lock .beta-app-list tbody td:first-child{font-weight:500!important;border-radius:14px 0 0 14px}
 .panel.has-sunset .lock .beta-app-list tbody td:last-child{border-radius:0 14px 14px 0}
-.panel.has-sunset .lock .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--card)!important;box-shadow:none}
-.panel.has-sunset .lock .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none}
 .lock .sales-crm-line{font-size:13px}.lock .sales-crm-line.muted{font-size:11.5px}
 .lock .sales-crm-row-btns .btn,.panel.has-sunset .lock .beta-app-list .btn{height:28px;min-height:28px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;gap:5px}
 .lock .sales-crm-row-btns .btn i{font-size:13px}
