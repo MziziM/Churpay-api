@@ -6533,6 +6533,17 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           [churchId, JSON.stringify(request.service_schedule || [])]
         );
       }
+      // Church Life only at sign-up (founder 2026-11-23): Finance shows in the portal but is not active until the
+      // church switches giving on. Read through to_jsonb so a database without the column reads it as not chosen.
+      if (hasChurchAdminPortalSettings) {
+        const lifeOnly = await t.oneOrNone("select to_jsonb(r)->>'church_life_only' as v from church_onboarding_requests r where r.id = $1", [request.id]);
+        if (String(lifeOnly?.v || "") === "true") {
+          await t.none(
+            "update churches set admin_portal_settings = jsonb_set(coalesce(admin_portal_settings, '{}'::jsonb), '{churchLifeOnly}', 'true'::jsonb, true) where id = $1",
+            [churchId]
+          );
+        }
+      }
 
       const selectedPlatformTier = platformTierForOnboardingChurchSizeCategory(request.church_size_category);
       if (selectedPlatformTier && (hasChurchPlatformFeeTier || hasChurchMessagingTier)) {

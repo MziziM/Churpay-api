@@ -59,6 +59,9 @@ const imgs = 'image/jpeg,image/png,image/webp';
             <div class="ob-size" data-size-tiles>{sizes.map(s => <button type="button" data-size={s.code} aria-pressed="false"><Illo name={s.art} /><b>{s.label}</b><em>{s.tile}</em></button>)}</div>
             <p class="hint" data-sizehint hidden></p>
           </div>
+          <div class="grp">
+            <label class="ob-check"><input type="checkbox" name="churchLifeOnly" /><span><b>Church Life only for now.</b> No bank account is asked for. You switch giving on later, in the portal.</span></label>
+          </div>
           <div class="grp" hidden>
             <span class="label">Your join code</span>
             <div class="ob-code"><Illo name="ob-qr" /><div><b data-joincode-code hidden></b><small data-joincode>Your join code is made from the church name.</small></div></div>
@@ -68,7 +71,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
             <ul>
               <li><strong>CIPC or NPO registration</strong></li>
               <li><strong>Representative's ID</strong></li>
-              <li><strong>Proof of bank account</strong></li>
+              <li data-giving><strong>Proof of bank account</strong></li>
               <li><strong>Proof of address</strong></li>
               <li><strong>Authorisation letter or church resolution</strong></li>
               <li class="opt"><strong>Church logo <em>optional</em></strong></li>
@@ -137,7 +140,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
               <label>Postal code<input name="churchPostalCode" type="text" placeholder="2000" inputmode="numeric" /></label>
             </div>
           </div>
-          <div class="grp">
+          <div class="grp" data-giving>
             <span class="label">Bank account</span>
             <div class="f3">
               <label>Bank<select name="settlementBankName" required><option value="">Loading banks…</option></select></label>
@@ -150,7 +153,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
             </div>
             <p class="hint">Paystack settles to the church's own bank account, two days after the gift. Churpay never holds the money. The account is checked against the bank proof before approval.</p>
           </div>
-          <div class="grp">
+          <div class="grp" data-giving>
             <span class="label">Funds members can give to</span>
             <div class="ob-pills" data-funds>{funds.map(f => <label class:list={["pill", { req: f.required }]}><input type="checkbox" name="launchFunds" value={f.code} checked={f.required} disabled={f.required} /><span>{f.label}</span></label>)}</div>
             <p class="hint">General Offering and Tithe are always created. Add the funds you want ready on day one.</p>
@@ -194,7 +197,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
             <span class="label">Papers</span>
             <div class="f3">
               <label class="ob-file">Representative's ID<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add ID</b></span><input name="representativeIdDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
-              <label class="ob-file">Proof of bank account<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="bankProofDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
+              <label class="ob-file" data-giving>Proof of bank account<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="bankProofDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
               <label class="ob-file">Proof of address<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add proof</b></span><input name="proofOfAddressDocument" type="file" accept={accept} required /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
             </div>
             <span class="label">Your authority to act for the church</span>
@@ -203,7 +206,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
               <label><input type="radio" name="representativeAuthorityType" value="authorized_by_resolution" /><b>Authorised by church resolution</b><span>You are not on the papers; the church resolved that you act for it.</span></label>
             </div>
             <label class="ob-file" data-resolution hidden>Authorisation letter or church resolution<span class="drop"><Illo name="ob-statement" /><span><b data-fname>Add the letter</b></span><input name="representativeAuthorizationDocument" type="file" accept={accept} /><button type="button" class="lnk2" data-file-remove hidden>Remove</button></span></label>
-            <label class="ob-check"><input type="checkbox" name="bankProofFreshnessConfirmed" required /><span>The bank proof is in the church's name and not older than three months.</span></label>
+            <label class="ob-check" data-giving><input type="checkbox" name="bankProofFreshnessConfirmed" required /><span>The bank proof is in the church's name and not older than three months.</span></label>
             <label class="ob-check"><input type="checkbox" name="representativeAuthorityConfirmed" required /><span>I am authorised to act for this church.</span></label>
           </div>
           <p class="status" data-status role="status" aria-live="polite"></p>
@@ -488,7 +491,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
     fetch(`${API}/api/public/settlement-banks`, { cache: 'force-cache' })
       .then((r) => r.json())
       .then((j) => { banks = Array.isArray(j?.banks) ? j.banks : []; bankSel.innerHTML = '<option value="">Choose the bank</option>' + banks.map((b) => `<option value="${b.name}" data-code="${b.code || ''}">${b.name}</option>`).join(''); restoreDraft(['settlementBankName']); })
-      .catch(() => { bankSel.innerHTML = '<option value="">Banks could not load; type the branch code</option>'; bankSel.required = false; });
+      .catch(() => { bankSel.innerHTML = '<option value="">Banks could not load; type the branch code</option>'; bankSel.required = false; bankSel.dataset.req = '0'; });
     bankSel.addEventListener('change', () => { const o = bankSel.selectedOptions[0]; if (o && o.dataset.code) form.elements.settlementBranchCode.value = o.dataset.code; });
     const services = $('[data-services]');
     const addService = (svc = { serviceName: 'Sunday Main Service', dayOfWeek: 0, startTime: '09:00', durationMinutes: 120 }) => {
@@ -515,6 +518,18 @@ const imgs = 'image/jpeg,image/png,image/webp';
     const resolutionField = $('[data-resolution]');
     form.querySelectorAll('[name="representativeAuthorityType"]').forEach((r) => r.addEventListener('change', () => { resolutionField.hidden = val('representativeAuthorityType') !== 'authorized_by_resolution'; }));
     const fileOf = (name) => { const inp = form.elements[name]; return inp && inp.files && inp.files[0] ? inp.files[0] : null; };
+
+    // Church Life only: the church signs up with no bank account. Everything about giving (bank account, funds,
+    // proof of bank account) is put away and no longer required; unticking brings it all back as it was.
+    const lifeOnly = () => !!(form.elements.churchLifeOnly && form.elements.churchLifeOnly.checked);
+    form.querySelectorAll('[data-giving] input, [data-giving] select').forEach((el) => { el.dataset.req = el.required ? '1' : '0'; });
+    function applyLifeOnly() {
+      const on = lifeOnly();
+      form.querySelectorAll('[data-giving]').forEach((box) => { box.hidden = on; });
+      form.querySelectorAll('[data-giving] input, [data-giving] select').forEach((el) => { el.required = !on && el.dataset.req === '1'; });
+    }
+    form.elements.churchLifeOnly.addEventListener('change', applyLifeOnly);
+    applyLifeOnly();
     // the cover photo's previews: the app's header and the portal's Home, the logo on both; drag either to choose what
     // shows (percent across and down, the same point the portal's Branding window keeps)
     const look = root.querySelector('[data-ob-look]'); const lookBoxes = [...root.querySelectorAll('[data-ob-cover]')];
@@ -586,9 +601,9 @@ const imgs = 'image/jpeg,image/png,image/webp';
       const rows = [
         ['Church', val('churchName')], ['Join code', joinCode || 'assigned on approval'], ['Size', (sizes.find((s) => s.code === val('churchSizeCategory')) || {}).label || ''],
         ['Admin', `${val('adminFullName')} · ${val('adminEmail')}`], ['Pastor', val('pastorFullName')], ['City', `${val('churchCity')}, ${val('churchProvince')}`],
-        ['Bank', `${val('settlementBankName')} · ${val('settlementAccountType')}${bankCheck.status === 'verified' && bankCheck.key === bankKey() ? ' · in the church\'s name' : ''}`], ['Services', readServices().map((s) => `${days[s.dayOfWeek]} ${s.startTime}`).join(', ')],
+        ['Bank', lifeOnly() ? 'Church Life only · no bank account for now' : `${val('settlementBankName')} · ${val('settlementAccountType')}${bankCheck.status === 'verified' && bankCheck.key === bankKey() ? ' · in the church\'s name' : ''}`], ['Services', readServices().map((s) => `${days[s.dayOfWeek]} ${s.startTime}`).join(', ')],
       ];
-      const papers = ['cipcDocument', 'representativeIdDocument', 'bankProofDocument', 'proofOfAddressDocument'].concat(val('representativeAuthorityType') === 'authorized_by_resolution' ? ['representativeAuthorizationDocument'] : []);
+      const papers = ['cipcDocument', 'representativeIdDocument', 'bankProofDocument', 'proofOfAddressDocument'].filter((k) => !(lifeOnly() && k === 'bankProofDocument')).concat(val('representativeAuthorityType') === 'authorized_by_resolution' ? ['representativeAuthorizationDocument'] : []);
       rows.push(['Papers', `${papers.filter((p) => fileOf(p)).length} of ${papers.length} added`]);
       const goto = { Church: 1, 'Join code': 1, Size: 1, Admin: 2, Pastor: 2, City: 3, Bank: 3, Services: 3, Papers: 4 };
       $('[data-summary]').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${String(v || '—').replace(/</g, '&lt;')}</dd><button type="button" class="lnk2" data-goto="${goto[k]}">Change</button>`).join('');
@@ -608,8 +623,9 @@ const imgs = 'image/jpeg,image/png,image/webp';
         return true;
       }
       if (n === 3) {
-        if (!need(3, ['churchAddressLine1', 'churchCity', 'churchProvince', 'settlementAccountName', 'settlementAccountNumber', 'settlementBranchCode'], 'Add the address and the settlement account.')) return false;
-        if (bankSel.required && !val('settlementBankName')) { say(3, 'Choose the bank.', 'err'); return false; }
+        if (lifeOnly()) { if (!need(3, ['churchAddressLine1', 'churchCity', 'churchProvince'], 'Add the address.')) return false; }
+        else if (!need(3, ['churchAddressLine1', 'churchCity', 'churchProvince', 'settlementAccountName', 'settlementAccountNumber', 'settlementBranchCode'], 'Add the address and the settlement account.')) return false;
+        if (!lifeOnly() && bankSel.required && !val('settlementBankName')) { say(3, 'Choose the bank.', 'err'); return false; }
         if (!readServices().length || readServices().some((s) => !s.serviceName || !s.startTime)) { say(3, 'Add at least one service with a name and a start time.', 'err'); return false; }
         return true;
       }
@@ -617,11 +633,11 @@ const imgs = 'image/jpeg,image/png,image/webp';
         if (!fileOf('cipcDocument')) { say(4, 'Upload the CIPC or NPO registration.', 'err'); return false; }
         if (!regOk(val('registrationNumber'))) { say(4, 'Type the registration number exactly as it is on the certificate, for example 2019/123456/08 or 123-456 NPO.', 'err'); form.elements.registrationNumber.focus(); return false; }
         if (val('representativeIdNumber') && !saIdOk(val('representativeIdNumber'))) { say(4, "That ID number is not a valid South African ID. Check the 13 digits, or leave it blank for a passport.", 'err'); form.elements.representativeIdNumber.focus(); return false; }
-        if (!fileOf('bankProofDocument')) { say(4, 'Upload proof of the bank account in the church name, not older than three months.', 'err'); return false; }
+        if (!lifeOnly() && !fileOf('bankProofDocument')) { say(4, 'Upload proof of the bank account in the church name, not older than three months.', 'err'); return false; }
         if (!fileOf('representativeIdDocument')) { say(4, "Upload the representative's ID.", 'err'); return false; }
         if (!fileOf('proofOfAddressDocument')) { say(4, 'Upload proof of address.', 'err'); return false; }
         if (val('representativeAuthorityType') === 'authorized_by_resolution' && !fileOf('representativeAuthorizationDocument')) { say(4, 'Upload the authorisation letter or church resolution.', 'err'); return false; }
-        if (!form.elements.bankProofFreshnessConfirmed.checked) { say(4, 'Confirm the bank proof is in the church name and recent.', 'err'); return false; }
+        if (!lifeOnly() && !form.elements.bankProofFreshnessConfirmed.checked) { say(4, 'Confirm the bank proof is in the church name and recent.', 'err'); return false; }
         if (!form.elements.representativeAuthorityConfirmed.checked) { say(4, 'Confirm you are authorised to act for the church.', 'err'); return false; }
         return true;
       }
@@ -641,6 +657,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
     let bankCheck = { key: '', status: '' };
     const bankKey = () => [val('churchName'), val('settlementBranchCode'), val('settlementAccountNumber'), val('settlementAccountName'), val('registrationNumber'), val('representativeIdNumber')].join('|');
     async function checkBank() {
+      if (lifeOnly()) return true; // no bank account to check
       const key = bankKey();
       if (bankCheck.key === key && (bankCheck.status === 'verified' || bankCheck.status === 'skip')) return true;
       say(4, 'Checking the bank details…');
@@ -742,7 +759,7 @@ const imgs = 'image/jpeg,image/png,image/webp';
       let data; try { data = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_e) { data = null; }
       if (!data) return false;
       Object.entries(data).forEach(([k, v]) => { if (k.startsWith('__') || (only && !only.includes(k))) return; const el = form.elements[k]; if (!el) return; if (el instanceof RadioNodeList) { [...el].forEach((r) => { r.checked = r.value === v; }); } else if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
-      if (!only) { if (Array.isArray(data.__services) && data.__services.length) { services.innerHTML = ''; data.__services.forEach(addService); } form.elements.churchName.dispatchEvent(new Event('input')); form.elements.churchSizeCategory.dispatchEvent(new Event('change')); draftNote.hidden = false; draftNote.textContent = 'We restored what you saved on this device. Passwords, account numbers and documents need to be entered again.'; }
+      if (!only) { applyLifeOnly(); if (Array.isArray(data.__services) && data.__services.length) { services.innerHTML = ''; data.__services.forEach(addService); } form.elements.churchName.dispatchEvent(new Event('input')); form.elements.churchSizeCategory.dispatchEvent(new Event('change')); draftNote.hidden = false; draftNote.textContent = 'We restored what you saved on this device. Passwords, account numbers and documents need to be entered again.'; }
       return true;
     }
     form.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', saveDraft));
@@ -755,12 +772,13 @@ const imgs = 'image/jpeg,image/png,image/webp';
       const btn = $('[data-submit]'); btn.disabled = true; say(5, 'Sending the application…');
       try {
         const [cipc, bank, logo, repId, addr, resolution, cover] = await Promise.all([
-          filePayload(fileOf('cipcDocument'), 'CIPC document'), filePayload(fileOf('bankProofDocument'), 'Bank proof'), filePayload(fileOf('churchLogoDocument'), 'Church logo'),
+          filePayload(fileOf('cipcDocument'), 'CIPC document'), filePayload(lifeOnly() ? null : fileOf('bankProofDocument'), 'Bank proof'), filePayload(fileOf('churchLogoDocument'), 'Church logo'),
           filePayload(fileOf('representativeIdDocument'), "Representative's ID"), filePayload(fileOf('proofOfAddressDocument'), 'Proof of address'),
           val('representativeAuthorityType') === 'authorized_by_resolution' ? filePayload(fileOf('representativeAuthorizationDocument'), 'Authorisation letter') : Promise.resolve(null),
           coverPayload(fileOf('churchCoverPhoto')),
         ]);
         const launchFunds = [...form.querySelectorAll('[name="launchFunds"]')].filter((c) => c.checked || c.disabled).map((c) => c.value);
+        const giving = !lifeOnly();
         const payload = {
           churchName: val('churchName'), churchAddressLine1: val('churchAddressLine1'), churchAddressLine2: val('churchAddressLine2'), churchCity: val('churchCity'), churchProvince: val('churchProvince'), churchPostalCode: val('churchPostalCode'), churchCountry: val('churchCountry'),
           churchContactName: val('churchContactName'), churchContactPhone: val('churchContactPhone'), churchContactEmail: val('churchContactEmail'),
@@ -768,9 +786,9 @@ const imgs = 'image/jpeg,image/png,image/webp';
           serviceSchedule: readServices(), requestedJoinCode: joinCode,
           adminFullName: val('adminFullName'), adminPhone: val('adminPhone'), adminEmail: val('adminEmail'), adminEmailConfirm: val('adminEmailConfirm'), adminPassword: form.elements.adminPassword.value, adminPasswordConfirm: form.elements.adminPasswordConfirm.value,
           churchSizeCategory: val('churchSizeCategory'), subscriptionPlanCode: val('subscriptionPlanCode'), acceptTerms: true, acceptCookies: true,
-          activatePayments: true, paymentProvider: 'paystack', paystackConnectRequested: true,
-          settlementBankName: val('settlementBankName'), settlementAccountName: val('settlementAccountName'), settlementAccountNumber: val('settlementAccountNumber').replace(/\s+/g, ''), settlementBranchCode: val('settlementBranchCode'), settlementAccountType: val('settlementAccountType'),
-          bankProofFreshnessConfirmed: true, launchFunds,
+          churchLifeOnly: !giving, activatePayments: giving, paymentProvider: 'paystack', paystackConnectRequested: giving,
+          ...(giving ? { settlementBankName: val('settlementBankName'), settlementAccountName: val('settlementAccountName'), settlementAccountNumber: val('settlementAccountNumber').replace(/\s+/g, ''), settlementBranchCode: val('settlementBranchCode'), settlementAccountType: val('settlementAccountType') } : {}),
+          bankProofFreshnessConfirmed: giving, launchFunds,
           churchCoverPhoto: cover, churchCoverFocus: { x: coverFocus.x, y: coverFocus.y }, welcomeLine: val('welcomeLine'),
           cipcDocument: cipc, churchLogoDocument: logo, representativeIdDocument: repId, proofOfAddressDocument: addr,
           registrationNumber: val('registrationNumber'), representativeIdNumber: val('representativeIdNumber').replace(/\D/g, ''),

@@ -3007,10 +3007,12 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const payfastMerchantId = "";
     const payfastMerchantKey = "";
     const payfastPassphrase = "";
-    const paystackConnectRequested = parseBool(
-      req.body?.paystackConnectRequested ?? req.body?.connectPaystack ?? req.body?.activatePayments,
-      false
-    );
+    // Church Life only (founder 2026-11-23): the church signs up to use Church Life, with no bank account. Nothing
+    // about payments is asked or checked; giving is switched on later from the portal's Finance tab.
+    const churchLifeOnly = parseBool(req.body?.churchLifeOnly ?? req.body?.lifeOnly, false) === true;
+    const paystackConnectRequested = churchLifeOnly
+      ? false
+      : parseBool(req.body?.paystackConnectRequested ?? req.body?.connectPaystack ?? req.body?.activatePayments, false);
     const settlementBankName = normalize(
       req.body?.settlementBankName ?? req.body?.paystackSettlementBank ?? req.body?.bankName
     );
@@ -3165,6 +3167,7 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const hasOnboardingLook = await hasColumn("church_onboarding_requests", "church_cover_data_url").catch(() => false);
     const hasOnboardingCoverFocus = await hasColumn("church_onboarding_requests", "church_cover_focus_x").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasOnboardingChurchLifeOnly = await hasColumn("church_onboarding_requests", "church_life_only").catch(() => false);
     const hasOnboardingServiceSchedule = await hasColumn(
       "church_onboarding_requests",
       "service_schedule"
@@ -3650,6 +3653,9 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
           [inserted.id, JSON.stringify(launchFunds)]
         );
       }
+      if (churchLifeOnly && hasOnboardingChurchLifeOnly) {
+        await t.none("update church_onboarding_requests set church_life_only = true, updated_at = now() where id = $1", [inserted.id]);
+      }
 
       await t.none(
         `
@@ -4073,6 +4079,7 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_filename").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasOnboardingChurchLifeOnly = await hasColumn("church_onboarding_requests", "church_life_only").catch(() => false);
     const hasOnboardingProfileDetails = await hasColumn(
       "church_onboarding_requests",
       "church_address_line1"

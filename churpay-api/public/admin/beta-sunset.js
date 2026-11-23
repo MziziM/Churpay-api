@@ -79,6 +79,10 @@
   function weekRange(d) { var s = new Date(d); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); var e = new Date(s); e.setDate(s.getDate() + 6); var sm = s.toLocaleDateString('en-ZA', { month: 'short' }); var em = e.toLocaleDateString('en-ZA', { month: 'short' }); return (sm === em ? s.getDate() + ' – ' + e.getDate() + ' ' + em : s.getDate() + ' ' + sm + ' – ' + e.getDate() + ' ' + em) + ' ' + e.getFullYear(); }
   // Giving figures are for the admin, finance and the pastor (founder 2026-11-03); beta-app.js marks the rest .no-money
   function noMoney() { return !!(typeof document !== 'undefined' && document.body && document.body.classList.contains('no-money')); }
+  // Church Life only (founder 2026-11-23: "an option to tick chuch life only while the finances shows but not active
+  // until they want to use it"): the church signed up with no bank account. Finance shows one card with Switch on
+  // giving; Home leaves the money cards and the bank reminders out. Awaiting you stays (apologies, duplicates).
+  function givingOff() { var ps = live().portalSettings || {}; ps = ps.settings || ps; return ps.churchLifeOnly === true; }
   function monthName(d) { return (d || new Date()).toLocaleDateString('en-ZA', { month: 'long' }); }
   // A monthly fund target judged against the month's pace, not the full amount: on the 1st nothing is "behind".
   function targetPace(got, target) {
@@ -361,7 +365,7 @@
     var kids = sunday && (sunday.childrenCheckInOpensAt || sunday.checkInOpensAt) ? ' · kids check-in opens ' + hhmm(sunday.childrenCheckInOpensAt || sunday.checkInOpensAt) : '';
     var people = peopleCounts(), kidsIn = kidsSummary(), care = careCounts(), forms = formsSummary(), setup = setupChecklist();
     var H = {
-      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + homeHeroLine() + (noMoney() ? '' : (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts)) + awaiting + (awaiting === 1 ? ' item needs you' : ' items need you') + (noMoney() ? '' : ' · ' + monthName() + ' close ' + close.pct + '% there' + (branchPicked() ? ' (' + branchPicked() + '\'s part)' : '')), ob: 'ob-church', b: 'This Sunday' + (sunday ? ' · ' + dayShort(serviceDate(sunday)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
+      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + homeHeroLine() + ((noMoney() || givingOff()) ? '' : (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts)) + awaiting + (awaiting === 1 ? ' item needs you' : ' items need you') + ((noMoney() || givingOff()) ? '' : ' · ' + monthName() + ' close ' + close.pct + '% there' + (branchPicked() ? ' (' + branchPicked() + '\'s part)' : '')), ob: 'ob-church', b: 'This Sunday' + (sunday ? ' · ' + dayShort(serviceDate(sunday)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
       finance: noMoney() ? { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: 'Purchases for your ministry', ob: 'ob-coins', b: 'Purchases', s: 'Ask for what your ministry needs and follow it here.', chip: '', go: ['giving', ''] } : { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: monthName() + ' ' + new Date().getFullYear() + ' · all rails · ' + gifts + ' gifts received · ' + onItsWayCount() + ' on their way', ob: 'ob-coins', b: 'Month close · ' + close.pct + '% there', s: close.next + ' · payout batch ' + payoutDay(), chip: 'Open close', go: ['giving', 'Cash giving'] },
       people: { il: 'il-greeter', vb: '0 0 150 104', h1: 'People', p: people.members + ' members · ' + people.visitorsMonth + ' visitors this month · ' + care.openFollowups + ' follow-ups open', ob: 'ob-people', b: 'Last Sunday · ' + people.visitorsLastSunday + ' visitors, ' + care.newConverts + ' new converts', s: 'Welcome calls queued for this week · ' + people.returned + ' visitors came back a second time', chip: 'Follow-ups', go: ['people', 'Follow-ups'] },
       life: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church Life', p: (lastSunday() ? 'Sunday ' + dayShort(lastSunday().date) + ' · ' + lastSunday().total + ' attended · ' : '') + kidsIn.present + ' children checked in' + (next ? ' · next service in ' + daysUntil(serviceDate(next)) : ''), ob: 'ob-church', b: 'This Sunday' + (sunday ? ' · ' + dayShort(serviceDate(sunday)) : ''), s: svcLine + (sunday && sunday.location ? ' · ' + sunday.location : '') + ' · cash count after', chip: 'Service plan', go: ['life', 'Service plans'] },
@@ -419,6 +423,7 @@
         var on = $('.section-tabs button.active .qa-label', panel) || $('.section-tabs button.active', panel);
         var pageName = on ? on.textContent.replace(/\d[\d\s,R]*$/, '').trim() : '';
         if (!pageName) pageName = d.h1; // the demos name the open pill, Overview included
+        if (IS_ADMIN && panelName === 'giving' && givingOff()) pageName = 'Finance'; // no pill is open: Finance is not active
         html = '<div class="page-hd">' + svg(d.ob || 'ob-more') + '<h1>' + esc(pageName) + '</h1></div>';
       }
       if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab || panelName); panel.insertBefore(hero, panel.firstChild); }
@@ -493,7 +498,7 @@
       // one person, one record: someone who runs the church (pastor, admin, staff) with two records splits their history
       var staffDup = arr(live().peopleDuplicates && live().peopleDuplicates.groups).filter(function (g) { return arr(g.people).some(function (p) { return !/^(member|visitor|child)?$/i.test(String(p.role || '')); }); });
       if (staffDup.length) { var sp = arr(staffDup[0].people).filter(function (p) { return !/^(member|visitor|child)?$/i.test(String(p.role || '')); })[0] || staffDup[0].people[0]; items.push({ illo: 'ob-people', title: shortName(sp.fullName || 'Someone') + ' has ' + arr(staffDup[0].people).length + ' records', meta: (staffDup.length > 1 ? staffDup.length + ' staff members look doubled · ' : '') + 'Merge them so giving and check-ins sit together', kind: 'late', word: 'Review', go: ['people', ''] }); }
-      if (pay.connected === false) items.unshift({ illo: 'ob-coins', title: 'Your church cannot receive gifts yet', meta: 'Connect Paystack so giving reaches your bank', kind: 'late', word: 'Connect', go: ['admin', 'Payments'] });
+      if (pay.connected === false && !givingOff()) items.unshift({ illo: 'ob-coins', title: 'Your church cannot receive gifts yet', meta: 'Connect Paystack so giving reaches your bank', kind: 'late', word: 'Connect', go: ['admin', 'Payments'] });
       if (st.status === 'PAST_DUE' || st.status === 'GRACE') items.push({ illo: 'ob-coins', title: 'Churpay plan payment is overdue', meta: st.invoice ? 'Invoice ' + st.invoice.invoiceNumber + ' · ' + money2(st.invoice.amount) : 'Pay by card or get an invoice', kind: 'late', word: 'Pay', go: ['admin', 'Subscription'] });
       else if (st.invoice) items.push({ illo: 'ob-cert', title: 'Invoice ' + st.invoice.invoiceNumber + ' to pay', meta: money2(st.invoice.amount) + ' · due ' + dayShort(st.invoice.dueAt), kind: st.invoice.overdue ? 'late' : 'wait', word: st.invoice.overdue ? 'Overdue' : 'To pay', go: ['admin', 'Subscription'] });
       else if (st.trialDays != null && st.trialDays <= 30) items.push({ illo: 'ob-cal', title: 'Free period ends ' + (st.trialDays <= 0 ? 'today' : st.trialDays === 1 ? 'tomorrow' : 'in ' + st.trialDays + ' days'), meta: 'Choose card, or an invoice to pay by EFT', kind: st.trialDays <= 7 ? 'late' : 'wait', word: 'Choose', go: ['admin', 'Subscription'] });
@@ -602,6 +607,10 @@
       { title: 'Section 18A', ok: !!(s18.pboNumber || s18.pbo_number || s18.enabled) },
       { title: 'Kiosk devices', ok: arr(l.deviceAccounts && l.deviceAccounts.accounts).length > 0 }
     ];
+    if (givingOff()) {
+      items = items.filter(function (i) { return !/funds|paystack|18a/i.test(i.title); });
+      items[0] = { title: 'Church profile', ok: !!c.name };
+    }
     var done = items.filter(function (i) { return i.ok; }).length; var next = items.filter(function (i) { return !i.ok; })[0];
     return { items: items, done: done, nextLine: next ? next.title + ' is still open' + (next.meta ? ' · ' + next.meta : '') : 'Everything is set up' };
   }
@@ -646,6 +655,7 @@
       news: newsCard()
     };
     if (noMoney()) MONEY_BLOCKS.forEach(function (k) { delete blocks[k]; });
+    else if (givingOff()) MONEY_BLOCKS.forEach(function (k) { if (k !== 'awaiting') delete blocks[k]; });
     return homeAssemble(blocks);
   }
   /* ---------- Home layout: the lock's nine blocks by default, per-admin order and visibility on top ---------- */
@@ -781,6 +791,7 @@
     var d = homeDraft || (homeDraft = { order: lay.order.slice(), on: Object.assign({}, lay.on) });
     var rows = d.order.map(function (k, i) {
       if (noMoney() && MONEY_BLOCKS.indexOf(k) !== -1) return '';
+      if (givingOff() && k !== 'awaiting' && MONEY_BLOCKS.indexOf(k) !== -1) return '';
       var b = HOME_BLOCKS.filter(function (x) { return x.key === k; })[0]; var on = d.on[k] !== false;
       return '<div data-home-key="' + k + '"' + (on ? '' : ' class="dim"') + '>' + svg('ob-more') + '<span><b>' + esc(b.title) + '</b><small>' + esc(b.meta) + '</small></span>' +
         '<span class="home-acts"><button type="button" data-home-move="up" title="Move up"' + (i === 0 ? ' disabled' : '') + '><i class="ti ti-chevron-up"></i></button><button type="button" data-home-move="down" title="Move down"' + (i === d.order.length - 1 ? ' disabled' : '') + '><i class="ti ti-chevron-down"></i></button>' +
@@ -2314,6 +2325,23 @@
       if (!old || old.getAttribute('data-html') !== html || old.previousElementSibling !== tabs) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); tabs.parentNode.insertBefore(node, tabs.nextSibling); }
     } else if (old) old.remove();
   }
+  // Finance for a Church Life only church: the tab shows, with one card and its button. Everything else on the tab
+  // is put away by CSS (.panel.giving-off) so nothing the portal redraws can show through.
+  function syncGivingOff() {
+    if (!IS_ADMIN) return;
+    var off = givingOff();
+    if (document.body) document.body.classList.toggle('giving-off', off);
+    var panel = $('.panel[data-panel="giving"]'); if (!panel) return;
+    panel.classList.toggle('giving-off', off);
+    var card = $(':scope > .giving-off-card', panel);
+    if (!off) { if (card) card.remove(); return; }
+    if (!card) {
+      // wrapped: beta-guide.js treats a direct .beta-guide child of the panel as its own guide card
+      card = el('<div class="giving-off-card"><section class="card beta-guide" aria-label="Giving is not switched on">' + svg('il-give', '0 0 160 150') + '<div class="bg-body"><b>Giving is not switched on</b><p>Your church signed up for Church Life only.</p></div><div class="bg-actions"><button type="button" class="btn primary" data-giving-on>Switch on giving</button></div></section></div>');
+      panel.appendChild(card);
+    }
+    if (card.hidden || card.style.display === 'none') { card.hidden = false; card.style.display = ''; }
+  }
   function lifeButton(key) { var panel = $('.panel[data-panel="life"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
 
   /* ---------- boot ---------- */
@@ -2490,7 +2518,7 @@
       rows.parentNode.insertBefore(btn, rows.nextSibling);
     });
   }
-  function renderAll() { refreshWho(); placeHeroes(); dockActions(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); rewordAll(); markFailures(); dressTables(); capRows(); }
+  function renderAll() { refreshWho(); placeHeroes(); dockActions(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); syncGivingOff(); rewordAll(); markFailures(); dressTables(); capRows(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar(); watchPwEyes();
     document.documentElement.classList.add('sunset-ready');
@@ -2590,6 +2618,7 @@
         else triggerPageAction(action, '', '');
         return;
       }
+      var gon = e.target.closest('[data-giving-on]'); if (gon) { e.preventDefault(); if (window.betaSwitchOnGiving) window.betaSwitchOnGiving(gon); return; }
       var pill = e.target.closest('[data-life-page]'); if (pill) { var btn = lifeButton(pill.getAttribute('data-life-page')); if (btn) btn.click(); return; }
       var fpill = e.target.closest('[data-fin-page]'); if (fpill) { var fbtn = finButton(fpill.getAttribute('data-fin-page')); if (fbtn) fbtn.click(); return; }
       var srm = e.target.closest('[data-serving-remind]');

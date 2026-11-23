@@ -8066,6 +8066,21 @@
     };
     // Male, Female, or nothing when it was not said (a line with no value is left off the profile)
     function memberGenderWord(value){ var g = String(value || '').toUpperCase(); return g === 'MALE' ? 'Male' : g === 'FEMALE' ? 'Female' : ''; }
+    // Church Life only (founder 2026-11-23): the Finance tab's one button. It ends Church Life only for this church,
+    // then opens Admin › Payments, where the bank account is connected. Nothing is charged and no gift can come in
+    // until that is done.
+    window.betaSwitchOnGiving = function(button){
+      betaConfirm('Finance, giving and payouts open for your church. Next you connect the church\u2019s bank account.', { title:'Switch on giving?', confirmText:'Switch on giving' }).then(function(ok){
+        if(!ok) return;
+        if(button) button.disabled = true;
+        return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ churchLifeOnly:false } }).then(function(){
+          var ps = live.portalSettings || {}; (ps.settings || ps).churchLifeOnly = false;
+          showToast('Giving is switched on. Connect the church\u2019s bank account to receive gifts.');
+          return loadLiveData();
+        }).then(function(){ jumpToSection('admin', 'integrations'); })
+          .catch(function(err){ if(button) button.disabled = false; showToast(err && err.message ? err.message : 'Could not switch giving on.'); });
+      });
+    };
     function paletteWord(key){
       return ({ 'churpay-teal':'Churpay teal', 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String(key || 'churpay-teal').toLowerCase()] || 'Churpay sunset';
     }

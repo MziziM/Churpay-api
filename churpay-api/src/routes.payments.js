@@ -20541,7 +20541,7 @@ router.post("/churches/paystack/disconnect", requireAdmin, async (req, res) => {
 
 // Church options the beta Admin tab edits (Settings › Giving, Branding). Stored in churches.admin_portal_settings
 // next to the service schedule and read by the member app through the church profile.
-const CHURCH_OPTION_KEYS = ["quickAmounts", "guestGiving", "anonymousGiving", "illustrationPalette", "loginShortcuts", "kioskLanguage"];
+const CHURCH_OPTION_KEYS = ["quickAmounts", "guestGiving", "anonymousGiving", "illustrationPalette", "loginShortcuts", "kioskLanguage", "churchLifeOnly"];
 // The language the church's kiosk tablets show (founder 2026-09-28): a shared tablet has no language setting of its own.
 const CHURCH_KIOSK_LANGUAGES = new Set(["en", "zu", "st"]);
 // new look 2026-11-11: Churpay teal is the default picture colour (the demos' plate #9ED9CF)
@@ -20573,7 +20573,12 @@ function normalizeChurchOptions(body, existing = {}) {
     if (!CHURCH_KIOSK_LANGUAGES.has(language)) return { error: "Choose English, isiZulu or Sesotho for the kiosk." };
     values.kioskLanguage = language;
   }
-  void existing;
+  // Church Life only (founder 2026-11-23) is chosen at sign-up. From the portal a church can only end it, which is
+  // "Switch on giving" on the Finance tab; it cannot put itself back.
+  if (Object.prototype.hasOwnProperty.call(body, "churchLifeOnly")) {
+    if (toBoolean(body.churchLifeOnly) === true && existing?.churchLifeOnly !== true) return { error: "Church Life only is chosen at sign-up. Ask Churpay support to change it." };
+    values.churchLifeOnly = toBoolean(body.churchLifeOnly) === true;
+  }
   return { values };
 }
 function serializeChurchOptions(settings = {}) {
@@ -20584,6 +20589,8 @@ function serializeChurchOptions(settings = {}) {
     illustrationPalette: "churpay-teal", // founder 2026-11-11: every church is Churpay teal (artifacts)
     loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
     kioskLanguage: CHURCH_KIOSK_LANGUAGES.has(String(settings?.kioskLanguage || "")) ? settings.kioskLanguage : "en",
+    // signed up for Church Life only: Finance shows but is not active until the church switches giving on
+    churchLifeOnly: settings?.churchLifeOnly === true,
   };
 }
 

@@ -2416,3 +2416,12 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
 
 /* A title with nothing under it (a section that is switched off) is a whole block, not the open top of one. */
 .panel.has-sunset .section-page-generated .page-subhead:last-child:not(#_){border-bottom:1px solid var(--line)!important;border-radius:22px!important;padding-bottom:16px!important}
+
+/* Church Life only (founder 2026-11-23): Finance shows but is not active. Only the page's header card and the one
+   card with Switch on giving are shown; the pills, cards and lists of Finance are put away. The top bar's Record
+   giving goes too. */
+.panel[data-panel="giving"].giving-off > *:not(.greet):not(.giving-off-card){display:none!important}
+.panel[data-panel="giving"].giving-off > .greet .hd-acts{display:none!important}
+.panel[data-panel="giving"]:not(.giving-off) > .giving-off-card{display:none!important}
+.giving-off-card{margin-top:14px}
+body.giving-off [data-money],body.giving-off [data-record-giving]{display:none!important}
