@@ -48,3 +48,11 @@ test("the entry shows the days left as the big figure and carries the next moves
   // what the server writes is unchanged: the same line reps and the morning email already read
   assert.match(read("src/routes.super-sales.js"), /note = \["Demo done", \.\.\.parts, note\]\.filter\(Boolean\)\.join\(" · "\)/);
 });
+
+test("CRM, Activity shows a finished demo as the same pieces", () => {
+  assert.match(crm, /function demoPieces\(demo\)\{/);
+  assert.match(crm, /var dn=e\.kind==='DEMO'\?parseDemoNote\(e\.note,e\.at\):null;/);
+  assert.match(crm, /demoPieces\(dn\)\.forEach\(function\(n\)\{ step\.appendChild\(n\); \}\); if\(dn\.words\) step\.appendChild\(make\('small','',dn\.words\)\);/);
+  // any other note on that tab is shown as it was written
+  assert.match(crm, /else if\(e\.note\) step\.appendChild\(make\('small','',e\.note\)\);/);
+});

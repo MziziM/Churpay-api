@@ -295,6 +295,17 @@
     out.words=parts.join(' · ');
     return out;
   }
+  // the days-left figure and the form's answers of a finished demo, as the pieces a list can show (2026-11-23)
+  function demoPieces(demo){
+    var out=[];
+    if(demo.decisionAt){
+      var left=daysUntil(demo.decisionAt); var dayWord=demo.decisionAt.toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'});
+      out.push(bigEl(left>0?String(left):left===0?'Today':String(-left), left>0?(left===1?'day':'days')+' to their decision · '+dayWord:left===0?'they decide today · '+dayWord:(left===-1?'day':'days')+' past their decision date · '+dayWord));
+    }
+    var pairs=[['Leaning',demo.leaning],['In the meeting',demo.attendees],['Their questions',demo.questions]].filter(function(x){ return x[1]; });
+    if(pairs.length){ var sum=make('div','sum'); pairs.forEach(function(x){ var line=make('div'); line.appendChild(make('span','',x[0])); line.appendChild(make('b','',x[1])); sum.appendChild(line); }); out.push(sum); }
+    return out;
+  }
   function daysUntil(date){ var a=new Date(); a.setHours(12,0,0,0); var b=new Date(date); b.setHours(12,0,0,0); return Math.round((b.getTime()-a.getTime())/864e5); }
   // Founder 2026-11-23: "how can we clean these up also we see action buttons more than messages". The buttons that
   // are seldom needed (Edit, Delete, react) sit behind one More; pressing it shows them in place. `keep` stay out.
@@ -1959,7 +1970,11 @@
             var k=KINDS[e.kind]||['note',e.kind]; var head=make('b'); head.appendChild(icon(k[0]));
             var when=many&&i>0?hm(e.at)+((e.repName||'')!==(a.repName||'')?' '+(e.repName||'').split(' ')[0]:'')+' · ':'';
             head.appendChild(document.createTextNode(' '+when+k[1]+(e.reply?' · they replied':OUT[e.outcome]?' · '+(e.kind==='CALL'?OUT[e.outcome]:e.outcome==='REACHED'?'sent':OUT[e.outcome]):'')+(e.photos?' · '+e.photos+' photo'+(e.photos===1?'':'s'):'')+(e.voice?' · voice note':'')));
-            step.appendChild(head); if((e.chat||[]).length) step.appendChild(chatView(e.chat,e.at)); if(e.note) step.appendChild(make('small','',e.note));
+            step.appendChild(head); if((e.chat||[]).length) step.appendChild(chatView(e.chat,e.at));
+            // a finished demo shows as its parts here too (founder 2026-11-23: "yes do the same")
+            var dn=e.kind==='DEMO'?parseDemoNote(e.note,e.at):null;
+            if(dn){ step.classList.add('sales-crm-demo'); head.lastChild.textContent=' '+when+'Demo done'; demoPieces(dn).forEach(function(n){ step.appendChild(n); }); if(dn.words) step.appendChild(make('small','',dn.words)); }
+            else if(e.note) step.appendChild(make('small','',e.note));
             // reactions under what happened (2026-10-19); the entry's own rep is e.repEmail
             var rbar=reactionBar({id:e.id,kind:e.kind,actorEmail:e.repEmail,reactions:e.reactions}, state.me&&state.me.email); if(rbar) step.appendChild(rbar);
             what.appendChild(step);

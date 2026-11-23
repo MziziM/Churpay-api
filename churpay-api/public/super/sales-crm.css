@@ -657,3 +657,13 @@
 .sales-crm-hist-row .crm-h-step>small{font-size:15px!important;line-height:1.5!important;color:var(--ink)!important;white-space:normal}
 .sales-crm-hist-row .crm-h-step>b{font-size:13px;font-weight:600;color:var(--muted)}
 .sales-crm-hist-row .sales-crm-bubble p{font-size:15px;line-height:1.45}
+
+/* a finished demo on CRM › Activity: the same pieces as on the church's page */
+.sales-crm-hist-row .crm-h-step .close-num{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
+.sales-crm-hist-row .crm-h-step .close-num b{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1;color:var(--ink)}
+.sales-crm-hist-row .crm-h-step .close-num span{font-size:14px;color:var(--muted)}
+.sales-crm-hist-row .crm-h-step .sum{margin:8px 0 6px;max-width:720px;background:var(--page)}
+.sales-crm-hist-row .crm-h-step .sum>div{font-size:14px}
+.sales-crm-hist-row .crm-h-step .sum b{text-align:left;flex:1;font-size:14px;font-weight:500;color:var(--ink)}
+.sales-crm-hist-row .crm-h-step .sum span{width:130px}
+@media (max-width:640px){.sales-crm-hist-row .crm-h-step .sum>div{display:block}.sales-crm-hist-row .crm-h-step .sum span{display:block;width:auto;margin-bottom:2px}}
