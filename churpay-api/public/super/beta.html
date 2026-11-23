@@ -1670,7 +1670,15 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   function churchMembers(row){ return formatCount(pick(row,'memberCount','member_count','members','membersCount')||0); }
   function churchState(row){ var active=pick(row,'active','isActive'); var paused = active===false; return paused?'Paused':'Active'; }
   function churchPayments(row){ var c=pick(row,'paymentsProvider','provider','paystackConnected'); if(c===true) return 'Paystack'; if(typeof c==='string'&&c) return labelize(c); return 'Setup'; }
-  function churchGrowthState(row){ var sub=pick(row,'churchOperationsSubscription','operationsSubscription')||{}; return String(pick(sub,'status')||pick(row,'operationsSubscriptionStatus','growthStatus','subscriptionStatus')||'INACTIVE').toUpperCase(); }
+  // Founder 2026-11-23: churches on their Growth trial still showed "Activate Growth". The server reports a running
+  // trial as PENDING (with the day it ends), and the button was only hidden for ACTIVE / TRIALING. A PENDING plan
+  // whose end day is still ahead is a trial; PENDING with no end day ahead is a church that only asked for Growth.
+  function churchGrowthState(row){
+    var sub=pick(row,'churchOperationsSubscription','operationsSubscription')||{};
+    var st=String(pick(sub,'status')||pick(row,'operationsSubscriptionStatus','growthStatus','subscriptionStatus')||'INACTIVE').toUpperCase();
+    if(st==='PENDING'){ var end=new Date(pick(sub,'currentPeriodEnd')||pick(row,'operationsSubscriptionCurrentPeriodEnd')||''); if(!isNaN(end.getTime()) && end.getTime()>Date.now()) return 'TRIAL'; }
+    return st;
+  }
   function findChurch(id){ var hit=null; live.churches.forEach(function(c){ if(churchId(c)===id) hit=c; }); return hit; }
   function churchActionButton(label, action, id, tone){
     var b=make('button','btn '+(tone||'ghost'), label); b.type='button'; b.setAttribute('data-church-action', action); b.setAttribute('data-church-id', id); return b;
