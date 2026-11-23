@@ -606,3 +606,21 @@
 .sales-crm-notes>div>span>small{font-size:15px;line-height:1.5;color:var(--ink);white-space:normal;margin-top:3px}
 .sales-crm-notes .sales-crm-edited{font-size:12.5px;color:var(--muted)}
 .sales-crm-notes .sales-crm-comment{font-size:14px;line-height:1.5}
+
+/* A finished demo in "What happened" (2026-11-23): the days to their decision as the big figure, the form's answers as
+   label and value, then the rep's own words. Pieces the portal already has (close-num, sum), sized for a row. */
+.sales-crm-notes .close-num{display:flex;align-items:baseline;gap:8px;margin:6px 0 2px}
+.sales-crm-notes .close-num b{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1;color:var(--ink)}
+.sales-crm-notes .close-num span{font-size:14px;color:var(--muted)}
+/* past the date: the words say so; the portal's late is ink, never a colour (status = word) */
+.sales-crm-notes .sum{margin:10px 0 8px;background:var(--card)}
+.sales-crm-notes .sum>div{font-size:14px}
+.sales-crm-notes .sum b{text-align:left;flex:1}
+.sales-crm-notes .sum span{width:130px}
+.sales-crm-notes .sales-crm-quick{margin-top:10px}
+/* its pieces stack: the figure, the answers, the words, the buttons (and so they do on a phone) */
+.sales-crm-notes>div>span.sales-crm-demo{min-width:0}
+.sales-crm-notes .sales-crm-demo>b,.sales-crm-notes .sales-crm-demo>.close-num,.sales-crm-notes .sales-crm-demo>.sum,.sales-crm-notes .sales-crm-demo>small{flex:0 0 100%}
+.sales-crm-notes .sales-crm-demo .close-num{flex-wrap:wrap}
+.sales-crm-notes .sales-crm-demo>.sum{display:block;max-width:720px;flex-basis:auto;width:100%}
+@media (max-width:640px){.sales-crm-notes .sum>div{display:block}.sales-crm-notes .sum span{display:block;width:auto;margin-bottom:2px}}

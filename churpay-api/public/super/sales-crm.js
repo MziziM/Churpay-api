@@ -271,6 +271,31 @@
   }
   // who marked a church promising, by first name: the rep who owns it, or the email's name (founder 2026-10-19)
   function markerName(l){ var e=String(l.promisingBy||'').toLowerCase(); if(!e) return ''; if(e===String(l.ownerEmail||'').toLowerCase()&&l.ownerName) return String(l.ownerName).split(' ')[0]; var n=e.split('@')[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase()+n.slice(1); }
+  // A finished demo is saved as one line: "Demo done · With … · Questions: … · Leaning to … · Decision by … · <the
+  // rep's own words>". Founder 2026-11-23: "how can we visualise it without making like text in and in coorparate
+  // action buttons?" It is read back into its parts here so the church's page can show them as pieces.
+  function parseDemoNote(note, loggedAt){
+    var text=String(note||''); if(!/^Demo done( · |$)/.test(text)) return null;
+    var parts=text.split(' · ').slice(1); var out={attendees:'',questions:'',leaning:'',decisionText:'',decisionAt:null,words:''};
+    var m;
+    if(parts.length&&(m=/^With (.+)$/.exec(parts[0]))){ out.attendees=m[1]; parts.shift(); }
+    if(parts.length&&/^Questions: /.test(parts[0])){
+      // the questions may hold " · " themselves: they run until the next known part
+      var q=[parts.shift().replace(/^Questions: /,'')];
+      while(parts.length&&!/^(Leaning to |Decision by )/.test(parts[0])&&parts.slice(1).some(function(x){ return /^(Leaning to |Decision by )/.test(x); })) q.push(parts.shift());
+      out.questions=q.join(' · ');
+    }
+    if(parts.length&&(m=/^Leaning to (.+)$/.exec(parts[0]))){ out.leaning=m[1].charAt(0).toUpperCase()+m[1].slice(1); parts.shift(); }
+    if(parts.length&&(m=/^Decision by (.+)$/.exec(parts[0]))){
+      out.decisionText=m[1]; parts.shift();
+      // "Thursday, 26 November" carries no year: it is the first such day on or after the day the demo was logged
+      var dm=/(\d{1,2}) ([A-Za-z]+)/.exec(m[1]); var base=loggedAt?new Date(loggedAt):new Date();
+      if(dm){ var d=new Date(dm[1]+' '+dm[2]+' '+base.getFullYear()+' 12:00:00'); if(!isNaN(d)){ if(d.getTime()<base.getTime()-864e5*2) d.setFullYear(d.getFullYear()+1); out.decisionAt=d; } }
+    }
+    out.words=parts.join(' · ');
+    return out;
+  }
+  function daysUntil(date){ var a=new Date(); a.setHours(12,0,0,0); var b=new Date(date); b.setHours(12,0,0,0); return Math.round((b.getTime()-a.getTime())/864e5); }
   function illoRow(illo,title,meta,right){
     var d=make('div'); var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true');
     var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); d.appendChild(svg);
@@ -2541,6 +2566,33 @@
           var a=item.acts[0];
           var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER'||a.outcome==='VOICEMAIL';
           var replied=(a.chat||[]).some(function(m){ return m.from==='CHURCH'; })||a.outcome==='REPLIED'||(a.kind==='EMAIL'&&a.actorName==='system');
+          // a finished demo shows as its parts, not as one line of text (founder 2026-11-23)
+          var demo=a.kind==='DEMO'?parseDemoNote(a.note,a.createdAt):null;
+          if(demo){
+            var who=a.actorName==='system'?'Churpay':a.actorName;
+            var drow=illoRow(KIND_ILLO.DEMO,'Demo done',[demo.words,who].filter(Boolean).join(' — '),make('em','stw off',whenLabel(a.createdAt)));
+            var dspan=drow.querySelector('span'); dspan.classList.add('sales-crm-demo'); var words=dspan.querySelector('small');
+            if(!words){ words=make('small','',''); words.hidden=true; dspan.appendChild(words); } // a demo with no words of the rep's own
+            if(demo.decisionAt){
+              var left=daysUntil(demo.decisionAt); var dayWord=demo.decisionAt.toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'});
+              var big=bigEl(left>0?String(left):left===0?'Today':String(-left), left>0?(left===1?'day':'days')+' to their decision · '+dayWord:left===0?'they decide today · '+dayWord:(left===-1?'day':'days')+' past their decision date · '+dayWord);
+              if(left<0) big.classList.add('is-late');
+              dspan.insertBefore(big,words);
+            }
+            var pairs=[['Leaning',demo.leaning],['In the meeting',demo.attendees],['Their questions',demo.questions]].filter(function(x){ return x[1]; });
+            if(pairs.length){ var sum=make('div','sum'); pairs.forEach(function(x){ var line=make('div'); line.appendChild(make('span','',x[0])); line.appendChild(make('b','',x[1])); sum.appendChild(line); }); dspan.insertBefore(sum,words); }
+            // the next move, on the entry itself: only on the newest demo of a church still being worked
+            var newestDemo=acts.filter(function(x){ return x.kind==='DEMO'; })[0];
+            if(newestDemo===a&&!closed(lead)){
+              var go=make('div','sales-crm-quick');
+              [['CALL','REACHED','Called','phone',' Call them'],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',' WhatsApp'],['NOTE',null,'Note','note',' Add a note']].forEach(function(x){
+                var gb=make('button','btn ghost'); gb.type='button'; gb.appendChild(icon(x[3])); gb.appendChild(document.createTextNode(x[4]));
+                gb.addEventListener('click',function(){ logActivity(lead,x[0],x[1],x[2]); }); go.appendChild(gb);
+              });
+              dspan.appendChild(go);
+            }
+            entryExtras(a,dspan); tl.appendChild(drow); return;
+          }
           var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?(a.outcome==='VOICEMAIL'?' · voicemail left':' · no answer'):'')+(replied?' · reply received':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
           if((a.chat||[]).length) row.querySelector('span').appendChild(chatView(a.chat,a.createdAt));
           entryExtras(a, row.querySelector('span'));
