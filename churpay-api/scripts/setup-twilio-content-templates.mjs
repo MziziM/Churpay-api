@@ -146,17 +146,23 @@ async function listExistingByName(client) {
       byName.set(item.friendlyName, item);
     }
   }
+  // 2026-11-23: of 94 registrations at Twilio only 3 carried a name (the name was passed as friendlyName, which
+  // Twilio's create ignores; it wants friendly_name). With no name to find them by, every run registered each missing
+  // template again. The unnamed ones are found by their words instead.
+  byName.everything = contents;
   return byName;
 }
+const wordsOf = (item) => String(item?.types?.["twilio/text"]?.body || "").trim();
 
-function findReusableContent(existingByName, baseName) {
+function findReusableContent(existingByName, baseName, body = "") {
   const exact = existingByName.get(baseName);
   if (exact) return exact;
+  const words = String(body || "").trim();
   return (
-    [...existingByName.values()]
+    [...new Set([...existingByName.values(), ...(existingByName.everything || [])])]
       .filter((item) => {
         const name = String(item?.friendlyName || "");
-        return name === baseName || name.startsWith(`${baseName}_`);
+        return name === baseName || name.startsWith(`${baseName}_`) || (!!words && wordsOf(item) === words);
       })
       .sort((left, right) => {
         const leftTime = Date.parse(left?.dateUpdated || left?.dateCreated || "") || 0;
@@ -244,7 +250,7 @@ async function main() {
       }
     }
     if (!content && !currentSidMap[templateKey]) {
-      const found = findReusableContent(existing, friendlyName);
+      const found = findReusableContent(existing, friendlyName, conversationType === "AUTH" ? "" : body);
       if (found) {
         previousApproval = await fetchApproval(client, found.sid);
         if (normalizeApprovalStatus(previousApproval.status) === "rejected") {
@@ -272,7 +278,7 @@ async function main() {
 
     if (!content) {
       content = await client.content.v1.contents.create({
-        friendlyName: contentFriendlyName(templateKey),
+        friendly_name: contentFriendlyName(templateKey), // Twilio's own spelling; friendlyName was ignored
         language: "en",
         variables: conversationType === "AUTH" ? {} : extractVariables(body),
         types: contentTypesFor(conversationType, body),
