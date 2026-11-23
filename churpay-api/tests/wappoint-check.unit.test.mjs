@@ -215,15 +215,15 @@ test("a WAPPoint payout sits in the Payouts lists of both portals, and its Detai
 });
 
 // WAPPoint's settlement email, 2026-11-23: the amount "should appear in your bank account within 24-72 hours".
-test("a WAPPoint payout is on its way for three days from the day it was paid, then received", async () => {
+test("a WAPPoint payout is on its way on the day it is paid, and received from the next day", async () => {
   const { cardPayoutRow, cardPayoutStatus } = await import("../src/card-giving-payments.js");
   assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T16:00:00Z")), "PENDING");
-  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-25T21:59:00Z")), "PENDING"); // 23:59 on the 25th in South Africa
-  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-25T22:01:00Z")), "SUCCESS"); // 00:01 on the 26th
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T21:59:00Z")), "PENDING"); // 23:59 on the 23rd in South Africa
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T22:01:00Z")), "SUCCESS"); // 00:01 on the 24th
   const p = { id: "7", paidOn: "2026-11-23", gross: 5130, fee: 174.04, net: 4955.96, sales: 6 };
-  const early = cardPayoutRow(p, new Date("2026-11-24T08:00:00Z"));
+  const early = cardPayoutRow(p, new Date("2026-11-23T14:00:00Z"));
   assert.deepEqual([early.status, early.settlementDate, early.settledAt], ["PENDING", "2026-11-23", null]);
-  assert.equal(cardPayoutRow(p, new Date("2026-11-27T08:00:00Z")).settledAt, "2026-11-23");
+  assert.equal(cardPayoutRow(p, new Date("2026-11-24T08:00:00Z")).settledAt, "2026-11-23");
 });
 
 // Founder 2026-11-23: the three figures over the owner's Payouts list still counted Paystack only.
