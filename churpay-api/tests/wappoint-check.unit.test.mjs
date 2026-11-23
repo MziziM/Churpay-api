@@ -184,7 +184,6 @@ test("a payout is read from WAPPoint's real answer: gifts, fee, what reached the
 
 test("both portals show a WAPPoint payout with its fee", async () => {
   assert.match(await src("src/routes.super-card-giving.js"), /payouts: await listCardPayouts\(db, \{ limit: 30 \}\)/);
-  assert.match(await src("public/super/card-giving.js"), /U\.card\('Paid out by WAPPoint',''\)/);
   assert.match(await src("migrations/20261123_1500__wappoint_payouts.sql"), /create table if not exists wappoint_payouts/);
 });
 
@@ -235,4 +234,17 @@ test("the owner's Payouts figures count WAPPoint: payouts on their way and card 
   assert.match(api, /cardWaiting,/);
   assert.match(await src("public/super/super-sunset.js"), /money\(num\(s\.providerPayoutNetPayable\) \+ num\(cw\.total\)\)/);
   assert.match(await src("src/card-giving-payments.js"), /w\.payment_intent_id = p\.id and w\.paid_out_on is not null/);
+});
+
+// Founder 2026-11-23: "card giving cant we incoroperate if with money?" → fold into the lists.
+test("Card giving opens on setup and the WAPPoint check; payments fold away but open when one is waiting", async () => {
+  const js = await src("public/super/card-giving.js");
+  const at = js.indexOf("  function render(){");
+  const body = js.slice(at, js.indexOf("  // each church's card giving this month", at));
+  assert.ok(body.indexOf("renderChurches();") < body.indexOf("renderCheck(U);") && body.indexOf("renderCheck(U);") < body.indexOf("'Every card payment'"), "setup and the check come first");
+  assert.match(body, /var open=moreOpen===null\?waitingNow:moreOpen;/);
+  assert.match(body, /if\(!open\) return;/);
+  assert.match(body, /U\.card\('Every card payment',''\)/, "nothing is removed: the payments are still on the page");
+  assert.doesNotMatch(js, /Paid out by WAPPoint/, "payouts live in Money, Payouts now");
+  assert.match(await src("public/super/beta.html"), /String\(pick\(t,'channel'\)\|\|''\)==='card_machine'\?'Card machine'/);
 });

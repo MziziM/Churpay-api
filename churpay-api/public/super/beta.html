@@ -2995,7 +2995,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     await loadPage(offset);
   }
   function platformTransactionRecord(t){
-    return { id:String(pick(t,'id','transactionId')||''), church:String(pick(t,'churchName','church_name')||'Church'), giver:String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving'), method:labelize(pick(t,'provider','channel','paymentMethod'),'Method'), amount:formatMoney(amountValue(t)), status:platformTxStatusWord(t), bucket:platformTxBucket(t) };
+    return { id:String(pick(t,'id','transactionId')||''), church:String(pick(t,'churchName','church_name')||'Church'), giver:String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving'), method:(String(pick(t,'channel')||'')==='card_machine'?'Card machine':labelize(pick(t,'provider','channel','paymentMethod'),'Method')), amount:formatMoney(amountValue(t)), status:platformTxStatusWord(t), bucket:platformTxBucket(t) };
   }
   // a refunded payment says so, instead of the "Received" it had before the refund
   function platformTxStatusWord(t){
@@ -3129,7 +3129,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     await loadPage(offset);
   }
   function transactionRecord(t){
-    return { id:String(pick(t,'id','transactionId')||''), giver:String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving'), fund:String(pick(t,'fundName','fundCode','fund')||'-'), method:labelize(pick(t,'provider','channel','paymentMethod'),'Method'), amount:formatMoney(amountValue(t)), status:labelize(pick(t,'status','state'),'Paid') };
+    return { id:String(pick(t,'id','transactionId')||''), giver:String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving'), fund:String(pick(t,'fundName','fundCode','fund')||'-'), method:(String(pick(t,'channel')||'')==='card_machine'?'Card machine':labelize(pick(t,'provider','channel','paymentMethod'),'Method')), amount:formatMoney(amountValue(t)), status:labelize(pick(t,'status','state'),'Paid') };
   }
 
   function renderTransactionRows(body, transactions, limit, offset){

@@ -77,9 +77,23 @@
   // read"; demo 7ZMuwE5yxjEiQz26BNdUKH approved): the four figures, then the months beside the churches, then every payment
   // as one table, the churches as a table, and the WAPPoint check beside what to look at. Every action stays.
   var monthCanvas=null;
+  // Card giving is folded into Money (founder 2026-11-23: "card giving cant we incoroperate if with money?" → fold into
+  // the lists): card gifts are in Transactions and WAPPoint's payouts in Payouts, so this page opens on what is only
+  // here: switching a church on, its merchant numbers and the WAPPoint check. The figures, the chart and every card
+  // payment (declined and waiting ones too) are kept behind one button; a payment that is waiting or unclear opens
+  // them by itself, so "don't take the card again" is never out of sight.
+  var moreOpen=null; // null: follow whether anything is waiting; true/false once the button is pressed
   function render(){
     var U=L(); host.textContent='';
     host.appendChild(U.head('Card giving','',[btn('Switch a church on','plus','primary',function(){ switchOn(null); })]));
+    churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
+    renderCheck(U);
+    var sm=(pay.data&&pay.data.summary)||null, waitingNow=!!(sm&&sm.waiting&&sm.waiting.count);
+    var open=moreOpen===null?waitingNow:moreOpen;
+    var bar=U.actions([btn(open?'Hide card payments':'Show card payments',open?'chevron-up':'chevron-down','ghost',function(){ moreOpen=!open; render(); })]);
+    bar.setAttribute('data-cg-more',open?'open':'closed'); host.appendChild(bar);
+    kpiHost=null; payHost=null; monthCanvas=null;
+    if(!open) return;
     kpiHost=U.make('div'); host.appendChild(kpiHost); renderKpis();
     var top=U.grid('two cg-top'); host.appendChild(top);
     var tc=U.card('Card giving by month','All churches · churches’ money, not Churpay income'); top.appendChild(tc);
@@ -88,9 +102,6 @@
     var rc=U.card('By church this month','WAPPoint’s rate band and free rental'); top.appendChild(rc); renderRank(rc);
     var pc=U.card('Every card payment',''); host.appendChild(pc);
     payHost=U.make('div','cg-pay'); pc.appendChild(payHost); renderPayments();
-    churchesHost=U.make('div'); host.appendChild(churchesHost); renderChurches();
-    renderPayouts(U);
-    renderCheck(U);
     drawMonths(monthCanvas,(state.totals||[]).slice().reverse());
     // nothing given yet (Demo Church is left out): say so instead of an empty chart
     if(!(state.totals||[]).some(function(t){ return Number(t.total)>0; })) tc.appendChild(U.fine('No card gifts yet.'));
@@ -235,16 +246,6 @@
 
   // Checked with WAPPoint: each night our server reads every church's WAPPoint sales and payouts and ticks off the card
   // gifts. What is left here needs the owner: nothing is recorded or removed on its own.
-  // WAPPoint's payouts with their fees (founder 2026-11-23): what the gifts came to, the fee WAPPoint kept (VAT
-  // included) and what reached the church's bank. Shown once there is a payout.
-  function renderPayouts(U){
-    var rows=(state&&state.payouts)||[]; if(!rows.length) return;
-    var pc=U.card('Paid out by WAPPoint',''); host.appendChild(pc);
-    U.list(pc,rows,function(p){
-      return {illo:'ob-bank',title:p.churchName+' · '+dayShort(p.paidOn),
-        meta:num(p.sales)+(p.sales===1?' gift':' gifts')+' '+rand2(p.gross)+' · WAPPoint fee '+rand2(p.fee)+(p.rate?' ('+p.rate+'% + VAT)':'')+' · '+rand2(p.net)+' to the bank',
-        kind:'ok',word:'Paid'}; },'');
-  }
   function renderCheck(U){
     var ck=state.check||{}, on=ck.enabled&&ck.hasToken;
     var g=U.grid('two cg-bottom'); host.appendChild(g);
@@ -289,7 +290,7 @@
   // (hooked on first open: live.js loads after this file)
   var listening=false;
   function listen(){ if(listening||!window.ChurpayLive) return; listening=true;
-    var again=window.ChurpayLive.debounce(function(){ if(host&&host.isConnected&&payHost&&payHost.isConnected){ loadPayments(true); refreshChurches(); } },1500,4000);
+    var again=window.ChurpayLive.debounce(function(){ if(!host||!host.isConnected) return; if(payHost&&payHost.isConnected){ loadPayments(true); refreshChurches(); } else load(); /* folded: the whole page again, so a waiting payment opens it */ },1500,4000);
     window.ChurpayLive.on(function(ev){ if(ev&&(ev.t==='payment_intents'||ev.t==='wappoint_transactions'||ev.t==='resync')) again(); }); }
   window.ChurpayCardGiving={mount:mount,reload:function(){ if(host) load(); }};
 })();
