@@ -35,7 +35,7 @@ import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform
 import { normalizeDeviceUsername } from "./device-credentials.js";
 import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
 import { loadChurchLook } from "./church-look.js";
-import { readMemberGender, saveMemberGender } from "./member-gender.js";
+import { normalizeMemberGender, readMemberGender, saveMemberGender } from "./member-gender.js";
 
 const router = express.Router();
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
@@ -2682,6 +2682,8 @@ router.post("/register", async (req, res) => {
           churchId: row.church_id,
           memberId: row.id,
         });
+        // female or male, when they chose one at sign-up (founder 2026-11-23: "Sign-up: add it")
+        if (normalizeMemberGender(req.body?.gender)) await saveMemberGender(db, row.church_id, row.id, req.body.gender);
       } catch (err) {
         console.warn("[auth/register] profile upsert skipped", err?.message || err);
       }
@@ -2952,6 +2954,8 @@ router.post("/google/member", async (req, res) => {
             churchId: row.church_id,
             memberId: row.id,
           });
+          // female or male, when they chose one at sign-up (founder 2026-11-23: "Sign-up: add it")
+          if (normalizeMemberGender(req.body?.gender)) await saveMemberGender(db, row.church_id, row.id, req.body.gender);
         }
       } catch (err) {
         console.warn("[auth/google/member] profile upsert skipped", err?.message || err);
@@ -3229,6 +3233,8 @@ router.post("/apple/member", async (req, res) => {
             churchId: row.church_id,
             memberId: row.id,
           });
+          // female or male, when they chose one at sign-up (founder 2026-11-23: "Sign-up: add it")
+          if (normalizeMemberGender(req.body?.gender)) await saveMemberGender(db, row.church_id, row.id, req.body.gender);
         }
       } catch (err) {
         console.warn("[auth/apple/member] profile upsert skipped", err?.message || err);

@@ -5954,6 +5954,7 @@ function RegisterScreen({ navigation, route }) {
   const [fullName, setFullName] = useState("");
   const [profilePhotoDataUrl, setProfilePhotoDataUrl] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [signupGender, setSignupGender] = useState(""); // female or male; "" = not said (founder 2026-11-23)
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [emailConfirm, setEmailConfirm] = useState("");
@@ -6275,6 +6276,7 @@ function RegisterScreen({ navigation, route }) {
       payload: {
         fullName: resolvedFullName,
         dateOfBirth: normalizedBirthDate || undefined,
+        gender: signupGender || undefined,
         phone: normalizedPhone,
         joinCode: requestedJoinCode,
         addressLine1: normalizedAddressLine1 || undefined,
@@ -6370,6 +6372,7 @@ function RegisterScreen({ navigation, route }) {
         phone: String(phone || "").trim() || undefined,
         email: normalizedEmailInput || undefined,
         dateOfBirth: normalizeBirthDateInput(birthDate) || undefined,
+        gender: signupGender || undefined,
         joinCode: String(joinCode || "").trim().toUpperCase() || undefined,
         addressLine1: String(addressLine1 || "").trim() || undefined,
         suburb: String(suburb || "").trim() || undefined,
@@ -6669,6 +6672,12 @@ function RegisterScreen({ navigation, route }) {
           <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>
             {t("So your church can wish you well, and group ages for its own reports.")}
           </Text>
+          <Mon>{t("Female or male \u00b7 optional")}</Mon>
+          <SunsetChips
+            options={[{ key: "FEMALE", label: t("Female") }, { key: "MALE", label: t("Male") }]}
+            value={signupGender}
+            onChange={(next) => setSignupGender((cur) => (cur === next ? "" : next))}
+          />
           <Mon>{t("Terms")}</Mon>
           <OptToggle
             title={t("I accept the Terms and Privacy")}
@@ -17048,6 +17057,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [registerPhone, setRegisterPhone] = useState("");
   const [registerEmail, setRegisterEmail] = useState("");
   const [registerDateOfBirth, setRegisterDateOfBirth] = useState("");
+  const [registerGender, setRegisterGender] = useState(""); // female or male; "" = not said
   const [registerAddressLine1, setRegisterAddressLine1] = useState("");
   const [registerSuburb, setRegisterSuburb] = useState("");
   const [registerCity, setRegisterCity] = useState("");
@@ -17987,6 +17997,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         phone: phone || undefined,
         email: email || undefined,
         dateOfBirth: normalizedDateOfBirth,
+        gender: registerGender || undefined,
         addressLine1: addressLine1 || undefined,
         suburb: suburb || undefined,
         city: city || undefined,
@@ -18067,6 +18078,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setRegisterPhone("");
       setRegisterEmail("");
       setRegisterDateOfBirth("");
+      setRegisterGender("");
       setRegisterAddressLine1("");
       setRegisterSuburb("");
       setRegisterCity("");
@@ -21686,6 +21698,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                   <TextField label={t("Date of birth")} value={registerDateOfBirth} onChangeText={setRegisterDateOfBirth} placeholder="DD-MM-YYYY" keyboardType="numbers-and-punctuation" />
                 </View>
               </View>
+              <View style={{ gap: spacing.sm }}>
+                <Mon>{t("Female or male \u00b7 optional")}</Mon>
+                <SunsetChips
+                  options={[{ key: "FEMALE", label: t("Female") }, { key: "MALE", label: t("Male") }]}
+                  value={registerGender}
+                  onChange={(next) => setRegisterGender((cur) => (cur === next ? "" : next))}
+                />
+              </View>
               <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                 <View style={{ flex: 1 }}>
                   <TextField label={t("Phone")} value={registerPhone} onChangeText={setRegisterPhone} placeholder="063 000 0000" keyboardType="phone-pad" />
@@ -21850,6 +21870,12 @@ function AdminCheckInsScreen({ navigation, route }) {
             onChangeText={setRegisterDateOfBirth}
             placeholder="DD-MM-YYYY"
             keyboardType="numbers-and-punctuation"
+          />
+          <Mon>{t("Female or male \u00b7 optional")}</Mon>
+          <SunsetChips
+            options={[{ key: "FEMALE", label: t("Female") }, { key: "MALE", label: t("Male") }]}
+            value={registerGender}
+            onChange={(next) => setRegisterGender((cur) => (cur === next ? "" : next))}
           />
           <DeskField
             label={t("Address line 1")}

@@ -57,11 +57,24 @@ test("the app's profile and the door tablet's visitor form offer Female or Male,
   assert.match(app, /const \[visitorGender, setVisitorGender\] = useState\(""\);/);
   assert.match(app, /visitorGender: visitorMode \? visitorGender \|\| undefined : undefined,/);
   assert.match(app, /setVisitorDateOfBirth\(""\);\n      setVisitorGender\(""\);/);
-  assert.equal((app.match(/options=\{\[\{ key: "FEMALE", label: t\("Female"\) \}, \{ key: "MALE", label: t\("Male"\) \}\]\}/g) || []).length, 3);
+  // six places: the profile, sign-up, the door's visitor form (two layouts), the staff's register-member form (two)
+  assert.equal((app.match(/options=\{\[\{ key: "FEMALE", label: t\("Female"\) \}, \{ key: "MALE", label: t\("Male"\) \}\]\}/g) || []).length, 6);
   // choosing the same one again clears it
-  assert.equal((app.match(/onChange=\{\(next\) => set(Visitor)?Gender\(\(cur\) => \(cur === next \? "" : next\)\)\}/g) || []).length, 3);
+  assert.equal((app.match(/onChange=\{\(next\) => set(Visitor|Signup|Register)?Gender\(\(cur\) => \(cur === next \? "" : next\)\)\}/g) || []).length, 6);
   for (const lang of ["en", "zu", "st"]) {
     const table = JSON.parse(read("../src/i18n/" + lang + ".json"));
     for (const key of ["Female", "Male", "Female or male · optional"]) assert.ok(table[key], lang + ": " + key);
   }
+});
+
+// Founder 2026-11-23: "Sign-up: add it."
+test("sign-up asks it too (email and Google), and the server keeps it for every kind of sign-up", () => {
+  const app = read("../App.js");
+  assert.match(app, /const \[signupGender, setSignupGender\] = useState\(""\);/);
+  assert.equal((app.match(/gender: signupGender \|\| undefined,/g) || []).length, 2);
+  assert.match(app, /gender: registerGender \|\| undefined,/);
+  const auth = read("src/routes.auth.js");
+  assert.equal((auth.match(/if \(normalizeMemberGender\(req\.body\?\.gender\)\) await saveMemberGender\(db, row\.church_id, row\.id, req\.body\.gender\);/g) || []).length, 3);
+  // the founder read the three new strings ("Translations: good"), so none waits for review
+  assert.doesNotMatch(read("../src/i18n/REVIEW-NEEDED.csv"), /Owesifazane|Mosadi kapa monna/);
 });
