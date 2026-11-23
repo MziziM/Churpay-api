@@ -17,8 +17,12 @@ import twilio from "twilio";
 
 const FILE = process.env.CHURPAY_ENV_FILE || "/etc/churpay/churpay-api.env";
 const apply = process.argv.includes("--apply");
-const only = ((process.argv.find((a) => a.startsWith("--only=")) || "").slice(7)).split(",").map((k) => k.trim()).filter(Boolean);
-if (!only.length) { console.error("Name the templates: --only=key1,key2"); process.exit(2); }
+// --set=key=HX…,key2=HX… gives the IDs outright (as the registering command printed them) when Twilio's list does not
+// show a registration yet; each ID is checked with Twilio and must belong to that template.
+const given = Object.fromEntries(((process.argv.find((a) => a.startsWith("--set=")) || "").slice(6)).split(",").map((p) => p.trim()).filter(Boolean).map((p) => p.split("=")));
+for (const [k, v] of Object.entries(given)) { if (!/^[a-z0-9_]+$/.test(k) || !/^HX[0-9a-f]{32}$/i.test(String(v || ""))) { console.error(`--set needs template=ID pairs; "${k}" is not one.`); process.exit(2); } }
+const only = [...new Set(((process.argv.find((a) => a.startsWith("--only=")) || "").slice(7)).split(",").map((k) => k.trim()).filter(Boolean).concat(Object.keys(given)))];
+if (!only.length) { console.error("Name the templates: --only=key1,key2 (or --set=key=ID,…)"); process.exit(2); }
 if (only.some((k) => !/^[a-z0-9_]+$/.test(k))) { console.error("A template name has only small letters, numbers and _."); process.exit(2); }
 const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN;
 if (!sid || !token) { console.error("TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN missing: run with --env-file=/etc/churpay/churpay-api.env"); process.exit(2); }
@@ -35,12 +39,22 @@ if (line) {
 } else quote = "'";
 
 const client = twilio(sid, token);
-const all = (await client.content.v1.contents.list({ limit: 1000 })).filter((c) => String(c.friendlyName || "").startsWith("churpay_"));
+const listed = await client.content.v1.contents.list({ limit: 1000 });
+const all = listed.filter((c) => String(c.friendlyName || "").startsWith("churpay_"));
+console.log(`Twilio lists ${listed.length} templates, ${all.length} of them Churpay's.\n`);
 const next = { ...map };
 let adding = 0;
 for (const key of only) {
-  const found = all.filter((c) => new RegExp("^churpay_" + key + "(_[0-9a-z]+)?$").test(String(c.friendlyName))).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated))[0];
-  if (!found) { console.log(`${key}: not registered at Twilio. Left out.`); continue; }
+  let found = all.filter((c) => { const n = String(c.friendlyName); return n === "churpay_" + key || n.startsWith("churpay_" + key + "_"); }).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated))[0];
+  if (given[key]) {
+    // an ID given outright: Twilio must know it, and it must be this template
+    try { const c = await client.content.v1.contents(given[key]).fetch(); const n = String(c.friendlyName || ""); if (n !== "churpay_" + key && !n.startsWith("churpay_" + key + "_")) { console.log(`${key}: that ID is Twilio's "${n}", not this template. Left out.`); continue; } found = c; }
+    catch (err) { console.log(`${key}: Twilio does not know that ID (${String(err?.message || err).slice(0, 80)}). Left out.`); continue; }
+  }
+  if (!found) {
+    const near = all.map((c) => String(c.friendlyName)).filter((n) => n.includes(key.split("_").slice(0, 2).join("_"))).slice(0, 4);
+    console.log(`${key}: Twilio's list has no registration named churpay_${key}…${near.length ? " Nearest names: " + near.join(", ") : ""} Left out.`); continue;
+  }
   if (map[key] === found.sid) { console.log(`${key}: this server already has it.`); continue; }
   console.log(`${key}: ${map[key] ? "replaces an older registration" : "new on this server"} (${apply ? "added" : "would be added"}).`);
   next[key] = found.sid; adding += 1;

@@ -19,7 +19,9 @@ let inUse = {};
 try { inUse = JSON.parse(process.env.TWILIO_CONTENT_SIDS_JSON || "{}") || {}; } catch { inUse = {}; }
 
 const client = twilio(sid, token);
-const all = (await client.content.v1.contents.list({ limit: 1000 })).filter((c) => String(c.friendlyName || "").startsWith("churpay_"));
+const listed = await client.content.v1.contents.list({ limit: 1000 });
+const all = listed.filter((c) => String(c.friendlyName || "").startsWith("churpay_"));
+console.log(`Twilio lists ${listed.length} templates, ${all.length} of them Churpay's.\n`);
 async function approvalOf(contentSid) {
   try {
     const a = await client.content.v1.contents(contentSid).approvalFetch().fetch();
@@ -33,9 +35,9 @@ const keys = (only || Object.keys(WHATSAPP_CONTENT_TEMPLATE_BODIES)).filter((k) 
 const tally = {};
 for (const key of keys) {
   // every registration of this template, newest first (a rejected one may have been made again)
-  const found = all.filter((c) => new RegExp("^churpay_" + key + "(_[0-9a-z]+)?$").test(String(c.friendlyName))).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated));
+  const found = all.filter((c) => { const n = String(c.friendlyName); return n === "churpay_" + key || n.startsWith("churpay_" + key + "_"); }).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated));
   const used = String(inUse[key] || "");
-  if (!found.length && !used) { console.log(`${key}\n   NOT REGISTERED at Twilio: it has not been sent to Meta.\n`); tally["not sent"] = (tally["not sent"] || 0) + 1; continue; }
+  if (!found.length && !used) { console.log(`${key}\n   Twilio's list shows no registration named churpay_${key}… (not sent to Meta, or Twilio's list has not caught up).\n`); tally["not sent"] = (tally["not sent"] || 0) + 1; continue; }
   const list = found.length ? found : [{ sid: used, friendlyName: "(ID from this server's settings)", dateCreated: null }];
   console.log(key);
   let headline = "";
