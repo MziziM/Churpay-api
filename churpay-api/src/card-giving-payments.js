@@ -300,3 +300,52 @@ export async function listCardPayouts(db, { churchId = null, limit = 50 } = {}) 
     throw err;
   }
 }
+
+// A WAPPoint payout shaped like a Paystack payout row, so it sits in the same Payouts lists (founder 2026-11-23, on
+// the owner's Payouts page: "why and churches should see the also"). Its id starts with "wp-" so Details knows it.
+export const CARD_PAYOUT_ID = /^wp-(\d+)$/;
+export function cardPayoutRow(p) {
+  return {
+    id: `wp-${p.id}`, provider: "WAPPoint", churchId: p.churchId || undefined, churchName: p.churchName || undefined, campusId: null,
+    status: "SUCCESS", amountZar: p.net, grossProcessedAmount: p.gross, providerFeeAmount: p.fee, platformFeeAmount: 0,
+    netToChurchAmount: p.net, unallocatedFeeAmount: 0, feeBreakdownPending: false,
+    settlementDate: p.paidOn, initiatedAt: p.paidOn, settledAt: p.paidOn,
+    bankName: "Card machine · WAPPoint", bankAccountLast4: null, recipientName: null,
+    paystackTransferCode: p.reference || null, transactionCount: Number(p.sales || 0), failureReason: null,
+    feeRate: p.rate ?? null,
+  };
+}
+const payoutDay = (r) => String(r.settlementDate || r.settledAt || r.initiatedAt || r.createdAt || "").slice(0, 10) || (r.settlementDate instanceof Date ? r.settlementDate.toISOString().slice(0, 10) : "");
+const dayOf = (v) => (v instanceof Date ? v.toISOString() : String(v || "")).slice(0, 10);
+// Paystack payouts and WAPPoint payouts in one list, newest first.
+export function mergePayoutRows(rows, cardRows) {
+  if (!cardRows.length) return rows;
+  const key = (r) => dayOf(r.settlementDate || r.settledAt || r.initiatedAt || r.createdAt);
+  void payoutDay;
+  return [...rows, ...cardRows].map((r, i) => ({ r, i, k: key(r) })).sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i)).map((x) => x.r);
+}
+
+// One WAPPoint payout with the gifts in it, for the church's Details window.
+export async function cardPayoutDetail(db, { id, churchId }) {
+  const p = await db.oneOrNone(
+    `select p.id, p.ckey, p.church_id as "churchId", to_char(p.paid_on, 'YYYY-MM-DD') as "paidOn", p.reference,
+            p.gross::float8 as gross, p.fee::float8 as fee, p.net::float8 as net, p.rate::float8 as rate, p.sales
+       from wappoint_payouts p where p.id = $1 and p.church_id = $2`,
+    [id, churchId]
+  );
+  if (!p) return null;
+  const gifts = await db.any(
+    `select w.id, coalesce(pi.created_at, w.occurred_at) as "createdAt", w.amount::float8 as amount,
+            case when w.net_amount is not null then (w.amount - w.net_amount)::float8 else 0 end as "providerFee",
+            coalesce(w.net_amount, w.amount)::float8 as "netToChurch",
+            coalesce(nullif(pi.payer_name, ''), nullif(pi.member_name, ''), 'Anonymous') as "donorName",
+            coalesce(f.name, 'Giving') as "fundName"
+       from wappoint_transactions w
+       left join payment_intents pi on pi.id = w.payment_intent_id
+       left join funds f on f.id = pi.fund_id
+      where w.ckey = $1 and w.paid_out_on = $2::date and w.approved
+      order by coalesce(pi.created_at, w.occurred_at) desc`,
+    [p.ckey, p.paidOn]
+  );
+  return { payout: cardPayoutRow(p), transactions: gifts.map((g) => ({ ...g, id: `wp-sale-${g.id}`, platformFee: 0 })) };
+}

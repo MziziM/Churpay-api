@@ -184,13 +184,33 @@ test("a payout is read from WAPPoint's real answer: gifts, fee, what reached the
 
 test("both portals show a WAPPoint payout with its fee", async () => {
   assert.match(await src("src/routes.super-card-giving.js"), /payouts: await listCardPayouts\(db, \{ limit: 30 \}\)/);
-  assert.match(await src("src/routes.payments.js"), /cardPayouts: await listCardPayouts\(db, \{ churchId, limit: 30 \}\)/);
   assert.match(await src("public/super/card-giving.js"), /U\.card\('Paid out by WAPPoint',''\)/);
-  assert.match(await src("public/admin/beta-sunset.js"), /card\('', 'Card machine payouts'/);
   assert.match(await src("migrations/20261123_1500__wappoint_payouts.sql"), /create table if not exists wappoint_payouts/);
 });
 
 // Live, 2026-11-23: WAPPoint's statement for 17 November held one R287.50 line and no sales; it showed as a payout.
 test("a statement day with no card gifts in it is not listed as a payout", async () => {
   assert.match(await src("src/card-giving-payments.js"), /and p\.gross > 0/);
+});
+
+// Founder 2026-11-23, on the owner's Payouts page (Paystack rows only): "why and churches should see the also".
+test("a WAPPoint payout sits in the Payouts lists of both portals, and its Details open", async () => {
+  const { cardPayoutRow, mergePayoutRows, CARD_PAYOUT_ID } = await import("../src/card-giving-payments.js");
+  const row = cardPayoutRow({ id: "7", churchId: "c1", churchName: "Church", paidOn: "2026-11-23", reference: "20261123 WH2654", gross: 5130, fee: 174.04, net: 4955.96, rate: 2.95, sales: 6 });
+  assert.deepEqual([row.id, row.provider, row.status, row.grossProcessedAmount, row.providerFeeAmount, row.netToChurchAmount, row.settlementDate, row.paystackTransferCode, row.transactionCount, row.feeBreakdownPending],
+    ["wp-7", "WAPPoint", "SUCCESS", 5130, 174.04, 4955.96, "2026-11-23", "20261123 WH2654", 6, false]);
+  assert.equal(CARD_PAYOUT_ID.exec("wp-7")[1], "7");
+  assert.equal(CARD_PAYOUT_ID.test("3f2c9a1e-0000-4000-8000-000000000000"), false);
+  // newest first across both kinds; nothing changes for a church with no card payouts
+  const paystack = [{ id: "a", settlementDate: "2026-11-24" }, { id: "b", settlementDate: new Date("2026-11-10T00:00:00Z") }];
+  assert.deepEqual(mergePayoutRows(paystack, [row]).map((r) => r.id), ["a", "wp-7", "b"]);
+  assert.equal(mergePayoutRows(paystack, []), paystack);
+
+  const church = await src("src/routes.payments.js");
+  assert.match(church, /payouts: mergePayoutRows\(rows\.map\(serializePayoutRow\), cardRows\.map\(cardPayoutRow\)\)/);
+  assert.match(church, /const cardId = CARD_PAYOUT_ID\.exec\(payoutId\);/);
+  assert.match(await src("src/routes.super.js"), /payouts: mergePayoutRows\(rows\.map\(serializeSuperPayout\), cardRows\.map\(cardPayoutRow\)\)/);
+  assert.match(await src("public/super/beta.html"), /\/\^wappoint\$\/i\.test\(String\(pick\(p,'provider','channel'\)\|\|''\)\)\?'WAPPoint'/);
+  const app = await src("public/admin/beta-app.js");
+  assert.match(app, /var feeName = viaWappoint \? 'WAPPoint fees' : 'Paystack fees';/);
 });

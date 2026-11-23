@@ -2895,7 +2895,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     live.detailTransactions=[];
   }
   function platformPayoutRecord(p){
-    return { id:String(pick(p,'id')||''), failed:/^(FAILED|REVERSED)$/i.test(String(pick(p,'status','state')||'')), church:String(pick(p,'churchName','church_name','name')||'Church'), provider:labelize(pick(p,'provider','channel'),'Paystack'), amount:formatMoney(payoutAmountValue(p)), status:labelize(pick(p,'status','state'),'Pending') };
+    return { id:String(pick(p,'id')||''), failed:/^(FAILED|REVERSED)$/i.test(String(pick(p,'status','state')||'')), church:String(pick(p,'churchName','church_name','name')||'Church'), provider:/^wappoint$/i.test(String(pick(p,'provider','channel')||''))?'WAPPoint':labelize(pick(p,'provider','channel'),'Paystack'), amount:formatMoney(payoutAmountValue(p)), status:labelize(pick(p,'status','state'),'Pending') };
   }
 
   function previewOffset(offset, length, limit){

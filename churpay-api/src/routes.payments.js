@@ -2,7 +2,7 @@ import { normalizeMemberGender, saveMemberGender as saveMemberGenderOn } from ".
 import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
 import { sendPastorMonth } from "./pastor-month.js";
-import { listCardPayouts } from "./card-giving-payments.js";
+import { CARD_PAYOUT_ID, cardPayoutDetail, cardPayoutRow, listCardPayouts, mergePayoutRows } from "./card-giving-payments.js";
 import { reportFacts, READ_INSTRUCTIONS, ASK_INSTRUCTIONS, readingScope } from "./pastor-reports-ai.js";
 import { churAiWrite, churAiUsageFor } from "./routes.ai.js";
 import {
@@ -46404,6 +46404,13 @@ router.get(
       const churchId = resolveChurchId(req, res, "me");
       if (!churchId) return;
       const payoutId = String(req.params.payoutId || "").trim();
+      // a card machine payout (paid by WAPPoint): its gifts, each with WAPPoint's fee
+      const cardId = CARD_PAYOUT_ID.exec(payoutId);
+      if (cardId) {
+        const detail = await cardPayoutDetail(db, { id: Number(cardId[1]), churchId });
+        if (!detail) return res.status(404).json({ error: "Payout not found." });
+        return res.json(detail);
+      }
       if (!UUID_REGEX.test(payoutId)) return res.status(400).json({ error: "Invalid payout id." });
 
       const payout = await db.oneOrNone(
@@ -46551,12 +46558,25 @@ router.get(
       );
       const summary = await loadAdminPayoutSummary(churchId);
 
+      // Card machine payouts come from WAPPoint, not Paystack. They sit in the same list (first page, and only when
+      // the list is not filtered to a status they cannot have), and count in this month's figure.
+      const cardAll = offset === 0 && (status === "ALL" || status === "SUCCESS")
+        ? await listCardPayouts(db, { churchId, limit: 60 }).catch(() => [])
+        : [];
+      const cardRows = cardAll.filter((p) => (!from || p.paidOn >= from) && (!to || p.paidOn <= to));
+      const thisMonthKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit" }).format(new Date());
+      const cardThisMonth = cardAll.filter((p) => p.paidOn.slice(0, 7) === thisMonthKey);
+      if (cardThisMonth.length && summary?.thisMonth) {
+        summary.thisMonth = {
+          ...summary.thisMonth,
+          count: Number(summary.thisMonth.count || 0) + cardThisMonth.length,
+          totalZar: Math.round((Number(summary.thisMonth.totalZar || 0) + cardThisMonth.reduce((a, p) => a + p.net, 0)) * 100) / 100,
+        };
+      }
       return res.json({
-        payouts: rows.map(serializePayoutRow),
+        payouts: mergePayoutRows(rows.map(serializePayoutRow), cardRows.map(cardPayoutRow)),
         summary,
-        // card machine payouts come from WAPPoint, not Paystack: gifts, WAPPoint's fee and what reached the bank
-        cardPayouts: await listCardPayouts(db, { churchId, limit: 30 }).catch(() => []),
-        meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+        meta: { limit, offset, count: Number(countRow.count || 0) + cardRows.length, returned: rows.length + cardRows.length },
       });
     } catch (err) {
       console.error("[admin/payouts] error", err?.message || err, err?.stack);

@@ -8584,6 +8584,8 @@
         var transactions = arrayOf(data && data.transactions);
         var paid = /success|paid|completed|settled/i.test(String(payout.status || ''));
         var pendingFees = payout.feeBreakdownPending === true;
+        // a card machine payout is paid by WAPPoint, so its fee and reference carry WAPPoint's name
+        var viaWappoint = payout.provider === 'WAPPoint'; var feeName = viaWappoint ? 'WAPPoint fees' : 'Paystack fees';
         clear(body);
         var card = body.closest('.beta-detail-page');
         var detailLine = card && card.querySelector('.page-head p');
@@ -8600,11 +8602,11 @@
           var statusWord = paid ? 'Received' : /fail|revers|cancel/i.test(String(payout.status || '')) ? "Didn't go through" : 'On its way';
           var settlementCard = K.card('sunset', 'Settlement', [statusWord, payoutDateLabel(payout)].filter(Boolean).join(' · '),
             '<div class="close-num"><b class="num">' + (net == null ? '—' : K.money2(net)) + '</b><span>' + (paid ? 'paid to the church' : 'expected to the church') + '</span></div>' +
-            recordSum(K, [['Gross processed', K.money2(gross)], ['Paystack fees', pendingFees ? 'Pending' : K.money2(firstNumber([payout.providerFeeAmount],0))], ['ChurPay fees', pendingFees ? 'Pending' : K.money2(firstNumber([payout.platformFeeAmount],0))], ['Transactions', formatCount(transactions.length || payout.transactionCount || 0)]]) +
+            recordSum(K, [['Gross processed', K.money2(gross)], [feeName + (viaWappoint && payout.feeRate ? ' (' + payout.feeRate + '% + VAT)' : ''), pendingFees ? 'Pending' : K.money2(firstNumber([payout.providerFeeAmount],0))], ['ChurPay fees', pendingFees ? 'Pending' : K.money2(firstNumber([payout.platformFeeAmount],0))], ['Transactions', formatCount(transactions.length || payout.transactionCount || 0)]]) +
             (payout.failureReason ? recordFine(K, 'Paystack reported: ' + payout.failureReason) : '') +
             (pendingFees ? recordFine(K, 'Paystack has not sent the fee breakdown yet; fees show once the settlement report arrives.') : ''));
           var bankCard = K.card('sunset', 'Bank', payout.bankName || 'Bank details',
-            recordSum(K, [['Bank', payout.bankName], ['Account', payout.bankAccountLast4 ? 'ending ' + payout.bankAccountLast4 : ''], ['Recipient', payout.recipientName], ['Transfer code', payout.paystackTransferCode], ['Reference', payout.reference || payout.paystackReference], ['Status', labelize(payout.status || 'Unknown')]]) || recordFine(K, 'Paystack has not shared the bank details for this payout.'));
+            recordSum(K, [['Bank', payout.bankName], ['Account', payout.bankAccountLast4 ? 'ending ' + payout.bankAccountLast4 : ''], ['Recipient', payout.recipientName], [viaWappoint ? 'Reference' : 'Transfer code', payout.paystackTransferCode], ['Reference', payout.reference || payout.paystackReference], ['Status', labelize(payout.status || 'Unknown')]]) || recordFine(K, 'Paystack has not shared the bank details for this payout.'));
           var byFund = {}; transactions.forEach(function(tx){ var f = tx.fundName || tx.fundCode || 'Giving'; byFund[f] = (byFund[f] || 0) + firstNumber([tx.amount, tx.amountGross],0); });
           var funds = Object.keys(byFund).sort(function(a, b){ return byFund[b] - byFund[a]; });
           var giftsCard = K.card('sunset', 'Gifts', transactions.length ? formatCount(transactions.length) + ' gift' + (transactions.length === 1 ? '' : 's') + ' settled' : 'No gifts linked yet',
@@ -8615,7 +8617,7 @@
           renderMiniCard(body, [
             ['Status', labelize(payout.status || 'Unknown')],
             ['Gross processed', formatMoney(firstNumber([payout.grossProcessedAmount, payout.amountZar],0))],
-            ['Paystack fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.providerFeeAmount],0))],
+            [feeName, pendingFees ? 'Pending' : formatMoney(firstNumber([payout.providerFeeAmount],0))],
             ['ChurPay fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.platformFeeAmount],0))],
             [paid ? 'Net paid' : 'Expected net', payout.netToChurchAmount == null ? '-' : formatMoney(firstNumber([payout.netToChurchAmount],0))],
             ['Transactions', formatCount(transactions.length || payout.transactionCount || 0)]
@@ -8630,7 +8632,7 @@
           {label:'Fund', render:function(tx){ return tx.fundName || tx.fundCode || 'Giving'; }},
           {label:'Amount', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.amount, tx.amountGross],0)); }},
           {label:'ChurPay fee', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.platformFee, tx.platformFeeAmount],0)); }},
-          {label:'Paystack fee', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.providerFee, tx.providerFeeAmount],0)); }},
+          {label:(viaWappoint ? 'WAPPoint fee' : 'Paystack fee'), align:'right', render:function(tx){ return formatMoney(firstNumber([tx.providerFee, tx.providerFeeAmount],0)); }},
           {label:'Net', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.netToChurch, tx.churchNetAmount, tx.amount],0)); }}
         ], transactions, 'No transactions are linked to this payout yet.');
         enhanceResponsiveTables(body);

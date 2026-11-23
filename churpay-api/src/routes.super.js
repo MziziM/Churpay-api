@@ -1,3 +1,4 @@
+import { cardPayoutRow, listCardPayouts, mergePayoutRows } from "./card-giving-payments.js";
 import { applyOnboardingLook } from "./church-look.js";
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
 import { createOnboardingDocumentAsksRouter, listDocumentAsks } from "./routes.onboarding-document-asks.js";
@@ -8335,10 +8336,16 @@ router.get("/payouts", requireSuperAdmin, supportFocus("churchId", "churchSearch
       if (row.status === "PENDING") summary.pending = { count: Number(row.count || 0), totalZar };
     }
 
+    // card machine payouts (paid by WAPPoint) sit in the same list, under the same filters
+    const cardAll = offset === 0 && (status === "ALL" || status === "SUCCESS") ? await listCardPayouts(db, { limit: 100 }).catch(() => []) : [];
+    const dayKey = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+    const search = churchSearch.toLowerCase();
+    const cardRows = cardAll.filter((p) => (!search || String(p.churchName || "").toLowerCase().includes(search))
+      && (!from || p.paidOn >= dayKey(from)) && (!to || p.paidOn <= dayKey(to)));
     return res.json({
-      payouts: rows.map(serializeSuperPayout),
+      payouts: mergePayoutRows(rows.map(serializeSuperPayout), cardRows.map(cardPayoutRow)),
       summary,
-      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      meta: { limit, offset, count: Number(countRow.count || 0) + cardRows.length, returned: rows.length + cardRows.length },
     });
   } catch (err) {
     console.error("[super/payouts] error", err?.message || err, err?.stack);
