@@ -1886,8 +1886,9 @@ function startPayoutReconciliationLoop() {
   scheduleDailySast(run, 2, 0);
 }
 
-// WAPPoint's record of each card gift and payout against ours, nightly at 02:15 (2026-11-09). Off until the servers
-// have WAPPOINT_CHECK_ENABLED=1 and WAPPOINT_API_TOKEN.
+// WAPPoint's record of each card gift and payout against ours, nightly at 02:15 (2026-11-09), and again at 12:30
+// (2026-11-23): WAPPoint loads a day's sales the next business day at about 11:00, so the midday run matches them the
+// same day instead of the night after. Off until the servers have WAPPOINT_CHECK_ENABLED=1 and WAPPOINT_API_TOKEN.
 function startWappointCheckLoop() {
   if (!wappointCheckConfig().ready) return;
   const run = async () => {
@@ -1895,6 +1896,7 @@ function startWappointCheckLoop() {
     catch (err) { console.error("[jobs] wappoint check failed", err?.message || err); }
   };
   scheduleDailySast(run, 2, 15);
+  scheduleDailySast(run, 12, 30);
 }
 
 // Paystack's record of each gift against ours, nightly at 03:30 (batch 3, 2026-10-09)

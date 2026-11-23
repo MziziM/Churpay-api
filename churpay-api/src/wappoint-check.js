@@ -6,8 +6,8 @@
 //   Approved, not recorded  WAPPoint approved the sale but the gift is still waiting in Churpay (a lost notice). The owner
 //                        presses "Record it" after looking; it is never recorded on its own.
 //   Not taken in Churpay WAPPoint has an approved sale that no Churpay gift matches (taken in WAPPoint's own app).
-//   Not at WAPPoint      A recorded card gift WAPPoint has no sale for, two days on. Never removed on its own: it may
-//                        already be on an 18A certificate.
+//   Not at WAPPoint      A recorded card gift WAPPoint still has no sale for a full business day after it should have
+//                        loaded it. Never removed on its own: it may already be on an 18A certificate.
 // Payouts: WAPPoint's paid-out batches mark each gift "paid to the church" with the date.
 //
 // API (portal.wappoint.co.za › API Documentation, read 2026-11-09): Bearer token, scoped to the companies (CKEYs) it was
@@ -20,12 +20,33 @@
 // matched to its gift by amount and time (the sale is stamped 5 to 15 seconds after the gift is made).
 // paid-transactions/details answers { success, payment_date, payment_reference, transactions: [], statements: [] }.
 //
+// WAPPoint's own timing (their answer, 2026-11-23): a sale is on PayCloud at once, and on WAPPoint's portal and this
+// API "the following business day, around 11am", after they import the bank's files. So the check also runs at 12:30
+// (Sunday's gifts are matched on Monday, not Tuesday), and "Not at WAPPoint" counts business days: a Friday evening
+// gift is only loaded on Monday at 11:00, and two calendar days would have flagged it wrongly that morning.
+//
 // Off until the servers have WAPPOINT_CHECK_ENABLED=1 and WAPPOINT_API_TOKEN (a read-only token: Transactions and Paid
 // Transactions). WAPPOINT_API_BASE is for tests only.
 
+import { holidayName } from "./team-hours.js";
+
 export const WAPPOINT_API_BASE = "https://portal.wappoint.co.za/external/v1";
 export const MATCH_WINDOW_MS = 10 * 60 * 1000; // a WAPPoint sale and a Churpay gift within ten minutes of each other
-export const MISSING_AFTER_MS = 2 * 24 * 3600 * 1000; // a recorded gift WAPPoint still has no sale for after two days
+export const WAPPOINT_LOAD_HOUR_SAST = 11; // WAPPoint loads a day's sales the following business day at about 11:00
+const SAST_OFFSET_HOURS = 2;
+const saDay = (at) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+const dayAfter = (day) => new Date(Date.parse(`${day}T12:00:00Z`) + 24 * 3600 * 1000).toISOString().slice(0, 10);
+export function isBusinessDay(day) {
+  const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
+  return dow !== 0 && dow !== 6 && !holidayName(day);
+}
+const nextBusinessDay = (day) => { let d = dayAfter(day); while (!isBusinessDay(d)) d = dayAfter(d); return d; };
+const loadTimeOn = (day) => new Date(Date.parse(`${day}T00:00:00Z`) + (WAPPOINT_LOAD_HOUR_SAST - SAST_OFFSET_HOURS) * 3600 * 1000);
+// When WAPPoint should have a gift's sale: 11:00 on the business day after the gift.
+export function wappointLoadsBy(giftAt) { return loadTimeOn(nextBusinessDay(saDay(giftAt))); }
+// When a gift with no sale becomes "Not at WAPPoint": one more business day on, so the midday and the night check
+// have both had their turn first.
+export function wappointMissingFrom(giftAt) { return loadTimeOn(nextBusinessDay(nextBusinessDay(saDay(giftAt)))); }
 export const PAYOUT_DAYS = 7; // payout dates read each night (WAPPoint pays by date)
 const MAX_PAGES = 50;
 
@@ -315,8 +336,9 @@ export async function listWappointIssues(db, { now = new Date() } = {}) {
         and pi.wappoint_check_reviewed_at is null
         and not exists (select 1 from wappoint_transactions w where w.payment_intent_id = pi.id)
       order by pi.created_at desc limit 200`,
-    [new Date(now.getTime() - MISSING_AFTER_MS)]
+    [new Date(now.getTime() - 24 * 3600 * 1000)] // never sooner than a day; the business-day rule is applied below
   );
+  const overdue = missing.filter((g) => now.getTime() >= wappointMissingFrom(g.at).getTime());
   return [
     ...sales.map((s) => ({
       kind: s.giftId ? "approved-not-recorded" : "not-in-churpay",
@@ -326,9 +348,9 @@ export async function listWappointIssues(db, { now = new Date() } = {}) {
         : "An approved WAPPoint sale no Churpay card gift matches (taken outside the Churpay app?)",
       cardLast4: s.cardLast4, wappointId: s.wappointId,
     })),
-    ...missing.map((g) => ({
+    ...overdue.map((g) => ({
       kind: "not-at-wappoint", id: String(g.id), churchId: g.churchId, churchName: g.churchName, amount: g.amount, at: g.at,
-      detail: "A recorded card gift WAPPoint has no sale for after two days", reference: g.reference,
+      detail: "A recorded card gift WAPPoint still has no sale for, a business day after it loads its sales", reference: g.reference,
     })),
   ];
 }

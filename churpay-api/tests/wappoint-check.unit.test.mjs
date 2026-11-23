@@ -117,3 +117,27 @@ test("sales saved before a field was known are read again from WAPPoint's own co
   assert.match(source, /payment_intent_id is null and \(occurred_at is null or status_raw is null\)/);
   assert.match(source, /readWappointRow\(u\.raw \|\| \{\}\)/);
 });
+
+// WAPPoint, 2026-11-23: sales reach its API "the following business day, around 11am".
+test("Not at WAPPoint counts business days from WAPPoint's 11:00 load, and the check also runs at midday", async () => {
+  const { wappointLoadsBy, wappointMissingFrom, isBusinessDay } = await import("../src/wappoint-check.js");
+  const iso = (d) => d.toISOString();
+  // Sunday 22 Nov 2026 09:44 SAST: loaded Monday 11:00, flagged from Tuesday 11:00
+  assert.equal(iso(wappointLoadsBy("2026-11-22T07:44:11Z")), "2026-11-23T09:00:00.000Z");
+  assert.equal(iso(wappointMissingFrom("2026-11-22T07:44:11Z")), "2026-11-24T09:00:00.000Z");
+  // Friday evening 20 Nov: loaded Monday 11:00 (two calendar days would have flagged it on Monday at 02:15)
+  assert.equal(iso(wappointLoadsBy("2026-11-20T17:00:00Z")), "2026-11-23T09:00:00.000Z");
+  assert.equal(iso(wappointMissingFrom("2026-11-20T17:00:00Z")), "2026-11-24T09:00:00.000Z");
+  // a gift at 23:30 SAST belongs to that South African day, not the next
+  assert.equal(iso(wappointLoadsBy("2026-11-24T21:30:00Z")), "2026-11-25T09:00:00.000Z");
+  // public holidays are not business days: Tuesday 15 Dec 2026 → Thursday 17 Dec (the 16th is a holiday)
+  assert.equal(isBusinessDay("2026-12-16"), false);
+  assert.equal(iso(wappointLoadsBy("2026-12-15T08:00:00Z")), "2026-12-17T09:00:00.000Z");
+  // Thursday before Easter 2027 (25 March): Good Friday and Family Day are off → Tuesday 30 March
+  assert.equal(iso(wappointLoadsBy("2027-03-25T16:00:00Z")), "2027-03-30T09:00:00.000Z");
+
+  const source = await src("src/wappoint-check.js");
+  assert.match(source, /missing\.filter\(\(g\) => now\.getTime\(\) >= wappointMissingFrom\(g\.at\)\.getTime\(\)\)/);
+  const index = await src("src/index.js");
+  assert.match(index, /scheduleDailySast\(run, 2, 15\);\s+scheduleDailySast\(run, 12, 30\);/);
+});
