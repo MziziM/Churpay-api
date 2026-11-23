@@ -2345,7 +2345,7 @@
 
         var grid=make('div','row c-2 sales-crm-lead-grid');
         var next=make('div','card'); next.appendChild(make('h3','','Next step'));
-        if(state.ai&&!closed(lead)){ var briefList=make('div','rows'); briefList.style.margin='0 0 12px'; briefList.appendChild(briefRow(lead)); next.appendChild(briefList); }
+        if(state.ai&&!closed(lead)){ var briefList=make('div','rows sales-crm-notes'); briefList.style.margin='0 0 12px'; briefList.appendChild(briefRow(lead)); next.appendChild(briefList); }
         var lead1=make('div','lead'); lead1.appendChild(make('b','',lead.nextStep||'Nothing planned')); next.appendChild(lead1);
         var when=make('div','sub'); when.appendChild(statusNode(lead.status)); if(lead.nextStepAt) when.appendChild(document.createTextNode('  '+whenLabel(lead.nextStepAt))); next.appendChild(when);
         if(lead.sequence==='AFTER_DEMO'){ var sq=make('p','beta-form-help sales-crm-seq'); sq.appendChild(icon('route-2')); sq.appendChild(document.createTextNode(' Follow-up after the demo · step '+(Number(lead.sequenceStep||0)+1)+' of 3. The next step comes by itself when this one is done.')); next.appendChild(sq); }
@@ -2474,7 +2474,7 @@
         body.appendChild(kitCard(lead, data.hardware||[]));
 
         var timeline=make('div','card'); timeline.appendChild(make('h3','','Timeline')); timeline.appendChild(make('div','sub',acts.length?acts.length+' entr'+(acts.length===1?'y':'ies')+', newest first':'Nothing logged yet'));
-        var tl=make('div','rows');
+        var tl=make('div','rows sales-crm-notes'); // what was said is the point of the row: read at body size (2026-11-23)
         // a comment on the church itself, even when nothing is logged yet (founder 2026-10-08); it is not contact, so the
         // status and next step stay as they are; the rep or the owner is told
         var cbox=make('div','sales-crm-comment-box'); var cta=document.createElement('textarea'); cta.rows=2; cta.maxLength=2000; cta.placeholder=lead.ownerEmail&&state.role==='OWNER'?'Write a comment for '+(lead.ownerName||'the rep')+'…':'Write a comment about this church…'; cta.setAttribute('aria-label','Comment on this church');
