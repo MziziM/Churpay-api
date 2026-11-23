@@ -1955,7 +1955,7 @@
         var list=make('div','sales-crm-agenda'); var lastDay='';
         // one line per church per day (founder 2026-11-13: 'in activity group them into one'): the newest entry's time and
         // rep on the left, then every call, message, visit and note for that church that day, newest first
-        var groups=[], byKey={};
+        var groups=[], byKey={}, demoShown={};
         d.items.forEach(function(a){ var key=ymd(new Date(a.at))+'|'+(a.leadId||a.id); var g=byKey[key]; if(g) g.push(a); else { g=byKey[key]=[a]; groups.push(g); } });
         function hm(at){ return new Date(at).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'}); }
         groups.forEach(function(g){
@@ -1973,7 +1973,16 @@
             step.appendChild(head); if((e.chat||[]).length) step.appendChild(chatView(e.chat,e.at));
             // a finished demo shows as its parts here too (founder 2026-11-23: "yes do the same")
             var dn=e.kind==='DEMO'?parseDemoNote(e.note,e.at):null;
-            if(dn){ step.classList.add('sales-crm-demo'); head.lastChild.textContent=' '+when+'Demo done'; demoPieces(dn).forEach(function(n){ step.appendChild(n); }); if(dn.words) step.appendChild(make('small','',dn.words)); }
+            if(dn){ step.classList.add('sales-crm-demo'); head.lastChild.textContent=' '+when+'Demo done'; demoPieces(dn).forEach(function(n){ step.appendChild(n); }); if(dn.words) step.appendChild(make('small','',dn.words));
+              // the next move, as on the church's page ("yes"): on the newest demo of each church in this list; each
+              // opens the church with that logging form ready
+              if(e.leadId&&!demoShown[e.leadId]){ demoShown[e.leadId]=true;
+                var go=make('div','sales-crm-quick');
+                [['CALL','REACHED','Called','phone',' Call them'],['WHATSAPP','REACHED','WhatsApp sent','brand-whatsapp',' WhatsApp'],['NOTE',null,'Note','note',' Add a note']].forEach(function(x){
+                  var gb=make('button','btn ghost'); gb.type='button'; gb.appendChild(icon(x[3])); gb.appendChild(document.createTextNode(x[4]));
+                  gb.addEventListener('click',function(ev){ ev.stopPropagation(); openLead(e.leadId,{log:[x[0],x[1],x[2]]}); }); go.appendChild(gb);
+                });
+                step.appendChild(go); } }
             else if(e.note) step.appendChild(make('small','',e.note));
             // reactions under what happened (2026-10-19); the entry's own rep is e.repEmail
             var rbar=reactionBar({id:e.id,kind:e.kind,actorEmail:e.repEmail,reactions:e.reactions}, state.me&&state.me.email); if(rbar) step.appendChild(rbar);

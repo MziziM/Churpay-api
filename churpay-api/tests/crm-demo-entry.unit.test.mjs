@@ -56,3 +56,8 @@ test("CRM, Activity shows a finished demo as the same pieces", () => {
   // any other note on that tab is shown as it was written
   assert.match(crm, /else if\(e\.note\) step\.appendChild\(make\('small','',e\.note\)\);/);
 });
+
+test("the newest demo of each church on Activity carries Call them, WhatsApp and Add a note", () => {
+  assert.match(crm, /if\(e\.leadId&&!demoShown\[e\.leadId\]\)\{ demoShown\[e\.leadId\]=true;/);
+  assert.match(crm, /openLead\(e\.leadId,\{log:\[x\[0\],x\[1\],x\[2\]\]\}\);/);
+});
