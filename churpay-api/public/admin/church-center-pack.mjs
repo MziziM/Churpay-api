@@ -8,59 +8,70 @@ import { parseCsv } from "/admin/import-format.mjs";
 const normal = (x) => String(x || "").toLowerCase().replace(/[_\-./()]/g, " ").replace(/\s+/g, " ").trim();
 const slug = (x) => normal(x).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "x";
 
+// Disciple Soft and other South African apps (founder 2026-11-24: Faith Tabernacle moves from Disciple Soft →
+// "please build around disciple soft"). Its exports are not published, so these are the headings such apps use:
+// Member No, Surname, Cell Number, Cell Group, Branch, Contribution Type, Receipt No. Any heading not named here
+// still comes across, kept on the person's profile.
+const MEMBER_NO = ["member no", "member number", "membership no", "membership number", "member id", "member code", "member #", "membership id"];
+const PHONES = ["cell number", "cell no", "cellphone number", "cell phone number", "cellphone no", "contact number", "contact no", "mobile number", "mobile no", "telephone", "tel", "whatsapp", "whatsapp number", "phone no"];
+const CELL_GROUP = ["cell group", "cell group name", "cell name", "home cell", "home cell group", "life group", "small group", "care group", "fellowship", "fellowship group"];
 const COLUMNS = {
   people: {
-    id: ["person id", "people id", "planning center id", "id"],
-    firstName: ["first name", "given name"],
-    lastName: ["last name", "surname", "family name"],
-    fullName: ["name", "full name"],
+    id: ["person id", "people id", "planning center id", ...MEMBER_NO, "id"],
+    firstName: ["first name", "first names", "firstname", "given name", "given names"],
+    lastName: ["last name", "surname", "family name", "lastname"],
+    fullName: ["name", "full name", "full names", "member name", "member", "names", "name and surname", "name & surname", "name surname"],
+    cellGroup: CELL_GROUP,
+    cellLeader: ["cell leader", "cell group leader", "group leader"],
+    joined: ["date joined", "join date", "joined", "membership date", "date of joining", "member since"],
     nickname: ["nickname", "goes by"],
     gender: ["gender", "sex"],
-    birthdate: ["birthdate", "birthday", "date of birth", "dob"],
-    membership: ["membership", "membership status", "membership type"],
+    birthdate: ["birthdate", "birthday", "date of birth", "dob", "birth date", "d o b"],
+    membership: ["membership", "membership status", "membership type", "member type", "member status", "membership category"],
     status: ["status", "people status", "person status"],
-    email: ["email", "primary email", "home email", "email address", "primary email address"],
-    phone: ["mobile phone", "mobile phone number", "mobile", "primary phone", "phone", "phone number", "cell phone", "cellphone", "home phone"],
-    householdId: ["household id", "household ids", "primary household id"],
-    householdName: ["household name", "household names", "household"],
-    householdPrimary: ["household primary contact", "household primary contact id", "primary contact", "primary contact id"],
-    campus: ["campus", "campus name", "primary campus"],
+    email: ["email", "primary email", "home email", "email address", "primary email address", "e mail", "e mail address"],
+    phone: ["mobile phone", "mobile phone number", "mobile", "primary phone", "phone", "phone number", "cell phone", "cellphone", ...PHONES, "home phone"],
+    householdId: ["household id", "household ids", "primary household id", "family id", "family no", "family number"],
+    householdName: ["household name", "household names", "household", "family"],
+    householdPrimary: ["household primary contact", "household primary contact id", "primary contact", "primary contact id", "family head", "head of family", "head of household"],
+    campus: ["campus", "campus name", "primary campus", "branch", "branch name", "assembly", "congregation", "site"],
     child: ["child", "is child", "child?"],
     grade: ["grade", "school grade"],
     school: ["school", "school name"],
     medical: ["medical notes", "medical", "allergies", "allergy notes"],
-    street: ["address street", "home address street", "street", "address line 1", "address"],
-    city: ["address city", "home address city", "city"],
+    street: ["address street", "home address street", "street", "address line 1", "address", "residential address", "home address", "physical address", "street address"],
+    city: ["address city", "home address city", "city", "suburb", "town"],
     province: ["address state", "home address state", "state", "province"],
     postal: ["address zip", "home address zip", "zip", "postal code", "postcode"],
     createdAt: ["created at", "created"],
   },
   groups: {
     groupId: ["group id"],
-    groupName: ["group name", "group"],
+    groupName: ["group name", "group", ...CELL_GROUP, "cell"],
     groupType: ["group type", "type"],
-    personId: ["person id", "member id", "people id", "id"],
-    firstName: ["first name"],
-    lastName: ["last name"],
-    fullName: ["name", "full name", "member name", "person name"],
-    email: ["email", "primary email"],
-    phone: ["mobile phone", "phone", "phone number"],
-    role: ["role", "membership role", "group role", "member role"],
+    personId: ["person id", "member id", "people id", ...MEMBER_NO, "id"],
+    firstName: ["first name", "first names", "firstname"],
+    lastName: ["last name", "surname", "lastname"],
+    fullName: ["name", "full name", "full names", "member name", "person name", "member", "names"],
+    email: ["email", "primary email", "email address"],
+    phone: ["mobile phone", "phone", "phone number", "mobile", "cellphone", "cell phone", ...PHONES],
+    role: ["role", "membership role", "group role", "member role", "cell role"],
     joinedAt: ["joined at", "joined", "date joined"],
-    leader: ["leader", "group leader", "leaders"],
+    leader: ["leader", "group leader", "leaders", "cell leader", "cell group leader", "leader name"],
     description: ["description", "group description"],
   },
   donations: {
-    id: ["donation id", "gift id", "id"],
-    receivedAt: ["received at", "received", "date received", "donation date", "date", "created at"],
-    personId: ["person id", "donor id", "people id"],
-    donorName: ["person name", "donor name", "donor", "name", "full name"],
-    firstName: ["first name"],
-    lastName: ["last name"],
-    email: ["email", "donor email", "primary email"],
-    fund: ["fund", "fund name", "designation", "designation fund"],
-    amount: ["amount", "designation amount", "total", "amount cents"],
-    method: ["payment method", "method", "payment type", "source"],
+    id: ["donation id", "gift id", "receipt no", "receipt number", "receipt", "receipt #", "transaction id", "transaction no", "id"],
+    receivedAt: ["received at", "received", "date received", "donation date", "date", "date paid", "payment date", "transaction date", "contribution date", "date captured", "giving date", "created at"],
+    personId: ["person id", "donor id", "people id", ...MEMBER_NO],
+    donorName: ["person name", "donor name", "donor", "name", "full name", "full names", "member name", "member", "contributor", "giver", "names"],
+    firstName: ["first name", "first names", "firstname"],
+    lastName: ["last name", "surname", "lastname"],
+    email: ["email", "donor email", "primary email", "email address"],
+    phone: ["mobile phone", "phone", "phone number", "mobile", "cellphone", "cell phone", ...PHONES],
+    fund: ["fund", "fund name", "designation", "designation fund", "contribution type", "giving type", "offering type", "contribution", "category", "type", "account", "income type"],
+    amount: ["amount", "designation amount", "amount paid", "amount r", "amount zar", "contribution amount", "total amount", "value", "total", "amount cents"],
+    method: ["payment method", "method", "payment type", "payment mode", "mode of payment", "mode", "paid by", "paid via", "channel", "source"],
     status: ["payment status", "status"],
     fee: ["fee", "processing fee", "fees"],
     batch: ["batch", "batch name", "batch id"],
@@ -126,19 +137,29 @@ function pickColumns(headers, spec) {
   return found;
 }
 
-/** Which Church Center export is this? Judged from the headers alone. */
+/** Which export is this? Judged from the headers alone. */
 export function detectExport(headers) {
   const h = new Set(headers.map(normal));
   const has = (...names) => names.some((n) => h.has(n));
-  if (has("amount", "designation amount") && has("fund", "fund name", "designation", "received at", "donation id", "payment method")) return "donations";
-  if (has("group name", "group id") && has("role", "membership role", "group role", "person id", "member id", "first name")) return "groups";
+  const any = (list) => list.some((n) => h.has(n));
+  const P = COLUMNS.people, D = COLUMNS.donations;
+  const named = any(P.firstName) || any(P.lastName) || any(P.fullName);
+  // a pledge list is promises, not gifts: it must never be read as giving
+  if ([...h].some((x) => /\bpledge/.test(x))) return "pledges";
+  if (any(D.amount) && (has("fund", "fund name", "designation", "received at", "donation id", "payment method") || any(D.receivedAt) || any(D.id.filter((x) => x !== "id")) || has("contribution type", "giving type", "offering type"))) return "donations";
   if (has("household id", "household name") && !has("first name", "last name", "email", "birthdate") && has("primary contact id", "member ids", "people ids")) return "households";
+  // A members list with a Cell Group or Department column is still the members list: it carries the person's own
+  // details (two or more of gender, birth date, address, membership, ID number, marital status and the like).
+  const personal = [any(P.gender), any(P.birthdate), any(P.street), any(P.membership), any(P.joined), has("id number", "id no", "identity number"), has("marital status"), has("title"), has("occupation"), any(P.email) && any(P.phone)].filter(Boolean).length;
+  if (named && personal >= 2) return "people";
+  const groupCol = has("group name", "group id", "group", ...CELL_GROUP) || (h.has("cell") && (any(PHONES) || has("phone", "mobile", "cellphone", "mobile phone")));
+  if (groupCol && (has("role", "membership role", "group role", "person id", "member id") || named || any(MEMBER_NO))) return "groups";
   const dated = has("service date", "plan date", "date", "sort date", "service day");
   const teamCol = has("team", "team name", "ministry", "department", "serving team", "service team", "rota");
   const positionCol = has("position", "position name", "team position", "role", "instrument", "serving role", "job");
   if (dated && (has("item", "item title", "item name", "song", "song title", "element", "segment") || (teamCol && positionCol))) return "plans";
   if (teamCol && (positionCol || has("first name", "name", "full name", "person name", "volunteer", "email"))) return "serving";
-  if (has("first name", "last name", "name", "full name") && has("email", "primary email", "mobile phone", "phone", "birthdate", "household id", "household name", "person id", "membership")) return "people";
+  if (named && (any(P.email) || any(P.phone) || any(P.birthdate) || any(P.householdId) || any(P.householdName) || any(P.id.filter((x) => x !== "id")) || any(P.membership) || any(P.gender))) return "people";
   return null;
 }
 
@@ -152,6 +173,8 @@ function ymd(y, m, d) {
 export function parseDate(value, format = "MDY") {
   const v = String(value || "").trim();
   if (!v) return null;
+  // an Excel sheet keeps a date as a day number (45000 is 2023-03-15)
+  if (/^\d{4,5}(\.\d+)?$/.test(v) && +v >= 3654 && +v <= 73050) return new Date(Math.round((Math.floor(+v) - 25569) * 86400000)).toISOString().slice(0, 10);
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
   if (m) return ymd(+m[1], +m[2], +m[3]);
   m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/.exec(v);
@@ -181,6 +204,7 @@ export function parseAmount(value) {
   if (!/^-?\d+(\.\d{1,2})?$/.test(cleaned)) return null;
   return Number(cleaned);
 }
+const digits = (x) => String(x || "").replace(/\D/g, "").slice(-9);
 const truthy = (v) => /^(true|yes|y|1|x|child)$/i.test(String(v || "").trim());
 const ageOn = (birth, today = new Date()) => {
   if (!birth) return null;
@@ -201,6 +225,18 @@ function personName(src, col) {
 
 function convertPeople(parsed, options, out) {
   const col = pickColumns(parsed.headers, COLUMNS.people);
+  // "Name | Surname": the Name column is the first name
+  if (col.fullName && col.lastName && !col.firstName && normal(col.fullName) !== "full name" && normal(col.fullName) !== "full names") { col.firstName = col.fullName; delete col.fullName; }
+  // A bare "Cell" heading is a phone number in most South African sheets and a cell group in Disciple Soft: the
+  // cells themselves say which.
+  const bareCell = parsed.headers.find((x) => normal(x) === "cell");
+  if (bareCell) {
+    const idx = parsed.headers.indexOf(bareCell);
+    const filled = parsed.rows.map((r) => String(r[idx] || "").trim()).filter(Boolean);
+    const numbers = filled.filter((x) => x.replace(/\D/g, "").length >= 9).length;
+    if (filled.length && numbers >= filled.length / 2) { if (!col.phone) col.phone = bareCell; }
+    else if (!col.cellGroup) col.cellGroup = bareCell;
+  }
   const usedHeaders = new Set(Object.values(col));
   if (!col.firstName && !col.fullName) throw new Error("The People export needs a First Name or Name column.");
   if (!col.id) out.warnings.push("The People export has no Person ID column, so email, phone or name is used as the source ID. Include Person ID for a repeatable import.");
@@ -225,6 +261,8 @@ function convertPeople(parsed, options, out) {
       medical: col.medical ? src[col.medical] : "",
       membership: col.membership ? src[col.membership] : "", status: col.status ? src[col.status] : "",
       gender: col.gender ? src[col.gender] : "", nickname: col.nickname ? src[col.nickname] : "",
+      cellGroup: col.cellGroup ? src[col.cellGroup] : "", cellLeader: col.cellLeader ? src[col.cellLeader] : "",
+      joined: col.joined ? parseDate(src[col.joined], options.dateFormat) || src[col.joined] : "",
       address: [col.street && src[col.street], col.city && src[col.city], col.province && src[col.province], col.postal && src[col.postal]].filter(Boolean).join(", "),
       extra: Object.fromEntries(Object.entries(src).filter(([k, v]) => !usedHeaders.has(k) && v)),
     };
@@ -261,7 +299,15 @@ function convertPeople(parsed, options, out) {
     if (p.nickname) customFields.nickname = p.nickname;
     if (p.address) customFields.address = p.address;
     if (p.school) customFields.school = p.school;
-    customFields.source = "Church Center";
+    if (p.joined) customFields.joined = p.joined;
+    customFields.source = options.sourceName || "Church Center";
+    // the member's cell group, from the members list itself
+    if (p.cellGroup) {
+      const gid = "g:" + slug(p.cellGroup);
+      const leads = !!p.cellLeader && (truthy(p.cellLeader) || normal(p.cellLeader) === normal(p.name));
+      out.group(gid, { name: p.cellGroup, leaderId: leads ? p.id : "", leaderName: leads || truthy(p.cellLeader) ? "" : p.cellLeader });
+      out.push("group_member", gid + ":" + p.id, { groupId: gid, personId: p.id, role: leads ? "LEADER" : "MEMBER" });
+    }
     out.push("profile", "profile:" + p.id, {
       personId: p.id,
       householdName: (hh && hh.name) || p.householdName || "",
@@ -289,28 +335,27 @@ function convertPeople(parsed, options, out) {
 function convertGroups(parsed, options, out) {
   const col = pickColumns(parsed.headers, COLUMNS.groups);
   if (!col.groupName && !col.groupId) throw new Error("The Groups export needs a Group Name column.");
-  const groups = new Map();
   let skipped = 0;
   for (const [index, values] of parsed.rows.entries()) {
     const src = rowObject(parsed.headers, values);
     const gname = col.groupName ? src[col.groupName] : "";
     const gid = (col.groupId && src[col.groupId]) || (gname ? "g:" + slug(gname) : "");
     if (!gid) { out.warnings.push(`Groups row ${index + 2} has no group and was skipped.`); continue; }
-    if (!groups.has(gid)) {
-      groups.set(gid, { name: gname || gid, type: col.groupType ? src[col.groupType] : "", description: col.description ? src[col.description] : "", leaderId: "" });
-    }
+    const leaderCell = col.leader ? src[col.leader] : "";
+    const name = personName(src, col);
+    out.group(gid, { name: gname || gid, type: col.groupType ? src[col.groupType] : "", description: col.description ? src[col.description] : "" });
+    // the member: by ID, email or phone as before, and by name when that is all the file has
     const pid = (col.personId && src[col.personId]) || (col.email && src[col.email] ? src[col.email].toLowerCase() : "") || (col.phone && src[col.phone]) || "";
-    if (!pid) { skipped += 1; continue; }
+    const person = pid && (!name || out.peopleIndex.ids.has(pid)) ? pid : resolvePerson(src, col, out, options, `Groups row ${index + 2}`) || pid;
     const role = col.role ? src[col.role] : "";
-    const isLeader = /leader|admin|owner|coordinator/i.test(role) || (col.leader && truthy(src[col.leader]));
-    if (isLeader && !groups.get(gid).leaderId) groups.get(gid).leaderId = pid;
-    out.push("group_member", gid + ":" + pid, { groupId: gid, personId: pid, role: isLeader ? "LEADER" : "MEMBER", joinedAt: col.joinedAt ? parseDate(src[col.joinedAt], options.dateFormat) : undefined });
+    const isLeader = /leader|admin|owner|coordinator/i.test(role) || (!!leaderCell && (truthy(leaderCell) || (!!name && normal(leaderCell) === normal(name))));
+    // "Cell Leader" holding somebody else's name names the group's leader
+    if (leaderCell && !truthy(leaderCell) && !isLeader) out.group(gid, { leaderName: leaderCell });
+    if (!person) { skipped += 1; continue; }
+    if (isLeader) out.group(gid, { leaderId: person });
+    out.push("group_member", gid + ":" + person, { groupId: gid, personId: person, role: isLeader ? "LEADER" : "MEMBER", joinedAt: col.joinedAt ? parseDate(src[col.joinedAt], options.dateFormat) : undefined });
   }
-  for (const [gid, g] of groups) {
-    out.push("group", gid, { name: g.name, description: [g.type, g.description].filter(Boolean).join(" · "), leaderId: g.leaderId || undefined });
-  }
-  if (skipped) out.warnings.push(`${skipped} group membership row${skipped === 1 ? "" : "s"} had no Person ID, email or phone and were skipped.`);
-  out.groups = groups.size;
+  if (skipped) out.warnings.push(`${skipped} group membership row${skipped === 1 ? "" : "s"} had no Person ID, email, phone or name and were skipped.`);
 }
 
 function convertDonations(parsed, options, out) {
@@ -326,14 +371,20 @@ function convertDonations(parsed, options, out) {
     if (status && !/paid|succe|complete|settled|cleared|received|posted/i.test(status)) { unpaid += 1; continue; }
     const when = parseWhen(src[col.receivedAt], options.dateFormat);
     if (!when) { out.warnings.push(`Giving row ${index + 2}: date "${src[col.receivedAt]}" was not understood and was skipped.`); continue; }
-    const pid = col.personId ? src[col.personId] : "";
+    const donorName = (col.donorName && src[col.donorName]) || [col.firstName && src[col.firstName], col.lastName && src[col.lastName]].filter(Boolean).join(" ");
+    let pid = col.personId ? src[col.personId] : "";
+    // no ID on the gift: the giver is found in the People file by email, phone or name
+    if (!pid) {
+      const email = col.email ? String(src[col.email] || "").toLowerCase().trim() : "";
+      const phone = col.phone ? digits(src[col.phone]) : "";
+      pid = (email && out.peopleIndex.email.get(email)) || (phone && out.peopleIndex.phone.get(phone)) || (donorName && out.peopleIndex.name.get(normal(donorName))) || "";
+    }
     if (!pid) unlinked += 1;
     const wasRefunded = col.refunded ? truthy(src[col.refunded]) || /\d/.test(src[col.refunded]) : false;
     if (wasRefunded) refunded += 1;
     const fund = col.fund ? src[col.fund] : "";
     const method = col.method ? src[col.method] : "";
     const batch = col.batch ? src[col.batch] : "";
-    const donorName = (col.donorName && src[col.donorName]) || [col.firstName && src[col.firstName], col.lastName && src[col.lastName]].filter(Boolean).join(" ");
     const id = (col.id && src[col.id]) || slug([when, pid || donorName, amount, fund].join(" "));
     out.push("gift_history", id, {
       personId: pid || undefined,
@@ -355,13 +406,12 @@ function convertDonations(parsed, options, out) {
     count += 1;
   }
   if (unpaid) out.warnings.push(`${unpaid} donation${unpaid === 1 ? "" : "s"} that never settled (pending or failed) were left out.`);
-  if (unlinked) out.warnings.push(`${unlinked} donation${unlinked === 1 ? "" : "s"} carry no Person ID and will be kept as unlinked history.`);
+  if (unlinked) out.warnings.push(`${unlinked} donation${unlinked === 1 ? "" : "s"} could not be tied to a person in the People file and will be kept as unlinked history.`);
   if (refunded) out.warnings.push(`${refunded} refunded donation${refunded === 1 ? "" : "s"} are kept and marked refunded; they do not count in the total.`);
   out.gifts = count;
   out.giftTotal = Math.round(total * 100) / 100;
 }
 
-const digits = (x) => String(x || "").replace(/\D/g, "").slice(-9);
 /** The person a Serving or Plans row means: the People file's person (by ID, email, phone or name), else a new
  *  person row that links to the member already on Churpay with that email or phone. */
 function resolvePerson(src, col, out, options, label) {
@@ -500,22 +550,60 @@ function convertHouseholds(parsed, options, out) {
   out.warnings.push(`${n} household record${n === 1 ? "" : "s"} read; household names on the People export take precedence.`);
 }
 
+/** Every line of a CSV as cells. Excel in South Africa often saves with semicolons, so the first line decides. */
+export function csvRows(text) {
+  const value = String(text || "").replace(/^\uFEFF/, "");
+  const first = value.split(/\r?\n/).find((l) => l.trim()) || "";
+  const outside = first.replace(/"[^"]*"/g, "");
+  const sep = (outside.match(/;/g) || []).length > (outside.match(/,/g) || []).length ? ";" : (outside.match(/\t/g) || []).length > (outside.match(/,/g) || []).length ? "\t" : ",";
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i];
+    if (quoted) { if (c === '"' && value[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c; }
+    else if (c === '"' && !cell) quoted = true;
+    else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && value[i + 1] === "\n") i++; row.push(cell); if (row.some((x) => x.trim())) rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  row.push(cell); if (row.some((x) => x.trim())) rows.push(row);
+  return rows;
+}
+/** Rows → { headers, rows, kind }. A report often has its title and date above the headings: the headings are the
+ *  first of the top lines this move recognises. Blank or repeated headings are given a name so nothing is lost. */
+export function tableOf(allRows) {
+  const lines = (allRows || []).map((r) => (r || []).map((x) => (x == null ? "" : String(x).trim())));
+  if (!lines.length) throw new Error("This file is empty.");
+  let at = 0, kind = detectExport(lines[0]);
+  for (let i = 1; !kind && i < Math.min(lines.length, 15); i++) { const k = detectExport(lines[i]); if (k) { kind = k; at = i; } }
+  const seen = new Set();
+  const headers = lines[at].map((x, i) => { let name = x || `Column ${i + 1}`; let k = 2; while (seen.has(name.toLowerCase())) name = `${x || `Column ${i + 1}`} ${k++}`; seen.add(name.toLowerCase()); return name; });
+  const rows = lines.slice(at + 1).filter((r) => r.some(Boolean)).map((r) => headers.map((_, i) => r[i] || ""));
+  return { headers, rows, kind };
+}
+
 /**
- * files: [{ name, text }] — every CSV the church exported. Returns { rows, kinds, summary, warnings }.
+ * files: [{ name, text }] or [{ name, rows }] (an Excel sheet read on the server) — every file the church exported.
+ * Returns { rows, kinds, summary, warnings }.
  * rows are ordered the way the framework applies them (campus → person → profile → child → group → group_member → history).
  */
 export function convertPack(files, options = {}) {
-  const opts = { dateFormat: options.dateFormat || "MDY", linkExisting: options.linkExisting !== false };
+  const opts = { dateFormat: options.dateFormat || "MDY", linkExisting: options.linkExisting !== false, sourceName: options.sourceName || "Church Center" };
   const rowsByEntity = { campus: [], person: [], profile: [], child: [], group: [], group_member: [], service: [], service_plan: [], ministry: [], ministry_role: [], volunteer_term: [], schedule: [], assignment: [], gift_history: [] };
   const seen = new Set();
   const out = {
-    warnings: [], householdNames: new Map(), households: 0, groups: 0, gifts: 0, giftTotal: 0, serving: 0, services: 0, planItems: 0, assignments: 0,
+    warnings: [], householdNames: new Map(), households: 0, groups: new Map(), gifts: 0, giftTotal: 0, serving: 0, services: 0, planItems: 0, assignments: 0,
     people: 0, peopleIndex: { ids: new Set(), email: new Map(), phone: new Map(), name: new Map() },
     indexPerson(key, { email, phone, name } = {}) {
       this.peopleIndex.ids.add(key);
       if (email && !this.peopleIndex.email.has(email)) this.peopleIndex.email.set(email, key);
       if (phone && digits(phone) && !this.peopleIndex.phone.has(digits(phone))) this.peopleIndex.phone.set(digits(phone), key);
       if (name && !this.peopleIndex.name.has(normal(name))) this.peopleIndex.name.set(normal(name), key);
+    },
+    // a group met in the Groups file, the members list, or both: later facts fill the gaps, never overwrite
+    group(gid, facts = {}) {
+      const g = this.groups.get(gid) || { name: "", type: "", description: "", leaderId: "", leaderName: "" };
+      for (const [k, v] of Object.entries(facts)) if (v && !g[k]) g[k] = v;
+      this.groups.set(gid, g);
     },
     push(entity, externalId, data) {
       const key = entity + ":" + externalId;
@@ -527,10 +615,11 @@ export function convertPack(files, options = {}) {
   };
   const kinds = [];
   const parsedFiles = files.map((file) => {
-    const parsed = parseCsv(file.text);
-    const kind = detectExport(parsed.headers);
-    kinds.push({ name: file.name, kind, rows: parsed.rows.length, headers: parsed.headers });
-    return { ...file, parsed, kind };
+    const table = tableOf(file.rows || csvRows(file.text));
+    const parsed = { headers: table.headers, rows: table.rows };
+    const kind = table.kind === "pledges" ? null : table.kind;
+    kinds.push({ name: file.name, kind, rows: parsed.rows.length, headers: parsed.headers, pledges: table.kind === "pledges" });
+    return { ...file, parsed, kind, pledges: table.kind === "pledges" };
   });
   const order = ["households", "people", "groups", "serving", "plans", "donations"];
   for (const kind of order) {
@@ -543,7 +632,17 @@ export function convertPack(files, options = {}) {
       if (kind === "donations") convertDonations(file.parsed, opts, out);
     }
   }
-  for (const file of parsedFiles.filter((f) => !f.kind)) {
+  // every group once, with its leader: the member marked as leader, else the person the leader column names
+  for (const [gid, g] of out.groups) {
+    const leaderId = g.leaderId || (g.leaderName && out.peopleIndex.name.get(normal(g.leaderName))) || "";
+    if (g.leaderName && !leaderId) out.warnings.push(`${g.name}: the leader "${g.leaderName}" is not in the People file, so the group comes across without a leader.`);
+    out.push("group", gid, { name: g.name || gid, description: [g.type, g.description].filter(Boolean).join(" · "), leaderId: leaderId || undefined });
+    if (leaderId) out.push("group_member", gid + ":" + leaderId, { groupId: gid, personId: leaderId, role: "LEADER" });
+  }
+  for (const file of parsedFiles.filter((f) => f.pledges)) {
+    out.warnings.push(`${file.name} is a list of pledges. Pledges are not moved yet; it was left out so that promises are not counted as gifts.`);
+  }
+  for (const file of parsedFiles.filter((f) => !f.kind && !f.pledges)) {
     out.warnings.push(`${file.name} was not recognised as a People, Groups, Serving, Service plans or Giving file (columns: ${file.parsed.headers.slice(0, 6).join(", ")}…). Use the mapped upload below for it.`);
   }
   const rows = Object.values(rowsByEntity).flat();

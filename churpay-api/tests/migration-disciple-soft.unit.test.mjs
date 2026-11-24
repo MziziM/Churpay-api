@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { pathToFileURL } from "node:url";
+
+// Founder 2026-11-24: Faith Tabernacle moves from Disciple Soft → "please build around disciple soft". Its exports
+// are not published, so the move reads the headings such South African apps use, files saved with semicolons,
+// reports with title lines above the headings, and Excel sheets.
+const adminDir = new URL("../public/admin/", import.meta.url);
+const source = fs.readFileSync(new URL("church-center-pack.mjs", adminDir), "utf8")
+  .replace('"/admin/import-format.mjs"', JSON.stringify(new URL("import-format.mjs", adminDir).href));
+const tmp = path.join(os.tmpdir(), `church-center-pack-ds-${process.pid}.mjs`);
+fs.writeFileSync(tmp, source);
+const { convertPack, detectExport, parseDate } = await import(pathToFileURL(tmp).href);
+
+// a members report: title lines, semicolons, day/month/year, a cell group and its leader, a family, a branch
+const members = "Faith Tabernacle;;;;;;;;;;;;;\nMembers report;24/11/2026;;;;;;;;;;;;\n" +
+  "Member No;Title;Name;Surname;Gender;Date of Birth;ID Number;Cell Number;Email Address;Residential Address;Suburb;Marital Status;Cell Group;Cell Leader;Family;Branch;Date Joined\n" +
+  "FT001;Mr;Sipho;Dlamini;Male;14/03/1985;8503145800081;082 555 0101;sipho@example.test;12 Vilakazi St;Soweto;Married;Soweto North;Sipho Dlamini;Dlamini;Main;05/02/2019\n" +
+  "FT002;Mrs;Nomsa;Dlamini;Female;02/11/1988;;083 555 0102;;12 Vilakazi St;Soweto;Married;Soweto North;Sipho Dlamini;Dlamini;Main;05/02/2019\n" +
+  "FT003;;Lwazi;Dlamini;Male;20/06/2015;;;;12 Vilakazi St;Soweto;;;;Dlamini;Main;\n" +
+  "FT004;Ms;Thandi;Mokoena;Female;30/01/1992;;071 555 0104;thandi@example.test;8 Church St;Tembisa;Single;Tembisa East;Peter Nobody;;Tembisa;12/08/2021\n";
+// giving: no member number on two lines, money written the South African way
+const giving = "Receipt No;Date Paid;Member No;Member Name;Contribution Type;Amount (R);Payment Mode\n" +
+  "R-1001;01/11/2026;FT001;Sipho Dlamini;Tithe;R 1 200,50;EFT\nR-1002;08/11/2026;;Thandi Mokoena;Offering;300,00;Cash\nR-1003;08/11/2026;;Unknown Visitor;Building Fund;150;Cash\n";
+const pledges = "Member No,Member Name,Pledge Amount,Amount Paid,Date\nFT001,Sipho Dlamini,5000,1000,01/11/2026\n";
+const pack = convertPack([{ name: "members.csv", text: members }, { name: "giving.csv", text: giving }, { name: "pledges.csv", text: pledges }], { dateFormat: "DMY", sourceName: "Disciple Soft" });
+const of = (entity) => pack.rows.filter((r) => r.entity === entity);
+
+test("each file is recognised; pledges are never read as gifts", () => {
+  assert.deepEqual(pack.kinds.map((k) => k.kind), ["people", "donations", null]);
+  assert.equal(detectExport(["Cell Group", "Member Name", "Cell Number"]), "groups");
+  assert.equal(detectExport(["Member No", "Surname", "First Names", "Cell Number"]), "people");
+  assert.ok(pack.warnings.some((w) => /pledges\.csv is a list of pledges/.test(w)));
+  assert.equal(of("gift_history").length, 3);
+});
+
+test("members come across by member number, with day/month/year dates and South African headings", () => {
+  const people = of("person");
+  assert.deepEqual(people.map((r) => r.externalId), ["FT001", "FT002", "FT003", "FT004"]);
+  const sipho = people[0].data;
+  assert.equal(sipho.fullName, "Sipho Dlamini");
+  assert.equal(sipho.dateOfBirth, "1985-03-14");
+  assert.equal(sipho.phone, "082 555 0101");
+  assert.equal(sipho.email, "sipho@example.test");
+  const profile = of("profile").find((r) => r.data.personId === "FT001").data;
+  assert.equal(profile.customFields.source, "Disciple Soft");
+  assert.equal(profile.customFields.joined, "2019-02-05");
+  assert.equal(profile.customFields.address, "12 Vilakazi St, Soweto");
+  assert.equal(profile.customFields["ID Number"], "8503145800081"); // a heading the move does not name is still kept
+  assert.equal(profile.customFields["Marital Status"], "Married");
+  assert.equal(profile.householdName, "Dlamini");
+  assert.equal(profile.householdRole, "PRIMARY");
+  assert.deepEqual(of("campus").map((r) => r.data.name), ["Main", "Tembisa"]);
+});
+
+test("the family: the child is tied to the family's first adult", () => {
+  const child = of("child");
+  assert.equal(child.length, 1);
+  assert.equal(child[0].data.personId, "FT003");
+  assert.equal(child[0].data.parentId, "FT001");
+});
+
+test("cell groups come from the members list, with the leader", () => {
+  const groups = of("group").map((r) => r.data);
+  assert.deepEqual(groups.map((g) => g.name).sort(), ["Soweto North", "Tembisa East"]);
+  assert.equal(groups.find((g) => g.name === "Soweto North").leaderId, "FT001");
+  const members = of("group_member").map((r) => r.data);
+  assert.equal(members.find((m) => m.personId === "FT001").role, "LEADER");
+  assert.equal(members.find((m) => m.personId === "FT002").role, "MEMBER");
+  assert.equal(members.filter((m) => m.groupId === "g:soweto-north").length, 2);
+  // a leader who is not in the members list is said, not invented
+  assert.equal(groups.find((g) => g.name === "Tembisa East").leaderId, undefined);
+  assert.ok(pack.warnings.some((w) => /Tembisa East: the leader "Peter Nobody" is not in the People file/.test(w)));
+});
+
+test("giving: rand amounts, receipt numbers, and the giver found by name when there is no member number", () => {
+  const gifts = of("gift_history");
+  assert.deepEqual(gifts.map((r) => r.externalId), ["R-1001", "R-1002", "R-1003"]);
+  assert.equal(gifts[0].data.amount, 1200.5);
+  assert.equal(gifts[0].data.personId, "FT001");
+  assert.equal(gifts[0].data.occurredAt, "2026-11-01T00:00:00.000Z");
+  assert.equal(gifts[0].data.fund, "Tithe");
+  assert.equal(gifts[0].data.method, "EFT");
+  assert.equal(gifts[1].data.personId, "FT004");
+  assert.equal(gifts[1].data.amount, 300);
+  assert.equal(gifts[2].data.personId, undefined);
+  assert.equal(pack.summary.giftTotal, 1650.5);
+  assert.ok(pack.warnings.some((w) => /^1 donation could not be tied to a person/.test(w)));
+});
+
+test("a separate cell group list by name, a bare Cell heading, and Excel rows with day numbers", () => {
+  const cells = "Cell,Member Name,Cell Number,Cell Leader\nSoweto North,Sipho Dlamini,0825550101,Yes\nSoweto North,Nomsa Dlamini,0835550102,\n";
+  const sheet = [["Member No", "Full Names", "Cell", "Gender", "Date of Birth"], ["A1", "Sipho Dlamini", "0825550101", "M", "31120"], ["A2", "Nomsa Dlamini", "0835550102", "F", "32449"]];
+  const p = convertPack([{ name: "Members.xlsx · Sheet1", rows: sheet }, { name: "cells.csv", text: cells }], { dateFormat: "DMY" });
+  assert.deepEqual(p.kinds.map((k) => k.kind), ["people", "groups"]);
+  const people = p.rows.filter((r) => r.entity === "person");
+  assert.equal(people[0].data.phone, "0825550101"); // "Cell" full of numbers is the phone
+  assert.equal(people[0].data.dateOfBirth, "1985-03-14");
+  assert.equal(parseDate("45000"), "2023-03-15");
+  const gm = p.rows.filter((r) => r.entity === "group_member").map((r) => r.data);
+  assert.deepEqual(gm.map((m) => [m.personId, m.role]), [["A1", "LEADER"], ["A2", "MEMBER"]]);
+  assert.equal(p.rows.find((r) => r.entity === "group").data.leaderId, "A1");
+});
+
+test("the move page offers Disciple Soft, reads Excel through the server, and the server saves nothing there", () => {
+  const page = fs.readFileSync(new URL("beta-migration.js", adminDir), "utf8");
+  assert.match(page, /\['disciplesoft', 'Disciple Soft', 'DMY'\]/);
+  assert.match(page, /accept="\.csv,\.xlsx,\.txt" data-mig-files/);
+  assert.match(page, /request\('\/api\/admin\/migrations\/read-sheet', \{ method: 'POST'/);
+  assert.match(page, /source: state\.packSource \|\| 'planning_center'/);
+  assert.match(page, /church-center-pack\.mjs\?v=20261124ds/);
+  const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
+  const route = api.slice(api.indexOf('"/admin/migrations/read-sheet"'), api.indexOf('r.get(\n    "/admin/migrations",'));
+  assert.match(api, /r\.use\("\/admin\/migrations", requireAdmin\);/);
+  assert.match(route, /buffer\[0\] !== 0x50 \|\| buffer\[1\] !== 0x4b/);
+  assert.doesNotMatch(route, /insert into|update /);
+});

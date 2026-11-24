@@ -60954,7 +60954,10 @@ router.use(createEventHouseholdsRouter({db,requireAuth,requireAdmin,growth:requi
 
 router.use(createGroupWorkspaceRouter({ db, requireAuth, growth: requireChurchGrowthActive }));
 
-router.use(createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone: normalizeImportPhone }));
+router.use(createMigrationRouter({
+  db, requireAdmin, validatePlanItems, normalizePhone: normalizeImportPhone,
+  readSheets: (buffer) => listXlsxSheetNames(buffer).map((name) => ({ name, rows: parseXlsxSheetRows(buffer, name) })),
+}));
 
 router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 router.use(createVisitorMessagesRouter({ db, staff: requireChurchLifeStaff, permission: requireChurchLifePermission }));

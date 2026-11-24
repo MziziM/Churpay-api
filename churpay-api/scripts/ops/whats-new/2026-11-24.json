@@ -40,5 +40,11 @@
     "title": "A statement for one fund",
     "body": "A statement can now be for one fund. When you view, print, download or export a statement, choose the fund under Fund, or leave it on All funds. One fund's statement shows the gifts to that fund and the expenses paid from it.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-26T09:00:00+02:00",
+    "title": "Moving from Disciple Soft",
+    "body": "A church moving from Disciple Soft can now bring its records across. In People, Migration, choose Disciple Soft under Moving from, then choose your exported files, CSV or Excel. Members, families, branches, cell groups with their leaders, and past giving come across. You check the counts before anything is saved, and one click undoes the move.",
+    "audience": "ALL"
   }
 ]

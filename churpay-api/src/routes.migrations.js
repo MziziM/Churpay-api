@@ -40,7 +40,7 @@ export function validateImportRows(rows) {
     return { entity: row.entity, externalId, data: row.data };
   });
 }
-export function createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone }) {
+export function createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone, readSheets = null }) {
   const r = express.Router();
   r.use("/admin/migrations", requireAdmin);
   const church = (req) => req.user.church_id;
@@ -70,6 +70,26 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
       "insert into church_workflow_audit(church_id,actor_id,action,entity_id,details)values($1,$2,$3,$4,$5::jsonb)",
       [church(req), req.user.id, action, id, JSON.stringify(details)]
     );
+  // An Excel file from the old app (founder 2026-11-24, Disciple Soft): every sheet as rows, for the move page to
+  // read like a CSV. Nothing is saved here.
+  r.post(
+    "/admin/migrations/read-sheet",
+    wrap(async (req, res) => {
+      if (!readSheets) throw fail(400, "Excel files cannot be read here. Save the sheet as CSV.");
+      const base64 = String(req.body?.fileBase64 || "").replace(/^data:[^,]*,/, "");
+      if (!base64) throw fail(400, "Choose an Excel file.");
+      const buffer = Buffer.from(base64, "base64");
+      if (buffer.length > 30 * 1024 * 1024) throw fail(400, "That Excel file is over 30 MB. Export it in parts.");
+      if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) throw fail(400, "That is not an .xlsx file. Open it in Excel and save it as .xlsx or CSV.");
+      let sheets;
+      try {
+        sheets = readSheets(buffer);
+      } catch (e) {
+        throw fail(400, "That Excel file could not be read. Open it in Excel and save it as CSV.");
+      }
+      res.json({ sheets: sheets.filter((x) => x.rows.length > 1).slice(0, 30) });
+    })
+  );
   r.get(
     "/admin/migrations",
     wrap(async (req, res) => {

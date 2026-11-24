@@ -62,7 +62,7 @@
     return ({ PENDING: ['new', 'Ready'], APPLIED: ['ok', 'Brought across'], EXISTING: ['ok', 'Linked to someone already here'], ERROR: ['late', 'Needs a look'], UNDONE: ['off', 'Undone'] })[r.status] || ['off', String(r.status || '').toLowerCase()];
   }
   function sourceWord(s) { if (s === 'planning_center') return 'Church Center'; var o = SOURCES.filter(function (x) { return x[0] === s; })[0]; return o ? o[1] : String(s || '').replace(/_/g, ' ').replace(/^\w/, function (c) { return c.toUpperCase(); }); }
-  var SOURCES = [['planning_center', 'Church Center (Planning Center)'], ['breeze', 'Breeze'], ['elvanto', 'Elvanto'], ['churchsuite', 'ChurchSuite'], ['spreadsheet', 'A spreadsheet'], ['other', 'Another system']];
+  var SOURCES = [['planning_center', 'Church Center (Planning Center)'], ['disciplesoft', 'Disciple Soft'], ['breeze', 'Breeze'], ['elvanto', 'Elvanto'], ['churchsuite', 'ChurchSuite'], ['spreadsheet', 'A spreadsheet'], ['other', 'Another system']];
   var REF = { personId: 'a person', parentId: 'a parent', leaderId: 'a group leader', ownerId: 'a person responsible', campusId: 'a campus', groupId: 'a group', serviceId: 'a service', ministryId: 'a team', scheduleId: 'a roster', roleId: 'a team position' };
   function plainError(msg) {
     var m = /^Missing (\w+):/.exec(String(msg || ''));
@@ -166,23 +166,43 @@
   }
 
   /* ---------- the Church Center pack ---------- */
+  // where the church is moving from: it names the move, and sets how dates are read (founder 2026-11-24, Disciple Soft)
+  var PACK_SOURCES = [['planning_center', 'Church Center', 'MDY'], ['disciplesoft', 'Disciple Soft', 'DMY'], ['other', 'Another app', 'DMY']];
+  function packSourceWord() { var o = PACK_SOURCES.filter(function (x) { return x[0] === state.packSource; })[0]; return o && o[0] !== 'other' ? o[1] : 'Another app'; }
+  function fileBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error(file.name + ' could not be read.')); };
+      reader.onload = function () { resolve(String(reader.result || '').replace(/^data:[^,]*,/, '')); };
+      reader.readAsDataURL(file);
+    });
+  }
   function readPack() {
     var files = state.packFiles || [];
     if (!files.length) { state.packResult = null; paint(); return Promise.resolve(); }
     var big = files.filter(function (f) { return f.size > 40 * 1024 * 1024; })[0];
     if (big) return Promise.reject(new Error(big.name + ' is over 40 MB. Export it in parts.'));
-    return Promise.all(files.map(function (f) { return f.text().then(function (t) { return { name: f.name, text: t }; }); })).then(function (list) {
-      state.packResult = state.mods.pack.convertPack(list, { dateFormat: state.dateFormat });
+    return Promise.all(files.map(function (f) {
+      if (!/\.xlsx$/i.test(f.name)) return f.text().then(function (t) { return [{ name: f.name, text: t }]; });
+      // an Excel file: the server reads its sheets, each one is then treated as its own file
+      return fileBase64(f).then(function (b64) { return request('/api/admin/migrations/read-sheet', { method: 'POST', body: { fileName: f.name, fileBase64: b64 } }); }).then(function (res) {
+        var sheets = (res && res.sheets) || [];
+        if (!sheets.length) throw new Error(f.name + ' has no rows to read.');
+        return sheets.map(function (sh) { return { name: sheets.length > 1 ? f.name + ' · ' + sh.name : f.name, rows: sh.rows }; });
+      });
+    })).then(function (lists) {
+      var list = [].concat.apply([], lists);
+      state.packResult = state.mods.pack.convertPack(list, { dateFormat: state.dateFormat, sourceName: packSourceWord() });
       state.packPrepared = false;
       say(n(state.packResult.rows.length) + ' records ready to prepare. Look over step 2, then press Prepare the move.');
     });
   }
   function prepare() {
     var p = state.packResult;
-    if (!p || !p.rows.length) return Promise.reject(new Error('Choose the Church Center files first.'));
+    if (!p || !p.rows.length) return Promise.reject(new Error('Choose the files first.'));
     if (!String(state.name || '').trim()) return Promise.reject(new Error('Name this move first.'));
     var id;
-    return request('/api/admin/migrations', { method: 'POST', body: { name: state.name.trim(), source: 'planning_center' } }).then(function (created) {
+    return request('/api/admin/migrations', { method: 'POST', body: { name: state.name.trim(), source: state.packSource || 'planning_center' } }).then(function (created) {
       id = created.batch.id;
       return uploadRows(id, p.rows);
     }).then(function () { return preview(id); }).then(function (res) {
@@ -206,15 +226,16 @@
 
   function stepOne() {
     var p = state.packResult, d = state.detail, sel = d && d.batch;
-    var body = '<div class="sub" style="margin-top:8px">From Church Center or any other app, export CSV files and choose them all at once: <b>People</b> (with Person ID, household and campus), <b>Groups</b> members, <b>Giving</b> donations, <b>Serving teams</b> (team, position such as Drums or Keys, start date, leader) and <b>Service plans</b> (date, time, the running order, and who served in which position with their answer). People, teams and positions already on Churpay are linked, not added twice.</div>' +
+    var body = '<div class="sub" style="margin-top:8px">From Church Center, Disciple Soft or any other app, export CSV or Excel files and choose them all at once: <b>People</b> (with Person ID, household and campus), <b>Groups</b> members, <b>Giving</b> donations, <b>Serving teams</b> (team, position such as Drums or Keys, start date, leader) and <b>Service plans</b> (date, time, the running order, and who served in which position with their answer). People, teams and positions already on Churpay are linked, not added twice.</div>' +
       '<div class="sub" style="margin-top:8px">No ready export? Fill in a blank file:</div><div class="mig-acts"><button type="button" class="btn ghost sm" data-mig-template="people">People</button><button type="button" class="btn ghost sm" data-mig-template="serving">Serving teams</button><button type="button" class="btn ghost sm" data-mig-template="plans">Service plans</button></div>' +
       '<div style="margin-top:12px"><label class="fld"><span>Name this move</span><input data-mig-name maxlength="180" value="' + esc(state.name) + '"></label>' +
+      '<label class="fld"><span>Moving from</span><select data-mig-source>' + PACK_SOURCES.map(function (o) { return '<option value="' + o[0] + '"' + (state.packSource === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
       '<label class="fld"><span>Dates in the files are written as</span><select data-mig-dates>' +
       [['MDY', 'Month / day / year (Church Center\'s usual)'], ['DMY', 'Day / month / year (most South African apps)'], ['ISO', 'Year-month-day, like 2026-09-27']].map(function (o) { return '<option value="' + o[0] + '"' + (state.dateFormat === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="fld"><span>' + (state.packFiles && state.packFiles.length ? 'Choose again to replace the ' + plural(state.packFiles.length, 'file') : 'Your files (CSV, choose them all)') + '</span><span class="mig-pick"><span class="btn ghost sm">Choose files</span><em>' + esc(state.packFiles && state.packFiles.length ? plural(state.packFiles.length, 'file') : 'No file chosen') + '</em></span><input type="file" multiple accept=".csv" data-mig-files hidden></label></div>';
+      '<label class="fld"><span>' + (state.packFiles && state.packFiles.length ? 'Choose again to replace the ' + plural(state.packFiles.length, 'file') : 'Your files (CSV or Excel, choose them all)') + '</span><span class="mig-pick"><span class="btn ghost sm">Choose files</span><em>' + esc(state.packFiles && state.packFiles.length ? plural(state.packFiles.length, 'file') : 'No file chosen') + '</em></span><input type="file" multiple accept=".csv,.xlsx,.txt" data-mig-files hidden></label></div>';
     if (p) body += '<div class="rows">' + p.kinds.map(function (k) {
       var pk = PACK_KIND[k.kind];
-      return '<div>' + svg(pk ? pk[1] : 'ob-more') + '<span><b>' + esc(k.name) + '</b><small>' + esc((pk ? pk[0] + ' file' : 'Not a file this move reads') + ' · ' + plural(k.rows, 'row')) + '</small></span>' + (pk ? stw('ok', 'Recognised', 'check') : stw('wait', 'Not recognised')) + '</div>';
+      return '<div>' + svg(pk ? pk[1] : 'ob-more') + '<span><b>' + esc(k.name) + '</b><small>' + esc((pk ? pk[0] + ' file' : k.pledges ? 'Pledges · not moved yet' : 'Not a file this move reads') + ' · ' + plural(k.rows, 'row')) + '</small></span>' + (pk ? stw('ok', 'Recognised', 'check') : stw('wait', 'Not recognised')) + '</div>';
     }).join('') + '</div>';
     body += '<button type="button" class="btn block ' + (state.packPrepared ? 'ghost' : 'primary') + '" data-mig-prepare' + (p && p.rows.length && !state.packPrepared ? dis('prepare') : ' disabled') + '>' + working('prepare', state.packPrepared ? 'Prepared · see step 2' : 'Prepare the move', 'Preparing…') + '</button>';
     if (sel && sel.status === 'DRAFT') body += '<button type="button" class="btn block ghost" data-mig-manual' + dis('manual') + '><i class="ti ti-file-upload"></i>&nbsp;Add a file and match its columns</button><div class="sub" style="margin-top:6px">For ' + esc(sel.name) + ': any other CSV, or a prepared file of records.</div>';
@@ -345,7 +366,7 @@
       if (['READY', 'RUNNING', 'PARTIAL'].indexOf(b.status) >= 0) acts.push([b.status === 'READY' ? 'Import' : 'Resume', 'resume', 'primary']);
       if (b.applied_count > 0 && b.status !== 'UNDONE' && b.status !== 'DRAFT') acts.push(['Undo', 'undo', 'danger']);
       var on = state.sel === b.id;
-      return '<div' + (on ? ' style="box-shadow:inset 0 0 0 1.5px var(--teal-deep)"' : '') + '>' + svg(b.source === 'planning_center' ? 'ob-house' : 'ob-statement') + '<span><b>' + esc(b.name) + (on ? ' · open above' : '') + '</b><small>' + esc(bits.join(' · ')) + '</small></span>' +
+      return '<div' + (on ? ' style="box-shadow:inset 0 0 0 1.5px var(--teal-deep)"' : '') + '>' + svg(b.source === 'planning_center' || b.source === 'disciplesoft' ? 'ob-house' : 'ob-statement') + '<span><b>' + esc(b.name) + (on ? ' · open above' : '') + '</b><small>' + esc(bits.join(' · ')) + '</small></span>' +
         '<span class="row-acts">' + acts.map(function (a) { return '<button type="button" class="' + a[2] + '" data-mig-past="' + a[1] + '" data-id="' + esc(b.id) + '"' + (state.busy ? ' disabled' : '') + '>' + a[0] + '</button>'; }).join('') + '</span></div>';
     }).join('') + '</div>';
     box.innerHTML = '<h3>Past moves</h3><div class="sub">Every move this church has started, newest first</div>' + rows;
@@ -554,6 +575,13 @@
     host.addEventListener('change', function (e) {
       var t = e.target;
       if (t.matches('[data-mig-files]')) { state.packFiles = Array.from(t.files || []); run('read', readPack); return; }
+      if (t.matches('[data-mig-source]')) {
+        state.packSource = t.value;
+        var chosen = PACK_SOURCES.filter(function (x) { return x[0] === t.value; })[0];
+        if (chosen) state.dateFormat = chosen[2];
+        if (state.packFiles && state.packFiles.length) run('read', readPack); else paint();
+        return;
+      }
       if (t.matches('[data-mig-dates]')) { state.dateFormat = t.value; if (state.packFiles && state.packFiles.length) run('read', readPack); }
     });
     host.addEventListener('input', function (e) {
@@ -566,7 +594,7 @@
   function render(host, ctx) {
     state = {
       host: host, ctx: ctx || {}, mods: null, batches: null, loadErr: '', sel: null, detail: null, offset: 0,
-      packFiles: [], packResult: null, packPrepared: false, name: 'Move · ' + todayWord(), dateFormat: 'MDY',
+      packFiles: [], packResult: null, packPrepared: false, name: 'Move · ' + todayWord(), dateFormat: 'MDY', packSource: 'planning_center',
       problems: {}, notice: null, busy: '', lastConflicts: [], hist: { q: '', offset: 0, data: null, loading: false, err: '', timer: 0 }
     };
     host.innerHTML = '<div class="sunset-overview plans migration"><div data-mig-main><div class="rows skel"><div></div><div></div><div></div></div></div>' +
@@ -576,7 +604,7 @@
       '<label class="fld" style="margin:12px 0 0"><span>Search by person, description or old reference</span><input data-mig-hsearch type="search" autocomplete="off" placeholder="Type to search"></label><div data-mig-hist></div></section></div></div>';
     bind(host);
     paintPast(); paintHist();
-    Promise.all([import('/admin/import-format.mjs?v=20260929srv'), import('/admin/church-center-pack.mjs?v=20260929srv')]).then(function (m) {
+    Promise.all([import('/admin/import-format.mjs?v=20260929srv'), import('/admin/church-center-pack.mjs?v=20261124ds')]).then(function (m) {
       state.mods = { format: m[0], pack: m[1] };
       paint();
     }).catch(function (e) { host.querySelector('[data-mig-main]').innerHTML = quiet('ob-house', 'Could not load the move tools', (e && e.message) || 'Please reload the page'); });
