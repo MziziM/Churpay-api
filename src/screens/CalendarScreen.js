@@ -217,7 +217,7 @@ export function CalendarScreen({ navigation, route }) {
         {notice ? <Text style={{ color: NLC.tealInk, fontFamily: NLF.medium, fontSize: nls(13), textAlign: "center" }}>{notice}</Text> : null}
         <NL.Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: "hidden" }}>
           {live.imageUrl ? (
-            <Image source={{ uri: live.imageUrl }} style={{ width: "100%", aspectRatio: 0.8, backgroundColor: NLC.soft }} resizeMode="cover" accessibilityLabel={live.title} />
+            <Image source={{ uri: live.imageUrl }} style={{ width: "100%", height: nls(330), backgroundColor: NLC.soft }} resizeMode="contain" accessibilityLabel={live.title} />
           ) : (
             <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: nls(28), backgroundColor: NLC.soft }}>
               <NL.Drawing id={live.illo || KIND_ICON[live.kind] || "ob-cal"} width={nls(120)} paper={NLC.soft} />

@@ -2737,6 +2737,11 @@ function PastorDiaryScreen({ navigation }) {
       bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
     >
       <PTtl title={t("My diary")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      {!booting && ready && !loading ? (
+        <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>
+          {mine.length ? t("{n} coming up · {p} public", { n: mine.length, p: publicCount }) : t("Your engagements for the next two months")}
+        </RNText>
+      ) : null}
       {!booting && ready && !loading && meIsPastor ? (
         <View style={{ backgroundColor: NL.C.white, borderWidth: 1, borderColor: NL.C.line, borderRadius: NL.s(18), paddingHorizontal: NL.s(10), paddingVertical: NL.s(12), gap: NL.s(8) }}>
           <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: NL.s(4) }}>
@@ -2771,11 +2776,6 @@ function PastorDiaryScreen({ navigation }) {
             <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13) }}>{t("Nothing on this day")}</RNText>
           )}
         </View>
-      ) : null}
-      {!booting && ready && !loading ? (
-        <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>
-          {mine.length ? t("{n} coming up · {p} public", { n: mine.length, p: publicCount }) : t("Your engagements for the next two months")}
-        </RNText>
       ) : null}
       {booting || !ready || loading ? (
         <LoadingCards count={3} />
