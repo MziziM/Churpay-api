@@ -1288,6 +1288,26 @@ function canClaimMemberProfile(memberRow) {
   return false;
 }
 
+// A sign-up may take over the record the church already has for that phone or email. But a family often shares one
+// phone: a daughter signing up with her mother's number must not be handed the mother's record under her own name
+// (founder 2026-11-24, after Faith Tabernacle's move: "what will happen when people register themselves on the app
+// when we have their details" → "fix it"). The typed name has to be the record's person: the same first name
+// (titles left out, a short form such as Thandi for Thandiwe counts), or the record's first name anywhere in what
+// was typed (surname first). Nothing typed, or no name on the record: no way to tell, so the old behaviour stands.
+const NAME_TITLES = /^(dr|mr|mrs|ms|miss|mnr|mev|prof|pastor|ps|pst|rev|reverend|bishop|apostle|prophet|prophetess|evangelist|elder|deacon|deaconess|bro|brother|sis|sister|mama|baba)$/;
+export function signUpNameFitsRecord(typedName, recordName) {
+  const words = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter((w) => w && !NAME_TITLES.test(w));
+  const typed = words(typedName), record = words(recordName);
+  if (!typed.length || !record.length) return true;
+  const a = typed[0], b = record[0];
+  if (a === b) return true;
+  if (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a))) return true;
+  if (b.length === 1 || a.length === 1) return a[0] === b[0] && typed[typed.length - 1] === record[record.length - 1]; // "S Dlamini"
+  return typed.includes(b) || record.includes(a);
+}
+export const SIGN_UP_SOMEONE_ELSES_RECORD = (churchName) =>
+  `This phone number or email is on another person's record at ${churchName || "this church"}. Sign up with your own number or email, or ask the church office to add it to your record.`;
+
 async function touchMemberLastActive(memberId) {
   const id = String(memberId || "").trim();
   if (!id) return false;
@@ -2590,6 +2610,10 @@ router.post("/register", async (req, res) => {
       }
     }
     const matchedName = String(matchedMember?.full_name || "").trim();
+    // a relative's record is never handed over: see signUpNameFitsRecord
+    if (matchedMember && !isAdminRole(matchedMember.role) && canClaimMemberProfile(matchedMember) && !signUpNameFitsRecord(requestedFullName, matchedName)) {
+      return res.status(409).json({ error: SIGN_UP_SOMEONE_ELSES_RECORD(church.name), code: "SOMEONE_ELSES_RECORD" });
+    }
     const matchedDateOfBirth = normalizeDateOfBirth(matchedMember?.date_of_birth || "");
     const resolvedFullName = requestedFullName || matchedName;
     const resolvedDateOfBirth = requestedDateOfBirth || matchedDateOfBirth;
@@ -2864,6 +2888,10 @@ router.post("/google/member", async (req, res) => {
 
     const matchedMember = churchMatch?.member || null;
     const matchedName = String(matchedMember?.full_name || "").trim();
+    // a relative's record is never handed over: see signUpNameFitsRecord
+    if (matchedMember && !isAdminRole(matchedMember.role) && canClaimMemberProfile(matchedMember) && !signUpNameFitsRecord(requestedFullName || googleIdentity.fullName, matchedName)) {
+      return res.status(409).json({ error: SIGN_UP_SOMEONE_ELSES_RECORD(church.name), code: "SOMEONE_ELSES_RECORD" });
+    }
     const matchedDateOfBirth = normalizeDateOfBirth(matchedMember?.date_of_birth || "");
     const resolvedFullName =
       requestedFullName ||
@@ -3143,6 +3171,10 @@ router.post("/apple/member", async (req, res) => {
 
     const matchedMember = churchMatch?.member || null;
     const matchedName = String(matchedMember?.full_name || "").trim();
+    // a relative's record is never handed over: see signUpNameFitsRecord
+    if (matchedMember && !isAdminRole(matchedMember.role) && canClaimMemberProfile(matchedMember) && !signUpNameFitsRecord(requestedFullName, matchedName)) {
+      return res.status(409).json({ error: SIGN_UP_SOMEONE_ELSES_RECORD(church.name), code: "SOMEONE_ELSES_RECORD" });
+    }
     const matchedDateOfBirth = normalizeDateOfBirth(matchedMember?.date_of_birth || "");
     const resolvedFullName = requestedFullName || matchedName || "Member";
     const resolvedDateOfBirth = requestedDateOfBirth || matchedDateOfBirth;
