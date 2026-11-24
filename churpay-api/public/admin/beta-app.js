@@ -370,6 +370,16 @@
     function attendanceRowName(row){
       return (row && (row.serviceName || row.service_name || row.name || row.title)) || 'Service';
     }
+    // A service's number, said so that a check-in is always seen to count (founder 2026-11-24: "the number is not
+    // changing after check in" → "yes build it"). When heads were counted and that count is higher than the people
+    // checked in, both are shown: "100 counted · 53 checked in". Otherwise the one number.
+    function serviceTotalWords(row){
+      var counted = firstNumberOrNull([row && row.attendanceTotal, row && row.totalAttendance]);
+      var checked = firstNumberOrNull([row && row.totalCheckInsCount, row && row.checkInsCount]);
+      if(counted !== null && checked !== null && counted > checked) return formatCount(counted) + ' counted · ' + formatCount(checked) + ' checked in';
+      return formatCount(attendanceRowTotal(row));
+    }
+    window.betaServiceTotalWords = serviceTotalWords;
     function attendanceRowTotal(row){
       if(!row) return null;
       var candidates = [
@@ -7040,7 +7050,7 @@
       appendGeneratedTable(card, [
         {label:'Service', render:function(row){ return attendanceRowName(row); }},
         {label:'Date', render:function(row){ return formatDateOnly(attendanceRowDate(row)); }},
-        {label:'Total', align:'right', render:function(row){ return formatCount(attendanceRowTotal(row)); }},
+        {label:'Total', align:'right', render:function(row){ return serviceTotalWords(row); }},
         {label:'Guests', align:'right', render:function(row){ return formatCount(attendanceFirstTime(row)); }}
       ], rows, 'No attendance records yet.');
     }
@@ -7068,7 +7078,7 @@
       appendGeneratedTable(card, [
         {label:'Service', render:function(row){ return row.serviceName || row.name || '-'; }},
         {label:'Date', render:function(row){ return formatDateOnly(row.serviceDate || row.startsAt); }},
-        {label:'Total', align:'right', render:function(row){ return formatCount(attendanceRowTotal(row)); }},
+        {label:'Total', align:'right', render:function(row){ return serviceTotalWords(row); }},
         {label:'Children', align:'right', render:function(row){ return formatCount(attendanceRowChildren(row)); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Member check-in', action:'service-use', id:row.id},
@@ -7325,7 +7335,7 @@
         }},
         {label:'Adults', align:'right', render:function(row){ return formatCount(attendanceRowAdults(row)); }},
         {label:'Children', align:'right', render:function(row){ return formatCount(attendanceRowChildren(row)); }},
-        {label:'Total', align:'right', render:function(row){ return formatCount(attendanceRowTotal(row)); }},
+        {label:'Total', align:'right', render:function(row){ return serviceTotalWords(row); }},
         {label:'Status', render:function(row){ return row.published === false ? 'Draft' : 'Published'; }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Check in member', action:'service-use', id:row.id},

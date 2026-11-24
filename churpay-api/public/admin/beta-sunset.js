@@ -1793,6 +1793,8 @@
   }
   function subPeopleGroups() { return subGroups('people:groups'); }
   function subLifeGroups() { return subGroups('life:groups'); }
+  // "100 counted · 53 checked in" when heads were counted above the check-ins, else "53 attended" (as before)
+  function attWords(s, t) { var c = Number(s.attendanceTotal != null ? s.attendanceTotal : s.totalAttendance), k = Number(s.totalCheckInsCount); return isFinite(c) && isFinite(k) && s.totalCheckInsCount != null && c > k ? c + ' counted · ' + k + ' checked in' : t + ' attended'; }
   function attTotal(r) { return first([r.totalAttendance, r.attendanceTotal, r.totalCheckInsCount, r.attendance, r.total], 0); }
   function attAdults(r) { return first([r.attendanceAdultsCount, r.adultsCount, r.adults], 0); }
   function attYouth(r) { return first([r.attendanceYouthCount, r.youthCount, r.youth], 0); }
@@ -1805,7 +1807,7 @@
     return subwrap('life:services', '<div class="nv-grid hy">' +
       card('', 'This week', week.length ? week.length + ' service' + (week.length === 1 ? '' : 's') + ' coming' : 'Nothing in the next seven days', '<div class="rows">' + (week.length ? week.map(function (s) { return row(s.illo || 'ob-church', s.serviceName || s.name || 'Service', [dayWeek(serviceDate(s)), s.startsAt ? hhmm(s.startsAt) : null, s.published === false ? 'draft' : 'open for check-in'].filter(Boolean).join(' · '), s.published === false ? 'wait' : 'ok', s.published === false ? 'Draft' : 'Ready', ' data-beta-row-action="service-use" data-id="' + esc(s.id) + '"'); }).join('') : quiet('ob-church', 'No services scheduled', 'Sundays come from the weekly schedule')) + '</div>') +
       card('', 'Attendance recorded', withAtt.length + ' of ' + rows.length + ' services', '<div class="close-num"><b class="num">' + people + '</b><span>attendances across ' + withAtt.length + ' service' + (withAtt.length === 1 ? '' : 's') + (avg ? ' · about ' + avg + ' a service' : '') + '</span></div><div class="rows">' + row('ob-people', 'Adults', adults + ' counted', 'ok', 'Counted') + (youth ? row('ob-people', 'Youth', youth + ' counted', 'ok', 'Counted') : '') + row('ob-child', 'Children', kids + ' counted', 'ok', 'Counted') + (unsplit ? row('ob-cert', 'Not split by age', unsplit + ' in totals recorded without adults and children', 'wait', 'No split') : '') + '</div>') +
-      card('', 'Recent services', 'Newest first', '<div class="rows">' + (past.length ? past.map(function (s) { var t = attTotal(s); return row('ob-cal', s.serviceName || s.name || 'Service', dayShort(serviceDate(s)) + (t ? ' · ' + t + ' attended' : ' · no attendance yet'), t ? 'ok' : 'wait', t ? 'Recorded' : 'Record', ' data-beta-row-action="service-attendance" data-id="' + esc(s.id) + '"'); }).join('') : quiet('ob-cal', 'No past services yet', 'Attendance lands here after Sunday')) + '</div>') + '</div>');
+      card('', 'Recent services', 'Newest first', '<div class="rows">' + (past.length ? past.map(function (s) { var t = attTotal(s); return row('ob-cal', s.serviceName || s.name || 'Service', dayShort(serviceDate(s)) + (t ? ' · ' + attWords(s, t) : ' · no attendance yet'), t ? 'ok' : 'wait', t ? 'Recorded' : 'Record', ' data-beta-row-action="service-attendance" data-id="' + esc(s.id) + '"'); }).join('') : quiet('ob-cal', 'No past services yet', 'Attendance lands here after Sunday')) + '</div>') + '</div>');
   }
   function subCheckin() {
     var l = live(); var lc = l.liveCheckins || {}; var s = lc.summary || {}; var rows = arr(lc.rows); var services = arr(l.services).filter(function (r) { return r.published !== false; });
