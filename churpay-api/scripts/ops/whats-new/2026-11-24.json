@@ -46,5 +46,11 @@
     "title": "Moving from Disciple Soft",
     "body": "A church moving from Disciple Soft can now bring its records across. In People, Migration, choose Disciple Soft under Moving from, then choose your exported files, CSV or Excel. Members, families, branches, cell groups with their leaders, and past giving come across. You check the counts before anything is saved, and one click undoes the move.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-24T12:00:00+02:00",
+    "title": "Changing your password works again",
+    "body": "Your account now asks for your current password, so a new one can be saved. Open it from your name at the top right.",
+    "audience": "ALL"
   }
 ]
