@@ -13169,7 +13169,7 @@ function statementPeriodLabel(fromIso, toIso) {
   return `${fmt(fromIso, !sameYear)} – ${fmt(toIso, true)}`;
 }
 
-function drawStatementHeader(doc, { church, logoBuffer, fromIso, toIso, totals }) {
+function drawStatementHeader(doc, { church, logoBuffer, fromIso, toIso, totals, fundName = "" }) {
   const margin = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const tone = STATEMENT_TONE;
@@ -13193,7 +13193,7 @@ function drawStatementHeader(doc, { church, logoBuffer, fromIso, toIso, totals }
     doc.font("Helvetica-Bold").fontSize(14).fillColor("#FFFFFF").text(name.charAt(0).toUpperCase(), margin, y + 10, { width: 36, align: "center" });
   }
   doc.font("Helvetica-Bold").fontSize(15).fillColor(tone.ink).text(name, margin + 46, y + 3, { width: width - 46 - 150, lineBreak: false });
-  doc.font("Helvetica").fontSize(8.5).fillColor(tone.muted).text(`Statement · ${statementPeriodLabel(fromIso, toIso)}`, margin + 46, y + 22, { width: width - 46 - 150, lineBreak: false });
+  doc.font("Helvetica").fontSize(8.5).fillColor(tone.muted).text(`Statement · ${fundName ? `${adminPdfText(fundName, "Fund")} · ` : ""}${statementPeriodLabel(fromIso, toIso)}`, margin + 46, y + 22, { width: width - 46 - 150, lineBreak: false });
 
   // Churpay wordmark, generated stamp
   if (fs.existsSync(STATEMENT_WORDMARK_PATH)) {
@@ -13946,7 +13946,7 @@ async function buildStatementPdf({ church, logoBuffer = null, data, fromIso, toI
     expenseTotal: Number(expenseSummary?.expenseTotal || 0),
     netAfterExpenses: Number(expenseSummary?.netAfterExpenses || 0),
   };
-  let y = drawStatementHeader(doc, { church, logoBuffer, fromIso, toIso, totals });
+  let y = drawStatementHeader(doc, { church, logoBuffer, fromIso, toIso, totals, fundName: data?.fund?.name || "" });
 
   y = drawAdminPdfCards(
     doc,
@@ -14140,12 +14140,21 @@ async function loadAdminStatementData({
     params
   );
 
+  // One fund's statement (founder 2026-11-24: "statement can we view it also by funds if one wants to"): that
+  // fund's gifts, the expenses paid from it, and no other income (other income is not kept by fund).
+  const oneFundId = fundId && UUID_REGEX.test(String(fundId)) ? String(fundId) : null;
+  const statementFund = oneFundId
+    ? await db.oneOrNone("select id, name from funds where id = $1 and church_id = $2", [oneFundId, churchId]).catch(() => null)
+    : null;
+  const expenseFundSql = oneFundId ? ` and e.fund_id = '${oneFundId}'::uuid` : "";
+  const expenseFundNoAliasSql = oneFundId ? ` and fund_id = '${oneFundId}'::uuid` : "";
+
   let otherIncomeSummary = {
     incomeTotal: 0,
     incomeCount: 0,
   };
   try {
-    otherIncomeSummary = await db.one(
+    if (!oneFundId) otherIncomeSummary = await db.one(
       `
       select
         coalesce(sum(i.amount),0)::numeric(12,2) as "incomeTotal",
@@ -14235,7 +14244,7 @@ async function loadAdminStatementData({
       where e.church_id = $1
         and e.expense_date >= $2::date
         and e.expense_date <= $4::date
-        and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+        and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}${expenseFundSql}
       `,
       [churchId, fromIso, Number(combinedSummary.netReceivedTotal || 0), toIso]
     );
@@ -14250,7 +14259,7 @@ async function loadAdminStatementData({
       where e.church_id = $1
         and e.expense_date >= $2::date
         and e.expense_date <= $3::date
-        and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+        and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}${expenseFundSql}
       group by coalesce(nullif(e.category,''), nullif(e.payee,''), 'Uncategorised')
       order by amount desc, category asc
       `,
@@ -14277,7 +14286,7 @@ async function loadAdminStatementData({
         where church_id = $1
           and expense_date >= $2::date
           and expense_date <= $3::date
-          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_NO_ALIAS_SQL}
+          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_NO_ALIAS_SQL}${expenseFundNoAliasSql}
         order by expense_date desc, created_at desc
         limit $4
         `,
@@ -14486,6 +14495,7 @@ async function loadAdminStatementData({
   }
 
   return {
+    fund: statementFund ? { id: statementFund.id, name: statementFund.name } : null,
     summary: combinedSummary,
     breakdown: { byFund, byMethod },
     expenses: {
@@ -56386,7 +56396,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
         ${churchLogoSrc ? `<img class="logo" src="${escapeHtml(churchLogoSrc)}" alt="" />` : `<div class="logo letter">${escapeHtml(churchInitial)}</div>`}
         <div>
           <h1>${escapeHtml(churchName)}</h1>
-          <p class="sub">Statement · ${escapeHtml(periodLabel)}</p>
+          <p class="sub">Statement · ${data.fund?.name ? `${escapeHtml(data.fund.name)} · ` : ""}${escapeHtml(periodLabel)}</p>
         </div>
       </div>
       <div class="brand">

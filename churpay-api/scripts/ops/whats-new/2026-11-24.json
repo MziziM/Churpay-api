@@ -34,5 +34,11 @@
     "title": "Card machine fees on your statement",
     "body": "Statements now show the fee WAPPoint keeps on card machine gifts, and the amount that reaches your bank after it. The column is now called Provider fee, as it covers Paystack and the card machine. A gift WAPPoint has not paid out yet shows the fee at your last rate until the payout arrives.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-25T16:00:00+02:00",
+    "title": "A statement for one fund",
+    "body": "A statement can now be for one fund. When you view, print, download or export a statement, choose the fund under Fund, or leave it on All funds. One fund's statement shows the gifts to that fund and the expenses paid from it.",
+    "audience": "ALL"
   }
 ]

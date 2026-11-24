@@ -1409,6 +1409,16 @@
       options.sort(function(a, b){ return a.label.localeCompare(b.label); });
       return options.length ? options : [{ label:'No members loaded', value:'' }];
     }
+    /* A statement for every fund, or for one (founder 2026-11-24: "statement can we view it also by funds"). */
+    function statementFundOptions(){
+      return [{ label:'All funds', value:'' }].concat(activeFunds().map(function(row){ return { label:String(row.name || row.code || 'Fund'), value:String(row.id) }; }));
+    }
+    function statementFundName(payload){
+      var id = String(payload && payload.fundId || '').trim();
+      if(!id) return '';
+      var row = activeFunds().filter(function(f){ return String(f.id) === id; })[0];
+      return row ? String(row.name || row.code || 'Fund') : '';
+    }
     function fundSelectOptions(){
       var rows = activeFunds();
       if(!rows.length) return [{ label:'No active funds loaded', value:'' }];
@@ -3258,26 +3268,31 @@
       loadStatement:{ title:'Load statement', detail:'Load live statement totals for a date range.', cta:'Load statement', mode:'Live data', modeClass:'live', fields:[
         {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Fund', name:'fundId', type:'select', options:statementFundOptions},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
       exportStatement:{ title:'Export statement', detail:'Download a live statement CSV for a date range.', cta:'Download CSV', mode:'Live export', modeClass:'live', fields:[
         {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Fund', name:'fundId', type:'select', options:statementFundOptions},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
       viewStatement:{ title:'View statement', detail:'See the statement on screen for a date range, then print it or download the PDF.', cta:'View statement', mode:'Live report', modeClass:'live', fields:[
         {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Fund', name:'fundId', type:'select', options:statementFundOptions},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
       statementPdf:{ title:'Statement PDF', detail:'Download the live finance statement PDF for a date range.', cta:'Download PDF', mode:'Live export', modeClass:'live', fields:[
         {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Fund', name:'fundId', type:'select', options:statementFundOptions},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
       statementPrint:{ title:'Print statement', detail:'Open the statement on screen and send it straight to the printer.', cta:'Print statement', mode:'Live report', modeClass:'live', fields:[
         {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Fund', name:'fundId', type:'select', options:statementFundOptions},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
       certs:{ title:'18A certificates', detail:'Issue a Section 18A certificate for an eligible donor.', cta:'Issue certificate', mode:'Live posting', modeClass:'live', fields:[
@@ -9077,7 +9092,7 @@
       var query = statementQuery(payload);
       return openDocumentViewer({
         title:'Statement',
-        meta:(from && to) ? (from + ' to ' + to) : 'This month',
+        meta:[statementFundName(payload), (from && to) ? (from + ' to ' + to) : 'This month'].filter(Boolean).join(' · '),
         value:'statement',
         load:function(){ return fetchAuthenticatedText('/api/admin/statements/print' + query); },
         pdf:function(){ return downloadAuthenticatedFile('/api/admin/statements/pdf' + query, 'statement-' + (from || 'from') + '-to-' + (to || 'to') + '.pdf'); },
@@ -11395,6 +11410,7 @@
       return buildQuery({
         from:String(payload.from || '').trim(),
         to:String(payload.to || '').trim(),
+        fundId:String(payload.fundId || '').trim(),
         allStatuses:String(payload.allStatuses || '').trim() === 'true' ? 1 : ''
       });
     }
