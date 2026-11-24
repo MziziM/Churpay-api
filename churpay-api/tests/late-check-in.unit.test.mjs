@@ -56,15 +56,24 @@ test("member check-in takes a name: the person is found first and the check-in g
   assert.match(app, /More than one person matches/);
 });
 
-// Founder 2026-11-24: "when searching no name dropping".
-test("names drop down as the admin types, and two people with one name are offered by phone", () => {
+// Founder 2026-11-24: "when searching no name dropping" → "the name dropping should be like on app and even
+// visitors we need": a list of people under the box, initials, name, phone, and visitors among them.
+test("a list of people opens under the box as the admin types, visitors too, and the pick is that exact person", () => {
   assert.match(app, /if\(field\.people && input\.tagName === 'INPUT'\) attachPeopleSuggestions\(input, label\);/);
   const src = app.slice(app.indexOf("function peopleSuggestionOptions(rows){"), app.indexOf("function attachPeopleSuggestions("));
   const opts = new Function("arrayOf", "personName", src + "; return peopleSuggestionOptions;")((v) => (Array.isArray(v) ? v : []), (r) => r.fullName || "");
-  assert.deepEqual(opts([{ memberPk: "1", fullName: "Andile Khumalo", phone: "0831110011" }]), [{ value: "Andile Khumalo", label: "0831110011" }]);
-  assert.deepEqual(opts([{ memberPk: "1", fullName: "Thabo Nkosi", phone: "0821" }, { memberPk: "2", fullName: "Thabo Nkosi", phone: "0822" }]),
-    [{ value: "0821", label: "Thabo Nkosi" }, { value: "0822", label: "Thabo Nkosi" }]);
+  const out = opts([{ memberPk: "1", fullName: "Andile Khumalo", phone: "0831110011", profileType: "MEMBER" }, { memberPk: "2", fullName: "Thabo Testvisitor", phone: "0820000002", profileType: "VISITOR" }, { fullName: "No Record" }]);
+  assert.deepEqual(out.map((o) => [o.name, o.line]), [["Andile Khumalo", "0831110011"], ["Thabo Testvisitor", "0820000002 · Visitor"]]);
   const attach = app.slice(app.indexOf("function attachPeopleSuggestions("), app.indexOf("function findChurchMemberForLogin("));
-  assert.match(attach, /member-profiles' \+ buildQuery\(\{ search:q, limit:8, offset:0 \}\)/);
-  assert.match(attach, /if\(q\.length < 2 \|\| q === asked\) return;/);
+  assert.match(attach, /member-profiles' \+ buildQuery\(\{ search:q, limit:6, offset:0 \}\)/);
+  assert.match(attach, /row\.appendChild\(personAvatar\(o\.person, o\.name\)\);/);
+  assert.match(attach, /peoplePick = \{ text:o\.name, person:o\.person \};/);
+  assert.match(attach, /make\('p','people-none','No matching person yet\.'\)/);
+  // no browser drop-down any more
+  assert.doesNotMatch(attach, /datalist/);
+  // the save uses the picked person, so two people with one name are never mixed up
+  assert.match(app, /if\(peoplePick && peoplePick\.text === String\(ref \|\| ''\)\.trim\(\) && peoplePick\.person && peoplePick\.person\.memberPk\)\{ var picked = peoplePick\.person; peoplePick = null; return Promise\.resolve\(picked\); \}/);
+  const css = fs.readFileSync(new URL("../public/admin/beta-sunset.css", import.meta.url), "utf8");
+  assert.match(css, /\.people-drop \.people-row\{/);
+  assert.doesNotMatch(css, /\.people-row:hover/);
 });

@@ -6564,36 +6564,57 @@
        that way'): Admin and Finance access belong to the church, not to someone's own account. */
     var CHURCH_LOGIN_ACCESS = [['admin','Admin · full access'],['finance','Finance · accountant'],['pastor','Pastor'],['secretary','Secretary · pastors\u2019 diaries'],['comms','Communications'],['kids_team','Kids team'],['connect_group_leader','Connect group leader'],['prayer_team_lead','Prayer team lead']];
     var churchLoginsCache = null;
+    // The person picked from the list under a find-a-person box: kept so the save uses that exact person, even when
+    // two people share a name. It is dropped as soon as the box's words change.
+    var peoplePick = null;
     function peopleSuggestionOptions(rows){
-      var people = arrayOf(rows).filter(function(r){ return r && r.memberPk && personName(r); });
-      var seen = {};
-      people.forEach(function(r){ var k = personName(r).toLowerCase(); seen[k] = (seen[k] || 0) + 1; });
-      return people.map(function(r){
-        var name = personName(r), contact = r.phone || r.email || r.memberId || '';
-        // one of a kind: picking fills the name. Two with the same name: picking fills the phone, the name shows beside it
-        return seen[name.toLowerCase()] > 1 && contact ? { value:String(contact), label:name } : { value:name, label:String(contact) };
+      return arrayOf(rows).filter(function(r){ return r && r.memberPk && personName(r); }).map(function(r){
+        var visitor = String(r.profileType || '').toUpperCase() === 'VISITOR';
+        return { person:r, name:personName(r), line:[r.phone || r.email || r.memberId || '', visitor ? 'Visitor' : ''].filter(Boolean).join(' · ') };
       });
     }
     function attachPeopleSuggestions(input, host){
-      var list = make('datalist'); list.id = 'beta-people-' + Math.random().toString(36).slice(2,9);
-      input.setAttribute('list', list.id); input.setAttribute('autocomplete', 'off');
+      input.setAttribute('autocomplete', 'off');
+      var list = make('div','people-drop'); list.hidden = true;
       host.appendChild(list);
       var timer = 0, asked = '';
+      function close(){ list.hidden = true; list.textContent = ''; }
+      function show(options, q){
+        list.textContent = '';
+        if(!options.length){ list.appendChild(make('p','people-none','No matching person yet.')); list.hidden = false; return; }
+        options.forEach(function(o){
+          var row = make('button','people-row'); row.type = 'button';
+          row.appendChild(personAvatar(o.person, o.name));
+          var words = make('span','people-words'); words.appendChild(make('b','', o.name)); if(o.line) words.appendChild(make('small','', o.line));
+          row.appendChild(words);
+          row.addEventListener('click', function(ev){
+            ev.preventDefault(); ev.stopPropagation();
+            input.value = o.name; asked = o.name;
+            peoplePick = { text:o.name, person:o.person };
+            close(); input.focus();
+          });
+          list.appendChild(row);
+        });
+        list.hidden = false;
+      }
       input.addEventListener('input', function(){
         window.clearTimeout(timer);
         var q = String(input.value || '').trim();
-        if(q.length < 2 || q === asked) return;
+        if(peoplePick && peoplePick.text !== q) peoplePick = null;
+        if(q.length < 2){ asked = ''; close(); return; }
+        if(q === asked) return;
         timer = window.setTimeout(function(){
           asked = q;
-          apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ search:q, limit:8, offset:0 })).then(function(data){
+          apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ search:q, limit:6, offset:0 })).then(function(data){
             if(String(input.value || '').trim() !== q) return;
-            list.textContent = '';
-            peopleSuggestionOptions(data && data.profiles).forEach(function(o){ var opt = make('option'); opt.value = o.value; if(o.label) opt.label = o.label; opt.textContent = o.label || ''; list.appendChild(opt); });
-          }).catch(function(){ /* typing still works without the list */ });
+            show(peopleSuggestionOptions(data && data.profiles), q);
+          }).catch(function(){ close(); /* typing still works without the list */ });
         }, 250);
       });
     }
     function findChurchMemberForLogin(ref){
+      // picked from the list: that exact person
+      if(peoplePick && peoplePick.text === String(ref || '').trim() && peoplePick.person && peoplePick.person.memberPk){ var picked = peoplePick.person; peoplePick = null; return Promise.resolve(picked); }
       return apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ search:ref, limit:3, offset:0 })).then(function(data){
         var rows = arrayOf(data && data.profiles).filter(function(r){ return r && r.memberPk; });
         if(!rows.length) throw new Error('Nobody in this church matches “' + ref + '”. They must be a member first.');
@@ -9862,9 +9883,6 @@
           input.setAttribute('list', listId);
           label.appendChild(datalist);
         }
-        // a box that finds a person: names drop down as you type (founder 2026-11-24: "when searching no name
-        // dropping"). A name shared by two people in the list is offered by phone, so the pick is never a guess.
-        if(field.people && input.tagName === 'INPUT') attachPeopleSuggestions(input, label);
         if(field.required) input.required = true;
         if(typeof field.value !== 'undefined'){
           var nextValue = typeof field.value === 'function' ? field.value() : field.value;
@@ -9872,6 +9890,9 @@
           else input.value = String(nextValue);
         }
         label.appendChild(input);
+        // a box that finds a person: a list of people opens under it as you type, as at the door in the app (founder
+        // 2026-11-24: "when searching no name dropping" → "should be like on app and even visitors we need")
+        if(field.people && input.tagName === 'INPUT') attachPeopleSuggestions(input, label);
         // money boxes say what Churpay read as you type, so a comma or a space is never a surprise (2026-10-02)
         if(input.tagName === 'INPUT' && field.inputmode === 'decimal' && !/%|percent|pct|rate|years/i.test(String(field.label || '') + ' ' + String(field.placeholder || '') + ' ' + String(field.name || ''))){
           var readsAs = make('small','money-reads'); readsAs.style.cssText = 'display:block;margin-top:4px;font-size:11.5px;color:var(--muted)';

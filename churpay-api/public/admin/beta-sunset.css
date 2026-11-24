@@ -2425,3 +2425,14 @@ body .beta-modal.beta-form-modal.fb-modal:not(#_){max-width:1080px!important;wid
 .panel[data-panel="giving"]:not(.giving-off) > .giving-off-card{display:none!important}
 .giving-off-card{margin-top:14px}
 body.giving-off [data-money],body.giving-off [data-record-giving]{display:none!important}
+
+/* The list of people under a find-a-person box (founder 2026-11-24: "should be like on app"): one line a person,
+   their initials or photo, the name, the phone under it. No colour under the mouse. */
+.people-drop{display:block;margin-top:8px;border:1px solid var(--line,#E4E7E4);border-radius:14px;background:#fff;overflow:hidden}
+.people-drop .people-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border:0;border-bottom:1px solid var(--line-2,#F0F2F0);background:#fff;text-align:left;cursor:pointer;font:inherit;color:var(--ink,#111)}
+.people-drop .people-row:last-child{border-bottom:0}
+.people-drop .people-row:focus-visible{outline:2px solid var(--ink,#111);outline-offset:-2px}
+.people-drop .people-words{display:flex;flex-direction:column;min-width:0}
+.people-drop .people-words b{font-weight:500;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.people-drop .people-words small{font-size:12.5px;color:var(--muted,#6B716C)}
+.people-drop .people-none{margin:0;padding:12px 14px;font-size:13px;color:var(--muted,#6B716C)}
