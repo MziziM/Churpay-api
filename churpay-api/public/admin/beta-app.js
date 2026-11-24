@@ -3729,6 +3729,8 @@
         {label:'Full name', name:'fullName', value:function(){ return live.profile && live.profile.fullName || ''; }, required:true},
         {label:'Phone', name:'phone', value:function(){ return live.profile && live.profile.phone || ''; }, placeholder:'0710000000'},
         {label:'Email', name:'email', inputType:'email', value:function(){ return live.profile && live.profile.email || ''; }, required:true},
+        // the server refuses a new password without the current one, and this form never asked for it (founder 2026-11-24)
+        {label:'Current password', name:'currentPassword', inputType:'password', value:'', placeholder:'Needed to set a new password'},
         {label:'New password (optional)', name:'password', inputType:'password', value:'', placeholder:'Leave blank to keep the current one'},
         {label:'Confirm new password', name:'passwordConfirm', inputType:'password', value:'', placeholder:'Repeat the new password'}
       ] },
@@ -13586,7 +13588,9 @@
         var password = String(payload.password || '').trim(), confirm = String(payload.passwordConfirm || '').trim();
         if(password){
           if(password !== confirm) throw new Error('The two passwords do not match.');
-          body.password = password;
+          var current = String(payload.currentPassword || '');
+          if(!current.trim()) throw new Error('Type your current password to set a new one.');
+          body.password = password; body.currentPassword = current;
         }
         Object.keys(body).forEach(function(key){ if(body[key] === '') delete body[key]; });
         if(!Object.keys(body).length) throw new Error('Nothing to change.');
