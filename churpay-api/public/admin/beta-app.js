@@ -12612,9 +12612,12 @@
       editMemberProfile:function(payload){
         var memberPk = requirePayload(payload, 'memberPk', 'Person');
         var ministryTags = String(payload.ministryTags || '').split(',').map(function(item){ return item.trim(); }).filter(Boolean);
+        var moreDetails = null;
+        Object.keys(payload).forEach(function(name){ if(name.indexOf('more:') === 0){ moreDetails = moreDetails || {}; moreDetails[name.slice(5)] = String(payload[name] || '').trim(); } });
         return apiRequest('/api/admin/church-life/member-profiles/' + encodeURIComponent(memberPk), {
           method:'PUT',
           body:{
+            moreDetails:moreDetails || undefined,
             fullName:requirePayload(payload, 'fullName', 'Full name'),
             phone:String(payload.phone || '').trim() || null,
             email:String(payload.email || '').trim() || null,
@@ -13630,6 +13633,20 @@
       notifications:function(){ return refreshLiveResult('Alerts refreshed.'); }
     };
 
+    /* The details this church's members carry that the form has no box of its own for (a move from another app
+       brings them: Marital Status, Languages…). Every member's form gets a box for each (founder 2026-11-24:
+       "add all the boxes so that all their deteals can appear"). */
+    function churchMoreDetailLabels(){
+      var seen = {}, out = [];
+      arrayOf(live.profiles).forEach(function(row){
+        Object.keys((row && row.moreDetails) || {}).forEach(function(label){ var k = label.toLowerCase(); if(!seen[k]){ seen[k] = true; out.push(label); } });
+      });
+      return out;
+    }
+    function moreDetailRows(profile){
+      var d = (profile && profile.moreDetails) || {};
+      return Object.keys(d).map(function(label){ return [label, d[label]]; });
+    }
     function betaPersonByKey(key){
       key = String(key || '').trim();
       return arrayOf(live.profiles).find(function(row){ return personKey(row) === key; }) || null;
@@ -13695,7 +13712,7 @@
           var careCard = K.card('sunset', 'Care', followups.length ? formatCount(followups.length) + ' follow-up' + (followups.length === 1 ? '' : 's') + ' on record' : 'No follow-ups yet',
             '<div class="close-num"><b class="num">' + openFollowups.length + '</b><span>open follow-up' + (openFollowups.length === 1 ? '' : 's') + '</span></div><div class="rows">' + careRows + checkRow + '</div>');
           var householdCard = K.card('sunset', 'Household and address', profile.householdName ? 'Part of the ' + profile.householdName + ' household' : 'Not linked to a household yet',
-            sum([['Household', profile.householdName], ['Role in household', labelize(profile.householdRole || '')], ['Address', addressLine], ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation], ['Notes', profile.notes]]) || fine('No household or address details yet.'));
+            sum([['Household', profile.householdName], ['Role in household', labelize(profile.householdRole || '')], ['Address', addressLine], ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation]].concat(moreDetailRows(profile), [['Notes', profile.notes]])) || fine('No household or address details yet.'));
           var familyRows = children.slice(0,4).map(function(c){ var allergy = c.allergyStatus && c.allergyStatus !== 'UNKNOWN' && c.allergyStatus !== 'NONE'; return K.row('ob-child', c.childName || c.childMemberName || 'Child', [c.age != null ? c.age + ' yrs' : (c.dateOfBirth ? formatDateOnly(c.dateOfBirth) : ''), c.ageGroup ? labelize(c.ageGroup) : '', c.schoolGrade ? 'Grade ' + c.schoolGrade : ''].filter(Boolean).join(' · '), allergy ? 'late' : 'ok', allergy ? labelize(c.allergyStatus) : 'No allergies'); }).concat(relationships.slice(0,3).map(function(r){ return K.row('ob-people', r.fullName || r.memberName || r.name || 'Related', labelize(r.relationship || r.type || 'Related'), 'off', ''); })).join('');
           var familyCard = K.card('sunset', 'Family', children.length ? formatCount(children.length) + ' child' + (children.length === 1 ? '' : 'ren') + ' on record' : 'No children on record',
             familyRows ? '<div class="rows">' + familyRows + '</div>' : fine('Children checked in under this person show here.'));
@@ -13725,8 +13742,8 @@
           appendGeneratedTable(body, kvCols, kv([
             ['Household', profile.householdName], ['Role in household', labelize(profile.householdRole || '')],
             ['Address', [profile.addressLine1, profile.addressLine2, profile.suburb, profile.city, profile.province, profile.postalCode, profile.country].filter(Boolean).join(', ')],
-            ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation], ['Notes', profile.notes]
-          ]), 'No household or address details yet.');
+            ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation]
+          ].concat(moreDetailRows(profile), [['Notes', profile.notes]])), 'No household or address details yet.');
           var children = arrayOf(family.children), relationships = arrayOf(family.relationships);
           appendPageSubhead(body, 'Family', children.length ? formatCount(children.length) + ' child' + (children.length === 1 ? '' : 'ren') + ' on record.' : 'No children on record.');
           appendGeneratedTable(body, [
@@ -13871,7 +13888,13 @@
         try {
           var row = betaPersonByKey(key);
           if(!row) throw new Error('Could not find that person. Refresh and try again.');
-          openInlineActionCard('editMemberProfile', 'Edit profile', 'Update this person without leaving the portal.', actionFields('editMemberProfile', {
+          var moreLabels = churchMoreDetailLabels(), moreNow = row.moreDetails || {};
+          var withMore = function(fields){
+            var boxes = moreLabels.map(function(label){ return { label:label, name:'more:' + label, value:moreNow[label] || '' }; });
+            var at = fields.length; fields.forEach(function(f, i){ if(f.name === 'notes') at = i; });
+            return fields.slice(0, at).concat(boxes, fields.slice(at));
+          };
+          openInlineActionCard('editMemberProfile', 'Edit profile', 'Update this person without leaving the portal.', withMore(actionFields('editMemberProfile', {
             memberPk:key,
             fullName:personName(row),
             phone:row.phone || row.mobile || '',
@@ -13898,7 +13921,7 @@
             baptismStatus:String(row.baptismStatus || row.baptism_status || 'UNKNOWN').toUpperCase(),
             ministryTags:personProfileTags(row).join(', '),
             notes:row.notes || ''
-          }));
+          })));
         } catch(err){
           showToast(err && err.message ? err.message : 'Could not open edit form.');
         }

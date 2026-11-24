@@ -192,10 +192,27 @@ test("the sheet's columns land in the member form's own fields; the rest becomes
     "Next of Kin": "Zanele Radebe", "Next of Kin Number": "060 555 3109", Baptised: "Yes", "Marital Status": "Married", Title: "Mrs", source: "Disciple Soft", "Home Language": "N/A", "Date Joined": "sometime in 2019" });
   assert.deepEqual(out.columns, { gender: "FEMALE", identification_number: "8503145800081", occupation: "Nurse", join_date: "2019-02-05", address_line1: "12 Vilakazi St", suburb: "Orlando West", city: "Soweto",
     postal_code: "1804", emergency_contact_name: "Zanele Radebe", emergency_contact_phone: "060 555 3109", baptism_status: "YES" });
-  assert.deepEqual(out.notes, ["Marital Status: Married", "Title: Mrs", "Date Joined: sometime in 2019"]); // an unreadable date is kept as written
+  assert.deepEqual(out.extras, { "Marital Status": "Married", Title: "Mrs", "Date Joined": "sometime in 2019" }); // an unreadable date is kept as written
   const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
   assert.match(api, /const moved = profileFieldsFrom\(data\.customFields \|\| \{\}\);/);
   const fill = fs.readFileSync(new URL("../scripts/ops/move-fill-profiles.mjs", import.meta.url), "utf8");
   assert.match(fill, /if \(moved\.columns\[col\] == null \|\| !empty\) continue;/); // a field somebody filled in is never changed
   assert.match(fill, /if \(apply\) await t\.none\(`update church_member_profiles set/);
+});
+
+// Founder 2026-11-24: "add all the boxes so that all their deteals can appear".
+test("details with no box of their own get one on the member form, and save back", async () => {
+  const { moreDetailsOf, saveMoreDetails } = await import("../src/move-profile-fields.js");
+  assert.deepEqual(moreDetailsOf({ gender: "Male", source: "Disciple Soft", "Marital Status": "Married", Languages: "Zulu", Career: "Teacher", "shared phone": "060 555 0001 (Jabu Shezi)" }),
+    { "Marital Status": "Married", Languages: "Zulu", "Shared phone": "060 555 0001 (Jabu Shezi)" });
+  const calls = [];
+  const fake = { oneOrNone: async () => ({ custom_fields: { gender: "Male", source: "Disciple Soft", "Marital Status": "Married", Languages: "Zulu" } }), none: async (_q, params) => { calls.push(JSON.parse(params[2])); } };
+  await saveMoreDetails(fake, "c", "m", { "Marital Status": "Widowed", Languages: "", "Economic Status": "Employed", Gender: "Female", source: "x" });
+  assert.deepEqual(calls[0], { gender: "Male", source: "Disciple Soft", "Marital Status": "Widowed", "Economic Status": "Employed" }); // the form's own fields and the move's marker are never written here
+  const app = fs.readFileSync(new URL("beta-app.js", adminDir), "utf8");
+  assert.match(app, /var boxes = moreLabels\.map\(function\(label\)\{ return \{ label:label, name:'more:' \+ label, value:moreNow\[label\] \|\| '' \}; \}\);/);
+  assert.match(app, /if\(name\.indexOf\('more:'\) === 0\)\{ moreDetails = moreDetails \|\| \{\}; moreDetails\[name\.slice\(5\)\]/);
+  const api = fs.readFileSync(new URL("../src/routes.payments.js", import.meta.url), "utf8");
+  assert.match(api, /if \(req\.body\?\.moreDetails\) await saveMoreDetails\(db, churchId, memberPk, req\.body\.moreDetails\);/);
+  assert.match(api, /moreDetails: moreDetailsOf\(row\?\.customFields\),/);
 });

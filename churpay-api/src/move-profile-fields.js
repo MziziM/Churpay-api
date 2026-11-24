@@ -32,7 +32,7 @@ const blank = (v) => /^(n\/?a|none|nil|null|-+|\.+|0)$/i.test(String(v || "").tr
 
 /** customFields → { columns: { gender, address_line1, … }, notes: ["Marital Status: Married", …] } */
 export function profileFieldsFrom(customFields) {
-  const columns = {}, notes = [], inFields = [];
+  const columns = {}, notes = [], inFields = [], extras = {};
   for (const [key, raw] of Object.entries(customFields || {})) {
     const value = typeof raw === "string" ? raw.trim() : raw == null ? "" : String(raw);
     if (blank(value) || SKIP.has(norm(key))) continue;
@@ -45,10 +45,32 @@ export function profileFieldsFrom(customFields) {
     if (field === "baptism_status" && isoDate(value) && !columns.baptism_date) columns.baptism_date = isoDate(value);
     const line = `${String(key).replace(/^./, (c) => c.toUpperCase())}: ${value}`.slice(0, 300);
     if (field && kept != null && columns[field] == null) { columns[field] = kept; inFields.push(line); }
-    else notes.push(line);
+    else { notes.push(line); extras[String(key).replace(/^./, (c) => c.toUpperCase())] = value.slice(0, 300); }
   }
   if (columns.baptism_date && !columns.baptism_status) columns.baptism_status = "YES";
   // inFields: the same lines for columns that now have a field of their own (an earlier run may have put them in Notes)
-  return { columns, notes, inFields };
+  return { columns, notes, inFields, extras };
 }
 export const PROFILE_MOVE_COLUMNS = Object.keys(FIELDS);
+
+/** The details a member carries that the form has no box of its own for (Marital Status, Languages…): { label: value }.
+ *  Founder 2026-11-24: "add all the boxes so that all their deteals can appear". */
+export function moreDetailsOf(customFields) {
+  return profileFieldsFrom(customFields).extras;
+}
+/** Saves the "more details" boxes back onto the profile. An emptied box removes the detail. A label that is one of the
+ *  form's own fields (gender, address…) or the move's own marker is never written here. */
+export async function saveMoreDetails(db, churchId, memberPk, details) {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return;
+  const row = await db.oneOrNone("select custom_fields from church_member_profiles where church_id = $1 and member_pk = $2", [churchId, memberPk]);
+  if (!row) return;
+  const custom = { ...(row.custom_fields || {}) };
+  for (const [label, raw] of Object.entries(details).slice(0, 60)) {
+    const name = String(label || "").trim().slice(0, 60);
+    if (!name || LOOKUP.has(norm(name)) || SKIP.has(norm(name))) continue;
+    const key = Object.keys(custom).find((k) => norm(k) === norm(name)) || name;
+    const value = String(raw ?? "").trim().slice(0, 300);
+    if (value) custom[key] = value; else delete custom[key];
+  }
+  await db.none("update church_member_profiles set custom_fields = $3::jsonb, updated_at = now() where church_id = $1 and member_pk = $2", [churchId, memberPk, JSON.stringify(custom)]);
+}

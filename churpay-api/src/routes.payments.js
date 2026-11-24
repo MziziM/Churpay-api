@@ -1,4 +1,5 @@
 import { normalizeMemberGender, saveMemberGender as saveMemberGenderOn } from "./member-gender.js";
+import { moreDetailsOf, saveMoreDetails } from "./move-profile-fields.js";
 import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
 import { sendPastorMonth } from "./pastor-month.js";
@@ -7969,6 +7970,8 @@ function normalizeChurchMemberProfileRow(row) {
     emergencyContactName: row?.emergencyContactName || null,
     emergencyContactPhone: row?.emergencyContactPhone || null,
     emergencyContactRelation: row?.emergencyContactRelation || null,
+    // details with no box of their own on the form (a move from another app brings them): { label: value }
+    moreDetails: moreDetailsOf(row?.customFields),
     profilePhotoDataUrl: row?.profilePhotoDataUrl || null,
     ministryTags: tags,
     profileType,
@@ -35712,6 +35715,7 @@ router.get(
           p.consent_updated_at as "consentUpdatedAt",
           p.baptism_status as "baptismStatus",
           p.notes,
+          p.custom_fields as "customFields",
           p.updated_at as "updatedAt",
           (coalesce(p.profile_photo_data_url, '') <> '') as "hasPhoto",
           count(*) over()::int as "__totalCount"
@@ -36397,6 +36401,9 @@ router.put(
         `,
         [churchId, memberPk]
       );
+
+      // the "more details" boxes of the member form (details a move brought that have no box of their own)
+      if (req.body?.moreDetails) await saveMoreDetails(db, churchId, memberPk, req.body.moreDetails);
 
       let childrenCount = 0;
       try {
@@ -57136,6 +57143,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             p.consent_updated_at as "consentUpdatedAt",
             p.baptism_status as "baptismStatus",
             p.notes,
+            p.custom_fields as "customFields",
             p.updated_at as "updatedAt"
           from members m
           left join church_member_profiles p
