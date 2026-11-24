@@ -3,7 +3,7 @@
 // deductions, what the employer pays on top, the year to date and net pay. The owner portal shows this PDF and the
 // same PDF is attached to each person's email.
 import PDFDocument from "pdfkit";
-import { docFonts, docMoney, drawChurpayMark, DOC } from "./print-doc-pdf.js";
+import { docFonts, docMoney, drawChurpayMark, initialsOf, DOC } from "./print-doc-pdf.js";
 
 // the new look (founder 2026-11-11: "reports and payslips tickets take this ui/ux"): the shared printed-document kit
 // (print-doc-pdf.js): Figtree (small caps for labels), ink on white, hairlines, one big number
@@ -32,13 +32,16 @@ export const payslipFileName = (run, item) =>
 /**
  * settings: employer (name, address, PAYE/UIF references, sarsRegistered)
  * run: { month 'YYYY-MM', commissionMonth, payDate, status, sarsApplied }
+ * A church's payslip is this same page (founder 2026-11-24: "same design of pay slip in owner use it also in churches
+ * payroll"): settings.church = true puts the church's logo (settings.logo) or its initials where Churpay's mark is,
+ * item.employeeNo is the church's own employee number, and run.noSarsNote leaves out Churpay's own registration note.
  * items: payslip lines; employees: { [employeeId]: employee row }; ytd: { [employeeId]: { grossCents, payeCents, uifEmployeeCents, netCents } }
  */
 export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees = {}, ytd = {}, generatedAt = new Date() }) {
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 40, bottom: 40, left: 44, right: 44 },
-    info: { Title: `Payslip · ${monthLabel(run.month)}`, Author: clean(settings.employerName) || "Churpay", Producer: "Churpay", Creator: "Churpay team pay" },
+    info: { Title: `Payslip · ${monthLabel(run.month)}`, Author: clean(settings.employerName) || "Churpay", Producer: "Churpay", Creator: settings.church ? "Churpay payroll" : "Churpay team pay" },
     autoFirstPage: false,
     bufferPages: true,
   });
@@ -81,7 +84,15 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     let y = doc.page.margins.top;
 
     // head: the employer on the left, what this is on the right, an ink rule under
-    mark(L, y, 26);
+    if (settings.church) {
+      // a church's document carries the church's own logo, or its initials (founder 2026-11-18)
+      let drew = false;
+      if (settings.logo) { try { doc.image(settings.logo, L, y, { fit: [26, 26], align: "center", valign: "center" }); drew = true; } catch { drew = false; } }
+      if (!drew) {
+        doc.save().circle(L + 13, y + 13, 13).fill(TONE.tealPale).restore();
+        doc.font(B).fontSize(8.5).fillColor(TONE.tealInk).text(initialsOf(employerName), L, y + 9, { width: 26, align: "center", lineBreak: false });
+      }
+    } else mark(L, y, 26);
     doc.font(B).fontSize(11).fillColor(TONE.ink).text(employerName, L + 34, y + 1, { width: W * 0.58 });
     let ly = doc.y + 1;
     // address, contact, registration and SARS numbers under the employer's name
@@ -113,7 +124,7 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     const facts = [
       ["Employee", clean(item.employeeName) || "—"],
       ["Position", clean(item.roleTitle || emp.roleTitle) || "—"],
-      ["Employee no.", `CP-${String(item.employeeId || item.id || "").replace(/-/g, "").slice(0, 6).toUpperCase()}`],
+      ["Employee no.", item.employeeNo != null ? clean(item.employeeNo) || "—" : `CP-${String(item.employeeId || item.id || "").replace(/-/g, "").slice(0, 6).toUpperCase()}`],
       ["Pay date", dayLabel(run.payDate)],
       ["ID number", clean(emp.idNumber) || "—"],
       ["Income tax no.", clean(emp.taxNumber) || "—"],
@@ -203,7 +214,7 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
 
     // notes, in one soft box
     const notes = [clean(item.note), clean(item.commissionNote)].filter(Boolean);
-    if (!run.sarsApplied) notes.push(`No PAYE or UIF was deducted this month: ${clean(settings.employerName) || "the employer"} was not yet registered with SARS as an employer.`);
+    if (!run.sarsApplied && !run.noSarsNote) notes.push(`No PAYE or UIF was deducted this month: ${clean(settings.employerName) || "the employer"} was not yet registered with SARS as an employer.`);
     if (notes.length) {
       const text = notes.join("\n");
       const h = doc.font(R).fontSize(8.5).heightOfString(text, { width: W - 24, lineGap: 2 }) + 18;

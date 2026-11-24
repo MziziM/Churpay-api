@@ -75,7 +75,7 @@ export function docText(value, fallback = "-") {
   return text || fallback;
 }
 
-function initialsOf(name) {
+export function initialsOf(name) {
   const words = String(name || "").replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter(Boolean);
   return (words.slice(0, 2).map((w) => w[0]).join("") || "C").toUpperCase();
 }

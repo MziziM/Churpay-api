@@ -167,6 +167,7 @@ import PDFDocument from "pdfkit";
 import { PRINT_SHEET_CSS } from "./print-doc-html.js";
 import { buildEventTicketEmail } from "./ticket-email.js";
 import { DOC, docFonts, docMoney, docDay, docText, drawDocHead, drawDocFacts, drawDocNote, drawDocFooters, drawDocSectionTitle } from "./print-doc-pdf.js";
+import { buildTeamPayslipsPdf, taxYearOf } from "./team-payslip-pdf.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13422,182 +13423,144 @@ function addPayrollPdfFooters(doc, left = "Payslip") {
   drawDocFooters(doc, left);
 }
 
-async function buildPayrollPayslipPdf({ church, run, item, employee, employerAddress, employerContact, employeeAddress }) {
-  const title = `Payslip - ${payrollPrintValue(item?.employeeName, "Employee")}`;
-  const { doc, finished } = createPayrollPdfDocument({
-    Title: title,
-    Subject: `${payrollPrintValue(run?.title, "Payroll")} payslip`,
-    Author: payrollPrintValue(church?.name, "Churpay"),
-  });
-  const margin = doc.page.margins.left;
-  const F = docFonts(doc);
-  const pageBottom = () => doc.page.height - doc.page.margins.bottom - 24;
-  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const gap = 22;
-  const colWidth = (width - gap) / 2;
-  const colors = {
-    ink: "#111111",
-    muted: "#666666",
-    line: "#e5e5e5",
-    soft: "#f7f7f5",
-    accent: "#0ba896",
+// A church's payslip is the owner portal's payslip (founder 2026-11-24: "same design of pay slip in owner use it also
+// in churches payroll"): the church and its logo at the top, net pay as the one number, the employee in a grid,
+// earnings beside deductions, what the church pays on top, the year to date, notes. churchPayslipModel works the
+// figures out once; the PDF is drawn by team-payslip-pdf.js and the page on screen lays the same model out.
+function churchPayslipModel({ church, run, item, employee, employerAddress, employeeAddress, ytd } = {}) {
+  const cents = (v) => Math.round(Number(v || 0) * 100);
+  const month = String(formatDateIsoLike(run?.periodEnd) || formatDateIsoLike(run?.payDate) || new Date().toISOString()).slice(0, 7);
+  const other = Math.max(0, cents(item?.deductions) - cents(item?.paye) - cents(item?.employeeUif));
+  const notes = [String(item?.notes || "").trim(), String(item?.statutoryNotes || "").trim()].filter(Boolean);
+  if (cents(item?.benefits) > 0) notes.push(`Benefits ${docMoney(item.benefits)}`);
+  const line = {
+    id: item?.id,
+    employeeId: item?.employeeId || item?.id,
+    employeeName: item?.employeeName,
+    roleTitle: employee?.roleTitle || item?.roleTitle,
+    employeeNo: String(employee?.employeeNumber || "").trim(),
+    salaryCents: cents(item?.grossPay),
+    grossCents: cents(item?.grossPay),
+    payeCents: cents(item?.paye),
+    uifEmployeeCents: cents(item?.employeeUif),
+    otherDeductionsCents: other,
+    uifEmployerCents: cents(item?.employerUif),
+    sdlCents: cents(item?.sdl),
+    netCents: cents(item?.netPay),
+    note: notes.join("\n"),
   };
-  let y = margin;
+  return {
+    settings: {
+      church: true,
+      employerName: payrollPrintValue(church?.name, "Church"),
+      employerAddress: employerAddress || "",
+      employerPhone: church?.contactPhone || church?.pastorPhone || "",
+      employerEmail: church?.contactEmail || church?.pastorEmail || "",
+    },
+    run: { month, payDate: formatDateIsoLike(run?.payDate) || run?.payDate, sarsApplied: line.uifEmployerCents + line.sdlCents > 0, noSarsNote: true },
+    items: [line],
+    employees: {
+      [line.employeeId]: {
+        roleTitle: employee?.roleTitle,
+        idNumber: employee?.idNumber,
+        taxNumber: employee?.taxNumber,
+        startDate: formatDateIsoLike(employee?.startDate) || employee?.startDate,
+        bankName: employee?.bankName,
+        bankAccountNumber: employee?.bankAccountNumber || employee?.bankAccountLast4,
+        address: employeeAddress || "",
+      },
+    },
+    ytd: ytd ? { [line.employeeId]: ytd } : {},
+  };
+}
 
-  function ensureSpace(requiredHeight) {
-    if (y + requiredHeight <= pageBottom()) return;
-    doc.addPage();
-    y = margin;
-  }
-
-  function drawPair(leftTitle, leftRows, rightTitle, rightRows) {
-    const leftHeight = measurePayrollPdfSection(doc, leftRows, colWidth);
-    const rightHeight = measurePayrollPdfSection(doc, rightRows, colWidth);
-    const rowHeight = Math.max(leftHeight, rightHeight);
-    ensureSpace(rowHeight + 10);
-    drawPayrollPdfSection(doc, leftTitle, leftRows, margin, y, colWidth, rowHeight);
-    drawPayrollPdfSection(doc, rightTitle, rightRows, margin + colWidth + gap, y, colWidth, rowHeight);
-    y += rowHeight + 6;
-  }
-
-  function drawTotals() {
-    ensureSpace(46);
-    y = drawDocFacts(
-      doc,
-      y,
-      [
-        { label: "Gross pay", value: docMoney(item?.grossPay) },
-        { label: "Taxable pay", value: docMoney(item?.taxablePay) },
-        { label: "Deductions", value: docMoney(item?.deductions) },
-        { label: "Net pay", value: docMoney(item?.netPay) },
-      ],
-      { columns: 4 }
+/** What this employee was paid so far in the tax year (March to February), up to and with this run. */
+async function loadChurchPayslipYearToDate(churchId, run, item) {
+  if (!item?.employeeId) return null;
+  const month = String(formatDateIsoLike(run?.periodEnd) || formatDateIsoLike(run?.payDate) || "").slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(month)) return null;
+  const tax = taxYearOf(month);
+  try {
+    const row = await db.oneOrNone(
+      `select sum(i.gross_pay) as g, sum(i.paye) as p, sum(i.employee_uif) as u, sum(i.net_pay) as n
+         from church_payroll_items i join church_payroll_runs r on r.id = i.run_id
+        where i.church_id = $1 and i.employee_id = $2
+          and to_char(coalesce(r.period_end, r.pay_date), 'YYYY-MM') between $3 and $4
+          and (r.status in ('APPROVED', 'PAID') or r.id = $5)`,
+      [churchId, item.employeeId, tax.start, month, run.id]
     );
+    if (!row || row.g == null) return null;
+    const cents = (v) => Math.round(Number(v || 0) * 100);
+    return { grossCents: cents(row.g), payeCents: cents(row.p), uifEmployeeCents: cents(row.u), netCents: cents(row.n) };
+  } catch (err) {
+    console.error("[payroll] payslip year to date", err?.message || err);
+    return null;
   }
+}
 
-  const period = [run?.periodStart, run?.periodEnd].filter(Boolean).length
-    ? `${docDay(run?.periodStart)} to ${docDay(run?.periodEnd)}`
-    : payrollPrintValue(run?.title, "");
-  y = drawDocHead(doc, {
-    logo: await loadChurchLogoBuffer(church?.logoUrl || church?.logo_url),
-    org: payrollPrintValue(church?.name, "Church"),
-    orgSub: employerAddress || employerContact || "Employer details can be completed in church setup.",
-    kind: "Payslip",
-    title: payrollPrintValue(run?.title, period || "Payslip"),
-    meta: `Pay date ${docDay(run?.payDate)} · Tax year ${payrollPrintValue(run?.taxYear)}`,
+async function buildPayrollPayslipPdf(payslip) {
+  const { church } = payslip || {};
+  const model = churchPayslipModel(payslip);
+  return buildTeamPayslipsPdf({
+    ...model,
+    settings: { ...model.settings, logo: await loadChurchLogoBuffer(church?.logoUrl || church?.logo_url) },
   });
-  // the one number: what reaches the employee's bank
-  doc.font(F.R).fontSize(8.5).fillColor(DOC.muted).text(`Net pay · ${payrollPrintValue(item?.employeeName, "Employee")}`, margin, y);
-  doc.font(F.R).fontSize(26).fillColor(DOC.ink).text(docMoney(item?.netPay), margin, y + 11, { lineBreak: false });
-  y += 46;
-  drawTotals();
+}
 
-  drawPair(
-    "Employer details",
-    [
-      ["Employer", church?.name],
-      ["Join code", church?.joinCode],
-      ["Address", employerAddress],
-      ["Contact", employerContact],
-    ],
-    "Payroll period",
-    [
-      ["Run", run?.title],
-      ["Status", run?.status],
-      ["Period start", docDay(run?.periodStart)],
-      ["Period end", docDay(run?.periodEnd)],
-    ]
-  );
-
-  drawPair(
-    "Employee details",
-    [
-      ["Employee", item?.employeeName],
-      ["Employee no.", employee?.employeeNumber],
-      ["Role / title", employee?.roleTitle || item?.roleTitle],
-      ["Email", employee?.email],
-      ["Phone", employee?.phone],
-      ["Address", employeeAddress],
-      ["ID number", employee?.idNumber],
-      ["Date of birth", docDay(employee?.dateOfBirth)],
-      ["Tax number", employee?.taxNumber],
-      ["UIF number", employee?.uifNumber],
-    ],
-    "Employment and bank",
-    [
-      ["Pay type", payrollPayTypeLabel(employee?.payType)],
-      ["Base payroll amount", docMoney(employee?.baseSalary || item?.grossPay)],
-      ["Start date", docDay(employee?.startDate)],
-      ["End date", docDay(employee?.endDate)],
-      ["Employee status", employee?.status],
-      ["Bank", employee?.bankName],
-      ["Account holder", employee?.bankAccountHolder],
-      ["Account type", employee?.bankAccountType],
-      ["Branch code", employee?.bankBranchCode],
-      ["Account", maskPayrollBankAccount(employee?.bankAccountNumber, employee?.bankAccountLast4)],
-    ]
-  );
-
-  drawPair(
-    "Earnings and tax basis",
-    [
-      ["Gross pay", docMoney(item?.grossPay)],
-      ["Benefits", docMoney(item?.benefits)],
-      ["Retirement deduction used for tax", docMoney(employee?.retirementEmployee || 0)],
-      ["Taxable pay", docMoney(item?.taxablePay)],
-      ["Annualised taxable pay", docMoney(item?.annualizedTaxablePay)],
-      ["Annualised tax after rebates", docMoney(item?.annualizedTax)],
-    ],
-    "Employee deductions",
-    [
-      [`PAYE (${payrollPrintValue(item?.payeSourceCode)})`, docMoney(item?.paye)],
-      [`UIF (${payrollPrintValue(item?.uifSourceCode)})`, docMoney(item?.employeeUif)],
-      ["Other deductions", docMoney(Math.max(0, Number(item?.deductions || 0) - Number(item?.paye || 0) - Number(item?.employeeUif || 0)))],
-      ["PAYE exempt", payrollPrintYesNo(employee?.payeExempt)],
-      ["UIF exempt", payrollPrintYesNo(employee?.uifExempt)],
-    ]
-  );
-
-  drawPair(
-    "Employer statutory cost",
-    [
-      ["Employer UIF", docMoney(item?.employerUif)],
-      ["SDL", docMoney(item?.sdl)],
-      ["Total employer cost", docMoney(item?.employerCost)],
-      ["SDL exempt", payrollPrintYesNo(employee?.sdlExempt)],
-    ],
-    "Notes",
-    [
-      ["Statutory note", item?.statutoryNotes],
-      ["Medical dependants", employee?.medicalDependants],
-      ["Payslip item note", item?.notes],
-    ]
-  );
-
-  const approvalBlockHeight = 40;
-  ensureSpace(approvalBlockHeight);
-  if (y + approvalBlockHeight <= pageBottom()) {
-    y = Math.max(y, pageBottom() - approvalBlockHeight);
-  }
-  doc.font(F.R).fontSize(7.4).fillColor(DOC.muted).text(
-    "Review PAYE, UIF, SDL and EMP201 submissions with the employer's accountant before filing.",
-    margin,
-    y,
-    { width }
-  );
-  y += 16;
-  doc.moveTo(margin, y).lineTo(margin + 175, y).lineWidth(0.8).strokeColor(DOC.ink).stroke();
-  doc.moveTo(margin + width - 175, y).lineTo(margin + width, y).lineWidth(0.8).strokeColor(DOC.ink).stroke();
-  y += 6;
-  doc.font(F.R).fontSize(7.4).fillColor(DOC.muted).text("Employee acknowledgement", margin, y, { width: 175 });
-  doc.font(F.R).fontSize(7.4).fillColor(DOC.muted).text("Employer / payroll approval", margin + width - 175, y, {
-    width: 175,
-    align: "right",
-  });
-
-  addPayrollPdfFooters(doc, `${payrollPrintValue(church?.name, "Church")} · Payslip · ${payrollPrintValue(item?.employeeName, "Employee")}`);
-  doc.end();
-  return finished;
+/** The same payslip on screen, in the shared print sheet's own pieces. */
+function renderChurchPayslipHtml(payslip, { autoprint = false } = {}) {
+  const { church } = payslip;
+  const { settings, run, items, employees, ytd } = churchPayslipModel(payslip);
+  const item = items[0];
+  const emp = employees[item.employeeId] || {};
+  const e = escapeHtml;
+  const rands = (c) => docMoney(Number(c || 0) / 100);
+  const monthName = new Date(`${run.month}-01T12:00:00Z`).toLocaleDateString("en-ZA", { month: "long", year: "numeric", timeZone: "UTC" });
+  const tax = taxYearOf(run.month);
+  const last4 = String(emp.bankAccountNumber || "").replace(/\s+/g, "").slice(-4);
+  const account = emp.bankName ? `${String(emp.bankName).trim()} ${last4 ? "····" + last4 : ""}`.trim() : "";
+  const logoHtml = church?.logoUrl
+    ? `<span class="doc-mark logo"><img src="${e(church.logoUrl)}" alt="${e(settings.employerName)} logo" /></span>`
+    : `<span class="doc-mark">${e(printDocInitials(church?.name))}</span>`;
+  const under = [settings.employerAddress, [settings.employerPhone, settings.employerEmail].filter(Boolean).join(" · ")].filter(Boolean).map((t) => `<span>${e(t)}</span>`).join("");
+  const facts = [
+    ["Employee", item.employeeName],
+    ["Position", item.roleTitle],
+    ["Employee no.", item.employeeNo],
+    ["Pay date", docDay(run.payDate)],
+    ["ID number", emp.idNumber],
+    ["Income tax no.", emp.taxNumber],
+    ["Employed since", emp.startDate ? docDay(emp.startDate) : ""],
+    ["Paid into", account],
+  ];
+  const cell = ([k, v], wide) => `<div${wide ? ' style="grid-column:1/-1"' : ""}><span>${e(k)}</span><b>${e(String(v == null ? "" : v).trim() || "—")}</b></div>`;
+  const table = (title, rows, total) => `<section class="doc-rows"><h2>${e(title)}</h2><table><thead><tr><th></th><th class="num">Amount</th></tr></thead><tbody>${rows
+    .map(([k, v]) => `<tr><td>${e(k)}</td><td class="num">${e(rands(v))}</td></tr>`)
+    .join("")}${total ? `<tr class="total"><td>${e(total[0])}</td><td class="num">${e(rands(total[1]))}</td></tr>` : ""}</tbody></table></section>`;
+  const deductions = [["PAYE (income tax)", item.payeCents], ["UIF (employee 1%)", item.uifEmployeeCents]];
+  if (item.otherDeductionsCents) deductions.push(["Other deductions", item.otherDeductionsCents]);
+  const dedTotal = item.payeCents + item.uifEmployeeCents + item.otherDeductionsCents;
+  const employer = [["UIF (employer 1%)", item.uifEmployerCents]];
+  if (item.sdlCents) employer.push(["SDL (skills levy 1%)", item.sdlCents]);
+  const t = ytd[item.employeeId] || { grossCents: item.grossCents, payeCents: item.payeCents, uifEmployeeCents: item.uifEmployeeCents, netCents: item.netCents };
+  const capStyle = "font:9.5px var(--doc-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--doc-muted);margin:22px 0 8px";
+  const questions = [settings.employerEmail, settings.employerPhone].filter(Boolean).join(" or ") || "the employer";
+  return `<!doctype html>
+<html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Payslip - ${e(item.employeeName)}</title>
+<link rel="stylesheet" href="/assets/print-doc.css?v=74869bbbdf42" />
+</head><body class="doc-body"><div class="doc-bar"><span>Payslip for ${e(item.employeeName)}</span><button type="button" onclick="window.print()">Print or save PDF</button></div><main class="doc">
+<header class="doc-head"><div class="doc-org">${logoHtml}<div><b>${e(settings.employerName)}</b>${under}</div></div><div class="doc-what"><div class="doc-kind">Payslip</div><div class="doc-title">${e(monthName)}</div><div class="doc-meta">Pay date ${e(docDay(run.payDate))}</div></div></header>
+<div class="doc-hero"><div><span>Net pay</span><b>${e(rands(item.netCents))}</b><span>Paid on ${e(docDay(run.payDate))}${account ? ` into ${e(account)}` : ""}</span></div></div>
+<div class="doc-facts c4">${facts.map((f) => cell(f)).join("")}${emp.address ? cell(["Home address", emp.address], true) : ""}</div>
+<div class="doc-cols">${table("Earnings", [["Basic salary", item.salaryCents]], ["Gross pay", item.grossCents])}${table("Deductions", deductions, ["Total deductions", dedTotal])}</div>
+${run.sarsApplied ? `<div class="doc-sec">${table("Paid by the employer on top of your pay", employer)}</div>` : ""}
+<p style="${capStyle}">Year to date · tax year ${e(tax.label)} (March ${Number(tax.label) - 1} to February ${e(tax.label)})</p>
+<div class="doc-facts c4"><div><span>Gross pay</span><b>${e(rands(t.grossCents))}</b></div><div><span>PAYE</span><b>${e(rands(t.payeCents))}</b></div><div><span>UIF</span><b>${e(rands(t.uifEmployeeCents))}</b></div><div><span>Net pay</span><b>${e(rands(t.netCents))}</b></div></div>
+${item.note ? `<p class="doc-note">${e(item.note).replace(/\n/g, "<br />")}</p>` : ""}
+<p style="font-size:10px;color:var(--doc-faint);margin-top:28px">Private and confidential. Issued by ${e(settings.employerName)} on ${e(docDay(new Date()))}. Keep it for your tax records. Questions about this payslip: ${e(questions)}.</p>
+<footer class="doc-foot" style="margin-top:8px"><span>${e(settings.employerName)} · Payslip ${e(monthName)}</span><span class="made">${PRINT_DOC_MARK_SVG} Made with Churpay</span></footer>
+</main><script>if(${JSON.stringify(!!autoprint)})setTimeout(()=>{try{window.print()}catch(e){}},250)</script></body></html>`;
 }
 
 // IRP5 or IT3(a): an IRP5 when tax was taken, an IT3(a) when none was (SARS). The SARS codes as the certificate
@@ -49166,7 +49129,8 @@ async function loadPayrollPayslipPrintData(churchId, runId, itemId) {
     employee?.postalCode,
     employee?.country,
   ]);
-  return { church, run, item, employee, employerAddress, employerContact, employeeAddress };
+  const ytd = await loadChurchPayslipYearToDate(churchId, run, item);
+  return { church, run, item, employee, employerAddress, employerContact, employeeAddress, ytd };
 }
 
 router.get(
@@ -49941,100 +49905,9 @@ router.get(
       if (!UUID_REGEX.test(runId) || !UUID_REGEX.test(itemId)) return res.status(400).send("Invalid payslip.");
       const payslip = await loadPayrollPayslipPrintData(churchId, runId, itemId);
       if (payslip?.errorStatus) return res.status(payslip.errorStatus).send(payslip.errorMessage);
-      const { church, run, item, employee, employerAddress, employerContact, employeeAddress } = payslip;
       const autoprint = ["1", "true", "yes"].includes(String(req.query.autoprint || "").toLowerCase());
-      // new look (founder 2026-11-11): the shared print sheet, the church's logo or initials, net pay as the big number
-      const logoHtml = church?.logoUrl
-        ? `<span class="doc-mark logo"><img src="${escapeHtml(church.logoUrl)}" alt="${escapeHtml(church.name || "Employer")} logo" /></span>`
-        : `<span class="doc-mark">${escapeHtml(printDocInitials(church?.name))}</span>`;
       res.setHeader("Content-Type", "text/html; charset=utf-8");
-      return res.send(`<!doctype html>
-<html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Payslip - ${escapeHtml(item.employeeName)}</title>
-<link rel="stylesheet" href="/assets/print-doc.css?v=74869bbbdf42" />
-</head><body class="doc-body"><div class="doc-bar"><span>Payslip for ${escapeHtml(item.employeeName)}</span><button type="button" onclick="window.print()">Print or save PDF</button></div><main class="doc">
-<header class="doc-head"><div class="doc-org">${logoHtml}<div><b>${escapeHtml(church?.name || "Church")}</b><span>${escapeHtml(employerAddress || employerContact || "Employer details can be completed in church setup.")}</span></div></div><div class="doc-what"><div class="doc-kind">Payslip</div><div class="doc-title">${escapeHtml(run.title || "Payslip")}</div><div class="doc-meta">Pay date ${escapeHtml(docDay(run.payDate))} · Tax year ${escapeHtml(String(run.taxYear || ""))}</div></div></header>
-<div class="doc-hero"><div><span>Net pay · ${escapeHtml(item.employeeName)}</span><b>${escapeHtml(docMoney(item.netPay))}</b></div></div>
-<div class="doc-facts c4">
-<div><span>Gross pay</span><b>${escapeHtml(docMoney(item.grossPay))}</b></div>
-<div><span>Taxable pay</span><b>${escapeHtml(docMoney(item.taxablePay))}</b></div>
-<div><span>Deductions</span><b>${escapeHtml(docMoney(item.deductions))}</b></div>
-<div><span>Net pay</span><b>${escapeHtml(docMoney(item.netPay))}</b></div>
-</div>
-<div class="doc-cols">
-<section class="doc-rows"><h2>Employer details</h2>
-${payrollPrintLine("Employer", church?.name)}
-${payrollPrintLine("Join code", church?.joinCode)}
-${payrollPrintLine("Address", employerAddress)}
-${payrollPrintLine("Contact", employerContact)}
-</section>
-<section class="doc-rows"><h2>Payroll period</h2>
-${payrollPrintLine("Run", run.title)}
-${payrollPrintLine("Status", run.status)}
-${payrollPrintLine("Period start", docDay(run.periodStart))}
-${payrollPrintLine("Period end", docDay(run.periodEnd))}
-</section>
-</div>
-<div class="doc-cols">
-<section class="doc-rows"><h2>Employee details</h2>
-${payrollPrintLine("Employee", item.employeeName)}
-${payrollPrintLine("Employee no.", employee?.employeeNumber)}
-${payrollPrintLine("Role / title", employee?.roleTitle || item.roleTitle)}
-${payrollPrintLine("Email", employee?.email)}
-${payrollPrintLine("Phone", employee?.phone)}
-${payrollPrintLine("Address", employeeAddress)}
-${payrollPrintLine("ID number", employee?.idNumber)}
-${payrollPrintLine("Date of birth", docDay(employee?.dateOfBirth))}
-${payrollPrintLine("Tax number", employee?.taxNumber)}
-${payrollPrintLine("UIF number", employee?.uifNumber)}
-</section>
-<section class="doc-rows"><h2>Employment and bank</h2>
-${payrollPrintLine("Pay type", payrollPayTypeLabel(employee?.payType))}
-${payrollPrintLine("Base payroll amount", docMoney(employee?.baseSalary || item.grossPay))}
-${payrollPrintLine("Start date", docDay(employee?.startDate))}
-${payrollPrintLine("End date", docDay(employee?.endDate))}
-${payrollPrintLine("Employee status", employee?.status)}
-${payrollPrintLine("Bank", employee?.bankName)}
-${payrollPrintLine("Account holder", employee?.bankAccountHolder)}
-${payrollPrintLine("Account type", employee?.bankAccountType)}
-${payrollPrintLine("Branch code", employee?.bankBranchCode)}
-${payrollPrintLine("Account", maskPayrollBankAccount(employee?.bankAccountNumber, employee?.bankAccountLast4))}
-</section>
-</div>
-<div class="doc-cols">
-<section class="doc-rows"><h2>Earnings and tax basis</h2>
-${payrollPrintLine("Gross pay", docMoney(item.grossPay))}
-${payrollPrintLine("Benefits", docMoney(item.benefits))}
-${payrollPrintLine("Retirement deduction used for tax", docMoney(employee?.retirementEmployee || 0))}
-${payrollPrintLine("Taxable pay", docMoney(item.taxablePay))}
-${payrollPrintLine("Annualised taxable pay", docMoney(item.annualizedTaxablePay))}
-${payrollPrintLine("Annualised tax after rebates", docMoney(item.annualizedTax))}
-</section>
-<section class="doc-rows"><h2>Employee deductions</h2>
-<div class="line"><span>PAYE (${escapeHtml(item.payeSourceCode)})</span><strong>${escapeHtml(docMoney(item.paye))}</strong></div>
-<div class="line"><span>UIF (${escapeHtml(item.uifSourceCode)})</span><strong>${escapeHtml(docMoney(item.employeeUif))}</strong></div>
-<div class="line"><span>Other deductions</span><strong>${escapeHtml(docMoney(Math.max(0, item.deductions - item.paye - item.employeeUif)))}</strong></div>
-${payrollPrintLine("PAYE exempt", payrollPrintYesNo(employee?.payeExempt))}
-${payrollPrintLine("UIF exempt", payrollPrintYesNo(employee?.uifExempt))}
-</section>
-</div>
-<div class="doc-cols">
-<section class="doc-rows"><h2>Employer statutory cost</h2>
-<div class="line"><span>Employer UIF</span><strong>${escapeHtml(docMoney(item.employerUif))}</strong></div>
-<div class="line"><span>SDL</span><strong>${escapeHtml(docMoney(item.sdl))}</strong></div>
-<div class="line"><span>Total employer cost</span><strong>${escapeHtml(docMoney(item.employerCost))}</strong></div>
-${payrollPrintLine("SDL exempt", payrollPrintYesNo(employee?.sdlExempt))}
-</section>
-<section class="doc-rows"><h2>Notes</h2>
-${payrollPrintLine("Statutory note", item.statutoryNotes)}
-${payrollPrintLine("Medical dependants", employee?.medicalDependants)}
-${payrollPrintLine("Payslip item note", item.notes)}
-</section>
-</div>
-<p class="doc-note">Review PAYE, UIF, SDL and EMP201 submissions with the employer's accountant before filing.</p>
-<div class="doc-signs"><div>Employee acknowledgement</div><div>Employer / payroll approval</div></div>
-<footer class="doc-foot"><span>${escapeHtml(church?.name || "Church")} · Payslip · ${escapeHtml(item.employeeName)}</span><span class="made">${PRINT_DOC_MARK_SVG} Made with Churpay</span></footer>
-</main><script>if(${JSON.stringify(autoprint)})setTimeout(()=>{try{window.print()}catch(e){}},250)</script></body></html>`);
+      return res.send(renderChurchPayslipHtml(payslip, { autoprint }));
     } catch (err) {
       console.error("[admin/payroll/payslip] print error", err?.message || err, err?.stack);
       return res.status(500).send("Could not render payslip.");
