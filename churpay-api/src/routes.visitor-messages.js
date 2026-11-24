@@ -110,8 +110,44 @@ export function visitorFollowupSummary(visitors) {
 const VISITOR_SQL =
   "(case when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'MEMBER' then false when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'VISITOR' then true else exists (select 1 from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value) where lower(tag.value) = any('{visitor,visitors}'::text[])) end)";
 
+/** One "we missed you" in the church's words: who, since when, what happened to the message, and whether they are back. */
+export function showMissedYou(row) {
+  const status = String(row?.status || "PENDING").toUpperCase();
+  const reason = String(row?.reason || "").toUpperCase();
+  const cameBack = row?.cameBack === true || reason === "CAME_BACK";
+  const message = status === "SENT" ? "Sent" : status === "PENDING" ? (row?.dueAt && new Date(row.dueAt).getTime() > Date.now() ? "Goes" : "Waiting") : reason === "CAME_BACK" ? "Not needed" : "Not sent";
+  return {
+    id: row?.id || null,
+    memberPk: row?.memberPk || null,
+    name: String(row?.fullName || "").trim() || "Member",
+    phone: row?.phone || null,
+    missedSince: row?.missedSince || null,
+    message,
+    messageAt: status === "SENT" ? row?.sentAt || null : message === "Goes" ? row?.dueAt || null : null,
+    why: message === "Not sent" ? whyOf(row?.reason) : "",
+    status: cameBack ? "Came back" : "Not back yet",
+  };
+}
+
 export function createVisitorMessagesRouter({ db, staff, permission }) {
   const r = express.Router();
+  // members Churpay told they were missed (missed-you.js): reported, nothing for a person to do
+  r.get("/admin/church-life/missed-you", staff, permission("followups.read"), async (req, res) => {
+    try {
+      const rows = await db.manyOrNone(
+        `select f.id, f.member_pk as "memberPk", f.status, f.reason, f.due_at as "dueAt", f.sent_at as "sentAt", f.missed_since::text as "missedSince",
+                m.full_name as "fullName", m.phone,
+                exists (select 1 from church_checkins c where c.church_id = f.church_id and c.member_pk = f.member_pk and c.checked_in_at > f.created_at) as "cameBack"
+           from member_missed_you f join members m on m.id = f.member_pk
+          where f.church_id = $1 and m.deleted_at is null and f.created_at >= now() - interval '90 days'
+          order by f.created_at desc, m.full_name limit 120`, [req.user.church_id]);
+      res.json({ ok: true, members: rows.map(showMissedYou) });
+    } catch (err) {
+      if (err?.code === "42P01") return res.json({ ok: true, members: [] });
+      console.error("[missed-you]", err?.message || err);
+      res.status(500).json({ error: "Could not load the report. Please retry." });
+    }
+  });
   r.get("/admin/church-life/visitor-messages", staff, permission("followups.read"), async (req, res) => {
     try {
       const churchId = req.user.church_id;

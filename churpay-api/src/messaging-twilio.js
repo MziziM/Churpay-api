@@ -14,6 +14,8 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   visitor_invite_warm: "MARKETING",
   visitor_second_invite: "MARKETING",
   visitor_welcome_back: "MARKETING",
+  // a member who usually comes and missed two Sundays (founder 2026-11-24: "we missed you personal texted")
+  member_missed_you: "MARKETING",
   pastor_month: "MARKETING", // Meta approved it as MARKETING (2026-10-21), so it is counted and charged as one
   visiting_checkin_ask: "UTILITY",
   giving_receipt: "UTILITY",
@@ -57,6 +59,7 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   visitor_second_invite: "Hi {{firstName}}, it is {{churchName}} again. We have not forgotten you, and we wanted you to know the door is always open. We are together this Sunday at {{serviceTime}}, and seeing you would make our day. Reply STOP to stop these messages.",
   // the morning after they come a second time
   visitor_welcome_back: "Hi {{firstName}}, seeing you back at {{churchName}} made our day. Thank you for coming again. We are so glad you are here, and we hope this is starting to feel like home. Reply STOP to stop these messages.",
+  member_missed_you: "Hi {{firstName}}, we missed you at {{churchName}} these past two Sundays, and we wanted you to know you are thought of. We hope all is well with you and your family. Your seat is waiting, and it would be so good to see you again. Reply STOP to stop these messages.",
   // the Pastor's month on the 1st, to pastors and main admins (founder 2026-10-21); needs Meta's approval
   pastor_month: "Hi {{firstName}}, {{churchName}} in {{month}}: giving {{giving}}, {{attendance}} a Sunday, {{people}} people. The full report is in your email and under Reports in the admin portal.",
   // The link is last, and SMS drivers cut at 160 characters, so the sender caps firstName and churchName to keep it.

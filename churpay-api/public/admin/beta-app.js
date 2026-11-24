@@ -6974,6 +6974,21 @@
           {label:'Actions', render:function(v){ return actionButtons([{label:v.assignedTo ? 'Reassign' : 'Assign', action:'followup-assign', id:v.taskId, hidden:!v.taskId}]); }}
         ], visitors, '');
       }).catch(function(){ /* the report is extra: the page stands without it */ });
+      // members who usually come and missed two Sundays: Churpay sends one "we missed you" and reports it here
+      // (founder 2026-11-24). Shown only once there is one.
+      var missedHost = make('div',''); card.appendChild(missedHost);
+      apiRequest('/api/admin/church-life/missed-you').then(function(data){
+        var missed = arrayOf(data && data.members);
+        if(!missed.length) return;
+        appendPageSubhead(missedHost, 'Members Churpay told they were missed', '');
+        appendGeneratedTable(missedHost, [
+          {label:'Member', render:function(v){ return v.name; }},
+          {label:'Phone', render:function(v){ return v.phone || '-'; }},
+          {label:'Missed since', render:function(v){ return v.missedSince ? formatDateShort(v.missedSince) : '-'; }},
+          {label:'Message', render:function(v){ return v.message + (v.messageAt ? ' ' + formatDateShort(v.messageAt) : '') + (v.why ? ' · ' + v.why : ''); }},
+          {label:'Status', render:function(v){ return v.status; }}
+        ], missed, '');
+      }).catch(function(){ /* extra: the page stands without it */ });
       appendPageSubhead(card, 'Follow-ups for your team', '');
       appendGeneratedTable(card, [
         {label:'Title', render:function(row){ return row.title || row.visitorName || row.memberName || 'Follow-up'; }},
