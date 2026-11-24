@@ -37,6 +37,7 @@ async function approvalOf(contentSid) {
 }
 const keys = (only || Object.keys(WHATSAPP_CONTENT_TEMPLATE_BODIES)).filter((k) => WHATSAPP_CONTENT_TEMPLATE_BODIES[k] || (only && only.includes(k)));
 const tally = {};
+const inUseTally = {};
 for (const key of keys) {
   // every registration of this template, newest first (a rejected one may have been made again)
   const found = all.filter((c) => isTemplate(c, key)).sort((a, b) => new Date(b.dateCreated) - new Date(a.dateCreated));
@@ -53,10 +54,19 @@ for (const key of keys) {
     console.log(`   ${a.status.toUpperCase()}${a.category ? " · " + a.category : ""} · made ${made} · ${mark}${a.reason ? "\n      Meta's reason: " + String(a.reason).slice(0, 300) : ""}`);
     if (!headline) headline = a.status;
   }
-  if (used && !list.some((c) => c.sid === used)) console.log("   The ID in this server's settings is not one of the registrations above.");
+  if (used && !list.slice(0, 3).some((c) => c.sid === used)) {
+    // the registration Churpay really sends with is an older one, or one with other words: say what Meta says of IT
+    const a = await approvalOf(used);
+    let words = "", made = "-";
+    try { const c = await client.content.v1.contents(used).fetch(); words = bodyOf(c); made = c.dateCreated ? new Date(c.dateCreated).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", year: "numeric" }) : "-"; } catch { words = ""; }
+    const same = words && words === String(WHATSAPP_CONTENT_TEMPLATE_BODIES[key] || "").trim();
+    console.log(`   ${a.status.toUpperCase()}${a.category ? " · " + a.category : ""} · made ${made} · IN USE by Churpay${words ? (same ? "" : " · its words differ from the words in Churpay's code") : " · Twilio does not know this ID"}`);
+    inUseTally[a.status] = (inUseTally[a.status] || 0) + 1;
+  } else if (used) { const hit = list.find((c) => c.sid === used); if (hit) { const a = await approvalOf(used); inUseTally[a.status] = (inUseTally[a.status] || 0) + 1; } }
   if (!used) console.log("   Its ID is not in this server's settings yet: Churpay sends the older wording until it is added.");
   console.log("");
   tally[headline] = (tally[headline] || 0) + 1;
 }
 console.log(Object.entries(tally).map(([k, n]) => `${n} ${k}`).join(" · "));
+console.log("The ones Churpay sends with: " + (Object.entries(inUseTally).map(([k, n]) => `${n} ${k}`).join(" · ") || "none"));
 process.exit(0);
