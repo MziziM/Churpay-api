@@ -169,6 +169,22 @@ export function createChurchLookPublicRouter({ db }) {
       return res.status(500).send("Image unavailable");
     }
   });
+  r.get("/public/church-life/services/:serviceId/poster", async (req, res) => {
+    try {
+      if (!uuid(req.params.serviceId)) return res.status(404).send("Image not found");
+      const row = await db.oneOrNone(
+        `select p.data_url from church_service_posters p
+           join church_services s on s.id = p.service_id and coalesce(s.published, true)
+           join churches c on c.id = s.church_id and coalesce(c.active, true)
+          where p.service_id = $1`,
+        [req.params.serviceId]
+      );
+      return send(res, row?.data_url);
+    } catch (err) {
+      console.error("[church-look/service-poster]", err?.message || err);
+      return res.status(500).send("Image unavailable");
+    }
+  });
   r.get("/public/church-life/calendar/:activityId/photo", async (req, res) => {
     try {
       if (!uuid(req.params.activityId)) return res.status(404).send("Image not found");

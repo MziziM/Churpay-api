@@ -30228,6 +30228,7 @@ router.get(
           s.created_at as "createdAt",
           s.updated_at as "updatedAt",
           coalesce(ci.count, 0)::int as "checkInsCount",
+          exists (select 1 from church_service_posters sp where sp.service_id = s.id) as "hasPoster",
           coalesce(ar."attendanceAdultsCount", 0)::int as "attendanceAdultsCount",
           coalesce(ar."attendanceYouthCount", 0)::int as "attendanceYouthCount",
           coalesce(ar."attendanceChildrenCount", 0)::int as "attendanceChildrenCount",
@@ -30314,6 +30315,7 @@ router.get(
         ok: true,
         services: rows.map((row) => ({
           ...normalizeChurchServiceRow(row),
+          hasPoster: row?.hasPoster === true,
           checkInsCount: Number(row?.checkInsCount || 0),
           attendanceAdultsCount: Number(row?.attendanceAdultsCount || 0),
           attendanceYouthCount: Number(row?.attendanceYouthCount || 0),

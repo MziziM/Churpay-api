@@ -78,6 +78,10 @@ const publicBase = () => String(process.env.PUBLIC_BASE_URL || "https://api.chur
 function activityPhotoUrl(id, at) {
   return `${publicBase()}/api/public/church-life/calendar/${id}/photo?v=${new Date(at).getTime()}`;
 }
+// a service's own poster (2026-11-24): church_service_posters, served by GET /api/public/church-life/services/:id/poster
+function servicePosterUrl(id, at) {
+  return `${publicBase()}/api/public/church-life/services/${id}/poster?v=${new Date(at).getTime()}`;
+}
 function eventPosterUrl(id) {
   return `${publicBase()}/api/public/church-life/events/${id}/poster-image`;
 }
@@ -232,6 +236,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     const services = await db.manyOrNone(
       `select s.id, s.service_name as "serviceName", s.illo, s.service_date as "serviceDate", s.starts_at as "startsAt", s.ends_at as "endsAt", s.location, s.notes, s.published, s.calendar_activity_id as "activityId",
               s.is_online as "isOnline", s.online_url as "onlineUrl",
+              (select sp.updated_at from church_service_posters sp where sp.service_id = s.id) as "posterAt",
               -- what members have answered, so the church can set out chairs before the day
               (select count(*)::int from church_service_rsvps r where r.service_id=s.id and r.response='COMING') as "comingCount",
               (select coalesce(sum(r.guests),0)::int from church_service_rsvps r where r.service_id=s.id and r.response='COMING') as "guestCount",
@@ -251,13 +256,13 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     activities.forEach((a) => {
       activityOccurrences({ starts_on: a.startsOn, recurrence: a.recurrence, recurrence_until: a.recurrenceUntil }, from, to).forEach((date) => {
         const linked = serviceByActivityDate.get(`${a.id}|${date}`) || null;
-        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, illo: (linked && cleanIllo(linked.illo)) || a.illo || null, imageUrl: a.photoUrl || null, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
+        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, illo: (linked && cleanIllo(linked.illo)) || a.illo || null, imageUrl: (linked && linked.posterAt ? servicePosterUrl(linked.id, linked.posterAt) : null) || a.photoUrl || null, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
       });
     });
     services.filter((s) => !s.activityId).forEach((s) => {
       const notes = String(s.notes || "");
       const source = notes.includes("[AUTO_EVENT:") ? "event" : notes.startsWith(SCHEDULE_NOTE) ? "schedule" : "manual";
-      items.push({ type: "service", kind: "SERVICE", source, title: s.serviceName, date: String(s.serviceDate).slice(0, 10), time: s.startsAt ? new Date(s.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, venue: s.location, illo: cleanIllo(s.illo), serviceId: s.id, published: s.published !== false, isOnline: s.isOnline === true, onlineUrl: s.onlineUrl || null, hasCheckIns: !!s.hasCheckIns, comingCount: Number(s.comingCount || 0), guestCount: Number(s.guestCount || 0), notComingCount: Number(s.notComingCount || 0) });
+      items.push({ type: "service", kind: "SERVICE", source, title: s.serviceName, date: String(s.serviceDate).slice(0, 10), time: s.startsAt ? new Date(s.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, venue: s.location, illo: cleanIllo(s.illo), imageUrl: s.posterAt ? servicePosterUrl(s.id, s.posterAt) : null, serviceId: s.id, published: s.published !== false, isOnline: s.isOnline === true, onlineUrl: s.onlineUrl || null, hasCheckIns: !!s.hasCheckIns, comingCount: Number(s.comingCount || 0), guestCount: Number(s.guestCount || 0), notComingCount: Number(s.notComingCount || 0) });
     });
     events.forEach((e) => {
       items.push({ type: "event", kind: "EVENT", title: e.title, date: new Date(e.startsAt).toLocaleDateString("en-CA", { timeZone: DEFAULT_TIMEZONE }), time: new Date(e.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }), venue: e.venue, illo: cleanIllo(e.illo), imageUrl: e.hasPoster && String(e.status || "").toUpperCase() === "PUBLISHED" ? eventPosterUrl(e.id) : null, eventId: e.id, status: e.status, capacity: e.capacity });
@@ -281,6 +286,26 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     await materializeCalendarServices(db, church(req), { from: todayIso(), to: `${year}-12-31` >= todayIso() ? `${year}-12-31` : todayIso(), actorId: req.user.id });
     res.json(Object.assign({ ok: true }, await loadYear(church(req), year)));
   }));
+
+  // A service's poster: a data URL sets it, null or "" removes it. The portal's service form sends it after the
+  // service is saved. Members see it on the calendar in the app.
+  admin("put", "/admin/church-life/services/:id/poster", "services.write", async (req, res) => {
+    const id = String(req.params.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw fail(400, "Invalid service.");
+    const service = await db.oneOrNone("select id from church_services where id = $1 and church_id = $2", [id, church(req)]);
+    if (!service) throw fail(404, "Service not found.");
+    const poster = req.body?.poster;
+    if (poster === null || poster === "" || poster === undefined) {
+      await db.none("delete from church_service_posters where service_id = $1 and church_id = $2", [id, church(req)]);
+      return res.json({ ok: true, hasPoster: false });
+    }
+    const dataUrl = cleanImageDataUrl(poster);
+    await db.none(
+      `insert into church_service_posters (service_id, church_id, data_url, updated_at) values ($1, $2, $3, now())
+       on conflict (service_id) do update set data_url = excluded.data_url, updated_at = now()`,
+      [id, church(req), dataUrl]);
+    res.json({ ok: true, hasPoster: true });
+  });
 
   admin("post", "/admin/church-life/calendar/activities", "services.write", async (req, res) => {
     const body = req.body || {};

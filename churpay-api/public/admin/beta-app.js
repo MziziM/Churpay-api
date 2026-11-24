@@ -1494,6 +1494,43 @@
       var service = isoDayOf((row && row.serviceDate) || (service0 && (service0.serviceDate || service0.startsAt))), saved = isoDayOf(row && (row.checkedInAt || row.createdAt));
       return !!service && !!saved && saved > service;
     }
+    /* A poster for a service (founder 2026-11-24: "build it with services too"): members see it on the calendar in
+       the app. The picture is made small enough to send (longest side 1400px, JPEG) before it goes. */
+    function shrinkPosterFile(file){
+      return new Promise(function(resolve, reject){
+        if(!file || !/^image\/(png|jpe?g|webp)$/i.test(String(file.type || ''))) return reject(new Error('Use a JPG, PNG or WebP picture for the poster.'));
+        var reader = new FileReader();
+        reader.onerror = function(){ reject(new Error('That picture could not be read.')); };
+        reader.onload = function(){
+          var img = new Image();
+          img.onerror = function(){ reject(new Error('That picture could not be opened.')); };
+          img.onload = function(){
+            var sizes = [1400, 1100, 800], qualities = [0.84, 0.74, 0.62];
+            var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+            var longest = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+            for(var s = 0; s < sizes.length; s += 1){
+              var ratio = longest > sizes[s] ? sizes[s] / longest : 1;
+              canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
+              canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
+              ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              for(var q = 0; q < qualities.length; q += 1){ var out = canvas.toDataURL('image/jpeg', qualities[q]); if(out.length <= 1200000) return resolve(out); }
+            }
+            reject(new Error('That poster is too large. Use a smaller picture.'));
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    /* Sends, or removes, a service's poster. Resolves true when one was saved, 'removed' when it was removed. */
+    function saveServicePoster(serviceId, file, remove){
+      if(!serviceId) return Promise.resolve(false);
+      var path = '/api/admin/church-life/services/' + encodeURIComponent(serviceId) + '/poster';
+      if(file) return shrinkPosterFile(file).then(function(dataUrl){ return apiRequest(path, { method:'PUT', body:{ poster:dataUrl } }); }).then(function(){ return true; });
+      if(remove) return apiRequest(path, { method:'PUT', body:{ poster:null } }).then(function(){ return 'removed'; });
+      return Promise.resolve(false);
+    }
     function serviceSelectOptions(){
       var rows = arrayOf(live.services).filter(function(row){ return row && row.id; });
       if(!rows.length) return [{ label:'No services loaded', value:'' }];
@@ -3403,7 +3440,8 @@
         {label:'Location', name:'location', placeholder:'Main auditorium'},
         {label:'Meeting or stream link', name:'onlineUrl', inputType:'url', placeholder:'https://meet.google.com/abc-defg-hij', help:'Google Meet, Zoom, YouTube or Facebook. Members who check in online get a Join button.'},
         {label:'Published', name:'published', inputType:'checkbox', value:true},
-        {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'}
+        {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'},
+        {label:'Poster', name:'posterFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'}
       ] },
       recordAttendance:{ title:'Record attendance', detail:'Add manual headcount totals for a selected service without naming each person.', cta:'Save attendance', mode:'Live posting', modeClass:'live', fields:[
         {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
@@ -3786,7 +3824,9 @@
         {label:'Meeting or stream link', name:'onlineUrl', inputType:'url', placeholder:'https://meet.google.com/abc-defg-hij', help:'Google Meet, Zoom, YouTube or Facebook. Members who check in online get a Join button.'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional service note'},
         {label:'Published', name:'published', inputType:'checkbox', value:true},
-        {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'}
+        {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'},
+        {label:'Poster', name:'posterFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'},
+        {label:'Poster now', name:'posterKeep', type:'select', options:[{label:'Keep it', value:'keep'}, {label:'Remove it', value:'remove'}]}
       ] },
       editEvent:{ title:'Edit event', detail:'Update event details, tickets, capacity, and publish status.', cta:'Save event', mode:'Live posting', modeClass:'live', fields:[
         hiddenField('eventId',''),
@@ -12688,7 +12728,10 @@
             published:payload.published === true,
             illo:String(payload.illo || '').trim() || null
           }
-        }).then(function(){ return 'Service created.'; });
+        }).then(function(data){
+          var created = data && (data.service || data.row || data) || {};
+          return saveServicePoster(created.id, payload.posterFile, false).then(function(done){ return done ? 'Service created, with its poster.' : 'Service created.'; });
+        });
       },
       recordAttendance:function(payload){
         var adultsCount = Math.max(0, Math.trunc(Number(payload.adultsCount || 0)));
@@ -12985,7 +13028,11 @@
             published:payload.published === true,
             illo:String(payload.illo || '').trim() || null
           }
-        }).then(function(){ return 'Service updated.'; });
+        }).then(function(){
+          return saveServicePoster(serviceId, payload.posterFile, String(payload.posterKeep || '') === 'remove').then(function(done){
+            return done === 'removed' ? 'Service updated. Its poster is removed.' : done ? 'Service updated, with its poster.' : 'Service updated.';
+          });
+        });
       },
       editEvent:function(payload){
         var eventId = requirePayload(payload, 'eventId', 'Event');
