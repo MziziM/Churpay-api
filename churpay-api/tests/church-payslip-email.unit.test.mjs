@@ -31,8 +31,18 @@ test("nobody is skipped silently: no address and a failed send are both named", 
   assert.match(route, /skipped\.push\(\{ name: item\.employeeName, reason: "The email could not be sent\. Try again\." \}\);/);
 });
 
-test("the portal offers it on an approved or paid run, asks first, and says who got it", () => {
-  assert.match(app, /\{label:'Email payslips', action:'payroll-payslip-email', id:row\.id, hidden:\['APPROVED','PAID'\]\.indexOf\(String\(row\.status \|\| ''\)\.toUpperCase\(\)\) < 0\},/);
+test("the portal offers it on every run, asks first, and says who got it", () => {
+  // a draft run shows the button too: pressing it says to approve the run first (founder: "why no email payslip")
+  assert.match(app, /\{label:'Email payslips', action:'payroll-payslip-email', id:row\.id\},/);
   assert.match(app, /if\(!await betaConfirm\('Email each person their payslip as a PDF\?', \{ title:'Email payslips', confirmText:'Send emails' \}\)\) return;/);
   assert.match(app, /if\(skipped\.length\) message \+= ' Not sent: '/);
+});
+
+test("the payslip window has its own Email button: the person shown, or all of them", () => {
+  assert.match(app, /<button class="btn ghost" type="button" data-doc-email hidden><i class="ti ti-mail"><\/i>Email<\/button>/);
+  assert.match(app, /emailButton\.hidden = typeof options\.email !== 'function';/);
+  const viewer = app.slice(app.indexOf("function openPayslipViewer"), app.indexOf("function emailPayslips("));
+  assert.match(viewer, /var list = value === 'ALL' \? items : items\.filter\(function\(item\)\{ return item\.id === value; \}\);/);
+  assert.match(viewer, /return emailPayslips\(runId, list\.map\(function\(item\)\{ return item\.id; \}\)\);/);
+  assert.match(app, /body:itemIds && itemIds\.length \? \{ itemIds:itemIds \} : \{\}/);
 });

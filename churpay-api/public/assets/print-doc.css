@@ -110,8 +110,8 @@ body.doc-body { font-family: var(--doc-sans); font-size: 13px; line-height: 1.45
 .doc-cols + .doc-cols { margin-top: 20px; }
 /* a church's own logo: the whole picture, never cut. The box used to be 38px tall while the picture stayed 110px
    square inside it, so only its top third showed (founder 2026-11-24: "logo not appearing"). */
-.doc-mark.logo { background: none; border-radius: 0; width: auto; max-width: 150px; height: 52px; overflow: visible; }
-.doc-mark.logo img { width: auto; height: 52px; max-width: 150px; object-fit: contain; display: block; }
+.doc-mark.logo { background: none; border-radius: 0; width: auto; max-width: 200px; height: 76px; overflow: visible; }
+.doc-mark.logo img { width: auto; height: 76px; max-width: 200px; object-fit: contain; display: block; }
 .doc-void { margin: 16px 0 0; padding: 10px 14px; border: 1.5px solid var(--doc-ink); border-radius: 10px; font-weight: 600; }
 
 @media (max-width: 640px) {

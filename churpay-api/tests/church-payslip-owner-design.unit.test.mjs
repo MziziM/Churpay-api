@@ -48,8 +48,8 @@ test("the page on screen lays the same payslip out: net pay, the employee grid, 
 // square, so only its top third showed; on the PDF a fine-lined logo was a smudge at 26pt.
 test("a church's logo shows whole on screen and at a readable size on the PDF", () => {
   const css = fs.readFileSync(new URL("../public/assets/print-doc.css", import.meta.url), "utf8");
-  assert.match(css, /\.doc-mark\.logo \{[^}]*height: 52px; overflow: visible; \}/);
-  assert.match(css, /\.doc-mark\.logo img \{ width: auto; height: 52px; max-width: 150px; object-fit: contain; display: block; \}/);
-  assert.match(team, /const LOGO = 40;/);
+  assert.match(css, /\.doc-mark\.logo \{[^}]*height: 76px; overflow: visible; \}/);
+  assert.match(css, /\.doc-mark\.logo img \{ width: auto; height: 76px; max-width: 200px; object-fit: contain; display: block; \}/);
+  assert.match(team, /const LOGO = 58;/);
   assert.match(team, /const tx = L \+ \(settings\.church && settings\.logo \? LOGO \+ 10 : 34\);/);
 });

@@ -525,7 +525,7 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
     const kind = vat.registered ? "Tax invoice" : "Invoice";
     const initials = (String(c?.name || "C").replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("") || "C").toUpperCase();
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEsc(inv.number)} · ${htmlEsc(c?.name || "")}</title>
-<link rel="stylesheet" href="/assets/print-doc.css?v=ff7904706668"></head><body class="doc-body">
+<link rel="stylesheet" href="/assets/print-doc.css?v=c0960d67e820"></head><body class="doc-body">
 <div class="doc-bar"><span>${kind} ${htmlEsc(inv.number)} for ${htmlEsc(inv.customer_name)}</span><button type="button" onclick="window.print()">Print or save PDF</button></div>
 <main class="doc">
 <header class="doc-head"><div class="doc-org">${/^(https?:\/\/|data:image\/)/i.test(String(c?.logo_url || c?.logoUrl || "")) ? `<span class="doc-mark logo"><img src="${htmlEsc(c.logo_url || c.logoUrl)}" alt=""></span>` : `<span class="doc-mark">${htmlEsc(initials)}</span>`}<div><b>${htmlEsc(c?.name || "")}</b><span>${churchAddress ? htmlEsc(churchAddress) : ""}${vat.registered && vat.vatNumber ? `${churchAddress ? " · " : ""}VAT ${htmlEsc(vat.vatNumber)}` : ""}${c?.contact_email ? ` · ${htmlEsc(c.contact_email)}` : ""}</span></div></div>

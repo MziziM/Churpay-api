@@ -5,7 +5,7 @@
    Shared by beta-app.js, beta-reports.js, beta-purchase.js, beta-pass-it-on.js and beta-child-safety.js. The page prints
    itself once the sheet and fonts are in, so the first print is never unstyled. */
 (function(){
-  var V = 'ff7904706668'; // sha1 of public/assets/print-doc.css (first 12); change with the sheet
+  var V = 'c0960d67e820'; // sha1 of public/assets/print-doc.css (first 12); change with the sheet
   function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function href(){ return location.origin + '/assets/print-doc.css?v=' + V; }
   function initials(name){ return String(name || 'C').split(/\s+/).filter(Boolean).map(function(w){ return w.charAt(0); }).slice(0, 2).join('').toUpperCase() || 'C'; }
@@ -5028,7 +5028,7 @@
           {label:'Mark paid', action:'payroll-paid', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'APPROVED'},
           {label:'Payslips', action:'payroll-payslip', id:row.id},
           {label:'Print payslips', action:'payroll-payslip-print', id:row.id},
-          {label:'Email payslips', action:'payroll-payslip-email', id:row.id, hidden:['APPROVED','PAID'].indexOf(String(row.status || '').toUpperCase()) < 0},
+          {label:'Email payslips', action:'payroll-payslip-email', id:row.id},
           {label:'Bank CSV', action:'payroll-bank-batch', id:row.id, hidden:['APPROVED','PAID'].indexOf(String(row.status || '').toUpperCase()) < 0}
         ]); }}
       ], runs, 'No payroll runs yet.');
@@ -8932,7 +8932,7 @@
       modal.setAttribute('role','dialog');
       modal.setAttribute('aria-modal','true');
       modal.setAttribute('aria-labelledby','betaDocViewerTitle');
-      modal.innerHTML = '<div class="beta-doc-head"><div><h2 id="betaDocViewerTitle">Statement</h2><p id="betaDocViewerMeta"></p></div><div class="beta-doc-actions"><select id="betaDocPicker" class="beta-doc-picker" hidden aria-label="Choose which document"></select><button class="btn ghost" type="button" data-doc-print><i class="ti ti-printer"></i>Print</button><button class="btn ghost" type="button" data-doc-pdf><i class="ti ti-download"></i>Download PDF</button><button class="btn primary" type="button" data-doc-close>Close</button></div></div><iframe id="betaDocFrame" title="Statement"></iframe>';
+      modal.innerHTML = '<div class="beta-doc-head"><div><h2 id="betaDocViewerTitle">Statement</h2><p id="betaDocViewerMeta"></p></div><div class="beta-doc-actions"><select id="betaDocPicker" class="beta-doc-picker" hidden aria-label="Choose which document"></select><button class="btn ghost" type="button" data-doc-print><i class="ti ti-printer"></i>Print</button><button class="btn ghost" type="button" data-doc-pdf><i class="ti ti-download"></i>Download PDF</button><button class="btn ghost" type="button" data-doc-email hidden><i class="ti ti-mail"></i>Email</button><button class="btn primary" type="button" data-doc-close>Close</button></div></div><iframe id="betaDocFrame" title="Statement"></iframe>';
       backdrop.appendChild(modal);
       document.body.appendChild(backdrop);
       return backdrop;
@@ -8993,6 +8993,17 @@
         Promise.resolve(options.pdf(current)).then(function(){ showToast('PDF downloaded.'); })
           .catch(function(err){ showToast(err && err.message || 'Could not download the PDF.'); });
       };
+      // Email: only where the document can be emailed (payslips). It asks first, then says who got it.
+      var emailButton = backdrop.querySelector('[data-doc-email]');
+      if(emailButton){
+        emailButton.hidden = typeof options.email !== 'function';
+        emailButton.onclick = function(){
+          emailButton.disabled = true;
+          Promise.resolve(options.email(current)).then(function(message){ if(message) showToast(message); })
+            .catch(function(err){ showToast(err && err.message || 'Could not send the email.'); })
+            .then(function(){ emailButton.disabled = false; });
+        };
+      }
       document.addEventListener('keydown', onKey);
       backdrop.onclick = function(event){ if(event.target === backdrop) close(); };
       backdrop.querySelector('[data-doc-close]').onclick = close;
@@ -9057,8 +9068,26 @@
               return chain.then(function(){ return downloadAuthenticatedFile(base + encodeURIComponent(item.id) + '/pdf', 'payslip-' + payslipItemName(item).replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.pdf'); });
             }, Promise.resolve());
           },
+          // founder 2026-11-24: "why no email payslip": the button is here too, for the person shown or for all
+          email:function(value){
+            var list = value === 'ALL' ? items : items.filter(function(item){ return item.id === value; });
+            var who = list.length === 1 ? payslipItemName(list[0]) : 'all ' + list.length + ' people';
+            return betaConfirm('Email ' + who + ' their payslip as a PDF?', { title:'Email payslip', confirmText:'Send email' }).then(function(yes){
+              if(!yes) return '';
+              return emailPayslips(runId, list.map(function(item){ return item.id; }));
+            });
+          },
           printNow:printNow
         });
+      });
+    }
+    /* Emails payslips of a run (all of them, or the ones named) and says in words who got one and who did not. */
+    function emailPayslips(runId, itemIds){
+      return apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(runId) + '/payslips/email', { method:'POST', body:itemIds && itemIds.length ? { itemIds:itemIds } : {} }).then(function(data){
+        var sent = arrayOf(data && data.sent), skipped = arrayOf(data && data.skipped);
+        var message = sent.length ? 'Payslip emailed to ' + sent.map(function(x){ return x.name; }).join(', ') + '.' : 'No payslip was emailed.';
+        if(skipped.length) message += ' Not sent: ' + skipped.map(function(x){ return x.name + ' (' + x.reason + ')'; }).join('; ') + '.';
+        return message;
       });
     }
     function publicBase(){
@@ -14904,12 +14933,7 @@
         }else if(action === 'payroll-payslip-email'){
           // each person gets their own payslip as a PDF; anyone without an email address is named in the answer
           if(!await betaConfirm('Email each person their payslip as a PDF?', { title:'Email payslips', confirmText:'Send emails' })) return;
-          resultPromise = apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(id) + '/payslips/email', { method:'POST', body:{} }).then(function(data){
-            var sent = arrayOf(data && data.sent), skipped = arrayOf(data && data.skipped);
-            var message = sent.length ? 'Payslip emailed to ' + sent.map(function(x){ return x.name; }).join(', ') + '.' : 'No payslip was emailed.';
-            if(skipped.length) message += ' Not sent: ' + skipped.map(function(x){ return x.name + ' (' + x.reason + ')'; }).join('; ') + '.';
-            return { message:message, refresh:false };
-          });
+          resultPromise = emailPayslips(id).then(function(message){ return { message:message, refresh:false }; });
         }else if(action === 'payroll-bank-batch'){
           resultPromise = downloadAuthenticatedText('/api/admin/payroll/runs/' + encodeURIComponent(id) + '/bank-batch.csv', 'payroll-bank-batch-' + id + '.csv', 'text/csv;charset=utf-8').then(function(){ return { message:'Payroll bank batch CSV downloaded.', refresh:false }; });
         }else if(action === 'certificate-issue'){

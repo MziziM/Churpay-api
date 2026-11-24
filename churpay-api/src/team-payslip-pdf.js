@@ -84,9 +84,10 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     let y = doc.page.margins.top;
 
     // head: the employer on the left, what this is on the right, an ink rule under
-    // a church's logo is drawn at 40pt (a fine-lined logo was a smudge at 26pt, founder 2026-11-24: "logo not
-    // appearing"); the employer's name and details start to the right of whichever mark is there
-    const LOGO = 40;
+    // a church's logo is drawn at 58pt (a fine-lined logo was a smudge at 26pt, founder 2026-11-24: "logo not
+    // appearing", then "make it more visible"); the employer's name and details start to the right of whichever
+    // mark is there, and the rule under the head clears the logo
+    const LOGO = 58;
     const tx = L + (settings.church && settings.logo ? LOGO + 10 : 34);
     if (settings.church) {
       // a church's document carries the church's own logo, or its initials (founder 2026-11-18)
@@ -112,7 +113,7 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     caps("Payslip", L, y + 1, { width: W, align: "right" });
     doc.font(B).fontSize(20).fillColor(TONE.ink).text(monthLabel(run.month), L, y + 12, { width: W, align: "right" });
     mono(`Pay date ${dayLabel(run.payDate)}`, L, y + 38, { size: 7.5, width: W, align: "right", spacing: 0.2 });
-    y = Math.max(ly, y + 52) + 12;
+    y = Math.max(ly, y + (settings.church && settings.logo ? LOGO + 4 : 52)) + 12;
     hair(L, y, L + W, TONE.ink, 1.5);
     y += 20;
 
