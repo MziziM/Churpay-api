@@ -5142,7 +5142,7 @@
         first,
         {label:'Gross giving', align:'right', render:function(row){ return formatMoney(firstNumber([row.donationTotal],0)); }},
         {label:'ChurPay fee', align:'right', render:function(row){ return formatMoney(firstNumber([row.feeTotal],0)); }},
-        {label:'Paystack fee', align:'right', render:function(row){ return formatMoney(providerFeeOf(row)); }},
+        {label:'Provider fee', align:'right', render:function(row){ return formatMoney(providerFeeOf(row)); }},
         {label:'Net to church', align:'right', render:function(row){ return formatMoney(firstNumber([row.netReceivedTotal],0)); }},
         {label:'Member paid', align:'right', render:function(row){ return formatMoney(firstNumber([row.totalCharged],0)); }},
         {label:'Gifts', align:'right', render:function(row){ return formatCount(firstNumber([row.transactionCount],0)); }}
@@ -5153,7 +5153,7 @@
         renderMiniCard(card, [
           ['Ticket giving', formatMoney(firstNumber([ticketsRow.donationTotal],0))],
           ['ChurPay fee', formatMoney(firstNumber([ticketsRow.feeTotal],0))],
-          ['Paystack fee', formatMoney(providerFeeOf(ticketsRow))],
+          ['Provider fee', formatMoney(providerFeeOf(ticketsRow))],
           ['Net to church', formatMoney(firstNumber([ticketsRow.netReceivedTotal],0))],
           ['Members paid', formatMoney(firstNumber([ticketsRow.totalCharged],0))]
         ]);

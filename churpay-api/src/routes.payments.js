@@ -13953,7 +13953,7 @@ async function buildStatementPdf({ church, logoBuffer = null, data, fromIso, toI
     [
       { label: "Other income", value: docMoney(summary?.otherIncomeTotal), large: true },
       { label: "Churpay fee", value: docMoney(summary?.feeTotal), large: true },
-      { label: "Paystack fee", value: docMoney(summary?.payfastFeeTotal), large: true },
+      { label: "Provider fee", value: docMoney(summary?.payfastFeeTotal), large: true },
       { label: "Member paid", value: docMoney(Number(summary?.totalCharged || 0) - Number(summary?.otherIncomeTotal || 0)), large: true },
       { label: "Gifts", value: String(summary?.givingTransactionCount ?? summary?.transactionCount ?? 0), large: true },
       { label: "Rows shown", value: String(rows.length || 0), large: true },
@@ -13977,7 +13977,7 @@ async function buildStatementPdf({ church, logoBuffer = null, data, fromIso, toI
       { label: "Fund", width: 1.5, value: (row) => row.fundName || row.fundCode || "-", bold: true },
       { label: "Gross", width: 1, align: "right", value: (row) => docMoney(row.donationTotal) },
       { label: "Churpay fee", width: 1, align: "right", value: (row) => docMoney(row.feeTotal) },
-      { label: "Paystack fee", width: 1, align: "right", value: (row) => docMoney(row.payfastFeeTotal) },
+      { label: "Provider fee", width: 1, align: "right", value: (row) => docMoney(row.payfastFeeTotal) },
       { label: "Net", width: 1, align: "right", value: (row) => docMoney(row.netReceivedTotal), bold: true },
       { label: "Member paid", width: 1, align: "right", value: (row) => docMoney(row.totalCharged) },
       { label: "Count", width: 0.55, align: "right", value: (row) => String(row.transactionCount || 0) },
@@ -14005,7 +14005,7 @@ async function buildStatementPdf({ church, logoBuffer = null, data, fromIso, toI
       { label: "Method", width: 1.1, value: (row) => String(row.provider || "unknown").toUpperCase(), bold: true },
       { label: "Gross", width: 1, align: "right", value: (row) => docMoney(row.donationTotal) },
       { label: "Churpay fee", width: 1, align: "right", value: (row) => docMoney(row.feeTotal) },
-      { label: "Paystack fee", width: 1, align: "right", value: (row) => docMoney(row.payfastFeeTotal) },
+      { label: "Provider fee", width: 1, align: "right", value: (row) => docMoney(row.payfastFeeTotal) },
       { label: "Net", width: 1, align: "right", value: (row) => docMoney(row.netReceivedTotal), bold: true },
       { label: "Member paid", width: 1, align: "right", value: (row) => docMoney(row.totalCharged) },
       { label: "Count", width: 0.55, align: "right", value: (row) => String(row.transactionCount || 0) },
@@ -14076,6 +14076,25 @@ function calcPercentChange(current, previous) {
   return ((c - p) / p) * 100;
 }
 
+// Card machine gifts on a statement (founder 2026-11-24, on "By method": WAPPOINT showed no fee and net = gross).
+// A card machine gift's own record carries no fee; WAPPoint keeps its fee before it pays the church. So: what
+// WAPPoint kept on that sale once it is paid out (wappoint_transactions.net_amount), and before that the church's
+// last known rate with VAT added, the same sum as the owner's "gifts waiting" figure. No rate yet: no fee shown.
+export const STATEMENT_CARD_FEE_JOIN_SQL = `
+      left join lateral (
+        select (w.amount - w.net_amount) as fee from wappoint_transactions w
+         where w.payment_intent_id = t.payment_intent_id and w.approved and w.net_amount is not null
+         order by w.id limit 1
+      ) cf on lower(coalesce(t.provider, '')) = 'wappoint'
+      left join lateral (
+        select wp.rate from wappoint_payouts wp
+         where wp.church_id = t.church_id and wp.rate is not null
+         order by wp.paid_on desc limit 1
+      ) cr on lower(coalesce(t.provider, '')) = 'wappoint' and cf.fee is null`;
+const STATEMENT_CARD_FEE_SQL = `coalesce(cf.fee, round(t.amount * cr.rate * 1.15 / 100, 2), 0)`;
+export const STATEMENT_PROVIDER_FEE_SQL = `(coalesce(t.payfast_fee_amount,0) + ${STATEMENT_CARD_FEE_SQL})`;
+export const STATEMENT_NET_SQL = `(coalesce(t.church_net_amount, t.amount) - ${STATEMENT_CARD_FEE_SQL})`;
+
 async function loadAdminStatementData({
   churchId,
   fundId,
@@ -14108,14 +14127,14 @@ async function loadAdminStatementData({
       select
         coalesce(sum(t.amount),0)::numeric(12,2) as "donationTotal",
         coalesce(sum(coalesce(t.platform_fee_amount,0)),0)::numeric(12,2) as "feeTotal",
-        coalesce(sum(coalesce(t.payfast_fee_amount,0)),0)::numeric(12,2) as "payfastFeeTotal",
-        coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as "netReceivedTotal",
+        coalesce(sum(${STATEMENT_PROVIDER_FEE_SQL}),0)::numeric(12,2) as "payfastFeeTotal",
+        coalesce(sum(${STATEMENT_NET_SQL}),0)::numeric(12,2) as "netReceivedTotal",
         coalesce(sum(coalesce(t.amount_gross, t.amount)),0)::numeric(12,2) as "totalCharged",
         coalesce(sum(coalesce(t.superadmin_cut_amount,0)),0)::numeric(12,2) as "superadminCutTotal",
         count(*)::int as "transactionCount"
       from transactions t
       join funds f on f.id = t.fund_id
-      left join payment_intents pi on pi.id = t.payment_intent_id
+      left join payment_intents pi on pi.id = t.payment_intent_id${STATEMENT_CARD_FEE_JOIN_SQL}
       where ${where.join(" and ")}
     `,
     params
@@ -14164,13 +14183,13 @@ async function loadAdminStatementData({
         ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(sum(t.amount),0)::numeric(12,2) as "donationTotal",
         coalesce(sum(coalesce(t.platform_fee_amount,0)),0)::numeric(12,2) as "feeTotal",
-        coalesce(sum(coalesce(t.payfast_fee_amount,0)),0)::numeric(12,2) as "payfastFeeTotal",
-        coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as "netReceivedTotal",
+        coalesce(sum(${STATEMENT_PROVIDER_FEE_SQL}),0)::numeric(12,2) as "payfastFeeTotal",
+        coalesce(sum(${STATEMENT_NET_SQL}),0)::numeric(12,2) as "netReceivedTotal",
         coalesce(sum(coalesce(t.amount_gross, t.amount)),0)::numeric(12,2) as "totalCharged",
         count(*)::int as "transactionCount"
       from transactions t
       join funds f on f.id = t.fund_id
-      left join payment_intents pi on pi.id = t.payment_intent_id
+      left join payment_intents pi on pi.id = t.payment_intent_id${STATEMENT_CARD_FEE_JOIN_SQL}
       where ${where.join(" and ")}
       group by f.id, ${TX_FUND_CODE_DISPLAY_SQL}, ${TX_FUND_NAME_DISPLAY_SQL}
       order by "fundName" asc
@@ -14184,13 +14203,13 @@ async function loadAdminStatementData({
         coalesce(nullif(lower(t.provider),''), 'unknown') as provider,
         coalesce(sum(t.amount),0)::numeric(12,2) as "donationTotal",
         coalesce(sum(coalesce(t.platform_fee_amount,0)),0)::numeric(12,2) as "feeTotal",
-        coalesce(sum(coalesce(t.payfast_fee_amount,0)),0)::numeric(12,2) as "payfastFeeTotal",
-        coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as "netReceivedTotal",
+        coalesce(sum(${STATEMENT_PROVIDER_FEE_SQL}),0)::numeric(12,2) as "payfastFeeTotal",
+        coalesce(sum(${STATEMENT_NET_SQL}),0)::numeric(12,2) as "netReceivedTotal",
         coalesce(sum(coalesce(t.amount_gross, t.amount)),0)::numeric(12,2) as "totalCharged",
         count(*)::int as "transactionCount"
       from transactions t
       join funds f on f.id = t.fund_id
-      left join payment_intents pi on pi.id = t.payment_intent_id
+      left join payment_intents pi on pi.id = t.payment_intent_id${STATEMENT_CARD_FEE_JOIN_SQL}
       where ${where.join(" and ")}
       group by coalesce(nullif(lower(t.provider),''), 'unknown')
       order by "totalCharged" desc
@@ -14437,8 +14456,8 @@ async function loadAdminStatementData({
           t.channel,
           t.amount,
           coalesce(t.platform_fee_amount,0)::numeric(12,2) as "platformFeeAmount",
-          coalesce(t.payfast_fee_amount,0)::numeric(12,2) as "payfastFeeAmount",
-          coalesce(t.church_net_amount, t.amount)::numeric(12,2) as "churchNetAmount",
+          ${STATEMENT_PROVIDER_FEE_SQL}::numeric(12,2) as "payfastFeeAmount",
+          ${STATEMENT_NET_SQL}::numeric(12,2) as "churchNetAmount",
           coalesce(t.amount_gross, t.amount)::numeric(12,2) as "amountGross",
           pi.service_date as "serviceDate",
           t.created_at as "createdAt",
@@ -14457,7 +14476,7 @@ async function loadAdminStatementData({
         from transactions t
         join funds f on f.id = t.fund_id
         left join payment_intents pi on pi.id = t.payment_intent_id
-        left join members ob on ob.id = pi.on_behalf_of_member_id
+        left join members ob on ob.id = pi.on_behalf_of_member_id${STATEMENT_CARD_FEE_JOIN_SQL}
         where ${where.join(" and ")}
         order by ${TX_EFFECTIVE_AT_SQL} desc, t.created_at desc
         limit $${limitIdx}
@@ -56335,7 +56354,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     const statusNote = data.meta?.defaultStatuses
       ? `Finalized statuses only: ${data.meta.defaultStatuses.join(", ")}.`
       : (allStatuses ? "All statuses included." : (status ? `Status filter: ${status}.` : "Statement filters applied."));
-    const breakdownHead = (label) => `<thead><tr><th>${escapeHtml(label)}</th><th class="num">Gross</th><th class="num">Churpay fee</th><th class="num">Paystack fee</th><th class="num">Net</th><th class="num">Member paid</th><th class="num">Count</th></tr></thead>`;
+    const breakdownHead = (label) => `<thead><tr><th>${escapeHtml(label)}</th><th class="num">Gross</th><th class="num">Churpay fee</th><th class="num">Provider fee</th><th class="num">Net</th><th class="num">Member paid</th><th class="num">Count</th></tr></thead>`;
     const breakdownRows = (list, labelOf, emptyText) => list.length
       ? list.map((r) => `<tr><td class="strong">${escapeHtml(labelOf(r))}</td><td class="num">${money(r.donationTotal)}</td><td class="num">${money(r.feeTotal)}</td><td class="num">${money(r.payfastFeeTotal)}</td><td class="num strong">${money(r.netReceivedTotal)}</td><td class="num">${money(r.totalCharged)}</td><td class="num">${count(r.transactionCount)}</td></tr>`).join("")
       : `<tr><td colspan="7" class="empty">${escapeHtml(emptyText)}</td></tr>`;
@@ -56396,7 +56415,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
       <div class="two-num">
         <div><span>Other income</span><b class="num">${money(totalsRow.otherIncomeTotal)}</b></div>
         <div><span>Churpay fee</span><b class="num">${money(totalsRow.churpayFeeTotal)}</b></div>
-        <div><span>Paystack fee</span><b class="num">${money(totalsRow.payfastFeeTotal)}</b></div>
+        <div><span>Provider fee</span><b class="num">${money(totalsRow.payfastFeeTotal)}</b></div>
         <div><span>Member paid</span><b class="num">${money(totalsRow.totalCharged)}</b></div>
       </div>
     </section>
@@ -56414,7 +56433,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
       <div class="two-num">
         <div><span>Ticket sales</span><b class="num">${money(ticketFund.donationTotal)}</b></div>
         <div><span>Churpay fee</span><b class="num">${money(ticketFund.feeTotal)}</b></div>
-        <div><span>Paystack fee</span><b class="num">${money(ticketFund.payfastFeeTotal)}</b></div>
+        <div><span>Provider fee</span><b class="num">${money(ticketFund.payfastFeeTotal)}</b></div>
         <div><span>Net to church</span><b class="num">${money(ticketFund.netReceivedTotal)}</b></div>
       </div>
     </section>` : ""}
@@ -56462,7 +56481,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
       <p class="desc">Most recent first · ${count(rows.length)} row${rows.length === 1 ? "" : "s"} shown (limit ${count(maxRows)}).</p>
       <div class="tbl tx">
         <table>
-          <thead><tr><th>Reference</th><th>Status</th><th>Method</th><th class="num">Gross</th><th class="num">Churpay fee</th><th class="num">Paystack fee</th><th class="num">Net</th><th class="num">Member paid</th><th>Fund</th><th>Member</th><th>Service date</th><th>Created</th></tr></thead>
+          <thead><tr><th>Reference</th><th>Status</th><th>Method</th><th class="num">Gross</th><th class="num">Churpay fee</th><th class="num">Provider fee</th><th class="num">Net</th><th class="num">Member paid</th><th>Fund</th><th>Member</th><th>Service date</th><th>Created</th></tr></thead>
           <tbody>
             ${rows.length ? rows.map((r) => `<tr><td class="strong nowrap">${escapeHtml(r.reference || "-")}</td><td><span class="pill ${STATEMENT_DEFAULT_STATUSES.includes(String(r.status || "").toUpperCase()) ? "ok" : "warn"}">${escapeHtml(String(r.status || "-"))}</span></td><td class="nowrap">${escapeHtml(String(r.provider || "-").toUpperCase())}</td><td class="num">${money(r.amount)}</td><td class="num">${money(r.platformFeeAmount)}</td><td class="num">${money(r.payfastFeeAmount)}</td><td class="num strong">${money(r.churchNetAmount)}</td><td class="num">${money(r.amountGross)}</td><td class="nowrap">${escapeHtml(r.fundName || r.fundCode || "-")}</td><td class="nowrap">${escapeHtml(r.memberName || r.memberPhone || "-")}</td><td class="num">${escapeHtml(docDay(r.serviceDate) || "-")}</td><td class="num">${escapeHtml(createdLabel(r.createdAt))}</td></tr>`).join("") : `<tr><td colspan="12" class="empty">No records for this period.</td></tr>`}
           </tbody>

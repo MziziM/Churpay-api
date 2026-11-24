@@ -28,5 +28,11 @@
     "title": "A poster on a form",
     "body": "A church form can now carry a poster. In Forms, create or edit a church form and add the picture under Poster. It shows at the top of the form page people open from your link or QR code.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-25T15:00:00+02:00",
+    "title": "Card machine fees on your statement",
+    "body": "Statements now show the fee WAPPoint keeps on card machine gifts, and the amount that reaches your bank after it. The column is now called Provider fee, as it covers Paystack and the card machine. A gift WAPPoint has not paid out yet shows the fee at your last rate until the payout arrives.",
+    "audience": "ALL"
   }
 ]
