@@ -2842,5 +2842,13 @@
   "Loose cash per fund": "Loose cash per fund",
   "Female": "Female",
   "Male": "Male",
-  "Female or male · optional": "Female or male · optional"
+  "Female or male · optional": "Female or male · optional",
+  "Month": "Month",
+  "List": "List",
+  "Previous month": "Previous month",
+  "Next month": "Next month",
+  "Nothing on this day": "Nothing on this day",
+  "Previous week": "Previous week",
+  "Next week": "Next week",
+  "Free {from} to {to}": "Free {from} to {to}"
 }

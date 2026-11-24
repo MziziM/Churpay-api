@@ -2842,5 +2842,13 @@
   "Loose cash per fund": "Imali engekho emvilophini ngesikhwama ngasinye",
   "Female": "Owesifazane",
   "Male": "Owesilisa",
-  "Female or male · optional": "Owesifazane noma owesilisa · akuphoqelekile"
+  "Female or male · optional": "Owesifazane noma owesilisa · akuphoqelekile",
+  "Month": "Inyanga",
+  "List": "Uhlu",
+  "Previous month": "Inyanga edlule",
+  "Next month": "Inyanga ezayo",
+  "Nothing on this day": "Akukho lutho ngalolu suku",
+  "Previous week": "Iviki eledlule",
+  "Next week": "Iviki elizayo",
+  "Free {from} to {to}": "Ukhululekile {from} kuya ku-{to}"
 }

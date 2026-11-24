@@ -2842,5 +2842,13 @@
   "Loose cash per fund": "Tjhelete e seng ka enfelopong ka letlole ka leng",
   "Female": "Mosadi",
   "Male": "Monna",
-  "Female or male · optional": "Mosadi kapa monna · ha e qobelle"
+  "Female or male · optional": "Mosadi kapa monna · ha e qobelle",
+  "Month": "Kgwedi",
+  "List": "Lenane",
+  "Previous month": "Kgwedi e fetileng",
+  "Next month": "Kgwedi e tlang",
+  "Nothing on this day": "Ha ho letho letsatsing lena",
+  "Previous week": "Beke e fetileng",
+  "Next week": "Beke e tlang",
+  "Free {from} to {to}": "O lokolohile {from} ho isa {to}"
 }

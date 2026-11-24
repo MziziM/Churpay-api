@@ -2510,6 +2510,27 @@ const diaryIllo = (e) => {
   return "ob-cal";
 };
 const isoPlusDays = (days) => { const d = new Date(Date.now() + 2 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+// The diary as a week and a day (founder 2026-11-24: "i want calender on member to be more visual and pastor diary").
+// The week runs Monday to Sunday; a day's entries are laid out by their time, with the free time between them said.
+const diaryAddDays = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const diaryWeekOf = (iso) => { const d = new Date(`${iso}T12:00:00Z`); const start = diaryAddDays(iso, -((d.getUTCDay() + 6) % 7)); return [0, 1, 2, 3, 4, 5, 6].map((i) => diaryAddDays(start, i)); };
+const diaryMinutes = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || "")); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+/** A day's entries by time, with a { free: true, from, to } line wherever an hour or more is open between two of them. */
+export function diaryDayLines(rows) {
+  const timed = rows.filter((r) => diaryMinutes(r.startTime) != null && r.status !== "CANCELLED").sort((a, b) => diaryMinutes(a.startTime) - diaryMinutes(b.startTime));
+  const rest = rows.filter((r) => !timed.includes(r));
+  const out = [];
+  timed.forEach((row, i) => {
+    out.push(row);
+    const next = timed[i + 1];
+    if (!next) return;
+    const ends = diaryMinutes(row.endTime) != null ? diaryMinutes(row.endTime) : diaryMinutes(row.startTime) + 60;
+    const gap = diaryMinutes(next.startTime) - ends;
+    const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    if (gap >= 60) out.push({ free: true, id: `free-${row.id}`, from: hm(ends), to: next.startTime.slice(0, 5) });
+  });
+  return out.concat(rest);
+}
 
 // Testimonies (founder 2026-09-29: "for pastor to see them and accept or decline"): what members sent from Church
 // Life, waiting first. Open one to read it, move it to another free service if needed, and accept (it joins that
@@ -2651,6 +2672,10 @@ function PastorDiaryScreen({ navigation }) {
   const [engagements, setEngagements] = useState([]);
   const [meIsPastor, setMeIsPastor] = useState(true);
   const [sheet, setSheet] = useState(null); // null | { engagement?: object }
+  const todayIso = isoPlusDays(0);
+  const [picked, setPicked] = useState(todayIso);
+  const week = useMemo(() => diaryWeekOf(picked), [picked]);
+  const firstWeek = diaryWeekOf(todayIso)[0];
 
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!ready) return;
@@ -2658,7 +2683,8 @@ function PastorDiaryScreen({ navigation }) {
       if (!silent) setLoading(true);
       setError("");
       // Always this pastor's own diary: an Admin who is also the pastor may see every diary, but "My diary" is theirs.
-      const res = await readPastorScreenData(() => getPastorDiary({ from: isoPlusDays(0), to: isoPlusDays(60), pastor: profile?.id }), { engagements: [] });
+      // From the Monday of this week, so the week on screen is whole.
+      const res = await readPastorScreenData(() => getPastorDiary({ from: diaryWeekOf(isoPlusDays(0))[0], to: isoPlusDays(60), pastor: profile?.id }), { engagements: [] });
       setEngagements(Array.isArray(res?.engagements) ? res.engagements : []);
       setMeIsPastor(res?.meIsPastor !== false);
       if (res?.growthOnly) setError(GROWTH_ONLY_MESSAGE);
@@ -2682,6 +2708,26 @@ function PastorDiaryScreen({ navigation }) {
     return Array.from(byDay.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [mine]);
   const publicCount = mine.filter((e) => e.visibility === "PUBLIC" && e.status === "ACTIVE").length;
+  const byDay = useMemo(() => new Map(days), [days]);
+  const dayRows = byDay.get(picked) || [];
+  const dayLines = useMemo(() => diaryDayLines(dayRows), [dayRows]);
+  // the list under the week: what is still to come after the week on screen
+  const laterDays = days.filter(([day]) => day > week[6] && day >= todayIso);
+  const diaryRow = (row) => {
+    const cancelled = row.status === "CANCELLED";
+    const by = row.createdBy && profile?.id && row.createdBy !== profile.id && row.createdByName ? t("added by {name}", { name: String(row.createdByName).split(" ")[0] }) : null;
+    return (
+      <PRow
+        key={String(row.id)}
+        icon={diaryIllo(row)}
+        title={row.title}
+        meta={[row.startTime ? row.startTime + (row.endTime ? `–${row.endTime}` : "") : null, row.isOnline ? t("Online") : row.venue, by].filter(Boolean).join(" \u00b7 ")}
+        status={cancelled ? t("Cancelled") : row.visibility === "PUBLIC" ? t("Public") : t("Private")}
+        kind={cancelled ? "off" : row.visibility === "PUBLIC" ? "ok" : "soft"}
+        onPress={() => setSheet({ engagement: row })}
+      />
+    );
+  };
 
   return (
     <Screen
@@ -2691,6 +2737,41 @@ function PastorDiaryScreen({ navigation }) {
       bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
     >
       <PTtl title={t("My diary")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      {!booting && ready && !loading && meIsPastor ? (
+        <View style={{ backgroundColor: NL.C.white, borderWidth: 1, borderColor: NL.C.line, borderRadius: NL.s(18), paddingHorizontal: NL.s(10), paddingVertical: NL.s(12), gap: NL.s(8) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: NL.s(4) }}>
+            <RNText style={{ flex: 1, color: NL.C.ink, fontFamily: NL.F.semibold, fontSize: NL.s(16) }}>{`${dayLabel(week[0]).slice(4)} – ${dayLabel(week[6]).slice(4)}`}</RNText>
+            {week[0] > firstWeek ? <Circ icon="chevron-back" label={t("Previous week")} size={32} onPress={() => setPicked(diaryAddDays(picked, -7))} /> : null}
+            <View style={{ width: NL.s(6) }} />
+            {diaryAddDays(week[0], 7) <= isoPlusDays(60) ? <Circ icon="chevron-forward" label={t("Next week")} size={32} onPress={() => setPicked(diaryAddDays(picked, 7))} /> : null}
+          </View>
+          <View style={{ flexDirection: "row" }}>
+            {week.map((iso) => {
+              const on = iso === picked, isToday = iso === todayIso;
+              const has = (byDay.get(iso) || []).some((r) => r.status !== "CANCELLED");
+              return (
+                <Pressable key={iso} onPress={() => setPicked(iso)} accessibilityRole="button" accessibilityLabel={dayLabel(iso)} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: "center", gap: NL.s(4) }}>
+                  <RNText style={{ color: NL.C.faint, fontFamily: NL.F.medium, fontSize: NL.s(11.5) }}>{dayLabel(iso).slice(0, 1)}</RNText>
+                  <View style={{ width: NL.s(38), height: NL.s(42), borderRadius: NL.s(12), alignItems: "center", justifyContent: "center", backgroundColor: on ? NL.C.ink : "transparent", borderWidth: isToday && !on ? 1 : 0, borderColor: NL.C.ink }}>
+                    <RNText style={{ color: on ? NL.C.white : NL.C.ink, fontFamily: on || isToday ? NL.F.semibold : NL.F.regular, fontSize: NL.s(15) }}>{Number(iso.slice(8, 10))}</RNText>
+                    <View style={{ width: NL.s(5), height: NL.s(5), borderRadius: NL.s(3), marginTop: NL.s(2), backgroundColor: has ? (on ? NL.C.white : NL.C.teal) : "transparent" }} />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+      {!booting && ready && !loading && meIsPastor ? (
+        <View style={{ gap: ui(8) }}>
+          <PMon>{`${dayLabel(picked)}${dayRows.length ? ` \u00b7 ${dayRows.length}` : ""}`}</PMon>
+          {dayLines.length ? dayLines.map((line) => (line.free ? (
+            <RNText key={line.id} style={{ color: NL.C.faint, fontFamily: NL.F.regular, fontSize: NL.s(13), paddingVertical: NL.s(4), paddingLeft: NL.s(4) }}>{t("Free {from} to {to}", { from: line.from, to: line.to })}</RNText>
+          ) : diaryRow(line))) : (
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13) }}>{t("Nothing on this day")}</RNText>
+          )}
+        </View>
+      ) : null}
       {!booting && ready && !loading ? (
         <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>
           {mine.length ? t("{n} coming up · {p} public", { n: mine.length, p: publicCount }) : t("Your engagements for the next two months")}
@@ -2699,24 +2780,10 @@ function PastorDiaryScreen({ navigation }) {
       {booting || !ready || loading ? (
         <LoadingCards count={3} />
       ) : days.length ? (
-        days.map(([day, rows]) => (
+        laterDays.map(([day, rows]) => (
           <View key={day} style={{ gap: ui(8) }}>
             <PMon>{dayLabel(day)}</PMon>
-            {rows.map((row) => {
-              const cancelled = row.status === "CANCELLED";
-              const by = row.createdBy && profile?.id && row.createdBy !== profile.id && row.createdByName ? t("added by {name}", { name: String(row.createdByName).split(" ")[0] }) : null;
-              return (
-                <PRow
-                  key={String(row.id)}
-                  icon={diaryIllo(row)}
-                  title={row.title}
-                  meta={[row.startTime ? row.startTime + (row.endTime ? `–${row.endTime}` : "") : null, row.isOnline ? t("Online") : row.venue, by].filter(Boolean).join(" \u00b7 ")}
-                  status={cancelled ? t("Cancelled") : row.visibility === "PUBLIC" ? t("Public") : t("Private")}
-                  kind={cancelled ? "off" : row.visibility === "PUBLIC" ? "ok" : "soft"}
-                  onPress={() => setSheet({ engagement: row })}
-                />
-              );
-            })}
+            {rows.map((row) => diaryRow(row))}
           </View>
         ))
       ) : (
