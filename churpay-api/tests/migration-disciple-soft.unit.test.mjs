@@ -48,7 +48,8 @@ test("members come across by member number, with day/month/year dates and South 
   const profile = of("profile").find((r) => r.data.personId === "FT001").data;
   assert.equal(profile.customFields.source, "Disciple Soft");
   assert.equal(profile.customFields.joined, "2019-02-05");
-  assert.equal(profile.customFields.address, "12 Vilakazi St, Soweto");
+  assert.equal(profile.customFields.address, "12 Vilakazi St");
+  assert.equal(profile.customFields.suburb, "Soweto");
   assert.equal(profile.customFields["ID Number"], "8503145800081"); // a heading the move does not name is still kept
   assert.equal(profile.customFields["Marital Status"], "Married");
   assert.equal(profile.householdName, "Dlamini");
@@ -111,7 +112,7 @@ test("the move page offers Disciple Soft, reads Excel through the server, and th
   assert.match(page, /accept="\.csv,\.xlsx,\.txt" data-mig-files/);
   assert.match(page, /request\('\/api\/admin\/migrations\/read-sheet', \{ method: 'POST'/);
   assert.match(page, /source: state\.packSource \|\| 'planning_center'/);
-  assert.match(page, /church-center-pack\.mjs\?v=20261124ds4/);
+  assert.match(page, /church-center-pack\.mjs\?v=20261124ds5/);
   const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
   const route = api.slice(api.indexOf('"/admin/migrations/read-sheet"'), api.indexOf('r.get(\n    "/admin/migrations",'));
   assert.match(api, /r\.use\("\/admin\/migrations", requireAdmin\);/);
@@ -182,4 +183,19 @@ test("a title is not a name, and the repair script only touches the latest move 
   assert.match(script, /status <> 'UNDONE' order by created_at desc limit 1/);
   assert.equal((script.match(/if \(apply/g) || []).length, 5); // every write sits behind --apply
   assert.equal((script.match(/await t\.none\(/g) || []).length, 6);
+});
+
+// Founder 2026-11-24: "the form is not complete becuase the information on excel is not on member".
+test("the sheet's columns land in the member form's own fields; the rest becomes lines in Notes", async () => {
+  const { profileFieldsFrom } = await import("../src/move-profile-fields.js");
+  const out = profileFieldsFrom({ gender: "F", "ID Number": "8503145800081", Occupation: "Nurse", joined: "2019-02-05", address: "12 Vilakazi St", suburb: "Orlando West", city: "Soweto", "postal code": "1804",
+    "Next of Kin": "Zanele Radebe", "Next of Kin Number": "060 555 3109", Baptised: "Yes", "Marital Status": "Married", Title: "Mrs", source: "Disciple Soft", "Home Language": "N/A", "Date Joined": "sometime in 2019" });
+  assert.deepEqual(out.columns, { gender: "FEMALE", identification_number: "8503145800081", occupation: "Nurse", join_date: "2019-02-05", address_line1: "12 Vilakazi St", suburb: "Orlando West", city: "Soweto",
+    postal_code: "1804", emergency_contact_name: "Zanele Radebe", emergency_contact_phone: "060 555 3109", baptism_status: "YES" });
+  assert.deepEqual(out.notes, ["Marital Status: Married", "Title: Mrs", "Date Joined: sometime in 2019"]); // an unreadable date is kept as written
+  const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
+  assert.match(api, /const moved = profileFieldsFrom\(data\.customFields \|\| \{\}\);/);
+  const fill = fs.readFileSync(new URL("../scripts/ops/move-fill-profiles.mjs", import.meta.url), "utf8");
+  assert.match(fill, /if \(moved\.columns\[col\] == null \|\| !empty\) continue;/); // a field somebody filled in is never changed
+  assert.match(fill, /if \(apply\) await t\.none\(`update church_member_profiles set/);
 });

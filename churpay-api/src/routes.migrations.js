@@ -1,3 +1,4 @@
+import { profileFieldsFrom, PROFILE_MOVE_COLUMNS } from "./move-profile-fields.js";
 import express from "express";
 import crypto from "node:crypto";
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -277,8 +278,13 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
     if (row.entity === "profile") {
       const person = await reference(t, b, "person", data.personId),
         campus = await reference(t, b, "campus", data.campusId, false);
+      // The sheet's columns go into the profile's own fields, where the member form shows them; a column with no
+      // field of its own becomes a line in Notes (founder 2026-11-24: "the information on excel is not on member").
+      const moved = profileFieldsFrom(data.customFields || {});
+      const notes = [str(data.notes, 5000), ...moved.notes].filter(Boolean).join("\n").slice(0, 5000);
+      const cols = PROFILE_MOVE_COLUMNS.filter((c) => moved.columns[c] != null);
       record = await t.one(
-        "insert into church_member_profiles(church_id,member_pk,household_name,household_role,custom_fields,campus_id,notes,consent_data,consent_contact)values($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)returning *",
+        `insert into church_member_profiles(church_id,member_pk,household_name,household_role,custom_fields,campus_id,notes,consent_data,consent_contact${cols.map((c) => "," + c).join("")})values($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9${cols.map((c, n) => `,$${10 + n}${c === "baptism_status" ? "::baptism_status" : ""}`).join("")})returning *`,
         [
           b.church_id,
           person,
@@ -286,9 +292,10 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
           str(data.householdRole, 60),
           JSON.stringify(data.customFields || {}),
           campus,
-          str(data.notes, 5000),
+          notes,
           data.consentData === true,
           data.consentContact === true,
+          ...cols.map((c) => moved.columns[c]),
         ]
       );
     }

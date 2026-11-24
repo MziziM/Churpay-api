@@ -40,7 +40,8 @@ const COLUMNS = {
     school: ["school", "school name"],
     medical: ["medical notes", "medical", "allergies", "allergy notes"],
     street: ["address street", "home address street", "street", "address line 1", "address", "residential address", "home address", "physical address", "street address"],
-    city: ["address city", "home address city", "city", "suburb", "town"],
+    suburb: ["suburb", "area", "township"],
+    city: ["address city", "home address city", "city", "town"],
     province: ["address state", "home address state", "state", "province"],
     postal: ["address zip", "home address zip", "zip", "postal code", "postcode"],
     createdAt: ["created at", "created"],
@@ -284,7 +285,7 @@ function convertPeople(parsed, options, out) {
       gender: col.gender ? src[col.gender] : "", nickname: col.nickname ? src[col.nickname] : "",
       cellGroup: col.cellGroup ? src[col.cellGroup] : "", cellLeader: col.cellLeader ? src[col.cellLeader] : "",
       joined: col.joined ? parseDate(src[col.joined], options.dateFormat) || src[col.joined] : "",
-      address: [col.street && src[col.street], col.city && src[col.city], col.province && src[col.province], col.postal && src[col.postal]].filter(Boolean).join(", "),
+      street: col.street ? src[col.street] : "", suburb: col.suburb ? src[col.suburb] : "", city: col.city ? src[col.city] : "", province: col.province ? src[col.province] : "", postal: col.postal ? src[col.postal] : "",
       extra: Object.fromEntries(Object.entries(src).filter(([k, v]) => !usedHeaders.has(k) && v)),
     };
     people.push(person);
@@ -338,7 +339,12 @@ function convertPeople(parsed, options, out) {
     if (p.status) customFields.status = p.status;
     if (p.gender) customFields.gender = p.gender;
     if (p.nickname) customFields.nickname = p.nickname;
-    if (p.address) customFields.address = p.address;
+    // each part of the address under its own name, so it lands in its own box on the member form
+    if (p.street) customFields.address = p.street;
+    if (p.suburb) customFields.suburb = p.suburb;
+    if (p.city) customFields.city = p.city;
+    if (p.province) customFields.province = p.province;
+    if (p.postal) customFields["postal code"] = p.postal;
     if (p.school) customFields.school = p.school;
     if (p.joined) customFields.joined = p.joined;
     if (p.sharedPhone) customFields["shared phone"] = p.sharedPhone + (p.sharedWith ? ` (${p.sharedWith})` : "");
