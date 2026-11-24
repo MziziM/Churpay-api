@@ -60,7 +60,9 @@ test("what a refused office reads says visitors and check-ins are not affected",
 test("who may be refused: the office's Add member and the member import, nothing else", () => {
   const api = read("src/routes.payments.js");
   assert.match(api, /await assertChurchCanAddMember\(t, churchId, \{ refuse: refuseAtLimit === true \}\);/);
-  assert.equal((api.match(/refuseAtLimit: true,/g) || []).length, 1); // the import
+  // the import of members; the same import run for visitors never refuses, because visitors do not count (2026-11-24)
+  assert.equal((api.match(/refuseAtLimit: true,/g) || []).length, 0);
+  assert.equal((api.match(/refuseAtLimit: !asVisitors,/g) || []).length, 1);
   assert.match(api, /refuseAtLimit: !registerAsVisitor && String\(req\.user\?\.account_type \|\| req\.user\?\.accountType \|\| "PERSONAL"\)\.toUpperCase\(\) !== "DEVICE"/);
   // sign-up in the app, joining by code and approving a church never pass refuse
   assert.doesNotMatch(read("src/routes.auth.js"), /assertChurchCanAddMember\([^)]*refuse/);

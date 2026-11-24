@@ -52,5 +52,11 @@
     "title": "Changing your password works again",
     "body": "Your account now asks for your current password, so a new one can be saved. Open it from your name at the top right.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-24T13:00:00+02:00",
+    "title": "Bring your visitors in from a file",
+    "body": "People, Visitors, More: check an Excel or CSV file, then import. New people are saved as visitors; anyone already here is left alone.",
+    "audience": "ALL"
   }
 ]

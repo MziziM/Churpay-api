@@ -3830,6 +3830,16 @@
         {label:'Sheet name', name:'sheetName', placeholder:'Optional spreadsheet sheet name'},
         {label:'Member file', name:'memberImportFile', inputType:'file', accept:'.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', required:true}
       ] },
+      // visitors from another system (founder 2026-11-24): the member import's file reading; new people are saved as
+      // visitors and anyone already in Churpay is skipped
+      importVisitorsPreview:{ title:'Check a visitor file', detail:'', cta:'Check the file', mode:'Live import', modeClass:'live', fields:[
+        {label:'Sheet name', name:'sheetName', placeholder:'Optional spreadsheet sheet name'},
+        {label:'Visitor file', name:'memberImportFile', inputType:'file', accept:'.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', required:true}
+      ] },
+      importVisitorsExecute:{ title:'Import visitors', detail:'', cta:'Import visitors', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Sheet name', name:'sheetName', placeholder:'Optional spreadsheet sheet name'},
+        {label:'Visitor file', name:'memberImportFile', inputType:'file', accept:'.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', required:true}
+      ] },
       importMembersExecute:{ title:'Import members', detail:'Run the live member import using Churpay’s parser and duplicate handling.', cta:'Import members', mode:'Live posting', modeClass:'live', fields:[
         {label:'Duplicate handling', name:'duplicateMode', type:'select', options:[{label:'Update matching people', value:'UPDATE'}, {label:'Skip matching people', value:'SKIP'}, {label:'Create only', value:'CREATE_ONLY'}], required:true},
         {label:'Sheet name', name:'sheetName', placeholder:'Optional spreadsheet sheet name'},
@@ -4034,7 +4044,7 @@
         migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){(window.ChurpaySunsetMigration||window.ChurpayMigrations).render(card,{request:apiRequest});}},
         members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
         children:{ title:'Children', detail:'', render:renderChildProfilesPage, actions:['addChildProfile','addChildAlone','importChildrenCsv'] },
-        visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['addVisitor','editMemberProfile','exportMembers'] },
+        visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['addVisitor','editMemberProfile','exportMembers','importVisitorsPreview','importVisitorsExecute'] },
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
         households:{ title:'Households', detail:'Homes found from addresses, suggestions to confirm, and who the kiosk lets collect the kids.', render:renderHouseholdsPage, actions:['createHousehold','recheckHouseholds'] },
@@ -12479,6 +12489,22 @@
         }).then(function(data){
           var summary = data && data.summary || {};
           return 'Preview ready: ' + formatCount(firstNumber([summary.willCreate, summary.create],0)) + ' create, ' + formatCount(firstNumber([summary.willUpdate, summary.update],0)) + ' update, ' + formatCount(firstNumber([summary.skipped, summary.willSkip],0)) + ' skip.';
+        });
+      },
+      importVisitorsPreview:function(payload){
+        return memberImportPayload(payload).then(function(body){ body.importAs = 'VISITOR';
+          return apiRequest('/api/admin/church-life/member-profiles/import/preview', { method:'POST', body:body });
+        }).then(function(data){
+          var summary = data && data.summary || {};
+          return { message:'File checked: ' + formatCount(firstNumber([summary.willCreate, summary.create],0)) + ' new visitors, ' + formatCount(firstNumber([summary.willSkip, summary.skipped],0)) + ' already here or skipped, ' + formatCount(firstNumber([summary.errors, summary.failed],0)) + ' with a problem. Nothing is saved yet.', refresh:false };
+        });
+      },
+      importVisitorsExecute:function(payload){
+        return memberImportPayload(payload).then(function(body){ body.importAs = 'VISITOR';
+          return apiRequest('/api/admin/church-life/member-profiles/import/execute', { method:'POST', body:body });
+        }).then(function(data){
+          var summary = data && data.summary || {};
+          return 'Visitors imported: ' + formatCount(firstNumber([summary.created],0)) + ' added, ' + formatCount(firstNumber([summary.skipped],0)) + ' already here or skipped, ' + formatCount(firstNumber([summary.failed],0)) + ' failed.';
         });
       },
       importMembersExecute:function(payload){

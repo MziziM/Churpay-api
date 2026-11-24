@@ -62,7 +62,7 @@ test("5. words a church knows", () => {
 });
 
 test("6. People, Visitors has Add visitor", () => {
-  assert.match(portal, /render:renderVisitorsPage, actions:\['addVisitor','editMemberProfile','exportMembers'\] \}/);
+  assert.match(portal, /render:renderVisitorsPage, actions:\['addVisitor','editMemberProfile','exportMembers','importVisitorsPreview','importVisitorsExecute'\] \}/);
   assert.match(portal, /addVisitor:\{ title:'Add visitor', detail:'', cta:'Add visitor'/);
   assert.match(portal, /addVisitor:function\(payload\)\{\s+return liveActionHandlers\.checkInVisitor\(payload\)/);
 });

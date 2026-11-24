@@ -4826,6 +4826,23 @@ function normalizeMemberImportExecutionError(err) {
   return null;
 }
 
+// The visitor import (People, Visitors): a new person from the file is a visitor, the way the welcome desk saves one
+// (the "visitors" tag is what the portal reads). No message goes to them: Churpay only writes to a visitor who said
+// yes at the desk, and an imported list carries no such yes.
+export function importsAsVisitors(value) {
+  return /^visitors?$/i.test(String(value || "").trim());
+}
+export function markImportRowsAsVisitors(rows) {
+  for (const row of rows || []) {
+    if (row?.action !== "CREATE") continue;
+    const patch = row.profilePatch && typeof row.profilePatch === "object" ? row.profilePatch : {};
+    const tags = Array.isArray(patch.ministryTags) ? patch.ministryTags.filter((t) => !/^members?$/i.test(String(t || "").trim())) : [];
+    row.profilePatch = { ...patch, profileType: "VISITOR", ministryTags: tags.some((t) => /^visitors?$/i.test(String(t || "").trim())) ? tags : [...tags, "visitors"] };
+    if (/member will be created/i.test(String(row.reason || ""))) row.reason = "New visitor will be added.";
+  }
+  return rows;
+}
+
 async function createChurchMemberFromImportRow({
   tx = null,
   churchId,
@@ -35412,7 +35429,10 @@ router.post(
       const fileBase64 = String(req.body?.fileBase64 || "").trim();
       const mimeType = String(req.body?.mimeType || "").trim();
       const sheetName = String(req.body?.sheetName || "").trim() || null;
-      const duplicateMode = normalizeMemberImportDuplicateMode(req.body?.duplicateMode);
+      // Visitors (founder 2026-11-24, Faith Tabernacle moving in): the same file reading, but each new person is saved
+      // as a visitor, and someone already in Churpay is left exactly as they are (a member is never turned into a visitor).
+      const asVisitors = importsAsVisitors(req.body?.importAs);
+      const duplicateMode = asVisitors ? "SKIP" : normalizeMemberImportDuplicateMode(req.body?.duplicateMode);
 
       if (!fileBase64) return res.status(400).json({ error: "Import file payload is required." });
 
@@ -35432,6 +35452,7 @@ router.post(
       const preparedRows = prepareMemberImportRows(parsed.rows, mapping, duplicateMode);
       const lookup = await loadMemberImportExistingLookup(churchId, preparedRows);
       resolvePreparedMemberImportActions(preparedRows, lookup, duplicateMode);
+      if (asVisitors) markImportRowsAsVisitors(preparedRows);
 
       const summary = summarizePreparedMemberImportRows(preparedRows);
       summary.willImport = summary.willCreate + summary.willUpdate;
@@ -35449,6 +35470,7 @@ router.post(
           headerCount: parsed.headers.length,
         },
         duplicateMode,
+        importAs: asVisitors ? "VISITOR" : "MEMBER",
         headers: parsed.headers,
         fields: CHURCH_MEMBER_IMPORT_TARGET_FIELDS,
         mapping,
@@ -35489,7 +35511,10 @@ router.post(
       const fileBase64 = String(req.body?.fileBase64 || "").trim();
       const mimeType = String(req.body?.mimeType || "").trim();
       const sheetName = String(req.body?.sheetName || "").trim() || null;
-      const duplicateMode = normalizeMemberImportDuplicateMode(req.body?.duplicateMode);
+      // Visitors (founder 2026-11-24, Faith Tabernacle moving in): the same file reading, but each new person is saved
+      // as a visitor, and someone already in Churpay is left exactly as they are (a member is never turned into a visitor).
+      const asVisitors = importsAsVisitors(req.body?.importAs);
+      const duplicateMode = asVisitors ? "SKIP" : normalizeMemberImportDuplicateMode(req.body?.duplicateMode);
       if (!fileBase64) return res.status(400).json({ error: "Import file payload is required." });
 
       const parsed = parseMemberImportFileTable({
@@ -35508,6 +35533,7 @@ router.post(
       const preparedRows = prepareMemberImportRows(parsed.rows, mapping, duplicateMode);
       const lookup = await loadMemberImportExistingLookup(churchId, preparedRows);
       resolvePreparedMemberImportActions(preparedRows, lookup, duplicateMode);
+      if (asVisitors) markImportRowsAsVisitors(preparedRows);
 
       const actorId = req.user?.id || null;
       const placeholderPasswordHash = await bcrypt.hash(crypto.randomUUID(), 10);
@@ -35526,9 +35552,9 @@ router.post(
               row,
               actorId,
               placeholderPasswordHash,
-              refuseAtLimit: true,
+              refuseAtLimit: !asVisitors, // visitors do not count towards the plan
             });
-            row.reason = "Member created.";
+            row.reason = asVisitors ? "Visitor added." : "Member created.";
             row.resultMember = created;
             createdCount += 1;
             continue;
@@ -35591,6 +35617,7 @@ router.post(
           headerCount: parsed.headers.length,
         },
         duplicateMode,
+        importAs: asVisitors ? "VISITOR" : "MEMBER",
         headers: parsed.headers,
         fields: CHURCH_MEMBER_IMPORT_TARGET_FIELDS,
         mapping,
