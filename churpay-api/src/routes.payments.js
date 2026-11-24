@@ -49917,6 +49917,70 @@ router.get(
   }
 );
 
+// Each person gets their own payslip by email, as a PDF (founder 2026-11-24: "theres no email payslip"; the owner
+// portal has done this for Churpay's team since 2026-10-14). Only once the run is approved, so the figures are final.
+// Someone with no email address on their payroll record is named in the answer, not skipped silently.
+router.post(
+  "/admin/payroll/runs/:runId/payslips/email",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const runId = String(req.params?.runId || "").trim();
+      if (!UUID_REGEX.test(runId)) return res.status(400).json({ error: "Invalid pay run." });
+      const run = await loadPayrollRunWithItems(runId, churchId);
+      if (!run) return res.status(404).json({ error: "Payroll run was not found." });
+      if (!["APPROVED", "PAID"].includes(String(run.status || "").toUpperCase())) {
+        return res.status(409).json({ error: "Approve the run first, so the payslips are final before they are sent." });
+      }
+      const only = Array.isArray(req.body?.itemIds) ? req.body.itemIds.map((v) => String(v)).filter((v) => UUID_REGEX.test(v)) : null;
+      const items = only && only.length ? run.items.filter((i) => only.includes(i.id)) : run.items;
+      const sent = [];
+      const skipped = [];
+      for (const item of items) {
+        const payslip = await loadPayrollPayslipPrintData(churchId, runId, item.id);
+        if (payslip?.errorStatus) { skipped.push({ name: item.employeeName, reason: "The payslip could not be made." }); continue; }
+        const to = String(payslip.employee?.email || "").trim().toLowerCase();
+        if (!to) { skipped.push({ name: item.employeeName, reason: "No email address on their payroll record" }); continue; }
+        const model = churchPayslipModel(payslip);
+        const month = new Date(`${model.run.month}-01T12:00:00Z`).toLocaleDateString("en-ZA", { month: "long", year: "numeric", timeZone: "UTC" });
+        const employer = model.settings.employerName;
+        const pdf = await buildPayrollPayslipPdf(payslip);
+        const mail = buildBrandedInfoEmail({
+          subject: `Your payslip for ${month}`,
+          recipientName: String(item.employeeName || "").trim().split(/\s+/)[0] || "there",
+          headline: "Your payslip",
+          intro: `Your ${employer} payslip for ${month} is attached as a PDF.`,
+          statusPill: "Payslip",
+          details: [["Month", month], ["Pay date", docDay(model.run.payDate)]],
+          notes: ["Keep it for your tax records.", "Reply to this email if anything on it looks wrong."],
+        });
+        try {
+          const delivery = await sendEmail({
+            to, ...mail, fromName: `${employer} payroll`.slice(0, 70), replyTo: model.settings.employerEmail || null,
+            idempotencyKey: `church-payslip-${item.id}-${Date.now()}`,
+            attachments: [{ filename: `payslip-${safePayrollPdfFilename(item.employeeName || "employee")}-${safePayrollPdfFilename(month)}.pdf`, content: pdf }],
+          });
+          // a failed send falls back to the log; that is not a payslip in their inbox
+          if (delivery?.provider === "log" && delivery?.detail !== "test address, not sent") throw new Error("email not delivered");
+          await db.none("update church_payroll_items set payslip_emailed_at = now(), payslip_emailed_to = $3 where id = $1 and church_id = $2", [item.id, churchId, to]);
+          sent.push({ name: item.employeeName, to });
+        } catch (err) {
+          skipped.push({ name: item.employeeName, reason: "The email could not be sent. Try again." });
+          console.error("[admin/payroll/payslip] email failed", err?.message || err);
+        }
+      }
+      return res.json({ ok: true, sent, skipped });
+    } catch (err) {
+      console.error("[admin/payroll/payslip] email error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Could not email the payslips." });
+    }
+  }
+);
+
 router.get(
   "/admin/payroll/runs/:runId/payslips/:itemId/print",
   requireAdmin,

@@ -10,5 +10,11 @@
     "title": "Mark a member present after the service",
     "body": "Someone was at church but did not check in? For 7 days after a service, an admin can still mark a member present: Church Life, Check-in, Member check-in, and pick that service. The record shows it was added late. The app and the door tablet still close at midnight on the day.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-24T17:00:00+02:00",
+    "title": "Email payslips",
+    "body": "Payroll can now email each person their payslip as a PDF. On an approved or paid pay run, choose Email payslips. Anyone without an email address on their payroll record is named, so you can add it and send again.",
+    "audience": "ALL"
   }
 ]

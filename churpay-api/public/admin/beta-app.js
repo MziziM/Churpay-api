@@ -5028,6 +5028,7 @@
           {label:'Mark paid', action:'payroll-paid', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'APPROVED'},
           {label:'Payslips', action:'payroll-payslip', id:row.id},
           {label:'Print payslips', action:'payroll-payslip-print', id:row.id},
+          {label:'Email payslips', action:'payroll-payslip-email', id:row.id, hidden:['APPROVED','PAID'].indexOf(String(row.status || '').toUpperCase()) < 0},
           {label:'Bank CSV', action:'payroll-bank-batch', id:row.id, hidden:['APPROVED','PAID'].indexOf(String(row.status || '').toUpperCase()) < 0}
         ]); }}
       ], runs, 'No payroll runs yet.');
@@ -14899,6 +14900,15 @@
           // the run's payslips open inside the portal: pick the person or all of them, then Print or Download PDF
           resultPromise = openPayslipViewer(id, String(button.getAttribute('data-item') || '').trim(), action === 'payroll-payslip-print').then(function(){
             return { message:action === 'payroll-payslip-print' ? 'Payslips ready to print.' : 'Payslips open.', refresh:false };
+          });
+        }else if(action === 'payroll-payslip-email'){
+          // each person gets their own payslip as a PDF; anyone without an email address is named in the answer
+          if(!await betaConfirm('Email each person their payslip as a PDF?', { title:'Email payslips', confirmText:'Send emails' })) return;
+          resultPromise = apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(id) + '/payslips/email', { method:'POST', body:{} }).then(function(data){
+            var sent = arrayOf(data && data.sent), skipped = arrayOf(data && data.skipped);
+            var message = sent.length ? 'Payslip emailed to ' + sent.map(function(x){ return x.name; }).join(', ') + '.' : 'No payslip was emailed.';
+            if(skipped.length) message += ' Not sent: ' + skipped.map(function(x){ return x.name + ' (' + x.reason + ')'; }).join('; ') + '.';
+            return { message:message, refresh:false };
           });
         }else if(action === 'payroll-bank-batch'){
           resultPromise = downloadAuthenticatedText('/api/admin/payroll/runs/' + encodeURIComponent(id) + '/bank-batch.csv', 'payroll-bank-batch-' + id + '.csv', 'text/csv;charset=utf-8').then(function(){ return { message:'Payroll bank batch CSV downloaded.', refresh:false }; });
