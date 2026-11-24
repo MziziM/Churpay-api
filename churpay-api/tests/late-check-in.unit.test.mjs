@@ -36,7 +36,7 @@ test("days since a service are counted on the church's calendar", () => {
 test("the portal asks for it only for a service whose day has passed, and the list says added late", () => {
   assert.match(app, /var past = serviceDayHasPassed\(rowById\(live\.services, payload\.serviceId\)\);/);
   assert.match(app, /late:past \|\| undefined,/);
-  assert.match(app, /return past \? 'Member marked present\. Added late\.' : 'Member checked in\.';/);
+  assert.match(app, /return past \? who \+ ' marked present\. Added late\.' : who \+ ' checked in\.';/);
   const src = app.slice(app.indexOf("function isoDayOf(value){"), app.indexOf("function serviceSelectOptions(){"));
   const f = new Function(src + "; return { serviceDayHasPassed, checkInAddedLate };")();
   assert.equal(f.serviceDayHasPassed({ serviceDate: "2020-01-05" }), true);
@@ -44,4 +44,14 @@ test("the portal asks for it only for a service whose day has passed, and the li
   assert.equal(f.checkInAddedLate({ checkedInAt: "2026-11-24T10:00:00+02:00" }, { serviceDate: "2026-11-22" }), true);
   assert.equal(f.checkInAddedLate({ checkedInAt: "2026-11-22T09:10:00+02:00" }, { serviceDate: "2026-11-22" }), false);
   assert.match(app, /\(checkInAddedLate\(row, liveService\) \? ' · added late' : ''\)/);
+});
+
+// Founder 2026-11-24: "why not check in with name".
+test("member check-in takes a name: the person is found first and the check-in goes by their own record", () => {
+  const fn = app.slice(app.indexOf("checkInMember:function(payload){"), app.indexOf("checkInVisitor:function(payload){"));
+  assert.match(app, /\{label:'Name, phone or member number', name:'memberRef'/);
+  assert.match(fn, /return findChurchMemberForLogin\(requirePayload\(payload, 'memberRef', 'Name, phone or member number'\)\)\.then\(function\(person\)\{/);
+  assert.match(fn, /memberRef:String\(person\.memberPk\),/);
+  // two people who match are never guessed between
+  assert.match(app, /More than one person matches/);
 });

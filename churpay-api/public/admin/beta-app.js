@@ -3405,7 +3405,7 @@
       ] },
       checkInMember:{ title:'Member check-in', detail:'Check a known member into the selected live service.', cta:'Check in member', mode:'Live posting', modeClass:'live', fields:[
         {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
-        {label:'Phone, email, or member ID', name:'memberRef', placeholder:'0710000000 or TGCC...', required:true},
+        {label:'Name, phone or member number', name:'memberRef', placeholder:'Thandi Mokoena or 0710000000', required:true},
         {label:'Notes', name:'notes', placeholder:'Optional usher note'}
       ] },
       checkInVisitor:{ title:'Visitor check-in', detail:'Capture a visitor and check them into the selected service.', cta:'Check in visitor', mode:'Live posting', modeClass:'live', fields:[
@@ -12611,17 +12611,23 @@
       checkInMember:function(payload){
         // a service whose day has passed: the admin can still mark a member present for 7 days (founder 2026-11-24)
         var past = serviceDayHasPassed(rowById(live.services, payload.serviceId));
-        return apiRequest('/api/admin/church-life/check-ins/usher', {
-          method:'POST',
-          body:{
-            serviceId:requirePayload(payload, 'serviceId', 'Service'),
-            memberRef:requirePayload(payload, 'memberRef', 'Phone, email, or member ID'),
-            late:past || undefined,
-            notes:String(payload.notes || '').trim() || undefined
-          }
-        }).then(function(data){
-          if(data && data.idempotent) return 'Member was already checked in.';
-          return past ? 'Member marked present. Added late.' : 'Member checked in.';
+        var serviceId = requirePayload(payload, 'serviceId', 'Service');
+        // by name too (founder 2026-11-24: "why not check in with name"): the person is found first, so two people
+        // with the same name are never mixed up; the answer says who was checked in
+        return findChurchMemberForLogin(requirePayload(payload, 'memberRef', 'Name, phone or member number')).then(function(person){
+          var who = personName(person) || 'Member';
+          return apiRequest('/api/admin/church-life/check-ins/usher', {
+            method:'POST',
+            body:{
+              serviceId:serviceId,
+              memberRef:String(person.memberPk),
+              late:past || undefined,
+              notes:String(payload.notes || '').trim() || undefined
+            }
+          }).then(function(data){
+            if(data && data.idempotent) return who + ' was already checked in.';
+            return past ? who + ' marked present. Added late.' : who + ' checked in.';
+          });
         });
       },
       checkInVisitor:function(payload){
