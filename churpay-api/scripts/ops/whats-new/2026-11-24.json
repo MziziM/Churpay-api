@@ -22,5 +22,11 @@
     "title": "A poster on a service",
     "body": "A service can now carry its own poster, as events do. In Church Life, Services, choose Create service or Edit, and add the picture under Poster. Members see it on the calendar in the app once the next app update reaches their phones.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-25T13:00:00+02:00",
+    "title": "A poster on a form",
+    "body": "A church form can now carry a poster. In Forms, create or edit a church form and add the picture under Poster. It shows at the top of the form page people open from your link or QR code.",
+    "audience": "ALL"
   }
 ]

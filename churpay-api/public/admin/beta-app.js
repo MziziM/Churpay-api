@@ -1523,6 +1523,14 @@
         reader.readAsDataURL(file);
       });
     }
+    /* The same for a church form's poster (shown at the top of the form page). */
+    function saveFormPoster(formId, file, remove){
+      if(!formId) return Promise.resolve(false);
+      var path = '/api/admin/forms/' + encodeURIComponent(formId) + '/poster';
+      if(file) return shrinkPosterFile(file).then(function(dataUrl){ return apiRequest(path, { method:'PUT', body:{ poster:dataUrl } }); }).then(function(){ return true; });
+      if(remove) return apiRequest(path, { method:'PUT', body:{ poster:null } }).then(function(){ return 'removed'; });
+      return Promise.resolve(false);
+    }
     /* Sends, or removes, a service's poster. Resolves true when one was saved, 'removed' when it was removed. */
     function saveServicePoster(serviceId, file, remove){
       if(!serviceId) return Promise.resolve(false);
@@ -3590,6 +3598,8 @@
         {label:'Deposit percent', name:'depositPercent', inputType:'number', placeholder:'50'},
         {label:'Closes on (optional)', name:'closesAt', inputType:'date'},
         {label:'Answers can be edited after submitting', name:'allowEdit', type:'select', options:[{label:'Yes, from the link in their receipt', value:'yes'}, {label:'No', value:'no'}]},
+        {label:'Poster', name:'posterFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'},
+        {label:'Poster now', name:'posterKeep', type:'select', options:[{label:'Keep it', value:'keep'}, {label:'Remove it', value:'remove'}]},
         {label:'Status', name:'status', type:'select', options:[{label:'Draft · not shared yet', value:'DRAFT'}, {label:'Published · link and QR live', value:'PUBLISHED'}, {label:'Paused · link stops taking answers', value:'PAUSED'}], value:'DRAFT'},
         {label:'Questions', name:'fields', type:'formFields'}
       ] },
@@ -11807,6 +11817,10 @@
             currency:'ZAR',
             visibility:'PUBLIC'
           }
+        }).then(function(data){
+          var form = data && data.form;
+          // the poster goes after the form is saved (a new form has no id before that)
+          return saveFormPoster((form && form.id) || formId, payload.posterFile, formId && String(payload.posterKeep || '') === 'remove').then(function(){ return data; });
         }).then(function(data){
           var form = data && data.form;
           return {

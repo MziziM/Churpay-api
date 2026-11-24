@@ -4364,10 +4364,15 @@ router.get("/forms/context", async (req, res) => {
     const amountDue = formAmountDue(form);
     const paymentRequired = formPaymentRequired(form);
     const paymentReviewRequired = formPaymentReviewRequired(form);
+    // the form's poster, when the church gave it one (2026-11-24); a missing table only means no poster
+    const posterRow = row?.id
+      ? await db.oneOrNone("select updated_at from churpay_form_posters where form_id = $1", [row.id]).catch(() => null)
+      : null;
     return res.json({
       data: {
         form,
         meta: {
+          posterUrl: posterRow ? `/api/public/forms/${row.id}/poster?v=${new Date(posterRow.updated_at).getTime()}` : null,
           publicUrl: organizerSlug
             ? `${normalizeApiBaseUrl()}/forms/o/${encodeURIComponent(form.owner.organizerSlug || organizerSlug)}/${encodeURIComponent(form.slug)}`
             : `${normalizeApiBaseUrl()}/forms/${encodeURIComponent(form.owner.joinCode || joinCode)}/${encodeURIComponent(form.slug)}`,

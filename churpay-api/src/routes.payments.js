@@ -36,7 +36,7 @@ import { loadChartMaps, mapLedgerLines, ACCOUNT_TYPE_LABEL } from "./general-led
 import { createPassItOnRouter } from "./routes.pass-it-on.js";
 import { attachBand, kidBandsFor, pickupTokenForBand, showBandCode } from "./kid-bands.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
-import { createChurchLookRouter, createChurchLookPublicRouter } from "./church-look.js";
+import { createChurchLookRouter, createChurchLookPublicRouter, cleanImageDataUrl } from "./church-look.js";
 import { createPastorDiaryRouter } from "./pastor-diary.js";
 import { createTestimoniesRouter } from "./testimonies.js";
 import { summaryCache } from "./summary-cache.js";
@@ -15589,6 +15589,7 @@ function mapAdminForm(row) {
     title: row.title,
     slug: row.slug,
     description: row.description || "",
+    hasPoster: row.hasPoster === true,
     formType: normalizeProjectText(row.formType, 80),
     template: adminFormTitleFromCode(row.formType || "FORM"),
     connectedTo,
@@ -15878,6 +15879,7 @@ async function listAdminFormsWorkspace(churchId) {
       coalesce(f.settings, '{}'::jsonb) as settings,
       f.ends_at as "endsAt",
       f.updated_at as "updatedAt",
+      exists (select 1 from churpay_form_posters fp where fp.form_id = f.id) as "hasPoster",
       c.name as "churchName",
       c.join_code as "joinCode",
       o.name as "organizerName",
@@ -16203,6 +16205,34 @@ router.post("/admin/forms", requireStaff, requireAdminPortalTabsAny("forms", "pr
     if (err?.code === "23505") return res.status(409).json({ error: "A form with this title or slug already exists." });
     if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Forms tables are not ready yet." });
     console.error("[admin/forms] create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// A church form's poster (founder 2026-11-24: "do our forms add posters?" → "add it"): a data URL sets it, null or ""
+// removes it. Only this church's own forms. The form page shows it at the top.
+router.put("/admin/forms/:id/poster", requireStaff, requireAdminPortalTabsAny("forms", "projects"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const formId = normalizeProjectText(req.params?.id, 80);
+    if (!formId || !UUID_REGEX.test(formId)) return res.status(400).json({ error: "Valid form id is required" });
+    const form = await db.oneOrNone("select id from churpay_forms where id = $1 and church_id = $2 and owner_type = 'CHURCH'", [formId, churchId]);
+    if (!form) return res.status(404).json({ error: "Form not found." });
+    const poster = req.body?.poster;
+    if (poster === null || poster === "" || poster === undefined) {
+      await db.none("delete from churpay_form_posters where form_id = $1 and church_id = $2", [formId, churchId]);
+      return res.json({ ok: true, hasPoster: false });
+    }
+    let dataUrl;
+    try { dataUrl = cleanImageDataUrl(poster); } catch (err) { return res.status(err?.status || 400).json({ error: err?.message || "Use a JPG, PNG or WebP picture." }); }
+    await db.none(
+      `insert into churpay_form_posters (form_id, church_id, data_url, updated_at) values ($1, $2, $3, now())
+       on conflict (form_id) do update set data_url = excluded.data_url, updated_at = now()`,
+      [formId, churchId, dataUrl]);
+    return res.json({ ok: true, hasPoster: true });
+  } catch (err) {
+    console.error("[admin/forms] poster error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

@@ -36,7 +36,7 @@ test("the picture is served only for a published service of an active church", (
 });
 
 test("the portal's Create service and Edit service take a poster, shrink it, and Edit can remove it", () => {
-  assert.equal((app.match(/\{label:'Poster', name:'posterFile', inputType:'file', accept:'image\/png,image\/jpeg,image\/webp'\}/g) || []).length, 2);
+  assert.equal((app.match(/\{label:'Poster', name:'posterFile', inputType:'file', accept:'image\/png,image\/jpeg,image\/webp'\}/g) || []).length, 3, "Create service, Edit service, and the church form builder");
   assert.match(app, /\{label:'Poster now', name:'posterKeep', type:'select', options:\[\{label:'Keep it', value:'keep'\}, \{label:'Remove it', value:'remove'\}\]\}/);
   assert.match(app, /return saveServicePoster\(created\.id, payload\.posterFile, false\)/);
   assert.match(app, /return saveServicePoster\(serviceId, payload\.posterFile, String\(payload\.posterKeep \|\| ''\) === 'remove'\)/);

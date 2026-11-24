@@ -49,6 +49,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     /* title block */
     .intro{display:grid;gap:4px;padding:4px 2px 0}
     .kicker{margin:0;font-size:12.5px;color:var(--cp-text-muted)}
+    /* the form's own poster (2026-11-24): the whole picture, never cut, above the title */
+    .form-poster{display:block;width:100%;max-height:440px;object-fit:contain;border-radius:16px;margin:0 0 10px;background:transparent}
+    .form-poster[hidden]{display:none}
     h1{margin:0;font-size:26px;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
     .lead{margin:2px 0 0;font-size:13px;line-height:1.45;color:var(--cp-text-muted)}
     .facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -186,6 +189,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <span id="topStatus">Forms</span>
     </header>
     <section class="intro">
+      <img id="formPoster" class="form-poster" alt="" hidden />
       <p id="eyebrow" class="kicker">Churpay forms</p>
       <h1 id="headline">Loading form</h1>
       <p id="lead" class="lead">One moment while Churpay opens this form.</p>
@@ -653,6 +657,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         var ownerName = formContext.owner.churchName || formContext.owner.organizerName || "Churpay host";
         topStatus.textContent = formContext.ownerType === "ORGANIZER" ? "Organizer form" : "Church form";
         setHostLogo(formContext.owner.churchLogoUrl || "");
+        var poster = document.getElementById("formPoster");
+        if (poster) {
+          if (formContext.meta.posterUrl) { poster.onerror = function () { poster.hidden = true; }; poster.alt = formContext.title || ""; poster.src = formContext.meta.posterUrl; poster.hidden = false; }
+          else { poster.hidden = true; poster.removeAttribute("src"); }
+        }
         eyebrow.textContent = ownerName;
         headline.textContent = formContext.title || "Churpay form";
         lead.textContent = formContext.description || "Fill in your details below. " + ownerName + " sees them in Churpay.";
