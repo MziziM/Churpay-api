@@ -188,7 +188,7 @@ test("a title is not a name, and the repair script only touches the latest move 
 // Founder 2026-11-24: "the form is not complete becuase the information on excel is not on member".
 test("the sheet's columns land in the member form's own fields; the rest becomes lines in Notes", async () => {
   const { profileFieldsFrom } = await import("../src/move-profile-fields.js");
-  const out = profileFieldsFrom({ gender: "F", "ID Number": "8503145800081", Occupation: "Nurse", joined: "2019-02-05", address: "12 Vilakazi St", suburb: "Orlando West", city: "Soweto", "postal code": "1804",
+  const out = profileFieldsFrom({ gender: "F", "ID Number": "8503145800081", Career: "Nurse", joined: "2019-02-05", address: "12 Vilakazi St", suburb: "Orlando West", city: "Soweto", "postal code": "1804",
     "Next of Kin": "Zanele Radebe", "Next of Kin Number": "060 555 3109", Baptised: "Yes", "Marital Status": "Married", Title: "Mrs", source: "Disciple Soft", "Home Language": "N/A", "Date Joined": "sometime in 2019" });
   assert.deepEqual(out.columns, { gender: "FEMALE", identification_number: "8503145800081", occupation: "Nurse", join_date: "2019-02-05", address_line1: "12 Vilakazi St", suburb: "Orlando West", city: "Soweto",
     postal_code: "1804", emergency_contact_name: "Zanele Radebe", emergency_contact_phone: "060 555 3109", baptism_status: "YES" });

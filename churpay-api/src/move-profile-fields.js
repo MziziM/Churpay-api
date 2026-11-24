@@ -9,7 +9,7 @@ const norm = (x) => String(x || "").toLowerCase().replace(/[_\-./()#:]/g, " ").r
 const FIELDS = {
   gender: ["gender", "sex"],
   identification_number: ["id number", "id no", "id num", "identity number", "identity no", "rsa id", "sa id", "id", "national id", "passport", "passport number", "passport no", "id passport", "id passport number"],
-  occupation: ["occupation", "profession", "job", "job title", "work", "employment"],
+  occupation: ["occupation", "career", "profession", "job", "job title", "work", "employment"],
   join_date: ["joined", "date joined", "join date", "membership date", "date of joining", "member since"],
   address_line1: ["address", "residential address", "home address", "physical address", "street address", "street", "address line 1"],
   suburb: ["suburb", "area", "township", "location"],
