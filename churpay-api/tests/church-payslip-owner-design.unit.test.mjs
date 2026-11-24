@@ -19,7 +19,7 @@ test("the church payslip PDF is the owner payslip's own page", () => {
 });
 
 test("on a church's payslip the church's logo or initials stand where Churpay's mark is, and Churpay's own notes stay out", () => {
-  assert.match(team, /if \(settings\.church\) \{[\s\S]*?doc\.image\(settings\.logo, L, y, \{ fit: \[26, 26\]/);
+  assert.match(team, /if \(settings\.church\) \{[\s\S]*?doc\.image\(settings\.logo, L, y, \{ fit: \[LOGO, LOGO\]/);
   assert.match(team, /\} else mark\(L, y, 26\);/);
   assert.match(team, /item\.employeeNo != null \? clean\(item\.employeeNo\) \|\| "—" : `CP-/);
   assert.match(team, /if \(!run\.sarsApplied && !run\.noSarsNote\) notes\.push\(/);
@@ -42,4 +42,14 @@ test("the page on screen lays the same payslip out: net pay, the employee grid, 
   assert.match(routes, /return res\.send\(renderChurchPayslipHtml\(payslip, \{ autoprint \}\)\);/);
   // the year to date counts approved and paid runs of the tax year, and this run
   assert.match(routes, /and \(r\.status in \('APPROVED', 'PAID'\) or r\.id = \$5\)/);
+});
+
+// Founder 2026-11-24: "logo not appearing". On screen the logo's box was 38px tall while the picture stayed 110px
+// square, so only its top third showed; on the PDF a fine-lined logo was a smudge at 26pt.
+test("a church's logo shows whole on screen and at a readable size on the PDF", () => {
+  const css = fs.readFileSync(new URL("../public/assets/print-doc.css", import.meta.url), "utf8");
+  assert.match(css, /\.doc-mark\.logo \{[^}]*height: 52px; overflow: visible; \}/);
+  assert.match(css, /\.doc-mark\.logo img \{ width: auto; height: 52px; max-width: 150px; object-fit: contain; display: block; \}/);
+  assert.match(team, /const LOGO = 40;/);
+  assert.match(team, /const tx = L \+ \(settings\.church && settings\.logo \? LOGO \+ 10 : 34\);/);
 });

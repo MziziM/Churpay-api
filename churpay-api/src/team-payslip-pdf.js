@@ -84,16 +84,20 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
     let y = doc.page.margins.top;
 
     // head: the employer on the left, what this is on the right, an ink rule under
+    // a church's logo is drawn at 40pt (a fine-lined logo was a smudge at 26pt, founder 2026-11-24: "logo not
+    // appearing"); the employer's name and details start to the right of whichever mark is there
+    const LOGO = 40;
+    const tx = L + (settings.church && settings.logo ? LOGO + 10 : 34);
     if (settings.church) {
       // a church's document carries the church's own logo, or its initials (founder 2026-11-18)
       let drew = false;
-      if (settings.logo) { try { doc.image(settings.logo, L, y, { fit: [26, 26], align: "center", valign: "center" }); drew = true; } catch { drew = false; } }
+      if (settings.logo) { try { doc.image(settings.logo, L, y, { fit: [LOGO, LOGO], align: "center", valign: "center" }); drew = true; } catch { drew = false; } }
       if (!drew) {
         doc.save().circle(L + 13, y + 13, 13).fill(TONE.tealPale).restore();
         doc.font(B).fontSize(8.5).fillColor(TONE.tealInk).text(initialsOf(employerName), L, y + 9, { width: 26, align: "center", lineBreak: false });
       }
     } else mark(L, y, 26);
-    doc.font(B).fontSize(11).fillColor(TONE.ink).text(employerName, L + 34, y + 1, { width: W * 0.58 });
+    doc.font(B).fontSize(11).fillColor(TONE.ink).text(employerName, tx, y + 1, { width: W * 0.58 });
     let ly = doc.y + 1;
     // address, contact, registration and SARS numbers under the employer's name
     const employerLines = [
@@ -102,7 +106,7 @@ export function buildTeamPayslipsPdf({ settings = {}, run, items = [], employees
       [settings.registrationNumber ? `Reg. no. ${clean(settings.registrationNumber)}` : "", settings.payeReference ? `PAYE ref ${clean(settings.payeReference)}` : "", settings.uifReference ? `UIF ref ${clean(settings.uifReference)}` : "", settings.sdlReference ? `SDL ref ${clean(settings.sdlReference)}` : ""].filter(Boolean).join("   ·   "),
     ].filter(Boolean);
     for (const line of employerLines) {
-      doc.font(R).fontSize(8).fillColor(TONE.muted).text(line, L + 34, ly, { width: W * 0.58 });
+      doc.font(R).fontSize(8).fillColor(TONE.muted).text(line, tx, ly, { width: W * 0.58 });
       ly = doc.y + 1;
     }
     caps("Payslip", L, y + 1, { width: W, align: "right" });
