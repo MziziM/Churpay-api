@@ -49,9 +49,22 @@ test("the portal asks for it only for a service whose day has passed, and the li
 // Founder 2026-11-24: "why not check in with name".
 test("member check-in takes a name: the person is found first and the check-in goes by their own record", () => {
   const fn = app.slice(app.indexOf("checkInMember:function(payload){"), app.indexOf("checkInVisitor:function(payload){"));
-  assert.match(app, /\{label:'Name, phone or member number', name:'memberRef'/);
+  assert.match(app, /\{label:'Name, phone or member number', name:'memberRef', placeholder:'Thandi Mokoena or 0710000000', required:true, people:true\}/);
   assert.match(fn, /return findChurchMemberForLogin\(requirePayload\(payload, 'memberRef', 'Name, phone or member number'\)\)\.then\(function\(person\)\{/);
   assert.match(fn, /memberRef:String\(person\.memberPk\),/);
   // two people who match are never guessed between
   assert.match(app, /More than one person matches/);
+});
+
+// Founder 2026-11-24: "when searching no name dropping".
+test("names drop down as the admin types, and two people with one name are offered by phone", () => {
+  assert.match(app, /if\(field\.people && input\.tagName === 'INPUT'\) attachPeopleSuggestions\(input, label\);/);
+  const src = app.slice(app.indexOf("function peopleSuggestionOptions(rows){"), app.indexOf("function attachPeopleSuggestions("));
+  const opts = new Function("arrayOf", "personName", src + "; return peopleSuggestionOptions;")((v) => (Array.isArray(v) ? v : []), (r) => r.fullName || "");
+  assert.deepEqual(opts([{ memberPk: "1", fullName: "Andile Khumalo", phone: "0831110011" }]), [{ value: "Andile Khumalo", label: "0831110011" }]);
+  assert.deepEqual(opts([{ memberPk: "1", fullName: "Thabo Nkosi", phone: "0821" }, { memberPk: "2", fullName: "Thabo Nkosi", phone: "0822" }]),
+    [{ value: "0821", label: "Thabo Nkosi" }, { value: "0822", label: "Thabo Nkosi" }]);
+  const attach = app.slice(app.indexOf("function attachPeopleSuggestions("), app.indexOf("function findChurchMemberForLogin("));
+  assert.match(attach, /member-profiles' \+ buildQuery\(\{ search:q, limit:8, offset:0 \}\)/);
+  assert.match(attach, /if\(q\.length < 2 \|\| q === asked\) return;/);
 });

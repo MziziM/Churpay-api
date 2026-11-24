@@ -3405,7 +3405,7 @@
       ] },
       checkInMember:{ title:'Member check-in', detail:'Check a known member into the selected live service.', cta:'Check in member', mode:'Live posting', modeClass:'live', fields:[
         {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
-        {label:'Name, phone or member number', name:'memberRef', placeholder:'Thandi Mokoena or 0710000000', required:true},
+        {label:'Name, phone or member number', name:'memberRef', placeholder:'Thandi Mokoena or 0710000000', required:true, people:true},
         {label:'Notes', name:'notes', placeholder:'Optional usher note'}
       ] },
       checkInVisitor:{ title:'Visitor check-in', detail:'Capture a visitor and check them into the selected service.', cta:'Check in visitor', mode:'Live posting', modeClass:'live', fields:[
@@ -6564,6 +6564,35 @@
        that way'): Admin and Finance access belong to the church, not to someone's own account. */
     var CHURCH_LOGIN_ACCESS = [['admin','Admin · full access'],['finance','Finance · accountant'],['pastor','Pastor'],['secretary','Secretary · pastors\u2019 diaries'],['comms','Communications'],['kids_team','Kids team'],['connect_group_leader','Connect group leader'],['prayer_team_lead','Prayer team lead']];
     var churchLoginsCache = null;
+    function peopleSuggestionOptions(rows){
+      var people = arrayOf(rows).filter(function(r){ return r && r.memberPk && personName(r); });
+      var seen = {};
+      people.forEach(function(r){ var k = personName(r).toLowerCase(); seen[k] = (seen[k] || 0) + 1; });
+      return people.map(function(r){
+        var name = personName(r), contact = r.phone || r.email || r.memberId || '';
+        // one of a kind: picking fills the name. Two with the same name: picking fills the phone, the name shows beside it
+        return seen[name.toLowerCase()] > 1 && contact ? { value:String(contact), label:name } : { value:name, label:String(contact) };
+      });
+    }
+    function attachPeopleSuggestions(input, host){
+      var list = make('datalist'); list.id = 'beta-people-' + Math.random().toString(36).slice(2,9);
+      input.setAttribute('list', list.id); input.setAttribute('autocomplete', 'off');
+      host.appendChild(list);
+      var timer = 0, asked = '';
+      input.addEventListener('input', function(){
+        window.clearTimeout(timer);
+        var q = String(input.value || '').trim();
+        if(q.length < 2 || q === asked) return;
+        timer = window.setTimeout(function(){
+          asked = q;
+          apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ search:q, limit:8, offset:0 })).then(function(data){
+            if(String(input.value || '').trim() !== q) return;
+            list.textContent = '';
+            peopleSuggestionOptions(data && data.profiles).forEach(function(o){ var opt = make('option'); opt.value = o.value; if(o.label) opt.label = o.label; opt.textContent = o.label || ''; list.appendChild(opt); });
+          }).catch(function(){ /* typing still works without the list */ });
+        }, 250);
+      });
+    }
     function findChurchMemberForLogin(ref){
       return apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ search:ref, limit:3, offset:0 })).then(function(data){
         var rows = arrayOf(data && data.profiles).filter(function(r){ return r && r.memberPk; });
@@ -9818,6 +9847,9 @@
           input.setAttribute('list', listId);
           label.appendChild(datalist);
         }
+        // a box that finds a person: names drop down as you type (founder 2026-11-24: "when searching no name
+        // dropping"). A name shared by two people in the list is offered by phone, so the pick is never a guess.
+        if(field.people && input.tagName === 'INPUT') attachPeopleSuggestions(input, label);
         if(field.required) input.required = true;
         if(typeof field.value !== 'undefined'){
           var nextValue = typeof field.value === 'function' ? field.value() : field.value;
