@@ -221,10 +221,17 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
       const name =
         str(data.fullName, 180) || [str(data.firstName, 90), str(data.lastName, 90)].filter(Boolean).join(" ");
       if (!name) throw fail(400, "A person needs a full name.");
-      const email = str(data.email, 180).toLowerCase() || null,
+      let email = str(data.email, 180).toLowerCase() || null,
         phone = data.phone ? normalizePhone(data.phone) : null;
-      if (data.phone && !phone) throw fail(400, "Phone number could not be recognised. Correct it before importing.");
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, "Email is invalid.");
+      // A pack from another app (linkExisting) never loses a person over a badly written email or phone
+      // (Faith Tabernacle 2026-11-24: 31 of 106 members refused with "Email is invalid"). The person comes across
+      // without it; the pack keeps what was written as a note on their profile.
+      const lenient = data.linkExisting === true;
+      if (data.phone && !phone && !lenient) throw fail(400, "Phone number could not be recognised. Correct it before importing.");
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (!lenient) throw fail(400, "Email is invalid.");
+        email = null;
+      }
       // Who already holds this email or phone? A member's email and phone are theirs alone (they sign in with them).
       let useEmail = email, usePhone = phone;
       const byEmail = email ? await t.oneOrNone("select id, church_id, deleted_at, full_name from members where lower(email)=$1 limit 1", [email]) : null;

@@ -111,7 +111,7 @@ test("the move page offers Disciple Soft, reads Excel through the server, and th
   assert.match(page, /accept="\.csv,\.xlsx,\.txt" data-mig-files/);
   assert.match(page, /request\('\/api\/admin\/migrations\/read-sheet', \{ method: 'POST'/);
   assert.match(page, /source: state\.packSource \|\| 'planning_center'/);
-  assert.match(page, /church-center-pack\.mjs\?v=20261124ds2/);
+  assert.match(page, /church-center-pack\.mjs\?v=20261124ds3/);
   const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
   const route = api.slice(api.indexOf('"/admin/migrations/read-sheet"'), api.indexOf('r.get(\n    "/admin/migrations",'));
   assert.match(api, /r\.use\("\/admin\/migrations", requireAdmin\);/);
@@ -147,4 +147,22 @@ test("the server links only the same person, and brings a different person acros
   assert.match(api, /const self = holders\.find\(\(m\) => here\(m\) && sameFirstName\(m\.full_name, name\)\);/);
   assert.match(api, /if \(data\.linkExisting === true && holders\.every\(here\)\) \{\s+if \(byEmail\) useEmail = null;\s+if \(byPhone\) usePhone = null;/);
   assert.match(api, /name,\s+useEmail,\s+usePhone,/);
+});
+
+// Faith Tabernacle's real move (2026-11-24): 31 of 106 people were refused with "Email is invalid".
+test("a badly written email never stops a person coming across", () => {
+  const csv = "Member No,Name,Surname,Cell Number,Email Address,Gender\n" +
+    "M1,Anna,Bala,0605551001,N/A,Female\nM2,Ben,Cira,0605551002,ben.cira@gmail,Male\nM3,Cara,Dube,0605551003,cara@example.test; other@example.test,Female\n" +
+    "M4,Dan,Eloff,0605551004, Dan.Eloff@Example.Test. ,Male\nM5,Eve,Fani,0605551005,,Female\n";
+  const p = convertPack([{ name: "members.csv", text: csv }], { dateFormat: "DMY", sourceName: "Disciple Soft" });
+  const people = p.rows.filter((r) => r.entity === "person").map((r) => r.data);
+  assert.equal(people.length, 5);
+  assert.deepEqual(people.map((x) => x.email), [undefined, undefined, "cara@example.test", "dan.eloff@example.test", undefined]);
+  const custom = (id) => p.rows.find((r) => r.entity === "profile" && r.data.personId === id).data.customFields;
+  assert.equal(custom("M1")["email as written"], undefined); // "N/A" is not worth keeping
+  assert.equal(custom("M2")["email as written"], "ben.cira@gmail");
+  assert.equal(custom("M3")["email as written"], "cara@example.test; other@example.test");
+  assert.ok(p.warnings.some((w) => /^2 people have no usable email address/.test(w)));
+  const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
+  assert.match(api, /if \(!lenient\) throw fail\(400, "Email is invalid\."\);\s+email = null;/);
 });

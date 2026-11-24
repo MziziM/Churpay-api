@@ -604,7 +604,7 @@
       '<label class="fld" style="margin:12px 0 0"><span>Search by person, description or old reference</span><input data-mig-hsearch type="search" autocomplete="off" placeholder="Type to search"></label><div data-mig-hist></div></section></div></div>';
     bind(host);
     paintPast(); paintHist();
-    Promise.all([import('/admin/import-format.mjs?v=20260929srv'), import('/admin/church-center-pack.mjs?v=20261124ds2')]).then(function (m) {
+    Promise.all([import('/admin/import-format.mjs?v=20260929srv'), import('/admin/church-center-pack.mjs?v=20261124ds3')]).then(function (m) {
       state.mods = { format: m[0], pack: m[1] };
       paint();
     }).catch(function (e) { host.querySelector('[data-mig-main]').innerHTML = quiet('ob-house', 'Could not load the move tools', (e && e.message) || 'Please reload the page'); });

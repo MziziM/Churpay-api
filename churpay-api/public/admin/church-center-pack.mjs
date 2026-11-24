@@ -248,11 +248,18 @@ function convertPeople(parsed, options, out) {
   const people = [];
   const households = new Map();
   const usedIds = new Map();
+  let badEmails = 0;
   for (const [index, values] of parsed.rows.entries()) {
     const src = rowObject(parsed.headers, values);
     const name = personName(src, col);
     if (!name) { out.warnings.push(`People row ${index + 2} has no name and was skipped.`); continue; }
-    const email = col.email ? src[col.email].toLowerCase() : "";
+    // An email cell may hold "N/A", two addresses, or a typing slip: the first real address in it is used, and
+    // anything else is kept as written on the profile. A bad email never stops a person coming across
+    // (Faith Tabernacle 2026-11-24: 31 of 106 refused with "Email is invalid").
+    const emailWritten = col.email ? src[col.email].trim() : "";
+    const email = (/[^\s@,;<>()"']+@[^\s@,;<>()"']+\.[a-z0-9-]{2,}/i.exec(emailWritten) || [""])[0].toLowerCase().replace(/[.]+$/, "");
+    const emailNote = emailWritten && emailWritten.toLowerCase() !== email && !/^(n\/?a|none|nil|no|-+|\.+|x+)$/i.test(emailWritten) ? emailWritten : "";
+    if (emailWritten && !email) badEmails += 1;
     const phone = col.phone ? src[col.phone] : "";
     // The source ID. Without a member number it falls back to the email or phone, and a family that shares one
     // phone must not become one person (Faith Tabernacle 2026-11-24: 106 members imported, 56 showed).
@@ -266,7 +273,7 @@ function convertPeople(parsed, options, out) {
     const isChild = col.child ? truthy(src[col.child]) : (birth ? ageOn(birth) < 18 : false);
     const householdId = (col.householdId && src[col.householdId]) || (col.householdName && src[col.householdName] ? "hh:" + slug(src[col.householdName]) : "");
     const person = {
-      id, name, email, phone, birth, isChild,
+      id, name, email, phone, birth, isChild, emailNote,
       householdId, householdName: col.householdName ? src[col.householdName] : "",
       primaryOf: col.householdPrimary ? src[col.householdPrimary] : "",
       campus: col.campus ? src[col.campus] : "",
@@ -304,6 +311,7 @@ function convertPeople(parsed, options, out) {
     }
     if (counted) shared += 1;
   }
+  if (badEmails) out.warnings.push(`${badEmails} ${badEmails === 1 ? "person has" : "people have"} no usable email address in the file (blank words like N/A, or a typing slip). They come across without an email.`);
   if (shared) out.warnings.push(`${shared} ${shared === 1 ? "person shares" : "people share"} a phone number or email with someone else in the file. Each sign-in needs its own, so it stays with the first adult and is kept as a note on the others. Everyone comes across.`);
   // the adult who stands for each household: the named primary contact, else the first adult
   const primaryFor = new Map();
@@ -334,6 +342,7 @@ function convertPeople(parsed, options, out) {
     if (p.joined) customFields.joined = p.joined;
     if (p.sharedPhone) customFields["shared phone"] = p.sharedPhone + (p.sharedWith ? ` (${p.sharedWith})` : "");
     if (p.sharedEmail) customFields["shared email"] = p.sharedEmail;
+    if (p.emailNote) customFields["email as written"] = p.emailNote;
     customFields.source = options.sourceName || "Church Center";
     // the member's cell group, from the members list itself
     if (p.cellGroup) {
