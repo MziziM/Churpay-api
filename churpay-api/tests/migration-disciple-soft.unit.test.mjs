@@ -111,10 +111,40 @@ test("the move page offers Disciple Soft, reads Excel through the server, and th
   assert.match(page, /accept="\.csv,\.xlsx,\.txt" data-mig-files/);
   assert.match(page, /request\('\/api\/admin\/migrations\/read-sheet', \{ method: 'POST'/);
   assert.match(page, /source: state\.packSource \|\| 'planning_center'/);
-  assert.match(page, /church-center-pack\.mjs\?v=20261124ds/);
+  assert.match(page, /church-center-pack\.mjs\?v=20261124ds2/);
   const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
   const route = api.slice(api.indexOf('"/admin/migrations/read-sheet"'), api.indexOf('r.get(\n    "/admin/migrations",'));
   assert.match(api, /r\.use\("\/admin\/migrations", requireAdmin\);/);
   assert.match(route, /buffer\[0\] !== 0x50 \|\| buffer\[1\] !== 0x4b/);
   assert.doesNotMatch(route, /insert into|update /);
+});
+
+// Founder 2026-11-24: "faith tabernacle has imported but only 56 are showing out of 106". People who share a phone
+// or email (a couple, a parent and children) were folded into one member.
+test("people who share one phone or email all come across, each as themselves", () => {
+  const csv = "Name,Surname,Cell Number,Email Address,Gender,Date of Birth,Family\n" +
+    "Jabu,Shezi,0605550001,,Male,01/02/1980,Shezi\nZodwa,Shezi,060 555 0001,,Female,03/04/1982,Shezi\nSbu,Shezi,0605550001,,Male,05/06/2014,Shezi\n" +
+    "Musa,Cele,0605550002,cele.family@example.test,Male,07/08/1975,Cele\nPhindi,Cele,0605550003,cele.family@example.test,Female,09/10/1977,Cele\n" +
+    "Jabu,Shezi,0605550001,,Male,01/02/1980,Shezi\n";
+  const p = convertPack([{ name: "members.csv", text: csv }], { dateFormat: "DMY", sourceName: "Disciple Soft" });
+  const people = p.rows.filter((r) => r.entity === "person");
+  assert.equal(people.length, 5); // five people; the repeated Jabu line is the same person, not a sixth
+  assert.equal(new Set(people.map((r) => r.externalId)).size, 5);
+  const by = (n) => people.find((r) => r.data.fullName === n).data;
+  assert.equal(by("Jabu Shezi").phone, "0605550001");
+  assert.equal(by("Zodwa Shezi").phone, undefined);
+  assert.equal(by("Sbu Shezi").phone, undefined);
+  assert.equal(by("Musa Cele").email, "cele.family@example.test");
+  assert.equal(by("Phindi Cele").email, undefined);
+  assert.equal(by("Phindi Cele").phone, "0605550003");
+  const zodwa = p.rows.find((r) => r.entity === "profile" && r.data.personId === people.find((x) => x.data.fullName === "Zodwa Shezi").externalId).data;
+  assert.equal(zodwa.customFields["shared phone"], "060 555 0001 (Jabu Shezi)");
+  assert.ok(p.warnings.some((w) => /^3 people share a phone number or email/.test(w)));
+});
+
+test("the server links only the same person, and brings a different person across without the shared phone", () => {
+  const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
+  assert.match(api, /const self = holders\.find\(\(m\) => here\(m\) && sameFirstName\(m\.full_name, name\)\);/);
+  assert.match(api, /if \(data\.linkExisting === true && holders\.every\(here\)\) \{\s+if \(byEmail\) useEmail = null;\s+if \(byPhone\) usePhone = null;/);
+  assert.match(api, /name,\s+useEmail,\s+usePhone,/);
 });

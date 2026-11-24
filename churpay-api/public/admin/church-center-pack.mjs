@@ -223,6 +223,11 @@ function personName(src, col) {
   return (full || [first, last].filter(Boolean).join(" ")).trim();
 }
 
+/** The same person written two ways ("Sipho Dlamini", "Sipho B. Dlamini", "Sipho D")? Judged by the first name. */
+export function sameFirstName(a, b) {
+  const first = (x) => normal(x).split(" ").filter(Boolean)[0] || "";
+  return !!first(a) && first(a) === first(b);
+}
 function convertPeople(parsed, options, out) {
   const col = pickColumns(parsed.headers, COLUMNS.people);
   // "Name | Surname": the Name column is the first name
@@ -242,13 +247,21 @@ function convertPeople(parsed, options, out) {
   if (!col.id) out.warnings.push("The People export has no Person ID column, so email, phone or name is used as the source ID. Include Person ID for a repeatable import.");
   const people = [];
   const households = new Map();
+  const usedIds = new Map();
   for (const [index, values] of parsed.rows.entries()) {
     const src = rowObject(parsed.headers, values);
     const name = personName(src, col);
     if (!name) { out.warnings.push(`People row ${index + 2} has no name and was skipped.`); continue; }
     const email = col.email ? src[col.email].toLowerCase() : "";
     const phone = col.phone ? src[col.phone] : "";
-    const id = (col.id && src[col.id]) || email || phone || slug(name + " " + (col.birthdate ? src[col.birthdate] : ""));
+    // The source ID. Without a member number it falls back to the email or phone, and a family that shares one
+    // phone must not become one person (Faith Tabernacle 2026-11-24: 106 members imported, 56 showed).
+    let id = (col.id && src[col.id]) || email || phone || slug(name + " " + (col.birthdate ? src[col.birthdate] : ""));
+    if (usedIds.has(id) && !sameFirstName(usedIds.get(id), name)) {
+      id = slug(name + " " + (col.birthdate ? src[col.birthdate] : ""));
+      for (let k = 2; usedIds.has(id) && !sameFirstName(usedIds.get(id), name); k++) id = slug(name) + "-" + k;
+    }
+    if (!usedIds.has(id)) usedIds.set(id, name);
     const birth = col.birthdate ? parseDate(src[col.birthdate], options.dateFormat) : null;
     const isChild = col.child ? truthy(src[col.child]) : (birth ? ageOn(birth) < 18 : false);
     const householdId = (col.householdId && src[col.householdId]) || (col.householdName && src[col.householdName] ? "hh:" + slug(src[col.householdName]) : "");
@@ -273,6 +286,25 @@ function convertPeople(parsed, options, out) {
       households.get(householdId).members.push(person);
     }
   }
+  // One phone or email, several people (a couple, a parent and children): a sign-in belongs to one person, so the
+  // first adult keeps it and the others carry it as a note on their profile. Nobody is merged into somebody else.
+  const heldEmail = new Map(), heldPhone = new Map();
+  let shared = 0;
+  for (const p of [...people.filter((x) => !x.isChild), ...people.filter((x) => x.isChild)]) {
+    let counted = false;
+    if (p.email) {
+      const h = heldEmail.get(p.email);
+      if (!h) heldEmail.set(p.email, p);
+      else if (!sameFirstName(h.name, p.name)) { p.sharedEmail = p.email; p.email = ""; counted = true; }
+    }
+    if (p.phone && digits(p.phone)) {
+      const h = heldPhone.get(digits(p.phone));
+      if (!h) heldPhone.set(digits(p.phone), p);
+      else if (!sameFirstName(h.name, p.name)) { p.sharedPhone = p.phone; p.sharedWith = h.name; p.phone = ""; counted = true; }
+    }
+    if (counted) shared += 1;
+  }
+  if (shared) out.warnings.push(`${shared} ${shared === 1 ? "person shares" : "people share"} a phone number or email with someone else in the file. Each sign-in needs its own, so it stays with the first adult and is kept as a note on the others. Everyone comes across.`);
   // the adult who stands for each household: the named primary contact, else the first adult
   const primaryFor = new Map();
   for (const [hid, hh] of households) {
@@ -300,6 +332,8 @@ function convertPeople(parsed, options, out) {
     if (p.address) customFields.address = p.address;
     if (p.school) customFields.school = p.school;
     if (p.joined) customFields.joined = p.joined;
+    if (p.sharedPhone) customFields["shared phone"] = p.sharedPhone + (p.sharedWith ? ` (${p.sharedWith})` : "");
+    if (p.sharedEmail) customFields["shared email"] = p.sharedEmail;
     customFields.source = options.sourceName || "Church Center";
     // the member's cell group, from the members list itself
     if (p.cellGroup) {

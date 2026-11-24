@@ -28,6 +28,11 @@ const tableFor = {
   attendance_history: "church_imported_history",
 };
 const order = Object.keys(tableFor);
+// "Sipho Dlamini" and "Sipho B. Dlamini" are one person; "Sipho Dlamini" and "Nomsa Dlamini" on one phone are two.
+export function sameFirstName(a, b) {
+  const first = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, " ").trim().split(" ")[0] || "";
+  return !!first(a) && first(a) === first(b);
+}
 export function validateImportRows(rows) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 4000)
     throw fail(400, "Upload between 1 and 4,000 rows per part. Larger migrations can have multiple parts.");
@@ -220,17 +225,26 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
         phone = data.phone ? normalizePhone(data.phone) : null;
       if (data.phone && !phone) throw fail(400, "Phone number could not be recognised. Correct it before importing.");
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, "Email is invalid.");
-      if (email || phone) {
-        const duplicate = await t.oneOrNone(
-          "select id, church_id, deleted_at from members where ($1::text is not null and lower(email)=$1)or($2::text is not null and phone=$2) limit 1",
-          [email, phone]
-        );
-        if (duplicate) {
-          // Church Center packs ask for this: the same person already on Churpay (same email or phone, this church)
-          // is linked to the source ID, so their history and groups land on the profile they already use.
-          if (data.linkExisting === true && duplicate.church_id === b.church_id && !duplicate.deleted_at) {
-            return linkExisting(t, b, row, "members", duplicate.id, "Linked to the existing profile with this email or phone.");
-          }
+      // Who already holds this email or phone? A member's email and phone are theirs alone (they sign in with them).
+      let useEmail = email, usePhone = phone;
+      const byEmail = email ? await t.oneOrNone("select id, church_id, deleted_at, full_name from members where lower(email)=$1 limit 1", [email]) : null;
+      const byPhone = phone ? await t.oneOrNone("select id, church_id, deleted_at, full_name from members where phone=$1 limit 1", [phone]) : null;
+      const holders = [byEmail, byPhone].filter(Boolean);
+      if (holders.length) {
+        const here = (m) => m.church_id === b.church_id && !m.deleted_at;
+        // Packs ask for this: the same person already on Churpay (same email or phone, this church, same first
+        // name) is linked to the source ID, so their history and groups land on the profile they already use.
+        const self = holders.find((m) => here(m) && sameFirstName(m.full_name, name));
+        if (data.linkExisting === true && self) {
+          return linkExisting(t, b, row, "members", self.id, "Linked to the existing profile with this email or phone.");
+        }
+        // Somebody else in this church holds it: a couple or a family on one phone (Faith Tabernacle 2026-11-24:
+        // 106 members imported, 56 showed, the rest had been folded into whoever shared their number). This
+        // person comes across as themselves, without the shared email or phone.
+        if (data.linkExisting === true && holders.every(here)) {
+          if (byEmail) useEmail = null;
+          if (byPhone) usePhone = null;
+        } else {
           throw fail(
             409,
             "An existing profile uses this email or phone. Map this source record to the existing person before retrying."
@@ -244,8 +258,8 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
           target,
           b.church_id,
           name,
-          email,
-          phone,
+          useEmail,
+          usePhone,
           data.dateOfBirth || null,
           "!imported-" + crypto.randomBytes(24).toString("hex"),
           "IMP-" + target.slice(0, 12).toUpperCase(),
