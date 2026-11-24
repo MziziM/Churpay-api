@@ -16,5 +16,11 @@
     "title": "Email payslips",
     "body": "Payroll can now email each person their payslip as a PDF. On an approved or paid pay run, choose Email payslips. Anyone without an email address on their payroll record is named, so you can add it and send again.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-25T09:00:00+02:00",
+    "title": "A poster on a service",
+    "body": "A service can now carry its own poster, as events do. In Church Life, Services, choose Create service or Edit, and add the picture under Poster. Members see it on the calendar in the app once the next app update reaches their phones.",
+    "audience": "ALL"
   }
 ]
