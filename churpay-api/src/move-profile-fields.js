@@ -32,7 +32,7 @@ const blank = (v) => /^(n\/?a|none|nil|null|-+|\.+|0)$/i.test(String(v || "").tr
 
 /** customFields → { columns: { gender, address_line1, … }, notes: ["Marital Status: Married", …] } */
 export function profileFieldsFrom(customFields) {
-  const columns = {}, notes = [];
+  const columns = {}, notes = [], inFields = [];
   for (const [key, raw] of Object.entries(customFields || {})) {
     const value = typeof raw === "string" ? raw.trim() : raw == null ? "" : String(raw);
     if (blank(value) || SKIP.has(norm(key))) continue;
@@ -43,10 +43,12 @@ export function profileFieldsFrom(customFields) {
     else if (field === "baptism_status") kept = /^(y|yes|true|1|x|baptised|baptized)$/i.test(value) ? "YES" : /^(n|no|false|not baptised|not baptized)$/i.test(value) ? "NO" : isoDate(value) ? "YES" : null;
     else if (field) kept = value.slice(0, field === "address_line1" ? 240 : 180);
     if (field === "baptism_status" && isoDate(value) && !columns.baptism_date) columns.baptism_date = isoDate(value);
-    if (field && kept != null && columns[field] == null) columns[field] = kept;
-    else notes.push(`${String(key).replace(/^./, (c) => c.toUpperCase())}: ${value}`.slice(0, 300));
+    const line = `${String(key).replace(/^./, (c) => c.toUpperCase())}: ${value}`.slice(0, 300);
+    if (field && kept != null && columns[field] == null) { columns[field] = kept; inFields.push(line); }
+    else notes.push(line);
   }
   if (columns.baptism_date && !columns.baptism_status) columns.baptism_status = "YES";
-  return { columns, notes };
+  // inFields: the same lines for columns that now have a field of their own (an earlier run may have put them in Notes)
+  return { columns, notes, inFields };
 }
 export const PROFILE_MOVE_COLUMNS = Object.keys(FIELDS);

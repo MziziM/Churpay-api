@@ -27,7 +27,7 @@ const profiles = await db.any(
 console.log(`${c.name} (${c.join_code || "-"}) · ${profiles.length} members carry details from a move`);
 
 const filled = {}, noteKinds = {};
-let touched = 0;
+let touched = 0, tidied = 0;
 await db.tx(async (t) => {
   for (const p of profiles) {
     const moved = profileFieldsFrom(p.custom || {});
@@ -40,10 +40,13 @@ await db.tx(async (t) => {
       sets.push(`${col} = $${values.length}${col === "baptism_status" ? "::baptism_status" : col.endsWith("_date") ? "::date" : ""}`);
       filled[col] = (filled[col] || 0) + 1;
     }
-    const have = String(p.notes || "");
+    // a line an earlier run put in Notes for a column that now has its own field (Career → Occupation) comes out again
+    const before = String(p.notes || "");
+    const have = before.split("\n").filter((line) => !moved.inFields.includes(line.trim())).join("\n");
     const fresh = moved.notes.filter((line) => !have.includes(line));
+    if (have !== before) tidied += 1;
     for (const line of fresh) { const kind = line.split(":")[0]; noteKinds[kind] = (noteKinds[kind] || 0) + 1; }
-    if (fresh.length) { values.push([have.trim(), ...fresh].filter(Boolean).join("\n").slice(0, 5000)); sets.push(`notes = $${values.length}`); }
+    if (fresh.length || have !== before) { values.push([have.trim(), ...fresh].filter(Boolean).join("\n").slice(0, 5000)); sets.push(`notes = $${values.length}`); }
     if (!sets.length) continue;
     touched += 1;
     if (apply) await t.none(`update church_member_profiles set ${sets.join(", ")}, updated_at = now() where id = $1`, values);
@@ -56,5 +59,6 @@ if (!Object.keys(filled).length) console.log("      none");
 console.log("   columns with no field of their own, added to Notes:");
 for (const [kind, n] of Object.entries(noteKinds).sort((a, b) => b[1] - a[1])) console.log(`      ${kind}: ${n} members`);
 if (!Object.keys(noteKinds).length) console.log("      none");
+if (tidied) console.log(`   Notes lines taken out again because the column now has its own field: ${tidied} members`);
 console.log(apply ? `\nDone: ${touched} members updated.` : `\nDry run: ${touched} members would be updated. Nothing was changed. Add --apply to do it.`);
 process.exit(0);
