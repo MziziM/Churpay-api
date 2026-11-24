@@ -30990,12 +30990,13 @@ router.post(
     if (!service.published) return res.status(400).json({ error: "This service is not available for check-in." });
     // Founder 2026-11-24 ("can a person when not checkin can they chek in later on that service" → "add it"): the
     // service closes at midnight, but a church admin in the portal can still mark one member present for up to
-    // LATE_CHECKIN_DAYS days after it. Never from a door tablet or an usher's phone, never a visitor, never with cash.
+    // LATE_CHECKIN_DAYS days after it, and a visitor too, new ones included (founder 2026-11-24: "yes all vistors
+    // too"). Never from a door tablet or an usher's phone, never with cash.
     let lateCheckIn = false;
     if (isChurchServiceClosed(service)) {
       const lateDays = churchServiceDaysAgo(service);
       const adminInPortal = ["admin", "super"].includes(String(req.user?.role || "").toLowerCase()) && !isKioskAccount(req.user);
-      if (toBoolean(req.body?.late) !== true || !adminInPortal || !memberRef || visitorMode) {
+      if (toBoolean(req.body?.late) !== true || !adminInPortal || (!memberRef && !(visitorMode && visitorName))) {
         return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
       }
       if (lateDays == null || lateDays > LATE_CHECKIN_DAYS) {

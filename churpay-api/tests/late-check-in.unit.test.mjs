@@ -8,11 +8,11 @@ const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8")
 const api = read("src/routes.payments.js");
 const app = read("public/admin/beta-app.js");
 
-test("only an admin in the portal, only a member, only within 7 days, only when asked for", () => {
+test("only an admin in the portal, a member or a visitor, only within 7 days, only when asked for", () => {
   const route = api.slice(api.indexOf('"/admin/church-life/check-ins/usher",'), api.indexOf('"/admin/church-life/check-ins/register-member",'));
   assert.match(api, /const LATE_CHECKIN_DAYS = 7;/);
   assert.match(route, /const adminInPortal = \["admin", "super"\]\.includes\(String\(req\.user\?\.role \|\| ""\)\.toLowerCase\(\)\) && !isKioskAccount\(req\.user\);/);
-  assert.match(route, /if \(toBoolean\(req\.body\?\.late\) !== true \|\| !adminInPortal \|\| !memberRef \|\| visitorMode\) \{\n\s+return res\.status\(409\)\.json\(\{ error: "This service is closed because its date has passed\.", code: "SERVICE_CLOSED" \}\);/);
+  assert.match(route, /if \(toBoolean\(req\.body\?\.late\) !== true \|\| !adminInPortal \|\| \(!memberRef && !\(visitorMode && visitorName\)\)\) \{\n\s+return res\.status\(409\)\.json\(\{ error: "This service is closed because its date has passed\.", code: "SERVICE_CLOSED" \}\);/);
   assert.match(route, /if \(lateDays == null \|\| lateDays > LATE_CHECKIN_DAYS\) \{/);
   // no door giving with it, and the record says it was added late
   assert.match(route, /if \(lateCheckIn && \(givingCashRequested \|\| givingAlreadyDigital\)\) \{/);
@@ -83,4 +83,12 @@ test("a person's photo in the list is the same small circle as initials", () => 
   const css = fs.readFileSync(new URL("../public/admin/beta-sunset.css", import.meta.url), "utf8");
   assert.match(css, /\.people-drop \.people-row \.av\{[^}]*width:30px!important;height:30px!important;[^}]*overflow:hidden/);
   assert.match(css, /\.people-drop \.people-row \.av img,[^{]*\{width:30px!important;height:30px!important;[^}]*object-fit:cover\}/);
+});
+
+// Founder 2026-11-24: "yes all vistors too".
+test("a visitor, new or known, can be added to a past service from the portal", () => {
+  const fn = app.slice(app.indexOf("checkInVisitor:function(payload){"), app.indexOf("assignFollowup:function(payload){"));
+  assert.match(fn, /var past = serviceDayHasPassed\(rowById\(live\.services, payload\.serviceId\)\);/);
+  assert.match(fn, /late:past \|\| undefined,/);
+  assert.match(fn, /'Visitor marked present\. Added late\.'/);
 });

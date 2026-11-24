@@ -12699,8 +12699,11 @@
         });
       },
       checkInVisitor:function(payload){
+        // a service whose day has passed: a visitor can still be added for 7 days (founder 2026-11-24)
+        var past = serviceDayHasPassed(rowById(live.services, payload.serviceId));
         var body = {
           serviceId:requirePayload(payload, 'serviceId', 'Service'),
+          late:past || undefined,
           checkInSubject:'VISITOR',
           visitorName:requirePayload(payload, 'fullName', 'Full name'),
           visitorPhone:String(payload.phone || '').trim() || null,
@@ -12723,7 +12726,9 @@
           body:body
         }).then(function(data){
           if(data && data.matchedMember && data.matchedMember.name) return 'Checked in and matched existing member: ' + data.matchedMember.name + '.';
-          return data && data.idempotent ? 'Visitor was already checked in.' : saidYes ? 'Visitor checked in. They get a thank-you on WhatsApp tomorrow morning.' : 'Visitor checked in.';
+          if(data && data.idempotent) return 'Visitor was already checked in.';
+          if(past) return saidYes ? 'Visitor marked present. Added late. They get a thank-you on WhatsApp tomorrow morning.' : 'Visitor marked present. Added late.';
+          return saidYes ? 'Visitor checked in. They get a thank-you on WhatsApp tomorrow morning.' : 'Visitor checked in.';
         });
       },
       assignFollowup:function(payload){
