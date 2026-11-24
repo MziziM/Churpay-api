@@ -1469,6 +1469,21 @@
         return { label:[row.title || row.periodLabel || row.id, labelize(row.status || '')].filter(Boolean).join(' · '), value:String(row.id) };
       });
     }
+    function isoDayOf(value){
+      if(!value) return '';
+      if(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) && value.length === 10) return value;
+      var d = new Date(value); if(isNaN(d.getTime())) return '';
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function serviceDayHasPassed(service){
+      var day = isoDayOf(service && (service.serviceDate || service.startsAt));
+      return !!day && day < isoDayOf(new Date());
+    }
+    /* a check-in saved on a later day than its service was added afterwards by the admin */
+    function checkInAddedLate(row, service0){
+      var service = isoDayOf((row && row.serviceDate) || (service0 && (service0.serviceDate || service0.startsAt))), saved = isoDayOf(row && (row.checkedInAt || row.createdAt));
+      return !!service && !!saved && saved > service;
+    }
     function serviceSelectOptions(){
       var rows = arrayOf(live.services).filter(function(row){ return row && row.id; });
       if(!rows.length) return [{ label:'No services loaded', value:'' }];
@@ -6981,7 +6996,7 @@
       appendGeneratedTable(card, [
         {label:'Person', render:function(row){ return row.personName || row.memberName || row.fullName || '-'; }},
         {label:'Type', render:function(row){ return labelize(row.personType || (row.isVisitorProfile ? 'Visitor' : 'Member')); }},
-        {label:'Method', render:function(row){ return row.checkInSource === 'STREAM' ? ['Online', streamPlatformLabel(row.streamPlatform), row.viewerLocation].filter(Boolean).join(' · ') : labelize(row.checkInSource || row.method || '-') + (row.alsoOnline ? ' · also online' + (row.alsoOnlinePlatform ? ' (' + streamPlatformLabel(row.alsoOnlinePlatform) + ')' : '') : ''); }},
+        {label:'Method', render:function(row){ return row.checkInSource === 'STREAM' ? ['Online', streamPlatformLabel(row.streamPlatform), row.viewerLocation].filter(Boolean).join(' · ') : labelize(row.checkInSource || row.method || '-') + (row.alsoOnline ? ' · also online' + (row.alsoOnlinePlatform ? ' (' + streamPlatformLabel(row.alsoOnlinePlatform) + ')' : '') : ''); + (checkInAddedLate(row, liveService) ? ' · added late' : ''); }},
         {label:'Contact', render:function(row){ return [row.personPhone || row.memberPhone, row.personEmail || row.memberEmail].filter(Boolean).join(' · ') || '-'; }},
         {label:'Checked in', render:function(row){ return formatDateTime(row.checkedInAt || row.createdAt); }}
       ], liveRows, 'No live check-ins for the latest service yet.');
@@ -12594,15 +12609,19 @@
         });
       },
       checkInMember:function(payload){
+        // a service whose day has passed: the admin can still mark a member present for 7 days (founder 2026-11-24)
+        var past = serviceDayHasPassed(rowById(live.services, payload.serviceId));
         return apiRequest('/api/admin/church-life/check-ins/usher', {
           method:'POST',
           body:{
             serviceId:requirePayload(payload, 'serviceId', 'Service'),
             memberRef:requirePayload(payload, 'memberRef', 'Phone, email, or member ID'),
+            late:past || undefined,
             notes:String(payload.notes || '').trim() || undefined
           }
         }).then(function(data){
-          return data && data.idempotent ? 'Member was already checked in.' : 'Member checked in.';
+          if(data && data.idempotent) return 'Member was already checked in.';
+          return past ? 'Member marked present. Added late.' : 'Member checked in.';
         });
       },
       checkInVisitor:function(payload){

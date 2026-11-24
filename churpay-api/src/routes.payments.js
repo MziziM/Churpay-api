@@ -2012,6 +2012,16 @@ function isChurchServiceDateClosed(value, todayIsoDate = todayChurchLifeIsoDate(
   return serviceIsoDate < todayIsoDate;
 }
 
+// how long after a service a church admin can still mark a member present for it
+const LATE_CHECKIN_DAYS = 7;
+/** Whole days since the service's date (0 = today), or null when it has no date. */
+function churchServiceDaysAgo(service, todayIsoDate = todayChurchLifeIsoDate()) {
+  const serviceIsoDate = toChurchLifeIsoDate(service?.serviceDate ?? service);
+  if (!serviceIsoDate) return null;
+  const days = Math.round((Date.parse(`${todayIsoDate}T00:00:00Z`) - Date.parse(`${serviceIsoDate}T00:00:00Z`)) / 86400000);
+  return Number.isFinite(days) ? days : null;
+}
+
 function isChurchServiceClosed(service, todayIsoDate = todayChurchLifeIsoDate()) {
   return isChurchServiceDateClosed(service?.serviceDate ?? service, todayIsoDate);
 }
@@ -30978,8 +30988,20 @@ router.post(
     const service = await findChurchServiceById(churchId, serviceId);
     if (!service) return res.status(404).json({ error: "Service not found." });
     if (!service.published) return res.status(400).json({ error: "This service is not available for check-in." });
+    // Founder 2026-11-24 ("can a person when not checkin can they chek in later on that service" → "add it"): the
+    // service closes at midnight, but a church admin in the portal can still mark one member present for up to
+    // LATE_CHECKIN_DAYS days after it. Never from a door tablet or an usher's phone, never a visitor, never with cash.
+    let lateCheckIn = false;
     if (isChurchServiceClosed(service)) {
-      return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+      const lateDays = churchServiceDaysAgo(service);
+      const adminInPortal = ["admin", "super"].includes(String(req.user?.role || "").toLowerCase()) && !isKioskAccount(req.user);
+      if (toBoolean(req.body?.late) !== true || !adminInPortal || !memberRef || visitorMode) {
+        return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+      }
+      if (lateDays == null || lateDays > LATE_CHECKIN_DAYS) {
+        return res.status(409).json({ error: `This service was more than ${LATE_CHECKIN_DAYS} days ago, so nobody can be added to it now.`, code: "SERVICE_CLOSED" });
+      }
+      lateCheckIn = true;
     }
       if (campusId && service.campusId && service.campusId !== campusId) {
         return res.status(400).json({ error: "serviceId does not belong to the selected campus." });
@@ -31015,7 +31037,10 @@ router.post(
         : givingCashRequested
         ? `Door cash ${givingCaptureMode === "CASH_EXPECTED" ? "expected" : "received"}: R ${givingAmount.toFixed(2)}.`
         : "";
-      const notes = [baseNotes, givingNote].filter(Boolean).join(" ").trim().slice(0, 250) || null;
+      if (lateCheckIn && (givingCashRequested || givingAlreadyDigital)) {
+        return res.status(400).json({ error: "A person added after the service cannot have door giving recorded with it." });
+      }
+      const notes = [lateCheckIn ? "Added late." : "", baseNotes, givingNote].filter(Boolean).join(" ").trim().slice(0, 250) || null;
       const row = await db.oneOrNone(
         `
         with inserted as (

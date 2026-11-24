@@ -1,0 +1,47 @@
+// Founder 2026-11-24: "can a person when not checkin can they chek in later on that serice" → "add it". A service
+// closes at midnight; a church admin in the portal can still mark one member present for 7 days after it.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const api = read("src/routes.payments.js");
+const app = read("public/admin/beta-app.js");
+
+test("only an admin in the portal, only a member, only within 7 days, only when asked for", () => {
+  const route = api.slice(api.indexOf('"/admin/church-life/check-ins/usher",'), api.indexOf('"/admin/church-life/check-ins/register-member",'));
+  assert.match(api, /const LATE_CHECKIN_DAYS = 7;/);
+  assert.match(route, /const adminInPortal = \["admin", "super"\]\.includes\(String\(req\.user\?\.role \|\| ""\)\.toLowerCase\(\)\) && !isKioskAccount\(req\.user\);/);
+  assert.match(route, /if \(toBoolean\(req\.body\?\.late\) !== true \|\| !adminInPortal \|\| !memberRef \|\| visitorMode\) \{\n\s+return res\.status\(409\)\.json\(\{ error: "This service is closed because its date has passed\.", code: "SERVICE_CLOSED" \}\);/);
+  assert.match(route, /if \(lateDays == null \|\| lateDays > LATE_CHECKIN_DAYS\) \{/);
+  // no door giving with it, and the record says it was added late
+  assert.match(route, /if \(lateCheckIn && \(givingCashRequested \|\| givingAlreadyDigital\)\) \{/);
+  assert.match(route, /const notes = \[lateCheckIn \? "Added late\." : "", baseNotes, givingNote\]/);
+});
+
+test("the member's app, the door tablet and the check-in link stay closed after the day", () => {
+  assert.equal((api.match(/code: "SERVICE_CLOSED"/g) || []).length >= 4, true);
+  assert.equal((api.match(/lateCheckIn = true;/g) || []).length, 1);
+});
+
+test("days since a service are counted on the church's calendar", () => {
+  const src = api.slice(api.indexOf("function churchServiceDaysAgo("), api.indexOf("function isChurchServiceClosed("));
+  const fn = new Function("toChurchLifeIsoDate", "todayChurchLifeIsoDate", src + "; return churchServiceDaysAgo;")((v) => String(v || "").slice(0, 10), () => "2026-11-24");
+  assert.equal(fn({ serviceDate: "2026-11-22" }), 2);
+  assert.equal(fn({ serviceDate: "2026-11-17" }), 7);
+  assert.equal(fn({ serviceDate: "2026-11-15" }), 9);
+  assert.equal(fn({ serviceDate: "" }), null);
+});
+
+test("the portal asks for it only for a service whose day has passed, and the list says added late", () => {
+  assert.match(app, /var past = serviceDayHasPassed\(rowById\(live\.services, payload\.serviceId\)\);/);
+  assert.match(app, /late:past \|\| undefined,/);
+  assert.match(app, /return past \? 'Member marked present\. Added late\.' : 'Member checked in\.';/);
+  const src = app.slice(app.indexOf("function isoDayOf(value){"), app.indexOf("function serviceSelectOptions(){"));
+  const f = new Function(src + "; return { serviceDayHasPassed, checkInAddedLate };")();
+  assert.equal(f.serviceDayHasPassed({ serviceDate: "2020-01-05" }), true);
+  assert.equal(f.serviceDayHasPassed({ serviceDate: "2999-01-05" }), false);
+  assert.equal(f.checkInAddedLate({ checkedInAt: "2026-11-24T10:00:00+02:00" }, { serviceDate: "2026-11-22" }), true);
+  assert.equal(f.checkInAddedLate({ checkedInAt: "2026-11-22T09:10:00+02:00" }, { serviceDate: "2026-11-22" }), false);
+  assert.match(app, /\(checkInAddedLate\(row, liveService\) \? ' · added late' : ''\)/);
+});

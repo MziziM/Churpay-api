@@ -4,5 +4,11 @@
     "title": "A cleaner payslip",
     "body": "Payslips from Payroll have a new layout on one page: your church's logo and details at the top, net pay as the big figure, the employee's details, earnings beside deductions, what the church pays on top, and the year to date for the tax year.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-11-24T12:00:00+02:00",
+    "title": "Mark a member present after the service",
+    "body": "Someone was at church but did not check in? For 7 days after a service, an admin can still mark a member present: Church Life, Check-in, Member check-in, and pick that service. The record shows it was added late. The app and the door tablet still close at midnight on the day.",
+    "audience": "ALL"
   }
 ]
