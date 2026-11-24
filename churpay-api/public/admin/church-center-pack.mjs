@@ -225,7 +225,8 @@ function personName(src, col) {
 
 /** The same person written two ways ("Sipho Dlamini", "Sipho B. Dlamini", "Sipho D")? Judged by the first name. */
 export function sameFirstName(a, b) {
-  const first = (x) => normal(x).split(" ").filter(Boolean)[0] || "";
+  // a title is not a name: "Dr Manyangane Raymond Billa" is "Manyangane Billa"
+  const first = (x) => normal(x).split(" ").filter((w) => w && !/^(dr|mr|mrs|ms|miss|mnr|mev|prof|pastor|ps|pst|rev|reverend|bishop|apostle|prophet|prophetess|evangelist|elder|deacon|deaconess|bro|brother|sis|sister|mama|baba)$/.test(w))[0] || "";
   return !!first(a) && first(a) === first(b);
 }
 function convertPeople(parsed, options, out) {

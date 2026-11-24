@@ -30,7 +30,8 @@ const tableFor = {
 const order = Object.keys(tableFor);
 // "Sipho Dlamini" and "Sipho B. Dlamini" are one person; "Sipho Dlamini" and "Nomsa Dlamini" on one phone are two.
 export function sameFirstName(a, b) {
-  const first = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, " ").trim().split(" ")[0] || "";
+  // a title is not a name: "Dr Manyangane Raymond Billa" is "Manyangane Billa"
+  const first = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, " ").trim().split(" ").filter((w) => w && !/^(dr|mr|mrs|ms|miss|mnr|mev|prof|pastor|ps|pst|rev|reverend|bishop|apostle|prophet|prophetess|evangelist|elder|deacon|deaconess|bro|brother|sis|sister|mama|baba)$/.test(w))[0] || "";
   return !!first(a) && first(a) === first(b);
 }
 export function validateImportRows(rows) {

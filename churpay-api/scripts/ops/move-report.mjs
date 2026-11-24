@@ -12,7 +12,7 @@ const church = arg("church");
 if (!church) { console.error("Name the church: --church='part of the name' or --church=JOINCODE"); process.exit(2); }
 const churches = await db.any(`select id, name, join_code from churches where upper(join_code) = upper($1) or name ilike '%' || $1 || '%' order by name limit 5`, [church]);
 if (!churches.length) { console.log("No church matches that."); process.exit(0); }
-const first = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ")[0] || "";
+import { sameFirstName } from "../../src/routes.migrations.js";
 for (const c of churches) {
   const members = await db.one(`select count(*)::int as n, count(*) filter (where member_id like 'IMP-%')::int as moved from members where church_id = $1 and deleted_at is null`, [c.id]);
   console.log(`${c.name} (${c.join_code || "-"}) · ${members.n} members now, ${members.moved} of them brought across by a move`);
@@ -28,7 +28,7 @@ for (const c of churches) {
       `select r.external_id, r.status, r.payload->>'fullName' as name, r.target_id, m.full_name as "savedAs"
          from church_import_rows r left join members m on m.id = r.target_id
         where r.batch_id = $1 and r.entity = 'person' order by r.ordinal`, [b.id]);
-    const folded = people.filter((p) => p.status === "EXISTING" && p.savedAs && first(p.savedAs) !== first(p.name));
+    const folded = people.filter((p) => p.status === "EXISTING" && p.savedAs && !sameFirstName(p.savedAs, p.name));
     console.log(`      people in the files: ${people.length} · saved as their own member: ${people.filter((p) => p.status === "APPLIED").length} · linked to a member with the same first name: ${people.filter((p) => p.status === "EXISTING").length - folded.length} · FOLDED INTO SOMEBODY ELSE (shared phone or email): ${folded.length}`);
     for (const p of folded.slice(0, 60)) console.log(`         ${p.name} → sits under ${p.savedAs}`);
     if (folded.length > 60) console.log(`         … and ${folded.length - 60} more`);

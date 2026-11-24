@@ -111,7 +111,7 @@ test("the move page offers Disciple Soft, reads Excel through the server, and th
   assert.match(page, /accept="\.csv,\.xlsx,\.txt" data-mig-files/);
   assert.match(page, /request\('\/api\/admin\/migrations\/read-sheet', \{ method: 'POST'/);
   assert.match(page, /source: state\.packSource \|\| 'planning_center'/);
-  assert.match(page, /church-center-pack\.mjs\?v=20261124ds3/);
+  assert.match(page, /church-center-pack\.mjs\?v=20261124ds4/);
   const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
   const route = api.slice(api.indexOf('"/admin/migrations/read-sheet"'), api.indexOf('r.get(\n    "/admin/migrations",'));
   assert.match(api, /r\.use\("\/admin\/migrations", requireAdmin\);/);
@@ -165,4 +165,21 @@ test("a badly written email never stops a person coming across", () => {
   assert.ok(p.warnings.some((w) => /^2 people have no usable email address/.test(w)));
   const api = fs.readFileSync(new URL("../src/routes.migrations.js", import.meta.url), "utf8");
   assert.match(api, /if \(!lenient\) throw fail\(400, "Email is invalid\."\);\s+email = null;/);
+});
+
+// Faith Tabernacle's report listed "Manyangane Billa → sits under Dr Manyangane Raymond Billa": one person.
+test("a title is not a name, and the repair script only touches the latest move and is a dry run unless told", async () => {
+  const { sameFirstName } = await import("../src/routes.migrations.js");
+  assert.equal(sameFirstName("Dr Manyangane Raymond Billa", "Manyangane Billa"), true);
+  assert.equal(sameFirstName("Pastor Sipho Dlamini", "sipho dlamini"), true);
+  assert.equal(sameFirstName("Hope Makgato", "karabo makgato"), false);
+  assert.equal(sameFirstName("", ""), false);
+  const csv = "Name,Surname,Cell Number,Gender\nDr Hope,Makgato,0605559001,Female\nHope,Makgato,0605559001,Female\nKarabo,Makgato,0605559001,Female\n";
+  const p = convertPack([{ name: "m.csv", text: csv }], { dateFormat: "DMY" });
+  assert.equal(p.rows.filter((r) => r.entity === "person").length, 2); // Dr Hope and Hope are one person; Karabo is another
+  const script = fs.readFileSync(new URL("../scripts/ops/move-unfold.mjs", import.meta.url), "utf8");
+  assert.match(script, /const apply = process\.argv\.includes\("--apply"\);/);
+  assert.match(script, /status <> 'UNDONE' order by created_at desc limit 1/);
+  assert.equal((script.match(/if \(apply/g) || []).length, 5); // every write sits behind --apply
+  assert.equal((script.match(/await t\.none\(/g) || []).length, 6);
 });
