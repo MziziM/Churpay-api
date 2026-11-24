@@ -2,12 +2,19 @@
 // they promised to send"; "build all five"). Churpay never messages the church here: every nudge goes to the rep.
 //   1 A promise is a dated step   a rep's entry on an open church is saved with what happens next and when (the form and
 //                                 the activities route); that step is one row in sales_promises
-//   2 Reminders before it is due  the evening before a demo or visit, an hour before it, and when a promised step falls
-//                                 due: the CRM bell and a WhatsApp to the rep (the approved sales_pipeline_reminder)
+//   2 Reminders before it is due  the evening before a demo or visit and an hour before it: the CRM bell and a
+//                                 WhatsApp to the rep (the approved sales_pipeline_reminder). An ordinary promised
+//                                 step (a call, a message) no longer rings when it falls due: see FEWER below
 //   3 One tap                     the bell opens the church with the planned step's action ready (public/super/sales-crm.js)
-//   4 Missed steps escalate       two hours late the rep is nudged again; at 17:00 the owner is told who kept what; a demo
+//   4 Missed steps escalate       two hours late the rep is nudged, once for all her late steps together; at 17:00
+//                                 the owner is told who kept what; a demo
 //                                 or visit whose time passed must be answered (done, moved, no-show) before anything else
 //   5 A score                     promises kept on their day, per rep, this week
+// FEWER (founder 2026-11-24, with a photo of a rep's bell: "sales rep doesnt want these so much reminders as they make
+// her miss important ones"). Her list was mostly "Promised now: ..." lines, one for every call and message she had
+// planned, each with a WhatsApp, and the demo reminders were lost among them. Now: demos and visits keep every
+// reminder; an ordinary step does not ring at its time (it is on her Today list already); the steps still not done two
+// hours later come as ONE reminder, not one each.
 import { stepKind, isAppointment } from "./sales-calendar.js";
 import { notifyRep } from "./sales-rep-tools.js";
 
@@ -156,6 +163,7 @@ export async function runPromiseReminders(db, { now = new Date(), whatsapp = nul
       if (r?.ok) out.whatsapp += 1;
     }
   }
+  const lateSteps = new Map();
   for (const p of open) {
     const due = new Date(p.dueAt).getTime(), t = now.getTime();
     const appointment = p.source === "APPOINTMENT";
@@ -163,17 +171,23 @@ export async function runPromiseReminders(db, { now = new Date(), whatsapp = nul
     if (appointment && due > t && due - t <= 65 * 60000 && !p.reminders?.hour) {
       if (await mark(db, p.id, "hour")) { await tell(p, "PROMISE_SOON", `${hm(p.dueAt)} today: ${WORD[p.kind] || "Meeting"} at ${p.churchName}`, p.step, `${(WORD[p.kind] || "meeting").toLowerCase()} at ${p.churchName} at ${hm(p.dueAt)} today`); out.hour += 1; }
     }
-    // a promised step falls due
-    if (!appointment && due <= t && t - due < 2 * 3600e3 && localDay(p.dueAt) === today && !p.reminders?.due) {
-      if (await mark(db, p.id, "due")) { await tell(p, "PROMISE_DUE", `Promised now: ${p.step}`, `${p.churchName} · you said ${hm(p.dueAt)}. Open it and do it in one tap.`, `you promised ${p.churchName}: ${p.step} (${hm(p.dueAt)})`); out.due += 1; }
-    }
-    // two hours late, still today: the second nudge (a demo or visit asks what happened instead)
+    // (an ordinary promised step does not ring when it falls due: FEWER, at the top of this file)
+    // two hours late, still today: a demo or visit asks what happened; ordinary steps are gathered per rep below
     if (t - due >= 2 * 3600e3 && localDay(p.dueAt) === today && !p.reminders?.late) {
       if (await mark(db, p.id, "late")) {
         if (appointment) await tell(p, "PROMISE_LATE", `What happened at ${p.churchName}?`, `The ${(WORD[p.kind] || "meeting").toLowerCase()} was at ${hm(p.dueAt)}. Say it was done, moved or a no-show.`, `say what happened at ${p.churchName}: the ${(WORD[p.kind] || "meeting").toLowerCase()} was at ${hm(p.dueAt)}`);
-        else await tell(p, "PROMISE_LATE", `Two hours late: ${p.step}`, `${p.churchName} is waiting since ${hm(p.dueAt)}.`, `${p.churchName} is still waiting: ${p.step} (promised ${hm(p.dueAt)})`);
+        else { if (!lateSteps.has(p.ownerEmail)) lateSteps.set(p.ownerEmail, []); lateSteps.get(p.ownerEmail).push(p); }
         out.late += 1;
       }
+    }
+  }
+  // the ordinary steps that are two hours late: ONE reminder per rep, however many there are
+  for (const list of lateSteps.values()) {
+    const p = list[0];
+    if (list.length === 1) await tell(p, "PROMISE_LATE", `Two hours late: ${p.step}`, `${p.churchName} is waiting since ${hm(p.dueAt)}.`, `${p.churchName} is still waiting: ${p.step} (promised ${hm(p.dueAt)})`);
+    else {
+      const names = list.slice(0, 6).map((x) => `${clip(x.churchName, 40)} (${clip(x.step, 40)}, ${hm(x.dueAt)})`).join(" · ") + (list.length > 6 ? ` and ${list.length - 6} more` : "");
+      await tell({ ...p, leadId: null }, "PROMISE_LATE", `${list.length} promised steps are late`, names, `${list.length} promised steps are late: ${list.slice(0, 3).map((x) => clip(x.churchName, 28)).join(", ")}${list.length > 3 ? ` and ${list.length - 3} more` : ""}`);
     }
   }
   // 17:00: the owner hears, per rep, what was promised for today and not done

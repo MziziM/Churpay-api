@@ -85,3 +85,63 @@ test("the same step with a new time is planned again, not left as it was", async
   const src = (await import("node:fs")).readFileSync(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
   assert.match(src, /const keptSameStep = keptPlannedStep\(lead, body\);/);
 });
+
+// Founder 2026-11-24, with a photo of a rep's bell full of "Promised now: ..." lines: "sales rep doesnt want these so
+// much reminders as they make her miss important ones".
+const { runPromiseReminders } = await import("../src/sales-promises.js");
+function fakeDb(promises) {
+  const notes = [];
+  return {
+    notes,
+    any: async (sql) => (/from sales_promises p join sales_leads l/.test(sql) && /p\.status = 'OPEN'/.test(sql) ? promises : []),
+    oneOrNone: async (sql, params) => {
+      if (/update sales_promises set reminders/.test(sql)) { const p = promises.find((x) => x.id === params[0]); if (!p || p.reminders[params[1]]) return null; p.reminders[params[1]] = true; return { id: p.id }; }
+      return null;
+    },
+    none: async (sql, params) => { if (/insert into sales_notifications/.test(sql)) notes.push({ to: params[0], kind: params[1], leadId: params[2], title: params[3], body: params[4] }); },
+    one: async () => ({}),
+    manyOrNone: async () => [],
+  };
+}
+const clock = (hhmm) => new Date(`2026-11-24T${hhmm}:00+02:00`);
+const step = (id, church, what, hhmm, source = "STEP") => ({ id, leadId: "lead-" + id, ownerEmail: "sine@churpay.com", step: what, kind: source === "APPOINTMENT" ? "DEMO" : "CALL", source, dueAt: clock(hhmm), reminders: {}, churchName: church, repName: "Sine M", repPhone: "0820000000", phoneOn: true });
+
+test("an ordinary promised step does not ring when it falls due", async () => {
+  const db = fakeDb([step("a", "Redeemed Christian Church RSA", "First call: introduce Churpay and book a demo", "09:30"), step("b", "Great Light Bible Church", "Demo confirmation", "09:23")]);
+  const sent = [];
+  const out = await runPromiseReminders(db, { now: clock("09:35"), whatsapp: async (m) => { sent.push(m); return { ok: true }; } }).catch((e) => ({ error: e.message }));
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(db.notes.filter((n) => /^PROMISE_/.test(n.kind)), []);
+  assert.deepEqual(sent, []);
+  assert.doesNotMatch(fs.readFileSync(new URL("../src/sales-promises.js", import.meta.url), "utf8"), /`Promised now:/);
+});
+
+test("a demo keeps its reminder an hour before", async () => {
+  const db = fakeDb([step("d", "Spirit-filled Word Tabernacle", "Demo via Google meet", "11:10", "APPOINTMENT")]);
+  const sent = [];
+  await runPromiseReminders(db, { now: clock("10:51"), whatsapp: async (m) => { sent.push(m); return { ok: true }; } });
+  assert.deepEqual(db.notes.map((n) => [n.kind, n.title]), [["PROMISE_SOON", "11:10 today: Demo at Spirit-filled Word Tabernacle"]]);
+  assert.equal(sent.length, 1);
+});
+
+test("steps still not done two hours later come as one reminder, not one each", async () => {
+  const db = fakeDb([step("a", "Redeemed Christian Church RSA", "First call", "08:00"), step("b", "Great Light Bible Church", "Demo confirmation", "08:30"), step("c", "LightHouse Community Centre", "Feedback from board", "09:00")]);
+  const sent = [];
+  await runPromiseReminders(db, { now: clock("11:05"), whatsapp: async (m) => { sent.push(m); return { ok: true }; } });
+  const late = db.notes.filter((n) => n.kind === "PROMISE_LATE");
+  assert.equal(late.length, 1);
+  assert.equal(late[0].title, "3 promised steps are late");
+  assert.match(late[0].body, /Redeemed Christian Church RSA \(First call, 08:00\) · Great Light Bible Church \(Demo confirmation, 08:30\) · LightHouse Community Centre/);
+  assert.equal(late[0].leadId, null);
+  assert.equal(sent.length, 1);
+  // run again: nothing more
+  await runPromiseReminders(db, { now: clock("11:10"), whatsapp: async (m) => { sent.push(m); return { ok: true }; } });
+  assert.equal(db.notes.filter((n) => n.kind === "PROMISE_LATE").length, 1);
+});
+
+test("one late step alone still names its church and opens it", async () => {
+  const db = fakeDb([step("a", "Church of the Nazarene Jabulani", "Message to book demo", "08:00")]);
+  await runPromiseReminders(db, { now: clock("10:05") });
+  const late = db.notes.filter((n) => n.kind === "PROMISE_LATE");
+  assert.deepEqual(late.map((n) => [n.title, n.body, n.leadId]), [["Two hours late: Message to book demo", "Church of the Nazarene Jabulani is waiting since 08:00.", "lead-a"]]);
+});
