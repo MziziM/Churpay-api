@@ -2432,6 +2432,9 @@ body.giving-off [data-money],body.giving-off [data-record-giving]{display:none!i
 .people-drop .people-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border:0;border-bottom:1px solid var(--line-2,#F0F2F0);background:#fff;text-align:left;cursor:pointer;font:inherit;color:var(--ink,#111)}
 .people-drop .people-row:last-child{border-bottom:0}
 .people-drop .people-row:focus-visible{outline:2px solid var(--ink,#111);outline-offset:-2px}
+/* the initials or the person's photo: always the same small circle (a photo once showed at its full size) */
+.people-drop .people-row .av{display:inline-grid!important;place-items:center;width:30px!important;height:30px!important;min-width:30px;flex:none;border-radius:50%;overflow:hidden;padding:0}
+.people-drop .people-row .av img,.people-drop .people-row .av svg{width:30px!important;height:30px!important;max-width:none;display:block;border-radius:50%;object-fit:cover}
 .people-drop .people-words{display:flex;flex-direction:column;min-width:0}
 .people-drop .people-words b{font-weight:500;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .people-drop .people-words small{font-size:12.5px;color:var(--muted,#6B716C)}

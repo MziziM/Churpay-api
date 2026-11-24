@@ -77,3 +77,10 @@ test("a list of people opens under the box as the admin types, visitors too, and
   assert.match(css, /\.people-drop \.people-row\{/);
   assert.doesNotMatch(css, /\.people-row:hover/);
 });
+
+// Founder 2026-11-24, with a screenshot: a person with a profile photo showed it at full size in the list.
+test("a person's photo in the list is the same small circle as initials", () => {
+  const css = fs.readFileSync(new URL("../public/admin/beta-sunset.css", import.meta.url), "utf8");
+  assert.match(css, /\.people-drop \.people-row \.av\{[^}]*width:30px!important;height:30px!important;[^}]*overflow:hidden/);
+  assert.match(css, /\.people-drop \.people-row \.av img,[^{]*\{width:30px!important;height:30px!important;[^}]*object-fit:cover\}/);
+});
