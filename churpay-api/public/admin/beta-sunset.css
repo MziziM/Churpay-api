@@ -2439,3 +2439,19 @@ body.giving-off [data-money],body.giving-off [data-record-giving]{display:none!i
 .people-drop .people-words b{font-weight:500;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .people-drop .people-words small{font-size:12.5px;color:var(--muted,#6B716C)}
 .people-drop .people-none{margin:0;padding:12px 14px;font-size:13px;color:var(--muted,#6B716C)}
+
+/* Forms inside Church Life (founder 2026-11-24): the Church Life pill row under the Forms title, Forms lit softly as
+   a group is when its pages show under it, and Forms' own pills as the second row. Same pieces as Care or Services. */
+/* the portal hides panel children it does not know when it switches pages: this row always shows */
+.panel > .life-mirror,.panel > .life-mirror[hidden]{display:flex!important}
+.panel .greet.sun.page-hd-card + .life-mirror{display:flex;flex-wrap:wrap;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:0;margin:0;padding:12px 22px 14px;position:relative;z-index:5}
+.panel .life-mirror button{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-family:var(--font);white-space:nowrap;cursor:pointer}
+.panel .life-mirror button .qa-label{color:inherit;font-size:inherit;font-weight:inherit}
+.panel .life-mirror button.active{background:var(--line-2);color:var(--ink);border-color:var(--ink);font-weight:500}
+.panel .life-mirror button b.sunset-count{margin-left:2px;padding:1px 6px;border-radius:999px;background:var(--tint);font-size:10px;font-weight:500;color:var(--muted)}
+.panel .life-mirror + .section-tabs{display:flex;flex-wrap:wrap;overflow:visible;gap:6px!important;background:var(--card)!important;border:1px solid var(--line)!important;border-top:0!important;border-radius:0 0 22px 22px!important;padding:12px 22px 14px!important;margin:0 0 18px!important}
+.panel .life-mirror + .section-tabs button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px}
+.panel .life-mirror + .section-tabs button.active{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.panel .life-mirror + .section-tabs button .ti{display:none}
+.greet.sun.page-hd-card:has(+ .life-mirror){border-radius:22px 22px 0 0!important;border-bottom:0!important;margin:0!important}
+@media (max-width:700px){.panel .life-mirror button{min-height:40px}}

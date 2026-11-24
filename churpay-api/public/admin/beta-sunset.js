@@ -2242,7 +2242,41 @@
   ];
   function lifeGroupOf(key) { for (var i = 0; i < LIFE_GROUPS.length; i++) { var g = LIFE_GROUPS[i]; if (g[0] === key) return g; for (var j = 0; j < g[2].length; j++) if (g[2][j][0] === key) return g; } return null; }
   function placeSubnav() {
-    $$('.panel').forEach(function (panel) { var hero = $(':scope > .greet.sun', panel), tabs = $(':scope > .section-tabs', panel); if (hero && tabs && hero.nextElementSibling !== tabs) panel.insertBefore(tabs, hero.nextSibling); });
+    $$('.panel').forEach(function (panel) {
+      var hero = $(':scope > .greet.sun', panel), tabs = $(':scope > .section-tabs', panel); if (!hero || !tabs) return;
+      // Forms sits inside Church Life: the Church Life pill row stays between the title and Forms' own pills
+      var mirror = $(':scope > .life-mirror', panel);
+      var anchor = mirror && hero.nextElementSibling === mirror ? mirror : hero;
+      if (anchor.nextElementSibling !== tabs) panel.insertBefore(tabs, anchor.nextSibling);
+    });
+  }
+  /* Forms is a page of Church Life (founder 2026-11-24: "form transition is not like other tabs in church life"). It
+     is its own panel underneath, so opening it used to swap the Church Life pill row for Forms' own. The Church Life
+     row is now drawn there too, with Forms lit, and Forms' own pills sit under it as the second row, the way Care
+     or Services show their pages. A pill in the row opens that Church Life page. */
+  function syncFormsNav() {
+    if (!IS_ADMIN) return;
+    var panel = $('.panel[data-panel="forms"]'), life = $('.panel[data-panel="life"]'); if (!panel || !life) return;
+    var hero = $(':scope > .greet.sun', panel), lifeTabs = $(':scope > .section-tabs', life); if (!hero || !lifeTabs) return;
+    var pills = $$('button', lifeTabs).filter(function (b) { var k = sectionKey(b); return !b.hidden && LIFE_GROUPS.some(function (g) { return g[0] === k; }); });
+    var html = pills.map(function (b) {
+      var k = sectionKey(b), g = lifeGroupOf(k), count = $('b.sunset-count', b);
+      return '<button type="button" data-life-go="' + esc(k) + '"' + (k === 'forms' ? ' class="active" aria-current="page"' : '') + '><span class="qa-label">' + esc(g ? g[1] : k) + '</span>' + (count ? '<b class="sunset-count">' + esc(count.textContent) + '</b>' : '') + '</button>';
+    }).join('');
+    var mirror = $(':scope > .life-mirror', panel);
+    if (!pills.length) { if (mirror) panel.removeChild(mirror); return; }
+    if (!mirror) {
+      mirror = el('<div class="life-mirror" aria-label="Church Life pages"></div>');
+      mirror.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-life-go]'); if (!b) return;
+        var k = b.getAttribute('data-life-go'); if (k === 'forms') return;
+        goTab('life');
+        var real = $$('.section-tabs button', life).filter(function (x) { return sectionKey(x) === k; })[0]; if (real) real.click();
+      });
+    }
+    if (mirror.getAttribute('data-html') !== html) { mirror.innerHTML = html; mirror.setAttribute('data-html', html); }
+    if (hero.nextElementSibling !== mirror) panel.insertBefore(mirror, hero.nextSibling);
+    var tabs = $(':scope > .section-tabs', panel); if (tabs && mirror.nextElementSibling !== tabs) panel.insertBefore(tabs, mirror.nextSibling);
   }
   function syncLifeNav() {
     if (!IS_ADMIN) return;
@@ -2520,7 +2554,7 @@
       rows.parentNode.insertBefore(btn, rows.nextSibling);
     });
   }
-  function renderAll() { refreshWho(); placeHeroes(); dockActions(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); syncGivingOff(); rewordAll(); markFailures(); dressTables(); capRows(); }
+  function renderAll() { refreshWho(); placeHeroes(); dockActions(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFormsNav(); syncFinanceNav(); syncGivingOff(); rewordAll(); markFailures(); dressTables(); capRows(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar(); watchPwEyes();
     document.documentElement.classList.add('sunset-ready');
@@ -2563,7 +2597,7 @@
     document.addEventListener('click', function (e) {
       var b = e.target.closest('.section-tabs button'); if (!b) return;
       // the classic page marks the new section active a little after the click; place now and again once it has
-      [30, 250, 800].forEach(function (ms) { window.setTimeout(function () { placeOverviews(); placeSubviews(); syncLifeNav(); }, ms); });
+      [30, 250, 800].forEach(function (ms) { window.setTimeout(function () { placeOverviews(); placeSubviews(); syncLifeNav(); syncFormsNav(); }, ms); });
     });
     document.addEventListener('click', function (e) {
       try { sunsetClick(e); } catch (err) { sunsetFault('click', err); }
