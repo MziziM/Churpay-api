@@ -4124,7 +4124,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     base_salary_cents as "baseSalaryCents", id_number as "idNumber", date_of_birth as "dateOfBirth", tax_number as "taxNumber",
     medical_dependants as "medicalDependants", bank_name as "bankName", bank_account_holder as "bankAccountHolder",
     bank_account_number as "bankAccountNumber", bank_branch_code as "bankBranchCode", bank_account_type as "bankAccountType",
-    start_date as "startDate", end_date as "endDate", status, office_id as "officeId", annual_leave_days::float as "annualLeaveDays", address`;
+    start_date as "startDate", end_date as "endDate", status, office_id as "officeId", annual_leave_days::float as "annualLeaveDays", address, payslip_only as "payslipOnly"`;
   const TEAM_ITEM_COLUMNS = `id, run_id as "runId", employee_id as "employeeId", employee_name as "employeeName", role_title as "roleTitle",
     rep_email as "repEmail", (select upper(c.super_role) from super_admin_credentials c where lower(c.email) = lower(rep_email) limit 1) as "repRole", salary_cents as "salaryCents", commission_cents as "commissionCents", commission_churches as "commissionChurches",
     bonus_cents as "bonusCents", kit_cents as "kitCents", other_earnings_cents as "otherEarningsCents", other_deductions_cents as "otherDeductionsCents",
@@ -4313,16 +4313,18 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       text(b.bankBranchCode, 12) || null, text(b.bankAccountType, 30) || null, dateOrNull(b.startDate), dateOrNull(b.endDate),
       b.status === "LEFT" ? "LEFT" : "ACTIVE",
       /^[0-9a-f-]{36}$/i.test(String(b.officeId || "")) ? b.officeId : null, Math.min(40, Math.max(0, Number(b.annualLeaveDays) || 15)),
-      text(b.address, 300) || null];
+      text(b.address, 300) || null,
+      // payslip only (founder 2026-11-24): a payslip is made, no money is paid, Finance does not count it
+      b.payslipOnly === true || b.payslipOnly === "true" || b.payslipOnly === "YES"];
     try {
       if (!id) return await db.one(
         `insert into team_pay_employees (full_name, email, phone, role_title, rep_email, base_salary_cents, id_number, date_of_birth, tax_number, medical_dependants,
-           bank_name, bank_account_holder, bank_account_number, bank_branch_code, bank_account_type, start_date, end_date, status, office_id, annual_leave_days, address, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, actor(req)]);
+           bank_name, bank_account_holder, bank_account_number, bank_branch_code, bank_account_type, start_date, end_date, status, office_id, annual_leave_days, address, payslip_only, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, actor(req)]);
       const row = await db.oneOrNone(
         `update team_pay_employees set full_name=$1, email=$2, phone=$3, role_title=$4, rep_email=$5, base_salary_cents=$6, id_number=$7, date_of_birth=$8,
            tax_number=$9, medical_dependants=$10, bank_name=$11, bank_account_holder=$12, bank_account_number=$13, bank_branch_code=$14, bank_account_type=$15,
-           start_date=$16, end_date=$17, status=$18, office_id=$19, annual_leave_days=$20, address=$21, updated_at=now() where id=$22 returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, id]);
+           start_date=$16, end_date=$17, status=$18, office_id=$19, annual_leave_days=$20, address=$21, payslip_only=$22, updated_at=now() where id=$23 returning ${TEAM_EMPLOYEE_COLUMNS}`, [...values, id]);
       if (!row) throw failure(404, "That team member was not found.");
       return row;
     } catch (err) {

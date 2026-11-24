@@ -185,10 +185,11 @@
         {type:'section',label:'Dates'},
         {key:'startDate',label:'Started',type:'date',value:e.startDate?String(e.startDate).slice(0,10):''},
         {key:'endDate',label:'Last day (if they left)',type:'date',value:e.endDate?String(e.endDate).slice(0,10):''},
-        {key:'status',label:'On the payroll',type:'select',value:e.status||'ACTIVE',options:[{value:'ACTIVE',label:'Yes'},{value:'LEFT',label:'No, they left'}]}
+        {key:'status',label:'On the payroll',type:'select',value:e.status||'ACTIVE',options:[{value:'ACTIVE',label:'Yes'},{value:'LEFT',label:'No, they left'}]},
+        {key:'payslipOnly',label:'Money paid to them',type:'select',value:e.payslipOnly?'YES':'NO',options:[{value:'NO',label:'Yes'},{value:'YES',label:'No, payslip only'}],help:'Payslip only: left out of Finance costs and the bank upload file.'}
       ];
     }
-    function employeeBody(v){ var c=toCents(v.baseSalary); if(!isFinite(c)) throw new Error('Write the salary as an amount, like 8 000,00'); var b={}; Object.keys(v).forEach(function(k){ b[k]=v[k]; }); delete b.baseSalary; b.baseSalaryCents=c; return b; }
+    function employeeBody(v){ var c=toCents(v.baseSalary); if(!isFinite(c)) throw new Error('Write the salary as an amount, like 8 000,00'); var b={}; Object.keys(v).forEach(function(k){ b[k]=v[k]; }); delete b.baseSalary; b.baseSalaryCents=c; b.payslipOnly=v.payslipOnly==='YES'; return b; }
     function editEmployee(e){
       C().formPanel({title:e?'Edit '+e.fullName:'Add team member',detail:'Churpay’s own team, paid from Team pay',mode:'Team pay',submitText:e?'Save changes':'Add',fields:employeeFields(e)}).then(function(v){ if(!v) return;
         var body; try{ body=employeeBody(v); }catch(err){ fail(err); return; }
@@ -282,12 +283,13 @@
     // a CSV most South African banks' bulk-payment import reads; check the columns against your bank once
     function bankFile(run){
       var byId={}; (state.data.employees||[]).forEach(function(e){ byId[e.id]=e; });
-      var missing=run.items.filter(function(i){ var e=byId[i.employeeId]||{}; return Number(i.netCents)>0&&!(e.bankAccountNumber&&e.bankBranchCode); });
+      var paid=function(i){ return Number(i.netCents)>0&&!(byId[i.employeeId]||{}).payslipOnly; };
+      var missing=run.items.filter(function(i){ var e=byId[i.employeeId]||{}; return paid(i)&&!(e.bankAccountNumber&&e.bankBranchCode); });
       if(missing.length){ fail(new Error('Add bank details for '+missing.map(function(i){ return i.employeeName; }).join(', ')+' first')); return; }
       var q=function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; };
       var ref='Churpay pay '+monthLabel(run.month);
       var lines=[['Name','Bank','Branch code','Account number','Account type','Amount','Reference'].map(q).join(',')];
-      run.items.filter(function(i){ return Number(i.netCents)>0; }).forEach(function(i){ var e=byId[i.employeeId]||{}; lines.push([e.bankAccountHolder||i.employeeName,e.bankName,e.bankBranchCode,e.bankAccountNumber,e.bankAccountType||'Savings',(Number(i.netCents)/100).toFixed(2),ref.slice(0,20)].map(q).join(',')); });
+      run.items.filter(paid).forEach(function(i){ var e=byId[i.employeeId]||{}; lines.push([e.bankAccountHolder||i.employeeName,e.bankName,e.bankBranchCode,e.bankAccountNumber,e.bankAccountType||'Savings',(Number(i.netCents)/100).toFixed(2),ref.slice(0,20)].map(q).join(',')); });
       var blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv'}); var a=make('a'); a.href=URL.createObjectURL(blob); a.download='churpay-pay-'+run.month+'.csv'; document.body.appendChild(a); a.click(); window.setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
       C().toast('Bank file saved: upload it in your bank’s bulk payments');
     }

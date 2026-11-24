@@ -133,10 +133,11 @@ export function createMoney(db) {
          where p.status = 'PAID' and p.paid_at is not null and ${NOT_DEMO("p.church_id")} and p.paid_at >= ($1::date - interval '1 day') group by 1`),
       q(`select ${MONTH_OF("h.paid_at")} as month, sum(h.price_cents * h.quantity)::bigint as c, sum(h.cost_cents * h.quantity)::bigint as cost
          from sales_hardware_sales h where h.status = 'PAID' and h.paid_at is not null and h.paid_at >= ($1::date - interval '1 day') group by 1`),
-      // Team pay: what each month's run costs Churpay (gross pay, plus UIF and SDL on top)
+      // Team pay: what each month's run costs Churpay (gross pay, plus UIF and SDL on top). A payslip-only person
+      // (the founder takes payslips as CEO but earns nothing, 2026-11-24) was never paid, so is not a cost.
       q(`select to_char(r.month, 'YYYY-MM') as month, sum(i.gross_cents + i.uif_employer_cents + i.sdl_cents)::bigint as c,
                 sum(i.commission_cents + i.bonus_cents + i.kit_cents)::bigint as commission
-         from team_pay_runs r join team_pay_items i on i.run_id = r.id where r.status in ('APPROVED', 'PAID') and r.month >= $1::date group by 1`)
+         from team_pay_runs r join team_pay_items i on i.run_id = r.id where r.status in ('APPROVED', 'PAID') and r.month >= $1::date and not exists (select 1 from team_pay_employees pe where pe.id = i.employee_id and pe.payslip_only) group by 1`)
         .catch(() => new Map()),
       // reps' commission paid in the CRM itself (not through a Team pay run), in the month it was paid
       q(`select ${MONTH_OF("s.paid_at")} as month, sum(s.commission_cents + s.bonus_cents + coalesce(s.hardware_cents, 0))::bigint as c
@@ -232,7 +233,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
               group by 1`, [from]),
       db.any(`select to_char(r.month, 'YYYY-MM') as month, sum(i.gross_cents + i.uif_employer_cents + i.sdl_cents)::bigint as c
               from team_pay_runs r join team_pay_items i on i.run_id = r.id
-              where r.status in ('APPROVED', 'PAID') and i.rep_email is not null and r.month >= $1::date group by 1`, [from]).catch(() => []),
+              where r.status in ('APPROVED', 'PAID') and i.rep_email is not null and r.month >= $1::date and not exists (select 1 from team_pay_employees pe where pe.id = i.employee_id and pe.payslip_only) group by 1`, [from]).catch(() => []),
     ]);
     const byMonth = (list) => new Map(list.map((r) => [r.month, Number(r.n ?? r.c ?? 0)]));
     const newPaying = byMonth(firsts), lostPaying = byMonth(lost), repPay = byMonth(salesTeam);
@@ -501,7 +502,7 @@ export function createFinanceRouter({ db, requireSuperRole }) {
            where coalesce(c.is_demo, false) = false group by 1`, [from]),
         db.any(`select e.office_id as "officeId", sum(i.gross_cents + i.uif_employer_cents + i.sdl_cents)::bigint as c
                 from team_pay_runs r join team_pay_items i on i.run_id = r.id left join team_pay_employees e on e.id = i.employee_id
-                where r.status in ('APPROVED', 'PAID') and r.month >= $1::date group by 1`, [from]).catch(() => []),
+                where r.status in ('APPROVED', 'PAID') and r.month >= $1::date and coalesce(e.payslip_only, false) = false group by 1`, [from]).catch(() => []),
         db.any(`select e.office_id as "officeId", sum(x.amount_cents)::bigint as c from team_expense_claims x left join team_pay_employees e on e.id = x.employee_id
                 where x.status in ('APPROVED', 'PAID') and x.spent_on >= $1::date group by 1`, [from]).catch(() => []),
         db.any(`select office_id as "officeId", count(*)::int as n from team_pay_employees where status = 'ACTIVE' group by 1`).catch(() => []),
