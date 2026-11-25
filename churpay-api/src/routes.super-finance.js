@@ -7,6 +7,7 @@ import { PLAN_PRICE_CENTS } from "./plan-prices.js";
 import express from "express";
 import { catchUpLoans, loanSummary, splitPayment, instalmentFor, todayInSa, LOAN_COLUMNS, PAYMENT_COLUMNS } from "./finance-loans.js";
 import { readFileSync } from "node:fs";
+import { planResponse } from "./plan-fragment.js";
 import { paystackCheckSummary } from "./paystack-fee-check.js";
 import { bookAccounts, buildLedger, trialBalance, statements, ledgerForExport, monthsBetween, yearStart, addMonths } from "./finance-books.js";
 import { journalCsv } from "./finance-close.js";
@@ -384,7 +385,8 @@ export function createFinanceRouter({ db, requireSuperRole }) {
     res.json({ ok: true });
   }));
 
-  router.get("/finance/cp-bank-plan", requireOwner, wrap(async (req, res) => res.json({ html: CP_BANK_PLAN })));
+  // the plan as a portal page (Company › CP Bank plan): the page content, or the whole document with ?print=1
+  router.get("/finance/cp-bank-plan", requireOwner, (req, res) => res.json(planResponse(CP_BANK_PLAN, req)));
 
   router.get(
     "/finance",

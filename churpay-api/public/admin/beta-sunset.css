@@ -1586,6 +1586,8 @@ body.beta-form-modal-open{overflow:hidden}
    documents style themselves, scoped to the page they now sit on, and the row of section chips. */
 .plan-native .plan-sec,.plan-native #overview{scroll-margin-top:84px}
 .plan-native .plan-sec{margin-top:26px}
+/* a plan's section headings read from the left (the portal-wide rule sends a page head's buttons right; here the head is the heading) */
+.plan-native .sunset-page-head{justify-content:flex-start}
 /* blocks stacked in a plan section keep the grids' 14px gap (founder 2026-10-25: 'please fix gaps between blocks') */
 .plan-native :is(.plan-sec,.sunset-overview)>:is(.card,.nv-grid)+:is(.card,.nv-grid){margin-top:14px}
 @media (min-width:761px){.plan-native .nv-grid.hy:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}

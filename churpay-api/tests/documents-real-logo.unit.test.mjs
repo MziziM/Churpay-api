@@ -51,7 +51,10 @@ test("documents in every portal: the remaining ones are in the new look with the
     assert.ok(!/#141B22|#1B2430|#FBF0E6|#A84B34/i.test(text), name);
   }
   // the CP Bank plan and the investor update are the rebuilt new-look files, with every blank the server fills
-  for (const html of [plan, update]) { assert.match(html, /--ink:#121514/); assert.ok(!/--ink:#141B22/.test(html)); }
+  for (const html of [plan, update]) assert.ok(!/--ink:#141B22/.test(html));
+  assert.match(update, /--ink:#121514/);
+  // the CP Bank plan is a portal page since 2026-11-25 (Company › CP Bank plan): built from the portal's own pieces
+  assert.match(plan, /<section class="card beta-guide"/); assert.match(plan, /<div class="plan-sec" id="lesaka">/);
   for (const key of ["MONTH", "PREPARED", "MRR", "ARR", "PAYING", "NARRATIVE", "HIGHLIGHTS", "ASKS", "RUNWAY"]) assert.ok(update.includes(`{{${key}}}`), key);
 });
 

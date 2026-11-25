@@ -515,24 +515,10 @@
   }
   function openPack(){ viewer('Investor pack', packHtml()); }
 
-  /* ---- CP Bank plan (founder 2026-10-10): the business plan behind the bank, kept with the rest of the finances ---- */
-  var BANK_STEPS=[
-    ['Now','The giving data moat','Platform and agent only, no licence. 12+ months of giving per church is underwriting no bank has.'],
-    ['2027','Church advances','3 to 12 months, repaid from the payout, capped at 30% of giving. Churches only, as a registered credit provider.'],
-    ['2027','Build Fund savings','A partner bank holds the deposit under our brand. We hold the target and the relationship.'],
-    ['2028','Congregation co-operatives','Common bond = the church. Light rules under the Co-operative Banks Development Agency; Churpay runs the books for hundreds.'],
-    ['2028','Burial societies and pastor benefits','We keep the ledger and collect; a partner insurer or retirement fund carries the risk. Refer, never advise.'],
-    ['Later','Mutual bank','Only once the loan book and deposit base earn it. R10m capital, not R250m.']
-  ];
-  function renderBank(host){
-    clear(host); var c=card('CP Bank plan','A bank for everyone, built through the church: loans priced on real giving records, church building finance repaid from the payout, and a path to a licence in stages. Draft 2, 10 October 2026. It stays in this portal and is never a public link.');
-    var ILLO=['ob-statement','ob-coins','ob-bank','ob-people','ob-cert','ob-church'];
-    var r=LockUI.rows(); r.appendChild(LockUI.row({illo:'ob-cert',title:'Open the CP Bank plan',meta:'Read it here, print it or save it as a PDF',kind:'ok',word:'Open',onClick:openBankPlan}));
-    BANK_STEPS.forEach(function(s,i){ r.appendChild(LockUI.row({illo:ILLO[i],title:(i+1)+' · '+s[1],meta:s[2],kind:i===0?'ok':'wait',word:s[0]})); }); c.appendChild(r);
-    c.appendChild(LockUI.fine('"Bank" is a protected word: the public name stays Churpay until the Prudential Authority licenses CP Bank. The plan is read-only here; ask for a change and it is updated with the next release.'));
-    host.appendChild(c);
-  }
-  function openBankPlan(){ request('/finance/cp-bank-plan').then(function(d){ viewer('CP Bank plan', d.html||''); }).catch(fail); }
+  /* ---- CP Bank plan (founder 2026-10-10): the business plan behind the bank. Since 2026-11-25 ('cp bank page can it
+     open as a full page in company') the pill's page is the plan itself, drawn by the portal's plan page like Launch
+     and Strategy: its cards, rows and tables, chips to jump between sections, and Print. Nothing opens over the page. ---- */
+  function renderBank(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/finance/cp-bank-plan',title:'CP Bank plan'}); }
   function viewer(title, html){
     var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex='1200';
     var panel=make('div','beta-modal beta-form-modal sales-crm-modal team-pay-viewer'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label',title);
