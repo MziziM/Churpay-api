@@ -17,3 +17,9 @@ test("whatever is written there is from the church, and is saved with what was s
   assert.match(field, /\[\['REP','send',' What you sent next'\],\['CHURCH','message-reply',' Their next reply'\]\]/);
   assert.match(crm, /if\(values\.chat\|\|values\.reply\) body\.chat=\(values\.chat\|\|\[\]\)\.concat\(values\.reply\|\|\[\]\);/);
 });
+
+// Founder 2026-11-25: "conversion not showing on mmuso". The chat had saved; it sat below the fold.
+test("after logging, the church's page goes to What happened so the new entry is seen", () => {
+  assert.match(crm, /function showWhatHappened\(\)\{ var hs=p\.panel\.querySelectorAll\('h3'\);/);
+  assert.match(crm, /return refresh\(\)\.then\(showWhatHappened\); \}\);/);
+});

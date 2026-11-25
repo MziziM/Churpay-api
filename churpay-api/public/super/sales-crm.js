@@ -2807,6 +2807,9 @@
       }
       function refresh(){ return request('/leads/'+leadId).then(paint).catch(function(err){ toast(err.message||'Could not open the lead'); p.close(null); }); }
       openLeadLive={id:leadId,panel:p.panel,refresh:refresh};
+      // What was just logged is shown, not left below the fold (founder 2026-11-25: "conversion not showing on mmuso":
+      // the chat had saved, but "What happened" sits under the whole page and nothing took the rep there).
+      function showWhatHappened(){ var hs=p.panel.querySelectorAll('h3'); for(var i=0;i<hs.length;i++){ if(hs[i].textContent==='What happened'){ try{ hs[i].scrollIntoView({behavior:'smooth',block:'start'}); }catch(_e){ hs[i].scrollIntoView(); } return; } } }
       function patch(id, body, done){ return request('/leads/'+id,{method:'PATCH',body:body}).then(function(){ toast(done); return refresh(); }).catch(function(err){ toast(err.message||'Could not save'); }); }
       // a priced offer the church opens and accepts (founder 2026-10-08)
       function makeProposal(lead){
@@ -2932,8 +2935,8 @@
           toast(jobs.length?'Saving…':'Logging…');
           return Promise.all(jobs).then(function(files){ if(files.length) body.files=files; return sendOrQueue({path:'/leads/'+lead.id+'/activities',body:body,label:label+' · '+lead.churchName,at:Date.now()}); })
             .then(function(r){ if(r&&r.queued){ toast('No signal. Saved on this phone; it will send when you are back online.'); return; } toast('Logged');
-              if(aiFill&&aiFill.promising&&!lead.promisingAt) return request('/leads/'+lead.id+'/promising',{method:'POST',body:{promising:true}}).catch(function(){}).then(refresh);
-              return refresh(); });
+              if(aiFill&&aiFill.promising&&!lead.promisingAt) return request('/leads/'+lead.id+'/promising',{method:'POST',body:{promising:true}}).catch(function(){}).then(refresh).then(showWhatHappened);
+              return refresh().then(showWhatHappened); });
         }).catch(function(err){ toast(err.message||'Could not log that'); });
       }
       function signupBox(lead){
