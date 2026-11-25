@@ -574,6 +574,16 @@
     wrap.appendChild(ta); wrap.appendChild(how); wrap.appendChild(prev); wrap.appendChild(tools); paint();
     wrap.read=function(){ return chat.length?chat:null; }; return wrap;
   }
+  /* Their reply, in the same window as the message sent (founder 2026-11-25, on "WhatsApp sent": "why cant we add reply
+     here than going to their reply"). Pasted or typed; whatever is written here is from the church. */
+  function replyField(lead, meName){
+    var wrap=make('div','sales-crm-chat-field'); var ta=document.createElement('textarea'); ta.rows=3; ta.maxLength=40000;
+    ta.placeholder='Paste or type their reply'; ta.setAttribute('aria-label','Their reply');
+    var prev=make('div','sales-crm-chat-preview'); var chat=[];
+    ta.addEventListener('input',function(){ chat=parseWaChat(ta.value,'CHURCH',lead,meName).map(function(m){ m.from='CHURCH'; return m; }); clear(prev); if(chat.length) prev.appendChild(chatView(chat)); });
+    wrap.appendChild(ta); wrap.appendChild(prev);
+    wrap.read=function(){ return chat.length?chat:null; }; return wrap;
+  }
   function photoField(){
     var wrap=make('div','sales-crm-attach-pick'); wrap.appendChild(illoEl('ob-camera')); var input=make('input'); input.type='file'; input.accept='image/*,.heic,.heif'; input.id='salesCrmPhoto'+(++formSeq);
     var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('camera')); btn.appendChild(document.createTextNode(' Take or choose a photo')); btn.addEventListener('click',function(){ input.click(); });
@@ -2878,6 +2888,8 @@
         // a WhatsApp is logged as the chat itself: the message sent (from the template) and, for a reply, what they wrote
         var replyLog=label==='WhatsApp reply received';
         var chatFields=kind==='WHATSAPP'?[{key:'chat',label:replyLog?'Their reply, copied from WhatsApp':'The chat, copied from WhatsApp',type:'custom',wide:true,build:function(){ return chatField(lead,replyLog?'CHURCH':'REP',presetNote&&!replyLog?[{from:'REP',name:(state.me&&state.me.fullName)||'',at:'',text:presetNote}]:null,(state.me&&state.me.fullName)||''); }}]:[];
+        // their reply can be added in the same window as what was sent (founder 2026-11-25)
+        if(kind==='WHATSAPP'&&!replyLog) chatFields.push({key:'reply',label:'Their reply',type:'custom',wide:true,build:function(){ return replyField(lead,(state.me&&state.me.fullName)||''); }});
         if(kind==='WHATSAPP'&&!replyLog) presetNote='';
         // email last (founder 2026-10-25: 105 emails in October got 1 reply): a church with a phone is better called
         var emailHint=kind==='EMAIL'&&outcome!=='REPLIED'&&lead.phone?[{type:'help',label:'Churches answer calls and WhatsApp far more often than email. Email when there is no phone number.'}]:[];
@@ -2904,7 +2916,7 @@
           if(String(values.ideaText||'').trim()) body.idea={area:values.ideaArea||'OTHER',idea:values.ideaText,saidBy:values.ideaSaidBy||'',weight:values.ideaWeight||'NICE'};
           if(values.currentSystem) body.currentSystem=values.currentSystem==='Another church app'&&String(values.systemName||'').trim()?'Another app: '+String(values.systemName).trim():values.currentSystem;
           if(values.decisionMaker) body.decisionMaker=values.decisionMaker;
-          if(values.chat) body.chat=values.chat;
+          if(values.chat||values.reply) body.chat=(values.chat||[]).concat(values.reply||[]);
           var jobs=[];
           if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));
           if(values.voice) jobs.push(readFileDataUrl(values.voice).then(function(u){ if(fileTooBig(u)) throw new Error('That voice note is too long'); var mime=String(values.voice.type||'audio/webm').split(';')[0]; return {kind:'VOICE',name:'voice-note.'+(mime.split('/')[1]||'webm').replace('x-m4a','m4a'),mime:mime,data:u}; }));
