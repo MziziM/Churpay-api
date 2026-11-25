@@ -1,0 +1,360 @@
+<title>Churpay Training for Churches</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Church training as slides (founder 2026-11-25: "create as slides ... the way slides should be ... presentation"); same deck shell as What is Churpay, the 2027 new look: paper + ink, teal only for what is chosen, Figtree + IBM Plex Mono labels,
+   black pill buttons, Sunday objects drawings (one black line + one flat plate). Built by build.py (logo sprite + the shared deck controller). Drawings are inlined from the Sunday objects set. */
+:root{
+  --paper:#F4F5F3;--white:#FFFFFF;--ink:#121514;--muted:#5B6360;--faint:#8A918E;--line:#E1E4E1;--soft:#F0F2F0;
+  --teal:#09A895;--teal-ink:#067A6C;--teal-pale:#E3F4F1;--plate:#9ED9CF;--w:1.5px;
+  --sans:"Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --paper:#0F1110;--white:#181B1A;--ink:#ECEFED;--muted:#A3ABA8;--faint:#727A77;--line:#2A2F2D;--soft:#1E2221;--teal-ink:#5FD3C0;--teal-pale:#12302C;--plate:#2F6B62}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --paper:#0F1110;--white:#181B1A;--ink:#ECEFED;--muted:#A3ABA8;--faint:#727A77;--line:#2A2F2D;--soft:#1E2221;--teal-ink:#5FD3C0;--teal-pale:#12302C;--plate:#2F6B62}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:500;letter-spacing:-.03em;text-wrap:balance}
+p{margin:0}
+.num,table{font-variant-numeric:tabular-nums}
+.logo{display:block;color:var(--ink)}
+.logo svg{display:block;height:100%;width:auto;fill:currentColor}
+.label,.eyebrow{font:500 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* Sunday objects */
+svg.o{display:block;overflow:visible}
+svg.o .plate{fill:var(--plate);transform:translate(3.5px,3.5px)}
+svg.o .ink{fill:none;stroke:var(--ink);stroke-width:var(--w);vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+svg.o .paper{fill:var(--white)}
+svg.o .solid{fill:var(--ink)}
+
+/* deck shell */
+.deck{padding:16px 16px 24px;display:grid;gap:12px;max-width:1280px;margin:0 auto}
+.bar-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bar-top .logo{height:22px}
+.ctrl{display:flex;gap:6px;align-items:center}
+.ctrl .count{font:12.5px var(--mono);color:var(--muted);min-width:56px;text-align:center}
+.btn{all:unset;cursor:pointer;height:34px;padding:0 16px;border-radius:999px;font:500 14px var(--sans);display:inline-flex;align-items:center}
+.btn.solid{background:var(--ink);color:var(--white)}
+.btn.line{box-shadow:inset 0 0 0 1px var(--line);background:var(--white);color:var(--ink)}
+.btn:focus-visible,.dots button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.stage{position:relative;width:100%;aspect-ratio:16/9}
+.slide{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:var(--white);border:1px solid var(--line);border-radius:28px;padding:56px 64px;display:none;flex-direction:column;gap:24px;overflow:hidden}
+.slide.on{display:flex}
+.slide.warm{background:var(--paper)}
+.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.dots button{all:unset;cursor:pointer;width:30px;height:30px;border-radius:999px;display:grid;place-items:center;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font:12px var(--mono)}
+.dots button.on{background:var(--ink);color:var(--white);box-shadow:none}
+
+/* slide parts */
+.slide h2{font-size:48px;line-height:1.04;max-width:22ch;font-weight:400;letter-spacing:-.04em}
+.slide .lede{font-size:20px;color:var(--muted);max-width:60ch;line-height:1.45}
+.foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font:13px var(--mono);color:var(--faint)}
+.foot .logo{height:18px;color:var(--muted)}
+.cols{display:grid;gap:16px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--paper);border-radius:22px;padding:24px 24px 26px}
+.warm .card{background:var(--white);border:1px solid var(--line)}
+.card h3{font-size:20px;font-weight:600;letter-spacing:-.015em}
+.card p{font-size:15.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+.card .o{width:76px;height:76px;margin-bottom:14px}
+.card .o.big{width:150px;height:104px}
+.card .o.big.sq{width:104px;height:104px}
+
+/* rows */
+.rows{display:grid;gap:10px}
+.warm .rows>div{background:var(--white);border:1px solid var(--line)}
+.rows>div{display:grid;grid-template-columns:64px 1fr auto;gap:18px;align-items:center;background:var(--paper);border-radius:18px;padding:12px 22px 12px 14px}
+.rows .o{width:58px;height:58px}
+.rows b{display:block;font-weight:600;font-size:18px;letter-spacing:-.01em}
+.rows small{display:block;font-size:15px;color:var(--muted)}
+.word{font:500 13px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+
+.notes>div{background:var(--paper);border-radius:18px;padding:16px 20px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.notes b{font-weight:600;font-size:16px}
+.notes span{font-size:15.5px;color:var(--muted)}
+
+/* cover */
+.cover{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:center;flex:1}
+.cover .logo{height:36px;margin-bottom:40px}
+.cover h1{font-size:72px;line-height:.98;letter-spacing:-.05em;font-weight:300;margin-top:14px}
+.cover h1 b{font-weight:600}
+.cover .art{background:var(--white);border:1px solid var(--line);border-radius:24px;display:grid;place-items:center;aspect-ratio:1/1}
+.cover .art .o{width:72%;height:auto}
+
+/* churches */
+.mono{width:60px;height:60px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink);display:grid;place-items:center;font:500 18px var(--mono);margin-bottom:16px}
+.card .tag{display:block;margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.stats>div{padding:22px 0 0}
+.stats>div+div{padding-left:24px;border-left:1px solid var(--line)}
+.stats b{display:block;font-size:56px;font-weight:300;letter-spacing:-.04em;line-height:1}
+.stats span{display:block;font:13px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+
+/* pricing */
+.tbl{width:100%;border-collapse:collapse;font-size:16px;background:var(--white);border:1px solid var(--line);border-radius:20px;overflow:hidden;border-spacing:0}
+.tbl th{text-align:left;font:500 12.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 18px;border-bottom:1px solid var(--line)}
+.tbl th:not(:first-child){color:var(--ink);font:600 19px var(--sans);letter-spacing:-.01em;text-transform:none}
+.tbl td{padding:13px 18px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.4}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td:first-child{width:190px}
+.tbl td b{font-weight:600}
+.tbl small{font-size:13px;color:var(--muted)}
+.fine{font-size:15px;color:var(--muted)}
+
+/* steps */
+.steps{display:flex;gap:4px;margin-bottom:16px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--ink)}
+.step{font:500 12.5px var(--mono);color:var(--faint);letter-spacing:.06em}
+
+@media print{
+  @page{size:1280px 720px;margin:0}
+  body{background:#fff;margin:0}
+  .bar-top,.dots{display:none}
+  .deck{padding:0;max-width:none;gap:0}
+  .stage{aspect-ratio:auto}
+  .slide{position:relative;display:flex!important;transform:none!important;border-radius:0;border:0;break-after:page}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* training deck parts: same pieces as What is Churpay (cards, rows, tbl, eyebrow, label), plus real screens */
+:root{--so-plate:var(--plate);--so-ink:var(--ink);--so-paper:var(--white);--so-w:var(--w)}
+.slide{gap:20px}
+.sh{display:flex;gap:20px;align-items:flex-start}
+.sh .hart{flex:none;width:72px;height:72px;background:var(--paper);border-radius:18px;display:grid;place-items:center}
+.warm .sh .hart{background:var(--white);border:1px solid var(--line)}
+.sh .hart .o{width:54px;height:54px}
+.sh h2{font-size:44px;max-width:none}
+.sh .eyebrow{margin-bottom:8px}
+.sh .lede{margin-top:10px;font-size:19px;max-width:70ch}
+.sh .lede b{color:var(--ink);font-weight:600}
+.fig{margin:0;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.fig .label{font-size:11.5px}
+.shot{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;object-position:left top;border-radius:14px;border:1px solid var(--line);background:var(--white)}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:start;flex:1;min-height:0}
+.split .txt{display:grid;gap:14px;align-content:start}
+.split .txt p{font-size:18px;line-height:1.5;color:var(--ink)}
+.split .txt p b{font-weight:600}
+.split .shot{width:auto;max-width:100%;max-height:430px}
+.split.tb{grid-template-columns:minmax(0,7fr) minmax(0,4fr)}
+.split.tb .shot{max-height:440px;object-position:center top}
+.split.ps{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}
+.wide{flex:1;min-height:0;display:flex}
+.wide .fig{width:100%}
+.wide .fig{align-items:center}
+.wide .shot{width:auto;max-width:100%;max-height:440px}
+.rows{gap:8px}
+.rows>div{grid-template-columns:52px 1fr;gap:14px;padding:9px 18px 9px 10px;border-radius:16px}
+.rows .o{width:46px;height:46px}
+.rows b{font-size:16.5px}
+.rows small{font-size:14px;line-height:1.4}
+.cols.tight{gap:12px;align-items:start}
+.c2w{grid-template-columns:7fr 5fr;align-items:start}
+.note{font-size:15.5px;color:var(--muted)}
+.steps{display:grid;gap:10px;margin:0}
+.steps>div{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:center;background:var(--paper);border-radius:16px;padding:12px 20px 12px 12px;font-size:18px;line-height:1.4}
+.steps>div b{font-weight:600}
+.steps .num{width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--white);display:grid;place-items:center;font:500 16px var(--mono);font-style:normal}
+.tbl td{font-size:15.5px;padding:11px 18px}
+.tbl td:first-child{font-weight:600}
+.tbl th:not(:first-child){font:500 12.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.phones{display:grid;gap:16px;flex:1;min-height:0;align-items:start}
+.phones.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.phones.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.phones .fig{align-items:center}
+.phones .shot.ph{max-height:400px;width:auto;max-width:100%;border-radius:18px;object-position:center top}
+.split.ps .phones .shot.ph{max-height:420px}
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.toc>div{background:var(--paper);border-radius:22px;padding:26px 28px;display:grid;gap:6px}
+.toc .num{font:500 14px var(--mono);color:var(--teal-ink);font-style:normal}
+.toc b{font-size:26px;font-weight:500;letter-spacing:-.02em}
+.toc small{font-size:16px;color:var(--muted)}
+.divider{display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:center;flex:1}
+.divider h1{font-size:80px;line-height:1;letter-spacing:-.05em;font-weight:300;margin-top:12px}
+.divider .lede{margin-top:20px}
+.divider .art,.cover .art{background:var(--white);border:1px solid var(--line);border-radius:24px;display:grid;place-items:center;aspect-ratio:1/1;max-height:440px}
+.divider .art .o{width:62%;height:auto}
+.cover .art .o{width:72%;height:auto}
+.cover .lede{font-size:19px}
+.big-note{display:flex;gap:32px;align-items:center;background:var(--white);border:1px solid var(--line);border-radius:24px;padding:40px 44px;margin-top:20px}
+.big-note .o{width:120px;height:120px;flex:none}
+.big-note p{font-size:28px;line-height:1.35;letter-spacing:-.015em}
+.card.ck h3{margin-bottom:14px}
+.checks{display:grid;gap:9px}
+.checks>div{display:grid;grid-template-columns:18px 1fr;gap:10px;font-size:14.5px;line-height:1.35}
+.checks i{width:16px;height:16px;border:1.5px solid var(--ink);border-radius:4px;margin-top:2px}
+@media print{.slide{width:1280px;height:720px}}
+</style>
+</head>
+<body>
+{{SPRITE}}
+{{NEWLOOK_SPRITE}}
+<div class="deck">
+  <div class="bar-top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="ctrl">
+      <button class="btn line" id="prev" type="button">Back</button>
+      <span class="count num" id="count">1 / 1</span>
+      <button class="btn solid" id="next" type="button">Next</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <article class="slide warm cv">
+      <div class="cover"><div><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+<div class="eyebrow">Training · For church teams</div><h1>How your church <b>uses Churpay.</b></h1>
+<p class="lede" style="margin-top:22px">For the pastor, the church admin, the finance person, ushers, and the door and kids volunteers. Every screen in this manual is a real Churpay screen.</p></div>
+<div class="art"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-church"/></svg></div></div>
+      
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">Contents</div><h2>What this training covers</h2></div></header><div class="toc"><div><i class="num">01</i><b>The church portal</b><small>Home, Finance, People, Church Life, Reports, Admin</small></div><div><i class="num">02</i><b>The apps</b><small>The members’ app, the pastor and admin apps</small></div><div><i class="num">03</i><b>Sunday devices</b><small>The door and kids tablet, the card machine</small></div><div><i class="num">04</i><b>Getting ready</b><small>First-Sunday checklist, getting help</small></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>2 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-people"/></svg></span><div><h2>Who does what</h2><p class="lede">Read your own part first. Everyone should read the first-Sunday checklist.</p></div></header><table class="tbl"><thead><tr><th>Person</th><th>Where they work</th><th>Read</th></tr></thead><tbody><tr><td>Pastor</td><td>The pastor app on the phone, and the portal for reports</td><td>Home, Reports, Pastor and admin apps</td></tr><tr><td>Church admin</td><td>The portal on a computer, the admin app on the phone</td><td>The whole manual</td></tr><tr><td>Finance person</td><td>The portal: Finance and Reports</td><td>Finance, Reports, Card machine</td></tr><tr><td>Ushers and counters</td><td>The door tablet, the card machine</td><td>Door and kids tablet, Card machine</td></tr><tr><td>Door volunteers</td><td>The door tablet</td><td>Door and kids tablet</td></tr><tr><td>Kids volunteers and teachers</td><td>The kids tablet and its label printer</td><td>Door and kids tablet</td></tr><tr><td>Members</td><td>The members’ app, or the church’s giving page</td><td>Members’ app</td></tr></tbody></table>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>3 / 36</span></div>
+    </article>
+    <article class="slide warm">
+      <header class="sh"><div><h2>Three things to know first</h2></div></header><div class="cols c3"><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-bank"/></svg><h3>The money goes to the church’s own bank account.</h3><p>Churpay never holds it. Card and app gifts are paid out to the church’s bank.</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-profile"/></svg><h3>One account per person.</h3><p>Never sign up twice. A second phone or email is added to the same account.</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-badge"/></svg><h3>Keep your password and PIN to yourself.</h3><p>Each person signs in with their own. Tablets and the card machine have their own username and PIN.</p></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4 / 36</span></div>
+    </article>
+    <article class="slide warm dv">
+      <div class="divider"><div><div class="eyebrow">Part 01</div><h1>The church portal</h1><p class="lede">Where the admin, the finance person and the pastor work on a computer.</p></div><div class="art"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-laptop"/></svg></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">The church portal</div><h2>Sign in</h2></div></header><div class="split"><div class="txt"><p>Open <b>churpay.com</b> and choose Sign in. Type your phone, email or username and your password or PIN. On your own computer you can add a passkey and sign in with your fingerprint or face next time.</p></div><figure class="fig"><img class="shot" src="{{IMG:tm-signin}}" alt="Sign in"><figcaption class="label">Sign in</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 6 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">The church portal</div><h2>Find your way</h2><p class="lede">The top bar has the portal’s tabs: <b>Home, Finance, People, Church Life, Reports and Admin</b>. Under each page title is a row of page pills. The black pill is the page you are on.</p></div></header><div class="cols c2 tight"><div class="rows"><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>Search, Alerts and Ask AI</b><small>On the left. Search finds a person, a gift or a page. Ask AI answers questions about your church.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-church"/></svg><span><b>All branches</b><small>If your church has branches, choose one or see them all.</small></span></div></div><div class="rows"><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>The week</b><small>The dates on the top bar. Change them to look at another week.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-envelope"/></svg><span><b>Record giving</b><small>The black button on the top bar. Use it for cash or EFT gifts that did not come through Churpay.</small></span></div></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 7 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-house"/></svg></span><div><h2>Home</h2><p class="lede">The church’s week on one page. Open it first every day.</p></div></header><div class="split"><div class="txt"><div class="rows"><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-church"/></svg><span><b>This Sunday</b><small>The service, the serving teams and kids church. Open the service plan from here.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>Awaiting you</b><small>What needs you now, such as a cash count to witness. Review it from the black button.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>The month close</b><small>How far the month’s books are: cash counts, reconciling, payouts and 18A.</small></span></div></div><p class="note">Change the look lets the church choose its own cover picture and colours.</p></div><figure class="fig"><img class="shot" src="{{IMG:tm-home}}" alt="Home"><figcaption class="label">Home</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 8 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-coins"/></svg></span><div><h2>Finance</h2><p class="lede">Every gift, every payout and the church’s books.</p></div></header><div class="wide"><figure class="fig"><img class="shot" src="{{IMG:tm-finance}}" alt="Finance · Overview"><figcaption class="label">Finance · Overview</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 9 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">Finance</div><h2>The Finance pages</h2></div></header><table class="tbl"><thead><tr><th>Page</th><th>What it is for</th></tr></thead><tbody><tr><td>Overview</td><td>Given this month, paid out to the bank, recurring giving, and money in and out over 12 months</td></tr><tr><td>Transactions</td><td>Every gift: app, giving page, card machine, cash and EFT</td></tr><tr><td>Cash giving</td><td>Sunday’s cash counts, approval and bank deposits</td></tr><tr><td>Recurring</td><td>Members’ weekly and monthly gifts, and which ones failed</td></tr><tr><td>Funds</td><td>Tithe, Offering, Building and the church’s other funds</td></tr><tr><td>Payouts</td><td>Each payout to the church’s bank, with the gifts inside it</td></tr><tr><td>Invoices, Purchase</td><td>Bills to pay, supplier invoices and purchases</td></tr><tr><td>Books, Ledger</td><td>The church’s books for the accountant</td></tr></tbody></table>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 10 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">Finance</div><h2>Cash after the service</h2></div></header><div class="cols c2w"><div><div class="steps"><div><i class="num">1</i><span>Two counters count the offering together on the door tablet, with Count offering.</span></div><div><i class="num">2</i><span>Each counter enters their own PIN. Envelopes with a member’s name are counted under that member.</span></div><div><i class="num">3</i><span>The admin opens Finance › Cash giving, checks the count and approves it.</span></div><div><i class="num">4</i><span>When the cash goes to the bank, choose the approved counts and make one deposit.</span></div></div><p class="note">Cash only reaches the register after it is approved. Cash gifts carry no fee.</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-envelope"/></svg><h3>A gift that came in another way</h3><p>Use <b>Record giving</b> for an EFT into the church’s bank or a gift handed to the office. Choose the member, the fund, the amount and the date. It counts on the member’s 18A certificate.</p></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 11 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-people"/></svg></span><div><h2>People</h2><p class="lede">Members, visitors, children and households, with the follow-ups.</p></div></header><div class="split"><div class="txt"><div class="rows"><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-avatar"/></svg><span><b>Add member</b><small>For one person. Members who join on the app add themselves.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Migration</b><small>Bring in your member list from Excel or another system, once, at the start.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-greeter"/></svg><span><b>Visitors</b><small>Everyone who came for the first time, from the door tablet or a visitor card.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-call"/></svg><span><b>Follow-ups</b><small>Who to welcome or call this week. Open one, make the call, and mark it done.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-house"/></svg><span><b>Households</b><small>Families together, so parents can check their children in.</small></span></div></div></div><figure class="fig"><img class="shot" src="{{IMG:tm-people}}" alt="People · Members"><figcaption class="label">People · Members</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 12 / 36</span></div>
+    </article>
+    <article class="slide warm">
+      <header class="sh"><div><div class="eyebrow">People</div><h2>One person, one record</h2></div></header><div class="big-note"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-profile"/></svg><p>If two records look like the same person, Churpay shows them as possible duplicates. Merge them so one person has one record.</p></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 13 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-cal"/></svg></span><div><h2>Church Life</h2><p class="lede">Services, attendance, children, care, groups, serving and forms.</p></div></header><div class="wide"><figure class="fig"><img class="shot" src="{{IMG:tm-life}}" alt="Church Life · Attendance"><figcaption class="label">Church Life · Attendance</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 14 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">Church Life</div><h2>The Church Life pages</h2></div></header><table class="tbl"><thead><tr><th>Page</th><th>What it is for</th></tr></thead><tbody><tr><td>Attendance</td><td>How many came last Sunday and over the last Sundays. Record attendance for a service without the tablet.</td></tr><tr><td>Services</td><td>Service times, the service plan (order, team, publish) and events</td></tr><tr><td>Check-in</td><td>Who checked in at the door, by service</td></tr><tr><td>Children</td><td>Kids rooms, who is in each room, and who may collect each child</td></tr><tr><td>Care</td><td>Prayer requests, visits, apologies and new converts</td></tr><tr><td>Groups, Serving</td><td>Cell groups, and serving teams with their rosters</td></tr><tr><td>Church Jobs</td><td>Job adverts for the church, and who applied</td></tr><tr><td>Forms</td><td>Sign-up forms, their answers and their payments</td></tr></tbody></table>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 15 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">Church Life</div><h2>Forms</h2></div></header><div class="split"><div class="txt"><p>Open Church Life › Forms. Start from a template: a visitor card, a prayer request, a camp or trip, volunteers, membership or a project pledge. Members answer on the app or a link, and a form can take payment. Answers are under Submissions, and money under Payments.</p></div><figure class="fig"><img class="shot" src="{{IMG:tm-forms}}" alt="Church Life · Forms"><figcaption class="label">Church Life · Forms</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 16 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-statement"/></svg></span><div><h2>Reports</h2><p class="lede">For the pastor, the board and the accountant.</p></div></header><div class="split"><div class="txt"><p>Start with <b>Pastor’s view</b>: giving, attendance and people on one page. Then Giving, Finance, People, Services, and Groups and serving.</p><p>Choose the period: This month, Last month, Quarter, Financial year or Custom. <b>Download PDF</b> makes a copy for the board meeting. Reports sent out shows the reports Churpay has already emailed.</p></div><figure class="fig"><img class="shot" src="{{IMG:tm-reports}}" alt="Reports · Pastor’s view"><figcaption class="label">Reports · Pastor’s view</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 17 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-cert"/></svg></span><div><h2>Admin</h2><p class="lede">The church’s details, who can sign in, and the plan.</p></div></header><div class="wide"><figure class="fig"><img class="shot" src="{{IMG:tm-admin}}" alt="Admin · Church"><figcaption class="label">Admin · Church</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 18 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">Admin</div><h2>The Admin pages</h2></div></header><table class="tbl"><thead><tr><th>Page</th><th>What it is for</th></tr></thead><tbody><tr><td>Church</td><td>The setup checklist, service times, the church profile, your app link and your logo</td></tr><tr><td>Access</td><td>Who signs in to the portal and what each person may see. Tablet and card machine sign-ins.</td></tr><tr><td>Payments</td><td>The bank account giving is paid into (through Paystack), and Section 18A details</td></tr><tr><td>Messaging</td><td>WhatsApp and app messages to members</td></tr><tr><td>Plan</td><td>Your Churpay plan and invoices</td></tr><tr><td>Support</td><td>Ask Churpay for help</td></tr></tbody></table>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 19 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">Admin</div><h2>Sign-ins for the tablets and the card machine</h2></div></header><div class="steps"><div><i class="num">1</i><span>Open Admin › Access and create device access.</span></div><div><i class="num">2</i><span>Choose the type: Church kiosk (the door), Children’s desk, Visitor desk, or Card machine or phone.</span></div><div><i class="num">3</i><span>Give it a name, such as Main entrance kiosk, a username and a PIN.</span></div><div><i class="num">4</i><span>Sign in on the tablet or card machine with that username and PIN.</span></div></div><p class="note">These sign-ins open only the tablet or the card machine. They cannot open the portal.</p>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The church portal · 20 / 36</span></div>
+    </article>
+    <article class="slide warm dv">
+      <div class="divider"><div><div class="eyebrow">Part 02</div><h1>The apps</h1><p class="lede">The members’ app, and the pastor and admin apps.</p></div><div class="art"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-phone"/></svg></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>21 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-phone"/></svg></span><div><h2>The members’ app</h2><p class="lede">On iPhone and Android, in English, isiZulu and Sesotho.</p></div></header><div class="phones n5"><figure class="fig"><img class="shot ph" src="{{IMG:tm-m-home}}" alt="Home"><figcaption class="label">Home</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-m-give}}" alt="Choose fund and amount"><figcaption class="label">Choose fund and amount</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-m-confirm}}" alt="Confirm the gift"><figcaption class="label">Confirm the gift</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-m-life}}" alt="Church Life"><figcaption class="label">Church Life</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-m-profile}}" alt="Profile"><figcaption class="label">Profile</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The apps · 22 / 36</span></div>
+    </article>
+    <article class="slide warm">
+      <header class="sh"><div><div class="eyebrow">The members’ app</div><h2>What members do on it</h2></div></header><div class="cols c3"><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-gift"/></svg><h3>Give</h3><p>Choose a fund and an amount, once, weekly or monthly, then confirm. The receipt arrives at once.</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-cert"/></svg><h3>Their giving and the 18A certificate</h3><p>Every gift is listed, and the year’s total counts on the certificate.</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-cal"/></svg><h3>Church Life</h3><p>Check in, can’t attend, prayer, what’s on, events, serving, testimonies and their family.</p></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The apps · 23 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">The members’ app</div><h2>Getting members onto the app</h2></div></header><div class="steps"><div><i class="num">1</i><span>In the portal, open Admin › Church. Under Your app link, choose <b>Copy WhatsApp message</b>.</span></div><div><i class="num">2</i><span>Send it to the church’s WhatsApp groups. The link opens the app store, and the app joins your church.</span></div><div><i class="num">3</i><span>On Sunday, put the QR poster on the screen and at the door. The admin app prints QR posters under Sunday.</span></div><div><i class="num">4</i><span>The pastor gives one minute from the front: download, join, and give the first gift in the service.</span></div><div><i class="num">5</i><span>Ushers help at the door. A new visitor checked in at the door tablet is sent the app link.</span></div></div><p class="note">Members without the app can scan the church’s giving QR code and give on the giving page. No download is needed.</p>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The apps · 24 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-chat"/></svg></span><div><h2>The pastor app</h2><p class="lede">The pastor and the admin sign in to the Churpay app with their own account. The app opens on their own Home.</p></div></header><div class="split ps"><div class="txt"><p><b>Home</b> shows this Sunday, what needs the pastor and last Sunday’s numbers. <b>Finance</b> shows the month’s giving and approvals. <b>Care</b> holds prayer requests, visits and calls, and first-time decisions.</p></div><div class="phones n3"><figure class="fig"><img class="shot ph" src="{{IMG:tm-p-home}}" alt="Pastor · Home"><figcaption class="label">Pastor · Home</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-p-finance}}" alt="Pastor · Finance"><figcaption class="label">Pastor · Finance</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-p-care}}" alt="Pastor · Care"><figcaption class="label">Pastor · Care</figcaption></figure></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The apps · 25 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">The pastor and admin apps</div><h2>The admin app</h2></div></header><div class="split ps"><div class="txt"><p><b>Home</b> shows what needs the admin. <b>Money</b> shows giving, the cash count to approve and the next payout. <b>People</b> finds anyone. <b>Sunday</b> opens the door desk and the kids desk on the phone, prints QR posters and lists the church’s tablets.</p></div><div class="phones n3"><figure class="fig"><img class="shot ph" src="{{IMG:tm-a-home}}" alt="Admin · Home"><figcaption class="label">Admin · Home</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-a-money}}" alt="Admin · Money"><figcaption class="label">Admin · Money</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-a-sunday}}" alt="Admin · Sunday"><figcaption class="label">Admin · Sunday</figcaption></figure></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>The apps · 26 / 36</span></div>
+    </article>
+    <article class="slide warm dv">
+      <div class="divider"><div><div class="eyebrow">Part 03</div><h1>Sunday devices</h1><p class="lede">The door and kids tablet, and the card machine.</p></div><div class="art"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-greeter"/></svg></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>27 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-greeter"/></svg></span><div><h2>The door and kids tablet</h2><p class="lede">A tablet at the door or at the kids desk, signed in with its own username and PIN.</p></div></header><div class="split tb"><div class="txt"><div class="rows"><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-badge"/></svg><span><b>Check in</b><small>Members and families. Search by name or phone, choose who is here, check in.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-child"/></svg><span><b>Kids church</b><small>Drop off and pick up children.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-ask"/></svg><span><b>I’m new here</b><small>A visitor writes their name and phone. They are sent the app link.</small></span></div><div><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-cash"/></svg><span><b>Count offering</b><small>For staff, after the service. Two counters and their PINs.</small></span></div></div><p class="note">Each one goes back to the welcome screen by itself. Home, Printer and Sign out are on the top bar.</p></div><figure class="fig"><img class="shot" src="{{IMG:tm-kp-idle}}" alt="Welcome home"><figcaption class="label">Welcome home</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Sunday devices · 28 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">The door and kids tablet</div><h2>Kids church: drop-off</h2></div></header><div class="split"><div class="txt"><div class="steps"><div><i class="num">1</i><span>The parent finds their family and chooses the children staying today.</span></div><div><i class="num">2</i><span>Check in. The printer prints a label for each child and a pickup label with the same code.</span></div><div><i class="num">3</i><span>The child wears their label. The parent keeps the pickup label or the code in the app.</span></div></div></div><figure class="fig"><img class="shot" src="{{IMG:tm-kl-search}}" alt="Check in · who is checking in"><figcaption class="label">Check in · who is checking in</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Sunday devices · 29 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">The door and kids tablet</div><h2>Kids church: the labels</h2></div></header><div class="cols c2"><figure class="fig"><img class="shot" src="{{IMG:tm-kk-children}}" alt="Who’s staying with us today"><figcaption class="label">Who’s staying with us today</figcaption></figure><figure class="fig"><img class="shot" src="{{IMG:tm-kk-done}}" alt="The pickup code"><figcaption class="label">The pickup code</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Sunday devices · 30 / 36</span></div>
+    </article>
+    <article class="slide warm">
+      <header class="sh"><div><div class="eyebrow">The door and kids tablet</div><h2>Pick-up, and setting up the tablet</h2></div></header><div class="cols c2"><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-child"/></svg><h3>Kids church: pick-up</h3><p>A child goes home only with the person who shows the matching code or label, or a person the parent has allowed. The teacher checks the code before the child leaves. If the codes do not match, call the kids leader. Never let a child go with someone you cannot check.</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-greeter"/></svg><h3>Setting up the tablet</h3><p>Install the Churpay app on the tablet and sign in with the tablet’s username and PIN from Admin › Access. Keep it charged and on a stand. Pair the label printer with Printer on the top bar, and print one test label before the service.</p></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Sunday devices · 31 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-machine"/></svg></span><div><h2>The card machine</h2><p class="lede">For members who give by card in the service. The gift lands in Finance with the member’s name.</p></div></header><div class="phones n5"><figure class="fig"><img class="shot ph" src="{{IMG:tm-cm-amount0}}" alt="Fund and amount"><figcaption class="label">Fund and amount</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-cm-who}}" alt="Who is giving"><figcaption class="label">Who is giving</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-cm-tap2}}" alt="Tap, insert or swipe"><figcaption class="label">Tap, insert or swipe</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-cm-done}}" alt="Thank you"><figcaption class="label">Thank you</figcaption></figure><figure class="fig"><img class="shot ph" src="{{IMG:tm-cm-close}}" alt="Close the service"><figcaption class="label">Close the service</figcaption></figure></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Sunday devices · 32 / 36</span></div>
+    </article>
+    <article class="slide ">
+      <header class="sh"><div><div class="eyebrow">The card machine</div><h2>Giving on the card machine</h2></div></header><div class="steps"><div><i class="num">1</i><span>Choose the fund: Tithes, Offering or Building Fund. Type the amount.</span></div><div><i class="num">2</i><span>Find the giver by phone or name. For a visitor, add them, or choose visitor or prefers not to say.</span></div><div><i class="num">3</i><span>The giver taps, inserts or swipes their card.</span></div><div><i class="num">4</i><span>Thank you. The receipt goes to the member on WhatsApp and the app, and the gift counts on their 18A certificate.</span></div><div><i class="num">5</i><span>After the service, close the service on the machine. It shows the card gifts by fund. The money lands in the church’s bank in 1 to 2 days.</span></div></div><p class="note">The usher holds the machine. Never type a member’s card number for them.</p>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Sunday devices · 33 / 36</span></div>
+    </article>
+    <article class="slide warm dv">
+      <div class="divider"><div><div class="eyebrow">Part 04</div><h1>Getting ready</h1><p class="lede">The first-Sunday checklist, and where to get help.</p></div><div class="art"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-checklist"/></svg></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>34 / 36</span></div>
+    </article>
+    <article class="slide warm">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-checklist"/></svg></span><div><h2>First-Sunday checklist</h2><p class="lede">Tick each line before your first Sunday on Churpay.</p></div></header><div class="cols c3"><div class="card ck"><h3>The week before</h3><div class="checks"><div><i></i><span>The church’s bank account is in Admin › Payments</span></div><div><i></i><span>Funds are set up: Tithe, Offering, Building</span></div><div><i></i><span>Service times are in Admin › Church</span></div><div><i></i><span>The member list is in People</span></div><div><i></i><span>The pastor and the admin can sign in, on the portal and the app</span></div><div><i></i><span>Tablet and card machine sign-ins are made in Admin › Access</span></div><div><i></i><span>Kids rooms are in Church Life › Children</span></div><div><i></i><span>The app link is sent to the church’s WhatsApp groups</span></div><div><i></i><span>One test gift is made, and seen in Finance</span></div></div></div><div class="card ck"><h3>Sunday morning</h3><div class="checks"><div><i></i><span>The door tablet is on, charged and signed in</span></div><div><i></i><span>The kids tablet is on, and a test label has printed</span></div><div><i></i><span>The card machine is charged and signed in</span></div><div><i></i><span>The QR poster is on the screen and at the door</span></div><div><i></i><span>Ushers know who holds the card machine</span></div><div><i></i><span>The pastor has one minute for the app in the service</span></div></div></div><div class="card ck"><h3>After the service</h3><div class="checks"><div><i></i><span>Every child has gone home with the right person</span></div><div><i></i><span>Two counters have counted the offering on the tablet</span></div><div><i></i><span>The card machine’s service is closed</span></div><div><i></i><span>The admin has approved the cash count</span></div><div><i></i><span>Visitors are in People, with a follow-up for the week</span></div></div></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Getting ready · 35 / 36</span></div>
+    </article>
+    <article class="slide warm">
+      <header class="sh"><span class="hart"><svg class="o" viewBox="0 0 150 104" aria-hidden="true"><use href="#il-support"/></svg></span><div><h2>Getting help</h2></div></header><div class="cols c3"><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-ask"/></svg><h3>In the portal</h3><p>Admin › Support, or Ask AI on the left.</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-mail"/></svg><h3>Email</h3><p>support@churpay.com</p></div><div class="card"><svg class="o" viewBox="0 0 96 96" aria-hidden="true"><use href="#ob-profile"/></svg><h3>Your Churpay person</h3><p>The person who brought your church onto Churpay helps you through the first weeks.</p></div></div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>Getting ready · 36 / 36</span></div>
+    </article>
+  </div>
+  <div class="dots" id="dots"></div>
+</div>
+<script>
+{{DECK_JS}}
+</script>
+</body>
+</html>
