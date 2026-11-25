@@ -513,6 +513,8 @@
 .sales-crm-field-custom .sales-crm-chat-field,.sales-crm-chat-field{display:grid!important;gap:8px;grid-template-columns:minmax(0,1fr);width:100%}
 .sales-crm-chat-field textarea{width:100%;min-height:96px}
 .sales-crm-chat-how{display:block;font-size:12px;color:var(--muted,#6B7580)}
+/* the name above each further message in a back-and-forth (2026-11-25): reads as the field's own label does */
+.sales-crm-chat-field .sales-crm-turn-label{display:block;margin-top:8px;font-size:14px;font-weight:500;color:var(--ink,#121514)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sales-crm-chat{background:#0B141A}:root:not([data-theme="light"]) .sales-crm-bubble{background:#202C33;color:#E9EDEF}:root:not([data-theme="light"]) .sales-crm-bubble.rep{background:#005C4B}:root:not([data-theme="light"]) .sales-crm-bubble small{color:#8696A0}}
 :root[data-theme="dark"] .sales-crm-chat{background:#0B141A}:root[data-theme="dark"] .sales-crm-bubble{background:#202C33;color:#E9EDEF}:root[data-theme="dark"] .sales-crm-bubble.rep{background:#005C4B}:root[data-theme="dark"] .sales-crm-bubble small{color:#8696A0}
 /* the sales-rep page's own page and card actions are 32px pills, like the owner's (2026-10-19 check found 42px on

@@ -11,6 +11,9 @@ test("the WhatsApp sent window has a Their reply box; the reply window does not 
 
 test("whatever is written there is from the church, and is saved with what was sent", () => {
   const field = crm.slice(crm.indexOf("function replyField(lead, meName){"), crm.indexOf("function photoField(){"));
-  assert.match(field, /parseWaChat\(ta\.value,'CHURCH',lead,meName\)\.map\(function\(m\)\{ m\.from='CHURCH'; return m; \}\)/);
+  assert.match(field, /add\('CHURCH'\);/); // the first box is their reply
+  assert.match(field, /parseWaChat\(t\.ta\.value,t\.from,lead,meName\)\.forEach\(function\(m\)\{ m\.from=t\.from; out\.push\(m\); \}\)/);
+  // a chat goes back and forth: more of what was sent and more replies, kept in the order added ("allow multiple conversions")
+  assert.match(field, /\[\['REP','send',' What you sent next'\],\['CHURCH','message-reply',' Their next reply'\]\]/);
   assert.match(crm, /if\(values\.chat\|\|values\.reply\) body\.chat=\(values\.chat\|\|\[\]\)\.concat\(values\.reply\|\|\[\]\);/);
 });

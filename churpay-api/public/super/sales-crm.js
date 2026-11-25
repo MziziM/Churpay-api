@@ -577,12 +577,21 @@
   /* Their reply, in the same window as the message sent (founder 2026-11-25, on "WhatsApp sent": "why cant we add reply
      here than going to their reply"). Pasted or typed; whatever is written here is from the church. */
   function replyField(lead, meName){
-    var wrap=make('div','sales-crm-chat-field'); var ta=document.createElement('textarea'); ta.rows=3; ta.maxLength=40000;
-    ta.placeholder='Paste or type their reply'; ta.setAttribute('aria-label','Their reply');
-    var prev=make('div','sales-crm-chat-preview'); var chat=[];
-    ta.addEventListener('input',function(){ chat=parseWaChat(ta.value,'CHURCH',lead,meName).map(function(m){ m.from='CHURCH'; return m; }); clear(prev); if(chat.length) prev.appendChild(chatView(chat)); });
-    wrap.appendChild(ta); wrap.appendChild(prev);
-    wrap.read=function(){ return chat.length?chat:null; }; return wrap;
+    // A chat goes back and forth (founder 2026-11-25: "allow multiple conversions"): after their reply the rep adds what
+    // they sent next, then the next reply, as many as the chat had, in order.
+    var wrap=make('div','sales-crm-chat-field'); var turns=[]; var list=make('div','sales-crm-chat-field'); var prev=make('div','sales-crm-chat-preview');
+    function all(){ var out=[]; turns.forEach(function(t){ parseWaChat(t.ta.value,t.from,lead,meName).forEach(function(m){ m.from=t.from; out.push(m); }); }); return out; }
+    function paint(){ clear(prev); var chat=all(); if(chat.length) prev.appendChild(chatView(chat)); }
+    function add(from){ var ta=document.createElement('textarea'); ta.rows=3; ta.maxLength=40000;
+      ta.placeholder=from==='CHURCH'?'Paste or type their reply':'Paste or type what you sent next'; ta.setAttribute('aria-label',from==='CHURCH'?'Their reply':'What you sent next');
+      if(turns.length) list.appendChild(make('span','sales-crm-turn-label',from==='CHURCH'?'Their reply':'What you sent next'));
+      ta.addEventListener('input',paint); list.appendChild(ta); turns.push({from:from,ta:ta}); return ta; }
+    add('CHURCH');
+    var tools=make('div','sales-crm-quick');
+    [['REP','send',' What you sent next'],['CHURCH','message-reply',' Their next reply']].forEach(function(x){ var b=make('button','btn ghost'); b.type='button'; b.appendChild(icon(x[1])); b.appendChild(document.createTextNode(x[2]));
+      b.addEventListener('click',function(){ add(x[0]).focus(); }); tools.appendChild(b); });
+    wrap.appendChild(list); wrap.appendChild(tools); wrap.appendChild(prev);
+    wrap.read=function(){ var chat=all(); return chat.length?chat:null; }; return wrap;
   }
   function photoField(){
     var wrap=make('div','sales-crm-attach-pick'); wrap.appendChild(illoEl('ob-camera')); var input=make('input'); input.type='file'; input.accept='image/*,.heic,.heif'; input.id='salesCrmPhoto'+(++formSeq);
