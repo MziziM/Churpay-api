@@ -151,3 +151,18 @@ test("Company › Strategy shows the strategy for generations to the owner only 
   const company = await readFile(new URL("../public/super/company.js", import.meta.url), "utf8");
   assert.match(company, /LockUI\.planPage\(host,\{path:'\/company\/strategy-plan'/);
 });
+
+test("Company › CP Bank future shows the picture of year five to the owner only (founder 2026-11-25)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../src/routes.super-company.js", import.meta.url), "utf8");
+  assert.match(src, /router\.get\("\/company\/cp-bank-future", requireOwner/);
+  const html = await readFile(new URL("../src/data/cp-bank-future.html", import.meta.url), "utf8");
+  assert.match(html, /CP Bank in year five/);
+  assert.match(html, /not an offer of credit or a financial product/);
+  assert.doesNotMatch(html, /\{\{/, "built, no template markers left");
+  const page = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
+  assert.match(page, /qa-label">CP Bank future</);
+  assert.match(page, /future:\$\('suCoFuture'\)/);
+  const company = await readFile(new URL("../public/super/company.js", import.meta.url), "utf8");
+  assert.match(company, /LockUI\.planPage\(host,\{path:'\/company\/cp-bank-future'/);
+});

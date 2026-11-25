@@ -391,6 +391,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button"><span class="ci"><i class="ti ti-confetti" aria-hidden="true"></i></span><span class="qa-label">Launch</span></button>
       <button type="button"><span class="ci"><i class="ti ti-route" aria-hidden="true"></i></span><span class="qa-label">Strategy</span></button>
       <button type="button"><span class="ci"><i class="ti ti-building-bank" aria-hidden="true"></i></span><span class="qa-label">CP Bank plan</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-sunrise" aria-hidden="true"></i></span><span class="qa-label">CP Bank future</span></button>
     </div>
     <div class="section-page active" data-page="coidentity"><div id="suCoIdentity"></div></div>
     <div class="section-page" data-page="corecord"><div id="suCoRecord"></div></div>
@@ -401,6 +402,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     <div class="section-page" data-page="colaunch"><div id="suCoLaunch"></div></div>
     <div class="section-page" data-page="costrategy"><div id="suCoStrategy"></div></div>
     <div class="section-page" data-page="fincpbankplan"><div id="suFinBank"></div></div>
+    <div class="section-page" data-page="cofuture"><div id="suCoFuture"></div></div>
   </section>
 
   <section class="panel" data-panel="growth">
@@ -3563,7 +3565,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     });
     // Company mounts the first time its tab is open, or Board's (Share raise is a Board pill since 2026-11-10)
     document.addEventListener('click',function(){ window.setTimeout(function(){
-      if(panelActive('company','board')&&window.ChurpayCompany&&window.SalesCrm) ChurpayCompany.mount({identity:$('suCoIdentity'),record:$('suCoRecord'),policies:$('suCoPolicies'),goals:$('suCoGoals'),board:$('suCoBoard'),documents:$('suCoDocuments'),launch:$('suCoLaunch'),shares:$('suCoShares'),strategy:$('suCoStrategy')});
+      if(panelActive('company','board')&&window.ChurpayCompany&&window.SalesCrm) ChurpayCompany.mount({identity:$('suCoIdentity'),record:$('suCoRecord'),policies:$('suCoPolicies'),goals:$('suCoGoals'),board:$('suCoBoard'),documents:$('suCoDocuments'),launch:$('suCoLaunch'),shares:$('suCoShares'),strategy:$('suCoStrategy'),future:$('suCoFuture')});
     },60); });
     // Admin › Staff access loads each time its pill is opened
     document.addEventListener('click',function(ev){

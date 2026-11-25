@@ -76,7 +76,9 @@
   function renderLaunch(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/launch-plan',title:'Launch 2027'}); }
   function renderShares(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/share-raise-plan',title:'Share raise',sub:'Selling Churpay shares from R1 000 each · draft 1 · general information, not legal or investment advice'}); }
   function renderStrategy(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/strategy-plan',title:'Strategy',sub:'How Churpay lasts for generations serving God\'s people · draft 1 · 6 decisions for you'}); }
-  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); renderLaunch(hosts.launch); renderShares(hosts.shares); renderStrategy(hosts.strategy); }
+  // CP Bank future (founder 2026-11-25): CP Bank as it is meant to stand in year five, beside the plan; owner only
+  function renderFuture(host){ if(host&&window.LockUI) LockUI.planPage(host,{path:'/company/cp-bank-future',title:'CP Bank future'}); }
+  function renderAll(){ renderIdentity(hosts.identity); renderRecord(hosts.record); renderPolicies(hosts.policies); renderGoals(hosts.goals); renderBoard(hosts.board); renderDocuments(hosts.documents); renderLaunch(hosts.launch); renderShares(hosts.shares); renderStrategy(hosts.strategy); renderFuture(hosts.future); }
 
   /* ---- Who we are ---- */
   var VALUE_ILLO=[/church|first/i,'ob-church',/account|money|rand/i,'ob-statement',/respect|people|member/i,'ob-people',/ethic|honest|data/i,'ob-cert'];

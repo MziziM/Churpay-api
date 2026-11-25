@@ -20,6 +20,9 @@ const LAUNCH_PLAN = readFileSync(new URL("./data/launch-plan.html", import.meta.
 const SHARE_RAISE_PLAN = readFileSync(new URL("./data/share-raise-plan.html", import.meta.url), "utf8");
 // brand/documents/strategy-generations.src.html, the same way (founder 2026-10-22: 'strategy … for generations to generations')
 const STRATEGY_PLAN = readFileSync(new URL("./data/strategy-plan.html", import.meta.url), "utf8");
+// brand/documents/cp-bank-future.src.html, the same way (founder 2026-11-25: 'in cp bank lets create website like lesaka
+// but showing our future' → a page inside the owner portal, private): CP Bank as it is meant to stand in year five
+const CP_BANK_FUTURE = readFileSync(new URL("./data/cp-bank-future.html", import.meta.url), "utf8");
 // brand/documents/nevermiss-campaign.src.html, shown in Growth › Social (founder 2026-10-25: 'remove old social and add
 // nevermiss campaign'; it replaced the 90-day social plan), owner only
 const SOCIAL_PLAN = readFileSync(new URL("./data/social-plan.html", import.meta.url), "utf8");
@@ -221,6 +224,7 @@ export function createCompanyRouter({ db, requireSuperRole }) {
   router.get("/company/launch-plan", requireOwner, (req, res) => res.json(planResponse(LAUNCH_PLAN, req)));
   router.get("/company/share-raise-plan", requireOwner, (req, res) => res.json(planResponse(SHARE_RAISE_PLAN, req)));
   router.get("/company/strategy-plan", requireOwner, (req, res) => res.json(planResponse(STRATEGY_PLAN, req)));
+  router.get("/company/cp-bank-future", requireOwner, (req, res) => res.json(planResponse(CP_BANK_FUTURE, req)));
   router.get("/growth/social-plan", requireOwner, (req, res) => res.json(planResponse(SOCIAL_PLAN, req)));
   router.get("/growth/brand-brief", requireOwner, (req, res) => res.json(planResponse(BRAND_BRIEF, req)));
   router.get("/company", requireOwner, wrap(async (req, res) => {
