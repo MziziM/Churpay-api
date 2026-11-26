@@ -1,28 +1,40 @@
 ---
 // The 1200×630 link-preview picture (public/og/sunday.png) is a screenshot of this page.
 // To remake it: copy this file to src/pages/og-card.astro, run scripts/make-og-image.sh, then remove the copy.
-import '../styles/tokens.css';
-import '../styles/site.css';
-import Sprite from '../components/Sprite.astro';
+// New look (founder 2026-11-25: "can the link show new ui/ux" → "all links"): the home page's own hero on paper,
+// the PrintPOS and the app's Give screen, in place of the old street drawing. The same picture is the server's
+// default for shared links (churpay-api/public/assets/brand/churpay-share-1200x630.png): copy it there too.
 ---
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>og</title></head>
 <body class="og">
-  <Sprite />
   <div class="og-card">
-    <img class="og-logo" src="/assets/brand/churpay-wordmark.png" alt="" />
-    <h1>Sunday,<br /><b>sorted.</b></h1>
-    <p>Giving software for South African churches. From the car park to the 18A certificate.</p>
-    <div class="og-street"><svg viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#il-hero" /></svg></div>
+    <div class="og-txt">
+      <img class="og-logo" src="/assets/brand/churpay-wordmark.png" alt="" />
+      <h1>Sunday,<br /><b>sorted.</b></h1>
+      <p>Giving software for South African churches. From the car park to the 18A certificate.</p>
+    </div>
+    <div class="og-stage"><div class="og-pair">
+      <img class="og-pos" src="/img/home/printpos.webp" alt="" />
+      <div class="og-mock"><img class="frame" src="/img/home/iphone-clean.png" alt="" /><div class="scr"><img src="/img/home/s-give.jpg" alt="" /></div><div class="isl"></div></div>
+    </div></div>
   </div>
 </body></html>
 <style is:global>
-body.og{margin:0;background:#fff}
-.og-card{position:relative;width:1200px;height:630px;overflow:hidden;box-sizing:border-box;padding:56px 64px 0}
-.og-logo{height:46px;width:auto;display:block}
-.og-card h1{font-size:124px;font-weight:300;line-height:.98;letter-spacing:-.035em;margin:48px 0 0;max-width:none}
+@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 900;font-style:normal}
+body.og{margin:0;background:#F4F5F3}
+.og-card{position:relative;width:1200px;height:630px;overflow:hidden;box-sizing:border-box;background:#F4F5F3;color:#121514;font-family:"Figtree",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.og-txt{position:absolute;left:64px;top:56px;width:520px}
+.og-logo{height:44px;width:auto;display:block}
+.og-card h1{font-size:124px;font-weight:300;line-height:.98;letter-spacing:-.035em;margin:52px 0 0;max-width:none}
 .og-card h1 b{font-weight:500}
-.og-card p{font-size:26px;line-height:1.35;color:var(--muted);max-width:24ch;margin:34px 0 0}
-.og-street{position:absolute;right:0;top:40px;bottom:0;width:590px;border-radius:44px 0 0 0;overflow:hidden;background:var(--art-sky)}
-.og-street svg{position:absolute;inset:0;width:100%;height:100%}
+.og-card p{font-size:26px;line-height:1.35;color:#5B6360;max-width:24ch;margin:34px 0 0}
+.og-stage{position:absolute;right:0;top:40px;bottom:0;width:590px;border-radius:44px 0 0 0;background:#EAEAEA;overflow:hidden}
+.og-pair{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-end;gap:6px;padding:0 10px}
+.og-pos{width:300px;height:auto;flex:none;align-self:flex-end;margin-bottom:-6px}
+.og-mock{position:relative;width:252px;flex:none;align-self:flex-start;margin-top:40px;container-type:inline-size;filter:drop-shadow(0 30px 36px rgba(18,21,20,.22))}
+.og-mock .frame{display:block;width:100%;height:auto}
+.og-mock .scr{position:absolute;left:6.3%;top:2.85%;width:88.4%;height:94.6%;border-radius:11.7cqw;overflow:hidden;background:#F7F8F8}
+.og-mock .scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.og-mock .isl{position:absolute;left:36.8%;top:4.3%;width:27.5%;height:4%;border-radius:999px;background:#000}
 </style>

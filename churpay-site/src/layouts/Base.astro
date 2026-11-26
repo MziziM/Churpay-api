@@ -7,7 +7,7 @@ import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import Motion from '../components/Motion.astro';
 import CookieBar from '../components/CookieBar.astro';
-const { title = 'Churpay · Church giving app for South African churches', description = 'Online giving for South African churches: members tithe by card or phone, the church gets the records, cash counts and Section 18A certificates. Sunday, sorted.', image = '/og/sunday.png?v=2', noindex = false, jsonld = [] } = Astro.props;
+const { title = 'Churpay · Church giving app for South African churches', description = 'Online giving for South African churches: members tithe by card or phone, the church gets the records, cash counts and Section 18A certificates. Sunday, sorted.', image = '/og/sunday.png?v=3', noindex = false, jsonld = [] } = Astro.props;
 // Who Churpay is, on every page; a page adds its own entries (the app page adds the app) through `jsonld`.
 const schema = [
   { '@context': 'https://schema.org', '@type': 'Organization', name: 'Churpay', url: 'https://churpay.com', logo: new URL('/assets/brand/churpay-auth-icon.png', Astro.site).href, areaServed: 'ZA', email: 'support@churpay.com' },

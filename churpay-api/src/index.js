@@ -533,7 +533,9 @@ const GIVE_PAGE_PATH = path.join(PUBLIC_DIR, "give.html");
 const ORDER_PAGE_PATH = path.join(PUBLIC_DIR, "order.html");
 const EVENT_REGISTER_PAGE_PATH = path.join(PUBLIC_DIR, "event-register.html");
 const FORMS_PAGE_PATH = path.join(PUBLIC_DIR, "forms.html");
-const DEFAULT_SHARE_IMAGE_PATH = "/assets/brand/churpay-portal-splash-1024x500.png?v=20260514portalbrand1";
+// the picture a shared link shows when the page has none of its own: the new look (founder 2026-11-25: "can the link
+// show new ui/ux" → "all links"; his yes 2026-11-26)
+const DEFAULT_SHARE_IMAGE_PATH = "/assets/brand/churpay-share-1200x630.png?v=20261126";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOB_EMPLOYMENT_TYPE_LABELS = {
   FULL_TIME: "Full-time",
