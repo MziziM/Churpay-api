@@ -988,6 +988,47 @@ async function openExternalDonationCheckout(url) {
   }
 }
 
+// Hide or show the amount given (founder 2026-11-26: "on amount given on member app can we add eye that can hide or
+// show the amount"). One choice for the whole app, kept on the phone: an eye beside "Given this year" on Home, Give
+// and Giving history. Hidden, the amount reads "R ••••"; the gifts themselves are untouched.
+const GIVEN_HIDDEN_KEY = "churpay.member.givenHidden";
+const GIVEN_HIDDEN_WORD = "R \u2022\u2022\u2022\u2022";
+const givenHiddenStore = { value: false, loaded: false, subs: new Set() };
+function useGivenHidden() {
+  const [hidden, setHidden] = useState(givenHiddenStore.value);
+  useEffect(() => {
+    givenHiddenStore.subs.add(setHidden);
+    if (!givenHiddenStore.loaded) {
+      givenHiddenStore.loaded = true;
+      AsyncStorage.getItem(GIVEN_HIDDEN_KEY)
+        .then((raw) => { if (raw === "1") { givenHiddenStore.value = true; givenHiddenStore.subs.forEach((fn) => fn(true)); } })
+        .catch(() => {});
+    } else if (givenHiddenStore.value !== hidden) setHidden(givenHiddenStore.value);
+    return () => { givenHiddenStore.subs.delete(setHidden); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = useCallback(() => {
+    const next = !givenHiddenStore.value;
+    givenHiddenStore.value = next;
+    givenHiddenStore.subs.forEach((fn) => fn(next));
+    AsyncStorage.setItem(GIVEN_HIDDEN_KEY, next ? "1" : "0").catch(() => {});
+  }, []);
+  return [hidden, toggle];
+}
+function GivenEye({ hidden, onToggle, color, size = 18 }) {
+  const { t } = useI18n();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={hidden ? t("Show amount") : t("Hide amount")}
+      onPress={onToggle}
+      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, paddingHorizontal: 2 })}
+    >
+      <Ionicons name={hidden ? "eye-off-outline" : "eye-outline"} size={size} color={color} />
+    </Pressable>
+  );
+}
+
 // One answer to "Given this year" everywhere (Home, Transactions, Profile): gifts the church has actually received
 // (paid online or counted cash — a cash gift that is only recorded or prepared is still a pledge) dated this calendar
 // year by the service date, else the day it was made.
@@ -7101,6 +7142,7 @@ function JoinChurchScreen({ navigation, route }) {
 }
 
 function IosGivingLinkScreen({ navigation }) {
+  const [givenHidden, toggleGivenHidden] = useGivenHidden(); // the eye beside the amount given (2026-11-26)
   const { spacing, palette, typography, radius, scheme, art } = useTheme();
   const { t } = useI18n();
   const { profile, token, refreshProfile } = useContext(AuthContext);
@@ -7256,7 +7298,10 @@ function IosGivingLinkScreen({ navigation }) {
         <SunsetIllo id="ob-cert" width={ui(40)} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
           <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGivenIos)}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8) }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{givenHidden ? GIVEN_HIDDEN_WORD : money(totalGivenIos)}</Text>
+            <GivenEye hidden={givenHidden} onToggle={toggleGivenHidden} color={palette.faint} size={ui(16)} />
+          </View>
         </View>
         {totalGivenIos > 0 ? <SunsetStatus kind="soft">{t("18A in Feb")}</SunsetStatus> : null}
         <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} />
@@ -7345,6 +7390,7 @@ function StayUpdatedSheet({ state, busy, onWhatsApp, onNotifications, onLater })
 
 
 function GiveScreen({ navigation, route }) {
+  const [givenHidden, toggleGivenHidden] = useGivenHidden(); // the eye beside the amount given (2026-11-26)
   const isTabletLayout = useIsTablet();
   // "Giving at": a church with two or more branches lets the member say which branch this gift is for
   const [branches, setBranches] = useState([]);
@@ -8150,7 +8196,10 @@ function GiveScreen({ navigation, route }) {
     <SunsetIllo id="ob-cert" width={ui(40)} />
     <View style={{ flex: 1, minWidth: ui(0) }}>
       <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
-      <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGiven)}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8) }}>
+        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{givenHidden ? GIVEN_HIDDEN_WORD : money(totalGiven)}</Text>
+        <GivenEye hidden={givenHidden} onToggle={toggleGivenHidden} color={memberPalette.faint} size={ui(16)} />
+      </View>
     </View>
     {totalGiven > 0 ? <SunsetStatus kind="soft">{t("18A in Feb")}</SunsetStatus> : null}
     <Ionicons name="chevron-forward" size={ui(16)} color={memberPalette.faint} />
@@ -8232,9 +8281,12 @@ function GiveScreen({ navigation, route }) {
           buttons), and Profile has a Giving history row too. */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: nls(8), paddingHorizontal: nls(2) }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>
-            {t("Given this year")} <Text style={{ fontFamily: NLF.semibold, color: NLC.ink }}>{money(totalGiven)}</Text>
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: nls(8) }}>
+            <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>
+              {t("Given this year")} <Text style={{ fontFamily: NLF.semibold, color: NLC.ink }}>{givenHidden ? GIVEN_HIDDEN_WORD : money(totalGiven)}</Text>
+            </Text>
+            <GivenEye hidden={givenHidden} onToggle={toggleGivenHidden} color={NLC.muted} size={nls(17)} />
+          </View>
           {totalGiven > 0 ? <Text style={{ fontFamily: NLF.regular, fontSize: nls(13), color: NLC.muted }}>{t("18A in Feb")}</Text> : null}
         </View>
         <NL.SmallButton onPress={() => navigation.navigate("MemberTransactions")}>{t("Giving history")}</NL.SmallButton>
@@ -13953,6 +14005,7 @@ function CashReceiptScreen({ navigation, route }) {
 }
 
 function MemberTransactionsScreen({ navigation }) {
+  const [givenHidden, toggleGivenHidden] = useGivenHidden(); // the eye beside the amount given (2026-11-26)
   const isTabletLayout = useIsTablet();
   const { spacing, palette, art } = useTheme();
   const { t } = useI18n();
@@ -14037,7 +14090,8 @@ function MemberTransactionsScreen({ navigation }) {
   // artifact Transactions: "Given this year" as a row in a card, with the 18A month under it
   const givenThisYearPanel = (
     <NL.Card>
-      <NL.Row first illo="ob-cert" title={t("Given this year")} detail={givenThisYear > 0 ? `${money(givenThisYear)} · ${t("18A in February")}` : money(givenThisYear)} />
+      <NL.Row first illo="ob-cert" title={t("Given this year")} detail={givenHidden ? GIVEN_HIDDEN_WORD : givenThisYear > 0 ? `${money(givenThisYear)} · ${t("18A in February")}` : money(givenThisYear)}
+        right={<GivenEye hidden={givenHidden} onToggle={toggleGivenHidden} color={NLC.muted} size={nls(18)} />} />
     </NL.Card>
   );
   const whereItWentPanel = fundTotals.length ? (

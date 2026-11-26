@@ -2850,5 +2850,7 @@
   "Nothing on this day": "Akukho lutho ngalolu suku",
   "Previous week": "Iviki eledlule",
   "Next week": "Iviki elizayo",
-  "Free {from} to {to}": "Ukhululekile {from} kuya ku-{to}"
+  "Free {from} to {to}": "Ukhululekile {from} kuya ku-{to}",
+  "Hide amount": "Fihla inani",
+  "Show amount": "Bonisa inani"
 }

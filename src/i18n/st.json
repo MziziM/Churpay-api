@@ -2850,5 +2850,7 @@
   "Nothing on this day": "Ha ho letho letsatsing lena",
   "Previous week": "Beke e fetileng",
   "Next week": "Beke e tlang",
-  "Free {from} to {to}": "O lokolohile {from} ho isa {to}"
+  "Free {from} to {to}": "O lokolohile {from} ho isa {to}",
+  "Hide amount": "Pata chelete",
+  "Show amount": "Bontsha chelete"
 }

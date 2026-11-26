@@ -2850,5 +2850,7 @@
   "Nothing on this day": "Nothing on this day",
   "Previous week": "Previous week",
   "Next week": "Next week",
-  "Free {from} to {to}": "Free {from} to {to}"
+  "Free {from} to {to}": "Free {from} to {to}",
+  "Hide amount": "Hide amount",
+  "Show amount": "Show amount"
 }
