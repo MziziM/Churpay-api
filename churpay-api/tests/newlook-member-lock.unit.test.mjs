@@ -50,7 +50,8 @@ test("the sign-in form: church top and just Sign in", () => {
 });
 
 test("What's on shows the church's photos and posters on its rows", () => {
-  assert.match(calendar, /image=\{item\.imageUrl \|\| undefined\}/);
+  // 2026-11-26: its own poster, else the poster the church runs on all services (pictureOf)
+  assert.match(calendar, /image=\{pictureOf\(item\) \|\| undefined\}/);
   assert.match(parts, /\{image \? \(\s*<Image source=\{\{ uri: image \}\}/);
 });
 
