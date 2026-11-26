@@ -107,3 +107,18 @@ test("the portal calendar's Month view is the members' form, and nothing it did 
   assert.match(portal, /window\.BetaServiceEdit = function\(values\)\{/);
   assert.match(page, /<b>Poster for all services<\/b>/);
 });
+
+// Founder 2026-11-26: "push notification should show also the images, android, iphone and hauwei".
+test("the iPhone app carries the extension that fetches the picture for a push", () => {
+  const swift = read("../ios/NotificationService/NotificationService.swift");
+  assert.match(swift, /class NotificationService: UNNotificationServiceExtension/);
+  assert.match(swift, /\(body\["_richContent"\] as\? \[String: Any\]\)\?\["image"\]/); // where Expo's push service puts richContent.image
+  assert.match(swift, /text\.lowercased\(\)\.hasPrefix\("https:\/\/"\)/);
+  assert.match(swift, /override func serviceExtensionTimeWillExpire\(\)/); // the words are shown even if the picture is slow
+  const plist = read("../ios/NotificationService/Info.plist");
+  assert.match(plist, /<string>com\.apple\.usernotifications\.service<\/string>/);
+  const project = read("../ios/churpaydemo.xcodeproj/project.pbxproj");
+  assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = com\.churgroup\.churpaydemo\.NotificationService;/);
+  assert.match(project, /Embed Foundation Extensions/);
+  assert.match(project, /NotificationService\.appex in Embed Foundation Extensions/);
+});

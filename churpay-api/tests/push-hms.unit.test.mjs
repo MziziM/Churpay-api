@@ -73,3 +73,40 @@ test("project credentials send through the project address", async () => {
   assert.match(f.calls[1].url, /\/v2\/101653523865598266\/messages:send$/);
   for (const k of ["HMS_APP_ID", "HMS_APP_SECRET", "HMS_CLIENT_ID", "HMS_PROJECT_ID"]) delete process.env[k];
 });
+
+// Founder 2026-11-26: "push notification should show also the images, android, iphone and hauwei".
+test("a poster goes to Huawei phones as the notification's picture, https only", async () => {
+  process.env.HMS_APP_ID = "123456"; process.env.HMS_APP_SECRET = "secret";
+  _resetHmsTokenCacheForTests();
+  const f = fakeHuawei({ code: "80000000", msg: "Success" });
+  const r = await sendHmsPushMessages({ tokens: [T1], title: "Sunday service is tomorrow", body: "Are you coming?", image: "https://api.churpay.com/api/public/church-life/services/x/poster?v=1" }, { fetchImpl: f.fetchImpl });
+  assert.equal(r.sent, 1);
+  const sends = f.calls.filter((c) => c.url.includes("push-api"));
+  assert.equal(sends.length, 1);
+  assert.equal(JSON.parse(sends[0].body).message.android.notification.image, "https://api.churpay.com/api/public/church-life/services/x/poster?v=1");
+  // anything that is not a plain https address is left off
+  const g = fakeHuawei({ code: "80000000" });
+  await sendHmsPushMessages({ tokens: [T1], title: "T", body: "B", image: "http://x/a.jpg" }, { fetchImpl: g.fetchImpl });
+  assert.equal("image" in JSON.parse(g.calls.find((c) => c.url.includes("push-api")).body).message.android.notification, false);
+});
+
+test("if Huawei refuses the message with the picture, the words still arrive without it", async () => {
+  process.env.HMS_APP_ID = "123456"; process.env.HMS_APP_SECRET = "secret";
+  _resetHmsTokenCacheForTests();
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), body: init.body });
+    if (String(url).includes("oauth-login")) return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }), { status: 200 });
+    const hasPicture = "image" in JSON.parse(init.body).message.android.notification;
+    return new Response(JSON.stringify(hasPicture ? { code: "80100003", msg: "Incorrect message structure" } : { code: "80000000" }), { status: hasPicture ? 400 : 200 });
+  };
+  const r = await sendHmsPushMessages({ tokens: [T1], title: "T", body: "B", image: "https://x.example/p.jpg" }, { fetchImpl });
+  assert.equal(r.sent, 1); assert.equal(r.failed, 0);
+  assert.equal(calls.filter((c) => c.url.includes("push-api")).length, 2);
+});
+
+test("the server hands the picture to Huawei and asks an iPhone to fetch it", () => {
+  const notif = fs.readFileSync(new URL("../src/notifications.js", import.meta.url), "utf8");
+  assert.match(notif, /sendHmsPushMessages\(\{ tokens, title: notification\.title, body: notification\.body, data, image: pushImageUrl\(data\.imageUrl\) \}\)/);
+  assert.match(notif, /if \(row\.platform !== "android"\) message\.mutableContent = true;/);
+});

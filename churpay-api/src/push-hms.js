@@ -34,7 +34,11 @@ async function accessToken(fetchImpl) {
  * retryable, reason }. Huawei answers 80000000 (all sent), 80100000 (some tokens refused, listed as illegal_tokens) or
  * 80300007 (every token is invalid).
  */
-export async function sendHmsPushMessages({ tokens, title, body, data = {} }, { fetchImpl = fetch } = {}) {
+export async function sendHmsPushMessages({ tokens, title, body, data = {}, image = null }, { fetchImpl = fetch } = {}) {
+  // A poster on the notification (founder 2026-11-26: "push notification should show also the images, android, iphone
+  // and hauwei"). Only a plain https address goes to Huawei. If Huawei refuses the message with the picture for any
+  // reason other than a bad token, the same message goes again without it: the words must always arrive.
+  const picture = /^https:\/\/[^\s"'<>]{4,600}$/.test(String(image || "").trim()) ? String(image).trim() : null;
   const stored = [...new Set((tokens || []).filter(isHmsPushToken))];
   const out = { sent: 0, failed: 0, invalidTokens: [], retryable: false, reason: null };
   if (!stored.length) return { ...out, reason: "NO_HMS_TOKENS" };
@@ -44,20 +48,26 @@ export async function sendHmsPushMessages({ tokens, title, body, data = {} }, { 
     const batch = stored.slice(i, i + MAX_TOKENS_PER_SEND);
     try {
       const auth = await accessToken(fetchImpl);
-      const res = await fetchImpl(sendUrl(String(process.env.HMS_APP_ID).trim()), {
-        method: "POST",
-        headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          validate_only: false,
-          message: {
-            data: JSON.stringify(data || {}),
-            notification: { title: String(title || "").slice(0, 120), body: String(body || "").slice(0, 500) },
-            android: { urgency: "HIGH", notification: { click_action: { type: 3 }, default_sound: true, importance: "NORMAL" } },
-            token: batch.map(raw),
-          },
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
+      const post = async (withPicture) => {
+        const r = await fetchImpl(sendUrl(String(process.env.HMS_APP_ID).trim()), {
+          method: "POST",
+          headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            validate_only: false,
+            message: {
+              data: JSON.stringify(data || {}),
+              notification: { title: String(title || "").slice(0, 120), body: String(body || "").slice(0, 500) },
+              android: { urgency: "HIGH", notification: { click_action: { type: 3 }, default_sound: true, importance: "NORMAL", ...(withPicture ? { image: picture } : {}) } },
+              token: batch.map(raw),
+            },
+          }),
+        });
+        return { res: r, json: await r.json().catch(() => ({})) };
+      };
+      let { res, json } = await post(!!picture);
+      if (picture && !["80000000", "80100000", "80300007"].includes(String(json.code || "")) && res.status !== 401 && res.status < 500) {
+        ({ res, json } = await post(false));
+      }
       const code = String(json.code || "");
       if (res.status === 401) cached = null; // a stale sign-in: the next send signs in again
       if (code === "80000000") { out.sent += batch.length; continue; }

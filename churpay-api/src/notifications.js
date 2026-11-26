@@ -353,7 +353,7 @@ async function sendHmsPushForNotification(notification) {
   const tokens = rows.map((r) => String(r.token || "")).filter(isHmsPushToken);
   if (!tokens.length) return null;
   const data = { notificationId: notification.id, type: notification.type, ...(notification.data || {}) };
-  const r = await sendHmsPushMessages({ tokens, title: notification.title, body: notification.body, data });
+  const r = await sendHmsPushMessages({ tokens, title: notification.title, body: notification.body, data, image: pushImageUrl(data.imageUrl) });
   if (r.invalidTokens.length) await db.none("update push_tokens set revoked_at=now() where token = any($1::text[])", [r.invalidTokens]);
   if (r.sent > 0) await db.none("update notifications set push_sent_at=coalesce(push_sent_at, now()) where id=$1", [notification.id]);
   return { ok: r.sent > 0 || r.failed === 0, provider: "hms", sent: r.sent, attempted: tokens.length, invalid: r.invalidTokens.length, staleRevoked: 0,
@@ -471,6 +471,8 @@ async function sendExpoPushForNotification(notification) {
     // once the app is built with a notification service extension, and until then simply shows the words.
     if (pushImage) {
       message.richContent = { image: pushImage };
+      // an iPhone hands the notification to the app's service extension, which fetches the picture, only when asked to
+      if (row.platform !== "android") message.mutableContent = true;
     }
     return message;
   });

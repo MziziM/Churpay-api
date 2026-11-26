@@ -8,24 +8,55 @@
 
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		1E745A0A8E37F8A69F0D846F /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47DABA134478E9F45F117823 /* NotificationService.swift */; };
 		2CBF7600437646027E342EB1 /* libPods-churpaydemo.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 2B999194A749558C904858BC /* libPods-churpaydemo.a */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
+		4D48D721FD8D03C61ACDA0A6 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B2BDDB493F4396DFD64D3BE8 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		56BFCF482B5F39401F256B6D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AFFC32C47B6F93A823C61E82 /* PrivacyInfo.xcprivacy */; };
+		5FA1884E6211A3D122E74881 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 01A6BDB96B2C055CE93B7287 /* Foundation.framework */; };
 		76894423FF860B5A414BA9D5 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C8F9980C3D9AF692F13FBCC /* ExpoModulesProvider.swift */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		74C4DA354D9281F2D94FB724 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A60AAE4C473E2B516634CE2B;
+			remoteInfo = NotificationService;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		747DD7BEC266B28FCD44E76E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4D48D721FD8D03C61ACDA0A6 /* NotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		01A6BDB96B2C055CE93B7287 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		13B07F961A680F5B00A75B9A /* churpaydemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = churpaydemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = churpaydemo/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = churpaydemo/Info.plist; sourceTree = "<group>"; };
 		2B999194A749558C904858BC /* libPods-churpaydemo.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-churpaydemo.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		47DABA134478E9F45F117823 /* NotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		48AB01332561DF0287EE48F5 /* Pods-churpaydemo.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-churpaydemo.debug.xcconfig"; path = "Target Support Files/Pods-churpaydemo/Pods-churpaydemo.debug.xcconfig"; sourceTree = "<group>"; };
 		7C8F9980C3D9AF692F13FBCC /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-churpaydemo/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		9434BEB84F28DCC28781E340 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		983A02379BFDE158904B1A35 /* Pods-churpaydemo.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-churpaydemo.release.xcconfig"; path = "Target Support Files/Pods-churpaydemo/Pods-churpaydemo.release.xcconfig"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = churpaydemo/SplashScreen.storyboard; sourceTree = "<group>"; };
 		AFFC32C47B6F93A823C61E82 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = churpaydemo/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B2BDDB493F4396DFD64D3BE8 /* NotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = churpaydemo/AppDelegate.swift; sourceTree = "<group>"; };
@@ -38,6 +69,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				2CBF7600437646027E342EB1 /* libPods-churpaydemo.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DAAB7EF02599315908CCCE39 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5FA1884E6211A3D122E74881 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -63,6 +102,7 @@
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				2B999194A749558C904858BC /* libPods-churpaydemo.a */,
+				B68EAA3EF9F3EC79A78C75A5 /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -101,6 +141,7 @@
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				3D8327FB2AA2EB514528B7BD /* Pods */,
 				B908A5D1B427DB585C70429D /* ExpoModulesProviders */,
+				EE745309B6DD476533CB3CC0 /* NotificationService */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -111,8 +152,17 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* churpaydemo.app */,
+				B2BDDB493F4396DFD64D3BE8 /* NotificationService.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		B68EAA3EF9F3EC79A78C75A5 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				01A6BDB96B2C055CE93B7287 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		B908A5D1B427DB585C70429D /* ExpoModulesProviders */ = {
@@ -132,6 +182,16 @@
 			path = churpaydemo/Supporting;
 			sourceTree = "<group>";
 		};
+		EE745309B6DD476533CB3CC0 /* NotificationService */ = {
+			isa = PBXGroup;
+			children = (
+				47DABA134478E9F45F117823 /* NotificationService.swift */,
+				9434BEB84F28DCC28781E340 /* Info.plist */,
+			);
+			name = NotificationService;
+			path = NotificationService;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -144,6 +204,7 @@
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
+				747DD7BEC266B28FCD44E76E /* Embed Foundation Extensions */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
 				2C3E065349D06D0A77F4C32E /* [CP] Embed Pods Frameworks */,
@@ -151,11 +212,29 @@
 			buildRules = (
 			);
 			dependencies = (
+				3662C18893DC9B219F1B6C7E /* PBXTargetDependency */,
 			);
 			name = churpaydemo;
 			productName = churpaydemo;
 			productReference = 13B07F961A680F5B00A75B9A /* churpaydemo.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A60AAE4C473E2B516634CE2B /* NotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2F357FCA2CB513FDE79155EF /* Build configuration list for PBXNativeTarget "NotificationService" */;
+			buildPhases = (
+				D04A2FE3520159EC8E401D75 /* Sources */,
+				DAAB7EF02599315908CCCE39 /* Frameworks */,
+				CE4864A4C0FF2122D555FC73 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotificationService;
+			productName = NotificationService;
+			productReference = B2BDDB493F4396DFD64D3BE8 /* NotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -184,6 +263,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* churpaydemo */,
+				A60AAE4C473E2B516634CE2B /* NotificationService */,
 			);
 		};
 /* End PBXProject section */
@@ -197,6 +277,13 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
 				56BFCF482B5F39401F256B6D /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CE4864A4C0FF2122D555FC73 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -346,7 +433,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D04A2FE3520159EC8E401D75 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1E745A0A8E37F8A69F0D846F /* NotificationService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3662C18893DC9B219F1B6C7E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = NotificationService;
+			target = A60AAE4C473E2B516634CE2B /* NotificationService */;
+			targetProxy = 74C4DA354D9281F2D94FB724 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -533,6 +637,51 @@
 			};
 			name = Release;
 		};
+		EED885A22442DC0632FA0480 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.churgroup.churpaydemo.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F6DD45418E74B7832EB58C28 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.churgroup.churpaydemo.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -541,6 +690,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2F357FCA2CB513FDE79155EF /* Build configuration list for PBXNativeTarget "NotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6DD45418E74B7832EB58C28 /* Release */,
+				EED885A22442DC0632FA0480 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
