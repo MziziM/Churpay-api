@@ -42,6 +42,10 @@ const longDay = (iso, t) => {
   return `${t(DAY_NAMES[d.getDay()])} ${d.getDate()} ${t(MONTHS[d.getMonth()])}`;
 };
 
+// The picture of one thing on the calendar: its own poster, else the poster the church runs on all services
+// (founder 2026-11-26). "Coming up" reads imageUrl only, so that poster stands there once, not once per Sunday.
+export const pictureOf = (item) => (item && (item.imageUrl || item.allServicesImageUrl)) || null;
+
 const monthOf = (date) => Number(String(date || "").slice(5, 7)) - 1;
 const dayOf = (date) => String(date || "").slice(8, 10);
 const todayIso = () => {
@@ -191,7 +195,9 @@ export function CalendarScreen({ navigation, route }) {
     return map;
   }, [pastorItems]);
   const weeks = useMemo(() => monthWeeks(year, month), [year, month]);
-  const posters = useMemo(() => items.filter((i) => i.imageUrl && String(i.date || "") >= today).slice(0, 8), [items, today]);
+  // What is coming, first: its poster where the church gave one, our own drawing where it did not (founder 2026-11-26:
+  // "use our illustrations when no poster").
+  const posters = useMemo(() => items.filter((i) => String(i.date || "") >= today).slice(0, 8), [items, today]);
   const dayItems = byDay.get(picked) || [];
   const dayPastors = pastorByDay.get(picked) || [];
   const stepMonth = (by) => {
@@ -204,7 +210,7 @@ export function CalendarScreen({ navigation, route }) {
   const pick = (item) => { setOpen(item); };
   const share = (item) => {
     const lines = [item.title, `${longDay(item.date, t)}${item.time ? ` · ${item.time}` : ""}`, item.isOnline ? t("Online") : item.venue].filter(Boolean);
-    Share.share({ message: lines.join("\n"), ...(item.imageUrl ? { url: item.imageUrl } : {}) }).catch(() => {});
+    Share.share({ message: lines.join("\n"), ...(pictureOf(item) ? { url: pictureOf(item) } : {}) }).catch(() => {});
   };
   const pastorLine = (e) => [/pastor/i.test(e.pastorName || "") ? e.pastorName : [e.pastorTitle || "Pastor", e.pastorName].filter(Boolean).join(" "), e.startTime, e.isOnline ? t("Online") : e.venue].filter(Boolean).join(" · ");
 
@@ -216,8 +222,8 @@ export function CalendarScreen({ navigation, route }) {
         <Ttl title={t("What's on")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setOpen(null)} />} />
         {notice ? <Text style={{ color: NLC.tealInk, fontFamily: NLF.medium, fontSize: nls(13), textAlign: "center" }}>{notice}</Text> : null}
         <NL.Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: "hidden" }}>
-          {live.imageUrl ? (
-            <Image source={{ uri: live.imageUrl }} style={{ width: "100%", height: nls(330), backgroundColor: NLC.soft }} resizeMode="contain" accessibilityLabel={live.title} />
+          {pictureOf(live) ? (
+            <Image source={{ uri: pictureOf(live) }} style={{ width: "100%", height: nls(330), backgroundColor: NLC.soft }} resizeMode="contain" accessibilityLabel={live.title} />
           ) : (
             <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: nls(28), backgroundColor: NLC.soft }}>
               <NL.Drawing id={live.illo || KIND_ICON[live.kind] || "ob-cal"} width={nls(120)} paper={NLC.soft} />
@@ -249,7 +255,13 @@ export function CalendarScreen({ navigation, route }) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: nls(10), paddingRight: nls(16) }} style={{ marginRight: -nls(16) }}>
             {posters.map((item, idx) => (
               <Pressable key={`${item.date}-${item.serviceId || item.eventId || item.title}-${idx}`} onPress={() => pick(item)} accessibilityRole="button" accessibilityLabel={item.title} style={{ width: nls(150) }}>
-                <Image source={{ uri: item.imageUrl }} style={{ width: nls(150), height: nls(190), borderRadius: nls(14), backgroundColor: NLC.soft }} resizeMode="cover" />
+                {item.imageUrl ? (
+                  <Image source={{ uri: item.imageUrl }} style={{ width: nls(150), height: nls(190), borderRadius: nls(14), backgroundColor: NLC.soft }} resizeMode="cover" />
+                ) : (
+                  <View style={{ width: nls(150), height: nls(190), borderRadius: nls(14), backgroundColor: NLC.soft, alignItems: "center", justifyContent: "center" }}>
+                    <NL.Drawing id={item.illo || KIND_ICON[item.kind] || "ob-cal"} width={nls(96)} paper={NLC.soft} />
+                  </View>
+                )}
                 <Text numberOfLines={1} style={{ color: NLC.ink, fontFamily: NLF.semibold, fontSize: nls(14), marginTop: nls(6) }}>{item.title}</Text>
                 <Text numberOfLines={1} style={{ color: NLC.muted, fontFamily: NLF.regular, fontSize: nls(12.5) }}>{`${dayOf(item.date)} ${t(MONTHS[monthOf(item.date)]).slice(0, 3)}${item.time ? ` · ${item.time}` : ""}`}</Text>
               </Pressable>
@@ -300,7 +312,7 @@ export function CalendarScreen({ navigation, route }) {
             key={`${item.serviceId || item.eventId || item.title}-${idx}`}
             first={idx === 0}
             illo={item.illo || KIND_ICON[item.kind] || "ob-cal"}
-            image={item.imageUrl || undefined}
+            image={pictureOf(item) || undefined}
             title={item.title}
             word={item.isOnline ? t("Online") : undefined}
             detail={metaFor(item)}
@@ -386,7 +398,7 @@ export function CalendarScreen({ navigation, route }) {
                 <NL.Row
                   first={idx === 0}
                   illo={item.illo || KIND_ICON[item.kind] || "ob-cal"}
-                  image={item.imageUrl || undefined}
+                  image={pictureOf(item) || undefined}
                   title={`${dayOf(item.date)} · ${item.title}`}
                   word={item.isOnline ? t("Online") : undefined}
                   detail={metaFor(item)}

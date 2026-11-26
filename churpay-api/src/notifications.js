@@ -330,6 +330,12 @@ export async function createNotification({
 }
 
 // Every phone the member has: Expo (Google and Apple) and, on Huawei phones without Google, Huawei Push Kit (2026-11-06).
+/** A notification's picture goes on the push only as a plain https address of a sensible length. */
+export function pushImageUrl(value) {
+  const url = String(value || "").trim();
+  return /^https:\/\/[^\s"'<>]{4,600}$/.test(url) ? url : null;
+}
+
 export async function sendPushForNotification(notification) {
   const expo = await sendExpoPushForNotification(notification);
   let hms = null;
@@ -444,6 +450,7 @@ async function sendExpoPushForNotification(notification) {
     ...(notification.data || {}),
   };
   const categoryIdentifier = String(payloadData.categoryIdentifier || payloadData.categoryId || "").trim();
+  const pushImage = pushImageUrl(payloadData.imageUrl);
 
   const messages = deliverableExpoRows.map((row) => {
     const message = {
@@ -459,6 +466,11 @@ async function sendExpoPushForNotification(notification) {
     }
     if (categoryIdentifier) {
       message.categoryId = categoryIdentifier;
+    }
+    // A poster on the notification itself (founder 2026-11-26). Android shows it as it is; an iPhone shows it only
+    // once the app is built with a notification service extension, and until then simply shows the words.
+    if (pushImage) {
+      message.richContent = { image: pushImage };
     }
     return message;
   });

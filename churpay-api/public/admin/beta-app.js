@@ -1549,6 +1549,15 @@
       if(remove) return apiRequest(path, { method:'PUT', body:{ poster:null } }).then(function(){ return 'removed'; });
       return Promise.resolve(false);
     }
+    /* The poster that runs on every service (founder 2026-11-26: "allow picture to run for all services unless the
+       church wants to change it"). A service with its own poster keeps its own. Same answers as saveServicePoster. */
+    function saveAllServicesPoster(file, remove){
+      var path = '/api/admin/church-life/services-poster';
+      if(file) return shrinkPosterFile(file).then(function(dataUrl){ return apiRequest(path, { method:'PUT', body:{ poster:dataUrl } }); }).then(function(){ return true; });
+      if(remove) return apiRequest(path, { method:'PUT', body:{ poster:null } }).then(function(){ return 'removed'; });
+      return Promise.resolve(false);
+    }
+    function posterIsForAll(payload){ return String(payload && payload.posterFor || 'all') !== 'this'; }
     function serviceSelectOptions(){
       var rows = arrayOf(live.services).filter(function(row){ return row && row.id; });
       if(!rows.length) return [{ label:'No services loaded', value:'' }];
@@ -3464,7 +3473,8 @@
         {label:'Meeting or stream link', name:'onlineUrl', inputType:'url', placeholder:'https://meet.google.com/abc-defg-hij', help:'Google Meet, Zoom, YouTube or Facebook. Members who check in online get a Join button.'},
         {label:'Published', name:'published', inputType:'checkbox', value:true},
         {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'},
-        {label:'Poster', name:'posterFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'}
+        {label:'Poster', name:'posterFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'},
+        {label:'Poster for', name:'posterFor', type:'select', options:[{label:'All services', value:'all'}, {label:'This service only', value:'this'}]}
       ] },
       recordAttendance:{ title:'Record attendance', detail:'Add manual headcount totals for a selected service without naming each person.', cta:'Save attendance', mode:'Live posting', modeClass:'live', fields:[
         {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
@@ -3863,6 +3873,7 @@
         {label:'Published', name:'published', inputType:'checkbox', value:true},
         {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'},
         {label:'Poster', name:'posterFile', inputType:'file', accept:'image/png,image/jpeg,image/webp'},
+        {label:'Poster for', name:'posterFor', type:'select', options:[{label:'All services', value:'all'}, {label:'This service only', value:'this'}]},
         {label:'Poster now', name:'posterKeep', type:'select', options:[{label:'Keep it', value:'keep'}, {label:'Remove it', value:'remove'}]}
       ] },
       editEvent:{ title:'Edit event', detail:'Update event details, tickets, capacity, and publish status.', cta:'Save event', mode:'Live posting', modeClass:'live', fields:[
@@ -8470,6 +8481,11 @@
       openActionPage(action);
       return true;
     }
+    /* The calendar opens a service's Edit window with what it already knows about the service (2026-11-26). */
+    window.BetaServiceEdit = function(values){
+      if(!values || !values.serviceId) return;
+      openInlineActionCard('editService', 'Edit service', 'Update this service in this portal.', actionFields('editService', values));
+    };
     function openInlineActionCard(action, title, detail, fields){
       // founder 2026-11-11 ("Yes, make them pop-ups"): a row's form opens as the centred pop-up like every other form,
       // no longer as a card under the table
@@ -12791,6 +12807,7 @@
           }
         }).then(function(data){
           var created = data && (data.service || data.row || data) || {};
+          if(posterIsForAll(payload)) return saveAllServicesPoster(payload.posterFile, false).then(function(done){ return done ? 'Service created. Its poster now runs on all services.' : 'Service created.'; });
           return saveServicePoster(created.id, payload.posterFile, false).then(function(done){ return done ? 'Service created, with its poster.' : 'Service created.'; });
         });
       },
@@ -13090,6 +13107,9 @@
             illo:String(payload.illo || '').trim() || null
           }
         }).then(function(){
+          if(posterIsForAll(payload)) return saveAllServicesPoster(payload.posterFile, String(payload.posterKeep || '') === 'remove').then(function(done){
+            return done === 'removed' ? 'Service updated. The poster for all services is removed.' : done ? 'Service updated. Its poster now runs on all services.' : 'Service updated.';
+          });
           return saveServicePoster(serviceId, payload.posterFile, String(payload.posterKeep || '') === 'remove').then(function(done){
             return done === 'removed' ? 'Service updated. Its poster is removed.' : done ? 'Service updated, with its poster.' : 'Service updated.';
           });
@@ -14493,7 +14513,8 @@
             onlineUrl:service && service.onlineUrl || '',
             notes:service && service.notes || '',
             published:!service || service.published !== false,
-            illo:service && service.illo || ''
+            illo:service && service.illo || '',
+            posterFor:service && service.hasPoster ? 'this' : 'all'
           }));
           return;
         }

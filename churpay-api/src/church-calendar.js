@@ -82,6 +82,19 @@ function activityPhotoUrl(id, at) {
 function servicePosterUrl(id, at) {
   return `${publicBase()}/api/public/church-life/services/${id}/poster?v=${new Date(at).getTime()}`;
 }
+// the poster that runs on every service that has none of its own (2026-11-26): church_all_services_posters
+export function allServicesPosterUrl(churchId, at) {
+  return `${publicBase()}/api/public/church-life/churches/${churchId}/services-poster?v=${new Date(at).getTime()}`;
+}
+export { servicePosterUrl, activityPhotoUrl };
+/** The picture a reminder carries (founder 2026-11-26: "can the notification show the poster"): the service's own
+ *  poster, else the activity's photo, else the poster for all services, else none. */
+export function reminderPosterUrl({ serviceId, posterAt, activityId, photoAt, churchId, allPosterAt } = {}) {
+  if (serviceId && posterAt) return servicePosterUrl(serviceId, posterAt);
+  if (activityId && photoAt) return activityPhotoUrl(activityId, photoAt);
+  if (churchId && allPosterAt) return allServicesPosterUrl(churchId, allPosterAt);
+  return null;
+}
 function eventPosterUrl(id) {
   return `${publicBase()}/api/public/church-life/events/${id}/poster-image`;
 }
@@ -250,19 +263,22 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
               (coalesce(poster_data_url, '') <> '' or coalesce(poster_url, '') <> '') as "hasPoster" from church_events where church_id=$1 and starts_at is not null and (starts_at at time zone 'UTC')::date between $2::date and $3::date ${forMembers ? "and upper(coalesce(status,'DRAFT'))='PUBLISHED'" : ""} order by starts_at`,
       [churchId, from, to]
     );
+    // the poster for all services: a service with its own shows its own, every other service shows this one
+    const standing = await db.oneOrNone("select updated_at from church_all_services_posters where church_id = $1", [churchId]).catch((e) => { if (e?.code === "42P01") return null; throw e; });
+    const standingUrl = standing ? allServicesPosterUrl(churchId, standing.updated_at) : null;
     const items = [];
     const serviceByActivityDate = new Map();
     services.forEach((s) => { if (s.activityId) serviceByActivityDate.set(`${s.activityId}|${String(s.serviceDate).slice(0, 10)}`, s); });
     activities.forEach((a) => {
       activityOccurrences({ starts_on: a.startsOn, recurrence: a.recurrence, recurrence_until: a.recurrenceUntil }, from, to).forEach((date) => {
         const linked = serviceByActivityDate.get(`${a.id}|${date}`) || null;
-        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, illo: (linked && cleanIllo(linked.illo)) || a.illo || null, imageUrl: (linked && linked.posterAt ? servicePosterUrl(linked.id, linked.posterAt) : null) || a.photoUrl || null, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
+        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, illo: (linked && cleanIllo(linked.illo)) || a.illo || null, imageUrl: (linked && linked.posterAt ? servicePosterUrl(linked.id, linked.posterAt) : null) || a.photoUrl || null, allServicesImageUrl: a.kind === "SERVICE" ? standingUrl : null, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
       });
     });
     services.filter((s) => !s.activityId).forEach((s) => {
       const notes = String(s.notes || "");
       const source = notes.includes("[AUTO_EVENT:") ? "event" : notes.startsWith(SCHEDULE_NOTE) ? "schedule" : "manual";
-      items.push({ type: "service", kind: "SERVICE", source, title: s.serviceName, date: String(s.serviceDate).slice(0, 10), time: s.startsAt ? new Date(s.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, venue: s.location, illo: cleanIllo(s.illo), imageUrl: s.posterAt ? servicePosterUrl(s.id, s.posterAt) : null, serviceId: s.id, published: s.published !== false, isOnline: s.isOnline === true, onlineUrl: s.onlineUrl || null, hasCheckIns: !!s.hasCheckIns, comingCount: Number(s.comingCount || 0), guestCount: Number(s.guestCount || 0), notComingCount: Number(s.notComingCount || 0) });
+      items.push({ type: "service", kind: "SERVICE", source, title: s.serviceName, date: String(s.serviceDate).slice(0, 10), time: s.startsAt ? new Date(s.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, venue: s.location, illo: cleanIllo(s.illo), imageUrl: s.posterAt ? servicePosterUrl(s.id, s.posterAt) : null, allServicesImageUrl: source === "event" ? null : standingUrl, endTime: s.endsAt ? new Date(s.endsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, notes: s.notes || null, serviceId: s.id, published: s.published !== false, isOnline: s.isOnline === true, onlineUrl: s.onlineUrl || null, hasCheckIns: !!s.hasCheckIns, comingCount: Number(s.comingCount || 0), guestCount: Number(s.guestCount || 0), notComingCount: Number(s.notComingCount || 0) });
     });
     events.forEach((e) => {
       items.push({ type: "event", kind: "EVENT", title: e.title, date: new Date(e.startsAt).toLocaleDateString("en-CA", { timeZone: DEFAULT_TIMEZONE }), time: new Date(e.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }), venue: e.venue, illo: cleanIllo(e.illo), imageUrl: e.hasPoster && String(e.status || "").toUpperCase() === "PUBLISHED" ? eventPosterUrl(e.id) : null, eventId: e.id, status: e.status, capacity: e.capacity });
@@ -274,11 +290,17 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       scheduleDatesInYear(entry, Number(year)).forEach((date) => {
         if (date < today) return;
         if (haveService.has(`${date}|${entry.serviceName.trim().toLowerCase()}`)) return;
-        items.push({ type: "schedule", kind: "SERVICE", source: "schedule", title: entry.serviceName, date, time: entry.startTime, venue: null, virtual: true });
+        items.push({ type: "schedule", kind: "SERVICE", source: "schedule", title: entry.serviceName, date, time: entry.startTime, venue: null, virtual: true, allServicesImageUrl: standingUrl });
       });
     });
     items.sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
-    return { year: Number(year), schedule, activities, items, counts: { activities: activities.length, services: services.length, events: events.length } };
+    // The next service to come carries the poster as its own picture too, so it stands among what is coming up
+    // once, not once for every Sunday of the year (and app versions from before 2026-11-26 read only imageUrl).
+    if (standingUrl) {
+      const next = items.find((i) => i.allServicesImageUrl && !i.imageUrl && i.date >= today && i.published !== false && i.status !== "CANCELLED");
+      if (next) next.imageUrl = standingUrl;
+    }
+    return { year: Number(year), schedule, activities, items, allServicesPosterUrl: standingUrl, counts: { activities: activities.length, services: services.length, events: events.length } };
   }
 
   admin("get", "/admin/church-life/calendar", "services.read", cachedHandler(async (req, res) => {
@@ -305,6 +327,22 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
        on conflict (service_id) do update set data_url = excluded.data_url, updated_at = now()`,
       [id, church(req), dataUrl]);
     res.json({ ok: true, hasPoster: true });
+  });
+
+  // The poster for all services: a data URL sets it, null or "" removes it. Services with their own keep their own.
+  admin("put", "/admin/church-life/services-poster", "services.write", async (req, res) => {
+    const poster = req.body?.poster;
+    if (poster === null || poster === "" || poster === undefined) {
+      await db.none("delete from church_all_services_posters where church_id = $1", [church(req)]);
+      return res.json({ ok: true, hasPoster: false, allServicesPosterUrl: null });
+    }
+    const dataUrl = cleanImageDataUrl(poster);
+    const row = await db.one(
+      `insert into church_all_services_posters (church_id, data_url, updated_by, updated_at) values ($1, $2, $3, now())
+       on conflict (church_id) do update set data_url = excluded.data_url, updated_by = excluded.updated_by, updated_at = now()
+       returning updated_at`,
+      [church(req), dataUrl, req.user.id]);
+    res.json({ ok: true, hasPoster: true, allServicesPosterUrl: allServicesPosterUrl(church(req), row.updated_at) });
   });
 
   admin("post", "/admin/church-life/calendar/activities", "services.write", async (req, res) => {
@@ -426,7 +464,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       items: items.map((i) => ({
         type: i.type, kind: i.kind, title: i.title, date: i.date, endsOn: i.endsOn || null, time: i.time || null,
         venue: i.venue || null, isOnline: i.isOnline === true, onlineUrl: i.onlineUrl || null,
-        illo: i.illo || null, imageUrl: i.imageUrl || null,
+        illo: i.illo || null, imageUrl: i.imageUrl || null, allServicesImageUrl: i.allServicesImageUrl || null,
         serviceId: i.serviceId || null, eventId: i.eventId || null,
         myResponse: i.serviceId && mine.has(String(i.serviceId)) ? mine.get(String(i.serviceId)).response : null,
         myGuests: i.serviceId && mine.has(String(i.serviceId)) ? mine.get(String(i.serviceId)).guests : 0,

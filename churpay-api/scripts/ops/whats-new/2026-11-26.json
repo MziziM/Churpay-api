@@ -1,0 +1,14 @@
+[
+  {
+    "at": "2026-11-26T12:00:00+02:00",
+    "title": "One poster for all services",
+    "body": "A poster can now run on every service until you change it. In Church Life, Calendar, open Poster for all services under Weekly service times and choose the picture. A service that needs its own poster keeps its own: edit that service, add the picture and choose This service only. Reminders for a service carry its poster too.",
+    "audience": "ALL"
+  },
+  {
+    "at": "2026-11-26T12:30:00+02:00",
+    "title": "The calendar by month",
+    "body": "Church Life, Calendar now opens on the month, the way members see it in the app: what is coming up first, the month with a mark on every day that has something on, and the day you pick beside it. Tap a service to edit it. Year and Week are still there.",
+    "audience": "ALL"
+  }
+]

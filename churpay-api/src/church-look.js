@@ -201,6 +201,22 @@ export function createChurchLookPublicRouter({ db }) {
       return res.status(500).send("Image unavailable");
     }
   });
+  // the poster that runs on every service of a church (church_all_services_posters)
+  r.get("/public/church-life/churches/:churchId/services-poster", async (req, res) => {
+    try {
+      if (!uuid(req.params.churchId)) return res.status(404).send("Image not found");
+      const row = await db.oneOrNone(
+        `select p.data_url from church_all_services_posters p
+           join churches c on c.id = p.church_id and coalesce(c.active, true)
+          where p.church_id = $1`,
+        [req.params.churchId]
+      );
+      return send(res, row?.data_url);
+    } catch (err) {
+      console.error("[church-look/all-services-poster]", err?.message || err);
+      return res.status(500).send("Image unavailable");
+    }
+  });
   r.get("/public/church-life/calendar/:activityId/photo", async (req, res) => {
     try {
       if (!uuid(req.params.activityId)) return res.status(404).send("Image not found");

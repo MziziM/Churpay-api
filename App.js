@@ -15163,6 +15163,12 @@ function NotificationsScreen({ navigation }) {
     if (/calendar_activity|calendar/.test(key)) return "ob-cal";
     return "ob-bell";
   };
+  // The poster a reminder carries (founder 2026-11-26: "can the notification show the poster"): the service's own,
+  // or the one the church runs on all services. Only a plain https address is shown.
+  const notificationPosterFor = (notification) => {
+    const url = String(notificationDataFor(notification)?.imageUrl || "").trim();
+    return /^https:\/\//.test(url) ? url : "";
+  };
   const notificationMetaFor = (notification) => {
     const when = notificationRelativeTime(notification?.createdAt);
     const preview = String(notification?.body || "").trim();
@@ -15194,6 +15200,14 @@ function NotificationsScreen({ navigation }) {
             </View>
           </View>
           {openedBody ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(19) }}>{openedBody}</Text> : null}
+          {notificationPosterFor(openedNotification) ? (
+            <Image
+              source={{ uri: notificationPosterFor(openedNotification) }}
+              style={{ width: "100%", height: ui(330), borderRadius: ui(14), backgroundColor: palette.background }}
+              resizeMode="contain"
+              accessibilityLabel={openedNotification?.title || t("Notification")}
+            />
+          ) : null}
         </View>
         {openedServiceAction ? (
           <View style={{ gap: ui(8) }}>

@@ -22,7 +22,7 @@ test("a month is laid out Monday first, with empty cells outside it", () => {
 });
 
 test("the member's calendar: posters first, the month, the day's list, and one activity opened with Share", () => {
-  assert.match(cal, /const posters = useMemo\(\(\) => items\.filter\(\(i\) => i\.imageUrl && String\(i\.date \|\| ""\) >= today\)\.slice\(0, 8\), \[items, today\]\);/);
+  assert.match(cal, /const posters = useMemo\(\(\) => items\.filter\(\(i\) => String\(i\.date \|\| ""\) >= today\)\.slice\(0, 8\), \[items, today\]\);/);
   assert.match(cal, /<NL\.Label>\{t\("Coming up"\)\}<\/NL\.Label>/);
   assert.match(cal, /const has = byDay\.has\(iso\) \|\| pastorByDay\.has\(iso\);/);
   assert.match(cal, /<NL\.SmallButton onPress=\{\(\) => share\(live\)\}>\{t\("Share"\)\}<\/NL\.SmallButton>/);

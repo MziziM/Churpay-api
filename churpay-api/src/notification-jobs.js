@@ -9,7 +9,7 @@ import { resolveTwilioContentSid } from "./messaging-twilio.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail, normalizeWebBaseUrl } from "./email-branding.js";
 import { sendWhatsAppMessage } from "./whatsapp-delivery.js";
-import { activityOccurrences } from "./church-calendar.js";
+import { activityOccurrences, reminderPosterUrl } from "./church-calendar.js";
 
 const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
 const CHURCH_SERVICE_CONNECT_GROUP_CATEGORY = "CONNECT_GROUP";
@@ -626,7 +626,9 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
       s.id as "serviceId",
       s.service_name as "serviceName",
       s.service_date as "serviceDate",
-      s.starts_at as "startsAt"
+      s.starts_at as "startsAt",
+      (select sp.updated_at from church_service_posters sp where sp.service_id = s.id) as "posterAt",
+      (select ap.updated_at from church_all_services_posters ap where ap.church_id = s.church_id) as "allPosterAt"
     from reminder_window rw
     join members m
       on m.church_id is not null
@@ -688,6 +690,7 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
         serviceId: member.serviceId || null,
         serviceDate: member.serviceDate || null,
         startsAt: member.startsAt || null,
+        imageUrl: reminderPosterUrl(member),
       },
     });
     const externalResult = await sendExternalReminder({
@@ -747,7 +750,9 @@ export async function runDayBeforeServiceReminder({ tz } = {}) {
       s.starts_at as "startsAt",
       s.is_online as "isOnline",
       s.online_url as "onlineUrl",
-      s.location
+      s.location,
+      (select sp.updated_at from church_service_posters sp where sp.service_id = s.id) as "posterAt",
+      (select ap.updated_at from church_all_services_posters ap where ap.church_id = s.church_id) as "allPosterAt"
     from members m
     join churches c
       on c.id = m.church_id
@@ -813,6 +818,7 @@ export async function runDayBeforeServiceReminder({ tz } = {}) {
         startsAt: member.startsAt || null,
         isOnline: member.isOnline === true,
         onlineUrl: member.onlineUrl || null,
+        imageUrl: reminderPosterUrl(member),
       },
     });
     const externalResult = await sendExternalReminder({
@@ -848,7 +854,9 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
       a.id, a.church_id as "churchId", a.title, a.kind, a.starts_on::text as "startsOn", a.ends_on::text as "endsOn",
       a.start_time as "startTime", a.venue, a.is_online as "isOnline", a.online_url as "onlineUrl",
       a.recurrence, a.recurrence_until::text as "recurrenceUntil",
-      c.name as "churchName"
+      c.name as "churchName",
+      (select p.updated_at from church_calendar_activity_photos p where p.activity_id = a.id) as "photoAt",
+      (select ap.updated_at from church_all_services_posters ap where ap.church_id = a.church_id) as "allPosterAt"
     from church_calendar_activities a
     join churches c
       on c.id = a.church_id
@@ -923,6 +931,7 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
           isOnline: activity.isOnline === true,
           onlineUrl: activity.onlineUrl || null,
           churchName: activity.churchName,
+          imageUrl: reminderPosterUrl({ activityId: activity.id, photoAt: activity.photoAt, churchId: activity.churchId, allPosterAt: activity.kind === "SERVICE" ? activity.allPosterAt : null }),
           deepLink: "churpaydemo://calendar",
         },
       });

@@ -25,7 +25,7 @@ test("only this church's staff set or remove it, and only a real picture is take
 
 test("members get it on the calendar: the service's own poster, before an activity's photo", () => {
   assert.match(cal, /\(select sp\.updated_at from church_service_posters sp where sp\.service_id = s\.id\) as "posterAt",/);
-  assert.match(cal, /imageUrl: s\.posterAt \? servicePosterUrl\(s\.id, s\.posterAt\) : null, serviceId: s\.id,/);
+  assert.match(cal, /imageUrl: s\.posterAt \? servicePosterUrl\(s\.id, s\.posterAt\) : null, allServicesImageUrl: /); // 2026-11-26: then the poster for all services
   assert.match(cal, /imageUrl: \(linked && linked\.posterAt \? servicePosterUrl\(linked\.id, linked\.posterAt\) : null\) \|\| a\.photoUrl \|\| null/);
 });
 

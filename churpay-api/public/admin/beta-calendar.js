@@ -1,12 +1,16 @@
 /* beta-calendar.js — Church Life › Calendar on the admin portal (lock language: cards, rows, status words).
    The church adds the year's activities; SERVICE activities create services through the API; Sundays and
-   other weekly service times are "given" (they come from the weekly service schedule). */
+   other weekly service times are "given" (they come from the weekly service schedule).
+   Founder 2026-11-26 ("the design for calender in admin can it take the form like on member while the functions not
+   changed"): the Month view is the members' calendar: posters of what is coming first, the month with a mark on every
+   day that has something on, and the day picked beside it. Year and Week, Add, Edit and the cards are as they were.
+   A service's row opens its Edit window; the poster for all services is set from Weekly service times. */
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
   var KINDS = [['SERVICE', 'Service', 'ob-church'], ['EVENT', 'Event', 'ob-tent'], ['MEETING', 'Meeting', 'ob-people'], ['OUTREACH', 'Outreach', 'ob-globe'], ['CAMP', 'Camp or trip', 'ob-tent'], ['CONFERENCE', 'Conference', 'ob-cert'], ['HOLIDAY', 'Holiday', 'ob-cal'], ['OTHER', 'Other', 'ob-more']];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var VIEW_KEY = 'churpay.beta.calendarView';
-  function savedView() { try { var v = localStorage.getItem(VIEW_KEY); return v === 'month' || v === 'week' || v === 'year' ? v : 'year'; } catch (e) { return 'year'; } }
+  function savedView() { try { var v = localStorage.getItem(VIEW_KEY); return v === 'month' || v === 'week' || v === 'year' ? v : 'month'; } catch (e) { return 'month'; } }
   function mondayOf(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
   var state = { year: new Date().getFullYear(), data: null, loading: false, error: '', period: null, view: savedView(), month: new Date().getMonth(), weekStart: null, showPast: false };
   /* The period chip on the top bar (Home) and this page look at the same range; default is this week. */
@@ -16,6 +20,7 @@
   function inPeriod(it) { var p = activePeriod(); var d = String(it.date || '').slice(0, 10); return d >= p.from && d <= p.to; }
   function monthInPeriod(m) { var p = activePeriod(); var mm = String(m + 1).padStart(2, '0'); return (state.year + '-' + mm + '-01') <= p.to && (state.year + '-' + mm + '-31') >= p.from; }
   state.weekStart = isoLocal(mondayOf(new Date()));
+  state.picked = isoLocal(new Date());
   function periodTag() { var l = String(activePeriod().label || ''); return l && l.length <= 12 ? l : 'In range'; }
   function calendarChanged() { try { document.dispatchEvent(new CustomEvent('beta:calendar-changed')); } catch (e) {} }
 
@@ -42,10 +47,15 @@
   }
   function itemIllo(item) { if (item.illo) return item.illo; if (item.type === 'schedule' || item.type === 'service') return 'ob-church'; if (item.type === 'event') return 'ob-tent'; return kindMeta(item.kind)[2]; }
 
+  function opensService(it) { return it.type === 'service' && !!it.serviceId && typeof window.BetaServiceEdit === 'function'; }
+  /* what a click on this item opens: its activity, its service, or (a given Sunday with no service yet) nothing */
+  function openAttr(it) { return it.activityId ? ' data-cal-activity="' + it.activityId + '"' : opensService(it) ? ' data-cal-service="' + it.serviceId + '"' : ''; }
+  function findService(id) { return state.data && state.data.items.filter(function (i) { return i.type === 'service' && i.serviceId === id; })[0]; }
   function itemRow(it, extra, tag) {
     var coming = Number(it.comingCount || 0) + Number(it.guestCount || 0);
     var meta = [dayLabel(it.date) + (it.endsOn && it.endsOn !== it.date ? ' – ' + dayLabel(it.endsOn) : ''), it.time || null, it.isOnline ? 'Online' : (it.venue || null), coming ? (coming + ' coming') : null].filter(Boolean).join(' · ');
-    return '<div class="' + (it.type === 'activity' ? 'cal-activity' : 'quiet') + (extra || '') + '"' + (it.activityId ? ' data-cal-activity="' + it.activityId + '"' : '') + '>' + svg(itemIllo(it)) + '<span><b>' + esc(it.title) + (tag ? '<i class="cal-tag">' + esc(tag) + '</i>' : '') + '</b><small>' + esc(meta) + '</small></span>' + itemWord(it) + '</div>';
+    var pic = it.imageUrl || it.allServicesImageUrl;
+    return '<div class="' + (it.type === 'activity' || opensService(it) ? 'cal-activity' : 'quiet') + (extra || '') + '"' + openAttr(it) + '>' + (pic ? '<img class="ph" src="' + esc(pic) + '" alt="" loading="lazy">' : svg(itemIllo(it))) + '<span><b>' + esc(it.title) + (tag ? '<i class="cal-tag">' + esc(tag) + '</i>' : '') + '</b><small>' + esc(meta) + '</small></span>' + itemWord(it) + '</div>';
   }
   function render() {
     var host = document.getElementById('betaLifeCalendar'); if (!host) return;
@@ -54,6 +64,7 @@
     items.forEach(function (it) { var m = Number(String(it.date).slice(5, 7)) - 1; if (m >= 0 && m < 12) byMonth[m].push(it); });
     var counts = data ? data.counts : { activities: 0, services: 0, events: 0 };
     var sundays = data && data.schedule ? data.schedule.map(function (s) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][s.dayOfWeek] + ' ' + s.startTime + ' ' + s.serviceName; }) : [];
+    var allPoster = data && data.allServicesPosterUrl || '';
     var givenCount = items.filter(function (i) { return i.type === 'schedule' || (i.type === 'service' && i.source === 'schedule'); }).length;
     var now = new Date(); var thisYear = now.getFullYear(), thisMonth = now.getMonth(); var todayIso = isoLocal(now);
     var SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
@@ -74,7 +85,9 @@
       '<div>' + svg('ob-church') + '<span><b>Services</b><small>' + counts.services + ' on the calendar · ' + givenCount + ' given Sunday' + (givenCount === 1 ? '' : 's') + '</small></span>' + stw('ok', 'Given') + '</div>' +
       '<div>' + svg('ob-tent') + '<span><b>Events</b><small>' + (counts.events ? counts.events + ' with registrations, tickets or a deposit' : 'None yet') + '</small></span>' + stw(counts.events ? 'ok' : 'off', counts.events ? 'Live' : 'None') + '</div></div></section>';
     var times = '<section class="card sunset"><h3>Weekly service times</h3><div class="sub">' + (sundays.length ? 'Given every week · the kiosk and the pastors app read these' : 'None set yet') + '</div><div class="ic"><span class="ic-go" data-go-panel="admin" data-go-section="Church profile" title="Change under Church profile"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Change</em></span></div><div class="rows">' +
-      (sundays.length ? sundays.map(function (s) { return '<div>' + svg('ob-church') + '<span><b>' + esc(s.replace(/^\S+ \S+ /, '')) + '</b><small>' + esc(s.split(' ').slice(0, 2).join(' ')) + ' · every week</small></span>' + stw('ok', 'Given') + '</div>'; }).join('') : '<div class="quiet">' + svg('ob-church') + '<span><b>No weekly times</b><small>Set them under Admin › Church profile</small></span>' + stw('off', 'Not set') + '</div>') + '</div></section>';
+      (sundays.length ? sundays.map(function (s) { return '<div>' + svg('ob-church') + '<span><b>' + esc(s.replace(/^\S+ \S+ /, '')) + '</b><small>' + esc(s.split(' ').slice(0, 2).join(' ')) + ' · every week</small></span>' + stw('ok', 'Given') + '</div>'; }).join('') : '<div class="quiet">' + svg('ob-church') + '<span><b>No weekly times</b><small>Set them under Admin › Church profile</small></span>' + stw('off', 'Not set') + '</div>') +
+      '<div class="cal-activity" data-cal-all-poster>' + (allPoster ? '<img class="ph" src="' + esc(allPoster) + '" alt="">' : svg('ob-cal')) + '<span><b>Poster for all services</b><small>' + (allPoster ? 'Every service' : 'None yet') + '</small></span>' + stw(allPoster ? 'ok' : 'off', allPoster ? 'Running' : 'None') + '</div>' +
+      '</div></section>';
     function listCard(cls, attrs, title, sub, rows, addAttr, limit, emptyTitle, emptyText, more, titleTag) {
       var shown = limit ? rows.slice(0, limit) : rows; var rowTag = state.view === 'year' ? periodTag() : '';
       return '<section class="card sunset cal-month' + cls + '"' + attrs + '><h3>' + esc(title) + (titleTag ? '<i class="cal-tag">' + esc(titleTag) + '</i>' : '') + '</h3><div class="sub">' + esc(sub) + '</div><div class="ic"><span class="ic-go" ' + addAttr + ' title="Add here"><i class="ti ti-plus"></i><em class="ic-t">Add</em></span></div>' +
@@ -88,16 +101,19 @@
         return listCard('', ' data-cal-day="' + iso + '"', d.toLocaleDateString('en-ZA', { weekday: 'long' }) + ' ' + d.getDate() + ' ' + SHORT[d.getMonth()], rows.length ? rows.length + ' on the calendar' : 'Nothing planned', rows, 'data-cal-add-date="' + iso + '"', 0, 'Open day', 'Add a service, a meeting or an outreach', '', iso === todayIso ? 'Today' : '');
       }).join('') + '</div>';
     } else if (state.view === 'month') {
-      var first = new Date(state.year, state.month, 1), last = new Date(state.year, state.month + 1, 0); var cards = []; var cursor = new Date(first);
-      while (cursor <= last) {
-        var ws = new Date(cursor); var we = new Date(cursor); we.setDate(we.getDate() + (6 - ((we.getDay() + 6) % 7))); if (we > last) we = new Date(last);
-        var fromIso = isoLocal(ws), toIso = isoLocal(we);
-        var wrows = byMonth[state.month].filter(function (it) { var d0 = String(it.date).slice(0, 10); return d0 >= fromIso && d0 <= toIso; });
-        var isNow = todayIso >= fromIso && todayIso <= toIso;
-        cards.push(listCard('', ' data-cal-week="' + fromIso + '"', ws.getDate() + ' – ' + we.getDate() + ' ' + SHORT[state.month], wrows.length ? wrows.length + ' on the calendar' : 'Nothing planned', wrows, 'data-cal-add-date="' + fromIso + '"', 0, 'Open week', 'Add a service, a camp, a meeting or an outreach', '', isNow ? 'This week' : ''));
-        cursor = new Date(we); cursor.setDate(cursor.getDate() + 1);
+      var mm = String(state.month + 1).padStart(2, '0'); var monthKey = state.year + '-' + mm;
+      if (String(state.picked || '').slice(0, 7) !== monthKey) state.picked = todayIso.slice(0, 7) === monthKey ? todayIso : monthKey + '-01';
+      var onDay = function (iso) { return items.filter(function (it) { var from = String(it.date).slice(0, 10), to = String(it.endsOn || it.date).slice(0, 10); return iso >= from && iso <= to; }); };
+      var lead = (new Date(state.year, state.month, 1).getDay() + 6) % 7; var daysIn = new Date(state.year, state.month + 1, 0).getDate(); var cells = '';
+      for (var b = 0; b < lead; b += 1) cells += '<i></i>';
+      for (var dn = 1; dn <= daysIn; dn += 1) {
+        var iso = monthKey + '-' + String(dn).padStart(2, '0'); var has = onDay(iso).length > 0;
+        cells += '<button type="button" class="cal-day' + (has ? ' has' : '') + (iso === todayIso ? ' today' : '') + (iso === state.picked ? ' on' : '') + '" data-cal-pick="' + iso + '" aria-pressed="' + (iso === state.picked) + '" aria-label="' + esc(parseIso(iso).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })) + '"><span>' + dn + '</span></button>';
       }
-      grid = '<div class="cal-grid">' + cards.join('') + '</div>';
+      var monthCard = '<section class="card sunset cal-m-month"><h3>' + MONTHS[state.month] + ' ' + state.year + '</h3><div class="cal-days">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<em>' + w + '</em>'; }).join('') + cells + '</div></section>';
+      var pd = parseIso(state.picked); var drows = onDay(state.picked);
+      var dayCard = listCard(' cal-m-day', ' data-cal-day="' + state.picked + '"', pd.toLocaleDateString('en-ZA', { weekday: 'long' }) + ' ' + pd.getDate() + ' ' + MONTHS[pd.getMonth()], drows.length ? drows.length + ' on the calendar' : 'Nothing on this day', drows, 'data-cal-add-date="' + state.picked + '"', 0, 'Open day', 'Add a service, a meeting or an outreach', '', state.picked === todayIso ? 'Today' : '');
+      grid = '<div class="cal-m">' + monthCard + dayCard + '</div>';
     } else {
       var foldable = state.year === thisYear && thisMonth > 0;
       var pastCount = foldable ? byMonth.slice(0, thisMonth).reduce(function (n, r) { return n + r.length; }, 0) : 0;
@@ -112,7 +128,14 @@
     var p = activePeriod(); var pItems = items.filter(inPeriod).sort(function (x, y) { return String(x.date).localeCompare(String(y.date)) || String(x.time || '').localeCompare(String(y.time || '')); });
     var focus = '<section class="card sunset cal-period"><h3>' + esc(p.label || (p.from + ' – ' + p.to)) + '</h3><div class="sub">' + (pItems.length ? pItems.length + ' on the calendar · the same list Home shows' : 'Nothing on the calendar in this period') + '</div><div class="ic"><span class="ic-go" data-cal-add title="Add activity"><i class="ti ti-plus"></i><em class="ic-t">Add</em></span></div>' +
       '<div class="rows">' + (pItems.length ? pItems.map(function (it) { return itemRow(it, ' in-period'); }).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>Free</b><small>Pick another period on the date chip, or add an activity</small></span>' + stw('off', 'Free') + '</div>') + '</div></section>';
-    host.innerHTML = '<div class="sunset-overview cal">' + head + (state.loading && !data ? '<div class="rows skel"><div></div><div></div><div></div></div>' : '<div class="nv-grid hy">' + focus + year + times + '</div>' + grid) + '</div>';
+    // its poster where the church gave one, our own drawing where it did not (founder 2026-11-26)
+    var coming = items.filter(function (it) { return String(it.date).slice(0, 10) >= todayIso && it.status !== 'CANCELLED'; }).slice(0, 8);
+    var up = coming.length ? '<div class="cal-up"><b>Coming up</b><div class="cal-up-strip">' + coming.map(function (it) {
+      var d = parseIso(String(it.date).slice(0, 10));
+      return '<button type="button" class="cal-poster"' + (openAttr(it) || (it.type === 'schedule' ? ' data-cal-all-poster' : ' disabled')) + '>' + (it.imageUrl ? '<img src="' + esc(it.imageUrl) + '" alt="" loading="lazy">' : '<span class="cal-poster-illo">' + svg(itemIllo(it)) + '</span>') + '<b>' + esc(it.title) + '</b><small>' + d.getDate() + ' ' + SHORT[d.getMonth()] + (it.time ? ' · ' + esc(it.time) : '') + '</small></button>';
+    }).join('') + '</div></div>' : '';
+    var cards = '<div class="nv-grid hy">' + focus + year + times + '</div>';
+    host.innerHTML = '<div class="sunset-overview cal">' + head + (state.loading && !data ? '<div class="rows skel"><div></div><div></div><div></div></div>' : state.view === 'month' ? up + grid + cards : up + cards + grid) + '</div>';
   }
 
   function load() {
@@ -200,6 +223,35 @@
     var first = form.querySelector('input[name="title"]'); if (first) first.focus();
   }
   function closeModal() { var m = document.getElementById('betaCalendarModal'); if (m) m.remove(); }
+  /* The poster that runs on every service that has none of its own (founder 2026-11-26). */
+  function openPosterModal() {
+    closeModal();
+    var now = state.data && state.data.allServicesPosterUrl || '';
+    var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaCalendarModal';
+    wrap.innerHTML = '<form class="modal cal-modal"><div class="mh"><div><b>Poster for all services</b></div><i class="ti ti-x" data-cal-close></i></div>' +
+      '<div class="fld cal-photo cal-all-poster"><div class="cal-photo-row"><div class="cal-photo-prev" data-cal-photo-prev>' + (now ? '<img src="' + esc(now) + '" alt="">' : svg('ob-cal')) + '</div><div class="cal-photo-acts"><label class="btn ghost sm">' + (now ? 'Change poster' : 'Choose a poster') + '<input type="file" accept="image/png,image/jpeg,image/webp" data-cal-photo-file hidden></label><button type="button" class="btn ghost sm" data-cal-photo-remove' + (now ? '' : ' style="display:none"') + '>Remove</button></div></div></div>' +
+      '<div class="mf"><span class="sp"></span><button type="button" class="btn ghost sm" data-cal-close>Close</button><button type="submit" class="btn block" style="width:auto;margin:0;padding:0 16px">Save</button></div><div class="cal-error" hidden></div></form>';
+    document.body.appendChild(wrap);
+    var change; // undefined: leave it; a data URL: set it; null: remove it
+    var input = wrap.querySelector('[data-cal-photo-file]');
+    function showError(err) { var box = wrap.querySelector('.cal-error'); if (box) { box.hidden = false; box.textContent = err.message || 'Could not save.'; } }
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0]; if (!file) return;
+      shrinkPhoto(file).then(function (dataUrl) { change = dataUrl; wrap.querySelector('[data-cal-photo-prev]').innerHTML = '<img src="' + dataUrl + '" alt="">'; wrap.querySelector('[data-cal-photo-remove]').style.display = ''; }).catch(showError);
+    });
+    wrap.addEventListener('click', function (e) {
+      if (e.target.closest('[data-cal-photo-remove]')) { change = null; wrap.querySelector('[data-cal-photo-prev]').innerHTML = svg('ob-cal'); e.target.closest('[data-cal-photo-remove]').style.display = 'none'; input.value = ''; return; }
+      if (e.target.closest('[data-cal-close]')) closeModal();
+    });
+    wrap.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (change === undefined) { closeModal(); return; }
+      var btn = wrap.querySelector('button[type="submit"]'); btn.disabled = true;
+      api('/api/admin/church-life/services-poster', { method: 'PUT', body: { poster: change } })
+        .then(function () { closeModal(); load(); calendarChanged(); toast(change ? 'The poster now runs on all services' : 'The poster for all services is removed'); })
+        .catch(function (err) { btn.disabled = false; showError(err); });
+    });
+  }
   // A phone photo is several MB: shrink it to at most 1280px and about 900 KB of JPEG before it is sent.
   function shrinkPhoto(file) {
     return new Promise(function (resolve, reject) {
@@ -238,6 +290,9 @@
     if (e.target.closest('[data-cal-reload]')) { load(); return; }
     if (e.target.closest('[data-cal-add]')) { openModal(null); return; }
     var am = e.target.closest('[data-cal-add-month]'); if (am) { openModal(null, Number(am.getAttribute('data-cal-add-month'))); return; }
+    var pk = e.target.closest('[data-cal-pick]'); if (pk) { state.picked = pk.getAttribute('data-cal-pick'); render(); return; }
+    if (e.target.closest('[data-cal-all-poster]')) { openPosterModal(); return; }
+    var sv = e.target.closest('[data-cal-service]'); if (sv) { var svc = findService(sv.getAttribute('data-cal-service')); if (svc && typeof window.BetaServiceEdit === 'function') window.BetaServiceEdit({ serviceId: svc.serviceId, serviceName: svc.title, serviceDate: svc.date, startsAtTime: svc.time || '', endsAtTime: svc.endTime || '', location: svc.venue || '', onlineUrl: svc.onlineUrl || '', notes: svc.notes || '', published: svc.published !== false, illo: svc.illo || '', posterFor: svc.imageUrl && svc.imageUrl !== svc.allServicesImageUrl ? 'this' : 'all' }); return; }
     var a = e.target.closest('[data-cal-activity]'); if (a) { var act = findActivity(a.getAttribute('data-cal-activity')); if (act) openModal(act); }
   });
   document.addEventListener('click', function (e) {
@@ -257,6 +312,12 @@
     reload: load
   };
   document.addEventListener('beta:live-rendered', loadWhenVisible);
+  var lastFresh = 0;
+  document.addEventListener('beta:live-rendered', function (e) {
+    if (!e.detail || e.detail.panel !== 'all' || !state.data || state.loading || Date.now() - lastFresh < 3000) return;
+    var host = document.getElementById('betaLifeCalendar'); if (!host || !host.offsetParent || document.getElementById('betaCalendarModal')) return;
+    lastFresh = Date.now(); load();
+  });
   window.setInterval(loadWhenVisible, 600);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 })();
