@@ -1,0 +1,7 @@
+{
+  "errorDisplay": "block",
+  "errorRenderedHeight": 0,
+  "errorText": "Enter your church join code.",
+  "parentFormDisplay": "none",
+  "url": "https://api.churpay.com/g/launch"
+}

@@ -1,0 +1,17 @@
+{
+  "date": "2026-09-10",
+  "scope": "local remediation, synthetic browser data; not deployed",
+  "apiTests": { "total": 217, "passed": 200, "failed": 0, "skipped": 17 },
+  "webTests": { "passed": 2, "failed": 0 },
+  "webProductionBuild": "passed",
+  "iosHermesExport": { "status": "passed", "modules": 1944 },
+  "androidHermesExport": { "status": "passed", "modules": 1948 },
+  "apiInstallAudit": { "packages": 193, "knownVulnerabilities": 0 },
+  "migrationLint": { "status": "passed", "files": 166 },
+  "tokenMirrors": "match",
+  "onboardingMobile": { "viewport": [390, 844], "firstFieldDocumentY": 575.8125, "visibleRequiredFields": 3, "scrollWidth": 390 },
+  "memberEntryMobile": { "viewportWidth": 390, "scrollWidth": 390, "logoLoaded": true, "primaryActionBackground": "rgb(8, 127, 115)" },
+  "databaseMigrationsApplied": false,
+  "productionDeployed": false,
+  "realDeviceJourneysTested": false
+}

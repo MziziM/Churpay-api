@@ -1,0 +1,407 @@
+{
+  "schema": "openai.presentation.layout/v4",
+  "unit": "px",
+  "slide": {
+    "aid": "sl/zz86v9",
+    "id": "zz86v9",
+    "slide": 1,
+    "layoutId": "71003fba-fd92-4f26-846a-4b0ed4d08f2e",
+    "layoutName": "Title Slide",
+    "layoutType": "title",
+    "masterLayoutId": "af680fc0-4be7-41ff-8a6f-fbb923fc6197",
+    "masterLayoutName": "Master",
+    "backgroundColor": "#071B1A",
+    "frame": {
+      "left": 0,
+      "top": 0,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "theme": {
+    "colorSchemeName": "ChatGPT",
+    "colors": {
+      "accent1": "#156082",
+      "accent2": "#E97132",
+      "accent3": "#196B24",
+      "accent4": "#0F9ED5",
+      "accent5": "#A02B93",
+      "accent6": "#4EA72E",
+      "bg1": "#FFFFFF",
+      "bg2": "#000000",
+      "tx1": "#1F1F1F",
+      "tx2": "#FFFFFF",
+      "dk1": "#000000",
+      "lt1": "#FFFFFF",
+      "dk2": "#0E2841",
+      "lt2": "#E8E8E8",
+      "hlink": "#467886",
+      "folHlink": "#96607D"
+    },
+    "typefaces": [
+      "+mn-lt"
+    ]
+  },
+  "inheritedLayers": [
+    {
+      "scope": "layout",
+      "id": "71003fba-fd92-4f26-846a-4b0ed4d08f2e",
+      "name": "Title Slide",
+      "type": "title",
+      "parentLayoutId": "af680fc0-4be7-41ff-8a6f-fbb923fc6197",
+      "elements": []
+    },
+    {
+      "scope": "master",
+      "id": "af680fc0-4be7-41ff-8a6f-fbb923fc6197",
+      "name": "Master",
+      "type": "master",
+      "elements": []
+    }
+  ],
+  "elements": [
+    {
+      "order": 1,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/2tcvatcj",
+      "id": "1",
+      "bbox": [
+        650,
+        0,
+        630,
+        720
+      ],
+      "alt": "day-07-join-the-vision.png",
+      "contentType": "image/png",
+      "imageCrop": {
+        "left": 0.08,
+        "top": 0,
+        "right": 0.02,
+        "bottom": 0
+      },
+      "imageFit": "cover",
+      "asset": {
+        "assetId": "7b7b8b30-f773-4173-bb56-45595d5c1a0f",
+        "contentType": "image/png",
+        "byteLength": 1984602
+      }
+    },
+    {
+      "order": 2,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/wnehcfyh",
+      "id": "2",
+      "bbox": [
+        0,
+        0,
+        735,
+        720
+      ],
+      "geometry": "rect",
+      "fillColor": "#071B1A",
+      "lineWidth": 0
+    },
+    {
+      "order": 3,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/x8ni5kz2",
+      "id": "3",
+      "bbox": [
+        620,
+        0,
+        130,
+        720
+      ],
+      "geometry": "rect",
+      "fillColor": "rgba(7, 27, 26, 0.9098)",
+      "lineWidth": 0
+    },
+    {
+      "order": 4,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/f6lczed8",
+      "id": "4",
+      "bbox": [
+        72,
+        58,
+        170,
+        46
+      ],
+      "alt": "Churpay",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "0cc9459b-1150-4ed4-bf99-7b6ec3676f69",
+        "contentType": "image/png",
+        "byteLength": 30230
+      }
+    },
+    {
+      "order": 5,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/nil0zah0",
+      "id": "5",
+      "bbox": [
+        72,
+        170,
+        600,
+        250
+      ],
+      "geometry": "rect",
+      "text": "ONE CHURCH.\nONE FINANCIAL\nFUTURE.",
+      "textPreview": "ONE CHURCH. | ONE FINANCIAL | FUTURE.",
+      "resolvedFontSize": 58,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 58,
+        "typeface": "+mn-lt",
+        "color": "#FFFFFF",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 3,
+        "lines": [
+          {
+            "index": 1,
+            "text": "ONE CHURCH."
+          },
+          {
+            "index": 2,
+            "text": "ONE FINANCIAL"
+          },
+          {
+            "index": 3,
+            "text": "FUTURE."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "ONE CHURCH.",
+          "resolvedTextStyle": {
+            "fontSize": 58,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "ONE CHURCH.",
+              "fontSize": 58,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "ONE FINANCIAL",
+          "resolvedTextStyle": {
+            "fontSize": 58,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "ONE FINANCIAL",
+              "fontSize": 58,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 3,
+          "text": "FUTURE.",
+          "resolvedTextStyle": {
+            "fontSize": 58,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "FUTURE.",
+              "fontSize": 58,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 6,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/ojuh8fyl",
+      "id": "6",
+      "bbox": [
+        72,
+        447,
+        112,
+        4
+      ],
+      "geometry": "rect",
+      "fillColor": "#00A99D",
+      "lineWidth": 0
+    },
+    {
+      "order": 7,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/9k3i1kz6",
+      "id": "7",
+      "bbox": [
+        72,
+        475,
+        540,
+        72
+      ],
+      "geometry": "rect",
+      "text": "Building Christianity’s bank of tomorrow—together.",
+      "textPreview": "Building Christianity’s bank of tomorrow—together.",
+      "resolvedFontSize": 27,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 27,
+        "typeface": "+mn-lt",
+        "color": "#BDEAE2",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Building Christianity’s bank of"
+          },
+          {
+            "index": 2,
+            "text": "tomorrow—together."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Building Christianity’s bank of tomorrow—together.",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#BDEAE2",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Building Christianity’s bank of tomorrow—together.",
+              "fontSize": 27,
+              "color": "#BDEAE2",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 8,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/edsz250j",
+      "id": "8",
+      "bbox": [
+        72,
+        612,
+        390,
+        30
+      ],
+      "geometry": "rect",
+      "text": "CHURPAY · CONFERENCE VISION",
+      "textPreview": "CHURPAY · CONFERENCE VISION",
+      "resolvedFontSize": 14,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 14,
+        "typeface": "+mn-lt",
+        "color": "#AFC9C5",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "CHURPAY · CONFERENCE VISION"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "CHURPAY · CONFERENCE VISION",
+          "resolvedTextStyle": {
+            "fontSize": 14,
+            "color": "#AFC9C5",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "CHURPAY · CONFERENCE VISION",
+              "fontSize": 14,
+              "color": "#AFC9C5",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    }
+  ],
+  "composeRuns": []
+}

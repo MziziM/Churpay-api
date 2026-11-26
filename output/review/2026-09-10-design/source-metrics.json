@@ -1,0 +1,31 @@
+{
+  "bootstrapRequestCalls": 80,
+  "contrastWhiteOnBrandTeal": 2.980138089978195,
+  "contrastWhiteOnDarkTeal": 4.890961284810686,
+  "files": [
+    {
+      "file": "App.js",
+      "bytes": 1088296,
+      "lines": 26114,
+      "importantDeclarations": 15
+    },
+    {
+      "file": "churpay-api/public/admin/beta.html",
+      "bytes": 830729,
+      "lines": 12780,
+      "importantDeclarations": 54
+    },
+    {
+      "file": "churpay-api/public/admin/styles.css",
+      "bytes": 624637,
+      "lines": 22854,
+      "importantDeclarations": 2535
+    },
+    {
+      "file": "churpay-web/src/styles.css",
+      "bytes": 321858,
+      "lines": 17270,
+      "importantDeclarations": 516
+    }
+  ]
+}

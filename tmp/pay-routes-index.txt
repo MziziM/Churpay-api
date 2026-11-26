@@ -1,0 +1,289 @@
+lines 55333
+ROUTE 14778:router.get("/admin/projects", requireStaff, requireAdminPortalTabsAny("projects", "funds", "dashboard"), async (req, res) => {
+ROUTE 14791:router.get("/admin/forms/workspace", requireStaff, requireAdminPortalTabsAny("forms", "projects", "dashboard"), async (req, res) => {
+ROUTE 14806:router.post("/admin/forms", requireStaff, requireAdminPortalTabsAny("forms", "projects"), async (req, res) => {
+ROUTE 15027:router.get("/admin/forms/submissions/:id/proof", requireStaff, requireAdminPortalTabsAny("forms", "dashboard"), async (req, res) => {
+ROUTE 15164:router.get("/admin/jobs", requireStaff, requireAdminPortalTabsAny("jobs", "projects", "dashboard"), async (req, res) => {
+ROUTE 15177:router.get("/admin/jobs/applications", requireStaff, requireAdminPortalTabsAny("jobs", "dashboard"), async (req, res) => {
+ROUTE 15215:router.get("/admin/jobs/applications/:id/cv", requireStaff, requireAdminPortalTabsAny("jobs", "dashboard"), async (req, res) => {
+ROUTE 15249:router.post("/admin/jobs", requireStaff, requireAdmin, async (req, res) => {
+ROUTE 15519:router.get("/admin/shop", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+ROUTE 15567:router.post("/admin/shop/items", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+ROUTE 15673:router.get("/admin/project-orders", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+ROUTE 15716:router.post("/admin/project-orders/:orderId/status", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+ROUTE 15750:router.post("/admin/projects", requireStaff, requireAdmin, async (req, res) => {
+ROUTE 15972:router.get("/funds", requireAuth, async (req, res) => {
+ROUTE 15988:router.get("/churches/:churchId/funds", requireAuth, async (req, res) => {
+ROUTE 16003:router.get("/churches/me/qr", requireStaff, requireAdminPortalTabsAny("qr"), async (req, res) => {
+ROUTE 16088:router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], requireAuth, async (req, res) => {
+ROUTE 16444:router.post("/funds", requireAdmin, async (req, res) => {
+ROUTE 16492:router.delete("/funds/:id", requireAdmin, async (req, res) => {
+ROUTE 16569:router.get("/payment-intents/pricing-preview", requireAuth, async (req, res) => {
+ROUTE 16590:router.get("/payment-methods", requireAuth, async (req, res) => {
+ROUTE 16614:router.get("/external-giving/pricing-preview", requireAuth, async (req, res) => {
+ROUTE 16657:router.post("/payment-intents", requireAuth, async (req, res) => {
+ROUTE 17028:router.post("/external-giving/payment-intents", requireAuth, async (req, res) => {
+ROUTE 17276:router.post("/external-giving/handoff", requireAuth, async (req, res) => {
+ROUTE 17288:router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
+ROUTE 17557:router.post("/recurring-givings", requireAuth, async (req, res) => {
+ROUTE 17788:router.get("/recurring-givings", requireAuth, async (req, res) => {
+ROUTE 17853:router.get(
+ROUTE 17909:router.post("/recurring-givings/:id/cancel", requireAuth, async (req, res) => {
+ROUTE 17967:router.post("/payfast/initiate", requireAuth, async (req, res) => {
+ROUTE 18085:router.get("/payfast/return", (req, res) => {
+ROUTE 18108:router.get("/payfast/checkout", (req, res) => {
+ROUTE 18134:router.get("/payfast/cancel", (req, res) => {
+ROUTE 18157:router.get("/paystack/return", (req, res) => {
+ROUTE 18182:router.get("/paystack/cancel", (req, res) => {
+ROUTE 18208:router.post("/payfast/itn", payfastItnRawParser, (req, res) => {
+ROUTE 18213:router.get("/payment-intents/:id", requireAuth, async (req, res) => {
+ROUTE 18289:router.post("/simulate-payment", requireAuth, async (req, res) => {
+ROUTE 18418:router.post("/simulate-payment", (_req, res) => {
+ROUTE 18422:router.get("/churches/:churchId/totals", requireAdmin, async (req, res) => {
+ROUTE 18452:router.get("/churches/payfast/status", requireAdmin, async (req, res) => {
+ROUTE 18478:router.post("/churches/payfast/connect", requireAdmin, payfastConnectRateLimiter, async (req, res) => {
+ROUTE 18542:router.post("/churches/payfast/disconnect", requireAdmin, async (req, res) => {
+ROUTE 18565:router.get("/churches/paystack/status", requireAdmin, async (req, res) => {
+ROUTE 18614:router.get("/churches/paystack/banks", requireAdmin, async (req, res) => {
+ROUTE 18629:router.post("/churches/paystack/resolve-account", requireAdmin, async (req, res) => {
+ROUTE 18651:router.post("/churches/paystack/connect", requireAdmin, async (req, res) => {
+ROUTE 18738:router.post("/churches/paystack/disconnect", requireAdmin, async (req, res) => {
+ROUTE 18757:router.get("/admin/portal-settings", requireStaff, async (req, res) => {
+ROUTE 18846:router.get(
+ROUTE 18969:router.get(
+ROUTE 19194:router.get(
+ROUTE 19221:router.get(
+ROUTE 19282:router.get(
+ROUTE 19432:router.post(
+ROUTE 19603:router.post(
+ROUTE 19655:router.post(
+ROUTE 19758:router.post(
+ROUTE 19848:router.get(
+ROUTE 19910:router.get(
+ROUTE 20051:router.get(
+ROUTE 20098:router.post(
+ROUTE 20268:router.post(
+ROUTE 20323:router.delete(
+ROUTE 20371:router.post(
+ROUTE 20410:router.get(
+ROUTE 20445:router.delete(
+ROUTE 20472:router.get(
+ROUTE 20614:router.get(
+ROUTE 20660:router.post(
+ROUTE 20835:router.get("/admin/church-operations/subscription", requireStaff, async (req, res) => {
+ROUTE 20865:router.post("/admin/church-operations/subscription/request", requireAdmin, async (req, res) => {
+ROUTE 20960:router.post("/admin/church-operations/subscription/cancel", requireAdmin, async (req, res) => {
+ROUTE 21018:router.get(
+ROUTE 21322:router.get(
+ROUTE 21819:router.get(
+ROUTE 21975:router.get(
+ROUTE 22023:router.post(
+ROUTE 22132:router.get(
+ROUTE 22209:router.post(
+ROUTE 22489:router.get(
+ROUTE 23457:router.get(
+ROUTE 23512:router.get(
+ROUTE 23553:router.post(
+ROUTE 23601:router.get(
+ROUTE 23650:router.post(
+ROUTE 23753:router.get(
+ROUTE 23803:router.post(
+ROUTE 23918:router.get(
+ROUTE 23993:router.get(
+ROUTE 24040:router.get(
+ROUTE 24091:router.get("/church-life/status", requireAuth, async (req, res) => {
+ROUTE 24141:router.get("/church-life/services", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 24234:router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 24379:router.post("/church-life/apologies", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 24489:router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 24670:router.get("/church-life/events/ticket", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 24712:router.get("/church-life/events/:eventId/ticket", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 24876:router.post("/church-life/events/:eventId/check-in", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 24977:router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 25242:router.post("/church-life/events/:eventId/register", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 25410:router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 25529:router.get("/public/church-life/services/:serviceId/stream-checkin-context", async (req, res) => {
+ROUTE 25592:router.post("/public/church-life/services/:serviceId/stream-checkins", async (req, res) => {
+ROUTE 25805:router.get("/public/church-life/events/ticket", async (req, res) => {
+ROUTE 25842:router.get("/public/church-life/events", async (req, res) => {
+ROUTE 25940:router.get("/public/church-life/events/:eventId", async (req, res) => {
+ROUTE 25991:router.post("/public/church-life/events/:eventId/register", async (req, res) => {
+ROUTE 26245:router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, res) => {
+ROUTE 26542:router.get("/church-life/groups", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 26684:router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 26811:router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 26982:router.post("/church-life/volunteer-terms/:termId/accept", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27060:router.post("/church-life/volunteer-terms/:termId/decline", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27138:router.get("/church-life/volunteer-schedules", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27317:router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27423:router.get("/church-life/prayer-requests", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27486:router.get("/church-life/prayer/inbox", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27626:router.post("/church-life/prayer/:requestId/assign", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27729:router.post("/church-life/prayer/:requestId/close", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27795:router.post("/church-life/prayer/:requestId/start", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27861:router.post("/church-life/prayer/:requestId/reopen", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 27928:router.get(
+ROUTE 28068:router.get(
+ROUTE 28111:router.get(
+ROUTE 28172:router.get(
+ROUTE 28216:router.get(
+ROUTE 28274:router.post(
+ROUTE 28514:router.delete(
+ROUTE 28621:router.post(
+ROUTE 29096:router.get(
+ROUTE 29186:router.get(
+ROUTE 29237:router.post(
+ROUTE 29402:router.get(
+ROUTE 29465:router.post(
+ROUTE 29737:router.get(
+ROUTE 30147:router.post(
+ROUTE 30333:router.post(
+ROUTE 30481:router.get(
+ROUTE 30677:router.get(
+ROUTE 30727:router.put(
+ROUTE 30773:router.get(
+ROUTE 30887:router.post(
+ROUTE 31121:router.get(
+ROUTE 31252:router.post(
+ROUTE 31719:router.get(
+ROUTE 31837:router.get(
+ROUTE 32033:router.post(
+ROUTE 32213:router.post(
+ROUTE 32291:router.post(
+ROUTE 32452:router.get(
+ROUTE 32674:router.put(
+ROUTE 33212:router.delete(
+ROUTE 34725:router.get(
+ROUTE 34773:router.post(
+ROUTE 35215:router.delete(
+ROUTE 35258:router.get("/church-life/household/children", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 35285:router.get("/church-life/household/member-candidates", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 35366:router.get("/church-life/family/relationships", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 35413:router.get("/church-life/family/candidates", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 35453:router.post("/church-life/family/relationships", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 35535:router.delete("/church-life/family/relationships/:relationshipId", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 35602:router.post("/church-life/household/children", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 36004:router.delete("/church-life/household/children/:childId", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 36035:router.get(
+ROUTE 36487:router.post(
+ROUTE 36715:router.get(
+ROUTE 36803:router.get(
+ROUTE 36925:router.post(
+ROUTE 37128:router.post(
+ROUTE 37246:router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 37387:router.post(["/church-life/children-check-ins", "/church-life/children/check-ins"], requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 37543:router.get(["/church-life/children-check-ins", "/church-life/children/check-ins"], requireAuth, requireChurchGrowthActive, async (req, res) => {
+ROUTE 37603:router.post(
+ROUTE 37737:router.get(
+ROUTE 37836:router.post(
+ROUTE 38217:router.delete(
+ROUTE 38326:router.get(
+ROUTE 38377:router.get(
+ROUTE 38436:router.put(
+ROUTE 38535:router.get(
+ROUTE 38617:router.post(
+ROUTE 38890:router.get(
+ROUTE 39022:router.put(
+ROUTE 39169:router.get(
+ROUTE 39316:router.post(
+ROUTE 39831:router.get(
+ROUTE 39888:router.post(
+ROUTE 40108:router.get(
+ROUTE 40203:router.get(
+ROUTE 40260:router.post(
+ROUTE 40450:router.get(
+ROUTE 40509:router.post(
+ROUTE 40750:router.get(
+ROUTE 40761:router.get(
+ROUTE 40808:router.get(
+ROUTE 40882:router.post(
+ROUTE 41219:router.get(
+ROUTE 41302:router.get(
+ROUTE 41388:router.get(
+ROUTE 41413:router.post(
+ROUTE 41442:router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("dashboard"), async (req, res) => {
+ROUTE 41534:router.get(
+ROUTE 41631:router.get(
+ROUTE 41910:router.get(
+ROUTE 42000:router.get(
+ROUTE 42076:router.get(
+ROUTE 42512:router.post(
+ROUTE 42668:router.get(
+ROUTE 42742:router.get(
+ROUTE 42839:router.post(
+ROUTE 43035:router.post(
+ROUTE 43165:router.post(
+ROUTE 43201:router.post(
+ROUTE 43432:router.post(
+ROUTE 44063:router.post(
+ROUTE 44593:router.get(
+ROUTE 44694:router.get(
+ROUTE 44814:router.post(
+ROUTE 45006:router.post(
+ROUTE 45166:router.get(
+ROUTE 45286:router.get(
+ROUTE 45316:router.get(
+ROUTE 45429:router.get(
+ROUTE 45483:router.post(
+ROUTE 45544:router.get(
+ROUTE 45584:router.post(
+ROUTE 45661:router.get(
+ROUTE 45708:router.get(
+ROUTE 45732:router.get(
+ROUTE 45762:router.get(
+ROUTE 45878:router.post(
+ROUTE 46118:router.post(
+ROUTE 46186:router.get(
+ROUTE 46305:router.post(
+ROUTE 46528:router.post(
+ROUTE 46604:router.get(
+ROUTE 46726:router.post(
+ROUTE 46813:router.post(
+ROUTE 46895:router.get(
+ROUTE 46937:router.delete(
+ROUTE 47125:router.post(
+ROUTE 47223:router.post(
+ROUTE 47322:router.post(
+ROUTE 47410:router.post(
+ROUTE 47464:router.get(
+ROUTE 47628:router.post(
+ROUTE 47745:router.get(
+ROUTE 48695:router.get(
+ROUTE 49198:router.get(
+ROUTE 49382:router.get(
+ROUTE 49441:router.get(
+ROUTE 49633:router.post(
+ROUTE 49766:router.post(
+ROUTE 49813:router.put(
+ROUTE 49861:router.post(
+ROUTE 49937:router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabsAny("growth"), async (req, res) => {
+ROUTE 50418:router.post(
+ROUTE 50463:router.get(
+ROUTE 50703:router.get(
+ROUTE 50825:router.get("/admin/statements/summary", requireStaff, requireAdminPortalTabsAny("statements"), async (req, res) => {
+ROUTE 50864:router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("statements"), async (req, res) => {
+ROUTE 51049:router.get("/admin/statements/pdf", requireStaff, requireAdminPortalTabsAny("statements"), async (req, res) => {
+ROUTE 51084:router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("statements"), async (req, res) => {
+ROUTE 51535:router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTabsAny("members"), async (req, res) => {
+ROUTE 52044:router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"), async (req, res) => {
+ROUTE 52188:router.post("/cash-givings", requireAuth, async (req, res) => {
+ROUTE 52382:router.post("/giving-links", requireAuth, async (req, res) => {
+ROUTE 52488:router.get(
+ROUTE 52561:router.post(
+ROUTE 52709:router.get(
+ROUTE 52781:router.post(
+ROUTE 53092:router.get(
+ROUTE 53238:router.get(
+ROUTE 53307:router.get(
+ROUTE 53424:router.get(
+ROUTE 53602:router.get(
+ROUTE 53698:router.post(
+ROUTE 54122:router.get(
+ROUTE 54257:router.post(
+ROUTE 54440:router.get(
+ROUTE 54532:router.post(
+ROUTE 54894:router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("transactions", "statements"), requireAdvancedFinanceFeature, async (req, res) => {
+ROUTE 55003:router.post(
+ROUTE 55049:router.post(
+ROUTE 55098:router.post(
+ROUTE 55229:router.post(

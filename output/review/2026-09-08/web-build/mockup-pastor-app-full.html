@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay pastor app — full walkthrough (existing skin)</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.woff2") format("woff2"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight:900; font-display:swap; }
+:root{
+  --bg:#000; --text:#fff; --muted:rgba(255,255,255,.58); --faint:rgba(255,255,255,.40);
+  --line:rgba(255,255,255,.14); --line-2:rgba(255,255,255,.08);
+  --teal:#09A895; --teal-soft:rgba(9,168,149,.16); --danger:#E5463A; --amber:#E0902A;
+  --font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);background:#0b0b0c;color:#fff;-webkit-font-smoothing:antialiased;padding:36px 28px 60px;}
+.num{font-variant-numeric:tabular-nums;}
+.head{max-width:1280px;margin:0 auto 26px;}
+.head h1{font-size:26px;font-weight:900;letter-spacing:-.03em;margin:0;}
+.head p{color:var(--muted);font-size:14px;margin:7px 0 0;}
+.grid{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:30px 26px;}
+.cell{display:flex;flex-direction:column;}
+.cap{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin:0 0 12px;}
+
+.phone{width:286px;height:600px;background:#000;border-radius:40px;padding:9px;box-shadow:0 0 0 9px #15171a,0 30px 70px -28px rgba(0,0,0,.8);margin:0 auto;}
+.screen{width:100%;height:100%;background:var(--bg);border-radius:32px;overflow:hidden;display:flex;flex-direction:column;position:relative;}
+.sb{display:flex;justify-content:space-between;padding:12px 18px 4px;font-size:10.5px;font-weight:700;}
+.body{flex:1;overflow:hidden;padding:4px 15px 0;}
+.tabs{display:flex;justify-content:space-around;padding:9px 4px 16px;border-top:1px solid var(--line-2);}
+.tb{color:var(--faint);}.tb.on{color:var(--teal);}
+.title{font-size:16px;font-weight:900;letter-spacing:-.02em;margin:8px 0 2px;}
+.sub{font-size:10.5px;color:var(--muted);margin:0 0 12px;}
+.live{display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:800;color:var(--teal);margin:6px 0 8px;}
+.live .p{width:6px;height:6px;border-radius:50%;background:var(--teal);}
+
+.card{border:1px solid var(--line);border-radius:13px;padding:11px;margin-bottom:8px;}
+.row{display:flex;gap:7px;}
+.stat{flex:1;}.stat .l{font-size:8.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;}
+.stat .v{font-size:18px;font-weight:900;letter-spacing:-.03em;margin-top:2px;}
+.stat .v.t{color:var(--teal);}
+.sep{width:1px;background:var(--line-2);}
+.qg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;}
+.qa{border:1px solid var(--line);border-radius:11px;padding:9px 2px;text-align:center;font-size:8.5px;font-weight:700;}
+.qa .i{width:28px;height:28px;border-radius:9px;background:var(--teal-soft);color:var(--teal);display:grid;place-items:center;margin:0 auto 5px;}
+.btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:10px;font-weight:700;color:#fff;}
+.btn.p{background:var(--teal);border-color:var(--teal);color:#000;}
+.btn.amber{background:var(--amber);border-color:var(--amber);color:#000;}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;}
+.li{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line-2);}
+.li .a{width:28px;height:28px;border-radius:8px;background:var(--teal-soft);color:var(--teal);display:grid;place-items:center;font-size:9.5px;font-weight:800;flex:none;}
+.li .a.k{background:rgba(55,224,166,.1);}
+.li .t{flex:1;font-size:11px;}.li .t b{font-weight:700;display:block;}.li .t span{font-size:9px;color:var(--muted);}
+.li .x{font-size:10px;font-weight:800;}
+.li .x.t{color:var(--teal);}
+.chip{font-size:8.5px;font-weight:800;border-radius:5px;padding:2px 6px;}
+.chip.t{background:var(--teal-soft);color:var(--teal);}
+.chip.r{background:rgba(229,70,58,.16);color:#ff8a80;}
+.chip.a{background:rgba(224,144,42,.16);color:#f0b96a;}
+.lab{font-size:8.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:10px 0 7px;}
+.fld{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:10.5px;color:var(--muted);margin-bottom:7px;display:flex;align-items:center;gap:6px;}
+.track{height:5px;border-radius:99px;background:var(--line-2);overflow:hidden;margin-top:5px;}
+.track i{display:block;height:100%;background:var(--teal);border-radius:99px;}
+
+/* button legend under each phone */
+.btns{margin-top:14px;border-top:1px solid var(--line-2);padding-top:12px;}
+.btns .b{display:flex;gap:9px;margin-bottom:8px;font-size:11.5px;}
+.btns .k{flex:none;color:var(--teal);font-weight:800;min-width:74px;}
+.btns .d{color:#aeb6bd;line-height:1.35;}
+@media(max-width:1080px){.grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:760px){.grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>Pastor app — full walkthrough</h1>
+  <p>Every main screen in your current skin (black + teal), with what each button does underneath. Built for running a 500-member church, kids included.</p>
+</div>
+
+<div class="grid">
+
+  <!-- 1. HOME -->
+  <div class="cell"><p class="cap">1 · Home</p>
+    <div class="phone"><div class="screen">
+      <div class="sb"><span>9:14</span><span>5G 100%</span></div>
+      <div class="body">
+        <div class="title">Grace Family</div><div class="sub">Pastor John · Sandton</div>
+        <div class="live"><span class="p"></span>SUNDAY SERVICE · LIVE</div>
+        <div class="card"><div class="row"><div class="stat"><div class="l">Attend</div><div class="v num">412</div></div><div class="sep"></div><div class="stat"><div class="l">Kids</div><div class="v num t">64</div></div><div class="sep"></div><div class="stat"><div class="l">Giving</div><div class="v num">R48k</div></div></div></div>
+        <div class="card" style="border-color:rgba(224,144,42,.4);background:rgba(224,144,42,.07);"><div style="font-size:11px;font-weight:800;">2 children awaiting pickup</div><div class="btnrow"><span class="btn amber">Kids desk →</span></div></div>
+        <div class="qg"><div class="qa"><div class="i">✓</div>Kids</div><div class="qa"><div class="i">R</div>Give</div><div class="qa"><div class="i">◎</div>People</div><div class="qa"><div class="i">✉</div>Message</div></div>
+        <div class="lab">Needs attention</div>
+        <div class="li"><span class="a">3</span><div class="t"><b>First-time visitors</b><span>assign follow-up</span></div><span class="chip t">New</span></div>
+        <div class="li"><span class="a">8</span><div class="t"><b>Missed 3 weeks</b><span>send check-in</span></div><span class="chip r">At-risk</span></div>
+      </div>
+      <div class="tabs"><span class="tb on">⌂</span><span class="tb">◎</span><span class="tb">R</span><span class="tb">♥</span><span class="tb">●</span></div>
+    </div></div>
+    <div class="btns">
+      <div class="b"><span class="k">Kids desk</span><span class="d">Opens secure check-in &amp; pickup for the live service.</span></div>
+      <div class="b"><span class="k">Give</span><span class="d">Start a gift / open the giving screen.</span></div>
+      <div class="b"><span class="k">People</span><span class="d">Members &amp; households directory.</span></div>
+      <div class="b"><span class="k">Message</span><span class="d">Compose a targeted broadcast.</span></div>
+      <div class="b"><span class="k">🔔 Bell</span><span class="d">Alerts: pickup mismatch, payout, allowance.</span></div>
+    </div>
+  </div>
+
+  <!-- 2. KIDS DESK -->
+  <div class="cell"><p class="cap">2 · Kids desk (security)</p>
+    <div class="phone"><div class="screen">
+      <div class="sb"><span>9:14</span><span>5G 100%</span></div>
+      <div class="body">
+        <div class="title">Kids desk</div><div class="sub">Sunday 09:00 · 64 in class</div>
+        <div class="fld">🔎 Search child or guardian…</div>
+        <div class="btnrow"><span class="btn p">Check in</span><span class="btn">Walk-in</span><span class="btn">Live roster</span></div>
+        <div class="lab">Checked in now</div>
+        <div class="li"><span class="a k">L</span><div class="t"><b>Lerato Mokoena · 8</b><span>Juniors · guardian: Thabo</span></div><span class="btn" style="padding:5px 8px;">Pick up</span></div>
+        <div class="li"><span class="a k">S</span><div class="t"><b>Sipho Mokoena · 5</b><span>Pre-K · guardian: Thabo</span></div><span class="btn" style="padding:5px 8px;">Pick up</span></div>
+        <div class="card" style="margin-top:10px;border-color:rgba(229,70,58,.4);background:rgba(229,70,58,.08);"><div style="font-size:10.5px;font-weight:800;color:#ff8a80;">⚠ Pickup code mismatch — Kabelo</div><div style="font-size:9px;color:var(--muted);margin-top:3px;">Person at desk doesn't match guardian. Verify before release.</div></div>
+      </div>
+      <div class="tabs"><span class="tb">⌂</span><span class="tb">◎</span><span class="tb">R</span><span class="tb on">♥</span><span class="tb">●</span></div>
+    </div></div>
+    <div class="btns">
+      <div class="b"><span class="k">Check in</span><span class="d">Tag a child into class; prints/SMSs a pickup code to the guardian.</span></div>
+      <div class="b"><span class="k">Walk-in</span><span class="d">Register a child not in any household, on the spot.</span></div>
+      <div class="b"><span class="k">Pick up</span><span class="d">Release a child — requires the guardian code; blocks on mismatch.</span></div>
+      <div class="b"><span class="k">Live roster</span><span class="d">Who is still in class right now.</span></div>
+    </div>
+  </div>
+
+  <!-- 3. PEOPLE -->
+  <div class="cell"><p class="cap">3 · People &amp; households</p>
+    <div class="phone"><div class="screen">
+      <div class="sb"><span>9:14</span><span>5G 100%</span></div>
+      <div class="body">
+        <div class="title">People</div><div class="sub">412 members · 138 households</div>
+        <div class="fld">🔎 Name, phone or household…</div>
+        <div class="btnrow"><span class="btn">All</span><span class="btn">Households</span><span class="btn">Leaders</span><span class="btn p">+ Add</span></div>
+        <div class="lab">Households</div>
+        <div class="li"><span class="a">M</span><div class="t"><b>The Mokoena household</b><span>2 adults · 2 children</span></div><span class="x">›</span></div>
+        <div class="li"><span class="a">D</span><div class="t"><b>The Dlamini household</b><span>1 adult · 1 child</span></div><span class="x">›</span></div>
+        <div class="li"><span class="a">K</span><div class="t"><b>The Khumalo household</b><span>2 adults · 3 children</span></div><span class="x">›</span></div>
+      </div>
+      <div class="tabs"><span class="tb">⌂</span><span class="tb on">◎</span><span class="tb">R</span><span class="tb">♥</span><span class="tb">●</span></div>
+    </div></div>
+    <div class="btns">
+      <div class="b"><span class="k">+ Add</span><span class="d">New member or household (link kids to guardians).</span></div>
+      <div class="b"><span class="k">Filters</span><span class="d">All / Households / Leaders / by gender &amp; age.</span></div>
+      <div class="b"><span class="k">Row ›</span><span class="d">Open the household — members, roles, message them.</span></div>
+      <div class="b"><span class="k">Search</span><span class="d">Find anyone fast across 500 people.</span></div>
+    </div>
+  </div>
+
+  <!-- 4. GIVING -->
+  <div class="cell"><p class="cap">4 · Giving</p>
+    <div class="phone"><div class="screen">
+      <div class="sb"><span>9:14</span><span>5G 100%</span></div>
+      <div class="body">
+        <div class="title">Giving</div><div class="sub">May · R248,900 received</div>
+        <div class="card"><div class="row"><div class="stat"><div class="l">Today</div><div class="v num t">R48.2k</div></div><div class="sep"></div><div class="stat"><div class="l">Recurring</div><div class="v num">R96k</div></div></div></div>
+        <div class="lab">By fund</div>
+        <div class="li" style="display:block;"><div style="display:flex;justify-content:space-between;font-size:10.5px;"><b>Tithes</b><span class="num">R138k</span></div><div class="track"><i style="width:84%"></i></div></div>
+        <div class="li" style="display:block;"><div style="display:flex;justify-content:space-between;font-size:10.5px;"><b>Building</b><span class="num">R61k</span></div><div class="track"><i style="width:46%"></i></div></div>
+        <div class="card" style="margin-top:8px;"><div style="font-size:10px;color:var(--muted);">Next payout</div><div style="font-size:15px;font-weight:900;" class="num">R 41,200</div><div style="font-size:9px;color:var(--muted);">Mon · 100% to church</div></div>
+        <div class="btnrow"><span class="btn p">New project</span><span class="btn">Export</span></div>
+      </div>
+      <div class="tabs"><span class="tb">⌂</span><span class="tb">◎</span><span class="tb on">R</span><span class="tb">♥</span><span class="tb">●</span></div>
+    </div></div>
+    <div class="btns">
+      <div class="b"><span class="k">New project</span><span class="d">Launch a fundraising project with a target.</span></div>
+      <div class="b"><span class="k">Fund row</span><span class="d">Drill into a fund's gifts &amp; givers.</span></div>
+      <div class="b"><span class="k">Next payout</span><span class="d">See/track settlement to the church account.</span></div>
+      <div class="b"><span class="k">Export</span><span class="d">Statements / reconciliation for the treasurer.</span></div>
+    </div>
+  </div>
+
+  <!-- 5. CHURCH LIFE -->
+  <div class="cell"><p class="cap">5 · Church Life</p>
+    <div class="phone"><div class="screen">
+      <div class="sb"><span>9:14</span><span>5G 100%</span></div>
+      <div class="body">
+        <div class="title">Church Life</div><div class="sub">Grace Family · 412 members</div>
+        <div class="qg" style="grid-template-columns:repeat(2,1fr);gap:8px;">
+          <div class="qa" style="padding:13px 8px;text-align:left;"><div class="i" style="margin:0 0 7px;">◎</div><b style="font-size:11px;">Members</b><div style="font-size:9px;color:var(--muted);">412</div></div>
+          <div class="qa" style="padding:13px 8px;text-align:left;"><div class="i" style="margin:0 0 7px;">⌂</div><b style="font-size:11px;">Households</b><div style="font-size:9px;color:var(--muted);">138</div></div>
+          <div class="qa" style="padding:13px 8px;text-align:left;position:relative;"><span class="chip r" style="position:absolute;top:9px;right:9px;">5</span><div class="i" style="margin:0 0 7px;">♥</div><b style="font-size:11px;">Prayer</b><div style="font-size:9px;color:var(--muted);">5 new</div></div>
+          <div class="qa" style="padding:13px 8px;text-align:left;"><div class="i" style="margin:0 0 7px;">▤</div><b style="font-size:11px;">Events</b><div style="font-size:9px;color:var(--muted);">3</div></div>
+          <div class="qa" style="padding:13px 8px;text-align:left;"><div class="i" style="margin:0 0 7px;">✓</div><b style="font-size:11px;">Check-ins</b><div style="font-size:9px;color:var(--muted);">live</div></div>
+          <div class="qa" style="padding:13px 8px;text-align:left;"><div class="i" style="margin:0 0 7px;">✉</div><b style="font-size:11px;">Messages</b><div style="font-size:9px;color:var(--muted);">send</div></div>
+        </div>
+        <div class="btnrow"><span class="btn p" style="width:100%;justify-content:center;">＋ Send a message</span></div>
+      </div>
+      <div class="tabs"><span class="tb">⌂</span><span class="tb">◎</span><span class="tb">R</span><span class="tb on">♥</span><span class="tb">●</span></div>
+    </div></div>
+    <div class="btns">
+      <div class="b"><span class="k">Prayer</span><span class="d">Inbox of requests members sent — pray / reply / assign / answered.</span></div>
+      <div class="b"><span class="k">Events</span><span class="d">Create services/events, RSVP, check-in.</span></div>
+      <div class="b"><span class="k">Messages</span><span class="d">Broadcast by gender / age / family / household.</span></div>
+      <div class="b"><span class="k">Check-ins</span><span class="d">Service &amp; kids attendance.</span></div>
+    </div>
+  </div>
+
+  <!-- 6. ME / SETTINGS -->
+  <div class="cell"><p class="cap">6 · Me &amp; roles</p>
+    <div class="phone"><div class="screen">
+      <div class="sb"><span>9:14</span><span>5G 100%</span></div>
+      <div class="body">
+        <div style="text-align:center;padding:10px 0 6px;"><div style="width:58px;height:58px;border-radius:18px;background:var(--teal);color:#000;display:grid;place-items:center;font-weight:900;font-size:20px;margin:0 auto 9px;">PJ</div><div style="font-weight:900;font-size:15px;">Pastor John</div><div style="font-size:10px;color:var(--muted);">Grace Family · Admin</div></div>
+        <div class="lab">Manage</div>
+        <div class="li"><div class="t"><b>Roles &amp; permissions</b><span>who can check in / release kids / send</span></div><span class="x">›</span></div>
+        <div class="li"><div class="t"><b>Safeguarding</b><span>volunteer status · incident log</span></div><span class="x">›</span></div>
+        <div class="li"><div class="t"><b>Church &amp; payouts</b><span>bank account · settlement</span></div><span class="x">›</span></div>
+        <div class="li"><div class="t"><b>Switch church</b><span>multi-campus</span></div><span class="x">›</span></div>
+        <div class="btnrow" style="margin-top:12px;"><span class="btn" style="color:#ff8a80;border-color:rgba(229,70,58,.4);width:100%;justify-content:center;">Sign out</span></div>
+      </div>
+      <div class="tabs"><span class="tb">⌂</span><span class="tb">◎</span><span class="tb">R</span><span class="tb">♥</span><span class="tb on">●</span></div>
+    </div></div>
+    <div class="btns">
+      <div class="b"><span class="k">Roles</span><span class="d">Who can check in / release children / send messages — the security spine.</span></div>
+      <div class="b"><span class="k">Safeguarding</span><span class="d">Volunteer vetting status + incident log.</span></div>
+      <div class="b"><span class="k">Payouts</span><span class="d">Church bank account &amp; settlement.</span></div>
+      <div class="b"><span class="k">Switch church</span><span class="d">Move between campuses you lead.</span></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.churgroup.churpaydemo",
+      "sha256_cert_fingerprints": [
+        "50:6C:60:5D:63:C9:96:50:5E:2A:9F:85:2D:F6:CC:10:D3:A9:2E:4E:98:DE:12:66:4D:D8:5E:A3:6E:2B:09:5B",
+        "46:3A:74:38:83:72:FC:BF:1D:BC:44:23:73:2B:6F:05:DC:75:88:7C:8A:0B:3E:60:CE:7E:50:83:86:7D:50:14"
+      ]
+    }
+  }
+]

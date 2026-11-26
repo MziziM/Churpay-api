@@ -1,0 +1,89 @@
+
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <style>
+      @font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 800; src: url("https://api.churpay.com/assets/fonts/Figtree-Variable.woff2") format("woff2"); }
+      :root { color-scheme: light dark; supported-color-schemes: light dark; }
+      body, table, td, div, p, a { font-family: Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; }
+      .dark-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
+      .light-logo { display: block !important; }
+      @media screen and (max-width: 560px) {
+        .email-pad { padding-left: 20px !important; padding-right: 20px !important; }
+        .email-code { font-size: 32px !important; letter-spacing: 6px !important; }
+        .email-illo { width: 56px !important; height: 52px !important; }
+      }
+      @media (prefers-color-scheme: dark) {
+        .email-body, .email-shell { background: #121514 !important; }
+        .email-inner, .email-pad { background: #1D211F !important; border-color: #2B302E !important; }
+        .email-heading, .email-detail-value { color: #F2F4F5 !important; }
+        .email-intro, .email-note, .email-footer, .email-detail-label { color: #A7AEB5 !important; }
+        .email-rows { background: transparent !important; }
+        .email-rows td { border-color: #262A30 !important; }
+        .email-panel { background: #121514 !important; }
+        .email-code { color: #F2F4F5 !important; }
+        .email-action { background: #E8ECEF !important; color: #111827 !important; }
+        .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
+        .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }
+      }
+      [data-ogsc] .email-body, [data-ogsc] .email-shell, [data-ogsb] .email-body, [data-ogsb] .email-shell { background: #0B0C0E !important; }
+      [data-ogsc] .email-inner, [data-ogsc] .email-pad, [data-ogsb] .email-inner, [data-ogsb] .email-pad { background: #141518 !important; }
+      [data-ogsc] .email-heading, [data-ogsc] .email-detail-value, [data-ogsb] .email-heading, [data-ogsb] .email-detail-value { color: #F2F4F5 !important; }
+      [data-ogsc] .email-intro, [data-ogsc] .email-note, [data-ogsc] .email-footer, [data-ogsc] .email-detail-label,
+      [data-ogsb] .email-intro, [data-ogsb] .email-note, [data-ogsb] .email-footer, [data-ogsb] .email-detail-label { color: #A7AEB5 !important; }
+      [data-ogsc] .email-rows, [data-ogsb] .email-rows { background: #1A1B1F !important; }
+      [data-ogsc] .email-panel, [data-ogsb] .email-panel { background: #2A2320 !important; }
+      [data-ogsc] .email-action, [data-ogsb] .email-action { background: #E8ECEF !important; color: #111827 !important; }
+      [data-ogsc] .light-logo, [data-ogsb] .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
+      [data-ogsc] .dark-logo, [data-ogsb] .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }
+    </style>
+  </head>
+  <body class="email-body" style="margin:0;padding:0;background:#F4F5F3;font-family:Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;color:#121514;">
+    <table class="email-shell" role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="#F4F5F3" style="border-collapse:collapse;background:#F4F5F3;">
+      <tr>
+        <td align="center" style="padding:28px 14px 36px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="560" style="border-collapse:collapse;max-width:560px;width:100%;">
+            <tr><td style="padding:0 4px 14px;">
+    <img src="https://api.churpay.com/assets/brand/churpay-wordmark-email.png?v=20260929pill" alt="Churpay" width="157" height="44" style="display:block;width:157px;height:44px;border:0;outline:none;text-decoration:none;margin-left:-10px;" />
+  </td></tr>
+          </table>
+          <table class="email-inner" role="presentation" cellpadding="0" cellspacing="0" width="560" bgcolor="#FFFFFF" style="border-collapse:separate;border-spacing:0;max-width:560px;width:100%;background:#FFFFFF;border:1px solid #E1E4E1;border-radius:22px;">
+            <tr>
+              <td class="email-pad" style="padding:34px 34px 6px;background:#FFFFFF;border-radius:22px 22px 0 0;">
+                <img class="email-illo" src="https://api.churpay.com/assets/brand/email/nl-cert.png?v=20261111" alt="" width="64" height="64" style="display:block;width:64px;height:64px;border:0;margin:0 0 14px;" />
+                <div style="font-family:'IBM Plex Mono', Menlo, Consolas, 'Courier New', monospace;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#5B6360;margin:0 0 8px;">VERIFY EMAIL</div>
+                <div class="email-heading" style="font-family:Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;font-weight:600;font-size:26px;color:#121514;letter-spacing:-0.02em;line-height:1.15;margin:0 0 10px;">
+                  Verify Your Email
+                </div>
+                <div class="email-intro" style="font-family:Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;font-size:16px;color:#121514;line-height:1.55;margin:0;">
+                  Use this code to verify your Churpay email.
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="email-pad" style="padding:16px 34px 32px;background:#FFFFFF;border-radius:0 0 22px 22px;">
+                <div class="email-panel" style="text-align:center;padding:22px 12px;margin:6px 0 16px;background:#F4F5F3;border-radius:16px;">
+           <div style="font-family:'IBM Plex Mono', Menlo, Consolas, 'Courier New', monospace;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#5B6360;margin:0 0 8px;">Verification code</div>
+           <div class="email-code" style="font-family:Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;font-weight:500;font-size:40px;letter-spacing:8px;color:#121514;line-height:1;font-variant-numeric:tabular-nums;">4 8 2 9 1 3</div>
+           <div style="font-size:12px;color:#121514;font-weight:500;margin-top:8px;">Expires in 10 minutes</div>
+         </div>
+                
+              </td>
+            </tr>
+          </table>
+          <table role="presentation" cellpadding="0" cellspacing="0" width="560" style="border-collapse:collapse;max-width:560px;width:100%;">
+            <tr>
+              <td class="email-footer" style="font-family:Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;padding:14px 8px 0;font-size:12.5px;line-height:1.5;color:#5B6360;">
+                Churpay &middot; <a href="mailto:support@churpay.com" style="color:#067A6C;text-decoration:none;font-weight:500;">support@churpay.com</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

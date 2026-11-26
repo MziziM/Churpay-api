@@ -1,0 +1,477 @@
+{
+  "schema": "openai.presentation.layout/v4",
+  "unit": "px",
+  "slide": {
+    "aid": "sl/fqohhb",
+    "id": "fqohhb",
+    "slide": 9,
+    "layoutId": "71003fba-fd92-4f26-846a-4b0ed4d08f2e",
+    "layoutName": "Title Slide",
+    "layoutType": "title",
+    "masterLayoutId": "af680fc0-4be7-41ff-8a6f-fbb923fc6197",
+    "masterLayoutName": "Master",
+    "backgroundColor": "#082F2B",
+    "frame": {
+      "left": 0,
+      "top": 0,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "theme": {
+    "colorSchemeName": "ChatGPT",
+    "colors": {
+      "accent1": "#156082",
+      "accent2": "#E97132",
+      "accent3": "#196B24",
+      "accent4": "#0F9ED5",
+      "accent5": "#A02B93",
+      "accent6": "#4EA72E",
+      "bg1": "#FFFFFF",
+      "bg2": "#000000",
+      "tx1": "#1F1F1F",
+      "tx2": "#FFFFFF",
+      "dk1": "#000000",
+      "lt1": "#FFFFFF",
+      "dk2": "#0E2841",
+      "lt2": "#E8E8E8",
+      "hlink": "#467886",
+      "folHlink": "#96607D"
+    },
+    "typefaces": [
+      "+mn-lt"
+    ]
+  },
+  "inheritedLayers": [
+    {
+      "scope": "layout",
+      "id": "71003fba-fd92-4f26-846a-4b0ed4d08f2e",
+      "name": "Title Slide",
+      "type": "title",
+      "parentLayoutId": "af680fc0-4be7-41ff-8a6f-fbb923fc6197",
+      "elements": []
+    },
+    {
+      "scope": "master",
+      "id": "af680fc0-4be7-41ff-8a6f-fbb923fc6197",
+      "name": "Master",
+      "type": "master",
+      "elements": []
+    }
+  ],
+  "elements": [
+    {
+      "order": 1,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/rux432hs",
+      "id": "1",
+      "bbox": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "alt": "day-04-finance-ready.png",
+      "contentType": "image/png",
+      "imageCrop": {
+        "left": 0,
+        "top": 0.08,
+        "right": 0,
+        "bottom": 0.02
+      },
+      "imageFit": "cover",
+      "asset": {
+        "assetId": "63c4f6af-93ab-4d64-89e3-4fce9624c8d9",
+        "contentType": "image/png",
+        "byteLength": 2058970
+      }
+    },
+    {
+      "order": 2,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/pcvu5w3i",
+      "id": "2",
+      "bbox": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "geometry": "rect",
+      "fillColor": "rgba(7, 27, 26, 0.85098)",
+      "lineWidth": 0
+    },
+    {
+      "order": 3,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/twfm5szi",
+      "id": "3",
+      "bbox": [
+        72,
+        56,
+        170,
+        46
+      ],
+      "alt": "Churpay",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "56161d4f-d214-45bc-9cc9-5916f7821eb9",
+        "contentType": "image/png",
+        "byteLength": 30230
+      }
+    },
+    {
+      "order": 4,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/bedc76l8",
+      "id": "4",
+      "bbox": [
+        160,
+        156,
+        960,
+        260
+      ],
+      "geometry": "rect",
+      "text": "LET THE WORLD SEE\nWHAT BECOMES POSSIBLE\nWHEN THE CHURCH\nBECOMES ONE.",
+      "textPreview": "LET THE WORLD SEE | WHAT BECOMES POSSIBLE | WHEN THE CHURCH | BECOMES ONE.",
+      "resolvedFontSize": 49,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 49,
+        "typeface": "+mn-lt",
+        "color": "#FFFFFF",
+        "bold": true,
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 4,
+        "lines": [
+          {
+            "index": 1,
+            "text": "LET THE WORLD SEE"
+          },
+          {
+            "index": 2,
+            "text": "WHAT BECOMES POSSIBLE"
+          },
+          {
+            "index": 3,
+            "text": "WHEN THE CHURCH"
+          },
+          {
+            "index": 4,
+            "text": "BECOMES ONE."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "LET THE WORLD SEE",
+          "resolvedTextStyle": {
+            "fontSize": 49,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "center"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "LET THE WORLD SEE",
+              "fontSize": 49,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "center"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "WHAT BECOMES POSSIBLE",
+          "resolvedTextStyle": {
+            "fontSize": 49,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "center"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "WHAT BECOMES POSSIBLE",
+              "fontSize": 49,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "center"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 3,
+          "text": "WHEN THE CHURCH",
+          "resolvedTextStyle": {
+            "fontSize": 49,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "center"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "WHEN THE CHURCH",
+              "fontSize": 49,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "center"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 4,
+          "text": "BECOMES ONE.",
+          "resolvedTextStyle": {
+            "fontSize": 49,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "center"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "BECOMES ONE.",
+              "fontSize": 49,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "center"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 5,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/qd4ve1k3",
+      "id": "5",
+      "bbox": [
+        548,
+        454,
+        184,
+        4
+      ],
+      "geometry": "rect",
+      "fillColor": "#00A99D",
+      "lineWidth": 0
+    },
+    {
+      "order": 6,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/d0vu9g3e",
+      "id": "6",
+      "bbox": [
+        330,
+        490,
+        620,
+        58
+      ],
+      "geometry": "rect",
+      "text": "Build with us. Join Churpay.",
+      "textPreview": "Build with us. Join Churpay.",
+      "resolvedFontSize": 31,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 31,
+        "typeface": "+mn-lt",
+        "color": "#BDEAE2",
+        "bold": true,
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Build with us. Join Churpay."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Build with us. Join Churpay.",
+          "resolvedTextStyle": {
+            "fontSize": 31,
+            "color": "#BDEAE2",
+            "bold": true,
+            "alignment": "center"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Build with us. Join Churpay.",
+              "fontSize": 31,
+              "color": "#BDEAE2",
+              "bold": true,
+              "alignment": "center"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 7,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/cfmdgb2t",
+      "id": "7",
+      "bbox": [
+        268,
+        566,
+        744,
+        46
+      ],
+      "geometry": "rect",
+      "text": "Christianity’s bank of tomorrow starts with our oneness today.",
+      "textPreview": "Christianity’s bank of tomorrow starts with our oneness today.",
+      "resolvedFontSize": 21,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 21,
+        "typeface": "+mn-lt",
+        "color": "#FFFFFF",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Christianity’s bank of tomorrow starts with our oneness today."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Christianity’s bank of tomorrow starts with our oneness today.",
+          "resolvedTextStyle": {
+            "fontSize": 21,
+            "color": "#FFFFFF",
+            "alignment": "center"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Christianity’s bank of tomorrow starts with our oneness today.",
+              "fontSize": 21,
+              "color": "#FFFFFF",
+              "alignment": "center"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 8,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/ritcv2l4",
+      "id": "8",
+      "bbox": [
+        1196,
+        650,
+        44,
+        22
+      ],
+      "geometry": "rect",
+      "text": "09",
+      "textPreview": "09",
+      "resolvedFontSize": 12,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 12,
+        "typeface": "+mn-lt",
+        "color": "#AFC9C5",
+        "bold": true,
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "09"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "09",
+          "resolvedTextStyle": {
+            "fontSize": 12,
+            "color": "#AFC9C5",
+            "bold": true,
+            "alignment": "right"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "09",
+              "fontSize": 12,
+              "color": "#AFC9C5",
+              "bold": true,
+              "alignment": "right"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    }
+  ],
+  "composeRuns": []
+}

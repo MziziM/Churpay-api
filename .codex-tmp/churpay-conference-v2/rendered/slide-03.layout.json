@@ -1,0 +1,600 @@
+{
+  "schema": "openai.presentation.layout/v4",
+  "unit": "px",
+  "slide": {
+    "aid": "sl/lxj33b",
+    "id": "lxj33b",
+    "slide": 3,
+    "layoutId": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+    "layoutName": "Title Slide",
+    "layoutType": "title",
+    "masterLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+    "masterLayoutName": "Master",
+    "backgroundColor": "#F5F0E6",
+    "frame": {
+      "left": 0,
+      "top": 0,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "theme": {
+    "colorSchemeName": "ChatGPT",
+    "colors": {
+      "accent1": "#156082",
+      "accent2": "#E97132",
+      "accent3": "#196B24",
+      "accent4": "#0F9ED5",
+      "accent5": "#A02B93",
+      "accent6": "#4EA72E",
+      "bg1": "#FFFFFF",
+      "bg2": "#000000",
+      "tx1": "#1F1F1F",
+      "tx2": "#FFFFFF",
+      "dk1": "#000000",
+      "lt1": "#FFFFFF",
+      "dk2": "#0E2841",
+      "lt2": "#E8E8E8",
+      "hlink": "#467886",
+      "folHlink": "#96607D"
+    },
+    "typefaces": [
+      "+mn-lt"
+    ]
+  },
+  "inheritedLayers": [
+    {
+      "scope": "layout",
+      "id": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+      "name": "Title Slide",
+      "type": "title",
+      "parentLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "elements": []
+    },
+    {
+      "scope": "master",
+      "id": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "name": "Master",
+      "type": "master",
+      "elements": []
+    }
+  ],
+  "elements": [
+    {
+      "order": 1,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/5o3ilw36",
+      "id": "1",
+      "bbox": [
+        0,
+        0,
+        515,
+        720
+      ],
+      "alt": "day-02-the-banking-gap.png",
+      "contentType": "image/png",
+      "imageCrop": {
+        "left": 0,
+        "top": 0.02,
+        "right": 0.04,
+        "bottom": 0
+      },
+      "imageFit": "cover",
+      "asset": {
+        "assetId": "1b4608dc-9195-48d4-a749-8bef4624d1b4",
+        "contentType": "image/png",
+        "byteLength": 1802072
+      }
+    },
+    {
+      "order": 2,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/fah03qlw",
+      "id": "2",
+      "bbox": [
+        475,
+        0,
+        805,
+        720
+      ],
+      "geometry": "rect",
+      "fillColor": "#F5F0E6",
+      "lineWidth": 0
+    },
+    {
+      "order": 3,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/e98julkb",
+      "id": "3",
+      "bbox": [
+        555,
+        64,
+        660,
+        164
+      ],
+      "geometry": "rect",
+      "text": "WHY DO SO MANY BLACK CHURCHES\nSTART IN TENTS, CLASSROOMS\nAND RENTED HALLS?",
+      "textPreview": "WHY DO SO MANY BLACK CHURCHES | START IN TENTS, CLASSROOMS | AND RENTED HALLS?",
+      "resolvedFontSize": 39,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 39,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 4,
+        "lines": [
+          {
+            "index": 1,
+            "text": "WHY DO SO MANY BLACK"
+          },
+          {
+            "index": 2,
+            "text": "CHURCHES"
+          },
+          {
+            "index": 3,
+            "text": "START IN TENTS, CLASSROOMS"
+          },
+          {
+            "index": 4,
+            "text": "AND RENTED HALLS?"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "WHY DO SO MANY BLACK CHURCHES",
+          "resolvedTextStyle": {
+            "fontSize": 39,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "WHY DO SO MANY BLACK CHURCHES",
+              "fontSize": 39,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "START IN TENTS, CLASSROOMS",
+          "resolvedTextStyle": {
+            "fontSize": 39,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "START IN TENTS, CLASSROOMS",
+              "fontSize": 39,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 3,
+          "text": "AND RENTED HALLS?",
+          "resolvedTextStyle": {
+            "fontSize": 39,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "AND RENTED HALLS?",
+              "fontSize": 39,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 4,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/p0j2903e",
+      "id": "4",
+      "bbox": [
+        555,
+        254,
+        96,
+        4
+      ],
+      "geometry": "rect",
+      "fillColor": "#00A99D",
+      "lineWidth": 0
+    },
+    {
+      "order": 5,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/ozq10v2t",
+      "id": "5",
+      "bbox": [
+        555,
+        294,
+        540,
+        48
+      ],
+      "geometry": "rect",
+      "text": "NOT LESS FAITH.",
+      "textPreview": "NOT LESS FAITH.",
+      "resolvedFontSize": 30,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 30,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "NOT LESS FAITH."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "NOT LESS FAITH.",
+          "resolvedTextStyle": {
+            "fontSize": 30,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "NOT LESS FAITH.",
+              "fontSize": 30,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 6,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/3yhk7ql8",
+      "id": "6",
+      "bbox": [
+        555,
+        352,
+        610,
+        184
+      ],
+      "geometry": "rect",
+      "text": "Less inherited land.\nLess collateral.\nLess access to patient property finance.\nNo shared institution built for the journey.",
+      "textPreview": "Less inherited land. | Less collateral. | Less access to patient property finance. | No shared institution built for the journey.",
+      "resolvedFontSize": 27,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 27,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 4,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Less inherited land."
+          },
+          {
+            "index": 2,
+            "text": "Less collateral."
+          },
+          {
+            "index": 3,
+            "text": "Less access to patient property finance."
+          },
+          {
+            "index": 4,
+            "text": "No shared institution built for the journey."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Less inherited land.",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Less inherited land.",
+              "fontSize": 27,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "Less collateral.",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Less collateral.",
+              "fontSize": 27,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 3,
+          "text": "Less access to patient property finance.",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Less access to patient property finance.",
+              "fontSize": 27,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 4,
+          "text": "No shared institution built for the journey.",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "No shared institution built for the journey.",
+              "fontSize": 27,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 7,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/2x8jylkn",
+      "id": "7",
+      "bbox": [
+        555,
+        558,
+        600,
+        64
+      ],
+      "geometry": "rect",
+      "text": "A new church does not only plant a ministry. It must build its financial history from zero.",
+      "textPreview": "A new church does not only plant a ministry. It must build its financial history from zero.",
+      "resolvedFontSize": 20,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 20,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "A new church does not only plant a ministry. It must build its"
+          },
+          {
+            "index": 2,
+            "text": "financial history from zero."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "A new church does not only plant a ministry. It must build its financial history from zero.",
+          "resolvedTextStyle": {
+            "fontSize": 20,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "A new church does not only plant a ministry. It must build its financial history from zero.",
+              "fontSize": 20,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 8,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/8vqh472t",
+      "id": "8",
+      "bbox": [
+        72,
+        642,
+        142,
+        36
+      ],
+      "alt": "Churpay",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "4361d468-a4ed-4f0b-9936-4ef56895cab4",
+        "contentType": "image/png",
+        "byteLength": 27560
+      }
+    },
+    {
+      "order": 9,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/4361or29",
+      "id": "9",
+      "bbox": [
+        1190,
+        650,
+        50,
+        20
+      ],
+      "geometry": "rect",
+      "text": "03",
+      "textPreview": "03",
+      "resolvedFontSize": 12,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 12,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "bold": true,
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "03"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "03",
+          "resolvedTextStyle": {
+            "fontSize": 12,
+            "color": "#556B67",
+            "bold": true,
+            "alignment": "right"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "03",
+              "fontSize": 12,
+              "color": "#556B67",
+              "bold": true,
+              "alignment": "right"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    }
+  ],
+  "composeRuns": []
+}

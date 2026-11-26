@@ -1,0 +1,937 @@
+{
+  "schema": "openai.presentation.layout/v4",
+  "unit": "px",
+  "slide": {
+    "aid": "sl/x4s6od",
+    "id": "x4s6od",
+    "slide": 5,
+    "layoutId": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+    "layoutName": "Title Slide",
+    "layoutType": "title",
+    "masterLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+    "masterLayoutName": "Master",
+    "backgroundColor": "#082F2B",
+    "frame": {
+      "left": 0,
+      "top": 0,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "theme": {
+    "colorSchemeName": "ChatGPT",
+    "colors": {
+      "accent1": "#156082",
+      "accent2": "#E97132",
+      "accent3": "#196B24",
+      "accent4": "#0F9ED5",
+      "accent5": "#A02B93",
+      "accent6": "#4EA72E",
+      "bg1": "#FFFFFF",
+      "bg2": "#000000",
+      "tx1": "#1F1F1F",
+      "tx2": "#FFFFFF",
+      "dk1": "#000000",
+      "lt1": "#FFFFFF",
+      "dk2": "#0E2841",
+      "lt2": "#E8E8E8",
+      "hlink": "#467886",
+      "folHlink": "#96607D"
+    },
+    "typefaces": [
+      "+mn-lt"
+    ]
+  },
+  "inheritedLayers": [
+    {
+      "scope": "layout",
+      "id": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+      "name": "Title Slide",
+      "type": "title",
+      "parentLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "elements": []
+    },
+    {
+      "scope": "master",
+      "id": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "name": "Master",
+      "type": "master",
+      "elements": []
+    }
+  ],
+  "elements": [
+    {
+      "order": 1,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/oju1srm9",
+      "id": "1",
+      "bbox": [
+        72,
+        54,
+        970,
+        112
+      ],
+      "geometry": "rect",
+      "text": "WHEN A CHURCH RENTS,\nMINISTRY SHRINKS TO SUNDAY.",
+      "textPreview": "WHEN A CHURCH RENTS, | MINISTRY SHRINKS TO SUNDAY.",
+      "resolvedFontSize": 43,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 43,
+        "typeface": "+mn-lt",
+        "color": "#FFFFFF",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "WHEN A CHURCH RENTS,"
+          },
+          {
+            "index": 2,
+            "text": "MINISTRY SHRINKS TO SUNDAY."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "WHEN A CHURCH RENTS,",
+          "resolvedTextStyle": {
+            "fontSize": 43,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "WHEN A CHURCH RENTS,",
+              "fontSize": 43,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "MINISTRY SHRINKS TO SUNDAY.",
+          "resolvedTextStyle": {
+            "fontSize": 43,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "MINISTRY SHRINKS TO SUNDAY.",
+              "fontSize": 43,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 2,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/3ilkzmlo",
+      "id": "2",
+      "bbox": [
+        72,
+        176,
+        860,
+        42
+      ],
+      "geometry": "rect",
+      "text": "A Vaal Triangle study gives numbers to a familiar experience.",
+      "textPreview": "A Vaal Triangle study gives numbers to a familiar experience.",
+      "resolvedFontSize": 23,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 23,
+        "typeface": "+mn-lt",
+        "color": "#BDEAE2",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "A Vaal Triangle study gives numbers to a familiar experience."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "A Vaal Triangle study gives numbers to a familiar experience.",
+          "resolvedTextStyle": {
+            "fontSize": 23,
+            "color": "#BDEAE2",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "A Vaal Triangle study gives numbers to a familiar experience.",
+              "fontSize": 23,
+              "color": "#BDEAE2",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 3,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/2hcjq143",
+      "id": "3",
+      "bbox": [
+        72,
+        275,
+        320,
+        104
+      ],
+      "geometry": "rect",
+      "text": "64%",
+      "textPreview": "64%",
+      "resolvedFontSize": 72,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 72,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "64%"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "64%",
+          "resolvedTextStyle": {
+            "fontSize": 72,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "64%",
+              "fontSize": 72,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 4,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/1g32xw3i",
+      "id": "4",
+      "bbox": [
+        72,
+        388,
+        320,
+        100
+      ],
+      "geometry": "rect",
+      "text": "said borrowing rules could make church property finance difficult",
+      "textPreview": "said borrowing rules could make church property finance difficult",
+      "resolvedFontSize": 22,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 22,
+        "typeface": "+mn-lt",
+        "color": "#FFFFFF",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 3,
+        "lines": [
+          {
+            "index": 1,
+            "text": "said borrowing rules could"
+          },
+          {
+            "index": 2,
+            "text": "make church property"
+          },
+          {
+            "index": 3,
+            "text": "finance difficult"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "said borrowing rules could make church property finance difficult",
+          "resolvedTextStyle": {
+            "fontSize": 22,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "said borrowing rules could make church property finance difficult",
+              "fontSize": 22,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 5,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/gfu1ormx",
+      "id": "5",
+      "bbox": [
+        422,
+        286,
+        1,
+        220
+      ],
+      "geometry": "rect",
+      "fillColor": "#3A625D",
+      "lineWidth": 0
+    },
+    {
+      "order": 6,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/felkvmlc",
+      "id": "6",
+      "bbox": [
+        462,
+        275,
+        320,
+        104
+      ],
+      "geometry": "rect",
+      "text": "70%",
+      "textPreview": "70%",
+      "resolvedFontSize": 72,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 72,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "70%"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "70%",
+          "resolvedTextStyle": {
+            "fontSize": 72,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "70%",
+              "fontSize": 72,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 7,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/edcjmh47",
+      "id": "7",
+      "bbox": [
+        462,
+        388,
+        320,
+        100
+      ],
+      "geometry": "rect",
+      "text": "said rented facilities can restrict church activity to Sundays",
+      "textPreview": "said rented facilities can restrict church activity to Sundays",
+      "resolvedFontSize": 22,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 22,
+        "typeface": "+mn-lt",
+        "color": "#FFFFFF",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 3,
+        "lines": [
+          {
+            "index": 1,
+            "text": "said rented facilities can"
+          },
+          {
+            "index": 2,
+            "text": "restrict church activity to"
+          },
+          {
+            "index": 3,
+            "text": "Sundays"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "said rented facilities can restrict church activity to Sundays",
+          "resolvedTextStyle": {
+            "fontSize": 22,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "said rented facilities can restrict church activity to Sundays",
+              "fontSize": 22,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 8,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/tcjitc3m",
+      "id": "8",
+      "bbox": [
+        812,
+        286,
+        1,
+        220
+      ],
+      "geometry": "rect",
+      "fillColor": "#3A625D",
+      "lineWidth": 0
+    },
+    {
+      "order": 9,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/sba1k7m1",
+      "id": "9",
+      "bbox": [
+        852,
+        275,
+        320,
+        104
+      ],
+      "geometry": "rect",
+      "text": "83%",
+      "textPreview": "83%",
+      "resolvedFontSize": 72,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 72,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "83%"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "83%",
+          "resolvedTextStyle": {
+            "fontSize": 72,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "83%",
+              "fontSize": 72,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 10,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/qp0f6xw7",
+      "id": "10",
+      "bbox": [
+        852,
+        388,
+        320,
+        100
+      ],
+      "geometry": "rect",
+      "text": "said churches cannot alter rented property",
+      "textPreview": "said churches cannot alter rented property",
+      "resolvedFontSize": 22,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 22,
+        "typeface": "+mn-lt",
+        "color": "#FFFFFF",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "said churches cannot alter"
+          },
+          {
+            "index": 2,
+            "text": "rented property"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "said churches cannot alter rented property",
+          "resolvedTextStyle": {
+            "fontSize": 22,
+            "color": "#FFFFFF",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "said churches cannot alter rented property",
+              "fontSize": 22,
+              "color": "#FFFFFF",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 11,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/rq9gf2ds",
+      "id": "11",
+      "bbox": [
+        72,
+        534,
+        900,
+        34
+      ],
+      "geometry": "rect",
+      "text": "270 respondents · 93% Black · urban independent churches · 2012",
+      "textPreview": "270 respondents · 93% Black · urban independent churches · 2012",
+      "resolvedFontSize": 18,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 18,
+        "typeface": "+mn-lt",
+        "color": "#BDEAE2",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "270 respondents · 93% Black · urban independent churches · 2012"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "270 respondents · 93% Black · urban independent churches · 2012",
+          "resolvedTextStyle": {
+            "fontSize": 18,
+            "color": "#BDEAE2",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "270 respondents · 93% Black · urban independent churches · 2012",
+              "fontSize": 18,
+              "color": "#BDEAE2",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 12,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/crix87ed",
+      "id": "12",
+      "bbox": [
+        72,
+        574,
+        900,
+        32
+      ],
+      "geometry": "rect",
+      "text": "Directional evidence from a convenience sample—not a national estimate.",
+      "textPreview": "Directional evidence from a convenience sample—not a national estimate.",
+      "resolvedFontSize": 16,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 16,
+        "typeface": "+mn-lt",
+        "color": "#AFC9C5",
+        "italic": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Directional evidence from a convenience sample—not a national estimate."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Directional evidence from a convenience sample—not a national estimate.",
+          "resolvedTextStyle": {
+            "fontSize": 16,
+            "color": "#AFC9C5",
+            "italic": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Directional evidence from a convenience sample—not a national estimate.",
+              "fontSize": 16,
+              "color": "#AFC9C5",
+              "italic": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 13,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/dsryhcvi",
+      "id": "13",
+      "bbox": [
+        72,
+        606,
+        1070,
+        30
+      ],
+      "geometry": "rect",
+      "text": "Source: ET Molapisi, North-West University, 2012.",
+      "textPreview": "Source: ET Molapisi, North-West University, 2012.",
+      "resolvedFontSize": 14,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 14,
+        "typeface": "+mn-lt",
+        "color": "#AFC9C5",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Source: ET Molapisi, North-West University, 2012."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Source: ET Molapisi, North-West University, 2012.",
+          "resolvedTextStyle": {
+            "fontSize": 14,
+            "color": "#AFC9C5",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Source: ET Molapisi, North-West University, 2012.",
+              "fontSize": 14,
+              "color": "#AFC9C5",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 14,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/hovq5czq",
+      "id": "14",
+      "bbox": [
+        72,
+        642,
+        142,
+        36
+      ],
+      "alt": "Churpay",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "16687456-0378-4d54-b861-e4fc5296a823",
+        "contentType": "image/png",
+        "byteLength": 30230
+      }
+    },
+    {
+      "order": 15,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/3m9wbidg",
+      "id": "15",
+      "bbox": [
+        1190,
+        650,
+        50,
+        20
+      ],
+      "geometry": "rect",
+      "text": "05",
+      "textPreview": "05",
+      "resolvedFontSize": 12,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 12,
+        "typeface": "+mn-lt",
+        "color": "#AFC9C5",
+        "bold": true,
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "05"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "05",
+          "resolvedTextStyle": {
+            "fontSize": 12,
+            "color": "#AFC9C5",
+            "bold": true,
+            "alignment": "right"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "05",
+              "fontSize": 12,
+              "color": "#AFC9C5",
+              "bold": true,
+              "alignment": "right"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    }
+  ],
+  "composeRuns": []
+}

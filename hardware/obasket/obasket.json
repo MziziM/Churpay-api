@@ -1,0 +1,1390 @@
+{
+  "commands": [
+    {
+      "command": "parameters.add",
+      "params": {
+        "name": "wall",
+        "expression": "2.2 mm",
+        "comment": "PC-ABS wall"
+      }
+    },
+    {
+      "command": "material.create",
+      "params": {
+        "name": "PC-ABS",
+        "density_g_cm3": 1.15,
+        "color": "#163a3a"
+      }
+    },
+    {
+      "command": "material.create",
+      "params": {
+        "name": "Placeholder",
+        "density_g_cm3": 0.001,
+        "color": "#f2a93b"
+      }
+    },
+    {
+      "command": "sketch.create",
+      "params": {
+        "plane": "XZ",
+        "name": "Wall profile"
+      }
+    },
+    {
+      "command": "sketch.line",
+      "params": {
+        "points": [
+          [
+            115.8,
+            0
+          ],
+          [
+            137.8,
+            -290
+          ],
+          [
+            139.4,
+            -290
+          ]
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          139.4,
+          -290
+        ],
+        "end": [
+          138.41379310344828,
+          -277
+        ],
+        "through": [
+          140.90689655172415,
+          -283.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          138.41379310344828,
+          -277
+        ],
+        "end": [
+          137.42758620689656,
+          -264
+        ],
+        "through": [
+          139.92068965517242,
+          -270.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          137.42758620689656,
+          -264
+        ],
+        "end": [
+          136.44137931034484,
+          -251
+        ],
+        "through": [
+          138.9344827586207,
+          -257.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          136.44137931034484,
+          -251
+        ],
+        "end": [
+          135.45517241379312,
+          -238
+        ],
+        "through": [
+          137.94827586206898,
+          -244.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          135.45517241379312,
+          -238
+        ],
+        "end": [
+          134.4689655172414,
+          -225
+        ],
+        "through": [
+          136.96206896551726,
+          -231.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          134.4689655172414,
+          -225
+        ],
+        "end": [
+          133.48275862068965,
+          -212
+        ],
+        "through": [
+          135.9758620689655,
+          -218.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          133.48275862068965,
+          -212
+        ],
+        "end": [
+          132.49655172413793,
+          -199
+        ],
+        "through": [
+          134.9896551724138,
+          -205.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          132.49655172413793,
+          -199
+        ],
+        "end": [
+          131.5103448275862,
+          -186
+        ],
+        "through": [
+          134.00344827586207,
+          -192.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          131.5103448275862,
+          -186
+        ],
+        "end": [
+          130.5241379310345,
+          -173
+        ],
+        "through": [
+          133.01724137931035,
+          -179.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          130.5241379310345,
+          -173
+        ],
+        "end": [
+          129.53793103448277,
+          -160
+        ],
+        "through": [
+          132.03103448275863,
+          -166.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          129.53793103448277,
+          -160
+        ],
+        "end": [
+          128.55172413793105,
+          -147
+        ],
+        "through": [
+          131.0448275862069,
+          -153.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          128.55172413793105,
+          -147
+        ],
+        "end": [
+          127.56551724137933,
+          -134
+        ],
+        "through": [
+          130.05862068965519,
+          -140.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          127.56551724137933,
+          -134
+        ],
+        "end": [
+          126.57931034482759,
+          -121
+        ],
+        "through": [
+          129.07241379310344,
+          -127.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          126.57931034482759,
+          -121
+        ],
+        "end": [
+          125.59310344827587,
+          -108
+        ],
+        "through": [
+          128.08620689655172,
+          -114.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          125.59310344827587,
+          -108
+        ],
+        "end": [
+          124.60689655172415,
+          -95
+        ],
+        "through": [
+          127.10000000000001,
+          -101.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          124.60689655172415,
+          -95
+        ],
+        "end": [
+          123.62068965517241,
+          -82
+        ],
+        "through": [
+          126.11379310344829,
+          -88.5
+        ]
+      }
+    },
+    {
+      "command": "sketch.line",
+      "params": {
+        "points": [
+          [
+            123.62068965517241,
+            -82
+          ],
+          [
+            124.22068965517241,
+            -82
+          ],
+          [
+            118,
+            0
+          ],
+          [
+            115.8,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "command": "sketch.finish",
+      "params": {}
+    },
+    {
+      "command": "solid.revolve",
+      "params": {
+        "sketch": "Wall profile",
+        "axis": "Z",
+        "body_name": "Body"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          0,
+          0,
+          75
+        ],
+        "radius": 121.98965517241379,
+        "height": 2.5,
+        "operation": "join",
+        "targets": [
+          "Body"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          0,
+          35,
+          75
+        ],
+        "length": 97,
+        "width": 142,
+        "height": 10,
+        "operation": "cut",
+        "targets": [
+          "Body"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          -50,
+          -58,
+          75
+        ],
+        "length": 70,
+        "width": 40,
+        "height": 10,
+        "operation": "cut",
+        "targets": [
+          "Body"
+        ]
+      }
+    },
+    {
+      "command": "solid.torus",
+      "params": {
+        "center": [
+          0,
+          0,
+          3
+        ],
+        "major": 118,
+        "minor": 3,
+        "operation": "join",
+        "targets": [
+          "Body"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          0,
+          -125,
+          38
+        ],
+        "length": 170,
+        "width": 40,
+        "height": 64,
+        "operation": "cut",
+        "targets": [
+          "Body"
+        ]
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          96.99484522385714,
+          55.99999999999999,
+          77.5
+        ],
+        "diameter": 10,
+        "height": 212.5,
+        "hole_diameter": 2.5,
+        "hole_depth": 20
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          -96.99484522385714,
+          55.99999999999999,
+          77.5
+        ],
+        "diameter": 10,
+        "height": 212.5,
+        "hole_diameter": 2.5,
+        "hole_depth": 20
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          -96.99484522385713,
+          -56.000000000000014,
+          77.5
+        ],
+        "diameter": 10,
+        "height": 212.5,
+        "hole_diameter": 2.5,
+        "hole_depth": 20
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          96.9948452238571,
+          -56.00000000000005,
+          77.5
+        ],
+        "diameter": 10,
+        "height": 212.5,
+        "hole_diameter": 2.5,
+        "hole_depth": 20
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          -56,
+          -10,
+          77.5
+        ],
+        "diameter": 9,
+        "height": 12,
+        "hole_diameter": 2.5
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          -56,
+          80,
+          77.5
+        ],
+        "diameter": 9,
+        "height": 12,
+        "hole_diameter": 2.5
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          56,
+          -10,
+          77.5
+        ],
+        "diameter": 9,
+        "height": 12,
+        "hole_diameter": 2.5
+      }
+    },
+    {
+      "command": "plastic.boss",
+      "params": {
+        "body": "Body",
+        "position": [
+          56,
+          80,
+          77.5
+        ],
+        "diameter": 9,
+        "height": 12,
+        "hole_diameter": 2.5
+      }
+    },
+    {
+      "command": "solid.cone",
+      "params": {
+        "base": [
+          0,
+          0,
+          290
+        ],
+        "radius": 140,
+        "top_radius": 148,
+        "height": 25,
+        "body_name": "Lid"
+      }
+    },
+    {
+      "command": "solid.shell",
+      "params": {
+        "body": "Lid",
+        "faces": [
+          [
+            0,
+            0,
+            315
+          ]
+        ],
+        "thickness": "wall",
+        "direction": "inside"
+      }
+    },
+    {
+      "command": "solid.torus",
+      "params": {
+        "center": [
+          0,
+          0,
+          315
+        ],
+        "major": 147,
+        "minor": 5,
+        "operation": "join",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          0,
+          0,
+          291.2
+        ],
+        "radius": 130,
+        "height": 2,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          0,
+          0,
+          291.2
+        ],
+        "radius": 127,
+        "height": 1,
+        "operation": "join",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          -50,
+          -58,
+          292.2
+        ],
+        "length": 70,
+        "width": 40,
+        "height": 10,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          0,
+          35,
+          292.2
+        ],
+        "length": 90,
+        "width": 8,
+        "height": 10,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          80,
+          25,
+          292.2
+        ],
+        "length": 40,
+        "width": 30,
+        "height": 10,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          30,
+          -66,
+          292.2
+        ],
+        "length": 88,
+        "width": 62,
+        "height": 2,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          30,
+          -66,
+          292.2
+        ],
+        "length": 76,
+        "width": 50,
+        "height": 10,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          96.99484522385714,
+          55.99999999999999,
+          289
+        ],
+        "diameter": 3.4,
+        "height": 5,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -96.99484522385714,
+          55.99999999999999,
+          289
+        ],
+        "diameter": 3.4,
+        "height": 5,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -96.99484522385713,
+          -56.000000000000014,
+          289
+        ],
+        "diameter": 3.4,
+        "height": 5,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          96.9948452238571,
+          -56.00000000000005,
+          289
+        ],
+        "diameter": 3.4,
+        "height": 5,
+        "operation": "cut",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -141,
+          0,
+          300
+        ],
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "radius": 8,
+        "height": 14,
+        "operation": "join",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          141,
+          0,
+          300
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "radius": 8,
+        "height": 14,
+        "operation": "join",
+        "targets": [
+          "Lid"
+        ]
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          -50,
+          -58,
+          184.85
+        ],
+        "length": 70,
+        "width": 40,
+        "height": 214.7,
+        "body_name": "Coin chute"
+      }
+    },
+    {
+      "command": "solid.shell",
+      "params": {
+        "body": "Coin chute",
+        "faces": [
+          [
+            -50,
+            -58,
+            292.2
+          ],
+          [
+            -50,
+            -58,
+            77.5
+          ]
+        ],
+        "thickness": 1.8,
+        "direction": "inside"
+      }
+    },
+    {
+      "command": "solid.combine",
+      "params": {
+        "target": "Lid",
+        "tools": [
+          "Coin chute"
+        ],
+        "operation": "join"
+      }
+    },
+    {
+      "command": "sketch.create",
+      "params": {
+        "plane": "XZ",
+        "name": "Handle path"
+      }
+    },
+    {
+      "command": "sketch.line",
+      "params": {
+        "points": [
+          [
+            -165,
+            -290
+          ],
+          [
+            -165,
+            -300
+          ]
+        ]
+      }
+    },
+    {
+      "command": "sketch.arc.three_point",
+      "params": {
+        "start": [
+          -165,
+          -300
+        ],
+        "end": [
+          165,
+          -300
+        ],
+        "through": [
+          0,
+          -465
+        ]
+      }
+    },
+    {
+      "command": "sketch.line",
+      "params": {
+        "points": [
+          [
+            165,
+            -300
+          ],
+          [
+            165,
+            -290
+          ]
+        ]
+      }
+    },
+    {
+      "command": "sketch.finish",
+      "params": {}
+    },
+    {
+      "command": "solid.pipe",
+      "params": {
+        "path_sketch": "Handle path",
+        "path": [
+          "l1",
+          "a1",
+          "l2"
+        ],
+        "diameter": 20,
+        "wall": 1.5,
+        "body_name": "Handle"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          96.99484522385714,
+          55.99999999999999,
+          292.2
+        ],
+        "diameter": 5.5,
+        "height": 2,
+        "operation": "new",
+        "body_name": "Screw M3 1"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          96.99484522385714,
+          55.99999999999999,
+          280.2
+        ],
+        "diameter": 3,
+        "height": 12,
+        "operation": "join",
+        "targets": [
+          "Screw M3 1"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -96.99484522385714,
+          55.99999999999999,
+          292.2
+        ],
+        "diameter": 5.5,
+        "height": 2,
+        "operation": "new",
+        "body_name": "Screw M3 2"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -96.99484522385714,
+          55.99999999999999,
+          280.2
+        ],
+        "diameter": 3,
+        "height": 12,
+        "operation": "join",
+        "targets": [
+          "Screw M3 2"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -96.99484522385713,
+          -56.000000000000014,
+          292.2
+        ],
+        "diameter": 5.5,
+        "height": 2,
+        "operation": "new",
+        "body_name": "Screw M3 3"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -96.99484522385713,
+          -56.000000000000014,
+          280.2
+        ],
+        "diameter": 3,
+        "height": 12,
+        "operation": "join",
+        "targets": [
+          "Screw M3 3"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          96.9948452238571,
+          -56.00000000000005,
+          292.2
+        ],
+        "diameter": 5.5,
+        "height": 2,
+        "operation": "new",
+        "body_name": "Screw M3 4"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          96.9948452238571,
+          -56.00000000000005,
+          280.2
+        ],
+        "diameter": 3,
+        "height": 12,
+        "operation": "join",
+        "targets": [
+          "Screw M3 4"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -175,
+          0,
+          300
+        ],
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "diameter": 7,
+        "height": 3,
+        "operation": "new",
+        "body_name": "Screw M4 handle 1"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          -175,
+          0,
+          300
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "diameter": 4,
+        "height": 30,
+        "operation": "join",
+        "targets": [
+          "Screw M4 handle 1"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          175,
+          0,
+          300
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "diameter": 7,
+        "height": 3,
+        "operation": "new",
+        "body_name": "Screw M4 handle 2"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          175,
+          0,
+          300
+        ],
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "diameter": 4,
+        "height": 30,
+        "operation": "join",
+        "targets": [
+          "Screw M4 handle 2"
+        ]
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          0,
+          0,
+          7
+        ],
+        "radius": 113,
+        "height": 62,
+        "operation": "new",
+        "body_name": "Cash drawer"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          0,
+          0,
+          38
+        ],
+        "length": 168,
+        "width": 300,
+        "height": 70,
+        "operation": "intersect",
+        "targets": [
+          "Cash drawer"
+        ]
+      }
+    },
+    {
+      "command": "solid.shell",
+      "params": {
+        "body": "Cash drawer",
+        "faces": [
+          [
+            0,
+            0,
+            69
+          ]
+        ],
+        "thickness": 2.5,
+        "direction": "inside"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          0,
+          -125,
+          38
+        ],
+        "length": 170,
+        "width": 30,
+        "height": 64,
+        "operation": "new",
+        "body_name": "Drawer front"
+      }
+    },
+    {
+      "command": "solid.cone",
+      "params": {
+        "base": [
+          0,
+          0,
+          0
+        ],
+        "radius": 118,
+        "top_radius": 140,
+        "height": 290,
+        "operation": "intersect",
+        "targets": [
+          "Drawer front"
+        ]
+      }
+    },
+    {
+      "command": "solid.cone",
+      "params": {
+        "base": [
+          0,
+          0,
+          0
+        ],
+        "radius": 112,
+        "top_radius": 134,
+        "height": 290,
+        "operation": "cut",
+        "targets": [
+          "Drawer front"
+        ]
+      }
+    },
+    {
+      "command": "solid.combine",
+      "params": {
+        "target": "Cash drawer",
+        "tools": [
+          "Drawer front"
+        ],
+        "operation": "join"
+      }
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [
+          0,
+          -112,
+          38
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "radius": 9.5,
+        "height": 12,
+        "operation": "new",
+        "body_name": "Cam lock"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          30,
+          -66,
+          291.7
+        ],
+        "length": 86,
+        "width": 60,
+        "height": 1,
+        "operation": "new",
+        "body_name": "Screen glass"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          30,
+          -66,
+          287
+        ],
+        "length": 85,
+        "width": 56,
+        "height": 6,
+        "operation": "new",
+        "body_name": "3.5in touchscreen (placeholder)"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          0,
+          35,
+          187.5
+        ],
+        "length": 95,
+        "width": 140,
+        "height": 205,
+        "operation": "new",
+        "body_name": "NV9 note reader (placeholder)"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          -69.5,
+          50,
+          190
+        ],
+        "length": 25,
+        "width": 60,
+        "height": 100,
+        "operation": "new",
+        "body_name": "Battery (placeholder)"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "center": [
+          85,
+          -20,
+          220
+        ],
+        "length": 8,
+        "width": 100,
+        "height": 70,
+        "operation": "new",
+        "body_name": "ESP32 + LTE board (placeholder)"
+      }
+    },
+    {
+      "command": "material.assign",
+      "params": {
+        "bodies": [
+          "Body",
+          "Lid",
+          "Cash drawer"
+        ],
+        "material": "PC-ABS"
+      }
+    },
+    {
+      "command": "material.assign",
+      "params": {
+        "bodies": [
+          "Handle"
+        ],
+        "material": "Aluminum"
+      }
+    },
+    {
+      "command": "material.assign",
+      "params": {
+        "bodies": [
+          "Screw M3 1",
+          "Screw M3 2",
+          "Screw M3 3",
+          "Screw M3 4",
+          "Screw M4 handle 1",
+          "Screw M4 handle 2",
+          "Cam lock"
+        ],
+        "material": "Steel"
+      }
+    },
+    {
+      "command": "material.assign",
+      "params": {
+        "bodies": [
+          "3.5in touchscreen (placeholder)",
+          "NV9 note reader (placeholder)",
+          "Battery (placeholder)",
+          "ESP32 + LTE board (placeholder)"
+        ],
+        "material": "Placeholder"
+      }
+    }
+  ]
+}

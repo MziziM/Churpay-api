@@ -1,0 +1,1135 @@
+{
+  "schema": "openai.presentation.layout/v4",
+  "unit": "px",
+  "slide": {
+    "aid": "sl/w5yvq5",
+    "id": "w5yvq5",
+    "slide": 4,
+    "layoutId": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+    "layoutName": "Title Slide",
+    "layoutType": "title",
+    "masterLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+    "masterLayoutName": "Master",
+    "backgroundColor": "#F5F0E6",
+    "frame": {
+      "left": 0,
+      "top": 0,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "theme": {
+    "colorSchemeName": "ChatGPT",
+    "colors": {
+      "accent1": "#156082",
+      "accent2": "#E97132",
+      "accent3": "#196B24",
+      "accent4": "#0F9ED5",
+      "accent5": "#A02B93",
+      "accent6": "#4EA72E",
+      "bg1": "#FFFFFF",
+      "bg2": "#000000",
+      "tx1": "#1F1F1F",
+      "tx2": "#FFFFFF",
+      "dk1": "#000000",
+      "lt1": "#FFFFFF",
+      "dk2": "#0E2841",
+      "lt2": "#E8E8E8",
+      "hlink": "#467886",
+      "folHlink": "#96607D"
+    },
+    "typefaces": [
+      "+mn-lt"
+    ]
+  },
+  "inheritedLayers": [
+    {
+      "scope": "layout",
+      "id": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+      "name": "Title Slide",
+      "type": "title",
+      "parentLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "elements": []
+    },
+    {
+      "scope": "master",
+      "id": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "name": "Master",
+      "type": "master",
+      "elements": []
+    }
+  ],
+  "elements": [
+    {
+      "order": 1,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/tsvyx4ve",
+      "id": "1",
+      "bbox": [
+        72,
+        58,
+        970,
+        112
+      ],
+      "geometry": "rect",
+      "text": "THE CHURCH INHERITS THE\nHOUSEHOLD BALANCE SHEET.",
+      "textPreview": "THE CHURCH INHERITS THE | HOUSEHOLD BALANCE SHEET.",
+      "resolvedFontSize": 43,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 43,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "THE CHURCH INHERITS THE"
+          },
+          {
+            "index": 2,
+            "text": "HOUSEHOLD BALANCE SHEET."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "THE CHURCH INHERITS THE",
+          "resolvedTextStyle": {
+            "fontSize": 43,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "THE CHURCH INHERITS THE",
+              "fontSize": 43,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "HOUSEHOLD BALANCE SHEET.",
+          "resolvedTextStyle": {
+            "fontSize": 43,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "HOUSEHOLD BALANCE SHEET.",
+              "fontSize": 43,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 2,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/654f2pwn",
+      "id": "2",
+      "bbox": [
+        72,
+        178,
+        820,
+        42
+      ],
+      "geometry": "rect",
+      "text": "South Africa’s racial wealth gap enters the offering basket.",
+      "textPreview": "South Africa’s racial wealth gap enters the offering basket.",
+      "resolvedFontSize": 24,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 24,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "South Africa’s racial wealth gap enters the offering basket."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "South Africa’s racial wealth gap enters the offering basket.",
+          "resolvedTextStyle": {
+            "fontSize": 24,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "South Africa’s racial wealth gap enters the offering basket.",
+              "fontSize": 24,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 3,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/r6dgvud8",
+      "id": "3",
+      "bbox": [
+        72,
+        244,
+        100,
+        4
+      ],
+      "geometry": "rect",
+      "fillColor": "#00A99D",
+      "lineWidth": 0
+    },
+    {
+      "order": 4,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/gvmx8zep",
+      "id": "4",
+      "bbox": [
+        72,
+        284,
+        330,
+        100
+      ],
+      "geometry": "rect",
+      "text": "4.7×",
+      "textPreview": "4.7×",
+      "resolvedFontSize": 66,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 66,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "4.7×"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "4.7×",
+          "resolvedTextStyle": {
+            "fontSize": 66,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "4.7×",
+              "fontSize": 66,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 5,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/1wfy14va",
+      "id": "5",
+      "bbox": [
+        72,
+        386,
+        330,
+        64
+      ],
+      "geometry": "rect",
+      "text": "average annual household income",
+      "textPreview": "average annual household income",
+      "resolvedFontSize": 20,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 20,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "average annual household"
+          },
+          {
+            "index": 2,
+            "text": "income"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "average annual household income",
+          "resolvedTextStyle": {
+            "fontSize": 20,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "average annual household income",
+              "fontSize": 20,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 6,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/et4f69wz",
+      "id": "6",
+      "bbox": [
+        72,
+        458,
+        330,
+        70
+      ],
+      "geometry": "rect",
+      "text": "R143,632 Black African\nR676,375 white",
+      "textPreview": "R143,632 Black African | R676,375 white",
+      "resolvedFontSize": 19,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 19,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "R143,632 Black African"
+          },
+          {
+            "index": 2,
+            "text": "R676,375 white"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "R143,632 Black African",
+          "resolvedTextStyle": {
+            "fontSize": 19,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "R143,632 Black African",
+              "fontSize": 19,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "R676,375 white",
+          "resolvedTextStyle": {
+            "fontSize": 19,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "R676,375 white",
+              "fontSize": 19,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 7,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/fudgzudk",
+      "id": "7",
+      "bbox": [
+        422,
+        286,
+        1,
+        245
+      ],
+      "geometry": "rect",
+      "fillColor": "#C7D6D2",
+      "lineWidth": 0
+    },
+    {
+      "order": 8,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/oz6hcje1",
+      "id": "8",
+      "bbox": [
+        464,
+        284,
+        330,
+        100
+      ],
+      "geometry": "rect",
+      "text": "20×",
+      "textPreview": "20×",
+      "resolvedFontSize": 66,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 66,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "20×"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "20×",
+          "resolvedTextStyle": {
+            "fontSize": 66,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "20×",
+              "fontSize": 66,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 9,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/p0fy5ovm",
+      "id": "9",
+      "bbox": [
+        464,
+        386,
+        330,
+        64
+      ],
+      "geometry": "rect",
+      "text": "average income from capital",
+      "textPreview": "average income from capital",
+      "resolvedFontSize": 20,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 20,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "average income from capital"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "average income from capital",
+          "resolvedTextStyle": {
+            "fontSize": 20,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "average income from capital",
+              "fontSize": 20,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 10,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/x0n2lgzy",
+      "id": "10",
+      "bbox": [
+        464,
+        458,
+        330,
+        70
+      ],
+      "geometry": "rect",
+      "text": "R1,053 Black African\nR21,521 white",
+      "textPreview": "R1,053 Black African | R21,521 white",
+      "resolvedFontSize": 19,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 19,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "R1,053 Black African"
+          },
+          {
+            "index": 2,
+            "text": "R21,521 white"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "R1,053 Black African",
+          "resolvedTextStyle": {
+            "fontSize": 19,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "R1,053 Black African",
+              "fontSize": 19,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "R21,521 white",
+          "resolvedTextStyle": {
+            "fontSize": 19,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "R21,521 white",
+              "fontSize": 19,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 11,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/czulsbyd",
+      "id": "11",
+      "bbox": [
+        814,
+        286,
+        1,
+        245
+      ],
+      "geometry": "rect",
+      "fillColor": "#C7D6D2",
+      "lineWidth": 0
+    },
+    {
+      "order": 12,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/bylkj6hs",
+      "id": "12",
+      "bbox": [
+        856,
+        284,
+        330,
+        100
+      ],
+      "geometry": "rect",
+      "text": "15.4%",
+      "textPreview": "15.4%",
+      "resolvedFontSize": 66,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 66,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "15.4%"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "15.4%",
+          "resolvedTextStyle": {
+            "fontSize": 66,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "15.4%",
+              "fontSize": 66,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 13,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/axcjq1g7",
+      "id": "13",
+      "bbox": [
+        856,
+        386,
+        330,
+        64
+      ],
+      "geometry": "rect",
+      "text": "Black African-headed households in wealth quintile 5",
+      "textPreview": "Black African-headed households in wealth quintile 5",
+      "resolvedFontSize": 20,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 20,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Black African-headed"
+          },
+          {
+            "index": 2,
+            "text": "households in wealth quintile 5"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Black African-headed households in wealth quintile 5",
+          "resolvedTextStyle": {
+            "fontSize": 20,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Black African-headed households in wealth quintile 5",
+              "fontSize": 20,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 14,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/lon2pgzu",
+      "id": "14",
+      "bbox": [
+        856,
+        458,
+        330,
+        70
+      ],
+      "geometry": "rect",
+      "text": "versus 92.4% of\nwhite-headed households",
+      "textPreview": "versus 92.4% of | white-headed households",
+      "resolvedFontSize": 19,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 19,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "versus 92.4% of"
+          },
+          {
+            "index": 2,
+            "text": "white-headed households"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "versus 92.4% of",
+          "resolvedTextStyle": {
+            "fontSize": 19,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "versus 92.4% of",
+              "fontSize": 19,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "white-headed households",
+          "resolvedTextStyle": {
+            "fontSize": 19,
+            "color": "#556B67",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "white-headed households",
+              "fontSize": 19,
+              "color": "#556B67",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 15,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/k3elwby9",
+      "id": "15",
+      "bbox": [
+        72,
+        550,
+        1060,
+        45
+      ],
+      "geometry": "rect",
+      "text": "A bank sees collateral and capital. It does not see how faithfully a church has served its community.",
+      "textPreview": "A bank sees collateral and capital. It does not see how faithfully a church has served its community.",
+      "resolvedFontSize": 23,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 23,
+        "typeface": "+mn-lt",
+        "color": "#082F2B",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "A bank sees collateral and capital. It does not see how faithfully a church has served its"
+          },
+          {
+            "index": 2,
+            "text": "community."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "A bank sees collateral and capital. It does not see how faithfully a church has served its community.",
+          "resolvedTextStyle": {
+            "fontSize": 23,
+            "color": "#082F2B",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "A bank sees collateral and capital. It does not see how faithfully a church has served its community.",
+              "fontSize": 23,
+              "color": "#082F2B",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 16,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/z25kn6ho",
+      "id": "16",
+      "bbox": [
+        72,
+        606,
+        1070,
+        30
+      ],
+      "geometry": "rect",
+      "text": "Sources: Statistics South Africa, IES 2022/23 and Census 2022 socioeconomic profile.",
+      "textPreview": "Sources: Statistics South Africa, IES 2022/23 and Census 2022 socioeconomic profile.",
+      "resolvedFontSize": 14,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 14,
+        "typeface": "+mn-lt",
+        "color": "#647873",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Sources: Statistics South Africa, IES 2022/23 and Census 2022 socioeconomic profile."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Sources: Statistics South Africa, IES 2022/23 and Census 2022 socioeconomic profile.",
+          "resolvedTextStyle": {
+            "fontSize": 14,
+            "color": "#647873",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Sources: Statistics South Africa, IES 2022/23 and Census 2022 socioeconomic profile.",
+              "fontSize": 14,
+              "color": "#647873",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 17,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/l8velcfe",
+      "id": "17",
+      "bbox": [
+        72,
+        642,
+        142,
+        36
+      ],
+      "alt": "Churpay",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "7cab63cc-659c-4b74-ae72-6ce99ff111ac",
+        "contentType": "image/png",
+        "byteLength": 27560
+      }
+    },
+    {
+      "order": 18,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/1sj2dwzq",
+      "id": "18",
+      "bbox": [
+        1190,
+        650,
+        50,
+        20
+      ],
+      "geometry": "rect",
+      "text": "04",
+      "textPreview": "04",
+      "resolvedFontSize": 12,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 12,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "bold": true,
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "04"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "04",
+          "resolvedTextStyle": {
+            "fontSize": 12,
+            "color": "#556B67",
+            "bold": true,
+            "alignment": "right"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "04",
+              "fontSize": 12,
+              "color": "#556B67",
+              "bold": true,
+              "alignment": "right"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    }
+  ],
+  "composeRuns": []
+}

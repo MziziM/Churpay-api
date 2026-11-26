@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay · Church admin portal (mockup)</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.woff2") format("woff2"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight:900; font-display:swap; }
+:root{--ink:#0a0a0a;--teal:#09a895;--teal-ink:#057264;--teal-wash:#eafaf7;--muted:#5f7189;--line:#e9eef4;--line-strong:#dbe5f2;--paper:#f6f9fc;--font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;line-height:1.45;}
+button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit;}
+.num{font-variant-numeric:tabular-nums;}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh;}
+
+/* SIDEBAR */
+.side{background:#0b0f17;color:#fff;padding:22px 16px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;}
+.side .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;}
+.side .brand .mark{width:23px;height:24px;}
+.side .brand .word{font-weight:800;font-size:18px;letter-spacing:-.03em;}
+.side .church{display:flex;align-items:center;gap:10px;background:#141b27;border-radius:13px;padding:10px;margin-bottom:14px;}
+.side .church .av{width:34px;height:34px;border-radius:9px;background:var(--teal);display:grid;place-items:center;font-weight:800;font-size:14px;}
+.side .church b{font-size:13px;font-weight:800;display:block;}
+.side .church span{font-size:11px;color:#8b97a8;}
+.nav a{display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:11px;color:#aab4c2;font-size:13.5px;font-weight:600;text-decoration:none;}
+.nav a svg{opacity:.8;}
+.nav a.active{background:#16track;background:rgba(9,168,149,.16);color:#fff;}
+.nav a.active svg{color:var(--teal);opacity:1;}
+.nav a:hover:not(.active){background:#141b27;color:#fff;}
+.side .spacer{flex:1;}
+.side .help{background:#141b27;border-radius:13px;padding:13px;font-size:11.5px;color:#8b97a8;}
+.side .help b{color:#fff;font-size:12.5px;}
+
+/* MAIN */
+.main{padding:26px 30px 50px;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;}
+.topbar .pt .eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+.topbar .pt h1{font-size:27px;font-weight:900;letter-spacing:-.03em;margin:3px 0 0;}
+.topbar .actions{display:flex;align-items:center;gap:10px;}
+.range{display:flex;background:#fff;border:1px solid var(--line-strong);border-radius:11px;padding:3px;}
+.range button{padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--muted);}
+.range button.active{background:var(--ink);color:#fff;}
+.btn-teal{background:var(--teal);color:#fff;border-radius:11px;padding:10px 16px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;}
+.kpi .l{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);}
+.kpi .v{font-size:27px;font-weight:900;letter-spacing:-.03em;margin:7px 0 4px;}
+.kpi .d{font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;}
+.kpi .d.up{color:var(--teal-ink);}.kpi .d.flat{color:var(--muted);}
+.kpi.dark{background:linear-gradient(135deg,#0a0a0a,#15302b);color:#fff;border:none;}
+.kpi.dark .l{color:#9fb4ad;}.kpi.dark .d{color:#7fd8c9;}
+
+.grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:16px;}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;}
+.panel h3{font-size:15px;font-weight:800;letter-spacing:-.01em;margin:0 0 2px;}
+.panel .sub{font-size:12px;color:var(--muted);margin:0 0 18px;}
+.panel .head{display:flex;align-items:flex-start;justify-content:space-between;}
+.panel .head .link{font-size:12.5px;font-weight:700;color:var(--teal-ink);}
+
+/* fake chart */
+.chart{display:flex;align-items:flex-end;gap:8px;height:170px;padding-top:10px;}
+.chart .bar{flex:1;background:linear-gradient(180deg,var(--teal),#19c4ae);border-radius:7px 7px 0 0;position:relative;opacity:.9;}
+.chart .bar.peak{background:linear-gradient(180deg,#0a0a0a,#15302b);}
+.chart .bar span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:10px;font-weight:700;color:var(--muted);}
+.xaxis{display:flex;gap:8px;margin-top:9px;}
+.xaxis div{flex:1;text-align:center;font-size:10.5px;color:var(--muted);font-weight:600;}
+
+/* fund breakdown */
+.fund{margin-bottom:14px;}
+.fund .top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;}
+.fund .top b{font-weight:700;}.fund .top span{color:var(--muted);font-weight:700;}
+.track{height:8px;border-radius:999px;background:var(--line);overflow:hidden;}
+.track i{display:block;height:100%;border-radius:999px;background:var(--teal);}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;}
+.tbl th{text-align:left;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 0 11px;border-bottom:1px solid var(--line);}
+.tbl td{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;}
+.tbl .who{display:flex;align-items:center;gap:10px;}
+.tbl .who .av{width:30px;height:30px;border-radius:9px;background:var(--teal-wash);color:var(--teal-ink);display:grid;place-items:center;font-weight:800;font-size:11px;}
+.tbl .who b{font-weight:700;}.tbl .who span{font-size:11px;color:var(--muted);display:block;}
+.tbl .amt{font-weight:800;text-align:right;}
+.tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--teal-wash);color:var(--teal-ink);}
+.tag.recur{background:#eef2f7;color:var(--muted);}
+
+/* payout card */
+.payout{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;}
+.payout .amt{font-size:30px;font-weight:900;letter-spacing:-.03em;margin:6px 0;}
+.payout .when{font-size:12.5px;color:var(--muted);}
+.payout .barline{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px;color:var(--muted);}
+.payout .barline b{color:var(--ink);font-weight:700;}
+
+@media(max-width:980px){.app{grid-template-columns:1fr;}.side{display:none;}.kpis{grid-template-columns:repeat(2,1fr);}.grid2{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="side">
+    <div class="brand"><svg class="mark" viewBox="0 0 472 496" fill="#fff"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg><span class="word">churpay</span></div>
+    <div class="church"><span class="av">G</span><div><b>Grace Family</b><span>Sandton · Admin</span></div></div>
+    <nav class="nav">
+      <a class="active" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Overview</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg>Giving</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Funds</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13"/></svg>Projects</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 21c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6"/></svg>Members</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Events</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Payouts</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1l-.3-2.5H10l-.3 2.5a7 7 0 0 0-1.7 1l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 1.7 1l.3 2.5h3.7l.3-2.5a7 7 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1Z"/></svg>Settings</a>
+    </nav>
+    <div class="spacer"></div>
+    <div class="help"><b>Giving is live ✓</b><br>Connected via Paystack · settles to your account.</div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div class="pt"><div class="eyebrow">Overview</div><h1>Good morning, Pastor John</h1></div>
+      <div class="actions">
+        <div class="range"><button>Week</button><button class="active">Month</button><button>Year</button></div>
+        <button class="btn-teal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>New project</button>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi dark"><div class="l">Received · May</div><div class="v num">R 248,900</div><div class="d">▲ 14% vs April</div></div>
+      <div class="kpi"><div class="l">Givers</div><div class="v num">412</div><div class="d up">▲ 23 new</div></div>
+      <div class="kpi"><div class="l">Recurring</div><div class="v num">R 96,400</div><div class="d up">▲ 8 active</div></div>
+      <div class="kpi"><div class="l">Pending payout</div><div class="v num">R 41,200</div><div class="d flat">Settles Mon</div></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="head"><div><h3>Giving this month</h3><p class="sub">Daily received · ZAR</p></div><span class="link">View report →</span></div>
+        <div class="chart">
+          <div class="bar" style="height:38%"></div><div class="bar" style="height:52%"></div><div class="bar" style="height:30%"></div>
+          <div class="bar peak" style="height:92%"><span>R62k</span></div><div class="bar" style="height:44%"></div>
+          <div class="bar" style="height:58%"></div><div class="bar" style="height:35%"></div><div class="bar" style="height:70%"></div>
+          <div class="bar peak" style="height:88%"></div><div class="bar" style="height:50%"></div><div class="bar" style="height:64%"></div><div class="bar" style="height:42%"></div>
+        </div>
+        <div class="xaxis"><div>1</div><div>4</div><div>8</div><div>Sun</div><div>14</div><div>17</div><div>21</div><div>24</div><div>Sun</div><div>28</div><div>30</div><div>31</div></div>
+      </div>
+      <div class="panel">
+        <div class="head"><div><h3>By fund</h3><p class="sub">May contributions</p></div></div>
+        <div class="fund"><div class="top"><b>Tithes &amp; offering</b><span class="num">R 138,200</span></div><div class="track"><i style="width:84%"></i></div></div>
+        <div class="fund"><div class="top"><b>Building fund</b><span class="num">R 61,400</span></div><div class="track"><i style="width:48%"></i></div></div>
+        <div class="fund"><div class="top"><b>Children's wing (project)</b><span class="num">R 34,800</span></div><div class="track"><i style="width:30%"></i></div></div>
+        <div class="fund"><div class="top"><b>Missions</b><span class="num">R 14,500</span></div><div class="track"><i style="width:14%"></i></div></div>
+      </div>
+    </div>
+
+    <div class="grid2" style="grid-template-columns:1.5fr 1fr;">
+      <div class="panel">
+        <div class="head"><div><h3>Recent giving</h3><p class="sub">Live feed</p></div><span class="link">All transactions →</span></div>
+        <table class="tbl">
+          <thead><tr><th>Giver</th><th>Fund</th><th>Type</th><th style="text-align:right;">Amount</th></tr></thead>
+          <tbody>
+            <tr><td><div class="who"><span class="av">TM</span><div><b>Thabo M.</b><span>09:41</span></div></div></td><td>Tithe</td><td><span class="tag recur">Monthly</span></td><td class="amt num">R 800</td></tr>
+            <tr><td><div class="who"><span class="av">NK</span><div><b>Naledi K.</b><span>09:38</span></div></div></td><td>Building</td><td><span class="tag">One-off</span></td><td class="amt num">R 1,500</td></tr>
+            <tr><td><div class="who"><span class="av">··</span><div><b>Anonymous</b><span>09:31</span></div></div></td><td>Children's wing</td><td><span class="tag">One-off</span></td><td class="amt num">R 500</td></tr>
+            <tr><td><div class="who"><span class="av">SD</span><div><b>Sipho D.</b><span>09:22</span></div></div></td><td>Tithe</td><td><span class="tag recur">Weekly</span></td><td class="amt num">R 300</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="payout">
+        <h3 style="font-size:15px;font-weight:800;margin:0;">Next payout</h3>
+        <div class="amt num">R 41,200</div>
+        <div class="when">Monday, 2 Jun · to Grace Family Church · FNB ••4821</div>
+        <div class="barline"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--teal-ink)" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg><b>100%</b> of giving — Churpay takes no cut</div>
+        <div class="barline"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Settles same business day after clearing</div>
+        <button class="btn-teal" style="width:100%;justify-content:center;margin-top:16px;">View payout history</button>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

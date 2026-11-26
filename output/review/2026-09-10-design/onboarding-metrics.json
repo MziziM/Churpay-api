@@ -1,0 +1,73 @@
+{
+  "buttons": [
+    {
+      "bg": "rgb(9, 168, 149)",
+      "fg": "rgb(255, 255, 255)",
+      "font": "14px",
+      "height": 40,
+      "text": "Get Started",
+      "weight": "800",
+      "width": 117.078125
+    },
+    {
+      "bg": "rgba(0, 0, 0, 0)",
+      "fg": "rgb(0, 0, 0)",
+      "font": "13.3333px",
+      "height": 40,
+      "text": "Toggle navigation",
+      "weight": "400",
+      "width": 40
+    },
+    {
+      "bg": "rgb(255, 255, 255)",
+      "fg": "rgb(0, 0, 0)",
+      "font": "14px",
+      "height": 50,
+      "text": "Remove",
+      "weight": "800",
+      "width": 292
+    },
+    {
+      "bg": "rgb(255, 255, 255)",
+      "fg": "rgb(0, 0, 0)",
+      "font": "14px",
+      "height": 50,
+      "text": "Add another service",
+      "weight": "800",
+      "width": 172.2890625
+    },
+    {
+      "bg": "rgb(255, 255, 255)",
+      "fg": "rgb(0, 0, 0)",
+      "font": "14px",
+      "height": 50,
+      "text": "Save & finish later",
+      "weight": "800",
+      "width": 158.734375
+    },
+    {
+      "bg": "rgb(9, 168, 149)",
+      "fg": "rgb(255, 255, 255)",
+      "font": "14px",
+      "height": 50,
+      "text": "Continue",
+      "weight": "800",
+      "width": 99.578125
+    },
+    {
+      "bg": "rgb(255, 255, 255)",
+      "fg": "rgb(0, 0, 0)",
+      "font": "14px",
+      "height": 50,
+      "text": "Check status",
+      "weight": "800",
+      "width": 296
+    }
+  ],
+  "firstInputY": 1174.8515625,
+  "height": 844,
+  "requiredControls": 13,
+  "url": "https://churpay.com/onboarding",
+  "visibleStepControls": 16,
+  "width": 390
+}

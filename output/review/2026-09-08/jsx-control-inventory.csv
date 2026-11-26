@@ -1,0 +1,807 @@
+"file","line","type","label","handler_or_target","verification"
+"App.js","2314","PrimaryButton","{actionLabel}","{onAction}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","2485","Pressable","{passwordVisible ? ""Hide password"" : ""Show password""}","{() => setPasswordVisible((prev) => !prev)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","2521","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","2556","AuthActionButton","{label}","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","2592","AuthActionButton","{label}","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","2606","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","2877","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","2933","Pressable","","{action.onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3070","Pressable","","{action.onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3215","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3238","Pressable","","{action.onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3414","Pressable","{count > 0 ? `Alerts, ${count} unread` : ""Alerts""}","{() => navigation.navigate(""Notifications"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3630","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3692","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3733","Pressable","","{() => onChange(rawValue)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3764","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3827","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","3903","Pressable","","{() => {
+                if (!active) navigation.replace(tab.screen);
+              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","4085","Pressable","","{() => {
+              switchMemberRootTab(navigation, tab.key, activeTab);
+            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5480","AuthActionButton","{loading ? ""Signing in..."" : ""Sign in""}","{onSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5486","AuthAppleButton","{appleLoading ? ""Opening Apple..."" : ""Sign in with Apple""}","{onAppleSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5493","AuthGoogleButton","{googleLoading ? ""Opening Google..."" : ""Sign in with Google""}","{onGoogleSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5499","AuthActionButton","Create account","{() => navigation.navigate(""Register"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5535","PrimaryButton","{adminOtpLoading ? ""Verifying..."" : ""Verify and sign in""}","{verifyAdminOtp}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5540","PrimaryButton","Resend code","{resendAdminOtp}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5541","PrimaryButton","Cancel","{closeAdminOtp}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5641","AuthActionButton","{loading ? ""Sending..."" : ""Send reset code""}","{onRequest}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5642","AuthActionButton","Back to sign in","{() => navigation.replace(""Login"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5707","AuthActionButton","{loading ? ""Updating..."" : ""Reset password""}","{onConfirm}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","5712","AuthActionButton","Back to sign in","{() => navigation.replace(""Login"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6379","AuthActionButton","{profilePhotoLoading ? ""Opening photos..."" : profilePhotoDataUrl ? ""Change photo"" : ""Add photo""}","{onPickProfilePhoto}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6411","Pressable","","{() => {
+                        setSelectedRegisterChurch(c);
+                        setJoinCode(churchJoinCode);
+                        setChurchQuery(String(c.name || """"));
+                      }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6581","Pressable","","{() => Linking.openURL(""https://churpay.com/legal/terms"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6596","Pressable","","{() => Linking.openURL(""https://churpay.com/legal/privacy"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6615","AuthActionButton","Next","{goToNextRegisterStep}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6626","AuthActionButton","{loading ? ""Creating..."" : ""Create account""}","{onSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6629","AuthActionButton","Back","{goToPreviousRegisterStep}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6638","AuthAppleButton","{appleLoading ? ""Opening Apple..."" : ""Sign up with Apple""}","{onAppleRegister}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6645","AuthGoogleButton","{googleLoading ? ""Opening Google..."" : ""Sign up with Google""}","{onGoogleRegister}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6764","PrimaryButton","{loading ? ""Verifying..."" : ""Verify email""}","{onVerify}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6765","PrimaryButton","{resending ? ""Resending..."" : ""Resend code""}","{onResend}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6766","PrimaryButton","Back to login","{() => navigation.replace(""Login"", { mode: ""member"" })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6933","PrimaryButton","{loading ? ""Saving..."" : isSwitchMode ? ""Switch church"" : ""Join church""}","{onSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","6952","Pressable","","{() => {
+                  setJoinCode(churchJoinCode);
+                  setChurchQuery(String(c.name || """"));
+                  setSelectedChurch(c);
+                }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7177","MemberAlertsButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7296","PrimaryButton","{opening ? ""Opening..."" : ""Open giving website""}","{openGivingPage}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7316","Pressable","","{() => navigation.navigate(""MemberTransactions"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7666","Pressable","","{closeFundSheet}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7724","Pressable","","{() => {
+                        setSelected(fund);
+                        setError("""");
+                      }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7813","Pressable","","{() => setGivingFrequency(option.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7844","Pressable","","{() => (isDelete ? deleteAmountDigit() : appendAmountDigit(key))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7878","Pressable","","{() => setShowTitheCalculator((current) => !current)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7914","PrimaryButton","{`Use ${money(titheAmount)}`}","{applyTitheAmount}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","7925","Pressable","","{onContinue}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8008","Pressable","","{closeFundSheet}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8031","Pressable","","{() => setFundPickerOpen((current) => !current)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8086","Pressable","","{() => {
+                      setSelected(fund);
+                      setFundPickerOpen(false);
+                      setError("""");
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8180","Pressable","","{() => setGivingFrequency(option.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8211","Pressable","","{() => (isDelete ? deleteAmountDigit() : appendAmountDigit(key))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8239","Pressable","","{() => setShowTitheCalculator((current) => !current)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8274","PrimaryButton","{`Use ${money(titheAmount)}`}","{applyTitheAmount}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8280","Pressable","","{onContinue}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8337","MemberAlertsButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8428","Pressable","","{openFundSheet}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8456","Pressable","","{() =>
+                switchGivingMode(navigation, ""EXTERNAL"", {
+                  amount: Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined,
+                })
+              }","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8496","Pressable","","{() => navigation.navigate(""MemberTransactions"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8834","Pressable","","{() => switchGivingMode(navigation, ""OWN"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8851","MemberAlertsButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8885","PrimaryButton","Open giving website","{openIosExternalGivingPage}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8918","Pressable","","{closeExternalComposer}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8944","Pressable","","{() => setFundPickerOpen((current) => !current)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","8999","Pressable","","{() => {
+                      setSelected(fund);
+                      setFundPickerOpen(false);
+                      setError("""");
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9085","Pressable","","{() => setGivingFrequency(option.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9110","Pressable","","{() => (isDelete ? deleteAmountDigit() : appendAmountDigit(key))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9138","Pressable","","{() => setShowTitheCalculator((current) => !current)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9173","PrimaryButton","{`Use ${money(titheAmount)}`}","{applyTitheAmount}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9179","Pressable","","{onContinue}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9221","Pressable","","{() =>
+            switchGivingMode(navigation, ""OWN"", {
+              fundCode: selected?.code || undefined,
+              amount: Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined,
+            })
+          }","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9243","MemberAlertsButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9269","Pressable","","{() => {
+                  const nextJoinCode = String(c.joinCode || """").toUpperCase();
+                  setExternalJoinCode(nextJoinCode);
+                  setChurchQuery(String(c.name || """"));
+                  setChurchMatches([]);
+                  if (nextJoinCode) {
+                    loadExternalByJoinCode(nextJoinCode);
+                  }
+                }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","9343","Pressable","","{() => {
+              const preferredFund =
+                selected ||
+                funds.find((fund) => normalizedFundCode(fund) === ""general"") ||
+                funds.find((fund) => normalizedFundCode(fund) === ""tithe"") ||
+                funds[0] ||
+                null;
+              openExternalComposer(preferredFund);
+            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11132","PrimaryButton","{isCheckedIn ? ""Checked in"" : ""Check in child""}","{() => performAction(() => submitHouseholdChildCheckIn(child))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11144","PrimaryButton","Add child","{() => {
+              setError("""");
+              setFeedback("""");
+              setActiveAction(""household"");
+            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11177","Pressable","","{closeChurchLifeSheet}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11209","PrimaryButton","Open volunteer","{() => openChurchLifeAction(""volunteer"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11290","PrimaryButton","{busy ? ""Checking in..."" : ""Check in now""}","{() => performAction(submitCheckIn)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11326","PrimaryButton","{busy ? ""Submitting..."" : ""Submit apology""}","{() => performAction(submitApology)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11380","PrimaryButton","{busy ? ""Sending..."" : ""Send prayer request""}","{() => performAction(submitPrayer)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11418","Pressable","","{() => openEventPosterPreview(event)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11458","PrimaryButton","{busy || eventTicketLoading ? ""Loading..."" : ""View ticket""}","{() => performAction(() => openMemberEventTicketModal({ eventId: event?.id }))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11465","PrimaryButton","{busy ? ""Saving..."" : ""Cancel registration""}","{() => performAction(() => submitEventRegistrationCancel(event))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11475","PrimaryButton","{busy ? ""Saving..."" : primaryActionLabel}","{() => performAction(() => submitEventRegistration(event))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11544","PrimaryButton","{acceptingVolunteerTermId === String(term?.id || """") && busy ? ""Saving..."" : ""I agree""}","{() => performAction(() => submitVolunteerTermsAcceptance(term))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11549","PrimaryButton","{acceptingVolunteerTermId === String(term?.id || """") && busy ? ""Saving..."" : ""I do not agree""}","{() => performAction(() => submitVolunteerTermsDecline(term))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11597","PrimaryButton","{busy ? ""Confirming..."" : ""Confirm pickup""}","{() => performAction(() => submitChildPickup(row?.id, childLabel))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11640","PrimaryButton","{busy ? ""Updating..."" : ""Remove from tree""}","{() => performAction(() => submitFamilyRelationshipRemove(relationship))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11668","PrimaryButton","{familySearching ? ""Searching..."" : ""Search CRM""}","{() => {
+                  setError("""");
+                  setFeedback("""");
+                  searchFamilyMembers().catch((err) => setError(err?.message || ""Could not search family candidates.""));
+                }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11693","PrimaryButton","{busy ? ""Saving..."" : isChildLink ? ""Link to My Children"" : ""Add to family tree""}","{() => performAction(() => submitFamilyRelationshipAdd(member))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11742","PrimaryButton","{busy ? ""Saving..."" : ""Save name""}","{() => performAction(() => submitHouseholdChildEdit(child))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11748","PrimaryButton","Cancel","{cancelHouseholdChildEdit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11753","PrimaryButton","{isCheckedIn ? ""Checked in"" : ""Check in""}","{() => performAction(() => submitHouseholdChildCheckIn(child))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11759","PrimaryButton","Edit name","{() => {
+                                setError("""");
+                                setFeedback("""");
+                                startHouseholdChildEdit(child);
+                              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11770","PrimaryButton","Remove","{() => confirmHouseholdChildRemove(child)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11811","PrimaryButton","{busy ? ""Saving..."" : ""Add to My Children""}","{() => performAction(submitHouseholdManualChildAdd)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11829","PrimaryButton","{householdSearching ? ""Searching..."" : ""Search CRM""}","{() => {
+                  setError("""");
+                  setFeedback("""");
+                  searchHouseholdMembers({ allowEmpty: false }).catch((err) => setError(err?.message || ""Could not search CRM members.""));
+                }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11847","PrimaryButton","{busy ? ""Saving..."" : ""Add child""}","{() => performAction(() => submitHouseholdMemberAdd(member))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11885","PrimaryButton","Check in to group","{() => performAction(() => submitGroupMeetingCheckIn(meeting))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11896","PrimaryButton","I can't make it","{() => performAction(() => submitGroupMeetingApology(meeting))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11939","Pressable","","{() => navigation.goBack?.()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","11980","MemberAlertsButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12099","Pressable","","{() => openChurchLifeAction(""checkin"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12149","Pressable","","{() => openChurchLifeAction(item.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12226","PrimaryButton","Open volunteer","{() => setActiveAction(""volunteer"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12271","Pressable","","{() => openEventPosterPreview(event)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12331","PrimaryButton","{busy || eventTicketLoading ? ""Loading..."" : ""View ticket""}","{() =>
+                                performAction(() =>
+                                  openMemberEventTicketModal({
+                                    eventId: event?.id,
+                                  })
+                                )
+                              }","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12344","PrimaryButton","{busy ? ""Saving..."" : ""Cancel registration""}","{() => performAction(() => submitEventRegistrationCancel(event))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12358","PrimaryButton","{busy ? ""Saving..."" : primaryActionLabel}","{() => performAction(() => submitEventRegistration(event))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12459","PrimaryButton","Check in to group","{() => performAction(() => submitGroupMeetingCheckIn(meeting))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12470","PrimaryButton","I can't make it","{() => performAction(() => submitGroupMeetingApology(meeting))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12582","PrimaryButton","{acceptingVolunteerTermId === String(term?.id || """") && busy ? ""Saving..."" : ""I agree""}","{() => performAction(() => submitVolunteerTermsAcceptance(term))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12587","PrimaryButton","{acceptingVolunteerTermId === String(term?.id || """") && busy ? ""Saving..."" : ""I do not agree""}","{() => performAction(() => submitVolunteerTermsDecline(term))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12726","PrimaryButton","{busy ? ""Confirming..."" : ""Confirm pickup""}","{() => performAction(() => submitChildPickup(row?.id, childLabel))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12807","PrimaryButton","{busy ? ""Updating..."" : ""Remove from tree""}","{() => performAction(() => submitFamilyRelationshipRemove(relationship))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12839","PrimaryButton","{familySearching ? ""Searching..."" : ""Search CRM""}","{() => {
+                    setError("""");
+                    setFeedback("""");
+                    searchFamilyMembers().catch((err) => setError(err?.message || ""Could not search family candidates.""));
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12882","PrimaryButton","{busy ? ""Saving..."" : isChildLink ? ""Link to My Children"" : ""Add to family tree""}","{() => performAction(() => submitFamilyRelationshipAdd(member))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12941","PrimaryButton","{busy ? ""Saving..."" : ""Save name""}","{() => performAction(() => submitHouseholdChildEdit(child))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12947","PrimaryButton","Cancel","{cancelHouseholdChildEdit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12955","PrimaryButton","Remove from household","{() => confirmHouseholdChildRemove(child)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12964","PrimaryButton","{isCheckedIn ? ""Checked in"" : ""Check in""}","{() => performAction(() => submitHouseholdChildCheckIn(child))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12970","PrimaryButton","Edit name","{() => {
+                                  setError("""");
+                                  setFeedback("""");
+                                  startHouseholdChildEdit(child);
+                                }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","12981","PrimaryButton","Remove","{() => confirmHouseholdChildRemove(child)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13012","PrimaryButton","{householdSearching ? ""Searching..."" : ""Search CRM""}","{() => {
+                    setError("""");
+                    setFeedback("""");
+                    searchHouseholdMembers({ allowEmpty: false }).catch((err) =>
+                      setError(err?.message || ""Could not search CRM members."")
+                    );
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13052","PrimaryButton","{busy ? ""Saving..."" : ""Add child""}","{() => performAction(() => submitHouseholdMemberAdd(member))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13077","PrimaryButton","{busy ? ""Checking in..."" : ""Check in now""}","{() => performAction(submitCheckIn)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13123","PrimaryButton","{busy ? ""Submitting..."" : ""Submit apology""}","{() => performAction(submitApology)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13191","PrimaryButton","{busy ? ""Sending..."" : ""Send prayer request""}","{() => performAction(submitPrayer)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13267","Pressable","","{closeEventTicketModal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13289","Pressable","","{closeEventTicketModal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13474","PrimaryButton","{eventTicketSubmitting ? ""Checking in..."" : ""Check in now""}","{() => {
+                      setError("""");
+                      setFeedback("""");
+                      submitMemberEventTicketCheckIn().catch((err) => {
+                        setError(err?.message || ""Could not check in event ticket."");
+                      });
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13490","PrimaryButton","{eventTicketLoading ? ""Refreshing..."" : ""Refresh ticket""}","{() =>
+                    openMemberEventTicketModal({
+                      eventId: eventTicketEventId || activeEventTicketEvent?.id,
+                      ticketValue: activeEventTicket?.token || activeEventTicket?.webTicketUrl || activeEventTicket?.qrValue,
+                    }).catch((err) => {
+                      setError(err?.message || ""Could not refresh ticket."");
+                    })
+                  }","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13503","Pressable","","{closeEventTicketModal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13523","Pressable","","{closeEventTicketModal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13557","Pressable","","{closeEventPosterPreview}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13591","Pressable","","{closeEventPosterPreview}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","13970","Pressable","","{() => navigation.goBack()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14004","PrimaryButton","{submitting ? ""Opening..."" : ""Open giving website""}","{() => createIntent()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14026","Pressable","","{() => setOtherOptionsOpen(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14082","Pressable","","{() => setActiveOptionTab(tab.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14144","PrimaryButton","{submitting ? ""Charging saved card..."" : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : ""Pay with saved method""}","{() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedMethod?.id || selectedSavedMethodId })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14171","PrimaryButton","{recurringSubmitting ? ""Opening recurring setup..."" : ""Set up recurring""}","{createRecurring}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14186","PrimaryButton","{cashSubmitting ? ""Saving cash record..."" : ""Record cash""}","{() => saveCash(""recorded"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14187","PrimaryButton","{cashSubmitting ? ""Saving..."" : ""Prepare for service""}","{() => saveCash(""prepared"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14199","PrimaryButton","Create giving link","{() => {
+                setOtherOptionsOpen(false);
+                navigation.navigate(""GivingLink"", { fund, amount: Number(amount) });
+              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14423","Pressable","","{() => {
+                      if (methodId) setSelectedSavedMethodId(methodId);
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14467","PrimaryButton","{submitting ? ""Charging saved card..."" : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : ""Pay with saved card""}","{() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedMethod?.id || selectedSavedMethodId })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14476","PrimaryButton","{submitting ? openingPaymentLabel : saveCard && canSaveCard ? `${primaryPaymentLabel} + save card` : primaryPaymentLabel}","{() => createIntent({ useSavedCard: false })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14481","PrimaryButton","Other options","{() => setOtherOptionsOpen(true)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14487","PrimaryButton","Cancel","{() => navigation.goBack()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14495","Pressable","","{() => setOtherOptionsOpen(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14503","Pressable","","{() => {}}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14547","Pressable","","{() => setActiveOptionTab(tab.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14629","Pressable","","{() => setRecurringFrequency(option.code)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14668","PrimaryButton","{recurringSubmitting ? ""Opening recurring setup..."" : ""Set up recurring""}","{createRecurring}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14707","PrimaryButton","{cashSubmitting ? ""Saving cash record..."" : ""Record cash""}","{() => saveCash(""recorded"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14713","Pressable","","{() => saveCash(""prepared"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14740","PrimaryButton","Create giving link","{() => {
+                      setOtherOptionsOpen(false);
+                      navigation.navigate(""GivingLink"", {
+                        fund,
+                        amount: Number(amount),
+                      });
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14755","Pressable","","{() => setOtherOptionsOpen(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14900","PrimaryButton","{creating ? ""Creating..."" : ""Create link""}","{onCreate}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14903","PrimaryButton","Share link","{shareLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14904","PrimaryButton","Copy link","{copyLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14905","PrimaryButton","Open link","{openLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","14908","PrimaryButton","Back","{() => navigation.goBack()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15065","PrimaryButton","Back","{() => navigation.goBack()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15094","Pressable","","{() => goPending(""closed"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15250","Pressable","","{onCancelAndReturn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15308","Pressable","","{onCopyReference}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15359","PrimaryButton","{checking ? ""Checking..."" : ""Refresh status""}","{checkStatus}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15408","PrimaryButton","{isEventTicket ? ""Back to events"" : ""Back to giving""}","{returnToPaymentContext}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15409","PrimaryButton","View transactions","{() => {
+              if (isStaffRole(profile?.role, profile)) {
+                navigation.navigate(""AdminTransactions"");
+              } else {
+                navigation.navigate(""MemberTransactions"");
+              }
+            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15420","PrimaryButton","Share receipt","{onShareReceipt}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15541","PrimaryButton","Back home","{() => navigation.navigate(resolveMemberHomeRoute(profile))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15542","PrimaryButton","View transactions","{() => navigation.navigate(""MemberTransactions"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15543","PrimaryButton","Share receipt","{onShareReceipt}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15656","Pressable","","{() => navigation.goBack()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15914","PrimaryButton","{loading ? ""Refreshing..."" : ""Refresh""}","{load}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","15915","PrimaryButton","Back to profile","{() => navigation.navigate(""Profile"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16016","PrimaryButton","Create new setup","{() => navigation.navigate(""Give"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16025","PrimaryButton","{cancelingId === row.id ? ""Cancelling..."" : ""Cancel plan""}","{() => onCancel(row)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16244","MemberAlertsButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16316","Pressable","","{() => openGallery(galleryImages, 0)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16346","Pressable","","{() => openGallery(galleryImages, index + 1)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16427","PrimaryButton","{USE_HOSTED_GIVING_IN_APP ? ""Open giving website"" : ""Support a project""}","{async () => {
+                    if (USE_HOSTED_GIVING_IN_APP) {
+                      const url = buildProjectShareUrl(project);
+                      if (url) await openExternalDonationCheckout(url);
+                      return;
+                    }
+                    const stackNavigation = findStackNavigationWithRoute(navigation, ""ExternalGiving"") || navigation;
+                    stackNavigation.navigate(""ExternalGiving"", {
+                      joinCode: projectJoinCode || undefined,
+                      fundCode: projectFundCode || undefined,
+                    });
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16444","PrimaryButton","Share project","{() => shareProject(project)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16463","Pressable","","{closeGallery}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16834","Pressable","","{() => setOpenedNotification(null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16943","Pressable","","{() => openServiceNotificationAction(openedNotification, ""checkin"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","16965","Pressable","","{() => openServiceNotificationAction(openedNotification, ""apologies"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","17044","Pressable","","{onMarkAllRead}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","17073","PrimaryButton","Open profile","{() => navigation.navigate(""Profile"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","17108","Pressable","","{() => openNotification(n)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","17181","Pressable","","{() => openServiceNotificationAction(n, ""checkin"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","17204","Pressable","","{() => openServiceNotificationAction(n, ""apologies"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","17253","PrimaryButton","Refresh","{load}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18008","PrimaryButton","{loading ? ""Saving..."" : ""Complete profile""}","{onSave}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18013","PrimaryButton","Log out","{onLogout}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18017","PrimaryButton","{loading ? ""Saving..."" : ""Save changes""}","{onSave}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18022","PrimaryButton","Back to profile","{() => setProfileWorkspace(""overview"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18026","PrimaryButton","Back to profile","{() => setProfileWorkspace(""overview"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18054","Pressable","","{() => setProfileWorkspace(""overview"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18108","Pressable","","{() => setDeleteAccountConfirmOpen(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18152","PrimaryButton","{deleteAccountLoading ? ""Deleting account..."" : ""Delete my account""}","{onConfirmDeleteAccount}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18157","PrimaryButton","Cancel","{() => setDeleteAccountConfirmOpen(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18233","ProfileToolButton","{tool.title}","{tool.onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18243","ProfileToolButton","{tool.title}","{tool.onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18250","PrimaryButton","Log out","{onLogout}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18273","PrimaryButton","{profilePhotoLoading ? ""Opening photos..."" : profilePhotoDataUrl ? ""Change photo"" : ""Add photo""}","{onPickProfilePhoto}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18280","Pressable","","{onRemoveProfilePhoto}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18393","Pressable","","{() => Linking.openURL(""https://churpay.com/legal/terms"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18408","Pressable","","{() => Linking.openURL(""https://churpay.com/legal/privacy"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18449","PrimaryButton","{pushStatusRefreshing || pushDiagnosticsLoading ? ""Retrying push setup..."" : ""Retry push setup""}","{onRetryPushSetup}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18456","PrimaryButton","{pushStatusRefreshing || pushDiagnosticsLoading ? ""Refreshing push status..."" : ""Refresh push status""}","{onRefreshPushStatus}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18463","PrimaryButton","Open device settings","{() => {
+              void openNotificationSystemSettings();
+            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18510","PrimaryButton","{whatsAppConsentSaving ? ""Saving consent..."" : ""Save WhatsApp consent""}","{onSaveWhatsAppConsent}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18551","PrimaryButton","Change password","{onOpenPasswordReset}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18552","PrimaryButton","Delete my account","{onOpenDeleteAccount}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18560","PrimaryButton","Church settings","{() => navigation.navigate(""AdminChurch"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18562","PrimaryButton","Check-ins desk","{() => navigation.navigate(""AdminCheckIns"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18564","PrimaryButton","{profile?.organizationId || profile?.churchId ? ""Switch church"" : ""Join a church""}","{() => navigation.navigate(""JoinChurch"", { mode: profile?.organizationId || profile?.churchId ? ""switch"" : ""join"" })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18768","PrimaryButton","{saving ? ""Saving..."" : churchExists ? ""Save church profile"" : ""Create church""}","{onSave}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18801","PrimaryButton","{logoPicking ? ""Opening..."" : ""Upload logo""}","{onPickChurchLogo}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18805","PrimaryButton","Remove logo","{() => setLogoUrl("""")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18863","PrimaryButton","{paystackBusy ? ""Checking..."" : ""Verify bank account""}","{onVerifyPaystackAccount}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","18869","PrimaryButton","{paystackBusy ? ""Saving..."" : paystackStatus?.connected ? ""Disconnect Paystack"" : ""Connect Paystack""}","{paystackStatus?.connected ? onDisconnectPaystack : onConnectPaystack}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","19067","PrimaryButton","{creating ? ""Creating..."" : ""Create fund""}","{onCreate}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","19088","PrimaryButton","{f.active ? ""Disable"" : ""Enable""}","{() => toggleActive(f)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","19102","PrimaryButton","Share QR","{() => shareFundQr(f)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","19105","PrimaryButton","Copy give link","{() => copyFundPayload(f)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","20400","PrimaryButton","{printerSettingsOpen ? ""Hide"" : ""Printer settings""}","{() => setPrinterSettingsOpen((prev) => !prev)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","20413","PrimaryButton","{printerDiscoveryLoading ? ""Searching..."" : ""Find printer""}","{() => {
+                    void handleDiscoverPrinters();
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","20423","PrimaryButton","Test print","{() => {
+                    void handleTestPrint();
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","20441","Pressable","","{() => {
+                        void handleSavePrinter(printer);
+                      }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21241","PrimaryButton","{refreshing ? ""Refreshing..."" : ""Refresh""}","{onRefresh}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21476","Pressable","","{onRefresh}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21495","Pressable","","{() => void signOutTablet()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21514","Pressable","","{() => setActiveMode(String(option.value || defaultCheckInMode))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21656","Pressable","","{() => setCheckInSubject(option.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21779","Pressable","","{() => selectDoorMember(null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21788","Pressable","","{() => selectDoorMember(member)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21861","Pressable","","{() => setDoorGivingMode(option.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21887","Pressable","","{() => setDoorCashFlow(option.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21908","Pressable","","{() => setDoorCashAmount(amountOption)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21940","Pressable","","{() => setDoorCashFundId(String(fund.id || """"))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","21972","Pressable","","{() => {
+                                setDoorCashAmount(amountOption);
+                                setDoorTerminalResult(null);
+                              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22010","Pressable","","{() => {
+                                  setDoorCashFundId(String(fund.id || """"));
+                                  setDoorTerminalResult(null);
+                                }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22037","PrimaryButton","{doorTerminalSubmitting ? ""Creating..."" : ""Create Paystack QR""}","{onCreateDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22053","PrimaryButton","Open","{openDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22056","PrimaryButton","Share","{shareDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22059","PrimaryButton","Copy","{copyDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22068","Pressable","","{onCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22188","Pressable","","{() => setSelectedServiceId(String(service.id || """"))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22333","PrimaryButton","{visitorDetailsExpanded ? ""Hide extra visitor fields"" : ""Add more visitor details""}","{() => setVisitorDetailsExpanded((prev) => !prev)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22430","Pressable","","{() => selectDoorMember(null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22439","Pressable","","{() => selectDoorMember(member)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22538","Pressable","","{() => setDoorCashAmount(amountOption)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22614","Pressable","","{() => {
+                              setDoorCashAmount(amountOption);
+                              setDoorTerminalResult(null);
+                            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22676","PrimaryButton","{doorTerminalSubmitting ? ""Creating..."" : ""Create Paystack QR""}","{onCreateDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22692","PrimaryButton","Open","{openDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22695","PrimaryButton","Share","{shareDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22698","PrimaryButton","Copy","{copyDoorTerminal}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22725","PrimaryButton","{
+                  submitting
+                    ? ""Saving...""
+                    : doorGivingMode === ""cash""
+                    ? `Save + ${money(doorCashAmountValue || 0)} cash`
+                    : doorGivingMode === ""terminal""
+                    ? ""Save + Paystack QR""
+                    : doorGivingMode === ""alreadyDigital""
+                    ? ""Save + digital giving""
+                    : checkInSubject === ""visitor""
+                    ? ""Save visitor""
+                    : ""Save member""
+                }","{onCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22880","Pressable","","{() => {
+                          setSelectedEventId(String(event.id || """"));
+                          setEventCheckInResult(null);
+                        }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22921","PrimaryButton","{eventScannerBusy ? ""Opening camera..."" : ""Scan QR""}","{() => {
+                        void onOpenEventScanner();
+                      }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22947","Pressable","","{() => setEventRegistrationKind(option.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","22966","Pressable","","{onEventDeskCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23052","PrimaryButton","Close scanner","{onCloseEventScanner}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23107","PrimaryButton","{eventScannerBusy ? ""Opening camera..."" : ""Scan QR with camera""}","{() => {
+                void onOpenEventScanner();
+              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23130","PrimaryButton","{eventSubmitting ? ""Checking in..."" : ""Check in ticket""}","{onEventDeskCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23207","PrimaryButton","Close scanner","{onCloseEventScanner}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23233","PrimaryButton","{childrenRosterLoading && childrenRosterMode === ""HOUSEHOLD"" ? ""Searching..."" : ""Search""}","{() => {
+                          void onFindChildrenHousehold(""HOUSEHOLD"");
+                        }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23244","PrimaryButton","Clear","{() => {
+                            setChildrenParentRef("""");
+                            setChildrenRosterSearch("""");
+                            setChildrenRosterMode("""");
+                            setChildrenHousehold([]);
+                            setSelectedHouseholdChildId("""");
+                          }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23271","PrimaryButton","{walkInGuardianExpanded ? ""Hide guardian"" : ""Add guardian""}","{() => setWalkInGuardianExpanded((prev) => !prev)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23326","Pressable","","{() => {
+                              setSelectedHouseholdChildId(selectionKey);
+                              setWalkInChildName("""");
+                              setWalkInGuardianName("""");
+                              setWalkInGuardianPhone("""");
+                            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23392","PrimaryButton","{
+                  childrenSubmitting
+                    ? ""Checking in...""
+                    : childrenProfiledFlowActive
+                    ? ""Check in selected child""
+                    : ""Create walk-in check-in""
+                }","{onChildCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23445","PrimaryButton","{pickupScannerBusy ? ""Opening camera..."" : ""Scan pickup QR""}","{() => {
+                        void onOpenPickupScanner();
+                      }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23464","PrimaryButton","{childrenSubmitting ? ""Verifying..."" : ""Verify code""}","{() => {
+                        void submitPickupToken(pickupManualCode);
+                      }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23592","PrimaryButton","{childrenSubmitting ? ""Saving..."" : ""Check out child""}","{() => onChildPickup(row?.id, childLabel)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23652","Pressable","","{() => {
+                      setChildrenDeskFlow(tile.key);
+                      setError("""");
+                      setFeedback("""");
+                      setChildrenRosterSearch("""");
+                      if (tile.key === ""PROFILED"") {
+                        setSelectedHouseholdChildId("""");
+                        setWalkInChildName("""");
+                        setWalkInGuardianName("""");
+                        setWalkInGuardianPhone("""");
+                        setChildrenHousehold([]);
+                        setChildrenRosterMode("""");
+                      } else if (tile.key === ""WALK_IN"") {
+                        setSelectedHouseholdChildId("""");
+                        setChildrenHousehold([]);
+                        setChildrenRosterMode("""");
+                      }
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23814","Pressable","","{() => setRegisterBaptismStatus(normalized)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","23831","Pressable","","{onRegisterDeskMember}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24002","PrimaryButton","{registerSubmitting ? ""Saving..."" : ""Save member profile""}","{onRegisterDeskMember}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24071","PrimaryButton","Close scanner","{onClosePickupScanner}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24107","PrimaryButton","Done","{() => setPickupCodeModal(null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24324","Pressable","","{() => {
+                setQrMode(option.key);
+                setCheckInResult(null);
+                setError("""");
+              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24355","Pressable","","{() => { setSelectedServiceId(String(service.id)); setCheckInResult(null); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24362","PrimaryButton","{generating ? ""Generating..."" : ""Generate check-in QR""}","{onGenerateCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24371","Pressable","","{() => setSelectedFundId(f.id)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24398","PrimaryButton","{generating ? ""Generating..."" : qrMode === ""terminal"" ? ""Create terminal checkout"" : ""Generate QR""}","{qrMode === ""terminal"" ? onGenerateTerminal : onGenerate}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24412","PrimaryButton","Share check-in poster","{shareLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24413","PrimaryButton","Copy check-in link","{() => copyValue(""Check-in link"", checkInResult.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24428","PrimaryButton","Open checkout","{openTerminalLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24429","PrimaryButton","Share terminal link","{shareLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24430","PrimaryButton","Copy terminal link","{() => copyValue(""Terminal link"", terminalResult.shareUrl)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24447","PrimaryButton","Share QR link","{shareLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24448","PrimaryButton","Copy QR data","{() => copyValue(""QR data"", JSON.stringify(qrPayload || {}))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24449","PrimaryButton","Copy web link","{() => copyValue(""Web link"", webLink)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24695","PrimaryButton","{exporting ? ""Exporting..."" : ""Export CSV (share)""}","{onExportCsv}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24774","Pressable","","{() => setChannel(option.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24791","Pressable","","{() => setFundId("""")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24803","Pressable","","{() => setFundId(f.id)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24817","PrimaryButton","Apply filters","{applyFilters}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24825","Pressable","","{() => setSelectedTxn(t)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24866","Pressable","","{closeSelectedTxn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24903","PrimaryButton","{cashActionLoading ? ""Confirming..."" : ""Confirm cash""}","{onConfirmCash}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24911","PrimaryButton","Reject","{onOpenRejectCash}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24923","PrimaryButton","Copy reference","{() => copyReference(selectedTxn?.reference)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24926","Pressable","","{closeSelectedTxn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24950","Pressable","","{cashActionLoading ? undefined : closeRejectCash}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24968","PrimaryButton","{cashActionLoading ? ""Rejecting..."" : ""Reject""}","{onRejectCash}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","24976","PrimaryButton","Cancel","{closeRejectCash}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","25915","PrimaryButton","Stay signed in","{() => {
+                    setInactivityMessage(null);
+                    lastActivityRef.current = Date.now();
+                    scheduleInactivityTimer();
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","25923","PrimaryButton","Log out","{async () => {
+                    setInactivityMessage(null);
+                    try {
+                      await logout();
+                    } catch (_err) {
+                      // no-op
+                    }
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","25937","PrimaryButton","OK","{() => setInactivityMessage(null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"App.js","25990","Pressable","","{() => {
+                this.setState({ hasError: false, message: """" });
+              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/AdminWorkspaceScreens.js","93","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/AdminWorkspaceScreens.js","109","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/AdminWorkspaceScreens.js","122","Pressable","","{() => onChange(tab.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/AdminWorkspaceScreens.js","171","Pressable","","{() => navigation.navigate(""AdminChurch"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","369","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","385","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","591","Pressable","","{() => onChange(rawValue)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","711","Pressable","","{action.disabled ? undefined : action.onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","865","Pressable","","{action.onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","916","Pressable","","{() => {
+                if (active) return;
+                const stackNavigation = findStackNavigationWithRoute(navigation, tab.screen) || navigation;
+                stackNavigation.replace(tab.screen);
+              }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1001","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1171","Pressable","","{() => navigation.navigate(""PastorCare"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1283","Pressable","","{() => navigation.navigate(""ServiceComposerScreen"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1288","Pressable","","{() => setShowPast(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1288","Pressable","","{() => setShowPast(true)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1506","Pressable","","{() => setShowAllCare(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1507","Pressable","","{() => setShowAllCare(true)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1508","Pressable","","{() => careRows[0] && navigation.navigate(""CareDetailScreen"", { item: careRows[0], logMode: true })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1581","Pressable","","{openComposer}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1581","Pressable","","{() => setSelectedAudienceId(id)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1699","PrimaryButton","{submitting ? ""Creating…"" : ""Create service""}","{handleSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1701","Pressable","","{() => navigation.navigate(""PastorServices"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1856","PrimaryButton","{submitting ? ""Sending…"" : ""Send broadcast""}","{handleSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1877","Pressable","","{() => applyTemplate(template)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1912","Pressable","","{() => setSelectedAudienceId("""")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","1932","Pressable","","{() => setSelectedAudienceId(id)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2036","PrimaryButton","{replying ? ""Sending…"" : isPrayer ? ""Reply to prayer"" : ""Reply to apology""}","{handleReply}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2043","PrimaryButton","{submitting ? ""Saving..."" : isPrayer ? ""Pray & close"" : ""Close follow-up""}","{handleComplete}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2049","PrimaryButton","Back to Care","{() => navigation.goBack()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2256","Pressable","","{() => setCategory(cat)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2286","Pressable","","{() => { reset(); onClose(); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2292","PrimaryButton","{saving ? ""Saving…"" : ""Save Expense""}","{handleSave}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2325","Pressable","","{onClose}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2338","Pressable","","{() =>
+              Alert.alert(
+                ""Statement Import"",
+                ""Supports CSV exports from FNB, Nedbank, Standard Bank, Absa and most South African banks.\n\nChurpay will:\n• Auto-categorise transactions\n• Match giving deposits to your records\n• Flag unexplained items for review"",
+                [{ text: ""Got it"" }]
+              )
+            }","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2388","Pressable","","{onClose}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2394","Pressable","","{() => { Alert.alert(""Import"", ""Statement import coming soon — backend parsing will auto-match to your funds and flag discrepancies.""); onClose(); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2490","Pressable","","{onBack}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2552","Pressable","","{() => setActiveTab(t)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2624","Pressable","","{() => setShowAddExpense(true)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/screens/PastorScreens.js","2682","Pressable","","{() => setShowStatement(true)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","52","Pressable","{label}","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","115","Pressable","","{() => onChange(option.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","145","Pressable","{`PIN digit ${digit}`}","{() => appendDigit(digit)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","156","Pressable","Delete last PIN digit","{removeDigit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","159","Pressable","PIN digit 0","{() => appendDigit(""0"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","162","Pressable","Clear PIN","{clear}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","177","Pressable","","{onRefresh}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","178","Pressable","Open kiosk menu","{onMenu}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","190","Pressable","","{onPress}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","201","Pressable","Tap anywhere to begin","{onBegin}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","235","Pressable","","{() => void openCheckInQr()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","235","Pressable","","{onRegister}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","235","Pressable","","{() => setDoorGivingMode(envelopeOpen ? ""none"" : ""cash"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","235","Pressable","","{() => setDoorCashFundId(String(fund.id))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","235","BigButton","{submitting ? ""Checking in…"" : `Check in ${selectedDoorMember ? firstName(selectedName) : ""person""}`}","{onCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","235","BigButton","Done","{() => setCheckInQrOpen(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","239","Pressable","","{onDone}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","Pressable","","{resetKioskChildren}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","BigButton","{childrenRosterLoading ? ""Searching…"" : ""Search""}","{() => onFindChildrenHousehold(""HOUSEHOLD"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","Pressable","","{() => toggleKioskChild(key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","Pressable","","{() => { onOpenWalkIn(); setWalkInOpen(true); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","Pressable","","{onPickup}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","BigButton","{childrenSubmitting ? ""Checking in…"" : `Check in ${selected.length || """"} ${selected.length === 1 ? ""child"" : ""children""}`}","{onChildrenCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","BigButton","{childrenSubmitting ? ""Checking in…"" : ""Check in walk-in child""}","{() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","251","BigButton","Cancel","{() => setWalkInOpen(false)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","255","BigButton","Next family","{onNext}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","255","BigButton","Reprint labels","{onReprint}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","273","Pressable","Enter pickup code","{() => inputRef.current?.focus()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","289","BigButton","{childrenSubmitting ? ""Verifying…"" : ""Verify code""}","{() => onVerify(code)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","290","BigButton","Scan the label / parent app QR","{onScan}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","294","BigButton","{`Release ${releaseNames} to ${pickupResult?.parentName || ""guardian""}`}","{onRelease}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","324","Pressable","","{() => setRegisterNewConvert(!registerNewConvert)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","324","BigButton","{registerSubmitting ? ""Saving…"" : registrationReady ? `Register & check in ${firstName(registerFullName)}` : ""Add name and birthday to continue""}","{() => void submitRegistration()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","406","BigButton","Done — return to tablet","{onDone}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","422","Pressable","","{() => selectCounter(counter)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","433","BigButton","{countersLoading ? ""Loading counters…"" : ""Refresh approved counters""}","{() => void loadCounters()}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","446","BigButton","{busy ? ""Submitting…"" : ""Continue to both PINs""}","{beginCashCountSubmit}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","460","BigButton","{pinStage === ""recorder"" ? ""Continue to witness →"" : busy ? ""Submitting…"" : ""Verify witness & submit""}","{() => { if (pinStage === ""recorder"") setPinStage(""witness""); else void submit(); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","461","BigButton","Cancel","{() => setPinStage("""")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","507","Pressable","","{() => goToMode(""members"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","508","Pressable","","{() => goToMode(""register"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","509","Pressable","","{() => goToMode(""children"", ""PROFILED"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","510","Pressable","","{() => goToMode(""children"", ""PICKUP"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","511","Pressable","","{() => goToMode(""cashCount"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","512","Pressable","","{() => { setQuickTools(false); props.setPrinterSettingsOpen?.(true); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"src/kiosk/ChurchLifeKioskRedesign.js","513","Pressable","","{props.signOutTablet}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","323","a","Chat to Churpay on WhatsApp","{WHATSAPP_LINK}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","378","button","Toggle navigation","{() => setOpen(!mobileMenuOpen)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","464","a","","{url}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","738","a","","{href}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","813","a","","{ADMIN_PORTAL_URL}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","820","a","","{WHATSAPP_LINK}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","980","WhatsAppFloatingButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","991","button","","{onRejectNonEssentialCookies}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","994","button","","{onAcceptCookies}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1016","WhatsAppFloatingButton","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1027","button","","{onRejectNonEssentialCookies}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1030","button","","{onAcceptCookies}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1860","button","Close","{onClose}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1894","button","{`Show project picture ${index + 1}`}","{() => setActiveImage(index)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1940","button","","{() => onGive(project)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1943","button","Share project","{() => onShare(project)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1982","button","","{() => setAmount(String(preset))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","1991","button","","{() => setAmount("""")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2002","button","","{() => setAnonymous((value) => !value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2006","button","","{continueToGiving}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2057","button","","{copy}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2060","a","","{`https://wa.me/?text=${encodedTextWithUrl}`}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2061","a","","{`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2062","a","","{`https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2063","a","","{`mailto:?subject=${encodeURIComponent(emailSubject || heading || ""Churpay"")}&body=${encodedEmailBody}`}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2132","button","{`View ${project.title}`}","{() => onOpen(project)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2161","button","","{() => onGive(project)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2254","button","","{(event) => { event.stopPropagation(); onGive(project); }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2265","button","Previous project","{prev}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2268","button","Next project","{next}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2276","button","{`Project ${i + 1}`}","{() => setCurrent(i)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2417","button","","{retryProjects}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2438","button","","{() => setProjectFilter(value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2451","button","Search projects","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2464","button","Clear project search","{() => setProjectSearch("""")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2595","button","Clear shop search","{() => setSearch("""")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2607","button","","{() => setRequestId((current) => current + 1)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2620","button","{`View and buy ${item.name}`}","{() => openItem(item)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2659","a","","{registerUrl}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2683","button","","{() => onShare?.(event)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2725","a","","{registerUrl}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2773","button","Previous event","{prev}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2776","button","Next event","{next}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2784","button","{`Event ${i + 1}`}","{() => setCurrent(i)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","2884","button","","{() => setEventFilter(value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","3047","a","","#vision","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","3065","a","","{ADMIN_PORTAL_URL}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","3237","a","","{product.href}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","3390","a","","{ADMIN_PORTAL_URL}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","3537","button","","{() => setActiveModuleName(module.name)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","4799","button","{`Remove ${service.serviceName || ""service""}`}","{() => removeServiceScheduleRow(index)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","4811","button","","{addServiceScheduleRow}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","4841","button","","{saveDraft}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","4842","button","","{handleOnboardingNext}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","4928","button","","{() => goToOnboardingStep(step - 1)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","4930","button","","{saveDraft}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","4931","button","","{handleOnboardingNext}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5050","button","","{() => goToOnboardingStep(step - 1)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5052","button","","{saveDraft}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5053","button","","{handleOnboardingNext}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5167","button","","{() => goToOnboardingStep(step - 1)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5169","button","","{saveDraft}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5170","button","","{handleOnboardingNext}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5226","a","","/legal/terms","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5237","a","","/legal/privacy","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5247","button","","{() => goToOnboardingStep(step - 1)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5248","button","","{saveDraft}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5249","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5264","button","","{clearDraft}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5285","button","","{() => loadTrackedRequest((trackId || urlRequestId).trim(), { clearExisting: false })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5306","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5342","button","","{onVerifyCode}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5350","button","","{onResendVerification}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5432","a","","{WHATSAPP_LINK}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5558","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5586","a","","{job.applicationUrl}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5588","a","","{`mailto:${job.applicationEmail}`}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5593","button","","{() => setShareJobRecord(job)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5742","a","","{job.applicationUrl}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5745","a","","{`mailto:${job.applicationEmail}`}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5747","button","","{() => setShareOpen(true)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5775","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","5794","a","","{ANDROID_APP_LINK}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","6131","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","6154","a","","{WHATSAPP_LINK}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","6233","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","6240","a","","mailto:support@churpay.com","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","6241","a","","{WHATSAPP_LINK}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","6242","a","","https://api.churpay.com/admin/","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/App.jsx","6264","a","","mailto:support@churpay.com","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2175","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2178","button","","{handleVerifyResend}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2181","button","","{() => {
+                    setPendingVerification(null);
+                    setVerifyCode("""");
+                    setVerifyError("""");
+                    setVerifyInfo("""");
+                    setAuthMode(""login"");
+                  }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2241","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2244","button","","{() => {
+                      setAuthMode(""register"");
+                      setLoginError("""");
+                      setRegisterError("""");
+                      setRegisterInfo("""");
+                      setChurchSearchQuery("""");
+                      setChurchSearchResults([]);
+                      setChurchSearchError("""");
+                      setSelectedRegisterChurch(null);
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2355","button","","{() => {
+                              setSelectedRegisterChurch({ id: churchId, name: churchName, joinCode: churchJoinCode });
+                              setChurchSearchQuery(churchName);
+                              setChurchSearchResults([]);
+                              setRegisterForm((prev) => ({ ...prev, joinCode: churchJoinCode }));
+                            }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2449","a","","/legal/terms","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2457","a","","/legal/privacy","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2475","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2478","button","","{() => {
+                      setAuthMode(""login"");
+                      setLoginError("""");
+                      setRegisterError("""");
+                      setRegisterInfo("""");
+                      setChurchSearchQuery("""");
+                      setChurchSearchResults([]);
+                      setChurchSearchError("""");
+                      setSelectedRegisterChurch(null);
+                    }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2505","a","","https://api.churpay.com/admin/","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2539","button","","{() => setActiveTab(tab.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2558","button","","{() => setActiveTab(""recurring"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2571","button","","{() => setSelectedFundId(String(fund.id || """"))}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2604","button","","{() => applyQuickAmount(value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2627","button","","{applyTitheAmount}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2635","button","","{openConfirm}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2671","button","","{() => setRecurringFrequency(option.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2718","button","","{() => createPaystackIntent({ useSavedCard: true })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2722","button","","{() => createPaystackIntent({ useSavedCard: false })}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2725","button","","{createRecurringPlan}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2728","button","","{createGivingLink}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2731","button","","{() => createCashRecord(""recorded"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2734","button","","{() => createCashRecord(""prepared"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2737","button","","{() => setActiveTab(""give"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2741","a","","{latestCheckoutUrl}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2744","a","","{givingLinkUrl}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2756","button","","{() => refreshNotifications().catch(() => null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2759","button","","{markAllAlertsRead}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2776","button","","{() => setActiveTab(""profile"")}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2835","button","","{() => refreshTransactions().catch(() => null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2885","button","","{() => refreshRecurring().catch(() => null)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2919","button","","{() => cancelRecurring(row.id)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2936","button","","{() => {
+                  refreshChurchLifeStatus()
+                    .then((status) => {
+                      if (status?.active) return refreshChurchLifeBundle(true);
+                      return null;
+                    })
+                    .catch(() => null);
+                }}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","2971","button","","{() => setChurchLifeAction(action.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3017","button","","{() => setChurchLifeCheckInMethod(item.value)}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3029","button","","{submitChurchLifeCheckIn}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3105","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3186","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3304","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3341","button","","","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3355","button","","{handleLogout}","Source occurrence; may be dynamic or unreachable; not individually clicked"
+"churpay-web/src/MemberPortalPage.jsx","3364","button","","{() => setActiveTab(tab.key)}","Source occurrence; may be dynamic or unreachable; not individually clicked"

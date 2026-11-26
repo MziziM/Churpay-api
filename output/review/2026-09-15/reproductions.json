@@ -1,0 +1,41 @@
+{
+  "noStatementReconciliation": {
+    "pct": 0,
+    "known": false,
+    "bank": 0,
+    "register": 15648,
+    "diff": 0,
+    "pairs": 0,
+    "account": ""
+  },
+  "translation": {
+    "CalendarScreen.js": {
+      "en": {
+        "literalKeys": 25,
+        "missing": 22
+      },
+      "zu": {
+        "literalKeys": 25,
+        "missing": 22
+      },
+      "st": {
+        "literalKeys": 25,
+        "missing": 22
+      }
+    },
+    "HouseholdScreen.js": {
+      "en": {
+        "literalKeys": 59,
+        "missing": 48
+      },
+      "zu": {
+        "literalKeys": 59,
+        "missing": 48
+      },
+      "st": {
+        "literalKeys": 59,
+        "missing": 48
+      }
+    }
+  }
+}

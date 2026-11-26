@@ -1,0 +1,794 @@
+{
+  "schema": "openai.presentation.layout/v4",
+  "unit": "px",
+  "slide": {
+    "aid": "sl/7iu3q6",
+    "id": "7iu3q6",
+    "slide": 6,
+    "layoutId": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+    "layoutName": "Title Slide",
+    "layoutType": "title",
+    "masterLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+    "masterLayoutName": "Master",
+    "backgroundColor": "#F5F0E6",
+    "frame": {
+      "left": 0,
+      "top": 0,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "theme": {
+    "colorSchemeName": "ChatGPT",
+    "colors": {
+      "accent1": "#156082",
+      "accent2": "#E97132",
+      "accent3": "#196B24",
+      "accent4": "#0F9ED5",
+      "accent5": "#A02B93",
+      "accent6": "#4EA72E",
+      "bg1": "#FFFFFF",
+      "bg2": "#000000",
+      "tx1": "#1F1F1F",
+      "tx2": "#FFFFFF",
+      "dk1": "#000000",
+      "lt1": "#FFFFFF",
+      "dk2": "#0E2841",
+      "lt2": "#E8E8E8",
+      "hlink": "#467886",
+      "folHlink": "#96607D"
+    },
+    "typefaces": [
+      "+mn-lt"
+    ]
+  },
+  "inheritedLayers": [
+    {
+      "scope": "layout",
+      "id": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+      "name": "Title Slide",
+      "type": "title",
+      "parentLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "elements": []
+    },
+    {
+      "scope": "master",
+      "id": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "name": "Master",
+      "type": "master",
+      "elements": []
+    }
+  ],
+  "elements": [
+    {
+      "order": 1,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/mdonmh47",
+      "id": "1",
+      "bbox": [
+        850,
+        0,
+        430,
+        720
+      ],
+      "alt": "day-04-finance-ready.png",
+      "contentType": "image/png",
+      "imageCrop": {
+        "left": 0.03,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "imageFit": "cover",
+      "asset": {
+        "assetId": "f8e87803-b177-4b2f-abd7-f59076c5a918",
+        "contentType": "image/png",
+        "byteLength": 2058970
+      }
+    },
+    {
+      "order": 2,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/4fahofyd",
+      "id": "2",
+      "bbox": [
+        800,
+        0,
+        100,
+        720
+      ],
+      "geometry": "rect",
+      "fillColor": "rgba(245, 240, 230, 0.9098)",
+      "lineWidth": 0
+    },
+    {
+      "order": 3,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/5gjixkzy",
+      "id": "3",
+      "bbox": [
+        72,
+        58,
+        720,
+        110
+      ],
+      "geometry": "rect",
+      "text": "THE DIFFERENCE IS NOT FAITH.\nIT IS FINANCIAL ARCHITECTURE.",
+      "textPreview": "THE DIFFERENCE IS NOT FAITH. | IT IS FINANCIAL ARCHITECTURE.",
+      "resolvedFontSize": 40,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 40,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "THE DIFFERENCE IS NOT FAITH."
+          },
+          {
+            "index": 2,
+            "text": "IT IS FINANCIAL ARCHITECTURE."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "THE DIFFERENCE IS NOT FAITH.",
+          "resolvedTextStyle": {
+            "fontSize": 40,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "THE DIFFERENCE IS NOT FAITH.",
+              "fontSize": 40,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "IT IS FINANCIAL ARCHITECTURE.",
+          "resolvedTextStyle": {
+            "fontSize": 40,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "IT IS FINANCIAL ARCHITECTURE.",
+              "fontSize": 40,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 4,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/6hszqpg3",
+      "id": "4",
+      "bbox": [
+        72,
+        198,
+        96,
+        4
+      ],
+      "geometry": "rect",
+      "fillColor": "#00A99D",
+      "lineWidth": 0
+    },
+    {
+      "order": 5,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/ril0zuho",
+      "id": "5",
+      "bbox": [
+        72,
+        244,
+        190,
+        50
+      ],
+      "geometry": "rect",
+      "text": ">R3.5bn",
+      "textPreview": ">R3.5bn",
+      "resolvedFontSize": 27,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 27,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": ">R3.5bn"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": ">R3.5bn",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": ">R3.5bn",
+              "fontSize": 27,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 6,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/s3uhszy9",
+      "id": "6",
+      "bbox": [
+        270,
+        242,
+        500,
+        72
+      ],
+      "geometry": "rect",
+      "text": "The Methodist finance unit reports administering insurance across this value of church assets.",
+      "textPreview": "The Methodist finance unit reports administering insurance across this value of church assets.",
+      "resolvedFontSize": 20,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 20,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "The Methodist finance unit reports administering"
+          },
+          {
+            "index": 2,
+            "text": "insurance across this value of church assets."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "The Methodist finance unit reports administering insurance across this value of church assets.",
+          "resolvedTextStyle": {
+            "fontSize": 20,
+            "color": "#061B19",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "The Methodist finance unit reports administering insurance across this value of church assets.",
+              "fontSize": 20,
+              "color": "#061B19",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 7,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/t43i14zu",
+      "id": "7",
+      "bbox": [
+        270,
+        333,
+        475,
+        1
+      ],
+      "geometry": "rect",
+      "fillColor": "#C7D6D2",
+      "lineWidth": 0
+    },
+    {
+      "order": 8,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/ml8zel0z",
+      "id": "8",
+      "bbox": [
+        72,
+        360,
+        190,
+        50
+      ],
+      "geometry": "rect",
+      "text": "LOAN FUND",
+      "textPreview": "LOAN FUND",
+      "resolvedFontSize": 27,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 27,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "LOAN FUND"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "LOAN FUND",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "LOAN FUND",
+              "fontSize": 27,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 9,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/nmhgnqhk",
+      "id": "9",
+      "bbox": [
+        270,
+        358,
+        500,
+        72
+      ],
+      "geometry": "rect",
+      "text": "FELSISA’s assistance fund lends to congregations for acquiring and maintaining facilities.",
+      "textPreview": "FELSISA’s assistance fund lends to congregations for acquiring and maintaining facilities.",
+      "resolvedFontSize": 20,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 20,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "FELSISA’s assistance fund lends to congregations for"
+          },
+          {
+            "index": 2,
+            "text": "acquiring and maintaining facilities."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "FELSISA’s assistance fund lends to congregations for acquiring and maintaining facilities.",
+          "resolvedTextStyle": {
+            "fontSize": 20,
+            "color": "#061B19",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "FELSISA’s assistance fund lends to congregations for acquiring and maintaining facilities.",
+              "fontSize": 20,
+              "color": "#061B19",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 10,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/3yxwbutw",
+      "id": "10",
+      "bbox": [
+        270,
+        449,
+        475,
+        1
+      ],
+      "geometry": "rect",
+      "fillColor": "#C7D6D2",
+      "lineWidth": 0
+    },
+    {
+      "order": 11,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/2d4fi9cb",
+      "id": "11",
+      "bbox": [
+        72,
+        476,
+        190,
+        50
+      ],
+      "geometry": "rect",
+      "text": "70 LOANS",
+      "textPreview": "70 LOANS",
+      "resolvedFontSize": 27,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 27,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "70 LOANS"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "70 LOANS",
+          "resolvedTextStyle": {
+            "fontSize": 27,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "70 LOANS",
+              "fontSize": 27,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 12,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/p0fed4b2",
+      "id": "12",
+      "bbox": [
+        270,
+        474,
+        500,
+        72
+      ],
+      "geometry": "rect",
+      "text": "A CDT Foundation profile reported this many active church-property loans.",
+      "textPreview": "A CDT Foundation profile reported this many active church-property loans.",
+      "resolvedFontSize": 20,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 20,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "A CDT Foundation profile reported this many active"
+          },
+          {
+            "index": 2,
+            "text": "church-property loans."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "A CDT Foundation profile reported this many active church-property loans.",
+          "resolvedTextStyle": {
+            "fontSize": 20,
+            "color": "#061B19",
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "A CDT Foundation profile reported this many active church-property loans.",
+              "fontSize": 20,
+              "color": "#061B19",
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 13,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/oz6xkzuh",
+      "id": "13",
+      "bbox": [
+        72,
+        595,
+        700,
+        45
+      ],
+      "geometry": "rect",
+      "text": "What others inherited or organised, we must now build together.",
+      "textPreview": "What others inherited or organised, we must now build together.",
+      "resolvedFontSize": 24,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 24,
+        "typeface": "+mn-lt",
+        "color": "#082F2B",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "What others inherited or organised, we must now build"
+          },
+          {
+            "index": 2,
+            "text": "together."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "What others inherited or organised, we must now build together.",
+          "resolvedTextStyle": {
+            "fontSize": 24,
+            "color": "#082F2B",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "What others inherited or organised, we must now build together.",
+              "fontSize": 24,
+              "color": "#082F2B",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 14,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/8jel472l",
+      "id": "14",
+      "bbox": [
+        72,
+        642,
+        142,
+        36
+      ],
+      "alt": "Churpay",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "911c3faa-974c-48fd-b267-4ed4d5be11fe",
+        "contentType": "image/png",
+        "byteLength": 27560
+      }
+    },
+    {
+      "order": 15,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/e94fepcf",
+      "id": "15",
+      "bbox": [
+        1190,
+        650,
+        50,
+        20
+      ],
+      "geometry": "rect",
+      "text": "06",
+      "textPreview": "06",
+      "resolvedFontSize": 12,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 12,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "bold": true,
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "06"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "06",
+          "resolvedTextStyle": {
+            "fontSize": 12,
+            "color": "#556B67",
+            "bold": true,
+            "alignment": "right"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "06",
+              "fontSize": 12,
+              "color": "#556B67",
+              "bold": true,
+              "alignment": "right"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    }
+  ],
+  "composeRuns": []
+}

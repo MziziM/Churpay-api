@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#f7f7f6" />
+  <title>Churpay — Payment Infrastructure</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#f7f7f6',
+            ink: '#0a0a0a',
+            line: '#e4e4e2',
+            signal: '#63e58d'
+          },
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="min-h-screen bg-canvas font-sans text-ink antialiased selection:bg-black selection:text-white">
+  <div class="mx-auto min-h-screen w-full max-w-[1600px] px-4 pb-36 sm:px-7 lg:px-12">
+    <header class="flex h-[78px] items-center border-b border-black/10">
+      <a href="#" class="flex shrink-0 items-center gap-2.5" aria-label="Churpay home">
+        <svg class="h-7 w-7" viewBox="0 0 472 496" fill="currentColor" aria-hidden="true">
+          <rect width="472" height="166" rx="83" />
+          <circle cx="82" cy="248" r="83" />
+          <rect y="330" width="472" height="166" rx="83" />
+        </svg>
+        <span class="text-[18px] font-black tracking-[-0.045em]">Churpay.</span>
+      </a>
+
+      <nav class="ml-14 hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
+        <button class="nav-link rounded-lg bg-black/[0.055] px-4 py-2 text-[12px] font-medium" data-page="Overview">Overview</button>
+        <button class="nav-link rounded-lg px-4 py-2 text-[12px] text-black/55 transition hover:bg-black/[0.035] hover:text-black" data-page="SoftPOS Terminals">SoftPOS Terminals</button>
+        <button class="nav-link rounded-lg px-4 py-2 text-[12px] text-black/55 transition hover:bg-black/[0.035] hover:text-black" data-page="Split-Fees">Split-Fees</button>
+        <button class="nav-link rounded-lg px-4 py-2 text-[12px] text-black/55 transition hover:bg-black/[0.035] hover:text-black" data-page="API Routing">API Routing</button>
+      </nav>
+
+      <div class="ml-auto flex items-center gap-3">
+        <div class="hidden text-right sm:block">
+          <p class="m-0 text-[11px] font-semibold">Mzwakhe Mzizi</p>
+          <p class="mt-0.5 text-[9px] uppercase tracking-[0.12em] text-black/40">Platform Admin</p>
+        </div>
+        <button class="grid h-10 w-10 place-items-center rounded-full bg-black text-[10px] font-bold text-white" aria-label="Open Mzwakhe Mzizi profile">MM</button>
+        <button class="grid h-10 w-10 place-items-center rounded-lg border border-black/10 lg:hidden" aria-label="Open navigation">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="relative border-b border-black/10 pb-10 pt-14 sm:pb-14 sm:pt-20 lg:pb-16 lg:pt-24">
+        <div class="flex flex-col gap-7 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <p class="text-[10px] font-semibold uppercase tracking-[0.23em] text-black/45">Total processed volume</p>
+            <h1 class="mt-5 whitespace-nowrap text-[clamp(3.1rem,8.2vw,8.8rem)] font-black leading-[0.82] tracking-[-0.085em]">
+              R1,651,045<span class="font-semibold text-black/[0.28]">.13</span>
+            </h1>
+            <div class="mt-7 flex items-center gap-3 text-[10px] text-black/45">
+              <span class="bg-black px-2.5 py-1.5 font-semibold text-white">+18.7%</span>
+              <span>compared with previous 30 days</span>
+            </div>
+          </div>
+
+          <div class="flex w-fit items-center gap-2.5 rounded-full border border-black/10 bg-white/70 px-3.5 py-2 text-[10px] font-medium lg:mt-1">
+            <span class="relative flex h-2 w-2">
+              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-55"></span>
+              <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+            </span>
+            API Gateway Operational
+          </div>
+        </div>
+      </section>
+
+      <section class="pt-8 sm:pt-10">
+        <div class="mb-4 flex items-center justify-between text-[9px] uppercase tracking-[0.16em] text-black/40">
+          <span>Processed routing volume · ZAR</span>
+          <span class="hidden sm:block">01 Jul — 31 Jul 2026</span>
+        </div>
+
+        <div id="chart" class="group relative h-[245px] w-full cursor-crosshair overflow-hidden border-b border-black/20 sm:h-[300px] lg:h-[350px]" aria-label="Processed payment volume trend">
+          <div class="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0,transparent_calc(25%-1px),rgba(0,0,0,0.045)_25%)] bg-[length:100%_25%]"></div>
+          <div class="absolute inset-x-0 bottom-0 h-[73%] bg-gradient-to-b from-black/[0.045] to-transparent [clip-path:polygon(0_76%,6%_69%,12%_73%,19%_56%,25%_61%,32%_43%,39%_50%,46%_31%,54%_39%,62%_21%,70%_30%,78%_12%,86%_22%,94%_5%,100%_13%,100%_100%,0_100%)]"></div>
+
+          <div class="absolute left-[0%] top-[73%] h-px w-[7.2%] origin-left rotate-[-8deg] bg-black"></div>
+          <div class="absolute left-[6.9%] top-[66%] h-px w-[6.2%] origin-left rotate-[7deg] bg-black"></div>
+          <div class="absolute left-[12.6%] top-[70.4%] h-px w-[8.4%] origin-left rotate-[-19deg] bg-black"></div>
+          <div class="absolute left-[20%] top-[54%] h-px w-[7.1%] origin-left rotate-[8deg] bg-black"></div>
+          <div class="absolute left-[26%] top-[59%] h-px w-[8.3%] origin-left rotate-[-20deg] bg-black"></div>
+          <div class="absolute left-[33%] top-[42%] h-px w-[7.2%] origin-left rotate-[10deg] bg-black"></div>
+          <div class="absolute left-[39.4%] top-[48%] h-px w-[8.2%] origin-left rotate-[-18deg] bg-black"></div>
+          <div class="absolute left-[46.5%] top-[32%] h-px w-[8.4%] origin-left rotate-[10deg] bg-black"></div>
+          <div class="absolute left-[53.8%] top-[38%] h-px w-[9.2%] origin-left rotate-[-14deg] bg-black"></div>
+          <div class="absolute left-[62%] top-[22%] h-px w-[8.7%] origin-left rotate-[9deg] bg-black"></div>
+          <div class="absolute left-[69.5%] top-[29%] h-px w-[9.3%] origin-left rotate-[-13deg] bg-black"></div>
+          <div class="absolute left-[78%] top-[13%] h-px w-[8.7%] origin-left rotate-[10deg] bg-black"></div>
+          <div class="absolute left-[85.5%] top-[21%] h-px w-[9.8%] origin-left rotate-[-11deg] bg-black"></div>
+          <div class="absolute left-[94%] top-[6%] h-px w-[7%] origin-left rotate-[8deg] bg-black"></div>
+
+          <div id="crosshair" class="pointer-events-none absolute bottom-0 left-[78%] top-0 border-l border-dashed border-black/25 transition-[left] duration-100"></div>
+          <div class="pointer-events-none absolute left-[78%] top-[12%] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-canvas bg-black"></div>
+          <div id="chartTooltip" class="pointer-events-none absolute left-[78%] top-[17%] -translate-x-1/2 bg-black px-3 py-2 text-[9px] font-medium text-white transition-[left] duration-100">
+            R42.1k peak
+          </div>
+
+          <div class="absolute inset-x-0 bottom-3 flex justify-between text-[8px] text-black/30">
+            <span>01 Jul</span><span>08 Jul</span><span>15 Jul</span><span>22 Jul</span><span>31 Jul</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 gap-4 pt-8 sm:pt-10 lg:grid-cols-3">
+        <article class="min-h-[220px] rounded-xl border border-black/10 bg-white p-6 sm:p-7">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">Active terminals</p>
+              <p class="mt-7 text-[clamp(2.8rem,5vw,4.7rem)] font-semibold leading-none tracking-[-0.065em]">14,203</p>
+            </div>
+            <span class="mt-0.5 h-2 w-2 rounded-full bg-emerald-500"></span>
+          </div>
+          <div class="mt-9 flex items-center justify-between border-t border-black/10 pt-4 text-[9px]">
+            <span class="text-black/40">SoftPOS fleet</span>
+            <span class="font-semibold">↑ 8.4% this month</span>
+          </div>
+        </article>
+
+        <article class="min-h-[220px] rounded-xl border border-black/10 bg-white p-6 sm:p-7">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">White-label API load</p>
+              <p class="mt-7 text-[clamp(2.8rem,5vw,4.7rem)] font-semibold leading-none tracking-[-0.065em]">892.1k</p>
+            </div>
+            <span class="text-[9px] text-black/35">24h</span>
+          </div>
+          <div class="mt-9 border-t border-black/10 pt-4">
+            <div class="flex items-center justify-between text-[9px]"><span class="text-black/40">Request health</span><span class="font-semibold">99.82% success</span></div>
+            <div class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-black/10"><span class="w-[99.82%] bg-black"></span><span class="w-[0.18%] min-w-px bg-black/25"></span></div>
+          </div>
+        </article>
+
+        <article class="min-h-[220px] rounded-xl border border-black/10 bg-white p-6 sm:p-7">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">Split-fee distributions</p>
+              <p class="mt-7 text-[clamp(2.8rem,5vw,4.7rem)] font-semibold leading-none tracking-[-0.065em]">R638.4k</p>
+            </div>
+            <span class="text-[9px] text-black/35">Today</span>
+          </div>
+          <div class="mt-9 border-t border-black/10 pt-4">
+            <div class="flex items-center justify-between text-[9px]"><span class="text-black/40">Cleared R512.7k</span><span>Pending R125.7k</span></div>
+            <div class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-black/10"><span class="w-[80.3%] bg-black"></span></div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div class="fixed inset-x-0 bottom-5 z-50 mx-auto w-[calc(100%_-_32px)] max-w-[730px] sm:bottom-7">
+    <label class="flex h-[58px] items-center gap-3 rounded-full border border-white/10 bg-[#111212] px-5 text-white shadow-[0_16px_40px_rgba(0,0,0,0.18)] transition focus-within:ring-2 focus-within:ring-black/15 focus-within:ring-offset-2 focus-within:ring-offset-canvas">
+      <svg class="h-4 w-4 shrink-0 text-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z" /></svg>
+      <input id="commandInput" class="min-w-0 flex-1 border-0 bg-transparent text-[11px] outline-none placeholder:text-white/42" placeholder="Ask AI to query transactions, or enter a payment hash..." aria-label="Global command search" />
+      <kbd class="shrink-0 rounded-md border border-white/15 bg-white/[0.06] px-2 py-1 text-[9px] text-white/50">⌘K</kbd>
+    </label>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed left-1/2 top-6 z-[60] -translate-x-1/2 -translate-y-3 bg-black px-4 py-2.5 text-[10px] text-white opacity-0 transition-all duration-300">Overview selected</div>
+
+  <script>
+    const links = [...document.querySelectorAll('.nav-link')];
+    const toast = document.getElementById('toast');
+    let toastTimer;
+    const showToast = message => {
+      clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', '-translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 1500);
+    };
+
+    links.forEach(link => link.addEventListener('click', () => {
+      links.forEach(item => {
+        item.classList.remove('bg-black/[0.055]', 'font-medium', 'text-black');
+        item.classList.add('text-black/55');
+      });
+      link.classList.add('bg-black/[0.055]', 'font-medium', 'text-black');
+      link.classList.remove('text-black/55');
+      showToast(`${link.dataset.page} selected`);
+    }));
+
+    const commandInput = document.getElementById('commandInput');
+    document.addEventListener('keydown', event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        commandInput.focus();
+      }
+      if (event.key === 'Escape') commandInput.blur();
+    });
+    commandInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && commandInput.value.trim()) {
+        showToast(`Query submitted: ${commandInput.value.trim()}`);
+        commandInput.value = '';
+      }
+    });
+
+    const chart = document.getElementById('chart');
+    const crosshair = document.getElementById('crosshair');
+    const chartTooltip = document.getElementById('chartTooltip');
+    chart.addEventListener('pointermove', event => {
+      const rect = chart.getBoundingClientRect();
+      const percentage = Math.max(3, Math.min(97, ((event.clientX - rect.left) / rect.width) * 100));
+      crosshair.style.left = `${percentage}%`;
+      chartTooltip.style.left = `${percentage}%`;
+    });
+    chart.addEventListener('pointerleave', () => {
+      crosshair.style.left = '78%';
+      chartTooltip.style.left = '78%';
+    });
+  </script>
+</body>
+</html>

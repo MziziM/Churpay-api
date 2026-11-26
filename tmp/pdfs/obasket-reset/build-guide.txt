@@ -1,0 +1,70 @@
+ oBasket — Simple Build Guide
+ The easy version: one basket that accepts coins and notes, counts them, and sends the running total to Churpay
+ over a cellular SIM. No sorting, no touchscreen — just count and send.
+
+
+ What you need (per unit)
+                 Part                                                  What it does                                           ~ZAR
+
+                 Note acceptor (ITL NV9 USB+)                          Reads and counts each banknote                         6,500
+
+                 Coin acceptor (Games For Africa R5)                   Reads R1 / R2 / R5 coins                                 400
+
+                 ESP32 board                                           The brain — counts and sends                             200
+
+                 SIM modem (SIM7600) + M2M SIM                         Sends totals over cellular                             1,400
+
+                 Mini OLED screen + beeper + LED                       Shows total; beeps on accept                             200
+
+                 12V battery + charger board                           Runs during load-shedding                                700
+
+                 Lockable box + note/coin slots                        Holds the cash, locks shut                             1,200
+
+                 Wires, connectors, lock, fixings                      Puts it together                                         400
+
+                 Assembly (a few hours)                                Build labour                                           1,000
+
+
+                 Total per basket                                      ≈ R12,000 (about $650)
+ Coins optional: skip the coin acceptor for a notes-only basket at ~R11,600.
+
+                                               How it wires together
+
+
+                 Note acceptor                                                                                       SIM modem
+                   SSP / UART                                                                                       LTE + M2M SIM
+
+
+                                                                       ESP32
+                 Coin acceptor                                         the brain                                      Mini screen
+                        pulse                                                                                        + beeper/LED
+
+
+
+
+                                                    12V battery + charger → powers everything
+
+
+ Note & coin acceptors and the 12V battery plug into the ESP32; the ESP32 talks to the SIM modem and the little screen. That's the whole circuit.
+
+ How to build it (7 steps)
+1. Power first. Wire the 12V battery + charger; check it powers the note/coin acceptors and (through a small 5V/3.3V converter)
+   the ESP32.
+2. Connect the note acceptor to the ESP32's serial pins; load its South-African-Rand note settings (confirm the ZAR set with
+   the supplier, GVV).
+3. Connect the coin acceptor and “teach” it the R1, R2 and R5 coins.
+4. Add the screen, beeper and LED so each accepted note/coin beeps and updates the total.
+5. Plug in the SIM modem, insert the M2M SIM, and set it to send each total to Churpay (over the internet). If signal drops, it
+   saves totals and sends them when it reconnects.
+6. Fit everything into the lockable box with a note slot and a coin slot on top; the cash drops into a locked drawer only a key
+   can open.
+7. Test: feed in known notes and coins, check the screen total is exact, and check it appears in Churpay. Then it's ready for a
+   service.
+
+ Three things to sort before a real church uses it
+ 1) Confirm the note acceptor reads current SA Rand notes (ask supplier GVV). 2) Get Churpay to give you the connection details
+ so totals land in the right church account. 3) For tax receipts (Section 18A), let a giver tap a card or scan a code so their gift can be
+ named — anonymous cash still counts, it just can't be receipted.
+
+ Churpay · oBasket Simple Build Guide · 30 June 2026 · Prices are indicative single-unit estimates.
+

@@ -1,0 +1,864 @@
+{
+  "schema": "openai.presentation.layout/v4",
+  "unit": "px",
+  "slide": {
+    "aid": "sl/3djmi4",
+    "id": "3djmi4",
+    "slide": 8,
+    "layoutId": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+    "layoutName": "Title Slide",
+    "layoutType": "title",
+    "masterLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+    "masterLayoutName": "Master",
+    "backgroundColor": "#F5F0E6",
+    "frame": {
+      "left": 0,
+      "top": 0,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "theme": {
+    "colorSchemeName": "ChatGPT",
+    "colors": {
+      "accent1": "#156082",
+      "accent2": "#E97132",
+      "accent3": "#196B24",
+      "accent4": "#0F9ED5",
+      "accent5": "#A02B93",
+      "accent6": "#4EA72E",
+      "bg1": "#FFFFFF",
+      "bg2": "#000000",
+      "tx1": "#1F1F1F",
+      "tx2": "#FFFFFF",
+      "dk1": "#000000",
+      "lt1": "#FFFFFF",
+      "dk2": "#0E2841",
+      "lt2": "#E8E8E8",
+      "hlink": "#467886",
+      "folHlink": "#96607D"
+    },
+    "typefaces": [
+      "+mn-lt"
+    ]
+  },
+  "inheritedLayers": [
+    {
+      "scope": "layout",
+      "id": "2e963190-42dc-4a0c-9512-3ae15c0be4f8",
+      "name": "Title Slide",
+      "type": "title",
+      "parentLayoutId": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "elements": []
+    },
+    {
+      "scope": "master",
+      "id": "14ff4efc-0651-419d-8a25-a3337e18a6d3",
+      "name": "Master",
+      "type": "master",
+      "elements": []
+    }
+  ],
+  "elements": [
+    {
+      "order": 1,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/fepc7e9s",
+      "id": "1",
+      "bbox": [
+        72,
+        58,
+        720,
+        58
+      ],
+      "geometry": "rect",
+      "text": "CHURPAY IS NOT THE VISION.",
+      "textPreview": "CHURPAY IS NOT THE VISION.",
+      "resolvedFontSize": 41,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 41,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "CHURPAY IS NOT THE VISION."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "CHURPAY IS NOT THE VISION.",
+          "resolvedTextStyle": {
+            "fontSize": 41,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "CHURPAY IS NOT THE VISION.",
+              "fontSize": 41,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 2,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/gfytgjqd",
+      "id": "2",
+      "bbox": [
+        72,
+        119,
+        720,
+        92
+      ],
+      "geometry": "rect",
+      "text": "IT IS THE INFRASTRUCTURE THAT\nMAKES THE VISION BANKABLE.",
+      "textPreview": "IT IS THE INFRASTRUCTURE THAT | MAKES THE VISION BANKABLE.",
+      "resolvedFontSize": 38,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 38,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "IT IS THE INFRASTRUCTURE THAT"
+          },
+          {
+            "index": 2,
+            "text": "MAKES THE VISION BANKABLE."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "IT IS THE INFRASTRUCTURE THAT",
+          "resolvedTextStyle": {
+            "fontSize": 38,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "IT IS THE INFRASTRUCTURE THAT",
+              "fontSize": 38,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        },
+        {
+          "index": 2,
+          "text": "MAKES THE VISION BANKABLE.",
+          "resolvedTextStyle": {
+            "fontSize": 38,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "MAKES THE VISION BANKABLE.",
+              "fontSize": 38,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 3,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/1g7u9ori",
+      "id": "3",
+      "bbox": [
+        72,
+        264,
+        100,
+        34
+      ],
+      "geometry": "rect",
+      "text": "Today",
+      "textPreview": "Today",
+      "resolvedFontSize": 18,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 18,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Today"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Today",
+          "resolvedTextStyle": {
+            "fontSize": 18,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Today",
+              "fontSize": 18,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 4,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/69wba9sv",
+      "id": "4",
+      "bbox": [
+        178,
+        255,
+        540,
+        50
+      ],
+      "geometry": "rect",
+      "text": "giving + records + governance + church operations",
+      "textPreview": "giving + records + governance + church operations",
+      "resolvedFontSize": 23,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 23,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "giving + records + governance + church"
+          },
+          {
+            "index": 2,
+            "text": "operations"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "giving + records + governance + church operations",
+          "resolvedTextStyle": {
+            "fontSize": 23,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "giving + records + governance + church operations",
+              "fontSize": 23,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 5,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/rapc3e9g",
+      "id": "5",
+      "bbox": [
+        178,
+        326,
+        520,
+        2
+      ],
+      "geometry": "rect",
+      "fillColor": "#C7D6D2",
+      "lineWidth": 0
+    },
+    {
+      "order": 6,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/sbytcjq1",
+      "id": "6",
+      "bbox": [
+        72,
+        360,
+        100,
+        34
+      ],
+      "geometry": "rect",
+      "text": "Creates",
+      "textPreview": "Creates",
+      "resolvedFontSize": 18,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 18,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Creates"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Creates",
+          "resolvedTextStyle": {
+            "fontSize": 18,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Creates",
+              "fontSize": 18,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 7,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/tc7u5orm",
+      "id": "7",
+      "bbox": [
+        178,
+        350,
+        540,
+        52
+      ],
+      "geometry": "rect",
+      "text": "a verified financial memory for each church",
+      "textPreview": "a verified financial memory for each church",
+      "resolvedFontSize": 23,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 23,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "a verified financial memory for each church"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "a verified financial memory for each church",
+          "resolvedTextStyle": {
+            "fontSize": 23,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "a verified financial memory for each church",
+              "fontSize": 23,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 8,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/q50vmd8f",
+      "id": "8",
+      "bbox": [
+        178,
+        421,
+        520,
+        2
+      ],
+      "geometry": "rect",
+      "fillColor": "#C7D6D2",
+      "lineWidth": 0
+    },
+    {
+      "order": 9,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/b69cfi90",
+      "id": "9",
+      "bbox": [
+        72,
+        455,
+        100,
+        34
+      ],
+      "geometry": "rect",
+      "text": "Unlocks",
+      "textPreview": "Unlocks",
+      "resolvedFontSize": 18,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 18,
+        "typeface": "+mn-lt",
+        "color": "#00A99D",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "Unlocks"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "Unlocks",
+          "resolvedTextStyle": {
+            "fontSize": 18,
+            "color": "#00A99D",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "Unlocks",
+              "fontSize": 18,
+              "color": "#00A99D",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 10,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/fih8rilw",
+      "id": "10",
+      "bbox": [
+        178,
+        442,
+        540,
+        70
+      ],
+      "geometry": "rect",
+      "text": "financial readiness + collective evidence + bargaining power",
+      "textPreview": "financial readiness + collective evidence + bargaining power",
+      "resolvedFontSize": 23,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 23,
+        "typeface": "+mn-lt",
+        "color": "#061B19",
+        "bold": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 2,
+        "lines": [
+          {
+            "index": 1,
+            "text": "financial readiness + collective evidence +"
+          },
+          {
+            "index": 2,
+            "text": "bargaining power"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "financial readiness + collective evidence + bargaining power",
+          "resolvedTextStyle": {
+            "fontSize": 23,
+            "color": "#061B19",
+            "bold": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "financial readiness + collective evidence + bargaining power",
+              "fontSize": 23,
+              "color": "#061B19",
+              "bold": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 11,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/hs3ihsbe",
+      "id": "11",
+      "bbox": [
+        770,
+        178,
+        140,
+        365
+      ],
+      "alt": "Churpay giving screen 1",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "d5a48b62-4862-47da-b814-33ac673504f5",
+        "contentType": "image/png",
+        "byteLength": 400162
+      }
+    },
+    {
+      "order": 12,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/u5czmdc3",
+      "id": "12",
+      "bbox": [
+        920,
+        198,
+        140,
+        365
+      ],
+      "alt": "Churpay giving screen 2",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "33064178-d3e7-4f0f-b61d-ec6c34f3a254",
+        "contentType": "image/png",
+        "byteLength": 489585
+      }
+    },
+    {
+      "order": 13,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/v6lgfito",
+      "id": "13",
+      "bbox": [
+        1070,
+        218,
+        140,
+        365
+      ],
+      "alt": "Churpay giving screen 3",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "1aea7bae-6ff9-486a-9c4b-a4f3da0992c8",
+        "contentType": "image/png",
+        "byteLength": 436097
+      }
+    },
+    {
+      "order": 14,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/3mh8vil8",
+      "id": "14",
+      "bbox": [
+        72,
+        555,
+        620,
+        40
+      ],
+      "geometry": "rect",
+      "text": "With consent, privacy and governance built in.",
+      "textPreview": "With consent, privacy and governance built in.",
+      "resolvedFontSize": 19,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 19,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "italic": true,
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "With consent, privacy and governance built in."
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "With consent, privacy and governance built in.",
+          "resolvedTextStyle": {
+            "fontSize": 19,
+            "color": "#556B67",
+            "italic": true,
+            "alignment": "left"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "With consent, privacy and governance built in.",
+              "fontSize": 19,
+              "color": "#556B67",
+              "italic": true,
+              "alignment": "left"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    },
+    {
+      "order": 15,
+      "kind": "image",
+      "scope": "slide",
+      "aid": "im/t43yd8vi",
+      "id": "15",
+      "bbox": [
+        72,
+        642,
+        142,
+        36
+      ],
+      "alt": "Churpay",
+      "contentType": "image/png",
+      "imageFit": "contain",
+      "asset": {
+        "assetId": "ce64f04c-cb47-4599-aba2-a7f92155ffdc",
+        "contentType": "image/png",
+        "byteLength": 27560
+      }
+    },
+    {
+      "order": 16,
+      "kind": "shape",
+      "scope": "slide",
+      "aid": "sh/pozqxs3e",
+      "id": "16",
+      "bbox": [
+        1190,
+        650,
+        50,
+        20
+      ],
+      "geometry": "rect",
+      "text": "08",
+      "textPreview": "08",
+      "resolvedFontSize": 12,
+      "resolvedTextStyle": {
+        "anchor": 2,
+        "fontSize": 12,
+        "typeface": "+mn-lt",
+        "color": "#556B67",
+        "bold": true,
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "insets": {
+          "top": 4.8,
+          "right": 9.6,
+          "bottom": 4.8,
+          "left": 9.6
+        }
+      },
+      "textLayout": {
+        "lineCount": 1,
+        "lines": [
+          {
+            "index": 1,
+            "text": "08"
+          }
+        ]
+      },
+      "paragraphs": [
+        {
+          "index": 1,
+          "text": "08",
+          "resolvedTextStyle": {
+            "fontSize": 12,
+            "color": "#556B67",
+            "bold": true,
+            "alignment": "right"
+          },
+          "runs": [
+            {
+              "index": 1,
+              "text": "08",
+              "fontSize": 12,
+              "color": "#556B67",
+              "bold": true,
+              "alignment": "right"
+            }
+          ],
+          "marginLeft": 0
+        }
+      ],
+      "lineWidth": 0
+    }
+  ],
+  "composeRuns": []
+}

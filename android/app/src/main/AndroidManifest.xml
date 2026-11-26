@@ -26,8 +26,6 @@
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="3000"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATE_URL" android:value="https://u.expo.dev/e25fac1d-73b0-46c9-af0c-4c2b654f55fe"/>
-    <!-- The home-screen icon (2026-11-02): a tap while the app is open brings it back as it was, so Paystack's page in
-         Chrome's tab is not closed (LauncherActivity.kt) -->
     <activity android:name=".LauncherActivity" android:exported="true" android:theme="@style/Theme.App.SplashScreen" android:screenOrientation="fullUser">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

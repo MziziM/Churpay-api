@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pastor app — home (existing skin)</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.woff2") format("woff2"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight:900; font-display:swap; }
+/* existing app dark theme: pure black + teal, hairline borders (brand.js dark) */
+:root{
+  --bg:#000000; --text:#FFFFFF; --muted:rgba(255,255,255,.58); --faint:rgba(255,255,255,.40);
+  --line:rgba(255,255,255,.14); --line-2:rgba(255,255,255,.08);
+  --teal:#09A895; --teal-soft:rgba(9,168,149,.16); --danger:#E5463A; --amber:#E0902A;
+  --font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);background:#0c0c0c;display:flex;justify-content:center;padding:34px 0;-webkit-font-smoothing:antialiased;}
+.num{font-variant-numeric:tabular-nums;}
+.phone{width:330px;height:706px;background:#000;border-radius:46px;padding:11px;box-shadow:0 0 0 11px #15171a,0 40px 90px -30px rgba(0,0,0,.8);}
+.screen{width:100%;height:100%;background:var(--bg);border-radius:36px;overflow:hidden;display:flex;flex-direction:column;color:var(--text);position:relative;}
+.notch{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:26px;background:#000;border-radius:0 0 16px 16px;z-index:20;}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 4px;font-size:12px;font-weight:700;}
+.body{flex:1;overflow:auto;padding:6px 18px 0;}
+.tabs{display:flex;justify-content:space-around;align-items:center;padding:11px 6px 20px;border-top:1px solid var(--line-2);}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--faint);font-size:9.5px;font-weight:700;}
+.tab.on{color:var(--teal);}
+
+.top{display:flex;align-items:center;justify-content:space-between;padding:8px 0 4px;}
+.brand{display:flex;align-items:center;gap:9px;}
+.brand .mk{width:20px;height:21px;}
+.brand b{font-weight:800;font-size:15px;letter-spacing:-.02em;}
+.brand span{font-size:11px;color:var(--muted);display:block;margin-top:1px;}
+.bell{width:36px;height:36px;border-radius:11px;border:1px solid var(--line);display:grid;place-items:center;position:relative;}
+.bell .dot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--danger);}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--teal);margin:14px 0 10px;}
+.live .pulse{width:7px;height:7px;border-radius:50%;background:var(--teal);}
+
+.hero{border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;}
+.hero .row{display:flex;gap:8px;}
+.hero .m{flex:1;}
+.hero .m .l{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;}
+.hero .m .v{font-size:23px;font-weight:900;letter-spacing:-.03em;margin-top:3px;}
+.hero .m .v.teal{color:var(--teal);}
+.hero .sep{width:1px;background:var(--line-2);}
+
+.alert{display:flex;align-items:center;gap:11px;border:1px solid rgba(224,144,42,.4);background:rgba(224,144,42,.08);border-radius:14px;padding:13px;margin-bottom:14px;}
+.alert .ic{width:34px;height:34px;border-radius:10px;background:rgba(224,144,42,.18);color:var(--amber);display:grid;place-items:center;flex:none;}
+.alert b{font-size:13px;font-weight:800;}.alert span{font-size:11px;color:var(--muted);display:block;}
+.alert .go{margin-left:auto;font-size:11.5px;font-weight:800;color:#000;background:var(--amber);border-radius:9px;padding:8px 12px;}
+
+.qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:18px;}
+.qa{border:1px solid var(--line);border-radius:14px;padding:12px 4px;text-align:center;}
+.qa .ic{width:34px;height:34px;border-radius:10px;background:var(--teal-soft);color:var(--teal);display:grid;place-items:center;margin:0 auto 7px;}
+.qa b{font-size:10.5px;font-weight:700;}
+
+.lab{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;}
+.att{border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:9px;display:flex;align-items:center;gap:12px;}
+.att .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;}
+.att .t{flex:1;}.att .t b{font-size:13.5px;font-weight:700;display:block;}.att .t span{font-size:11px;color:var(--muted);}
+.att .v{font-size:16px;font-weight:800;}
+.att .chev{color:var(--faint);}
+.pill{font-size:10px;font-weight:800;border-radius:6px;padding:2px 7px;}
+.pill.teal{background:var(--teal-soft);color:var(--teal);}
+.pill.red{background:rgba(229,70,58,.16);color:#ff7a70;}
+
+.legend{color:var(--muted);font-family:var(--font);font-size:13px;max-width:330px;text-align:center;margin:18px auto 0;}
+</style>
+</head>
+<body>
+<div class="phone"><div class="notch"></div><div class="screen">
+  <div class="sb"><span>9:14</span><span>5G ▾ 100%</span></div>
+  <div class="body">
+    <div class="top">
+      <div class="brand">
+        <svg class="mk" viewBox="0 0 472 496" fill="#09A895"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg>
+        <div><b>Grace Family</b><span>Pastor John · Sandton</span></div>
+      </div>
+      <button class="bell"><span class="dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10 21h4"/></svg></button>
+    </div>
+
+    <div class="live"><span class="pulse"></span>SUNDAY SERVICE · LIVE</div>
+
+    <div class="hero">
+      <div class="row">
+        <div class="m"><div class="l">Attendance</div><div class="v num">412</div></div>
+        <div class="sep"></div>
+        <div class="m"><div class="l">Kids in class</div><div class="v num teal">64</div></div>
+        <div class="sep"></div>
+        <div class="m"><div class="l">Giving today</div><div class="v num">R 48.2k</div></div>
+      </div>
+    </div>
+
+    <div class="alert">
+      <span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span>
+      <div><b>2 children awaiting pickup</b><span>Guardian code needed to release</span></div>
+      <span class="go">Kids desk</span>
+    </div>
+
+    <div class="qgrid">
+      <div class="qa"><div class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><b>Kids desk</b></div>
+      <div class="qa"><div class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></div><b>Give</b></div>
+      <div class="qa"><div class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 21c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6"/></svg></div><b>People</b></div>
+      <div class="qa"><div class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><b>Message</b></div>
+    </div>
+
+    <p class="lab">Needs your attention</p>
+    <div class="att">
+      <span class="ic" style="background:var(--teal-soft);color:var(--teal);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span>
+      <div class="t"><b>3 first-time visitors</b><span>Today · assign follow-up</span></div><span class="pill teal">New</span>
+    </div>
+    <div class="att">
+      <span class="ic" style="background:rgba(229,70,58,.14);color:#ff7a70;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <div class="t"><b>8 members missed 3 weeks</b><span>Send a check-in message</span></div><span class="pill red">At-risk</span>
+    </div>
+    <div class="att">
+      <span class="ic" style="background:var(--teal-soft);color:var(--teal);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
+      <div class="t"><b>Next payout · R 41,200</b><span>Mon 2 Jun · FNB ••4821</span></div><span class="chev">›</span>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Home</div>
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 21c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6"/></svg>People</div>
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg>Giving</div>
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg>Church Life</div>
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Me</div>
+  </div>
+</div></div>
+<p class="legend">Pastor home in the current app skin (black + teal) — built around running a 500-member service: live attendance + kids in class, child-pickup security, giving, and the people who need attention.</p>
+</body>
+</html>

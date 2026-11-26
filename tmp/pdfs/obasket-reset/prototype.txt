@@ -1,0 +1,639 @@
+oBasket — Prototype Design
+Smart Giving Basket
+Engineering design for a bench & field prototype: electronics, firmware,
+enclosure (two form factors on one shared core), bench BOM, build & bring-up
+sequence and a validation test plan.
+
+
+
+Prepared for         Churpay — internal engineering team
+
+Companion to         oBasket Deep-Research Report (30 Jun 2026)
+
+Build target         Notes-first prototype; coins optional. Two shells, one core.
+
+Status               Design for Pilot Build v0.1 — pending 3 gating items (see § 1.2)
+
+Date                 30 June 2026
+
+
+
+Scope & intent
+This is a concrete, buildable design for a first prototype — chosen parts, interfaces, pin assignments, firmware
+behaviour, message schema, enclosure concept and a test plan an engineer can execute. Part numbers and pin maps
+are a sensible starting point to be confirmed against datasheets and the validator's actual SSP implementation at
+bring-up. It assumes the recommended stack from the research report: ITL NV9 USB+ validator, ESP32-S3 controller,
+SIM7600 LTE, MQTT/TLS with offline buffering. This is engineering guidance, not legal/financial advice.
+ Contents
+
+ 1. Design overview                                                                                                              3
+
+     1.1 Design principles       . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .3
+
+     1.2 Three gating items (carried from the research report) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3
+
+ 2. System architecture                                                                                                          4
+
+     2.1 Data flow, step by step       . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .4
+
+ 3. Electronics & wiring                                                                                                         5
+
+     3.1 Core component selection . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+
+     3.2 Indicative ESP32-S3 pin map . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+
+ 4. Firmware & software                                                                                                          7
+
+     4.1 Key behaviours . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+
+     4.2 MQTT topic & message schema (prototype) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+
+     4.3 Reconciliation logic . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+
+ 5. Enclosure & industrial design                                                                                                9
+
+     5.1 Variant A — passed-around basket . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+
+     5.2 Variant B — stationary plinth        . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .9
+
+ 6. Bench prototype BOM                                                                                                        10
+
+ 7. Build & bring-up sequence                                                                                                  11
+
+ 8. Validation & test plan                                                                                                     12
+
+     8.1 Functional & reliability tests      . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+     8.2 Field pilot acceptance (per research report § 5.5) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+     8.3 Open design questions for the team . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+     Sources & basis . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                  Page 2
+ 1. Design overview
+ The oBasket prototype is a cash-accepting smart offering unit. A banknote validator authenticates and counts
+ each note as it is given; an ESP32-S3 records every contribution to an idempotent local ledger, drives user
+ feedback, and syncs totals to the cloud over an LTE/MQTT link with full offline buffering. Two enclosure variants
+ — a lightweight passed-around basket and a bolt-down stationary plinth — share one identical electronics
+ and firmware core; only the shell, power source and cashbox size differ. The prototype is deliberately
+ notes-first; the coin path is wired and supported in firmware but optional on the first units.
+
+ 1.1 Design principles
+ • The validator is the source of truth. Each accepted note's denomination comes from the NV9 over SSP —
+      never inferred. The device counts; it does not guess.
+ • Offline is the normal case. Load-shedding and patchy venue connectivity are assumed; every cash event is
+      persisted and signed locally before any network attempt, and acknowledged to the giver on validator-accept,
+      never on network.
+ • Idempotent end-to-end. Every event carries a device-generated unique ID so at-least-once delivery (MQTT
+      QoS 1) can never double-count a donation.
+ • Security from the silicon up. A secure element holds the device key; identity to the cloud is mutual-TLS;
+      firmware is signed; the cash box is mechanically locked and tamper-sensed.
+ • One core, two shells. Identical PCB, validator, modem and firmware reduce BOM risk and let the pilot test both
+      deployment styles without forking the design.
+
+ 1.2 Three gating items (carried from the research report)
+ These external dependencies must close before this design is frozen for a production pilot; the prototype can be
+ bench-built in parallel using mocks.
+
+  #      Gating item                               Effect on this design                Mitigation in prototype
+
+         Validator ZAR currency dataset            Without a ZAR note set there is no   Bench-build with vendor demo set;
+  1
+         (ITL/GVV)                                 product                              confirm ZAR set before pilot
+
+  2
+         Churpay API + settlement model                                                 Integration layer is platform-agnostic;
+                                                   Cloud sync target undefined
+         (NDA)                                                                          mock Churpay endpoint
+
+         Platform FICA / payment-services                                               Keep donor data minimal & modular;
+  3                                                May add AML/KYC duties to backend
+         status                                                                         legal opinion in parallel
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                 Page 3
+ 2. System architecture
+ Three layers: the device edge (validator, controller, sensors, power), the link (LTE + MQTT/TLS with on-device
+ queue), and the cloud & partners (ingest, ledger, reconciliation, Churpay sync, payout gateway and
+ compliance/reporting). Cash physically stays in the device's locked box; only data crosses the link.
+
+
+
+
+   1 DEVICE EDGE                                    2 LINK                  3 CLOUD & PARTNERS
+
+
+             Banknote validator                                                           Ingest / device gateway
+           ITL NV9 USB+ - SSP/UART                                                              auth - dedupe - OTA
+
+
+
+         Coin acceptor (opt) - pulse                                                        Append-only ledger
+                                                                                            per-note - totals - funds
+
+
+
+                   Sensors                                                                 Reconciliation engine
+              tamper/full/accel/GPS                                                             machine/count/bank
+
+
+
+                                                                                  Churpay sync                Payout gateway
+              ESP32 controller                           MQTT / TLS               API - TBC (NDA)                  Stitch / Peach
+              ledger - offline buffer
+                                                       QoS1 - persistent
+                                                         mTLS X.509
+                                                       multi-net M2M SIM
+                                                                                         Compliance & reporting
+              12V battery / UPS                                                                 18A - IT3(d) - POPIA
+
+
+
+           LTE modem - SIM7600
+
+                                                                                  cash/ledger            partner             power/compliance
+
+
+
+ Figure 1 — End-to-end system and data-flow architecture. Cash never leaves the device over the network; the validator total is
+ reconciled against the physical count and the eventual bank credit in the cloud.
+
+
+
+ 2.1 Data flow, step by step
+ • Capture: note inserted → NV9 authenticates → reports denomination over SSP → ESP32 confirms on 'stacked'.
+    Coins (optional) arrive as GPIO pulses converted to value.
+ • Persist: ESP32 writes a signed, idempotent ledger entry to non-volatile storage and gives the giver immediate
+    feedback (green ring + beep).
+ • Sync: if MQTT is up, publish the event (QoS 1, TLS) and mark it sent on broker ack; if not, retain in the offline
+    ring buffer and drain on reconnect.
+ • Cloud: ingest gateway authenticates the device (mTLS), de-duplicates by transaction ID, and appends to the
+    cloud ledger; the reconciliation engine later matches machine total → physical recount → bank credit.
+ • Distribute: reconciled records sync to Churpay for giving records/dashboards; the payout gateway
+    (Stitch/Peach) handles disbursement/splits; compliance produces Section 18A receipts and IT3(d) exports for
+    donor-attributed gifts only.
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                        Page 4
+ 3. Electronics & wiring
+ The shared core is an ESP32-S3 with two hardware UARTs (validator + modem), GPIO interrupts (coin pulse,
+ tamper, cashbox-full), an I²C bus (accelerometer, secure element, OLED) and a 12 V power tree feeding
+ regulated 5 V and 3.3 V rails. The 12 V rail powers the validator and coin acceptor directly; everything logic-level
+ runs at 3.3 V.
+
+
+
+
+             Banknote validator
+                ITL NV9 USB+ 12V                                                                                LTE modem
+                SSP @115200 TTL                                                                              SIM7600 Cat-4+2G
+                                              UART0 (SSP)
+                                                                                                               UART1 - GNSS
+
+
+             Coin acceptor (opt)                                                            UART1
+                 pulse out - 12V                                                                                 Status UI
+                                              GPIO34 IRQ                                                 RGB bezel - buzzer - OLED
+
+                                                           ESP32-S3 main controller
+                   Sensors
+                                                             UART0/UART1/GPIO/I2C
+                tamper->GPIO35
+                                                                3V3 - NVS flash
+                                                                                                             Secure element
+                 IR full->GPIO32                                                                         ATECC608 key store (I2C)
+                                                                wake-on-accept
+                 accel I2C - GPS
+
+
+
+
+                       Power tree
+
+                            12V battery                      12V rail
+                                                                                        5V buck          3V3 buck
+                            LiFePO4/SLA                     -> validator
+                                                                                        -> modem      -> ESP32/sensors
+                               + UPS                          -> coin
+
+
+
+
+ Figure 2 — Electronics interconnect (shared core). The ESP32-S3 is the only controller; the secure element holds the device
+ identity key; the power tree is sized for the validator's 2.5 A peak and the modem's ~2 A TX bursts.
+
+
+
+ 3.1 Core component selection
+Block                      Part (prototype)                                Interface                Notes
+
+Banknote validator         ITL NV9 USB+ + lockable cashbox                 UART SSP @115200, TTL    12 V; ~2.5 A peak; ZAR set TBC
+
+Coin acceptor (opt.)       Games For Africa R5 / CH-926                    GPIO pulse               12 V; R1/R2/R5; teach-programmed
+
+Controller                 ESP32-S3-WROOM-1 (8 MB)                         —                        dual UART, I²C, NVS, deep-sleep
+
+Cellular modem             SIMCom SIM7600E-H (HAT/DTU)                     UART AT/PPP + GNSS       LTE Cat-4, 2G fallback, M2M SIM
+
+Secure element             Microchip ATECC608B                             I²C                      stores private key; mTLS
+
+Accelerometer              MPU-6050 / ADXL345                              I²C                      tilt / carry / shake detection
+
+Tamper / full              Reed/Hall + IR break-beam                       GPIO (IRQ)               door-open, cashbox-full
+
+User feedback              WS2812 RGB ring + buzzer + 0.96"                GPIO / I²C               accept/reject cues, status
+                           OLED
+
+Power                      12 V LiFePO4 + charge/UPS + DC-DC               —                        5 V/3 A & 3.3 V/2 A bucks
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                         Page 5
+ 3.2 Indicative ESP32-S3 pin map
+ A starting allocation — confirm against the chosen dev-board's strapping pins and the SIM7600 HAT at
+ bring-up. Avoid boot-strapping GPIOs (0, 45, 46) for interrupts.
+
+      Signal                                         ESP32 pin           Dir      Detail
+
+      Validator UART0 TX → NV9 RX                    GPIO17              out      SSP
+
+      Validator UART0 RX ← NV9 TX                    GPIO18               in      SSP
+
+      Modem UART1 TX/RX                              GPIO43 / GPIO44      io      AT/PPP
+
+      Modem power-key / reset                        GPIO4 / GPIO5       out      SIM7600 control
+
+      Coin pulse (opt.)                              GPIO15            in (IRQ)   edge count
+
+      Tamper reed (door)                             GPIO16            in (IRQ)   wake + alert
+
+      Cashbox-full IR beam                           GPIO7                in      stop-accept
+
+      I²C SDA / SCL                                  GPIO8 / GPIO9        io      accel, ATECC608, OLED
+
+      RGB status ring                                GPIO6               out      WS2812
+
+      Buzzer                                         GPIO10              out      accept/reject
+
+      Battery voltage sense                          GPIO1 (ADC)          in      UPS / low-batt
+
+
+  Power budget — size for peaks, not averages
+  Validator 12 V at up to 2.5 A peak (note transport); SIM7600 up to ~2 A bursts on LTE TX; ESP32 ~0.5 A with Wi-Fi
+  off. Provision a 12 V LiFePO4 pack + DC-UPS for a 2–4 hour load-shedding window, add bulk capacitance near the
+  modem, and a brown-out + clean-shutdown circuit so a hard power loss never corrupts the ledger.
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                   Page 6
+ 4. Firmware & software
+ Firmware is an event-driven state machine on FreeRTOS (ESP-IDF). Tasks: a validator/SSP driver, a coin-pulse
+ counter, a ledger/persistence task, an MQTT/connectivity task, and a security/tamper monitor running at high
+ priority. The giver-facing loop is fully local — feedback never waits on the network.
+
+
+
+
+         BOOT / self-test
+      validator+modem+mTLS
+
+
+
+
+                   pass
+
+
+
+                                                     ACCEPT note/coin               LEDGER WRITE
+               IDLE                   insert                                                                           online?
+                                                       SSP credit / pulse            idempotent txn-ID
+          validator enabled                                                                                           MQTT up?
+                                                         denomination               append NVS buffer
+           wake-on-accept
+                                                      stacked->confirmed             sign (ATECC608)
+
+                                                                                                   no                       yes
+
+                       green bezel+beep -> IDLE
+                                                                                   QUEUE OFFLINE                        SYNC
+                                                                                      retain in buffer           publish QoS1+TLS
+                                                                                   flush on reconnect             await ack->sent
+                      IRQ any state
+                                                   TAMPER / THEFT ALERT
+                                                          door/tilt/cashbox-full
+                                                          priority MQTT + log
+                                                                                                 reconnect -> drain into SYNC
+
+
+          normal          persist              decision             security
+
+ Figure 3 — Firmware state machine. Cash is acknowledged on validator-accept; the ledger write and signing happen before any
+ sync; if offline, events queue and drain on reconnect. A tamper interrupt pre-empts from any state.
+
+
+
+ 4.1 Key behaviours
+ • Accept path: SSP 'credit' → resolve denomination → wait for 'stacked' before confirming (so a rejected/returned
+    note is never counted) → local feedback → ledger write.
+ • Idempotency: txn-ID = deviceID · bootCount · monotonicSeq, generated before persistence; the same
+    ID is used on every retry and de-duplicated server-side.
+ • Offline queue: append-only ring buffer in NVS (or SD on the plinth); entries marked pending → sent on broker
+    ack. Buffer survives reboot; drains oldest-first on reconnect.
+ • Security monitor: door-open, tilt/carry (accel) and cashbox-full raise prioritised events; a stolen-unit profile
+    (motion while in stationary mode) fires an immediate alert + optional geofence breach via the modem's GNSS.
+ • OTA: control over MQTT, signed image fetched over HTTPS from a pre-signed URL, signature verified
+    on-device before apply; A/B partitions with rollback on boot failure.
+
+ 4.2 MQTT topic & message schema (prototype)
+ JSON over TLS; one event per accepted note/coin plus periodic session and heartbeat messages. Topics
+ namespaced by device.
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                        Page 7
+  obasket/<deviceId>/event (device → cloud, QoS1, retained=false)
+  obasket/<deviceId>/session/close (device → cloud, QoS1)
+  obasket/<deviceId>/status (heartbeat: batt, csq, queueDepth)
+  obasket/<deviceId>/cmd (cloud → device: OTA, config, disable)
+
+  { "txnId": "OB17A3-42-001987", "ts": "2026-06-30T09:14:22Z",
+  "type": "note", "denom": 50, "currency": "ZAR",
+  "sessionId": "svc-2026-06-30-AM", "fund": "general",
+  "donorRef": null, // set if member tapped/scanned (18A)
+  "seq": 1987, "sig": "<ATECC608-ECDSA>" }
+
+
+
+
+ 4.3 Reconciliation logic
+ The device produces the machine-verified count; the cloud chains two variance checks — machine vs physical
+ recount at removal (two authorised people, or CIT), then physical vs bank credit at deposit (mirroring SA
+ smart-safe providers' provisional-credit model). Any non-zero variance raises an exception with a
+ who/when/amount audit trail. Anonymous cash totals are kept strictly separate from donor-attributed gifts, which
+ alone feed Section 18A receipts and the bi-annual IT3(d) export.
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                Page 8
+ 5. Enclosure & industrial design
+ Two shells, one core. Both house the same PCB, validator, modem and locked cashbox; they differ in weight,
+ power source, cashbox capacity and mounting. The validator's four-orientation auto-centring intake means
+ untrained givers can insert a note any way up.
+
+
+
+
+        A - Passed-around basket                                                       B - Stationary plinth
+        battery-only - ~1.2kg - drop tolerant                                          mains+UPS - bolt-down - 1000-note
+
+                                     NOTE SLOT                            angled auto-centring intake
+
+                                                                                                         screen + QR/PayShap   digital + cash, one unit
+
+
+                                   RGB accept-ring                                                              NOTE SLOT      vandal-resistant steel
+
+
+                                 shared core pod
+                                                                          handle + tilt sensor
+                                   ESP32+modem
+                                                                                                               shared core
+
+                           lockable cash drawer (300)
+                                                                          key-swap cashbox
+                                                                                                                  locked
+                                                                                                                 1000-note     CIT / smart-safe empty
+                                                                                                                  cashbox
+
+
+                                                                                                                               floor-anchored + geofence
+
+
+                                                  One electronics + firmware core, two shells
+                                        identical PCB, validator, modem, firmware; only shell, power & cashbox differ
+
+
+
+
+ Figure 4 — Enclosure concept. A: passed-around basket (battery, ~1.2 kg, 300-note drawer). B: stationary plinth (mains + UPS,
+ 1000-note cashbox, floor-anchored). Shared electronics/firmware core across both.
+
+
+
+ 5.1 Variant A — passed-around basket
+ • Lightweight rounded shell (ABS or wood-veneer over a steel cash module); soft gold rim; angled, illuminated
+    note slot at the top; RGB accept-ring for instant feedback.
+ • Battery-only; vibration-isolated validator mount so being passed down the pew doesn't false-trigger; handle
+    integrates the tilt/accelerometer.
+ • Lockable 300-note drawer; key-swap empties — electronics never touch the cash path.
+
+
+ 5.2 Variant B — stationary plinth
+ • Vandal-resistant powder-coated steel face; touch screen with QR + PayShap alongside the cash slot (digital and
+    cash giving on one unit); optional coin slot.
+ • Mains-powered with UPS ride-through; floor-anchored with geofence; larger 1000-note lockable cashbox suited
+    to CIT / smart-safe emptying.
+ • Same PCB and firmware as Variant A — only the shell, power input and cashbox differ.
+
+
+  Cash module & security
+  Use the validator's own lockable removable cashbox as the secured store. The metal cash module sits inside the
+  decorative shell; a barrel or electronic lock with audit log secures it; reed/Hall switches sense door-open. Staff (or CIT)
+  swap the box with a key; the giver, the electronics and the cash never share a path.
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                              Page 9
+ 6. Bench prototype BOM
+ Single-unit prototype pricing from SA distributors (GVV, Communica, Micro Robotics, Pishop, Leobot) where
+ known; [V] = live SKU, [E] = estimate. The validator dominates. A notes-only build omits the coin line. SA
+ distributor names are starting points — confirm ZAR validator firmware with GVV / Vending Solutions before
+ ordering.
+
+            Qty    Item                                           Suggested source                Approx. ZAR       Tag
+
+
+             1     ITL NV9 USB+ validator + 300-note                                              6,500–8,300       V
+                                                                  GVV / Vending Solutions
+                   lockable cashbox
+
+             1
+                                                                  Games For Africa /              380–1,225         V
+                   Coin acceptor (optional)
+                                                                  Communica
+
+             1     ESP32-S3-WROOM-1 dev board (8 MB)              Micro Robotics / Communica      150–280           V
+
+
+             1     SIM7600E-H LTE modem (HAT/DTU) +                                               1,200–1,500       V
+                                                                  Micro Robotics / GeeWiz
+                   antenna
+
+             1     M2M multi-network SIM + first-month data       SIMcontrol / FlickSwitch        50–150            V
+
+             1     ATECC608B secure element (module)              Micro Robotics / import         60–150            E
+
+             1     MPU-6050 accelerometer module                  Communica / DIY Electronics     45–90             V
+
+             1     Reed/Hall + IR break-beam sensor set           DIY Electronics                 80–200            E
+
+             1     WS2812 RGB ring + buzzer + 0.96" OLED          Communica / Micro Robotics      120–280           V
+
+             1     12 V LiFePO4 pack + charge/UPS board           import / local                  400–900           E
+
+             1     DC-DC: 5 V/3 A & 3.3 V/2 A buck modules        Communica                       120–300           V
+
+
+             1     Enclosure (3D-print / sheet-metal cash                                         600–1,800         E
+                                                                  Akhani 3D / PrecisionFab
+                   module)
+
+             —     Wiring, connectors, proto-PCB, lock, fixings   Communica / Mantech             250–500           E
+
+             —     Assembly / bench labour (2–4 h)                internal                        600–1,500         E
+
+
+ Configuration                                                                 Indicative single-unit total
+
+ Notes-only bench prototype                                                    ≈ R10,000 – R14,500 (~$540 – $785)
+
+ Full build (notes + coins + plinth shell)                                     ≈ R13,000 – R17,500 (~$700 – $945)
+
+
+ Volume note: at 100–1,000 units expect a 30–50% reduction via direct import and a single custom PCB replacing
+ dev-boards/HATs. ICASA type-approval applies to the cellular modem.
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                              Page 10
+ 7. Build & bring-up sequence
+ Bring the board up incrementally — prove each subsystem before integrating the next. Each step has a clear
+ pass criterion; do not proceed until met.
+
+    Step    Action                                                          Pass criterion
+
+
+      1
+            Power tree first: bench-PSU the 12 V rail, verify 5 V & 3.3 V
+                                                                            Rails within ±5% at 2 A draw; no brown-out
+            bucks under dummy load
+
+      2     Flash ESP32-S3 'hello' + blink + serial console                 Board enumerates, logs over USB
+
+      3     I²C bus bring-up: scan accel, ATECC608, OLED                    All three ACK at expected addresses
+
+      4
+            Provision device identity into ATECC608; generate
+                                                                            Public key exported; key non-extractable
+            keypair/CSR
+
+      5     Validator over SSP: enable, poll, insert demo notes             Each note's denomination logged on 'stacked'
+
+      6     Coin pulse counter (if fitted): teach R1/R2/R5                  Pulse count → correct value; slug rejected
+
+      7     Local ledger: write signed entries to NVS; power-cycle          Entries survive reboot; signatures verify
+
+      8     Modem: register on LTE, get CSQ, open TLS to broker             mTLS handshake OK; publish test event
+
+      9     Offline test: pull SIM mid-session, give notes, restore         Events queue, then drain; no loss, no dupes
+
+      10    Tamper: trigger door/tilt during any state                      Priority alert published + locally logged
+
+      11    OTA: push signed image; force bad image                         Good image applies; bad image rolls back
+
+      12    Enclosure integration + 2–4 h battery soak                      Runs through a simulated load-shedding window
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                Page 11
+ 8. Validation & test plan
+
+ 8.1 Functional & reliability tests
+     Area                Test                                                              Target
+
+     Acceptance          500 mixed ZAR notes (new + worn), all denominations               ≥99% accept; 0 mis-count
+
+     Counterfeit/dye     Insert known-bad & dye-stained notes                              100% rejected; reject logged
+
+     Idempotency
+                                                                                           Cloud ledger shows exactly one record
+                         Force duplicate publishes / retries
+                                                                                           each
+
+     Offline             24 h with intermittent connectivity                               0 lost events; queue drains fully
+
+     Power               Pull mains during a transaction                                   No corruption; entry persisted & signed
+
+     Battery             Continuous service-length run on battery                          Meets 2–4 h ride-through target
+
+     Tamper              Door-open, lift, shake, geofence breach                           Alert within <5 s; correct event type
+
+     Reconciliation      Machine total vs hand count vs mock deposit                       Variances flagged; audit trail complete
+
+     Security            mTLS only; reject bad cert / unsigned OTA                         Unauthorised device/image refused
+
+
+
+ 8.2 Field pilot acceptance (per research report § 5.5)
+ • Deploy across 8–15 mixed sites (mega / mid / rural-low-connectivity) over a 12-month church calendar.
+ • Track: device uptime, offline-sync success rate, cash vs baseline, avg gift vs cash, reconciliation
+    accuracy/shrinkage, cash dwell time, tamper incidents, days-to-ROI.
+ • Run pricing variants in parallel (flat rental vs % vs hybrid; plus a per-event rental SKU).
+
+
+  Compliance gates before any live pilot
+  Implement the Section 18A receipt schema (incl. Notice 6762 fields, operative since 1 Mar 2026) and IT3(d) export;
+  conclude the POPIA operator agreement and register the Information Officer; obtain ICASA type-approval for the
+  modem; confirm the validator's ZAR dataset; and obtain the legal opinion on the platform's FICA status. These are
+  product requirements, not afterthoughts.
+
+
+
+ 8.3 Open design questions for the team
+ • Confirm the NV9 SSP feature set and whether encrypted SSP is required for the cashbox/audit events.
+ • Decide ESP32-only vs ESP32 + Raspberry Pi co-processor for the plinth's richer touch UI.
+ • Choose the IoT SIM/APN provider and confirm NB-IoT vs LTE Cat-1 coverage at candidate venues.
+ • Finalise donor-identity capture method (member card tap, QR, or PIN) for 18A-attributable gifts.
+ • Confirm enclosure materials and the cash-module lock standard with a security/CIT partner.
+
+
+  Bottom line
+  Every subsystem in this design maps to an off-the-shelf part and a proven pattern; nothing here requires invention.
+  Build the shared core on the bench now behind mocks for Churpay and the bank, prove it against the test plan, and
+  close the three gating items in parallel — then wrap it in either shell for the pilot.
+
+
+
+ Sources & basis
+ Component choices, interfaces and pricing carry over from the oBasket Deep-Research Report (30 Jun 2026): ITL NV9 USB+
+ (innovative-technology.com); SIM7600 (robotics.org.za); coin acceptors (gamesforafrica.co.za, communica.co.za); SA validator supply
+ (gvv.co.za, vendingsolutions.co.za); IoT SIM (simcontrol.co.za); architecture patterns (AWS IoT OTA, Azure DPS X.509); reconciliation model
+ (Cash Connect / Deposita / FNB smart safes); compliance (SARS s18A & IT3(d), Information Regulator POPIA, FIC, ICASA). Pin map,
+ schema and test thresholds are engineering proposals to confirm at bring-up.
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                                                                         Page 12
+ Churpay — oBasket Prototype Design · Internal / Confidential · 30 June 2026
+
+
+
+
+Churpay · oBasket Prototype Design — Confidential / Internal                   Page 13
+

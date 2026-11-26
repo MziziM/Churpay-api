@@ -1,0 +1,5 @@
+
+> churpay-api@1.0.0 migrate:lint
+> node scripts/check-migrations.mjs
+
+[migrate:lint] ok (164 files)

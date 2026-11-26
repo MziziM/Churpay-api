@@ -20,3 +20,4 @@ android/local.properties
 
 # mockup build scratch
 churpay-api/public/admin/mockups/.*-build/
+incoming/

@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "BH4AT32T9W.com.churgroup.churpaydemo",
+        "paths": [
+          "/check-in",
+          "/check-in.html",
+          "/church-life/check-in",
+          "/church-life/check-in.html"
+        ]
+      }
+    ]
+  }
+}

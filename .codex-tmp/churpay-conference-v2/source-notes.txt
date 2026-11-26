@@ -1,0 +1,61 @@
+Deck: Churpay conference vision presentation — V2
+Purpose: Put the Black church financial-capital gap before the Churpay product.
+
+Scripture
+- John 17:21 NIV:
+  https://www.biblegateway.com/passage/?search=John+17%3A21&version=NIV
+- John 17:23 NIV:
+  https://www.biblegateway.com/passage/?search=Jn+17%3A23&version=NIV
+
+National inequality and access to capital
+- Statistics South Africa, Income and Expenditure Survey of Households 2022/2023:
+  https://www.statssa.gov.za/publications/P0100/P01002022.pdf
+  Relevant values:
+  Black African average annual household income: R143,632
+  White average annual household income: R676,375
+  Black African average income from capital: R1,053
+  White average income from capital: R21,521
+- Statistics South Africa, Census 2022 socioeconomic profile:
+  https://www.statssa.gov.za/publications/Report-No-03-01-36/Report-No-03-01-362022.pdf
+  Relevant values:
+  Wealth quintile 5: Black African-headed households 15.4%; white-headed households 92.4%
+- Parliament of South Africa, 5 February 2025, joint committee on credit lending:
+  https://www.parliament.gov.za/news/credit-lending-discriminatory-joint-committee-meeting-hears
+
+Church property and financing
+- ET Molapisi, North-West University, 2012,
+  "The impact of church building facilities in the growth of urban independent churches
+  in the Vaal Triangle":
+  https://repository.nwu.ac.za/bitstreams/0d02dd10-1d6d-4bac-ab97-ceecc5759275/download
+  270 questionnaire respondents; 93% Black; convenience sample, not nationally representative.
+  64.5% agreed/strongly agreed credit law might make church property borrowing difficult.
+  70% agreed/strongly agreed rented facilities can limit activity to Sunday services.
+  83% agreed/strongly agreed churches cannot alter rented property.
+- African Initiated Churches' potential as development actors:
+  https://hts.org.za/index.php/hts/article/view/3825/8883
+- Methodist Church of Southern Africa Finance Unit:
+  https://methodist.org.za/index.php/finance-unit/
+- FELSISA Assistance Fund:
+  https://felsisa.org.za/en/donations/
+- CDT Foundation profile:
+  https://activeshareholder.co.za/shareholders/
+
+Churpay product and positioning
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/src/App.jsx
+- /Users/mzizimzwakhe/Documents/Churpay-demo/CHURPAY_90_DAY_FIX_PLAN.md
+
+Churpay-owned visual assets
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/brand/churpay-logo-light.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/brand/churpay-logo.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-01-the-vision.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-02-the-banking-gap.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-03-financial-foundation.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-04-finance-ready.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-05-church-futures.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-06-one-community.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-07-join-the-vision.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/marketing/churpay-app-03-funds.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/marketing/churpay-app-04-amount.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/marketing/churpay-app-05-confirm.png
+
+No external visual assets are used.

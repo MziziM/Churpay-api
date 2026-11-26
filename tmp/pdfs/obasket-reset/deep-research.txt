@@ -1,0 +1,741 @@
+Building the Smart Giving
+Basket
+(oBasket) for South Africa
+A deep-research feasibility & build report — cash and banknote acceptance
+for church offerings, connected to the Churpay giving platform.
+
+
+
+Prepared for        Churpay — internal technical / engineering team
+
+Scope               Hardware build · Software & Churpay integration · SA regulation & compliance · Business
+                    model & rollout
+
+Deliverable         Multi-source, fact-checked research report (PDF)
+
+Date                30 June 2026
+
+FX basis            ZAR/USD ≈ 18.5 used throughout for indicative conversions
+
+
+
+How to read this report
+Findings are drawn from primary sources (SARB, SARS, FIC, the Information Regulator, vendor pages and SA
+distributors) gathered through parallel web research and cross-checked. Throughout, [V] marks a figure verified
+from a live primary/vendor source and [E] marks an engineering estimate or category average. Open risks are
+boxed. This is research and engineering guidance, not legal, financial or tax advice.
+ Contents
+
+ 1. Executive summary                                                                                                            3
+
+     What the research concludes . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3
+
+ 2. Hardware build — ZAR cash & banknote acceptance                                                                              4
+
+     2.1 Banknote acceptor — recommended: ITL NV9 USB+                  . . . . . . . . . . . . . . . . . . . . . . . . . . . . .4
+
+     2.2 Coin handling (optional, secondary) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+
+     2.3 Controller, connectivity & power . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+
+     2.4 Sensors, enclosure & security . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+
+     2.5 Indicative component cost (per unit, prototype volume) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+
+ 3. Software architecture & Churpay integration                                                                                  7
+
+     3.1 Churpay — what is confirmed, and the gap . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+
+     3.2 SA payment gateways / payout APIs (the digital side & settlement)            . . . . . . . . . . . . . . . . . . . . . .7
+
+     3.3 Reference device-to-cloud architecture . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+
+     3.4 Receipts, donor identity & reporting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+
+     3.5 Reconciliation — validator total vs bank deposit          . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .8
+
+ 4. South African regulation & compliance                                                                                        9
+
+     4.1 SARB — cash & banknote rules . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+
+     4.2 FICA / FIC Act — AML obligations          . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .9
+
+     4.3 POPIA — donor data . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+
+     4.4 NPO / church status — three separate approvals . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+
+     4.5 Section 18A tax receipts — the build-critical surface . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+
+     4.6 Cash-in-transit & deposit logistics . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+
+ 5. Business model, BOM costing & rollout                                                                                      12
+
+     5.1 Full unit cost (prototype / low volume, qty 1–10) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+     5.2 Local SA sourcing & manufacturing . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+     5.3 SA church market context . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+     5.4 Revenue model & comparables . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+
+     5.5 Pilot & go-to-market . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+
+ 6. Consolidated risk register & open questions                                                                                15
+
+ 7. Recommendations & suggested next steps                                                                                     15
+
+     Recommended reference build . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+
+     Sequenced next steps . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+
+     Methodology & limitations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                              Page 2
+ 1. Executive summary
+ The oBasket is a cash-accepting smart offering basket: a device that validates South African banknotes
+ (and optionally coins) as they are given during a church service, records each contribution to the cent, and
+ syncs that machine-verified total into the Churpay digital giving platform for reporting, reconciliation and —
+ where a donor is identified — tax receipting. The concept is genuinely differentiated. Every comparable 'digital
+ collection plate' on the market (GoodBox, Quest, PassBox, tithe.ly Terminal) is contactless-card only; none
+ accept physical cash. In a market where roughly 72% of point-of-sale value is still cash and ~90% of informal
+ enterprises are cash-only, a device that captures, counts and digitises cash at the point of giving fills a real gap
+ rather than competing head-on with existing tap-to-give terminals.
+
+
+ What the research concludes
+ • The hardware is buildable today from off-the-shelf parts. An Innovative Technology (ITL) NV9 USB+
+    banknote validator driven over serial by an ESP32, with an LTE modem, on-device offline buffer and a
+    battery/UPS for load-shedding, is the recommended core. Indicative prototype BOM is ~R13,000–R17,500
+    (~$700–$945) per unit, dominated 40–55% by the validator; production volume should cut this 30–50%.
+ • The single biggest open risk is the validator's ZAR currency dataset. ITL lists South Africa as a serviced
+    territory but a downloadable ZAR note set (current 2023 series + legacy) could not be confirmed from public
+    sources — this must be verified with ITL or local supplier GVV before committing. Coins add cost and
+    complexity for little value and should be optional.
+ • Churpay's integration surface is unknown. Churpay is confirmed as a 'Giving App & Church Operating
+    System', but it publishes no API, developer docs or settlement detail. The integration layer must therefore be
+    built platform-agnostic, and Churpay's API, auth model and payout flow obtained directly under NDA before
+    integration design is finalised.
+ • Compliance is navigable but has sharp edges. A plain church/NPO is not an 'accountable institution' under
+    FICA and has no cash-threshold-reporting duty — but Section 18A tax receipting (with its 2026-expanded
+    mandatory field set and bi-annual IT3(d) reporting) and POPIA donor-data duties are build-critical. The
+    platform's own FICA status is the key legal question and needs a formal opinion.
+ • The economics work only if cash is converted, not carried. Bank cash-deposit fees of ~1.4–2.6% and
+    severe cash-in-transit risk mean the winning model minimises physical cash dwell and moves value digitally.
+    Favour a capital-light hardware model (lease / low-cost + small recurring fee) over
+    free-hardware-funded-by-interchange, because cash gifts earn no interchange.
+
+  The three decisions that gate the whole project
+  (1) Confirm a ZAR banknote dataset for the chosen validator (ITL / GVV). (2) Obtain Churpay's API + settlement
+  model directly from Churpay. (3) Get a legal opinion on the platform's FICA / payment-services status. Until
+  these three are closed, treat all build estimates below as provisional.
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                Page 3
+ 2. Hardware build — ZAR cash & banknote acceptance
+ Design baseline: South African currency in circulation is five banknotes (R10, R20, R50, R100, R200) and six
+ coins (10c, 20c, 50c, R1, R2, R5). The 2023 'Big 5' upgraded note series and the older 2012 series
+ co-circulate with no demonetisation, so any validator must recognise at least two designs per denomination
+ plus legacy notes still in circulation [V].
+
+
+ 2.1 Banknote acceptor — recommended: ITL NV9 USB+
+ The NV9 USB+ is the strongest fit for a compact, serial-controlled embedded build. It exposes ITL's secure
+ SSP protocol plus ccTalk, MDB, SIO and pulse — so it can talk SSP over TTL serial straight to a
+ microcontroller. Logic is MCU-friendly (inputs high at 3.7–12 V); it runs on 12 V DC at ~1 A (2.5 A peak);
+ cashbox options are 300 or 600 notes (a lockable 300-note variant exists); MCBF is 200,000 cycles. Indicative
+ price ~$200–300 plus cashbox [V].
+
+ Alternatives considered
+ • ITL NV200 / NV200 Spectral — higher security and a lockable 1,000-note cashbox (good for a stationary,
+    heavily-used plinth); ~2 s note-to-note, 99%+ acceptance, four-orientation auto-centring. Spectral adds full
+    note-image capture (BoE/ECB approved) — overkill for offerings. Typically $300–600+ [V].
+ • ICT BL-700 — cheap (~$135) but supplier-flagged obsolete (replaced by DBV-12) and ZAR support
+    unconfirmed. Not recommended unless ZAR + supply are confirmed [V/uncertain].
+ • JCM iVIZION, MEI/CPI SC Advance, Pyramid Apex — casino/kiosk-grade or predominantly USD market;
+    poor form-factor or unproven ZAR support for a passed-around basket.
+
+  Open risk — ZAR currency dataset (highest hardware risk)
+  ITL lists South Africa as serviced and sells multi-currency validators, but a downloadable ZAR dataset (covering both
+  the 2023 upgraded notes and legacy series) could not be confirmed from ITL's own site. Action: request the ZAR
+  dataset and confirm multi-series support from ITL sales or local supplier GVV (Boksburg) before committing to any
+  validator.
+
+
+
+ 2.2 Coin handling (optional, secondary)
+ Coins are materially harder and lower-value than notes for an offering basket. Comparator-type acceptors
+ discriminate by material/weight/size at ~95–99.5% accuracy, identify a programmed value but do not sort by
+ denomination (all coins drop to one box), run slower (~0.5–0.6 s/coin) and are more jam/slug-prone.
+ Recommendation: support coins as an optional add-on, prioritise notes. Local ZAR-ready options: Games For
+ Africa R5 acceptor (R1/R2/R5, pulse, ~R380) [V]; Leobot 12 V module (~R639) [V]; CH-926/JY-926
+ programmable multi-coin (~$10–20 imported). Nearly all are pulse output — count edges on a GPIO; ccTalk is
+ available if per-coin denomination data is needed.
+
+
+ 2.3 Controller, connectivity & power
+ Controller — ESP32 as primary, Pi optional
+ An ESP32 is the recommended main controller: cheap, low-power, two hardware UARTs (one for the
+ validator's SSP/ccTalk, one for the cellular modem), hardware-timer pulse counting for coins, deep-sleep, and
+ robustness to power cycling — important under load-shedding. A Raspberry Pi (Zero 2 W / 4 / 5) is the better
+ choice only if a richer local app or Linux/SQLite buffer is needed, but it idles hotter and risks SD-card corruption
+ on hard power loss. Arduino should be used only as a pulse-counting co-processor.
+
+ Connectivity — cellular first
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                   Page 4
+ Cellular backhaul suits a relocatable basket (no venue-Wi-Fi dependence). Design for LTE Cat-1/Cat-4 with
+ 2G fallback (3G is sunsetting). The SIMCom SIM7600E-H (4G Cat-4, 2G/3G fallback, GNSS) is locally
+ stocked (Micro Robotics) and the best all-rounder; A7670E Cat-1 HATs are a cheaper LTE option; SIM800L is
+ a 2G-only low-cost fallback. Use a managed multi-network M2M/IoT SIM so the device roams across
+ Vodacom/MTN/Cell C. NB-IoT is commercially live only on Vodacom (MTN testing) and coverage is patchy —
+ confirm per venue [V/partial]. Transport: MQTT over TLS, QoS 1, persistent session, with a mandatory
+ on-device offline queue that flushes on reconnect.
+
+ Power — design for load-shedding as the normal case
+ The validator needs 12 V at up to 2.5 A peak; the MCU + modem need 3.3/5 V with current bursts to ~2 A on
+ TX. Use a LiFePO4/SLA battery or DC-UPS with buck converters, sized for a 2–4 hour load-shedding window,
+ plus brown-out protection and clean shutdown. The ESP32's resilience to power cycling is a key reason to
+ prefer it over a Pi here.
+
+
+ 2.4 Sensors, enclosure & security
+ • Note count/value comes free from the validator over SSP (each accepted note reports its denomination) —
+    this is the authoritative count; do not add a separate counter.
+ • Cashbox-full from the validator's stacker-full signal plus an IR break-beam / microswitch; stop accepting and
+    alert when full. Cashbox capacity (300/600/1000) sets the empties cadence.
+ • Anti-theft / tamper: reed/Hall or microswitch on the cashbox door and lid (door-open → instant cellular alert +
+    local log); a tilt/accelerometer (MPU-6050/ADXL345) to distinguish 'passed-around' motion from 'being carried
+    off'; optional GNSS geofence (already on the SIM7600).
+ • Enclosure: two modes — a lightweight, rounded, drop- and vibration-tolerant passed-around basket
+    (battery-only, angled note slot, auto-centring helps untrained users); or a bolt-down stationary plinth with a
+    larger 600–1000-note cashbox, mains + UPS and geofence. Use a powder-coated steel/aluminium cash
+    module inside an attractive ABS or wood-veneer shell; the validator's lockable removable cashbox is the
+    secured cash store (staff swap with a key — the electronics never touch the cash path).
+
+
+ 2.5 Indicative component cost (per unit, prototype volume)
+ Component                                 Choice                                       Approx. cost
+
+ Note validator + cashbox                  ITL NV9 USB+ (300-note clip cashbox)         $200–300 (R3,700–5,600)
+
+ Coin acceptor (optional)                  Games For Africa R5 / Leobot 12 V            R380–639 ($21–35)
+
+ Controller                                ESP32 dev module                             R100–200 ($6–11)
+
+ Cellular module                           SIM7600E-H Cat-4 (SIM800L 2G fallback)       ≈R900–1,500 [est]
+
+ IoT SIM + data                            M2M multi-network SIM                        ~R30–80 / month
+
+ Power: 12V battery/UPS + DC-DC            LiFePO4/SLA + buck converters                R600–1,200 ($35–70)
+
+ Sensors (reed/Hall, IR, accel)            misc                                         R150–400 ($8–22)
+
+ Enclosure + lockable cash module + lockcustom steel/ABS                                R800–2,500 ($45–140)
+
+ Cabling, PCB/proto, connectors            misc                                         R200–500
+
+ Indicative hardware BOM / unit            (notes-only build lands at the low end)      ≈ R7,000–13,000 (~$400–730)
+
+
+ Note: the ~R7k–13k figure above is hardware-only at single-unit pricing; the fuller build (Section 5) adds
+ compute, GPS, assembly and margin to reach the ~R13k–17.5k headline.
+
+ Sources — Hardware
+ • SARB Banknotes / Coins / Currency Booklet — resbank.co.za/.../banknotes-and-coin
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                     Page 5
+ • Innovative Technology NV9 USB+ / NV200 — innovative-technology.com/.../products
+ • ITL NV9 USB quick-start (specs, protocols, power) — eurocoin.ro/.../NV9USB-quick-start-manual-section.pdf
+ • GVV (SA cash-handling supplier, Boksburg) — gvv.co.za
+ • Games For Africa R5 coin acceptor — gamesforafrica.co.za; Leobot 12V module — leobot.net
+ • SIM7600E-H (Micro Robotics) — robotics.org.za/W14952; NB-IoT status SA — flickswitch / digitalmatter.com
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                               Page 6
+ 3. Software architecture & Churpay integration
+
+ 3.1 Churpay — what is confirmed, and the gap
+ Churpay is confirmed from its official site as a 'Giving App & Church Operating System' with two products:
+ ChurPay (the giving app — digital tithes, offerings, donations) and ChurPay Growth (a church operating
+ system spanning operations, finance, people, attendance, volunteers, events and reporting). Beyond this,
+ public information is very thin: the site is a JavaScript single-page app, and there is no public API, developer
+ documentation, sandbox, published payment-method list, fee schedule or settlement detail.
+ Subdomains such as api/docs/developers.churpay.com do not resolve, and churpay.co.za is blank [V].
+
+  Open risk — Churpay integration surface is undocumented
+  Treat Churpay integration as an unknown to be established directly with Churpay: request API / webhook docs,
+  sandbox credentials, the authentication model and the settlement/payout flow under NDA. Do not assume a public
+  API exists. Design the device's integration layer to be payment-platform-agnostic so it can sync to Churpay via
+  whatever interface they provide (most likely REST + webhooks, per SA fintech norms) or fall back to a direct SA
+  gateway.
+
+
+
+ 3.2 SA payment gateways / payout APIs (the digital side & settlement)
+ A bill validator's cash is physical — no gateway 'processes' it. Gateways matter for (a) digital giving running
+ alongside cash on the same basket, and (b) disbursing reconciled cash totals into church bank accounts. For
+ programmatic payouts and split payments (one device serving multiple funds or churches), Stitch and Peach
+ Payments stand out.
+
+ Provider             Dev API / webhooks               Payouts / disbursement                  Fit for this project
+
+ Stitch               Yes — API-first, test creds      Strong: instant/bulk payouts 24/7, splits, Best
+                                                                                                  refunds
+                                                                                                       for money movement &amp; reconciliation
+
+ Peach Payments       Yes — orchestration, tokens      Free daily payouts, split payments      Multi-church / multi-fund routing
+
+ Paystack SA          Yes — strongest DX in SA         Free settlements                        Clean card/EFT API
+
+ Ozow                 Yes — instant EFT                EFT-centric (~1.5%)                     Donors preferring bank transfer
+
+ Yoco                 Yes                              Standard (~2.7% ex VAT)                 Omnichannel card machine + online
+
+ PayFast / SnapScanYes / QR                            Payout ~R8.70 / QR giving               Established; QR consumer giving
+
+
+ Standard SA engineering guidance: never trust the redirect 'success' URL — rely on webhooks plus
+ idempotency keys and queue failed webhooks so load-shedding doesn't lose events.
+
+
+ 3.3 Reference device-to-cloud architecture
+ • Transport: MQTT/TLS as primary (2-byte header, persistent sessions, last-will presence); reserve REST for
+    the cloud-side API and OTA file download via pre-signed URLs.
+ • Ledger & idempotency: every accepted note/coin = an immutable, append-only ledger entry with a
+    device-generated unique transaction ID. Because QoS 1 can deliver twice, idempotency is a product
+    requirement — dedupe on-device (NVM) and server-side by the same ID.
+ • Offline queueing: a persistent on-device ring buffer records every cash event while disconnected and flushes
+    before resuming live reporting. Acknowledge cash to the giver on validator-accept, never on network — log
+    locally, sync later.
+ • OTA: AWS-IoT-style agent with control plane over MQTT and signed firmware downloaded over HTTPS; verify
+    signatures on-device before applying.
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                                   Page 7
+ • Device identity: X.509 client certificates with mutual TLS, unique per device, provisioned at manufacture
+    (individual enrolments, never a shared key) — the standard for money-handling IoT.
+
+
+ 3.4 Receipts, donor identity & reporting
+ The device emits a record per accepted note (or per session) with device ID, timestamp, denomination, running
+ session total, fund designation and a unique receipt/transaction number. Anonymous cash is the default; a
+ donor can optionally upgrade a contribution to an attributable one (tap a member card, scan a QR, or enter a
+ code on the basket UI) to enable Section 18A receipting. Critically, the data model must separate anonymous
+ cash totals (counted, reconciled, deposited — but not 18A-receiptable) from attributed donations (cash
+ linked to an identified donor, or digital gifts) that can generate compliant 18A certificates and feed the bi-annual
+ IT3(d) return (see Section 4.5).
+
+
+ 3.5 Reconciliation — validator total vs bank deposit
+ The device is the machine-verified count that church internal-control best practice already recommends
+ attaching to every offering count sheet — a tamper-resistant, timestamped, denomination-level record
+ independent of handwritten totals. The recommended flow chains two variance checks:
+
+  Step     Event                                  Control
+
+    1      Validator total (machine truth)        Device-recorded, idempotent, signed, synced to ledger
+
+    2      Physical removal / recount             Two authorised people (or CIT); compare to recorded total → variance check A (machine vs physical
+
+    3      Bank deposit                           Manual, or via partnered smart-safe/CIT for provisional credit + risk transfer; capture slip/reference
+
+    4      Bank credit match                      Reconcile bank credit (statement import / API) vs deposit → variance check B (physical vs bank)
+
+    5      Variance log                           Any non-zero variance raises an exception with audit trail (who/when/amount)
+
+
+ Model to mirror: SA's smart-safe ecosystem (Cash Connect, Deposita, FNB Cash Solutions SmartBox)
+ already solves this exact problem — the device records the validated deposit, the bank/CIT provider gives
+ near-real-time provisional credit with risk transfer at deposit, and CIT later collects the physical cash.
+ Partnering with such a provider for the banking leg lets the oBasket focus on capture + Churpay sync while
+ inheriting a proven settlement pipeline.
+
+ Sources — Software & integration
+ • Churpay (official positioning) — churpay.com, churpay.com/growth
+ • Stitch payouts/API — stitch.money/payouts; SA gateway reviews — sashares.co.za, rebill.co.za
+ • IoT/MQTT/OTA/mTLS — aws.github.io/ota-for-aws-iot-embedded-sdk; learn.microsoft.com/azure/iot-dps
+ • SA smart safes — connected.co.za/cash-connect, deposita.co.za, standardbank.co.za cash solutions
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                                  Page 8
+ 4. South African regulation & compliance
+
+  The eight things that actually bind you
+  1. No SARB type-approval exists for note acceptors — but reject logic must handle counterfeit + dye-stained notes
+  and multiple co-circulating designs. 2. A plain church/NPO is not an 'accountable institution' (no
+  cash-threshold-reporting duty) — the load-bearing question is the platform's status. 3. Cash-threshold-report trigger
+  is R49,999.99, and the duty sits with the bank, not the church. 4. POPIA fully applies to donor data. 5. Section 18A
+  receipting + IT3(d) reporting is the most build-critical surface. 6. A church is not automatically tax-exempt (PBO, 18A
+  and NPO are three separate approvals). 7. 2023 AML amendments made NPO registration mandatory for
+  cross-border givers. 8. Moving the cash is the hidden cost & risk centre (PSIRA-regulated CIT, ~1.4–2.6% deposit
+  fees).
+
+
+
+ 4.1 SARB — cash & banknote rules
+ • No SARB certification scheme for acceptors was found (the only machine approval SARB runs is for
+    dye-staining Currency Protection Devices). Confirm this negative directly with SARB Currency Management
+    before relying on it.
+ • Authentication standard is 'Look, Feel and Tilt'; counterfeit prevalence benchmark is below 12 ppm —
+    useful for tuning false-accept tolerance.
+ • Dye-stained notes must be rejected (no value, proceeds of crime) — build explicit reject logic. Detected
+    counterfeits must not be passed on (a criminal offence) and should be reported to SAPS.
+ • 2023 'Big 5' upgraded series launched 3 May 2023; dimensions unchanged vs 2012; no demonetisation, so a
+    validator must recognise at least two designs per denomination plus legacy.
+ • Defacing / reproduction is restricted under the SARB Act (forging up to 15 yrs). Rendering any note imagery
+    on a UI needs SARB permission + a disclaimer — and SARB docs disagree on the exact disclaimer wording,
+    so confirm before displaying note images.
+
+
+ 4.2 FICA / FIC Act — AML obligations
+ Question                                     Finding
+
+ Is a church an accountable institution?      No — churches/NPOs are not in Schedule 1; the Dec 2022 amendments did not add them.
+
+ Cash Threshold Report (CTR) threshold        R49,999.99 — cash of R50,000+ reported within 3 days via goAML, by the BANK, not the church.
+
+ Who files CTRs?                              Only accountable (Sch 1) + reporting (Sch 3) institutions. An ordinary church has no s28 CTR duty.
+
+ Suspicious Transaction Report (s29)          Applies to ANY person carrying on a business (incl. a church) — file within 15 working days. This is the o
+
+
+  Key legal uncertainty — the platform's FICA status
+  Whether Churpay / the platform is an accountable institution depends on what it does. If it provides
+  payment/transfer, e-money or crypto-asset services it could fall into Schedule 1 (e.g. as a CASP or payment
+  category), triggering the full goAML / RMCP / CDD / CTR / STR suite. If it merely routes giving through a licensed
+  PSP/bank (itself the accountable institution), it may not be directly listed. Requires a legal opinion against the
+  specific product design.
+
+
+
+ 4.3 POPIA — donor data
+ • Enforced since 1 July 2021; fines up to R10m and up to 10 yrs imprisonment.
+ • Donations can usually be processed without consent via contract necessity (s11(1)(b)) or legitimate interest
+    (s11(1)(f)); if consent is relied on, the responsible party bears the burden.
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                                Page 9
+ • A written operator agreement (DPA) between the church (responsible party) and the platform/vendor
+    (operator) is mandatory — build it into onboarding.
+ • Breach notification (s22) to both the Regulator and affected data subjects, with no severity threshold; an
+    online reporting channel was introduced Aug 2025 — verify the live portal.
+ • An Information Officer (default: the senior pastor/head) must be registered with the Regulator before acting.
+    Transactional receipts are not direct marketing, but fundraising appeals are (need consent/opt-out).
+ • Flag: a faith context capturing religious-belief data, or any children's data, triggers the stricter
+    special-information regime (ss26–35).
+
+
+ 4.4 NPO / church status — three separate approvals
+ NPO registration (Dept of Social Development) ≠ PBO/tax-exempt status (SARS s30) ≠ Section 18A approval
+ (SARS). A church is not automatically tax-exempt and must apply for each. NPO registration is generally
+ voluntary, but the General Laws (AML/CTF) Amendment Act (NPO provisions effective 1 April 2023) made it
+ mandatory for NPOs that donate to or operate outside South Africa, and added office-bearer
+ disclosure/disqualification rules. PBO status requires ≥3 unconnected fiduciaries, non-distribution and a
+ dissolution clause.
+
+
+ 4.5 Section 18A tax receipts — the build-critical surface
+ Only SARS-approved s18A organisations may issue valid tax-deductible receipts (donor deduction capped at
+ 10% of taxable income). SARS supplies no template — the platform must generate compliant receipts carrying
+ all mandatory fields:
+
+ Base fields (s18A(2)(a))                                          Donor fields mandatory from 1 Mar 2023 (Notice 3082)
+
+ s18A/PBO reference number                                         Nature of donor (natural / company / trust)
+
+ Date donation received                                            Donor ID type + country of issue
+
+ Name + address of the organisation                                Donor ID / registration / trust number
+
+ Name + address of donor                                           Donor income tax reference number
+
+ Amount (cash) / nature + value (in-kind)                          Donor contact number + email
+
+ Unique receipt number                                             Donor trading name (if different)
+
+ Certification of sole use for s18A objects                        —
+
+
+  Most important compliance flag — Notice 6762, effective 1 March 2026
+  Notice 6762 (GG 53589, 24 Oct 2025) prescribes further mandatory receipt fields (likely making the donor
+  income-tax reference number mandatory and adding in-kind detail). Because today is June 2026, this is already the
+  operative regime for 2026/2027 — pull the exact 6762 field schedule before finalising the receipt data model (the
+  full list was not extracted in this pass).
+
+
+ IT3(d) reporting: all s18A-approved orgs must submit third-party data on every receipt issued (or a null
+ declaration) — eFiling (≤50 receipts), HTTPS or Connect Direct for higher volumes; bi-annual (Oct) and annual
+ (May) cycles. Design the data model so issued receipts export in IT3(d) format from day one. Invalid receipts
+ cost the donor the deduction and can make donated amounts taxable income of the organisation.
+
+
+ 4.6 Cash-in-transit & deposit logistics
+ • CIT is PSIRA-regulated (PSIR Act 56 of 2001) — rendering a cash-in-transit security service requires
+    registration. If the platform moves cash on behalf of churches (a third party), that may constitute a CIT service
+    → confirm PSIRA applicability before designing a collection-logistics service.
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                     Page 10
+ • Heist risk is severe: 180–200+ CIT robberies a year, increasingly violent — minimise on-site cash dwell and
+    use regulated CIT or smart-safe providers.
+ • Bank cash-deposit fees ~1.4–2.6% per R100 (ATM), higher at branch and much higher for coin — a direct
+    structural margin cost on every rand of cash (verify current bank rates).
+ • Standard vehicle insurance does not cover cash cargo — Goods/Cash-in-Transit cover is needed. Banks apply
+    CDD and may require source-of-funds for large/unusual cash deposits.
+
+ Sources — Regulation & compliance
+ • SARB — Use of banknotes; Upgraded Currency FAQ (2023); SARB Act 90 of 1989 — resbank.co.za
+ • FIC — CTR/STR FAQs, Schedule 1; Treasury CTR notice (R49,999.99) — fic.gov.za, treasury.gov.za
+ • Information Regulator — POPIA hub, s22 fact sheet (2025), IO guidance — inforegulator.org.za
+ • SARS — s18A application, Basic Guide IT17, Notices 3082 / 6762 / 3631, IT3(d) — sars.gov.za
+ • PSIRA Act; SABRIC Crime Stats 2024; bank pricing (Capitec/Standard Bank/Absa) — psira.co.za, sabric.co.za
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                               Page 11
+ 5. Business model, BOM costing & rollout
+
+ 5.1 Full unit cost (prototype / low volume, qty 1–10)
+        Line item                                                       Low (ZAR)         High (ZAR)     Tag
+
+        Banknote validator (generic low → ITL NV9+ w/ cashbox)               6,475              8,325    V
+
+        Coin acceptor (Leobot → Communica ALX-6 programmable)                  703              1,225    V
+
+        Main compute — Raspberry Pi 4 4GB → Pi 5 8GB                         1,973              3,420    V
+
+        Secondary MCU — ESP32 (acceptor I/O, tamper, sensors)                  115                250    V
+
+        Cellular modem — SIM7600G-H 4G Cat-4 HAT (+GNSS)                     1,213              1,500    V
+
+        SIM + data (provisioning month) — M2M SIM                               50                149    E/V
+
+        Battery / UPS (Li-Ion HAT → 18650 dual-cell)                           400                750    V
+
+        microSD (32–64GB)                                                      120                280    E
+
+        Enclosure — lockable secure metal/ABS housing                          600              1,800    E
+
+        Presence + IR break-beam sensors                                        80                200    E
+
+        Load cell + HX711 (cash-level / weight)                                 90                200    E
+
+        Tamper switch + GPS (u-blox NEO-8)                                     100                350    V/E
+
+        PSU + DC-DC (5V/5A + 12V acceptor rail)                                200                450    V/E
+
+        Wiring, connectors, mounting, PCB/proto                                200                450    E
+
+        Assembly / labour (~2–4 hrs SA technician)                             600              1,500    E
+
+        HEADLINE PER-UNIT BOM                                              ≈ 13,000           ≈ 17,500
+
+ • Lean build (Pi 4, generic validator, basic UPS): ~R11,500–13,500 (~$620–730). Mid/typical:
+    ~R14,000–17,500 (~$760–945). Premium/ruggedised: ~R18,000–22,000+.
+ • At production volume (100–1,000+) expect a 30–50% BOM reduction via direct importing (SA resellers add
+    ~25–60% over landed cost), bulk validator sourcing and a single custom PCB replacing dev boards/HATs.
+ • Connected-hardware gross margins run 30–50%; on a ~R10,000 production BOM a sustainable sell price is
+    ~R16,000–22,000 (covering margin, warranty reserve, certification, logistics, channel).
+ • Recurring (not BOM): ~R50–200/month IoT data + managed SIM. Compliance: ICASA type-approval for the
+    cellular modem; validators must carry current ZAR firmware/datasets.
+
+
+ 5.2 Local SA sourcing & manufacturing
+ Contract electronics / box-build: Procircuit or Projects Concern for pilot batches → Microtronix or Production
+ Logix (ISO 9001/AS9100, IPC Class 3) for production; also Tellumat, Omnigo. Enclosure: Akhani 3D /
+ PrecisionFab / Protolabs (Hubs) for prototypes → Calibre Plastics / Cobra Mouldings (injection moulding, post
+ freeze) and World Power Products / Schipper Steel (secure sheet-metal). Components: RS Components SA,
+ Communica, Mantech, Micro Robotics, Netram, DIY Electronics. Validators/coin acceptors (narrow SA
+ market): GVV (Boksburg) is the primary local source (ICT/NRI bill validators, recyclers, coin
+ acceptors/hoppers); Vending Solutions offers ZAR re-programming/upgrade. Decide the interface protocol
+ (MDB vs RS232/ccTalk/pulse) early — it dictates MCU integration.
+
+
+ 5.3 SA church market context
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                               Page 12
+ • 85.3% of South Africans are Christian (Stats SA Census 2022); the Zion Christian Church is the single
+    largest body (4,000+ parishes). No authoritative national congregation count exists — market sizing must be
+    built bottom-up by denomination [V/gap].
+ • Cash is declining but dominant where it counts: cash at POS fell from 79% (2018) to 72% (2024), yet ~90%
+    of informal enterprises are cash-only (only ~4% of informal transactions are card) — the device's core
+    opportunity.
+ • PayShap (launched Mar 2023) is the cost moat: ~45m transactions/month by late 2025, ~80% under R500 —
+    exactly the offering/tithe band — at near-zero cost vs 2.5–3.2% on cards.
+ • Existing SA givers' fees (the pricing ceiling to beat): Ozow ~1.5%, SnapScan ~2.55–2.95% (has a church
+    product), Yoco ~2.5–2.95%, Zapper 2.9% — none solve physical cash.
+
+
+ 5.4 Revenue model & comparables
+ Avoid the 'free hardware funded by interchange' (Square) model here: cash donations generate no interchange
+ to recoup a high BOM. Favour a capital-light hybrid — a low-cost-outright or refundable-deposit lease with a
+ small recurring connectivity fee and a ratcheting transaction percentage, mirroring Yoco's SA template (e.g.
+ device R349–R1,099 + ~R49/mo + 2.5–2.95%).
+
+ Comparable                      Model                             Fee                         Note
+
+ tithe.ly Terminal/kiosk         Free platform, give-mode kiosk    2.9%+$0.30 card; 1%+$0.30 ACH
+                                                                                               Software-led
+
+ Givelify                        Free, monetised on fee            2.9%+$0.30                  $0 subscription
+
+ Pushpay                         SaaS + fee, enterprise            ~2.9%+$0.30                 $199–1,500+/mo [est]
+
+ Payaz GivingStation (UK)        Kit + Give A Little + SumUp       SumUp 1.1–1.95%             SIM £3.50/mo
+
+ DipJar                          Device + sub + %                  3.5%+$0.30                  CEASED donation processing 2025
+
+ GoodBox (UK)                    Contactless boxes + SaaS          n/a                         Restructured 2022 (NOT acquired by Payaz)
+
+
+ Cautionary correction: hardware-heavy donation businesses have a poor survival record (DipJar ceased
+ processing in 2025; GoodBox was restructured) — reinforcing a capital-light hardware + software-fee model.
+ The dominant donation model globally is $0 monthly + % on the rail + a donor-covered-fee option.
+
+
+ 5.5 Pilot & go-to-market
+ Canonical model: the Church of England contactless rollout went 2017 trial → 2021 four structured diocesan
+ pilots → 2,200+ churches and ~£4m raised. The lesson: pilot with a few denomination-level networks, then
+ scale through the body, not church-by-church.
+ • Pilot shape: 8–15 deliberately mixed sites (2–3 megachurches, several mid-size urban, 2–3
+    rural/low-connectivity to stress-test offline mode), over a 12-month church calendar to capture peak giving
+    (Christmas/Easter/conferences). Pair each site with a giving advisor + trained stewards — staffing the device
+    early materially lifts adoption.
+ • Metrics: cash vs baseline, digital collected, avg gift vs cash (hypothesis ~3x), device uptime, offline-sync
+    success, reconciliation accuracy/shrinkage, cash dwell time, tamper incidents, days-to-ROI. Test pricing
+    variants in parallel (flat rental vs % vs hybrid; plus a per-event rental SKU for conferences/festivals).
+ • Channels: SACC umbrella + large centralised bodies (AFM, Assemblies of God, Full Gospel) and
+    megachurches (Rhema, Hillsong SA); integrate PayShap rails/QR alongside the cash slot; position as a
+    hardware front-end syncing cash + contactless into the church ledger / Churpay.
+ • Funding ladder: TIA (prototype R&D) → AlphaCode / Startupbootcamp AfriTech → IDC (manufacturing) /
+    SEFA (SME loans); local-manufacturing & job-creation angles strengthen DFI applications.
+
+ Sources — Business & rollout
+ • BOM pricing — pishop.co.za, communica.co.za, leobot.net, geewiz.co.za, sinoarcade.com
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                      Page 13
+ • SA manufacturing — microtronix.co.za, prologix.co.za, procircuit.co.za, gvv.co.za, vendingsolutions.co.za
+ • Market — Stats SA Census 2022 (P0301); PayShap (techfinancials, africanenda); SnapScan/Yoco pricing
+ • Comparables — yoco.com/za/pricing, get.tithe.ly, givelify.com, pushpay.com, payaz.com; CofE — churchofengland.org
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                       Page 14
+ 6. Consolidated risk register & open questions
+
+      #    Risk / open question                  Why it matters                  Action
+
+      1    Validator ZAR currency dataset unconfirmed
+                                             No  ZAR set = no product            Confirm with ITL / GVV before committing to a validator
+
+      2    Churpay API &amp; settlement model
+                                           Integration
+                                              undocumented
+                                                       cannot be finalised       Obtain API/webhook docs + sandbox + payout flow under NDA
+
+      3    Platform's FICA / payment-services status
+                                              Drives the whole AML burden        Formal legal opinion against the specific product design
+
+      4    Section 18A Notice 6762 field set (eff. 1
+                                               Already
+                                                     Mar 2026)
+                                                        operative; receipts must Pull
+                                                                                comply6762 schedule, finalise receipt data model
+
+      5    PSIRA applicability to cash-collection
+                                                Third-party
+                                                  logistics cash transport may need
+                                                                                 Confirm
+                                                                                    registration
+                                                                                          with PSIRA / counsel before a collection service
+
+      6    Bank cash-deposit fees ~1.4–2.6% + CIT
+                                            Structural
+                                                  risk margin + safety cost      Model into unit economics; convert cash→digital, minimise dwell
+
+      7    Load-shedding + patchy connectivityField reliability                  Battery/UPS + offline queue as the normal case (designed in)
+
+      8    SARB note-image disclaimer wording
+                                            UI legal compliance                  Confirm exact wording with SARB before showing note imagery
+
+      9    POPIA breach channel changed (Aug
+                                           Incident
+                                             2025) workflow                      Verify live reporting portal; register Information Officer
+
+
+
+ 7. Recommendations & suggested next steps
+
+ Recommended reference build
+ ITL NV9 USB+ validator (lockable cashbox) over SSP → ESP32 controller → SIM7600 LTE with 2G fallback →
+ MQTT/TLS + on-device offline queue → battery/UPS sized for load-shedding. Notes first, coins optional.
+ mTLS device identity, signed OTA, append-only idempotent ledger, and a platform-agnostic integration layer
+ that syncs to Churpay (or a fallback SA gateway). Separate anonymous cash totals from donor-attributed,
+ 18A-receiptable gifts.
+
+
+ Sequenced next steps
+ • Weeks 0–4 — close the three gating items: validator ZAR dataset (ITL/GVV); Churpay API + settlement
+    (NDA); legal opinion on FICA/payment-services status.
+ • Weeks 4–10 — bench prototype: NV9 + ESP32 + SIM7600 + offline buffer; prove note capture, MQTT sync,
+    reconciliation ledger and a mock Churpay/Stitch payout.
+ • Weeks 8–14 — compliance & data model: implement the Section 18A receipt schema (incl. Notice 6762
+    fields) and IT3(d) export; POPIA DPA + Information Officer registration; ICASA type-approval path for the
+    modem.
+ • Weeks 12–20 — pilot-ready unit & enclosure: secure lockable cash module, tamper/anti-theft, battery sizing;
+    partner with a smart-safe/CIT provider for the banking leg.
+ • Months 5–17 — 8–15 site pilot across mixed church profiles, testing pricing variants and tracking the metric
+    set in 5.5; then scale through denomination networks.
+
+
+  Bottom line
+  The oBasket is technically buildable now and commercially differentiated — no competitor accepts physical cash.
+  Success hinges less on engineering than on closing three external dependencies (validator ZAR support, Churpay's
+  API, and the platform's regulatory status) and on an economic model that digitises cash at the point of giving rather
+  than carrying it. Build capital-light, design for power and connectivity failure as normal, and treat Section 18A/IT3(d)
+  and POPIA as first-class product requirements from day one.
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                                               Page 15
+ Methodology & limitations
+ This report synthesises parallel multi-source web research across hardware, software/integration, SA
+ regulation and business/rollout, drawing on primary sources (SARB, SARS, FIC, the Information Regulator,
+ DSD, PSIRA, Treasury) and live vendor/distributor pages, cross-checked for consistency. [V] figures are
+ verified from a live primary/vendor source; [E] figures are engineering estimates or category averages and
+ should be confirmed before external use. Vendor-reported giving-uplift multiples (e.g. ~3x, +17–32%) are not
+ independently verified. Prices move and SA tax/AML rules change frequently — re-verify all figures, fees and
+ statutory field sets against primary sources before relying on them. This document is research and engineering
+ guidance, not legal, tax or financial advice.
+
+
+ Churpay — oBasket Smart Giving Basket · Internal deep-research report · 30 June 2026
+
+
+
+
+Churpay · oBasket Deep-Research Report — Confidential / Internal                                         Page 16
+

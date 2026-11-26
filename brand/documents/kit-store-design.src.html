@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churpay Store Design</title>
+<style>
+{{PORTAL_CSS}}
+/* Store-only pieces, built from the portal's tokens and the sunset palette */
+.scr{display:none}.scr.on{display:block}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.design-note{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--muted);background:var(--card);border:1px dashed #E7C9B8;border-radius:16px;padding:10px 14px;margin:0 0 14px}
+.design-note b{color:var(--ink);font-weight:600}
+.design-note i{color:#E07A5F;font-size:16px;margin-top:1px}
+/* Sunday map */
+.map{padding:0;overflow:hidden}
+.map-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 0}
+.map-head h3{margin:0}.map-head .sub{margin-top:2px}
+.map svg.scene{display:block;width:100%;height:auto}
+.pin{cursor:pointer}.pin circle.ring{transition:r .15s}
+.pin:hover circle.ring,.pin.on circle.ring{r:17}
+.pin.on circle.dot{fill:#3D405B}
+.zones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 20px 20px}
+.zone{border-radius:16px;background:var(--page);padding:12px 14px;display:grid;gap:4px;cursor:pointer;border:2px solid transparent;text-align:left;font:inherit;color:inherit}
+.zone.on{background:#fff;border-color:#E07A5F}
+.zone .zn{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px}
+.zone .zn span{width:22px;height:22px;border-radius:50%;background:#E07A5F;color:#fff;display:grid;place-items:center;font-size:11.5px}
+.zone small{font-size:11.5px;color:var(--muted)}
+.zone .stw{justify-self:start;margin-top:2px}
+/* kit tiles */
+.kits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kit{display:grid;grid-template-rows:auto 1fr;padding:0;overflow:hidden;cursor:pointer}
+.kit .art{background:var(--art-pale2);height:170px;display:grid;place-items:center;position:relative}
+.kit .art svg{height:140px;width:auto}
+.kit .art .where{position:absolute;left:12px;top:12px;background:#fff;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:500;color:#A84B34}
+.kit .bd{padding:14px 16px 16px;display:grid;gap:4px;align-content:start}
+.kit h3{margin:0;font-size:15px}
+.kit .bd small{color:var(--muted);font-size:12px}
+.kit .buy{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.kit .buy b{font-size:17px;font-weight:600}
+.kit.mine .art{background:#E3F1EE}
+/* kit page */
+.kitpage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.stage{padding:0;overflow:hidden}
+.stage .room{background:linear-gradient(#FBF0E6 0 72%,#EAE4D9 72%);height:380px;position:relative;display:grid;place-items:center}
+.stage .room svg.big{height:330px;width:auto;position:relative;z-index:1}
+.stage .room .table{position:absolute;left:8%;right:8%;bottom:16%;height:16px;background:#A9754F;border-radius:6px}
+.stage .room .lbl{position:absolute;left:16px;top:16px;background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:500}
+.stage .ctrls{padding:16px 20px 20px;display:grid;gap:14px}
+.ctrl b{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.chips button.on{background:var(--action);color:#fff;border-color:transparent}
+.sw{display:flex;gap:8px}
+.sw button{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.sw button.on{box-shadow:0 0 0 2px var(--action)}
+.stepper{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff}
+.stepper button{width:36px;height:32px;border:0;background:#fff;font-size:16px;cursor:pointer;color:var(--ink)}
+.stepper span{min-width:44px;text-align:center;font-weight:600;font-size:13px}
+.real{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.real img{width:100%;height:76px;object-fit:cover;border-radius:12px;display:block}
+.pricebar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.pricebar .close-num{margin:0}
+/* timeline */
+.track{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0 6px}
+.track div{display:grid;gap:6px;font-size:11.5px;color:var(--muted)}
+.track i{display:block;height:8px;border-radius:4px;background:#F6DCC8}
+.track .done i{background:#E07A5F}.track .now i{background:linear-gradient(90deg,#E07A5F 50%,#F6DCC8 50%)}
+.track .done,.track .now{color:var(--ink);font-weight:500}
+/* roll gauge */
+.roll{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+.roll svg{width:150px;height:auto}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--page);border-radius:16px;padding:12px 14px;margin-top:12px}
+.toggle b{font-size:13px;font-weight:600}.toggle small{display:block;font-size:11.5px;color:var(--muted)}
+.sw-toggle{width:44px;height:26px;border-radius:999px;background:#09A895;position:relative;flex:0 0 auto;border:0;cursor:pointer}
+.sw-toggle::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:right .15s}
+.sw-toggle.off{background:#C9CFD3}.sw-toggle.off::after{right:21px}
+.foot-note{font-size:12px;color:var(--muted);margin:12px 4px 0;max-width:92ch}
+@media (max-width:1100px){.kits{grid-template-columns:1fr 1fr}.zones{grid-template-columns:1fr 1fr}.kitpage{grid-template-columns:1fr}}
+@media (max-width:640px){.kits,.zones{grid-template-columns:1fr}.track{grid-template-columns:repeat(5,minmax(0,1fr))}.track div{font-size:10.5px}.roll{grid-template-columns:1fr}.stage .room{height:300px}.stage .room svg.big{height:250px}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<!-- Store drawings in the sunset style: navy #3D405B, terracotta #E07A5F, sand #F2CC8F, cream #EAE4D9, sky #CFE5F2 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="qrp" viewBox="0 0 21 21"><path d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0zM2 2v3h3V2zM16 2v3h3V2zM2 16v3h3v-3zM9 0h2v2H9zM9 3h1v3H9zM11 5h2v2h-2zM8 8h3v1H8zM13 8h2v3h-2zM16 9h3v2h-3zM9 10h2v2H9zM8 13h2v2H8zM11 12h3v2h-3zM15 13h2v2h-2zM18 13h3v1h-3zM9 16h3v2H9zM13 16h2v3h-2zM16 17h2v2h-2zM19 16h2v5h-2zM9 19h3v2H9zM0 9h2v2H0zM3 8h3v2H3zM5 11h2v2H5z"/></symbol>
+  <symbol id="kit-stand" viewBox="0 0 120 124">
+    <ellipse cx="60" cy="116" rx="42" ry="5" fill="#EAE4D9"/>
+    <path d="M30 104h60l-6 8H36z" fill="#B9D9EC"/>
+    <rect x="33" y="10" width="54" height="96" rx="5" fill="#CFE5F2" opacity=".7"/>
+    <rect x="38" y="15" width="44" height="86" rx="3" fill="#fff"/>
+    <rect class="band" x="38" y="15" width="44" height="17" rx="3" fill="#E07A5F"/>
+    <circle cx="46" cy="23.5" r="4" fill="#fff"/><path d="M46 21v5M44 23h4" stroke="#E07A5F" stroke-width="1.2"/>
+    <rect x="53" y="20" width="24" height="3" rx="1.5" fill="#fff"/><rect x="53" y="25" width="15" height="2.5" rx="1.2" fill="#fff" opacity=".7"/>
+    <g fill="#3D405B"><use href="#qrp" x="47" y="38" width="26" height="26"/></g>
+    <rect x="45" y="70" width="30" height="3.5" rx="1.7" fill="#3D405B"/>
+    <path d="M55 82a7 7 0 0 1 10 0M52 79a11 11 0 0 1 16 0" fill="none" stroke="#E07A5F" stroke-width="2" stroke-linecap="round"/><circle cx="60" cy="85" r="1.8" fill="#E07A5F"/>
+    <rect x="47" y="92" width="26" height="2.5" rx="1.2" fill="#5B5F7A" opacity=".45"/>
+  </symbol>
+  <symbol id="kit-lanyard" viewBox="0 0 120 124">
+    <ellipse cx="60" cy="118" rx="34" ry="4" fill="#EAE4D9"/>
+    <path d="M36 6 56 62M84 6 64 62" stroke="#E07A5F" stroke-width="8" stroke-linecap="round"/>
+    <path d="M36 6 56 62M84 6 64 62" stroke="#C25E45" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>
+    <rect x="54" y="58" width="12" height="9" rx="2" fill="#5B5F7A"/>
+    <rect x="34" y="64" width="52" height="50" rx="6" fill="#fff" stroke="#EAE4D9" stroke-width="2"/>
+    <rect x="34" y="64" width="52" height="11" rx="6" fill="#3D405B"/><rect x="34" y="70" width="52" height="5" fill="#3D405B"/>
+    <rect x="52" y="68" width="16" height="2.5" rx="1.2" fill="#F2CC8F"/>
+    <circle cx="60" cy="86" r="7" fill="#8A5A3B"/><path d="M48 100c2-6 7-8 12-8s10 2 12 8z" fill="#F2CC8F"/>
+    <rect x="47" y="103" width="26" height="3.5" rx="1.7" fill="#3D405B"/><rect x="51" y="108.5" width="18" height="2.5" rx="1.2" fill="#E07A5F"/>
+  </symbol>
+  <symbol id="kit-banner" viewBox="0 0 100 150">
+    <ellipse cx="50" cy="144" rx="34" ry="4" fill="#EAE4D9"/>
+    <rect x="18" y="134" width="64" height="8" rx="4" fill="#3D405B"/>
+    <rect x="24" y="6" width="52" height="128" fill="#FBF0E6" stroke="#EAE4D9" stroke-width="2"/>
+    <rect x="22" y="4" width="56" height="5" rx="2.5" fill="#5B5F7A"/>
+    <rect class="band" x="24" y="9" width="52" height="26" fill="#E07A5F"/>
+    <path d="M50 28c-6-4-9-7-9-10a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-3 6-9 10z" fill="#fff"/>
+    <rect x="31" y="42" width="38" height="6" rx="3" fill="#3D405B"/><rect x="36" y="51" width="28" height="3" rx="1.5" fill="#5B5F7A" opacity=".5"/>
+    <g fill="#3D405B"><use href="#qrp" x="35" y="60" width="30" height="30"/></g>
+    <path d="M44 102a8 8 0 0 1 12 0M41 98a12 12 0 0 1 18 0" fill="none" stroke="#E07A5F" stroke-width="2" stroke-linecap="round"/>
+    <rect x="32" y="112" width="36" height="3" rx="1.5" fill="#5B5F7A" opacity=".5"/>
+    <path d="M24 122c10-6 20 4 28-2s16-4 24 0v12H24z" fill="#F2CC8F"/>
+  </symbol>
+  <symbol id="kit-kiosk" viewBox="0 0 150 150">
+    <ellipse cx="70" cy="144" rx="44" ry="5" fill="#EAE4D9"/>
+    <rect x="44" y="134" width="52" height="9" rx="4.5" fill="#3D405B"/>
+    <rect x="66" y="60" width="8" height="76" fill="#5B5F7A"/>
+    <rect x="36" y="10" width="68" height="54" rx="8" fill="#3D405B"/>
+    <rect x="42" y="16" width="56" height="42" rx="4" fill="#FBF0E6"/>
+    <circle cx="55" cy="31" r="7" fill="#8A5A3B"/><path d="M50 27c2-4 8-4 10 0" fill="#3D405B"/>
+    <rect x="66" y="26" width="24" height="3.5" rx="1.7" fill="#3D405B"/><rect x="66" y="32" width="16" height="2.5" rx="1.2" fill="#5B5F7A" opacity=".5"/>
+    <rect x="48" y="45" width="44" height="7" rx="3.5" fill="#09A895"/>
+    <rect x="102" y="104" width="44" height="5" rx="2" fill="#A9754F"/>
+    <rect x="108" y="84" width="32" height="20" rx="4" fill="#3D405B"/>
+    <rect x="112" y="72" width="24" height="14" fill="#fff" stroke="#EAE4D9"/>
+    <rect x="115" y="75" width="12" height="2.5" rx="1" fill="#3D405B"/><rect x="115" y="79.5" width="8" height="2" rx="1" fill="#E07A5F"/>
+    <circle cx="134" cy="96" r="2" fill="#09A895"/>
+  </symbol>
+  <symbol id="kit-roll" viewBox="0 0 130 100">
+    <ellipse cx="70" cy="92" rx="44" ry="4" fill="#EAE4D9"/>
+    <rect x="52" y="22" width="48" height="58" fill="#fff" stroke="#EAE4D9" stroke-width="2"/>
+    <ellipse cx="100" cy="51" rx="11" ry="29" fill="#F4F1DE" stroke="#EAE4D9" stroke-width="2"/>
+    <ellipse cx="100" cy="51" rx="4.5" ry="11" fill="#F2CC8F"/>
+    <path d="M52 22 8 30v50l44-0z" fill="#fff" stroke="#EAE4D9" stroke-width="2"/>
+    <g><rect x="14" y="36" width="32" height="18" rx="2" fill="#FBF0E6"/><rect x="17" y="40" width="14" height="3" rx="1" fill="#3D405B"/><rect x="17" y="46" width="10" height="2.5" rx="1" fill="#E07A5F"/><rect x="36" y="39" width="7" height="7" fill="#3D405B" opacity=".8"/></g>
+    <g><rect x="14" y="58" width="32" height="18" rx="2" fill="#FBF0E6"/><rect x="17" y="62" width="16" height="3" rx="1" fill="#3D405B"/><rect x="17" y="68" width="9" height="2.5" rx="1" fill="#E07A5F"/><rect x="36" y="61" width="7" height="7" fill="#3D405B" opacity=".8"/></g>
+  </symbol>
+  <symbol id="kit-bag" viewBox="0 0 140 110">
+    <ellipse cx="84" cy="104" rx="30" ry="4" fill="#EAE4D9"/>
+    <rect x="4" y="40" width="64" height="7" rx="3.5" fill="#A9754F"/><rect x="4" y="40" width="10" height="7" rx="3.5" fill="#8A5A3B"/>
+    <path d="M64 44c-2 30 4 54 20 56s22-26 20-56z" fill="#E07A5F"/>
+    <path d="M70 52c0 22 4 38 12 44" stroke="#C25E45" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <ellipse cx="84" cy="44" rx="20" ry="6" fill="none" stroke="#F2CC8F" stroke-width="4"/>
+  </symbol>
+  <symbol id="kit-cash" viewBox="0 0 110 120">
+    <ellipse cx="55" cy="114" rx="34" ry="4" fill="#EAE4D9"/>
+    <rect x="22" y="22" width="40" height="22" rx="2" fill="#F2CC8F" transform="rotate(-8 42 33)"/>
+    <rect x="26" y="34" width="44" height="22" rx="2" fill="#E8B96E" transform="rotate(5 48 45)"/>
+    <rect x="18" y="8" width="66" height="102" rx="5" fill="#F4F1DE" opacity=".85" stroke="#D3CBBD" stroke-width="2"/>
+    <rect x="18" y="8" width="66" height="12" rx="5" fill="#E07A5F"/>
+    <g fill="#3D405B"><rect x="28" y="66" width="2" height="14"/><rect x="32" y="66" width="1" height="14"/><rect x="35" y="66" width="3" height="14"/><rect x="40" y="66" width="1" height="14"/><rect x="43" y="66" width="2" height="14"/><rect x="47" y="66" width="1" height="14"/><rect x="50" y="66" width="3" height="14"/></g>
+    <rect x="28" y="86" width="44" height="3" rx="1.5" fill="#5B5F7A" opacity=".5"/><rect x="28" y="93" width="30" height="3" rx="1.5" fill="#5B5F7A" opacity=".5"/>
+    <text x="62" y="78" font-size="9" font-weight="700" fill="#3D405B" font-family="Figtree,sans-serif">1042</text>
+  </symbol>
+  <symbol id="kit-cards" viewBox="0 0 120 100">
+    <ellipse cx="60" cy="94" rx="40" ry="4" fill="#EAE4D9"/>
+    <rect x="24" y="20" width="62" height="66" rx="4" fill="#F4F1DE" transform="rotate(-10 55 53)"/>
+    <rect x="30" y="18" width="62" height="66" rx="4" fill="#FBF0E6" stroke="#EAE4D9" transform="rotate(4 61 51)"/>
+    <rect x="34" y="16" width="62" height="70" rx="4" fill="#fff" stroke="#EAE4D9" stroke-width="2"/>
+    <rect class="band" x="34" y="16" width="62" height="13" rx="4" fill="#E07A5F"/>
+    <g fill="#3D405B"><use href="#qrp" x="42" y="36" width="22" height="22"/></g>
+    <rect x="68" y="38" width="22" height="3" rx="1.5" fill="#3D405B"/><rect x="68" y="44" width="16" height="2.5" rx="1.2" fill="#5B5F7A" opacity=".5"/><rect x="68" y="50" width="19" height="2.5" rx="1.2" fill="#5B5F7A" opacity=".5"/>
+    <rect x="42" y="66" width="46" height="5" rx="2.5" fill="#E07A5F" opacity=".25"/>
+  </symbol>
+</defs></svg>
+
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Classic admin"><span class="ri"><i class="ti ti-arrow-back-up"></i></span><span class="rl">Classic</span></button><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+  <button type="button" class="active"><i class="ti ti-shopping-bag"></i> Store</button>
+  <button type="button"><i class="ti ti-adjustments"></i> Admin</button>
+</nav><span class="sp"></span><button type="button" class="chip" data-show="order"><i class="ti ti-shopping-bag"></i> <span data-count>Order · 0</span></button><div class="who"><i>TA</i><div><b>Thandi Admin</b><span>Grace Family Church · Soweto</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="store">
+  <div class="greet sun"><div><h1>Store</h1><p>Everything Grace Family Church needs for Sunday, printed with your own giving QR</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><div><b>Kids' labels · about 2 Sundays left</b><span>41 children checked in last Sunday · roll 2 of 2</span></div><button type="button" class="chip" data-show="labels">Send 2 rolls</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-greeter"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Store">
+    <button type="button" class="active sunset-on" data-show="sunday"><span class="ci"><i class="ti ti-building-church"></i></span><span class="qa-label">Your Sunday</span></button>
+    <button type="button" data-show="kit"><span class="ci"><i class="ti ti-qrcode"></i></span><span class="qa-label">Giving Kit</span></button>
+    <button type="button" data-show="order"><span class="ci"><i class="ti ti-shopping-bag"></i></span><span class="qa-label">Your order</span></button>
+    <button type="button" data-show="track"><span class="ci"><i class="ti ti-truck"></i></span><span class="qa-label">Orders</span><b class="sunset-count">1</b></button>
+    <button type="button" data-show="labels"><span class="ci"><i class="ti ti-repeat"></i></span><span class="qa-label">Labels on autopilot</span></button>
+    <button type="button" class="sunset-sub" data-show="owner"><span class="ci"><i class="ti ti-building-store"></i></span><span class="qa-label">Our side</span></button>
+    <button type="button" class="sunset-sub" data-show="build"><span class="ci"><i class="ti ti-tools"></i></span><span class="qa-label">How we build it</span></button>
+  </div>
+
+  <!-- ================= YOUR SUNDAY ================= -->
+  <div class="scr sunset-overview on" id="s-sunday">
+    <div class="design-note"><i class="ti ti-bulb"></i><span><b>Not a product grid.</b> The store opens on the church's own Sunday: four places in the building, what Churpay already knows is there, and what's missing. Every kit is sold for a place and a moment, not as a shelf item.</span></div>
+
+    <section class="card map">
+      <div class="map-head"><div><h3>Grace Family Church on a Sunday</h3><div class="sub">Tap a place to see what you have and what would help</div></div><div class="kpis two" style="margin:0;min-width:220px"><div><span>Sunday ready</span><b class="num">2 of 4</b></div><div><span>From Churpay</span><b class="num">Live</b></div></div></div>
+      <svg class="scene" viewBox="0 -24 960 354" role="img" aria-label="A church in cross-section with four places: the door, the seats, the kids' room and the counting room">
+        <rect y="-24" width="960" height="354" fill="#FBF0E6"/>
+        <rect y="-24" width="960" height="174" fill="#CFE5F2"/>
+        <g fill="#fff"><ellipse cx="120" cy="46" rx="34" ry="11"/><ellipse cx="142" cy="38" rx="22" ry="11"/><ellipse cx="800" cy="40" rx="30" ry="10"/><ellipse cx="822" cy="33" rx="20" ry="10"/></g>
+        <rect y="292" width="960" height="38" fill="#EAE4D9"/>
+        <!-- building -->
+        <path d="M60 120 480 40 900 120z" fill="#E07A5F"/><path d="M60 120 480 40 900 120" fill="none" stroke="#C25E45" stroke-width="6" stroke-linejoin="round"/>
+        <rect x="455" y="4" width="50" height="60" fill="#F2CC8F"/><path d="M450 8h60L480-14z" fill="#C25E45"/><path d="M480 16v26M470 26h20" stroke="#3D405B" stroke-width="4"/>
+        <rect x="80" y="118" width="800" height="176" fill="#F4F1DE"/>
+        <g fill="#EAE4D9"><rect x="276" y="118" width="6" height="176"/><rect x="590" y="118" width="6" height="176"/><rect x="750" y="118" width="6" height="176"/></g>
+        <!-- 1 door -->
+        <path d="M112 294v-92a34 34 0 0 1 68 0v92z" fill="#3D405B"/><path d="M118 294v-90a28 28 0 0 1 56 0v90z" fill="#5B5F7A"/>
+        <g transform="translate(186 172)"><use href="#kit-banner" width="58" height="87" opacity=".35"/></g>
+        <use href="#il-greeter" x="168" y="186" width="150" height="104" transform="translate(-30 0)"/>
+        <!-- 2 seats -->
+        <g fill="#A9754F"><rect x="310" y="210" width="250" height="10" rx="4"/><rect x="310" y="248" width="250" height="10" rx="4"/><rect x="310" y="280" width="250" height="10" rx="4"/></g>
+        <g fill="#8A5A3B"><rect x="318" y="220" width="6" height="16"/><rect x="546" y="220" width="6" height="16"/><rect x="318" y="258" width="6" height="16"/><rect x="546" y="258" width="6" height="16"/></g>
+        <g opacity=".35"><use href="#kit-stand" x="350" y="176" width="34" height="35"/><use href="#kit-stand" x="430" y="176" width="34" height="35"/><use href="#kit-stand" x="510" y="176" width="34" height="35"/></g>
+        <g><circle cx="390" cy="236" r="9" fill="#8A5A3B"/><path d="M378 248c2-6 6-8 12-8s10 2 12 8z" fill="#E07A5F"/><circle cx="470" cy="236" r="9" fill="#6B4630"/><path d="M458 248c2-6 6-8 12-8s10 2 12 8z" fill="#3D405B"/><circle cx="430" cy="270" r="9" fill="#A9754F"/><path d="M418 280c2-6 6-8 12-8s10 2 12 8z" fill="#F2CC8F"/></g>
+        <!-- 3 kids -->
+        <use href="#kit-kiosk" x="610" y="168" width="120" height="120"/>
+        <use href="#ob-child" x="690" y="236" width="60" height="56"/>
+        <!-- 4 count -->
+        <use href="#il-counter" x="752" y="190" width="140" height="104"/>
+        <!-- pins -->
+        <g class="pin on" data-zone="door"><circle class="ring" cx="146" cy="156" r="14" fill="#fff"/><circle class="dot" cx="146" cy="156" r="11" fill="#E07A5F"/><text x="146" y="160.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Figtree,sans-serif">1</text></g>
+        <g class="pin" data-zone="seats"><circle class="ring" cx="435" cy="156" r="14" fill="#fff"/><circle class="dot" cx="435" cy="156" r="11" fill="#E07A5F"/><text x="435" y="160.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Figtree,sans-serif">2</text></g>
+        <g class="pin" data-zone="kids"><circle class="ring" cx="670" cy="156" r="14" fill="#fff"/><circle class="dot" cx="670" cy="156" r="11" fill="#E07A5F"/><text x="670" y="160.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Figtree,sans-serif">3</text></g>
+        <g class="pin" data-zone="count"><circle class="ring" cx="818" cy="156" r="14" fill="#fff"/><circle class="dot" cx="818" cy="156" r="11" fill="#E07A5F"/><text x="818" y="160.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Figtree,sans-serif">4</text></g>
+      </svg>
+      <div class="zones">
+        <button type="button" class="zone on" data-zone="door"><span class="zn"><span>1</span>At the door</span><small>No welcome team badges yet · 3 first-time visitors last month</small><em class="stw wait"><i class="ti ti-clock"></i>Welcome Kit helps</em></button>
+        <button type="button" class="zone" data-zone="seats"><span class="zn"><span>2</span>In the seats</span><small>No giving stands · 62% of gifts already come through the app</small><em class="stw wait"><i class="ti ti-clock"></i>Giving Kit helps</em></button>
+        <button type="button" class="zone" data-zone="kids"><span class="zn"><span>3</span>Kids' room</span><small>Kiosk and Brother printer in use · 41 children last Sunday</small><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ready · labels low</em></button>
+        <button type="button" class="zone" data-zone="count"><span class="zn"><span>4</span>The count</span><small>Cash count on Churpay · 2 to confirm this month</small><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ready</em></button>
+      </div>
+    </section>
+
+    <div class="sunset-page-head" style="margin-top:22px"><div><h3>Kits for each place</h3><p>Drawn as they arrive: with your name, your QR and your colours.</p></div><div class="acts"><button type="button" class="chip" data-show="labels">Labels</button></div></div>
+    <div class="kits">
+      <section class="card kit" data-show="kit"><div class="art"><span class="where">2 · In the seats</span><svg viewBox="0 0 120 124"><use href="#kit-stand"/></svg></div><div class="bd"><h3>Giving Kit</h3><small>5 tap + QR stands, a "Give here" banner, 500 pew cards</small><div class="buy"><b class="num">R2 790</b><button type="button" class="btn primary">Open</button></div></div></section>
+      <section class="card kit"><div class="art"><span class="where">1 · At the door</span><svg viewBox="0 0 120 124"><use href="#kit-lanyard"/></svg></div><div class="bd"><h3>Welcome Kit</h3><small>20 team lanyards, 500 "I'm new here" cards, a door stand</small><div class="buy"><b class="num">R1 590</b><button type="button" class="btn ghost">Open</button></div></div></section>
+      <section class="card kit"><div class="art"><span class="where">4 · The count</span><svg viewBox="0 0 140 110"><use href="#kit-bag"/></svg></div><div class="bd"><h3>Cash Sunday Kit</h3><small>2 offering bags, 100 numbered cash bags, count sheets</small><div class="buy"><b class="num">R990</b><button type="button" class="btn ghost">Open</button></div></div></section>
+      <section class="card kit mine"><div class="art"><span class="where">3 · Kids' room</span><svg viewBox="0 0 130 100"><use href="#kit-roll"/></svg></div><div class="bd"><h3>Label rolls</h3><small>You have the kiosk. 800 labels a roll, sent before you run out</small><div class="buy"><b class="num">R390</b><button type="button" class="btn ghost" data-show="labels">Set up</button></div></div></section>
+    </div>
+  </div>
+
+  <!-- ================= GIVING KIT ================= -->
+  <div class="scr sunset-overview" id="s-kit">
+    <div class="design-note"><i class="ti ti-bulb"></i><span><b>The church designs its own card, live.</b> Churpay already has the church's name, funds and colours, so the preview is their real card: pick the fund the QR opens and the colour, and the drawing changes. Real photos sit underneath so they know what arrives.</span></div>
+    <div class="kitpage">
+      <section class="card stage">
+        <div class="room"><span class="lbl">On your tables · Grace Family Church</span><div class="table"></div>
+          <svg class="big" viewBox="0 0 120 124" aria-label="Your giving stand"><use href="#kit-stand"/>
+            <rect id="pvBand" x="38" y="15" width="44" height="17" rx="3" fill="#E07A5F"/>
+            <circle cx="46" cy="23.5" r="4" fill="#fff"/><path d="M46 21v5M44 23h4" stroke="#3D405B" stroke-width="1.2"/>
+            <text x="51.5" y="23" font-size="3.7" font-weight="700" fill="#fff" font-family="Figtree,sans-serif">Grace Family</text>
+            <text x="51.5" y="28.2" font-size="3.1" fill="#fff" font-family="Figtree,sans-serif">Church · Soweto</text>
+            <rect x="44" y="69" width="32" height="6" fill="#fff"/>
+            <text id="pvFund" x="60" y="73.6" text-anchor="middle" font-size="4.6" font-weight="700" fill="#3D405B" font-family="Figtree,sans-serif">Tithe</text>
+            <rect x="44" y="90" width="32" height="6" fill="#fff"/>
+            <text x="60" y="94.2" text-anchor="middle" font-size="3.4" fill="#5B5F7A" font-family="Figtree,sans-serif">Tap or scan to give</text>
+          </svg>
+        </div>
+        <div class="ctrls">
+          <div class="ctrl"><b>The QR opens this fund</b><div class="chips" data-group="fund"><button type="button" class="on">Tithe</button><button type="button">Building</button><button type="button">General Offering</button><button type="button">Benevolence</button></div></div>
+          <div class="ctrl"><b>Card colour · from your branding</b><div class="sw" data-group="colour"><button type="button" class="on" style="background:#E07A5F" data-c="#E07A5F" aria-label="Terracotta"></button><button type="button" style="background:#3D405B" data-c="#3D405B" aria-label="Navy"></button><button type="button" style="background:#09A895" data-c="#09A895" aria-label="Teal"></button><button type="button" style="background:#C25E45" data-c="#C25E45" aria-label="Brick"></button></div></div>
+        </div>
+      </section>
+      <div style="display:grid;gap:14px">
+        <section class="card"><h3>Giving Kit</h3><div class="sub">For the seats · arrives in 5–7 working days</div><div class="ic"><span class="ic-go"><i class="ti ti-arrow-up-right"></i><em class="ic-t">In Finance</em></span></div>
+          <div class="rows">
+            <div><svg viewBox="0 0 120 124" aria-hidden="true"><use href="#kit-stand"/></svg><span><b>Tap + QR stands</b><small>Acrylic, a tap-to-give chip inside, your card printed</small></span><div class="stepper"><button type="button" data-step="-5" aria-label="Fewer">−</button><span data-qty>5</span><button type="button" data-step="5" aria-label="More">+</button></div></div>
+            <div><svg viewBox="0 0 100 150" aria-hidden="true"><use href="#kit-banner"/></svg><span><b>"Give here" banner</b><small>850 × 2000 mm, your QR and logo</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>1</em></div>
+            <div><svg viewBox="0 0 120 100" aria-hidden="true"><use href="#kit-cards"/></svg><span><b>Pew cards</b><small>Your QR on the back of every bulletin slot</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>500</em></div>
+          </div>
+          <div class="pricebar"><div class="close-num"><b class="num" data-price>R2 790</b><span>no VAT · courier included</span></div><button type="button" class="btn primary" data-add>Add to Sunday order</button></div>
+          <div class="real"><img src="{{IMG:kit-qrstand}}" alt="A QR stand on a counter"><img src="{{IMG:kit-banner}}" alt="A pull-up banner stand"><img src="{{IMG:kit-lanyard}}" alt="Printed lanyards"></div>
+          <p class="foot-note" style="margin:6px 0 0">The real thing, before our branding goes on.</p>
+        </section>
+        <section class="card"><h3>What happens after</h3><div class="sub">Every stand is a giving point you can see in Finance</div>
+          <div class="rows">
+            <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>A member taps or scans</b><small>The giving page opens on the fund you chose, no app needed</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Card</em></div>
+            <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>The gift lands in Finance</b><small>Marked "Table stand", so you see which giving point works</small></span><em class="stw new"><i class="ti ti-sparkles"></i>New</em></div>
+          </div></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ORDER ================= -->
+  <div class="scr sunset-overview" id="s-order">
+    <div class="design-note"><i class="ti ti-bulb"></i><span><b>Checkout is the portal's own card and rows</b>, never a cart page from somewhere else. Delivery comes from the church profile; store money goes to Churpay's own account, not the church's giving payouts.</span></div>
+    <div class="nv-grid hy3">
+      <section class="card" style="grid-column:span 2"><h3>Your Sunday order</h3><div class="sub">Printed with Grace Family Church's QR · Tithe</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 120 124" aria-hidden="true"><use href="#kit-stand"/></svg><span><b>Giving Kit</b><small><span data-qty2>5</span> stands, banner, 500 pew cards</small></span><em class="stw new" data-price2>R2 790</em></div>
+          <div><svg viewBox="0 0 130 100" aria-hidden="true"><use href="#kit-roll"/></svg><span><b>Label rolls × 2</b><small>Then automatically when 2 Sundays are left</small></span><em class="stw new"><i class="ti ti-repeat"></i>R780</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Deliver to the church</b><small>12 Vilakazi Street, Orlando West, Soweto · Thandi signs</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Free</em></div>
+        </div></section>
+      <section class="card"><h3>Pay</h3><div class="sub">Churpay is not VAT-registered · no VAT added</div>
+        <div class="close-num"><b class="num" data-total>R3 570</b><span>total</span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Paid to Churpay, not from your giving</b><small>Your payouts are never touched</small></span><em class="stw ok"><i class="ti ti-lock"></i>Safe</em></div>
+        </div>
+        <button type="button" class="btn primary block" style="margin-top:12px">Pay by card</button>
+        <button type="button" class="btn ghost block" style="margin-top:8px">Get an EFT invoice</button></section>
+    </div>
+  </div>
+
+  <!-- ================= TRACK ================= -->
+  <div class="scr sunset-overview" id="s-track">
+    <div class="design-note"><i class="ti ti-bulb"></i><span><b>Orders read like everything else in the portal:</b> a status word, a progress bar made of bricks, and the person behind each step.</span></div>
+    <div class="nv-grid hy3">
+      <section class="card" style="grid-column:span 2"><h3>Giving Kit · order CP-0412</h3><div class="sub">Paid 13 Oct · arrives Mon 20 Oct</div><div class="ic"><span class="ic-go"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Receipt</em></span></div>
+        <div class="track"><div class="done"><i></i>Paid</div><div class="done"><i></i>Cards printed</div><div class="now"><i></i>Packed</div><div><i></i>With courier</div><div><i></i>At your church</div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 150 104" aria-hidden="true"><use href="#il-clerk"/></svg><span><b>Packed by Lerato at Churpay</b><small>5 stands checked: every chip opens your Tithe page</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Today</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>Courier booked</b><small>Tracking number appears here when they collect</small></span><em class="stw wait"><i class="ti ti-clock"></i>Tomorrow</em></div>
+        </div></section>
+      <section class="card"><h3>Earlier orders</h3><div class="sub">This year</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 130 100" aria-hidden="true"><use href="#kit-roll"/></svg><span><b>Label rolls × 2</b><small>Sent 22 Sep · automatic</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Delivered</em></div>
+          <div><svg viewBox="0 0 150 150" aria-hidden="true"><use href="#kit-kiosk"/></svg><span><b>Check-in kiosk</b><small>Set up by your rep · 4 Aug</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Delivered</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ================= LABELS ================= -->
+  <div class="scr sunset-overview" id="s-labels">
+    <div class="design-note"><i class="ti ti-bulb"></i><span><b>The part nobody else can do.</b> Churpay already records every child's check-in, so it can tell how fast a church uses labels and send rolls before Sunday. (To build: count the labels each kiosk prints, so the estimate becomes exact.)</span></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>This roll</h3><div class="sub">Kids' room kiosk · Brother QL-820NWB</div>
+        <div class="roll"><svg viewBox="0 0 130 100" aria-hidden="true"><use href="#kit-roll"/></svg>
+          <div><div class="close-num" style="margin:0"><b class="num">140</b><span>labels left, about</span></div>
+          <div class="bricks"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+        <div class="kpis two"><div><span>Labels a Sunday</span><b class="num">≈ 62</b></div><div><span>Sundays left</span><b class="num">2</b></div></div></section>
+      <section class="card"><h3>Send rolls for me</h3><div class="sub">Change or stop any time</div>
+        <div class="toggle"><div><b>Send 2 rolls when 2 Sundays are left</b><small>R780 by card on file or an EFT invoice · we email first</small></div><button type="button" class="sw-toggle" aria-label="Automatic rolls on"></button></div>
+        <div class="rows" style="margin-top:12px">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>Next send · about Wed 22 Oct</b><small>Arrives before Sunday 26 Oct</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Planned</em></div>
+        </div></section>
+      <section class="card"><h3>How we work it out</h3><div class="sub">From your own check-ins</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-child"/></svg><span><b>41 children last Sunday</b><small>A name label and a pickup label each</small></span><em class="stw ok">82</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>Last 4 Sundays average</b><small>Holidays and special services count</small></span><em class="stw ok">≈ 62</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ================= OWNER ================= -->
+  <div class="scr sunset-overview" id="s-owner">
+    <div class="design-note"><i class="ti ti-bulb"></i><span><b>Our side, in the owner portal.</b> One list from paid to delivered: print the church's cards from a ready file, pick from stock, book the courier. Stock warns us 8 weeks before it runs out.</span></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Today</h3><div class="sub">Store orders · Monday 13 Oct</div>
+        <div class="close-num"><b class="num">7</b><span>to send · R14 280</span></div>
+        <div class="rails"><div><div class="h"><b>Printed</b><span class="num">4 of 7</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div><div class="h"><b>Packed</b><span class="num">2 of 7</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div></section>
+      <section class="card"><h3>Orders</h3><div class="sub">Oldest first</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Grace Family Church · Giving Kit</b><small>Soweto · paid by card</small></span><button type="button" class="btn primary">Book courier</button></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Living Waters · Welcome Kit</b><small>Tembisa · EFT received</small></span><button type="button" class="btn ghost">Print cards</button></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Bethel AFM · Label rolls × 2</b><small>Automatic · Pretoria</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Packed</em></div>
+        </div></section>
+      <section class="card"><h3>Stock</h3><div class="sub">Reorder 8 weeks before it runs out</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 130 100" aria-hidden="true"><use href="#kit-roll"/></svg><span><b>Label rolls · 212</b><small>≈ 9 weeks at today's pace</small></span><em class="stw wait"><i class="ti ti-clock"></i>Reorder soon</em></div>
+          <div><svg viewBox="0 0 120 124" aria-hidden="true"><use href="#kit-stand"/></svg><span><b>Tap + QR stands · 340</b><small>≈ 20 weeks</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Fine</em></div>
+          <div><svg viewBox="0 0 120 124" aria-hidden="true"><use href="#kit-lanyard"/></svg><span><b>Lanyards · 610</b><small>≈ 30 weeks</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Fine</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ================= BUILD ================= -->
+  <div class="scr sunset-overview" id="s-build">
+    <div class="design-note"><i class="ti ti-bulb"></i><span><b>How we would build it</b>, in four steps, so the local no-stock store can open first and the China stock slots in later without changing what churches see.</span></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>1 · Store data</h3><div class="sub">Database and API</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Products, kits and stock</b><small>store_products, store_kits, store_stock</small></span><em class="stw new">Week 1</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Orders and their steps</b><small>store_orders, store_order_items, store_order_events</small></span><em class="stw new">Week 1</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-switch"/></svg><span><b>Routes</b><small>/api/admin/store/* for churches · /api/super/store/* for us</small></span><em class="stw new">Week 1</em></div>
+        </div></section>
+      <section class="card"><h3>2 · Church Store tab</h3><div class="sub">Admin portal (beta)</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>Your Sunday map and kits</b><small>admin/beta-store.js · reads kiosk, funds and check-ins the portal already loads</small></span><em class="stw new">Week 2</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Live card preview and print file</b><small>The church's QR, logo, fund and colour into a PDF for the printer</small></span><em class="stw new">Week 2</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Pay by card or EFT invoice</b><small>Churpay's own Paystack account; EFT through the invoice flow we have</small></span><em class="stw new">Week 3</em></div>
+        </div></section>
+      <section class="card"><h3>3 · Our side, then labels</h3><div class="sub">Owner portal and kiosk</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>Store orders and stock</b><small>super/store-orders.js on the lock's rows and cards</small></span><em class="stw new">Week 3</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>Labels on autopilot</b><small>Kiosk reports each print; estimate from check-ins until then</small></span><em class="stw new">Week 4</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Tests, then open to churches</b><small>Demo Church gets a full sample order for reps to show</small></span><em class="stw wait"><i class="ti ti-clock"></i>Week 4</em></div>
+        </div></section>
+    </div>
+    <p class="foot-note">Drawings: the portal's sunset illustrations (greeter, counter, clerk, child, church) plus new kit drawings made in the same palette. Product photos from Wikimedia Commons (QR stand by Chainwit., CC BY 4.0; roll-up by Largus, public domain; lanyards by UnixMiB, CC0). Church, people and numbers on this page are the local test church, not a real customer. Nothing here is built yet.</p>
+  </div>
+</section>
+<p class="foot">Churpay · Store design · October 2026</p>
+</div></main>
+</div>
+<script>
+(function(){
+  var tabs=document.querySelectorAll('.section-tabs button');
+  function show(id){
+    document.querySelectorAll('.scr').forEach(function(s){s.classList.toggle('on',s.id==='s-'+id)});
+    tabs.forEach(function(t){var on=t.dataset.show===id;t.classList.toggle('active',on);t.classList.toggle('sunset-on',on)});
+    var st=document.querySelector('.section-tabs'); if(st) st.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  document.addEventListener('click',function(e){
+    var z=e.target.closest('[data-zone]');
+    if(z){var k=z.dataset.zone;document.querySelectorAll('[data-zone]').forEach(function(el){el.classList.toggle('on',el.dataset.zone===k)});return;}
+    var go=e.target.closest('[data-show]'); if(go){show(go.dataset.show);return;}
+  });
+  // live card preview
+  document.querySelectorAll('[data-group="fund"] button').forEach(function(b){b.addEventListener('click',function(){
+    this.parentNode.querySelectorAll('button').forEach(function(x){x.classList.remove('on')});this.classList.add('on');
+    document.getElementById('pvFund').textContent=this.textContent;});});
+  document.querySelectorAll('[data-group="colour"] button').forEach(function(b){b.addEventListener('click',function(){
+    this.parentNode.querySelectorAll('button').forEach(function(x){x.classList.remove('on')});this.classList.add('on');
+    document.getElementById('pvBand').setAttribute('fill',this.dataset.c);});});
+  var qty=5, fmt=function(n){return 'R'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')};
+  function price(){return 2790+(qty-5)/5*790}
+  function sync(){document.querySelectorAll('[data-qty],[data-qty2]').forEach(function(x){x.textContent=qty});
+    document.querySelectorAll('[data-price],[data-price2]').forEach(function(x){x.textContent=fmt(price())});
+    document.querySelector('[data-total]').textContent=fmt(price()+780);}
+  document.querySelectorAll('[data-step]').forEach(function(b){b.addEventListener('click',function(){qty=Math.max(5,Math.min(30,qty+Number(this.dataset.step)));sync();});});
+  var added=false;document.querySelector('[data-add]').addEventListener('click',function(){added=true;document.querySelector('[data-count]').textContent='Order · 2';show('order');});
+  var h=(location.hash.match(/s=([a-z]+)/)||[])[1]; if(h) show(h);
+  document.querySelector('.sw-toggle').addEventListener('click',function(){this.classList.toggle('off')});
+})();
+</script>
+</body>
+</html>

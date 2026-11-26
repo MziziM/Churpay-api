@@ -12,8 +12,25 @@ def img(m):  # {{IMG:name}} -> the screenshot shots/name.jpg (or .png) as a data
         f = here / "shots" / f"{m.group(1)}.{ext}"
         if f.exists(): return f"data:{mime};base64," + base64.b64encode(f.read_bytes()).decode()
     raise SystemExit(f"missing screenshot shots/{m.group(1)}")
+public = here.parent.parent / "churpay-api/public"
+def data_uri(path):
+    mime = {"woff2": "font/woff2", "png": "image/png", "svg": "image/svg+xml", "jpg": "image/jpeg"}[path.suffix[1:]]
+    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+def portal_css(html):  # {{PORTAL_CSS}}: the church admin portal's own stylesheets (beta), fonts and only the icons the page uses
+    tabler = (public / "admin/vendor/tabler-icons/tabler-icons.min.css").read_text()
+    used = set(re.findall(r"\bti-([a-z0-9-]+)", html))
+    icons = "".join(m[0] for m in re.finditer(r"\.ti-([a-z0-9-]+):before\{[^}]*\}", tabler) if m[1] in used)
+    out = ['@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;src:url("' + data_uri(public / "admin/vendor/tabler-icons/fonts/tabler-icons.woff2") + '") format("woff2")}',
+           re.search(r"\.ti\{[^}]*\}", tabler)[0], icons]
+    for f in ("brand/tokens.css", "admin/beta-tables.css", "admin/dashboard.css", "admin/beta-sunset.css", "brand/experience.css"):
+        out.append(re.sub(r'url\("?/((?:assets|admin)/[^")?]+)[^")]*"?\)', lambda m: f'url("{data_uri(public / m[1])}")', (public / f).read_text()))
+    return "\n".join(out)
 for src in here.glob("*.src.html"):
-    html = src.read_text().replace("{{CSS}}", css).replace("{{SPRITE}}", sprite).replace("{{DECK_CSS}}", deck_css).replace("{{DECK_JS}}", deck_js)
+    html = src.read_text()
+    if "{{PORTAL_CSS}}" in html:
+        html = html.replace("{{PORTAL_CSS}}", portal_css(html)).replace("{{PORTAL_SPRITE}}", (public / "admin/illustrations-sunset.svg.html").read_text())
+        html = re.sub(r"\{\{PUBLIC:([a-z0-9/._-]+)\}\}", lambda m: data_uri(public / m[1]), html)
+    html = html.replace("{{CSS}}", css).replace("{{SPRITE}}", sprite).replace("{{DECK_CSS}}", deck_css).replace("{{DECK_JS}}", deck_js)
     # {{LOGO:x,y,width[,colour]}} / {{MARK:x,y,height}}: the real logo symbol placed inside a drawing (word takes the colour; the mark stays teal)
     html = re.sub(r"\{\{LOGO:([0-9.]+),([0-9.]+),([0-9.]+)(?:,([^}]+))?\}\}", lambda m: f'<svg x="{m[1]}" y="{m[2]}" width="{m[3]}" height="{float(m[3])*234/1238.75:.2f}" viewBox="0 0 1238.75 234" style="color:{m[4] or "#141B22"}"><use href="#cp-logo" width="1238.75" height="234"/></svg>', html)
     html = re.sub(r"\{\{MARK:([0-9.]+),([0-9.]+),([0-9.]+)\}\}", lambda m: f'<svg x="{m[1]}" y="{m[2]}" width="{float(m[3])*216/234:.2f}" height="{m[3]}" viewBox="0 0 216 234"><use href="#cp-logo" width="1238.75" height="234"/></svg>', html)

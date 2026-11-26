@@ -1,0 +1,27 @@
+Deck: Churpay conference vision presentation
+Date assumed from current context: 5 August 2026
+
+Scripture:
+- John 17:21 NIV, Bible Gateway:
+  https://www.biblegateway.com/passage/?search=John+17%3A21&version=NIV
+- John 17:23 NIV, Bible Gateway:
+  https://www.biblegateway.com/passage/?search=Jn+17%3A23&version=NIV
+
+Churpay product and positioning:
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/src/App.jsx
+- /Users/mzizimzwakhe/Documents/Churpay-demo/CHURPAY_90_DAY_FIX_PLAN.md
+
+Churpay-owned visual assets:
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/brand/churpay-logo-light.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/brand/churpay-logo.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-01-the-vision.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-02-the-banking-gap.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-03-financial-foundation.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-05-church-futures.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-06-one-community.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/social/vision-week/day-07-join-the-vision.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/marketing/churpay-app-03-funds.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/marketing/churpay-app-04-amount.png
+- /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/public/assets/marketing/churpay-app-05-confirm.png
+
+No external visual assets were used.

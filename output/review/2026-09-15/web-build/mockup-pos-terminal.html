@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Churpay POS — MyXPay terminal mockup</title>
+<style>
+  :root {
+    --cp-teal: #09a895;
+    --cp-teal-dark: #057264;
+    --cp-teal-deep: #044f46;
+    --cp-teal-wash: #eafaf7;
+    --cp-ink: #1c2526;
+    --cp-muted: #7a8a87;
+    --cp-line: #d8e6e3;
+    --cp-screen: #f6faf9;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #e8eeed;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    gap: 40px;
+    flex-wrap: wrap;
+  }
+  .note {
+    max-width: 280px;
+    color: var(--cp-ink);
+  }
+  .note h1 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+  .note h1 span { color: var(--cp-teal); }
+  .note p { font-size: 13px; line-height: 1.6; color: var(--cp-muted); margin-bottom: 12px; }
+  .note ol { font-size: 13px; line-height: 1.9; color: var(--cp-ink); padding-left: 18px; }
+
+  .terminal {
+    width: 340px;
+    background: var(--cp-ink);
+    border-radius: 28px;
+    padding: 14px 12px 28px;
+    box-shadow: 0 24px 60px rgba(4, 79, 70, .25);
+    position: relative;
+  }
+  .terminal::after {
+    content: "";
+    position: absolute;
+    bottom: 11px; left: 50%;
+    transform: translateX(-50%);
+    width: 90px; height: 5px;
+    border-radius: 3px;
+    background: #3a4647;
+  }
+  .screen {
+    background: var(--cp-screen);
+    border-radius: 16px;
+    height: 560px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .view { display: none; flex-direction: column; flex: 1; min-height: 0; }
+  .view.active { display: flex; }
+
+  .statusbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: rgba(255,255,255,.85);
+    background: var(--cp-teal);
+  }
+  .statusbar .dot { color: #aef3e8; }
+
+  .brandbar {
+    background: var(--cp-teal);
+    padding: 6px 16px 14px;
+    color: #fff;
+  }
+  .logo { display: flex; align-items: flex-end; gap: 6px; }
+  .logo .bars { display: flex; align-items: flex-end; gap: 2.5px; padding-bottom: 4px; }
+  .logo .bars i { width: 5px; border-radius: 1.5px; background: #fff; display: block; }
+  .logo .bars i:nth-child(1) { height: 9px; }
+  .logo .bars i:nth-child(2) { height: 14px; }
+  .logo .bars i:nth-child(3) { height: 19px; }
+  .logo b { font-size: 20px; font-weight: 600; letter-spacing: -.3px; }
+  .brandbar small { display: block; margin-top: 2px; font-size: 12px; color: #d2f1ec; }
+
+  .body { flex: 1; padding: 14px; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+  .footer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--cp-muted);
+    padding: 10px;
+    border-top: 1px solid var(--cp-line);
+  }
+  .footer b { color: var(--cp-teal-dark); font-weight: 600; }
+
+  /* home */
+  .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--cp-muted); margin-bottom: 10px; }
+  .fund {
+    display: flex; align-items: center; gap: 12px;
+    background: #fff;
+    border: 1px solid var(--cp-line);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--cp-teal-dark);
+    transition: border-color .15s, transform .05s;
+  }
+  .fund:active { transform: scale(.985); border-color: var(--cp-teal); }
+  .fund .ic {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--cp-teal-wash);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+  }
+  .fund small { display: block; font-size: 11px; font-weight: 400; color: var(--cp-muted); margin-top: 1px; }
+
+  /* identify */
+  .phone-display {
+    background: #fff; border: 1px solid var(--cp-line); border-radius: 12px;
+    padding: 13px 14px; font-size: 22px; font-weight: 600; color: var(--cp-ink);
+    text-align: center; margin-bottom: 12px; letter-spacing: 1px; min-height: 52px;
+  }
+  .phone-display.empty { font-size: 14px; font-weight: 400; color: #a8bbb7; letter-spacing: 0; }
+  .ghost {
+    margin-top: 10px; background: none; border: 0;
+    color: var(--cp-teal-dark); font-size: 13px; font-weight: 600;
+    text-decoration: underline; padding: 10px; cursor: pointer; font-family: inherit;
+  }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--cp-muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%; border: 1px solid var(--cp-line); border-radius: 10px;
+    padding: 12px; font-size: 16px; font-family: inherit; color: var(--cp-ink); background: #fff;
+  }
+  .field input:focus { outline: none; border-color: var(--cp-teal); }
+  .greet-sub { font-size: 12px; color: #d2f1ec; margin-top: 2px; }
+
+  /* amount */
+  .amount-head { background: var(--cp-teal); color: #fff; padding: 14px 16px 16px; }
+  .amount-head .crumb { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #d2f1ec; margin-bottom: 6px; }
+  .amount-head .crumb button { background: none; border: 0; color: #d2f1ec; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .amount-display { font-size: 34px; font-weight: 600; letter-spacing: -.5px; }
+  .quick { display: flex; gap: 8px; margin-bottom: 12px; }
+  .quick button {
+    flex: 1; border: 1px solid var(--cp-line); background: #fff;
+    border-radius: 9px; padding: 9px 0; font-size: 13px; font-weight: 600;
+    color: var(--cp-teal-dark); cursor: pointer; font-family: inherit;
+  }
+  .quick button:active { background: var(--cp-teal-wash); }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+  .keypad button {
+    border: 1px solid var(--cp-line); background: #fff; border-radius: 12px;
+    font-size: 22px; font-weight: 500; color: var(--cp-ink);
+    cursor: pointer; font-family: inherit;
+  }
+  .keypad button.fn { font-size: 15px; color: var(--cp-muted); }
+  .keypad button:active { background: var(--cp-teal-wash); }
+  .charge {
+    margin-top: 12px;
+    border: 0; border-radius: 12px;
+    background: var(--cp-teal); color: #fff;
+    font-size: 16px; font-weight: 600;
+    padding: 16px; cursor: pointer; font-family: inherit;
+  }
+  .charge:disabled { background: #b9d6d1; cursor: default; }
+  .charge:not(:disabled):active { background: var(--cp-teal-dark); }
+
+  /* tap */
+  .view-tap { background: var(--cp-teal-dark); color: #fff; text-align: center; }
+  .view-tap .body { align-items: center; justify-content: center; }
+  .tap-amt { font-size: 36px; font-weight: 600; margin: 4px 0 28px; }
+  .tap-fund { font-size: 13px; color: #9fe1cb; }
+  .wave {
+    width: 110px; height: 110px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.35);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px;
+    animation: pulse 1.6s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,255,255,.25); }
+    100% { box-shadow: 0 0 0 26px rgba(255,255,255,0); }
+  }
+  .wave svg { width: 56px; height: 56px; }
+  .tap-hint { font-size: 15px; font-weight: 600; }
+  .tap-sub { font-size: 12px; color: #9fe1cb; margin-top: 6px; }
+  .cancel {
+    margin-top: 30px; background: none; border: 1px solid rgba(255,255,255,.4);
+    color: #fff; border-radius: 10px; padding: 10px 26px; font-size: 13px;
+    cursor: pointer; font-family: inherit;
+  }
+
+  /* result */
+  .view-done .body { align-items: center; justify-content: center; text-align: center; }
+  .check {
+    width: 74px; height: 74px; border-radius: 50%;
+    background: var(--cp-teal);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 14px;
+    animation: pop .35s ease-out;
+  }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .check svg { width: 38px; height: 38px; }
+  .done-label { font-size: 16px; font-weight: 600; color: var(--cp-teal-dark); }
+  .done-amt { font-size: 30px; font-weight: 600; color: var(--cp-ink); margin: 2px 0; }
+  .done-meta { font-size: 12px; color: var(--cp-muted); margin-bottom: 20px; }
+  .receipt-opts { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .receipt-opts button {
+    border: 1px solid var(--cp-line); background: #fff; border-radius: 10px;
+    padding: 12px; font-size: 14px; font-weight: 600; color: var(--cp-teal-dark);
+    cursor: pointer; font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .receipt-opts button:active { background: var(--cp-teal-wash); }
+  .countdown { font-size: 11px; color: var(--cp-muted); margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<div class="note">
+  <h1>chur<span>pay</span> POS · MyXPay</h1>
+  <p>Software mockup for MyXPay smart terminals deployed in churches. Fully clickable — runs the real giving flow:</p>
+  <ol>
+    <li>Member enters cellphone — links to their profile. Visitors give name, surname and cellphone</li>
+    <li>Select the fund</li>
+    <li>Enter or pick an amount</li>
+    <li>Tap, insert or swipe on MyXPay rails</li>
+    <li>Approved — receipt by SMS or print, recorded against the profile</li>
+  </ol>
+  <p>Every transaction lands in the Churpay church portal in real time, tagged by fund and terminal.</p>
+</div>
+
+<div class="terminal">
+  <div class="screen">
+
+    <div id="view-home" class="view active">
+      <div class="statusbar"><span>09:41 · Sunday service</span><span class="dot">● Online · MyXPay</span></div>
+      <div class="brandbar">
+        <div class="logo"><span class="bars"><i></i><i></i><i></i></span><b>churpay</b></div>
+        <small>Grace Family Church · Terminal 02 — Main foyer</small>
+      </div>
+      <div class="body">
+        <div class="section-label">Enter your cellphone to link your giving</div>
+        <div class="phone-display empty" id="phone-display">Cellphone number</div>
+        <div class="keypad">
+          <button onclick="phoneKey(1)">1</button><button onclick="phoneKey(2)">2</button><button onclick="phoneKey(3)">3</button>
+          <button onclick="phoneKey(4)">4</button><button onclick="phoneKey(5)">5</button><button onclick="phoneKey(6)">6</button>
+          <button onclick="phoneKey(7)">7</button><button onclick="phoneKey(8)">8</button><button onclick="phoneKey(9)">9</button>
+          <button class="fn" onclick="phoneClear()">C</button><button onclick="phoneKey(0)">0</button><button class="fn" onclick="phoneBack()">⌫</button>
+        </div>
+        <button class="charge" id="phone-continue" disabled onclick="memberContinue()">Continue</button>
+        <button class="ghost" onclick="show('visitor')">I'm a visitor</button>
+      </div>
+      <div class="footer">Secured by <b>MyXPay</b> · PCI DSS compliant</div>
+    </div>
+
+    <div id="view-visitor" class="view">
+      <div class="amount-head">
+        <div class="crumb"><button onclick="show('home')">‹ Back</button><span>Visitor</span></div>
+        <div style="font-size: 20px; font-weight: 600;">Welcome, visitor</div>
+        <div class="greet-sub">Tell us who you are — we'll SMS your receipt</div>
+      </div>
+      <div class="body">
+        <div class="field"><label for="v-first">First name</label><input id="v-first" type="text" autocomplete="off" oninput="visitorCheck()"></div>
+        <div class="field"><label for="v-last">Surname</label><input id="v-last" type="text" autocomplete="off" oninput="visitorCheck()"></div>
+        <div class="field"><label for="v-phone">Cellphone number</label><input id="v-phone" type="tel" inputmode="numeric" maxlength="12" autocomplete="off" oninput="visitorCheck()"></div>
+        <button class="charge" id="visitor-continue" disabled onclick="visitorContinue()" style="margin-top: auto;">Continue to giving</button>
+      </div>
+      <div class="footer">A visitor profile is created in the church portal</div>
+    </div>
+
+    <div id="view-funds" class="view">
+      <div class="amount-head">
+        <div class="crumb"><button onclick="show('home')">‹ Start over</button><span id="greet-tag">Member</span></div>
+        <div style="font-size: 20px; font-weight: 600;" id="greet-name">Welcome back</div>
+        <div class="greet-sub" id="greet-sub">Giving linked to your profile</div>
+      </div>
+      <div class="body">
+        <div class="section-label">Select giving type</div>
+        <div class="fund" onclick="pick('Tithe')"><span class="ic">✦</span><span>Tithe<small>10% — bring it into the storehouse</small></span></div>
+        <div class="fund" onclick="pick('Offering')"><span class="ic">♥</span><span>Offering<small>Freewill giving</small></span></div>
+        <div class="fund" onclick="pick('Building fund')"><span class="ic">⌂</span><span>Building fund<small>New sanctuary project</small></span></div>
+        <div class="fund" onclick="pick('Missions')"><span class="ic">➤</span><span>Missions<small>Outreach &amp; missions support</small></span></div>
+      </div>
+      <div class="footer">Secured by <b>MyXPay</b> · PCI DSS compliant</div>
+    </div>
+
+    <div id="view-amount" class="view">
+      <div class="amount-head">
+        <div class="crumb"><button onclick="show('funds')">‹ Back</button><span id="fund-label">Tithe</span></div>
+        <div class="amount-display" id="amount-display">R 0.00</div>
+      </div>
+      <div class="body">
+        <div class="quick">
+          <button onclick="setQuick(5000)">R50</button>
+          <button onclick="setQuick(10000)">R100</button>
+          <button onclick="setQuick(20000)">R200</button>
+          <button onclick="setQuick(50000)">R500</button>
+        </div>
+        <div class="keypad">
+          <button onclick="key(1)">1</button><button onclick="key(2)">2</button><button onclick="key(3)">3</button>
+          <button onclick="key(4)">4</button><button onclick="key(5)">5</button><button onclick="key(6)">6</button>
+          <button onclick="key(7)">7</button><button onclick="key(8)">8</button><button onclick="key(9)">9</button>
+          <button class="fn" onclick="clearAmt()">C</button><button onclick="key(0)">0</button><button class="fn" onclick="back()">⌫</button>
+        </div>
+        <button class="charge" id="charge-btn" disabled onclick="charge()">Charge</button>
+      </div>
+    </div>
+
+    <div id="view-tap" class="view view-tap">
+      <div class="body">
+        <div class="tap-fund" id="tap-fund">Tithe</div>
+        <div class="tap-amt" id="tap-amt">R 0.00</div>
+        <div class="wave">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round">
+            <path d="M9.5 8.5a5 5 0 0 1 0 7"/><path d="M12.5 6.5a8.5 8.5 0 0 1 0 11"/><path d="M15.5 4.5a12 12 0 0 1 0 15"/><path d="M6.5 10.5a2 2 0 0 1 0 3"/>
+          </svg>
+        </div>
+        <div class="tap-hint" id="tap-hint">Tap, insert or swipe</div>
+        <div class="tap-sub" id="tap-sub">Card · SnapScan · Scan to Pay QR</div>
+        <button class="cancel" onclick="show('amount')">Cancel</button>
+      </div>
+    </div>
+
+    <div id="view-done" class="view view-done">
+      <div class="body">
+        <div class="check">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4 10-11"/></svg>
+        </div>
+        <div class="done-label">Approved</div>
+        <div class="done-amt" id="done-amt">R 0.00</div>
+        <div class="done-meta" id="done-meta">Tithe · Visa ••4318 · Ref CP-20260611-0482</div>
+        <div class="receipt-opts">
+          <button onclick="reset()" id="sms-btn">SMS receipt</button>
+          <button onclick="reset()">Print receipt</button>
+          <button onclick="reset()">No receipt</button>
+        </div>
+        <div class="countdown" id="countdown">Returning to start in 8s</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  var cents = 0, fund = 'Tithe', timer = null, cd = null;
+  var phone = '', person = null;
+  function fmt(c) { return 'R ' + (c / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtPhone(p) { return (p.slice(0, 3) + ' ' + p.slice(3, 6) + ' ' + p.slice(6)).trim(); }
+  function maskPhone(p) { return p.slice(0, 3) + ' ••• ' + p.slice(6); }
+  function renderPhone() {
+    var el = document.getElementById('phone-display');
+    if (phone) { el.textContent = fmtPhone(phone); el.classList.remove('empty'); }
+    else { el.textContent = 'Cellphone number'; el.classList.add('empty'); }
+    document.getElementById('phone-continue').disabled = phone.length !== 10;
+  }
+  function phoneKey(d) { if (phone.length < 10) { phone += d; renderPhone(); } }
+  function phoneBack() { phone = phone.slice(0, -1); renderPhone(); }
+  function phoneClear() { phone = ''; renderPhone(); }
+  function memberContinue() {
+    person = { name: 'Thandi Mokoena', tag: 'Member', phone: phone };
+    document.getElementById('greet-tag').textContent = 'Member';
+    document.getElementById('greet-name').textContent = 'Welcome back, Thandi';
+    document.getElementById('greet-sub').textContent = 'Giving linked to ' + maskPhone(phone);
+    show('funds');
+  }
+  function visitorCheck() {
+    var ok = document.getElementById('v-first').value.trim() &&
+             document.getElementById('v-last').value.trim() &&
+             document.getElementById('v-phone').value.replace(/\D/g, '').length === 10;
+    document.getElementById('visitor-continue').disabled = !ok;
+  }
+  function visitorContinue() {
+    var first = document.getElementById('v-first').value.trim();
+    var last = document.getElementById('v-last').value.trim();
+    var vp = document.getElementById('v-phone').value.replace(/\D/g, '');
+    person = { name: first + ' ' + last, tag: 'Visitor', phone: vp };
+    document.getElementById('greet-tag').textContent = 'Visitor';
+    document.getElementById('greet-name').textContent = 'Welcome, ' + first;
+    document.getElementById('greet-sub').textContent = 'Receipt will be SMSed to ' + maskPhone(vp);
+    show('funds');
+  }
+  function show(name) {
+    clearTimeout(timer); clearInterval(cd);
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+    document.getElementById('view-' + name).classList.add('active');
+  }
+  function pick(f) {
+    fund = f; cents = 0;
+    document.getElementById('fund-label').textContent = f;
+    render(); show('amount');
+  }
+  function render() {
+    document.getElementById('amount-display').textContent = fmt(cents);
+    var btn = document.getElementById('charge-btn');
+    btn.disabled = cents === 0;
+    btn.textContent = cents === 0 ? 'Charge' : 'Charge ' + fmt(cents);
+  }
+  function key(d) { if (cents < 100000000) { cents = cents * 10 + d * 100; render(); } }
+  function back() { cents = Math.floor(cents / 1000) * 100; render(); }
+  function clearAmt() { cents = 0; render(); }
+  function setQuick(c) { cents = c; render(); }
+  function charge() {
+    document.getElementById('tap-fund').textContent = fund;
+    document.getElementById('tap-amt').textContent = fmt(cents);
+    document.getElementById('tap-hint').textContent = 'Tap, insert or swipe';
+    document.getElementById('tap-sub').textContent = 'Card · SnapScan · Scan to Pay QR';
+    show('tap');
+    timer = setTimeout(function () {
+      document.getElementById('tap-hint').textContent = 'Processing…';
+      document.getElementById('tap-sub').textContent = 'Authorising via MyXPay';
+      timer = setTimeout(approved, 1600);
+    }, 2600);
+  }
+  function approved() {
+    document.getElementById('done-amt').textContent = fmt(cents);
+    var who = person ? person.name + ' (' + person.tag + ')' : 'Unlinked';
+    document.getElementById('done-meta').textContent = fund + ' · ' + who + ' · Visa ••4318 · Ref CP-20260611-0482';
+    document.getElementById('sms-btn').textContent = person ? 'SMS receipt to ' + maskPhone(person.phone) : 'SMS receipt';
+    show('done');
+    var s = 8;
+    cd = setInterval(function () {
+      s--;
+      document.getElementById('countdown').textContent = 'Returning to start in ' + s + 's';
+      if (s <= 0) reset();
+    }, 1000);
+  }
+  function reset() {
+    cents = 0; phone = ''; person = null;
+    ['v-first', 'v-last', 'v-phone'].forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('visitor-continue').disabled = true;
+    render(); renderPhone(); show('home');
+  }
+</script>
+</body>
+</html>
