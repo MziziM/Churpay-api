@@ -150,6 +150,21 @@ Copied from the public pages demo BYrtXLFuHsi46SqeyeFgJq and the emails demo 4M9
 - One typeface: Figtree (no IBM Plex Mono, founder 2026-11-11).
 - Guarded by `tests/newlook-public-lock.unit.test.mjs`, `tests/newlook-email-frame.unit.test.mjs` and `tests/give-page-no-freeze.unit.test.mjs`.
 
+### Every surface, as it stands (LOCKED 2026-11-26, tag lock-2026-11-26-ui)
+Founder 2026-11-26: "ui/ux please lock it so that you dont just change it".
+- The look and the flow of every portal, app, tablet, public page and email are locked as they are at this tag.
+- A request for a feature is not a request for a new look. New work is built from the pieces already on that surface; where a piece is missing, ask.
+- Nothing is moved, restyled, renamed or re-ordered unless the founder asked for that change in his own words.
+- A look change the founder asks for is shown to him first, and goes live on his yes.
+
+### Church calendar, portal and app (LOCKED 2026-11-26, guarded by tests/calendar-look-lock.unit.test.mjs)
+- Portal, Church Life, Calendar opens on Month. In order: Coming up, the month beside the day picked, then the three cards (the period, This year, Weekly service times). Year and Week keep the three cards first.
+- Coming up: up to 8 things to come, each a 150 by 190 tile with its name and date. The tile is the church's poster, or our own drawing where there is none. Never a coloured tile.
+- The month: Monday first, a teal mark under a day with something on, today outlined, the day picked filled.
+- A row shows the poster as its picture (`img.ph`), else its drawing. An activity row opens Edit activity, a service row opens Edit service.
+- Weekly service times ends with Poster for all services (Running, or None).
+- The app's What's on has the same form: Coming up, the month, the day picked; List is the year.
+
 ### Sizes, everywhere (guarded by tests/portal-button-consistency.unit.test.mjs)
 - Buttons are pills: 28px in a row, 32px for page actions and filters, 36px in sheets. 40px on touch screens.
 - Cards have 22px corners.
