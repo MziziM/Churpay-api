@@ -87,6 +87,20 @@
       }
     },
     {
+      "name": "metro-tapthrough",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--port",
+        "8081",
+        "--non-interactive",
+        "--clear"
+      ],
+      "cwd": ".claude/worktrees/tapthrough",
+      "port": 8081
+    },
+    {
       "name": "api-local",
       "url": "http://localhost:4010",
       "port": 4010
@@ -138,6 +152,190 @@
         "churpay-api/scripts/dev-fake-paystack.mjs"
       ],
       "port": 4020
+    },
+    {
+      "name": "api-harness-nosend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4010 NODE_ENV=development CORS_ORIGINS=http://localhost:4010 PUBLIC_BASE_URL=http://localhost:4010 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4010
+    },
+    {
+      "name": "api-harness-seo",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4011 NODE_ENV=development CORS_ORIGINS=http://localhost:4011 PUBLIC_BASE_URL=http://localhost:4011 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4011
+    },
+    {
+      "name": "api-tap",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4012 NODE_ENV=development CORS_ORIGINS=http://localhost:4012 PUBLIC_BASE_URL=http://localhost:4012 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= PAYSTACK_SECRET_KEY= PAYSTACK_PUBLIC_KEY= NOTIFICATION_JOBS_ENABLED=false PAYSTACK_RECURRING_JOBS_ENABLED=false WHATSAPP_OUTBOX_ENABLED=false exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4012
+    },
+    {
+      "name": "api-plans",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4016 NODE_ENV=development CORS_ORIGINS=http://localhost:4016 PUBLIC_BASE_URL=http://localhost:4016 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= PAYSTACK_SECRET_KEY= PAYSTACK_PUBLIC_KEY= NOTIFICATION_JOBS_ENABLED=false PAYSTACK_RECURRING_JOBS_ENABLED=false WHATSAPP_OUTBOX_ENABLED=false exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4016
+    },
+    {
+      "name": "brand-docs",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4377",
+        "-d",
+        "/private/tmp/claude-501/-Users-mzizimzwakhe-Documents-Churpay-demo/d01c344e-3e44-49c6-b539-11e3de89803a/scratchpad/bb"
+      ],
+      "port": 4377
+    },
+    {
+      "name": "api-harness-fakepay-nosend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4010 PAYSTACK_API_BASE_URL=http://localhost:4020 PAYSTACK_SECRET_KEY=sk_test_local_demo_only PAYSTACK_PUBLIC_KEY=pk_test_local_demo_only PAYSTACK_MODE=test NODE_ENV=development CORS_ORIGINS=http://localhost:4010 PUBLIC_BASE_URL=http://localhost:4010 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4010
+    },
+    {
+      "name": "metro-appcheck",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--port",
+        "8082",
+        "--non-interactive",
+        "--clear"
+      ],
+      "cwd": ".claude/worktrees/appcheck",
+      "port": 8082
+    },
+    {
+      "name": "api-harness-nosend-4012",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4012 NODE_ENV=development CORS_ORIGINS=http://localhost:4012 PUBLIC_BASE_URL=http://localhost:4012 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4012
+    },
+    {
+      "name": "api-harness-appcheck",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4010 NODE_ENV=development CORS_ORIGINS=http://localhost:4010 PUBLIC_BASE_URL=http://localhost:4010 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= exec node src/index.js"
+      ],
+      "cwd": ".claude/worktrees/appcheck/churpay-api",
+      "port": 4010
+    },
+    {
+      "name": "api-cardmachine",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4017 NODE_ENV=development CORS_ORIGINS=http://localhost:4017,http://localhost:8095 PUBLIC_BASE_URL=http://localhost:4017 RATE_LIMIT_MAX=100000 TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= PAYSTACK_SECRET_KEY= PAYSTACK_PUBLIC_KEY= NOTIFICATION_JOBS_ENABLED=false PAYSTACK_RECURRING_JOBS_ENABLED=false WHATSAPP_OUTBOX_ENABLED=false CARD_MACHINE_CHURCH_IDS=bb9aff20-f3d6-49d3-becc-7ada24fcc347 PAYCLOUD_APP_ID=wz715fc0d10ee9d156 PAYCLOUD_GATEWAY_PUBLIC_KEY=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0BlpZOL4uOfyFcgypVbdEmMINnoLHvM81KqKpEdFcbp6buK66rgZcTW/WWkLhWaz6RrCKFAIRoGdZEAdCERPjfoXjIo4jxJnarzz+X8o/G/0fpyB0Bt6seq1XqFSLgPO6i8MDpfx7DGibLzexS+dMStTsq/CLu7UqxWSSeOUG8juWPK3q527Bsm0vHq4kIomXUjFavNhfGkIUFzERs64Z7cSd/3sEqSRL4Igd12WCvphcUZ+BTx3SuHHSig1TPljddg2jmLSTent8cly0H02SbaGm0ih65hffFVtxxv8JQMJJj1D6yTn9U/ndFMUVE8id48kqGJ+zxd1/3oLaKmMtwIDAQAB exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4017
+    },
+    {
+      "name": "card-machine-web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "EXPO_NO_METRO_WORKSPACE_ROOT=1 EXPO_PUBLIC_API_BASE_URL=http://localhost:4017/api CI=1 exec npx expo start --web --port 8095 --clear"
+      ],
+      "cwd": "card-machine-app",
+      "port": 8095
+    },
+    {
+      "name": "metro-helpui",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--port",
+        "8082",
+        "--non-interactive",
+        "--clear"
+      ],
+      "cwd": ".claude/worktrees/helpui",
+      "port": 8082
+    },
+    {
+      "name": "api-harness-helpui",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4010 NODE_ENV=development CORS_ORIGINS=http://localhost:4010 PUBLIC_BASE_URL=http://localhost:4010 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= exec node src/index.js"
+      ],
+      "cwd": ".claude/worktrees/helpui/churpay-api",
+      "port": 4010
+    },
+    {
+      "name": "api-finance-check",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4018 NODE_ENV=development CORS_ORIGINS=http://localhost:4018 PUBLIC_BASE_URL=http://localhost:4018 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_CONTENT_SIDS_JSON='{}' SMS_PROVIDER=twilio SMSPORTAL_CLIENT_ID= SMSPORTAL_API_SECRET= BULKSMS_USERNAME= BULKSMS_PASSWORD= EXPO_ACCESS_TOKEN= RESEND_API_KEY= PAYSTACK_SECRET_KEY= PAYSTACK_PUBLIC_KEY= NOTIFICATION_JOBS_ENABLED=false PAYSTACK_RECURRING_JOBS_ENABLED=false WHATSAPP_OUTBOX_ENABLED=false SUBSCRIPTION_JOBS_ENABLED=false GROWTH_SUBSCRIPTION_RETRY_JOBS_ENABLED=false PURCHASE_REMINDERS_ENABLED=false exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4018
+    },
+    {
+      "name": "site-helpui-dist",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4331",
+        "--directory",
+        ".claude/worktrees/helpui/churpay-site/dist"
+      ],
+      "port": 4331
+    },
+    {
+      "name": "newlook-film",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--directory",
+        "output/video/newlook-launch"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "card-machine-web-helpui",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "EXPO_NO_METRO_WORKSPACE_ROOT=1 EXPO_PUBLIC_API_BASE_URL=http://localhost:4017/api CI=1 exec npx expo start --web --port 8095 --clear"
+      ],
+      "cwd": ".claude/worktrees/helpui/card-machine-app",
+      "port": 8095
     }
   ]
 }

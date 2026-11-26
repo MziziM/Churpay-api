@@ -1,0 +1,47 @@
+{
+  "chain": [
+    {
+      "background": "rgba(0, 0, 0, 0)",
+      "class": "amount-value",
+      "color": "rgb(255, 255, 255)",
+      "id": "amountDisplay",
+      "tag": "SPAN"
+    },
+    {
+      "background": "rgba(0, 0, 0, 0)",
+      "class": "amount-display",
+      "color": "rgb(255, 255, 255)",
+      "id": "",
+      "tag": "DIV"
+    },
+    {
+      "background": "rgb(248, 250, 252)",
+      "class": "amount-stage",
+      "color": "rgb(255, 255, 255)",
+      "id": "",
+      "tag": "DIV"
+    },
+    {
+      "background": "rgba(0, 0, 0, 0)",
+      "class": "amount-selector",
+      "color": "rgb(255, 255, 255)",
+      "id": "amountSelector",
+      "tag": "DIV"
+    },
+    {
+      "background": "rgba(0, 0, 0, 0)",
+      "class": "",
+      "color": "rgb(255, 255, 255)",
+      "id": "giveForm",
+      "tag": "FORM"
+    },
+    {
+      "background": "rgb(0, 0, 0)",
+      "class": "card",
+      "color": "rgb(255, 255, 255)",
+      "id": "",
+      "tag": "SECTION"
+    }
+  ],
+  "url": "https://api.churpay.com/g/NLT-00002?fund=2027-church-launch&project=church-plant-in-daveyton-5acc48"
+}

@@ -1,0 +1,365 @@
+TAP version 13
+# Subtest: admin roles land on the workspace while kiosk and pastor routing stay separate
+ok 1 - admin roles land on the workspace while kiosk and pastor routing stay separate
+  ---
+  duration_ms: 1.677417
+  ...
+# Subtest: workspace contains the approved five tabs and time hierarchy
+ok 2 - workspace contains the approved five tabs and time hierarchy
+  ---
+  duration_ms: 0.138667
+  ...
+# Subtest: legacy admin tools remain one tap deeper
+ok 3 - legacy admin tools remain one tap deeper
+  ---
+  duration_ms: 1.450292
+  ...
+# Subtest: last Sunday metrics are shared by pastor and admin surfaces
+ok 4 - last Sunday metrics are shared by pastor and admin surfaces
+  ---
+  duration_ms: 0.239625
+  ...
+# Subtest: payout and tablet status depend on real optional sources
+ok 5 - payout and tablet status depend on real optional sources
+  ---
+  duration_ms: 0.311042
+  ...
+# Subtest: beta transaction displays prefer the donation amount over the amount charged
+ok 6 - beta transaction displays prefer the donation amount over the amount charged
+  ---
+  duration_ms: 2.153125
+  ...
+# Subtest: beta giving surfaces consistently use the donation amount helper
+ok 7 - beta giving surfaces consistently use the donation amount helper
+  ---
+  duration_ms: 0.96375
+  ...
+# Subtest: cold Home and repeated refresh fetch funds and retain the existing dashboard
+ok 8 - cold Home and repeated refresh fetch funds and retain the existing dashboard
+  ---
+  duration_ms: 28.923833
+  ...
+# Subtest: Home fetches its people, care, events and cash dependencies without visiting other tabs
+ok 9 - Home fetches its people, care, events and cash dependencies without visiting other tabs
+  ---
+  duration_ms: 4.030375
+  ...
+# Subtest: unavailable funds keep the dashboard instead of claiming church activation is incomplete
+ok 10 - unavailable funds keep the dashboard instead of claiming church activation is incomplete
+  ---
+  duration_ms: 9.743375
+  ...
+# Subtest: a confirmed empty funds response still shows the genuine activation flow
+ok 11 - a confirmed empty funds response still shows the genuine activation flow
+  ---
+  duration_ms: 4.087958
+  ...
+# Subtest: returning from another workspace reloads the Home dependencies
+ok 12 - returning from another workspace reloads the Home dependencies
+  ---
+  duration_ms: 8.854041
+  ...
+# Subtest: admin beta logs out after 30 minutes without user activity
+ok 13 - admin beta logs out after 30 minutes without user activity
+  ---
+  duration_ms: 3.778167
+  ...
+# Subtest: admin beta checks expiry before recording resumed activity
+ok 14 - admin beta checks expiry before recording resumed activity
+  ---
+  duration_ms: 0.361625
+  ...
+# Subtest: admin beta synchronizes inactivity and logout across tabs
+ok 15 - admin beta synchronizes inactivity and logout across tabs
+  ---
+  duration_ms: 0.313083
+  ...
+# Subtest: successful admin login starts a fresh inactivity window before returning to beta
+ok 16 - successful admin login starts a fresh inactivity window before returning to beta
+  ---
+  duration_ms: 2.72625
+  ...
+# Subtest: beta inactivity logout clears the expired shared timestamp
+ok 17 - beta inactivity logout clears the expired shared timestamp
+  ---
+  duration_ms: 0.317375
+  ...
+# Subtest: admin shell cache-busts the current admin script
+ok 18 - admin shell cache-busts the current admin script
+  ---
+  duration_ms: 0.216042
+  ...
+# Subtest: Beta Home and Church Life expose New Converts
+ok 19 - Beta Home and Church Life expose New Converts
+  ---
+  duration_ms: 1.621083
+  ...
+# Subtest: Beta monthly New Converts count uses the recorded decision date
+ok 20 - Beta monthly New Converts count uses the recorded decision date
+  ---
+  duration_ms: 0.542417
+  ...
+# Subtest: Beta People summary tile shows the linked New Convert profile count
+ok 21 - Beta People summary tile shows the linked New Convert profile count
+  ---
+  duration_ms: 0.173584
+  ...
+# Subtest: Beta labels convert profiles and offers a confirmed delete action
+ok 22 - Beta labels convert profiles and offers a confirmed delete action
+  ---
+  duration_ms: 1.803208
+  ...
+# Subtest: member deletion also removes linked New Converts follow-ups
+ok 23 - member deletion also removes linked New Converts follow-ups
+  ---
+  duration_ms: 60.3075
+  ...
+# Subtest: Beta inline scripts compile
+ok 24 - Beta inline scripts compile
+  ---
+  duration_ms: 16.432583
+  ...
+# Subtest: beta notifications use semantic Tabler icons instead of a repeated filled bell
+ok 25 - beta notifications use semantic Tabler icons instead of a repeated filled bell
+  ---
+  duration_ms: 2.737584
+  ...
+# Subtest: beta notification icon colours communicate state with restrained tones
+ok 26 - beta notification icon colours communicate state with restrained tones
+  ---
+  duration_ms: 0.625791
+  ...
+# Subtest: Beta applies portal tab and subscription access before rendering
+ok 27 - Beta applies portal tab and subscription access before rendering
+  ---
+  duration_ms: 3.128333
+  ...
+# Subtest: Beta blocks direct navigation and actions outside portal access
+ok 28 - Beta blocks direct navigation and actions outside portal access
+  ---
+  duration_ms: 0.855792
+  ...
+# Subtest: Beta notifications use the server feed and keep the header badge as a red dot
+ok 29 - Beta notifications use the server feed and keep the header badge as a red dot
+  ---
+  duration_ms: 1.649083
+  ...
+# Subtest: Beta exposes the Classic finance lifecycle controls
+ok 30 - Beta exposes the Classic finance lifecycle controls
+  ---
+  duration_ms: 2.919625
+  ...
+# Subtest: Beta exposes deep church-life, forms, and project lifecycle controls
+ok 31 - Beta exposes deep church-life, forms, and project lifecycle controls
+  ---
+  duration_ms: 3.180709
+  ...
+# Subtest: Beta exposes secondary Classic finance maintenance and reporting controls
+ok 32 - Beta exposes secondary Classic finance maintenance and reporting controls
+  ---
+  duration_ms: 1.383167
+  ...
+# Subtest: Beta exposes the remaining Classic operations and setup workflows
+ok 33 - Beta exposes the remaining Classic operations and setup workflows
+  ---
+  duration_ms: 4.229042
+  ...
+# Subtest: Beta People attendance chart uses attendance records rather than member join dates
+ok 34 - Beta People attendance chart uses attendance records rather than member join dates
+  ---
+  duration_ms: 0.755834
+  ...
+# Subtest: Beta statement upload does not ask for a default giving fund
+ok 35 - Beta statement upload does not ask for a default giving fund
+  ---
+  duration_ms: 1.22675
+  ...
+# Subtest: Beta action pages do not show generic live-action pills
+ok 36 - Beta action pages do not show generic live-action pills
+  ---
+  duration_ms: 1.420667
+  ...
+# Subtest: Beta statement import classifies rows before posting
+ok 37 - Beta statement import classifies rows before posting
+  ---
+  duration_ms: 4.047167
+  ...
+# Subtest: Beta statement import provides row-level review and exclusion before posting
+ok 38 - Beta statement import provides row-level review and exclusion before posting
+  ---
+  duration_ms: 2.436333
+  ...
+# Subtest: Statement import API accepts batches without a top-level fund
+ok 39 - Statement import API accepts batches without a top-level fund
+  ---
+  duration_ms: 1.070625
+  ...
+# Subtest: Statement income is matched before unmatched credits are posted
+ok 40 - Statement income is matched before unmatched credits are posted
+  ---
+  duration_ms: 0.812416
+  ...
+# Subtest: monthly budget preparation carries forward approved lines and suggests missing categories
+ok 41 - monthly budget preparation carries forward approved lines and suggests missing categories
+  ---
+  duration_ms: 8.163208
+  ...
+# Subtest: budget edits remain drafts until a church admin approves the month
+ok 42 - budget edits remain drafts until a church admin approves the month
+  ---
+  duration_ms: 3.217333
+  ...
+# Subtest: Classic and Beta budget portals prepare, approve, and print monthly budgets
+ok 43 - Classic and Beta budget portals prepare, approve, and print monthly budgets
+  ---
+  duration_ms: 3.156625
+  ...
+# Subtest: board budget document includes income, reserves, assumptions, identity, and approval governance
+ok 44 - board budget document includes income, reserves, assumptions, identity, and approval governance
+  ---
+  duration_ms: 1.934291
+  ...
+# Subtest: classic budget data never shadows the browser document object
+ok 45 - classic budget data never shadows the browser document object
+  ---
+  duration_ms: 3.983291
+  ...
+# Subtest: Beta budget document matches the Classic governance and identity content
+ok 46 - Beta budget document matches the Classic governance and identity content
+  ---
+  duration_ms: 3.016917
+  ...
+# Subtest: Classic board details use a grouped responsive layout and planned budget allocation pie
+ok 47 - Classic board details use a grouped responsive layout and planned budget allocation pie
+  ---
+  duration_ms: 0.427083
+  ...
+# Subtest: classic admin introduces its workspaces and staff guide
+ok 48 - classic admin introduces its workspaces and staff guide
+  ---
+  duration_ms: 0.918375
+  ...
+# Subtest: workspace introduction is responsive and respects reduced motion
+ok 49 - workspace introduction is responsive and respects reduced motion
+  ---
+  duration_ms: 10.631875
+  ...
+# Subtest: workspace introduction is enabled by default but remains configurable
+ok 50 - workspace introduction is enabled by default but remains configurable
+  ---
+  duration_ms: 4.135375
+  ...
+# Subtest: dismissal lasts only until the Classic page is refreshed
+ok 51 - dismissal lasts only until the Classic page is refreshed
+  ---
+  duration_ms: 0.943833
+  ...
+# Subtest: every new workspace mounts its shared module and restores the native panel
+ok 52 - every new workspace mounts its shared module and restores the native panel
+  ---
+  duration_ms: 6.338167
+  ...
+# Subtest: direct links cannot bypass role, parent-tab, or finance-tier access
+ok 53 - direct links cannot bypass role, parent-tab, or finance-tier access
+  ---
+  duration_ms: 2.869416
+  ...
+# Subtest: navigation invalidates in-flight responses, blocks stale writes, and removes owned dialogs
+ok 54 - navigation invalidates in-flight responses, blocks stale writes, and removes owned dialogs
+  ---
+  duration_ms: 5.954375
+  ...
+# Subtest: identity and access changes invalidate a mounted workspace request
+ok 55 - identity and access changes invalidate a mounted workspace request
+  ---
+  duration_ms: 1.105167
+  ...
+# Subtest: missing module offers retry and navigation buttons use the classic destination
+ok 56 - missing module offers retry and navigation buttons use the classic destination
+  ---
+  duration_ms: 1.492583
+  ...
+# Subtest: Home and Church Life expose actionable new-convert stats
+ok 57 - Home and Church Life expose actionable new-convert stats
+  ---
+  duration_ms: 2.505917
+  ...
+# Subtest: new-convert stats open a focused Care queue
+ok 58 - new-convert stats open a focused Care queue
+  ---
+  duration_ms: 0.937166
+  ...
+# Subtest: Classic People exposes new converts and can move them into Members
+ok 59 - Classic People exposes new converts and can move them into Members
+  ---
+  duration_ms: 2.604625
+  ...
+# Subtest: actionable stat cards keep keyboard focus and responsive grids
+ok 60 - actionable stat cards keep keyboard focus and responsive grids
+  ---
+  duration_ms: 1.228166
+  ...
+# Subtest: authenticated session profile reads do not consume the login rate limit
+ok 61 - authenticated session profile reads do not consume the login rate limit
+  ---
+  duration_ms: 2.631708
+  ...
+# Subtest: only verified token identities are treated as authenticated
+ok 62 - only verified token identities are treated as authenticated
+  ---
+  duration_ms: 0.137584
+  ...
+# Subtest: classic and beta admin register the same stable service-worker URL
+ok 63 - classic and beta admin register the same stable service-worker URL
+  ---
+  duration_ms: 13.057458
+  ...
+# Subtest: cash deposit candidates are approved complete service counts that are not already deposited
+ok 64 - cash deposit candidates are approved complete service counts that are not already deposited
+  ---
+  duration_ms: 4.387167
+  ...
+# Subtest: creating a deposit with cashCountIds links every count payment intent once
+ok 65 - creating a deposit with cashCountIds links every count payment intent once
+  ---
+  duration_ms: 1.334584
+  ...
+# Subtest: admin portal selects approved counts and sends explicit count IDs instead of date auto-match
+ok 66 - admin portal selects approved counts and sends explicit count IDs instead of date auto-match
+  ---
+  duration_ms: 2.182042
+  ...
+# Subtest: cash deposit rows expose their service-count provenance and variance
+ok 67 - cash deposit rows expose their service-count provenance and variance
+  ---
+  duration_ms: 2.074625
+  ...
+# Subtest: a once-off activity has one occurrence and a weekly one repeats until the end date
+ok 68 - a once-off activity has one occurrence and a weekly one repeats until the end date
+  ---
+  duration_ms: 3.303791
+  ...
+# Subtest: service activities create church_services rows and the nightly job rolls recurring ones forward
+ok 69 - service activities create church_services rows and the nightly job rolls recurring ones forward
+  ---
+  duration_ms: 1.031625
+  ...
+# Subtest: the portal has a Calendar section under Church Life with add, edit and the given Sundays
+ok 70 - the portal has a Calendar section under Church Life with add, edit and the given Sundays
+  ---
+  duration_ms: 0.359042
+  ...
+# Subtest: the weekly schedule becomes service rows up to a week ahead through the same nightly path
+ok 71 - the weekly schedule becomes service rows up to a week ahead through the same nightly path
+  ---
+  duration_ms: 4.542375
+  ...
+1..71
+# tests 71
+# suites 0
+# pass 71
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 337.49725

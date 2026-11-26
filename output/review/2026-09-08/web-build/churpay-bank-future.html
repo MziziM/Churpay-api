@@ -1,0 +1,1580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#070a09" />
+  <title>Churpay — Tomorrow's Bank</title>
+  <meta
+    name="description"
+    content="A future concept for Churpay: banking, virtual cards, giving and church operations in one place."
+  />
+  <style>
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/assets/fonts/CodecPro-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/assets/fonts/CodecPro-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2");
+      font-weight: 900;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #070a09;
+      --paper: #f4f1e9;
+      --teal: #09a895;
+      --teal-bright: #22d6bf;
+      --line-dark: rgba(255, 255, 255, 0.14);
+      --line-light: rgba(7, 10, 9, 0.15);
+      --muted-dark: rgba(255, 255, 255, 0.62);
+      --muted-light: #5d625f;
+      --page: min(1280px, calc(100vw - 64px));
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Codec Pro", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.menu-open {
+      overflow: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .future-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0;
+      color: var(--teal-bright);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .future-label::before {
+      width: 7px;
+      height: 7px;
+      content: "";
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 6px rgba(34, 214, 191, .12);
+    }
+
+    .site-header {
+      position: absolute;
+      z-index: 20;
+      top: 0;
+      left: 0;
+      width: 100%;
+      color: white;
+    }
+
+    .nav {
+      width: var(--page);
+      min-height: 86px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line-dark);
+    }
+
+    .logo {
+      width: 151px;
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 34px;
+      color: rgba(255, 255, 255, .72);
+      font-size: 14px;
+    }
+
+    .nav-links a {
+      transition: color 180ms ease;
+    }
+
+    .nav-links a:hover {
+      color: white;
+    }
+
+    .nav-cta,
+    .primary-cta {
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 0 22px;
+      color: var(--ink);
+      background: var(--teal-bright);
+      border: 1px solid var(--teal-bright);
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    }
+
+    .nav-cta:hover,
+    .primary-cta:hover {
+      transform: translateY(-2px);
+      background: #43e3ce;
+      box-shadow: 0 16px 35px rgba(9, 168, 149, .2);
+    }
+
+    .arrow {
+      font-size: 18px;
+      line-height: 1;
+      transition: transform 180ms ease;
+    }
+
+    a:hover .arrow {
+      transform: translateX(4px);
+    }
+
+    .menu-button {
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      display: none;
+      place-items: center;
+      color: white;
+      border: 1px solid var(--line-dark);
+      border-radius: 50%;
+      background: transparent;
+    }
+
+    .hero {
+      position: relative;
+      min-height: 100svh;
+      overflow: hidden;
+      color: white;
+      background: var(--ink);
+    }
+
+    .hero-photo {
+      position: absolute;
+      inset: 0 0 0 41%;
+      background:
+        linear-gradient(90deg, var(--ink) 0%, rgba(7, 10, 9, .96) 9%, rgba(7, 10, 9, .2) 48%, rgba(7, 10, 9, .2) 100%),
+        linear-gradient(0deg, rgba(7, 10, 9, .58), transparent 42%),
+        url("/assets/marketing/churpay-hero-member.webp") 58% center / cover no-repeat;
+      transform: scale(1.035);
+      animation: heroImage 1.4s cubic-bezier(.2, .75, .2, 1) forwards;
+    }
+
+    .hero::after {
+      position: absolute;
+      right: -14vw;
+      bottom: -34vw;
+      width: 72vw;
+      height: 72vw;
+      content: "";
+      border: 1px solid rgba(34, 214, 191, .22);
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 9vw rgba(34, 214, 191, .03),
+        0 0 0 18vw rgba(34, 214, 191, .02);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      width: var(--page);
+      min-height: 100svh;
+      margin: 0 auto;
+      padding: 150px 0 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .hero-copy {
+      width: min(690px, 62vw);
+    }
+
+    .hero h1 {
+      max-width: 780px;
+      margin: 22px 0 24px;
+      font-size: clamp(62px, 8.25vw, 132px);
+      font-weight: 900;
+      letter-spacing: -.068em;
+      line-height: .84;
+    }
+
+    .hero h1 span {
+      display: block;
+      color: var(--teal-bright);
+    }
+
+    .hero-intro {
+      max-width: 570px;
+      margin: 0;
+      color: rgba(255, 255, 255, .72);
+      font-size: clamp(18px, 1.55vw, 23px);
+      line-height: 1.42;
+    }
+
+    .hero-actions {
+      margin-top: 38px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .text-link {
+      padding: 12px 0;
+      color: white;
+      border-bottom: 1px solid rgba(255, 255, 255, .5);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .hero-meta {
+      width: 100%;
+      margin-top: 64px;
+      padding-top: 23px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-top: 1px solid var(--line-dark);
+      color: rgba(255, 255, 255, .42);
+      font-size: 12px;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+
+    .scroll-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .scroll-mark::before {
+      width: 28px;
+      height: 1px;
+      content: "";
+      background: var(--teal-bright);
+    }
+
+    .intro {
+      padding: 140px 0 130px;
+      overflow: hidden;
+    }
+
+    .section-grid {
+      width: var(--page);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 2.35fr;
+      gap: 70px;
+    }
+
+    .eyebrow {
+      margin: 6px 0 0;
+      color: var(--teal);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .display-copy {
+      margin: 0;
+      font-size: clamp(40px, 5vw, 76px);
+      font-weight: 700;
+      letter-spacing: -.055em;
+      line-height: .99;
+    }
+
+    .display-copy em {
+      color: var(--teal);
+      font-style: normal;
+    }
+
+    .intro-support {
+      max-width: 620px;
+      margin: 42px 0 0 auto;
+      padding-left: 30px;
+      border-left: 1px solid var(--line-light);
+      color: var(--muted-light);
+      font-size: 18px;
+      line-height: 1.55;
+    }
+
+    .cards-section {
+      position: relative;
+      padding: 124px 0;
+      overflow: hidden;
+      color: white;
+      background: var(--ink);
+    }
+
+    .cards-section::before {
+      position: absolute;
+      inset: 0;
+      content: "";
+      opacity: .42;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+      background-size: 80px 80px;
+      mask-image: linear-gradient(to bottom, transparent, black 22%, black 80%, transparent);
+    }
+
+    .cards-head {
+      position: relative;
+      z-index: 1;
+      width: var(--page);
+      margin: 0 auto 80px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 50px;
+    }
+
+    .cards-head h2 {
+      max-width: 760px;
+      margin: 0;
+      font-size: clamp(52px, 7vw, 104px);
+      font-weight: 900;
+      letter-spacing: -.065em;
+      line-height: .88;
+    }
+
+    .cards-head h2 span {
+      color: var(--teal-bright);
+    }
+
+    .cards-head p {
+      max-width: 325px;
+      margin: 0 0 6px;
+      color: var(--muted-dark);
+      font-size: 16px;
+      line-height: 1.55;
+    }
+
+    .card-workspace {
+      position: relative;
+      z-index: 1;
+      width: var(--page);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(460px, 1.2fr) minmax(360px, .8fr);
+      align-items: center;
+      gap: clamp(60px, 9vw, 140px);
+    }
+
+    .bank-card-stage {
+      position: relative;
+      min-height: 530px;
+      perspective: 1200px;
+    }
+
+    .bank-card {
+      position: absolute;
+      width: min(610px, 100%);
+      aspect-ratio: 1.586 / 1;
+      padding: clamp(26px, 3vw, 40px);
+      overflow: hidden;
+      color: white;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: clamp(25px, 3vw, 38px);
+      box-shadow: 0 42px 90px rgba(0, 0, 0, .44);
+      transform-style: preserve-3d;
+      transition: transform 650ms cubic-bezier(.2, .75, .2, 1), opacity 400ms ease;
+    }
+
+    .bank-card.church {
+      top: 0;
+      left: 0;
+      background:
+        radial-gradient(circle at 92% 5%, rgba(34, 214, 191, .22), transparent 28%),
+        linear-gradient(140deg, #161b19 0%, #080b0a 70%);
+      transform: rotate(-5deg);
+    }
+
+    .bank-card.member {
+      right: -9%;
+      bottom: 0;
+      background:
+        radial-gradient(circle at 88% 12%, rgba(255, 255, 255, .32), transparent 28%),
+        linear-gradient(145deg, #18bca8 0%, #087a6d 100%);
+      transform: rotate(6deg) scale(.83);
+    }
+
+    .bank-card::before,
+    .bank-card::after {
+      position: absolute;
+      content: "";
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 50%;
+    }
+
+    .bank-card::before {
+      right: -24%;
+      bottom: -45%;
+      width: 79%;
+      aspect-ratio: 1;
+      box-shadow:
+        0 0 0 45px rgba(255, 255, 255, .025),
+        0 0 0 90px rgba(255, 255, 255, .02);
+    }
+
+    .bank-card::after {
+      right: 16%;
+      bottom: 22%;
+      width: 18%;
+      aspect-ratio: 1;
+      background: rgba(255, 255, 255, .04);
+    }
+
+    .card-top,
+    .card-bottom {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .card-logo {
+      width: 132px;
+      height: auto;
+    }
+
+    .card-type {
+      text-align: right;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .card-type strong {
+      display: block;
+      margin-top: 7px;
+      font-size: 15px;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .chip-row {
+      position: relative;
+      z-index: 2;
+      margin-top: 16%;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .chip {
+      width: 48px;
+      height: 35px;
+      border: 1px solid rgba(255, 255, 255, .35);
+      border-radius: 9px;
+      background:
+        linear-gradient(90deg, transparent 45%, rgba(255,255,255,.18) 46%, rgba(255,255,255,.18) 52%, transparent 53%),
+        linear-gradient(0deg, transparent 44%, rgba(255,255,255,.18) 45%, rgba(255,255,255,.18) 51%, transparent 52%),
+        linear-gradient(145deg, #d7d6c7, #8c938b);
+    }
+
+    .contactless {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      transform: rotate(90deg);
+      font-size: 24px;
+      opacity: .8;
+    }
+
+    .card-number {
+      position: relative;
+      z-index: 2;
+      margin-top: 8%;
+      font-size: clamp(19px, 2.15vw, 31px);
+      font-weight: 700;
+      letter-spacing: .13em;
+    }
+
+    .card-bottom {
+      margin-top: 8%;
+      align-items: flex-end;
+    }
+
+    .card-holder small,
+    .card-expiry small {
+      display: block;
+      margin-bottom: 5px;
+      opacity: .55;
+      font-size: 8px;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+
+    .card-holder,
+    .card-expiry {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .card-controls {
+      padding: 12px 0 12px clamp(0px, 2vw, 30px);
+    }
+
+    .control-tabs {
+      margin-bottom: 38px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .control-tab {
+      min-height: 42px;
+      padding: 0 17px;
+      color: rgba(255, 255, 255, .54);
+      border: 1px solid var(--line-dark);
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      transition: color 180ms ease, border 180ms ease, background 180ms ease;
+    }
+
+    .control-tab.active {
+      color: var(--ink);
+      border-color: var(--teal-bright);
+      background: var(--teal-bright);
+    }
+
+    .control-panel {
+      display: none;
+      animation: panelIn 360ms ease both;
+    }
+
+    .control-panel.active {
+      display: block;
+    }
+
+    .control-panel .account-label {
+      margin: 0 0 8px;
+      color: var(--muted-dark);
+      font-size: 12px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .control-panel h3 {
+      margin: 0;
+      font-size: clamp(30px, 3.2vw, 48px);
+      letter-spacing: -.04em;
+    }
+
+    .balance-note {
+      margin: 11px 0 34px;
+      color: var(--muted-dark);
+      font-size: 14px;
+    }
+
+    .control-row {
+      padding: 18px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--line-dark);
+    }
+
+    .control-row:last-child {
+      border-bottom: 1px solid var(--line-dark);
+    }
+
+    .control-row span {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .control-row small {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted-dark);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .toggle {
+      width: 47px;
+      height: 27px;
+      padding: 3px;
+      border: 0;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, .18);
+      cursor: pointer;
+      transition: background 180ms ease;
+    }
+
+    .toggle::after {
+      width: 21px;
+      height: 21px;
+      display: block;
+      content: "";
+      border-radius: 50%;
+      background: white;
+      transition: transform 180ms ease;
+    }
+
+    .toggle.on {
+      background: var(--teal);
+    }
+
+    .toggle.on::after {
+      transform: translateX(20px);
+    }
+
+    .feature-list {
+      width: var(--page);
+      margin: 110px auto 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid var(--line-dark);
+    }
+
+    .feature {
+      min-height: 190px;
+      padding: 28px 28px 0 0;
+      border-right: 1px solid var(--line-dark);
+    }
+
+    .feature:not(:first-child) {
+      padding-left: 28px;
+    }
+
+    .feature:last-child {
+      border-right: 0;
+    }
+
+    .feature-index {
+      color: var(--teal-bright);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .12em;
+    }
+
+    .feature h3 {
+      margin: 30px 0 10px;
+      font-size: 19px;
+    }
+
+    .feature p {
+      margin: 0;
+      color: var(--muted-dark);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .ecosystem {
+      padding: 145px 0;
+      overflow: hidden;
+    }
+
+    .ecosystem-head {
+      width: var(--page);
+      margin: 0 auto 86px;
+      display: grid;
+      grid-template-columns: 1fr 2.35fr;
+      gap: 70px;
+    }
+
+    .ecosystem-head h2 {
+      max-width: 840px;
+      margin: 0;
+      font-size: clamp(45px, 6vw, 90px);
+      font-weight: 900;
+      letter-spacing: -.06em;
+      line-height: .93;
+    }
+
+    .ecosystem-head h2 span {
+      color: var(--teal);
+    }
+
+    .ecosystem-visual {
+      width: var(--page);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      min-height: 620px;
+      color: white;
+      background: #111513;
+    }
+
+    .dashboard-view {
+      position: relative;
+      min-height: 620px;
+      overflow: hidden;
+      border-right: 1px solid var(--line-dark);
+    }
+
+    .dashboard-view img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 11% center;
+      filter: saturate(.8);
+      opacity: .88;
+      transform: scale(1.02);
+      transition: transform 700ms cubic-bezier(.2, .75, .2, 1);
+    }
+
+    .dashboard-view:hover img {
+      transform: scale(1.06);
+    }
+
+    .dashboard-view::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background: linear-gradient(0deg, rgba(7, 10, 9, .92), transparent 54%);
+    }
+
+    .dashboard-caption {
+      position: absolute;
+      z-index: 2;
+      right: 38px;
+      bottom: 36px;
+      left: 38px;
+    }
+
+    .dashboard-caption p {
+      margin: 0 0 12px;
+      color: var(--teal-bright);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .dashboard-caption h3 {
+      max-width: 590px;
+      margin: 0;
+      font-size: clamp(28px, 3vw, 43px);
+      letter-spacing: -.045em;
+      line-height: 1.02;
+    }
+
+    .ecosystem-steps {
+      padding: 32px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .ecosystem-step {
+      padding: 30px 0;
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 14px;
+      border-bottom: 1px solid var(--line-dark);
+    }
+
+    .ecosystem-step:last-child {
+      border-bottom: 0;
+    }
+
+    .ecosystem-step strong {
+      color: var(--teal-bright);
+      font-size: 11px;
+      letter-spacing: .12em;
+    }
+
+    .ecosystem-step h3 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    .ecosystem-step p {
+      margin: 0;
+      color: var(--muted-dark);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .manifesto {
+      position: relative;
+      min-height: 760px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+      color: white;
+      background:
+        linear-gradient(90deg, rgba(7, 10, 9, .93) 0%, rgba(7, 10, 9, .64) 45%, rgba(7, 10, 9, .1) 100%),
+        linear-gradient(0deg, rgba(7, 10, 9, .85), transparent 62%),
+        url("/assets/marketing/churpay-vision-stewardship.png") center 36% / cover no-repeat;
+    }
+
+    .manifesto-inner {
+      position: relative;
+      z-index: 1;
+      width: var(--page);
+      margin: 0 auto;
+      padding: 100px 0;
+    }
+
+    .manifesto h2 {
+      max-width: 850px;
+      margin: 0;
+      font-size: clamp(50px, 7vw, 108px);
+      font-weight: 900;
+      letter-spacing: -.065em;
+      line-height: .88;
+    }
+
+    .manifesto h2 span {
+      color: var(--teal-bright);
+    }
+
+    .manifesto p {
+      max-width: 540px;
+      margin: 30px 0 0;
+      color: rgba(255, 255, 255, .72);
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    .join {
+      padding: 125px 0 64px;
+      background: var(--teal);
+    }
+
+    .join-inner {
+      width: var(--page);
+      margin: 0 auto;
+    }
+
+    .join h2 {
+      max-width: 1050px;
+      margin: 0;
+      color: var(--ink);
+      font-size: clamp(54px, 8.5vw, 130px);
+      font-weight: 900;
+      letter-spacing: -.07em;
+      line-height: .82;
+    }
+
+    .join-row {
+      margin-top: 60px;
+      padding-top: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 40px;
+      border-top: 1px solid rgba(7, 10, 9, .3);
+    }
+
+    .join-row p {
+      max-width: 620px;
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.5;
+    }
+
+    .join .primary-cta {
+      color: white;
+      background: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .join .primary-cta:hover {
+      background: #1b1e1d;
+      box-shadow: 0 16px 35px rgba(0, 0, 0, .16);
+    }
+
+    .footer {
+      width: var(--page);
+      margin: 120px auto 0;
+      padding-top: 34px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-top: 1px solid rgba(7, 10, 9, .3);
+      font-size: 12px;
+    }
+
+    .footer-logo {
+      width: 145px;
+    }
+
+    .footer-note {
+      max-width: 680px;
+      margin: 0;
+      text-align: right;
+      line-height: 1.5;
+      opacity: .7;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(34px);
+      transition: opacity 750ms ease, transform 750ms cubic-bezier(.2, .75, .2, 1);
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hero-copy > * {
+      opacity: 0;
+      transform: translateY(22px);
+      animation: heroCopy 750ms cubic-bezier(.2, .75, .2, 1) forwards;
+    }
+
+    .hero-copy > :nth-child(1) { animation-delay: 180ms; }
+    .hero-copy > :nth-child(2) { animation-delay: 260ms; }
+    .hero-copy > :nth-child(3) { animation-delay: 360ms; }
+    .hero-copy > :nth-child(4) { animation-delay: 460ms; }
+
+    @keyframes heroCopy {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes heroImage {
+      to { transform: scale(1); }
+    }
+
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 980px) {
+      :root {
+        --page: min(100% - 40px, 800px);
+      }
+
+      .nav-links,
+      .nav-cta {
+        display: none;
+      }
+
+      .menu-button {
+        display: grid;
+      }
+
+      .nav-links.mobile-open {
+        position: fixed;
+        inset: 86px 0 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 44px 24px;
+        color: white;
+        background: rgba(7, 10, 9, .98);
+        font-size: 24px;
+      }
+
+      .hero-photo {
+        inset: 0;
+        opacity: .55;
+        background:
+          linear-gradient(90deg, var(--ink) 0%, rgba(7,10,9,.72) 55%, rgba(7,10,9,.26) 100%),
+          linear-gradient(0deg, var(--ink), transparent 60%),
+          url("/assets/marketing/churpay-hero-member.webp") 62% center / cover no-repeat;
+      }
+
+      .hero-copy {
+        width: min(690px, 92vw);
+      }
+
+      .section-grid,
+      .ecosystem-head {
+        grid-template-columns: 1fr;
+        gap: 36px;
+      }
+
+      .intro-support {
+        margin-left: 0;
+      }
+
+      .cards-head {
+        display: block;
+      }
+
+      .cards-head p {
+        margin-top: 30px;
+      }
+
+      .card-workspace {
+        grid-template-columns: 1fr;
+        gap: 30px;
+      }
+
+      .bank-card-stage {
+        min-height: min(70vw, 540px);
+      }
+
+      .bank-card {
+        width: 78%;
+      }
+
+      .bank-card.member {
+        right: 2%;
+      }
+
+      .card-controls {
+        max-width: 650px;
+        padding-left: 0;
+      }
+
+      .feature-list {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .feature:nth-child(2) {
+        border-right: 0;
+      }
+
+      .feature:nth-child(3),
+      .feature:nth-child(4) {
+        border-top: 1px solid var(--line-dark);
+      }
+
+      .ecosystem-visual {
+        grid-template-columns: 1fr;
+      }
+
+      .dashboard-view {
+        border-right: 0;
+        border-bottom: 1px solid var(--line-dark);
+      }
+    }
+
+    @media (max-width: 640px) {
+      :root {
+        --page: calc(100% - 32px);
+      }
+
+      .nav {
+        min-height: 74px;
+      }
+
+      .logo {
+        width: 132px;
+      }
+
+      .hero-inner {
+        min-height: 100svh;
+        padding: 120px 0 34px;
+      }
+
+      .hero h1 {
+        font-size: clamp(58px, 21vw, 88px);
+      }
+
+      .hero-actions {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .hero-meta {
+        margin-top: 45px;
+      }
+
+      .hero-meta > span:last-child {
+        display: none;
+      }
+
+      .intro,
+      .cards-section,
+      .ecosystem {
+        padding: 92px 0;
+      }
+
+      .display-copy {
+        font-size: 42px;
+      }
+
+      .intro-support {
+        padding-left: 20px;
+        font-size: 16px;
+      }
+
+      .cards-head {
+        margin-bottom: 48px;
+      }
+
+      .cards-head h2 {
+        font-size: 55px;
+      }
+
+      .bank-card-stage {
+        min-height: 385px;
+      }
+
+      .bank-card {
+        width: 92%;
+        padding: 20px;
+        border-radius: 23px;
+      }
+
+      .bank-card.church {
+        transform: rotate(-3deg);
+      }
+
+      .bank-card.member {
+        right: -3%;
+        transform: rotate(4deg) scale(.78);
+      }
+
+      .card-logo {
+        width: 92px;
+      }
+
+      .card-type {
+        font-size: 7px;
+      }
+
+      .card-type strong {
+        font-size: 10px;
+      }
+
+      .chip {
+        width: 36px;
+        height: 27px;
+        border-radius: 6px;
+      }
+
+      .card-number {
+        font-size: 15px;
+      }
+
+      .card-holder,
+      .card-expiry {
+        font-size: 9px;
+      }
+
+      .feature-list {
+        grid-template-columns: 1fr;
+        margin-top: 70px;
+      }
+
+      .feature,
+      .feature:not(:first-child) {
+        min-height: auto;
+        padding: 25px 0 28px;
+        border-right: 0;
+        border-top: 1px solid var(--line-dark);
+      }
+
+      .feature:first-child {
+        border-top: 0;
+      }
+
+      .feature h3 {
+        margin-top: 15px;
+      }
+
+      .ecosystem-head h2 {
+        font-size: 49px;
+      }
+
+      .dashboard-view {
+        min-height: 430px;
+      }
+
+      .ecosystem-steps {
+        padding: 16px 24px;
+      }
+
+      .manifesto {
+        min-height: 680px;
+        background-position: 60% center;
+      }
+
+      .manifesto-inner {
+        padding: 74px 0;
+      }
+
+      .join {
+        padding-top: 90px;
+      }
+
+      .join h2 {
+        font-size: 62px;
+      }
+
+      .join-row,
+      .footer {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .footer {
+        margin-top: 86px;
+      }
+
+      .footer-note {
+        text-align: left;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *,
+      *::before,
+      *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+      .reveal {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav" aria-label="Main navigation">
+      <a href="#top" aria-label="Churpay home">
+        <img class="logo" src="/assets/churpay-logo-light.svg" alt="Churpay" />
+      </a>
+      <div class="nav-links" id="navLinks">
+        <a href="#banking">Banking</a>
+        <a href="#cards">Virtual cards</a>
+        <a href="#ecosystem">Church OS</a>
+        <a href="#vision">Our vision</a>
+      </div>
+      <a class="nav-cta" href="#join">Join the vision <span class="arrow">→</span></a>
+      <button class="menu-button" id="menuButton" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <div class="hero-photo" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="future-label">Future product concept</p>
+          <h1>The bank built <span>around church.</span></h1>
+          <p class="hero-intro">
+            Accounts, virtual cards, giving and church operations—one financial home for the communities that give life to ours.
+          </p>
+          <div class="hero-actions">
+            <a class="primary-cta" href="#cards">See the virtual cards <span class="arrow">→</span></a>
+            <a class="text-link" href="#vision">Read our vision</a>
+          </div>
+        </div>
+        <div class="hero-meta">
+          <span class="scroll-mark">Explore tomorrow's Churpay</span>
+          <span>South Africa · Concept 2026</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="intro" id="banking">
+      <div class="section-grid">
+        <p class="eyebrow reveal">01 / A new foundation</p>
+        <div>
+          <h2 class="display-copy reveal">
+            Church money should do more than sit in an account. It should move with <em>purpose.</em>
+          </h2>
+          <p class="intro-support reveal">
+            Churpay starts with the work churches already do—giving, reconciliation, people and ministry—and brings banking into the same trusted flow.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="cards-section" id="cards">
+      <div class="cards-head">
+        <h2 class="reveal">Your money.<br /><span>Your cards.</span><br />Your control.</h2>
+        <p class="reveal">
+          Create a virtual card in seconds, set its purpose and limit, then see every purchase against the ministry or person responsible.
+        </p>
+      </div>
+
+      <div class="card-workspace">
+        <div class="bank-card-stage reveal" id="cardStage">
+          <article class="bank-card church" aria-label="Churpay church virtual card">
+            <div class="card-top">
+              <img class="card-logo" src="/assets/churpay-logo-light.svg" alt="Churpay" />
+              <div class="card-type">Virtual card<strong>Church</strong></div>
+            </div>
+            <div class="chip-row">
+              <span class="chip" aria-hidden="true"></span>
+              <span class="contactless" aria-hidden="true">)))</span>
+            </div>
+            <div class="card-number">5412&nbsp; 8290&nbsp; 1847&nbsp; 3056</div>
+            <div class="card-bottom">
+              <div class="card-holder"><small>Card holder</small>Grace City Church</div>
+              <div class="card-expiry"><small>Valid thru</small>09 / 29</div>
+            </div>
+          </article>
+
+          <article class="bank-card member" aria-label="Churpay member virtual card">
+            <div class="card-top">
+              <img class="card-logo" src="/assets/churpay-logo-light.svg" alt="Churpay" />
+              <div class="card-type">Virtual card<strong>Member</strong></div>
+            </div>
+            <div class="chip-row">
+              <span class="chip" aria-hidden="true"></span>
+              <span class="contactless" aria-hidden="true">)))</span>
+            </div>
+            <div class="card-number">5412&nbsp; 8290&nbsp; 7314&nbsp; 2058</div>
+            <div class="card-bottom">
+              <div class="card-holder"><small>Card holder</small>Lerato Mokoena</div>
+              <div class="card-expiry"><small>Valid thru</small>09 / 29</div>
+            </div>
+          </article>
+        </div>
+
+        <div class="card-controls reveal">
+          <div class="control-tabs" role="tablist" aria-label="Virtual card account">
+            <button class="control-tab active" type="button" data-panel="churchPanel" role="tab" aria-selected="true">Church card</button>
+            <button class="control-tab" type="button" data-panel="memberPanel" role="tab" aria-selected="false">Member card</button>
+          </div>
+
+          <div class="control-panel active" id="churchPanel" role="tabpanel">
+            <p class="account-label">Available to spend</p>
+            <h3>R 84,250.00</h3>
+            <p class="balance-note">Operations account · ending 3056</p>
+            <div class="control-row">
+              <div><span>Online purchases</span><small>Use anywhere Visa is accepted online</small></div>
+              <button class="toggle on" type="button" aria-label="Allow online purchases" aria-pressed="true"></button>
+            </div>
+            <div class="control-row">
+              <div><span>Monthly limit</span><small>R 25,000 · resets on the 1st</small></div>
+              <strong>Change</strong>
+            </div>
+            <div class="control-row">
+              <div><span>Freeze card</span><small>Pause new purchases instantly</small></div>
+              <button class="toggle" type="button" aria-label="Freeze card" aria-pressed="false"></button>
+            </div>
+          </div>
+
+          <div class="control-panel" id="memberPanel" role="tabpanel">
+            <p class="account-label">Available to spend</p>
+            <h3>R 12,480.00</h3>
+            <p class="balance-note">Everyday account · ending 2058</p>
+            <div class="control-row">
+              <div><span>Online purchases</span><small>Use anywhere Visa is accepted online</small></div>
+              <button class="toggle on" type="button" aria-label="Allow online purchases" aria-pressed="true"></button>
+            </div>
+            <div class="control-row">
+              <div><span>Giving round-up</span><small>Round purchases up and give the difference</small></div>
+              <button class="toggle on" type="button" aria-label="Enable giving round-up" aria-pressed="true"></button>
+            </div>
+            <div class="control-row">
+              <div><span>Freeze card</span><small>Pause new purchases instantly</small></div>
+              <button class="toggle" type="button" aria-label="Freeze card" aria-pressed="false"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="feature-list">
+        <article class="feature reveal">
+          <span class="feature-index">01</span>
+          <h3>Instant virtual cards</h3>
+          <p>Create cards for travel, media, events or everyday spending without waiting for plastic.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-index">02</span>
+          <h3>Purpose-led limits</h3>
+          <p>Set an amount, merchant type and expiry so every card follows the decision behind it.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-index">03</span>
+          <h3>Live accountability</h3>
+          <p>Match every transaction to a ministry, budget, receipt and responsible team member.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-index">04</span>
+          <h3>Member cards</h3>
+          <p>Spend, save and give from one account—with optional giving round-ups built into daily life.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="ecosystem" id="ecosystem">
+      <div class="ecosystem-head">
+        <p class="eyebrow reveal">02 / More than banking</p>
+        <h2 class="reveal">One view from Sunday giving to <span>Monday spending.</span></h2>
+      </div>
+
+      <div class="ecosystem-visual reveal">
+        <div class="dashboard-view">
+          <img src="/assets/screenshots/admin-dashboard.png" alt="Churpay church operations dashboard" />
+          <div class="dashboard-caption">
+            <p>Churpay Church OS</p>
+            <h3>Finance and ministry finally speak the same language.</h3>
+          </div>
+        </div>
+        <div class="ecosystem-steps">
+          <article class="ecosystem-step">
+            <strong>01</strong>
+            <div>
+              <h3>Receive</h3>
+              <p>Giving, event income and fundraising arrive with their purpose already attached.</p>
+            </div>
+          </article>
+          <article class="ecosystem-step">
+            <strong>02</strong>
+            <div>
+              <h3>Plan</h3>
+              <p>Budgets connect to ministries, projects and real church activity.</p>
+            </div>
+          </article>
+          <article class="ecosystem-step">
+            <strong>03</strong>
+            <div>
+              <h3>Spend</h3>
+              <p>Issue controlled virtual cards without sharing the church's main card details.</p>
+            </div>
+          </article>
+          <article class="ecosystem-step">
+            <strong>04</strong>
+            <div>
+              <h3>Account</h3>
+              <p>Receipts, approvals and reporting stay connected from purchase to audit.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="manifesto" id="vision">
+      <div class="manifesto-inner">
+        <h2 class="reveal">Banking that sees the <span>whole community.</span></h2>
+        <p class="reveal">
+          From serving churches today to serving the wider Christian community tomorrow—building a financial future around saving, protection, opportunity and trust.
+        </p>
+      </div>
+    </section>
+
+    <section class="join" id="join">
+      <div class="join-inner">
+        <h2 class="reveal">Help us build tomorrow's bank.</h2>
+        <div class="join-row reveal">
+          <p>Join the founding community shaping banking designed around churches, members and the work that connects them.</p>
+          <a class="primary-cta" href="mailto:hello@churpay.com?subject=Churpay%20banking%20vision">Join the vision <span class="arrow">→</span></a>
+        </div>
+      </div>
+      <footer class="footer">
+        <img class="footer-logo" src="/assets/churpay-logo.svg" alt="Churpay" />
+        <p class="footer-note">
+          Future product concept only. Churpay is not currently a bank or deposit-taking institution. Banking and card services shown here would be subject to regulatory approval and licensed partners. Card details are fictional.
+        </p>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    const reveals = document.querySelectorAll(".reveal");
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.14 });
+    reveals.forEach((element) => observer.observe(element));
+
+    const tabs = document.querySelectorAll(".control-tab");
+    const panels = document.querySelectorAll(".control-panel");
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        tabs.forEach((item) => {
+          item.classList.toggle("active", item === tab);
+          item.setAttribute("aria-selected", item === tab ? "true" : "false");
+        });
+        panels.forEach((panel) => panel.classList.toggle("active", panel.id === tab.dataset.panel));
+      });
+    });
+
+    document.querySelectorAll(".toggle").forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        const isOn = toggle.classList.toggle("on");
+        toggle.setAttribute("aria-pressed", isOn ? "true" : "false");
+      });
+    });
+
+    const stage = document.getElementById("cardStage");
+    if (stage && matchMedia("(pointer: fine)").matches) {
+      stage.addEventListener("pointermove", (event) => {
+        const bounds = stage.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width - .5;
+        const y = (event.clientY - bounds.top) / bounds.height - .5;
+        stage.querySelector(".church").style.transform = `rotate(-5deg) rotateY(${x * 7}deg) rotateX(${-y * 7}deg)`;
+        stage.querySelector(".member").style.transform = `rotate(6deg) scale(.83) translate(${x * 9}px, ${y * 9}px)`;
+      });
+      stage.addEventListener("pointerleave", () => {
+        stage.querySelector(".church").style.transform = "";
+        stage.querySelector(".member").style.transform = "";
+      });
+    }
+
+    const menuButton = document.getElementById("menuButton");
+    const navLinks = document.getElementById("navLinks");
+    menuButton.addEventListener("click", () => {
+      const isOpen = navLinks.classList.toggle("mobile-open");
+      document.body.classList.toggle("menu-open", isOpen);
+      menuButton.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      menuButton.textContent = isOpen ? "×" : "☰";
+    });
+    navLinks.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => {
+        navLinks.classList.remove("mobile-open");
+        document.body.classList.remove("menu-open");
+        menuButton.setAttribute("aria-expanded", "false");
+        menuButton.textContent = "☰";
+      });
+    });
+  </script>
+</body>
+</html>

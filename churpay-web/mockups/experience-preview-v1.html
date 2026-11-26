@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Churpay — Experience preview</title>
+<link rel="icon" href="/assets/churpay-mark.svg">
+<link rel="stylesheet" href="./experience-preview.css">
+</head>
+<body>
+<div class="preview-bar"><span><strong>Churpay</strong> / Experience preview</span><span><i></i> Sample data · Interactive concept</span><button id="reset">Reset preview</button></div>
+<div class="app-shell">
+<aside class="sidebar">
+ <a href="#workspace" class="brand" aria-label="Churpay workspace"><img src="/assets/churpay-logo.png" alt="Churpay"></a>
+ <div class="church-switch"><span class="church-monogram">G</span><div><strong>Grace Community</strong><small>Cape Town, South Africa</small></div></div>
+ <p class="nav-label">WORKSPACE</p>
+ <nav id="navigation" aria-label="Preview areas"></nav>
+ <div class="sidebar-bottom"><span class="status-dot"></span> All changes stay in this preview<div class="account"><span class="avatar">TN</span><div><strong>Thandi Nkosi</strong><small>Church administrator</small></div></div></div>
+</aside>
+<div class="content-shell"><header class="topbar"><span id="breadcrumb">Workspace / Overview</span><div class="topbar-actions"><button class="icon-btn" data-action="help" aria-label="Preview guide">?</button><span class="avatar small">TN</span></div></header><main id="main" tabindex="-1"></main></div>
+</div>
+<dialog id="drawer" class="drawer"><div id="drawer-content"></div></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="./experience-preview.js"></script>
+</body></html>

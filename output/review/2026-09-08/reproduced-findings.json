@@ -1,0 +1,66 @@
+{
+  "method": "Current source executed with simulated in-memory dependencies; no live/database or end-to-end claim",
+  "results": [
+    {
+      "finding": "Shared sibling pickup code",
+      "sourceLine": 36931,
+      "simulation": "Two open children with one pickup code; simulated UPDATE returns two rows",
+      "rowsChanged": 2,
+      "responseStatus": 500,
+      "response": {
+        "error": "Internal server error"
+      },
+      "internalReason": "Expected 0 or 1 row, got 2"
+    },
+    {
+      "finding": "Offline action lost on non-network failure",
+      "sourceLine": 9787,
+      "simulation": "Queued prayer returns HTTP 403 on replay",
+      "flushResult": {
+        "flushed": 1,
+        "pending": 0
+      },
+      "persistedQueue": []
+    },
+    {
+      "finding": "Demoted staff token still passes admin guard",
+      "simulation": "Token says admin; active database member is now member",
+      "adminGuardPermitted": true
+    },
+    {
+      "finding": "Native sibling release masks earlier failure",
+      "simulation": "Child A fails; child B succeeds",
+      "attempts": [
+        "child-a",
+        "child-b"
+      ],
+      "finalError": "",
+      "finalFeedback": "Child checked out successfully.",
+      "verificationSelectionCleared": true
+    },
+    {
+      "finding": "Specialist staff portal tab selection",
+      "role": "kids_team",
+      "allowedTabs": [
+        "dashboard"
+      ],
+      "simulation": "Active Enterprise subscription, default portal settings"
+    },
+    {
+      "finding": "Specialist staff portal tab selection",
+      "role": "connect_group_leader",
+      "allowedTabs": [
+        "dashboard"
+      ],
+      "simulation": "Active Enterprise subscription, default portal settings"
+    },
+    {
+      "finding": "Specialist staff portal tab selection",
+      "role": "comms",
+      "allowedTabs": [
+        "communications"
+      ],
+      "simulation": "Active Enterprise subscription, default portal settings"
+    }
+  ]
+}

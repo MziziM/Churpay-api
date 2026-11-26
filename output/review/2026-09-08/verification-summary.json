@@ -1,0 +1,40 @@
+{
+  "date": "2026-09-08",
+  "scope": "local project review; not deployed verification",
+  "gitCommit": "c1f37a267667df8b6fa82eb0b4d5fb4da3d3d86e",
+  "node": "v20.20.0",
+  "sourceSha256": {
+    "App.js": "d0a9462074b7bc0c3996449e77a86e9882a1a3766b316ee21b2e67c6b425c224",
+    "src/api.js": "5d1c49acefd828cc3e98d6d3301844034f3b30f31ba3128b959b00d6f59eef23",
+    "src/screens/AdminWorkspaceScreens.js": "bb735ddde510fa05a030146a628e4d347ffeb187605761c56f31fc6feaccfac4",
+    "src/screens/PastorScreens.js": "debe861bb12119dbaa0aa9b360b23d36c30dc5e0e76d631f3885e444b76deb6b",
+    "src/kiosk/ChurchLifeKioskRedesign.js": "a1bd230341487d02eb388efbdd2a0ae43993731f7787f2ae799ebe6f673f657a",
+    "churpay-web/src/App.jsx": "75a9166cf41b401c8b97babdd4973da72940175f901c266800c923de836426b7",
+    "churpay-api/src/auth.js": "54e46f053d86d3b3cb4dae57863e17670eea455c83e94faee1e5abcc79ed9b2c",
+    "churpay-api/src/routes.auth.js": "5e64fddf0cc2f54ec3a5b550e4dd7797c70863781259923fcbfa602aca158a45",
+    "churpay-api/src/routes.payments.js": "d929758e524e71fee6822759bb02d9772a1b60ae726f9891a86c782deaa79904",
+    "churpay-api/src/routes.public.js": "41780c933c5e4e3cb78940a0e94724e3f2dffc025b738711d4e947b419bf4ebe",
+    "churpay-api/src/routes.super.js": "b771caf53236ee222d06aa7d9527339c322320b82d0df94b4f3204c4ed2f74e8",
+    "churpay-api/public/admin/beta.html": "b3b6ea5a48fde431941fb13d7dc89c689eb9bd8036dfc1ae0d8900522ac742bd",
+    "churpay-api/public/admin/app.js": "4c4cc382e7a292efe338a724fc44fbc650959fd0430d5e433a36a92aebcf9b76"
+  },
+  "checks": {
+    "api": {
+      "passed": 185,
+      "failed": 1,
+      "skipped": 17
+    },
+    "web": {
+      "passed": 2
+    },
+    "migrationLint": {
+      "passed": true,
+      "files": 164
+    },
+    "webBuild": {
+      "passed": true,
+      "modules": 30
+    }
+  },
+  "constraints": "No live database/provider/account writes; no application code edits. Source simulations only."
+}

@@ -1,0 +1,5 @@
+Local website production build PASSED.
+Command: npm run build -- --outDir [review folder]/web-build
+Observed Vite v5.4.21; 30 modules transformed.
+CSS: 255.98 kB (gzip 46.16 kB). JS: 347.69 kB (gzip 100.53 kB).
+This validates compilation only. Live APIs, responsive UI, external assets and auth/payment flows were not validated by the build.

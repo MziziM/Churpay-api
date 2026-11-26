@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101211" />
+  <title>Churpay Mobile — App Concept</title>
+  <style>
+    @font-face { font-family:"Codec Pro"; src:url("assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+    @font-face { font-family:"Codec Pro"; src:url("assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+    @font-face { font-family:"Codec Pro"; src:url("assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
+
+    :root {
+      --ink:#0b0d0c;
+      --dark:#101211;
+      --paper:#f3f5f3;
+      --white:#fff;
+      --line:#dde2de;
+      --soft:#e9edea;
+      --muted:#737b77;
+      --quiet:#a3aaa6;
+      --teal:#19baa8;
+      --teal-dark:#087e71;
+      --teal-wash:#d8f7ef;
+      --font:"Codec Pro",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:#dfe3df;color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+    button,input{font:inherit}
+    button{color:inherit}
+    svg{display:block}
+
+    .stage{
+      min-height:100svh;
+      display:grid;
+      place-items:center;
+      padding:32px;
+      background:
+        radial-gradient(circle at 35% 20%,rgba(255,255,255,.84),transparent 28%),
+        linear-gradient(135deg,#d9ded9,#eef0ee);
+    }
+    .phone{
+      position:relative;
+      width:min(410px,100%);
+      height:min(860px,calc(100svh - 48px));
+      min-height:680px;
+      overflow:hidden;
+      border:8px solid #0b0d0c;
+      border-radius:42px;
+      background:var(--paper);
+      box-shadow:0 48px 110px rgba(20,28,23,.28),0 10px 30px rgba(20,28,23,.16);
+    }
+    .island{position:absolute;z-index:50;top:10px;left:50%;width:105px;height:29px;border-radius:18px;background:#080909;transform:translateX(-50%);pointer-events:none}
+    .app-shell{height:100%;display:flex;flex-direction:column;background:var(--paper)}
+    .statusbar{height:43px;padding:15px 19px 0;display:flex;justify-content:space-between;align-items:flex-start;font-size:11px;font-weight:700;letter-spacing:.02em;background:var(--paper)}
+    .status-icons{display:flex;align-items:center;gap:6px}
+    .signal{display:flex;align-items:end;gap:1.5px;height:10px}.signal i{display:block;width:2px;background:var(--ink);border-radius:1px}.signal i:nth-child(1){height:3px}.signal i:nth-child(2){height:5px}.signal i:nth-child(3){height:7px}.signal i:nth-child(4){height:9px}
+    .battery{width:19px;height:9px;border:1px solid var(--ink);border-radius:2px;padding:1px;position:relative}.battery::after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:4px;background:var(--ink);border-radius:0 1px 1px 0}.battery i{display:block;width:76%;height:100%;background:var(--ink)}
+
+    .app-header{height:68px;padding:4px 19px 13px;display:flex;align-items:center;justify-content:space-between;background:var(--paper);border-bottom:1px solid var(--line)}
+    .church{border:0;background:transparent;padding:0;text-align:left;cursor:pointer}
+    .church small{display:block;margin-bottom:2px;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+    .church b{display:flex;align-items:center;gap:6px;font-size:14px;letter-spacing:-.02em}.church b::after{content:"⌄";color:var(--muted);font-size:11px;transform:translateY(-2px)}
+    .header-actions{display:flex;gap:8px}.round-btn{width:37px;height:37px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;background:transparent;cursor:pointer;transition:transform .18s ease,background .18s ease}.round-btn:active{transform:scale(.92);background:var(--white)}.round-btn svg{width:16px;height:16px}
+
+    .viewport{position:relative;flex:1;min-height:0;overflow:hidden}
+    .screen{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:25px 19px 118px;background:var(--paper);opacity:0;transform:translateX(24px);pointer-events:none;transition:opacity .32s ease,transform .42s cubic-bezier(.2,.72,.15,1);scrollbar-width:none}
+    .screen::-webkit-scrollbar{display:none}.screen.active{opacity:1;transform:none;pointer-events:auto}
+    .screen.exit-left{transform:translateX(-24px)}
+    .screen-title{margin:0 0 2px;font-size:24px;font-weight:400;letter-spacing:-.045em}.screen-subtitle{margin:0;color:var(--muted);font-size:11px}
+
+    .balance-label{margin-top:28px;color:var(--muted);font-size:11px}
+    .balance{margin:8px 0 7px;font-size:48px;line-height:1;letter-spacing:-.065em;font-variant-numeric:tabular-nums;animation:rise .65s cubic-bezier(.2,.75,.2,1) both}
+    .change{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted)}.change b{padding:5px 7px;background:var(--teal-wash);color:var(--teal-dark);font-weight:700}
+    .chart{position:relative;height:182px;margin:20px 0 8px;border-bottom:1px solid var(--line)}
+    .chart-grid{position:absolute;inset:8px 0 0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(33.333% - 1px),var(--soft) 33.333%)}
+    .chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.area{opacity:.13}.line{fill:none;stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:700;stroke-dashoffset:700;animation:draw 1.25s .18s ease forwards}.dot{fill:var(--teal);stroke:var(--paper);stroke-width:4}
+    .peak{position:absolute;right:15%;top:25px;padding:7px 9px;background:var(--white);border:1px solid var(--line);box-shadow:0 10px 24px rgba(18,25,21,.09);font-size:9px}.peak b{display:block;margin-top:2px;font-size:11px}
+    .axis{display:flex;justify-content:space-between;color:var(--quiet);font-size:8px}
+
+    .ai-insight{position:relative;margin:27px -19px 0;padding:17px 40px 17px 19px;display:grid;grid-template-columns:38px 1fr;gap:12px;background:var(--dark);color:#fff;cursor:pointer;animation:up .6s .5s cubic-bezier(.2,.75,.2,1) both}
+    .ai-icon{width:38px;height:38px;display:grid;place-items:center;background:var(--teal);color:var(--ink);font-size:17px}.ai-insight b{display:block;font-size:11px;margin:1px 0 4px}.ai-insight span{display:block;color:#aeb5b1;font-size:9.5px;line-height:1.45}.ai-insight::after{content:"→";position:absolute;right:17px;top:50%;color:#919894;transform:translateY(-50%)}
+    .section-head{display:flex;align-items:end;justify-content:space-between;margin:29px 0 16px}.section-head h2{margin:0;font-size:14px;letter-spacing:-.02em}.section-head button{border:0;background:transparent;color:var(--muted);font-size:9px;cursor:pointer}
+    .quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.quick{border:0;background:transparent;padding:0;display:grid;gap:8px;justify-items:center;cursor:pointer;font-size:9px}.quick-icon{width:52px;height:52px;border:1px solid var(--line);display:grid;place-items:center;background:rgba(255,255,255,.36);transition:transform .18s ease,background .18s ease,color .18s ease}.quick:active .quick-icon{transform:scale(.92);background:var(--ink);color:#fff}.quick-icon svg{width:18px;height:18px}
+
+    .feed{display:grid}.feed-row{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--soft)}.person{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#e1e5e2;font-size:9px;font-weight:800}.feed-copy b{display:block;font-size:10.5px}.feed-copy span{display:block;margin-top:3px;color:var(--muted);font-size:8.5px}.feed-amount{text-align:right;font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums}.feed-amount span{display:block;margin-top:4px;color:var(--teal-dark);font-size:8px;font-weight:400}
+
+    .giving-total{display:flex;align-items:end;justify-content:space-between;margin-top:29px;padding-bottom:24px;border-bottom:1px solid var(--line)}.giving-total span{color:var(--muted);font-size:10px}.giving-total strong{display:block;margin-top:6px;font-size:37px;font-weight:400;letter-spacing:-.055em}.period-select{display:flex;gap:3px}.period-select button{border:0;background:transparent;color:var(--muted);padding:7px;font-size:9px;cursor:pointer}.period-select button.active{background:var(--ink);color:#fff}
+    .method-line{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:15px 0;border-bottom:1px solid var(--soft)}.method-line b{display:block;font-size:10.5px}.method-line span{display:block;margin-top:3px;color:var(--muted);font-size:8.5px}.method-line strong{font-size:11px}.progress{height:3px;margin-top:8px;background:var(--soft)}.progress i{display:block;height:100%;background:var(--teal)}
+
+    .fund-hero{margin:28px 0 6px}.fund-hero small{color:var(--muted);font-size:10px}.fund-hero strong{display:block;margin-top:7px;font-size:41px;font-weight:400;letter-spacing:-.055em}.fund-item{position:relative;padding:18px 0;border-bottom:1px solid var(--line);cursor:pointer}.fund-top{display:flex;justify-content:space-between;align-items:start}.fund-top b{font-size:11px}.fund-top strong{font-size:12px}.fund-meta{display:flex;justify-content:space-between;margin-top:6px;color:var(--muted);font-size:8.5px}.fund-track{height:5px;margin-top:13px;background:#e2e6e3}.fund-track i{display:block;height:100%;background:var(--ink)}.fund-item:first-of-type .fund-track i{background:var(--teal)}
+    .new-fund{width:100%;height:47px;margin-top:20px;border:1px solid var(--ink);background:transparent;cursor:pointer;font-size:10px;font-weight:700;transition:background .18s,color .18s}.new-fund:active{background:var(--ink);color:#fff}
+
+    .church-overview{margin:27px 0 4px;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.church-stat{padding:20px 0}.church-stat+ .church-stat{padding-left:20px;border-left:1px solid var(--line)}.church-stat span{display:block;color:var(--muted);font-size:9px}.church-stat b{display:block;margin-top:8px;font-size:28px;font-weight:400;letter-spacing:-.04em}
+    .event{display:grid;grid-template-columns:42px 1fr auto;gap:12px;align-items:center;padding:15px 0;border-bottom:1px solid var(--soft)}.event-date{height:45px;display:grid;place-content:center;text-align:center;background:var(--white);border:1px solid var(--line)}.event-date b{font-size:15px;line-height:1}.event-date span{margin-top:3px;color:var(--muted);font-size:7px;text-transform:uppercase}.event-copy b{display:block;font-size:10.5px}.event-copy span{display:block;margin-top:4px;color:var(--muted);font-size:8.5px}.event strong{font-size:9px;color:var(--teal-dark)}
+
+    .bottom-nav{position:absolute;z-index:15;left:0;right:0;bottom:0;height:83px;padding:10px 15px max(11px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);align-items:start;background:rgba(243,245,243,.94);border-top:1px solid var(--line);backdrop-filter:blur(18px)}
+    .tab{position:relative;border:0;background:transparent;display:grid;justify-items:center;gap:5px;padding:3px;color:#8b928e;cursor:pointer;font-size:7.5px}.tab svg{width:18px;height:18px}.tab.active{color:var(--ink);font-weight:700}.tab.active::before{content:"";position:absolute;top:-14px;width:25px;height:3px;background:var(--teal)}
+    .ask-tab{transform:translateY(-18px)}.ask-tab .ask-orb{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#fff;box-shadow:0 9px 20px rgba(0,0,0,.19);transition:transform .18s ease,background .18s}.ask-tab:active .ask-orb{transform:scale(.92);background:var(--teal)}.ask-tab svg{width:19px;height:19px}
+
+    .assistant{position:absolute;z-index:40;inset:0;display:flex;flex-direction:column;padding:calc(46px + env(safe-area-inset-top)) 20px 24px;background:var(--dark);color:#fff;transform:translateY(102%);transition:transform .5s cubic-bezier(.2,.75,.15,1)}.assistant.open{transform:none}.assistant-top{display:flex;justify-content:space-between;align-items:center}.assistant-top b{font-size:12px}.assistant-close{width:36px;height:36px;border:1px solid #303431;border-radius:50%;background:transparent;color:#afb5b1;cursor:pointer}.assistant h2{max-width:300px;margin:72px 0 13px;font-size:31px;font-weight:400;line-height:1.06;letter-spacing:-.045em}.assistant h2 em{color:var(--teal);font-style:normal}.assistant>p{max-width:310px;margin:0;color:#949b97;font-size:10px;line-height:1.55}.prompts{display:grid;margin-top:35px}.prompt{padding:15px 0;border:0;border-bottom:1px solid #303431;background:transparent;color:#c7ccc9;text-align:left;font-size:10px;cursor:pointer}.prompt::after{content:"→";float:right;color:#666d69}.ask-box{margin-top:auto;padding-top:14px;border-top:1px solid #303431;display:grid;grid-template-columns:1fr 44px;gap:10px}.ask-box input{border:0;outline:0;background:transparent;color:#fff;font-size:11px}.ask-box button{border:0;background:var(--teal);cursor:pointer;font-weight:800}
+
+    .toast{position:absolute;z-index:35;left:50%;bottom:98px;min-width:210px;padding:12px 15px;background:var(--ink);color:#fff;font-size:9px;text-align:center;opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .25s,transform .25s}.toast.show{opacity:1;transform:translate(-50%,0)}
+    @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+    @media(max-width:520px){
+      html,body{background:var(--paper)}.stage{padding:0;display:block;background:var(--paper)}.phone{width:100%;height:100svh;min-height:0;border:0;border-radius:0;box-shadow:none}.island{display:none}.statusbar{padding-top:max(15px,env(safe-area-inset-top));height:calc(43px + env(safe-area-inset-top))}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <section class="phone" aria-label="Churpay mobile app concept">
+      <div class="island"></div>
+      <div class="app-shell">
+        <div class="statusbar"><span>9:41</span><div class="status-icons"><div class="signal"><i></i><i></i><i></i><i></i></div><svg width="12" height="10" viewBox="0 0 16 12" fill="currentColor"><path d="M8 9.8 10.4 12 16 6.5C11.6 2.2 4.4 2.2 0 6.5L5.6 12 8 9.8Z"/></svg><div class="battery"><i></i></div></div></div>
+        <header class="app-header">
+          <button class="church"><small>Church workspace</small><b>Grace Family Church</b></button>
+          <div class="header-actions"><button class="round-btn" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button><button class="round-btn" aria-label="Profile"><span style="font-size:9px;font-weight:800">JM</span></button></div>
+        </header>
+
+        <div class="viewport">
+          <section class="screen active" data-screen="home">
+            <h1 class="screen-title">Good morning, John.</h1><p class="screen-subtitle">Your church finances are up to date.</p>
+            <div class="balance-label">Available balance</div><div class="balance">R 172,640</div><div class="change"><b>+14.2%</b><span>giving this month</span></div>
+            <div class="chart"><div class="chart-grid"></div><svg viewBox="0 0 360 180" preserveAspectRatio="none"><defs><linearGradient id="mobileArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19baa8"/><stop offset="1" stop-color="#19baa8" stop-opacity="0"/></linearGradient></defs><path class="area" fill="url(#mobileArea)" d="M0 148 L24 142 L48 146 L72 127 L96 134 L120 108 L144 115 L168 81 L192 92 L216 62 L240 75 L264 39 L288 50 L312 22 L336 35 L360 14 L360 180 L0 180Z"/><path class="line" d="M0 148 L24 142 L48 146 L72 127 L96 134 L120 108 L144 115 L168 81 L192 92 L216 62 L240 75 L264 39 L288 50 L312 22 L336 35 L360 14"/><circle class="dot" cx="312" cy="22" r="5"/></svg><div class="peak"><span>Sunday</span><b>R 62,480</b></div></div><div class="axis"><span>01 May</span><span>08 May</span><span>15 May</span><span>22 May</span><span>31 May</span></div>
+            <button class="ai-insight" id="insightOpen"><span class="ai-icon">✦</span><span><b>Giving momentum is strengthening</b><span>Recurring gifts are leading this month’s growth.</span></span></button>
+            <div class="section-head"><h2>Quick actions</h2><button>Manage</button></div>
+            <div class="quick-actions">
+              <button class="quick" data-toast="Giving link ready to share"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1M14 11a5 5 0 0 0-7.1-.1l-2 2A5 5 0 0 0 12 20l1.1-1.1"/></svg></span><span>Give link</span></button>
+              <button class="quick" data-toast="Cash entry opened"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="12"/><circle cx="12" cy="12" r="3"/><path d="M7 9h.01M17 15h.01"/></svg></span><span>Record cash</span></button>
+              <button class="quick" data-toast="New project started"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4v16M4 12h16"/></svg></span><span>New project</span></button>
+              <button class="quick" data-toast="May report prepared"><span class="quick-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg></span><span>Report</span></button>
+            </div>
+            <div class="section-head"><h2>Recent giving</h2><button data-go="giving">View all</button></div>
+            <div class="feed"><div class="feed-row"><i class="person">TN</i><div class="feed-copy"><b>Thando N.</b><span>Tithes &amp; offering · Instant EFT</span></div><div class="feed-amount">R 2,500<span>Received</span></div></div><div class="feed-row"><i class="person">LM</i><div class="feed-copy"><b>Lerato M.</b><span>Building fund · Card</span></div><div class="feed-amount">R 1,200<span>Received</span></div></div><div class="feed-row"><i class="person">SK</i><div class="feed-copy"><b>Sipho K.</b><span>Missions · Recurring</span></div><div class="feed-amount">R 850<span>Received</span></div></div></div>
+          </section>
+
+          <section class="screen" data-screen="giving">
+            <h1 class="screen-title">Giving</h1><p class="screen-subtitle">All giving channels, reconciled.</p>
+            <div class="giving-total"><div><span>Total received</span><strong id="givingValue">R 248,900</strong></div><div class="period-select"><button>W</button><button class="active">M</button><button>Y</button></div></div>
+            <div class="section-head"><h2>By method</h2><button>Full report</button></div>
+            <div class="method-line"><div><b>Instant EFT</b><span>187 successful gifts</span><div class="progress"><i style="width:74%"></i></div></div><strong>R 119,4k</strong></div><div class="method-line"><div><b>Card</b><span>142 successful gifts</span><div class="progress"><i style="width:57%"></i></div></div><strong>R 82,7k</strong></div><div class="method-line"><div><b>Recurring</b><span>83 scheduled gifts</span><div class="progress"><i style="width:36%"></i></div></div><strong>R 46,8k</strong></div>
+            <div class="section-head"><h2>Latest transactions</h2><button>Filter</button></div>
+            <div class="feed"><div class="feed-row"><i class="person">TN</i><div class="feed-copy"><b>Thando N.</b><span>Today · 09:42</span></div><div class="feed-amount">R 2,500<span>Received</span></div></div><div class="feed-row"><i class="person">LM</i><div class="feed-copy"><b>Lerato M.</b><span>Today · 08:17</span></div><div class="feed-amount">R 1,200<span>Received</span></div></div><div class="feed-row"><i class="person">SK</i><div class="feed-copy"><b>Sipho K.</b><span>Yesterday · 18:31</span></div><div class="feed-amount">R 850<span>Received</span></div></div><div class="feed-row"><i class="person">AN</i><div class="feed-copy"><b>Anonymous</b><span>Yesterday · 16:12</span></div><div class="feed-amount">R 500<span>Received</span></div></div></div>
+          </section>
+
+          <section class="screen" data-screen="funds">
+            <h1 class="screen-title">Funds</h1><p class="screen-subtitle">Purpose, progress and available money.</p>
+            <div class="fund-hero"><small>Across 4 active funds</small><strong>R 248,900</strong></div>
+            <div class="fund-item"><div class="fund-top"><b>Tithes &amp; offering</b><strong>R 138,200</strong></div><div class="fund-meta"><span>General operations</span><span>56%</span></div><div class="fund-track"><i style="width:86%"></i></div></div>
+            <div class="fund-item"><div class="fund-top"><b>Building fund</b><strong>R 61,400</strong></div><div class="fund-meta"><span>Goal · R 1,2m</span><span>68%</span></div><div class="fund-track"><i style="width:68%"></i></div></div>
+            <div class="fund-item"><div class="fund-top"><b>Children’s wing</b><strong>R 34,800</strong></div><div class="fund-meta"><span>Goal · R 180k</span><span>19%</span></div><div class="fund-track"><i style="width:19%"></i></div></div>
+            <div class="fund-item"><div class="fund-top"><b>Missions</b><strong>R 14,500</strong></div><div class="fund-meta"><span>Monthly allocation</span><span>12%</span></div><div class="fund-track"><i style="width:12%"></i></div></div>
+            <button class="new-fund" data-toast="New fund setup opened">+ Create fund or project</button>
+          </section>
+
+          <section class="screen" data-screen="church">
+            <h1 class="screen-title">Church</h1><p class="screen-subtitle">People, gatherings and pastoral care.</p>
+            <div class="church-overview"><div class="church-stat"><span>Active members</span><b>1,284</b></div><div class="church-stat"><span>This Sunday</span><b>842</b></div></div>
+            <div class="section-head"><h2>Next gatherings</h2><button>Calendar</button></div>
+            <div class="event"><div class="event-date"><b>09</b><span>Jun</span></div><div class="event-copy"><b>Sunday Celebration</b><span>09:00 · Main auditorium</span></div><strong>642 going</strong></div><div class="event"><div class="event-date"><b>12</b><span>Jun</span></div><div class="event-copy"><b>Young Adults</b><span>18:30 · Community hall</span></div><strong>94 going</strong></div><div class="event"><div class="event-date"><b>15</b><span>Jun</span></div><div class="event-copy"><b>Serve Team Gathering</b><span>10:00 · North room</span></div><strong>128 going</strong></div>
+            <div class="section-head"><h2>Pastoral attention</h2><button>View care inbox</button></div>
+            <div class="feed"><div class="feed-row"><i class="person">+3</i><div class="feed-copy"><b>New prayer requests</b><span>Received since yesterday</span></div><div class="feed-amount">3<span>Review</span></div></div><div class="feed-row"><i class="person">NB</i><div class="feed-copy"><b>New member follow-ups</b><span>Assigned to connection team</span></div><div class="feed-amount">8<span>In progress</span></div></div></div>
+          </section>
+        </div>
+
+        <nav class="bottom-nav" aria-label="App navigation">
+          <button class="tab active" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg><span>Home</span></button>
+          <button class="tab" data-tab="giving"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M7 15h4"/></svg><span>Giving</span></button>
+          <button class="tab ask-tab" id="assistantOpen"><span class="ask-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 1.4 5.6L19 10l-5.6 1.4L12 17l-1.4-5.6L5 10l5.6-1.4L12 3Z"/></svg></span><span>Ask</span></button>
+          <button class="tab" data-tab="funds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16M6 8V5h12v3M6 8v10m4-10v10m4-10v10m4-10v10M4 19h16"/></svg><span>Funds</span></button>
+          <button class="tab" data-tab="church"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-4 2.2-6 5.5-6s5.5 2 5.5 6M16 6a3 3 0 0 1 0 5.8M16 14c2.8 0 4.5 1.8 4.5 5"/></svg><span>Church</span></button>
+        </nav>
+
+        <aside class="assistant" id="assistant" aria-hidden="true"><div class="assistant-top"><b>✦ Ask Churpay</b><button class="assistant-close" id="assistantClose" aria-label="Close assistant">×</button></div><h2>Your church finances, made <em>clear.</em></h2><p>Ask questions using live giving, fund and attendance information. Every answer shows the numbers behind it.</p><div class="prompts"><button class="prompt">Can we afford the new sound system?</button><button class="prompt">Why did giving increase this month?</button><button class="prompt">Prepare the May board report</button></div><div class="ask-box"><input aria-label="Ask Churpay" placeholder="Ask about your church…"/><button aria-label="Send">→</button></div></aside>
+        <div class="toast" id="toast"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const screens=[...document.querySelectorAll('.screen')];
+    const tabs=[...document.querySelectorAll('.tab[data-tab]')];
+    const showScreen=name=>{
+      screens.forEach(screen=>{screen.classList.toggle('active',screen.dataset.screen===name);screen.scrollTop=0});
+      tabs.forEach(tab=>tab.classList.toggle('active',tab.dataset.tab===name));
+    };
+    tabs.forEach(tab=>tab.addEventListener('click',()=>showScreen(tab.dataset.tab)));
+    document.querySelectorAll('[data-go]').forEach(button=>button.addEventListener('click',()=>showScreen(button.dataset.go)));
+
+    const assistant=document.getElementById('assistant');
+    const setAssistant=open=>{assistant.classList.toggle('open',open);assistant.setAttribute('aria-hidden',String(!open));if(open)setTimeout(()=>assistant.querySelector('input').focus(),520)};
+    document.getElementById('assistantOpen').addEventListener('click',()=>setAssistant(true));
+    document.getElementById('insightOpen').addEventListener('click',()=>setAssistant(true));
+    document.getElementById('assistantClose').addEventListener('click',()=>setAssistant(false));
+    document.querySelectorAll('.prompt').forEach(button=>button.addEventListener('click',()=>{assistant.querySelector('input').value=button.textContent;assistant.querySelector('input').focus()}));
+
+    const periodValues=['R 71,840','R 248,900','R 2,841,600'];
+    document.querySelectorAll('.period-select button').forEach((button,index)=>button.addEventListener('click',()=>{document.querySelectorAll('.period-select button').forEach(item=>item.classList.remove('active'));button.classList.add('active');document.getElementById('givingValue').textContent=periodValues[index]}));
+
+    let toastTimer;
+    const toast=document.getElementById('toast');
+    document.querySelectorAll('[data-toast]').forEach(button=>button.addEventListener('click',()=>{clearTimeout(toastTimer);toast.textContent=button.dataset.toast;toast.classList.add('show');toastTimer=setTimeout(()=>toast.classList.remove('show'),1800)}));
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')setAssistant(false)});
+  </script>
+</body>
+</html>

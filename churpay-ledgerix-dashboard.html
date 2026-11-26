@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f1f3f1" />
+  <title>Churpay — Financial overview</title>
+  <style>
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-ExtraBold.ttf") format("truetype");
+      font-weight: 800;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #0a0b0b;
+      --muted: #737a77;
+      --quiet: #a7adaa;
+      --paper: #f1f3f1;
+      --surface: #f8faf8;
+      --white: #ffffff;
+      --line: #dfe3df;
+      --soft-line: #e9ece9;
+      --accent: #14b8a6;
+      --accent-strong: #079887;
+      --accent-wash: #d8f8ef;
+      --dark: #101211;
+      --danger: #c55141;
+      --font: "Codec Pro", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--paper); }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    svg { display: block; }
+
+    .app {
+      min-height: 100svh;
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+    }
+
+    .rail {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 18px;
+      color: #fff;
+      background: var(--dark);
+    }
+
+    .mark {
+      width: 38px;
+      height: 40px;
+      margin-bottom: 42px;
+      color: var(--white);
+    }
+
+    .nav {
+      width: 100%;
+      display: grid;
+      gap: 10px;
+    }
+
+    .nav-button,
+    .profile-button {
+      position: relative;
+      width: 56px;
+      height: 52px;
+      border: 0;
+      border-radius: 0;
+      display: grid;
+      place-items: center;
+      color: #858b88;
+      background: transparent;
+      cursor: pointer;
+      transition: color .2s ease, background .2s ease, transform .2s ease;
+    }
+
+    .nav-button:hover,
+    .nav-button.active {
+      color: #fff;
+      background: #1e211f;
+      transform: translateY(-1px);
+    }
+
+    .nav-button.active::before {
+      content: "";
+      position: absolute;
+      left: -16px;
+      width: 3px;
+      height: 22px;
+      border-radius: 0 4px 4px 0;
+      background: var(--accent);
+    }
+
+    .nav-button svg { width: 20px; height: 20px; }
+    .rail-bottom { margin-top: auto; display: grid; gap: 14px; place-items: center; }
+    .rail-status {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 5px rgba(20, 184, 166, .12);
+    }
+    .profile-button {
+      border-radius: 50%;
+      width: 42px;
+      height: 42px;
+      color: var(--ink);
+      background: #e5e8e5;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .workspace { min-width: 0; }
+    .topbar {
+      height: 82px;
+      padding: 0 clamp(22px, 3.4vw, 54px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brandline { display: flex; align-items: center; gap: 15px; }
+    .brandline strong { font-size: 17px; font-weight: 800; letter-spacing: -.03em; }
+    .brandline span { color: var(--muted); font-size: 13px; }
+    .church-switch {
+      border: 0;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      cursor: pointer;
+    }
+    .church-switch::after { content: "⌄"; color: var(--muted); transform: translateY(-2px); }
+
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .icon-button {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: transparent;
+      cursor: pointer;
+      transition: background .2s ease, transform .2s ease;
+    }
+    .icon-button:hover { background: var(--white); transform: translateY(-1px); }
+    .icon-button svg { width: 17px; height: 17px; }
+    .primary-button {
+      height: 43px;
+      padding: 0 18px;
+      border: 0;
+      background: var(--ink);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background .2s ease, transform .2s ease;
+    }
+    .primary-button:hover { background: var(--accent-strong); transform: translateY(-1px); }
+
+    .content { padding: 0 clamp(22px, 3.4vw, 54px) 54px; }
+    .page-head {
+      min-height: 118px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 30px;
+      padding: 30px 0 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .eyebrow {
+      margin: 0 0 7px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(25px, 3vw, 39px); font-weight: 400; letter-spacing: -.045em; }
+    .range { display: flex; align-items: center; gap: 4px; }
+    .range button {
+      border: 0;
+      padding: 8px 12px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .range button.active { background: var(--ink); color: #fff; }
+
+    .finance-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, .72fr);
+      min-height: 570px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .main-panel {
+      min-width: 0;
+      position: relative;
+      padding: 42px clamp(28px, 3vw, 50px) 36px 0;
+      border-right: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .metric-label { color: var(--muted); font-size: 13px; }
+    .hero-metric {
+      margin: 12px 0 3px;
+      font-size: clamp(48px, 6vw, 86px);
+      font-weight: 400;
+      line-height: .98;
+      letter-spacing: -.07em;
+      font-variant-numeric: tabular-nums;
+      animation: rise .7s cubic-bezier(.2,.7,.2,1) both;
+    }
+    .metric-change { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .gain {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 8px;
+      background: var(--accent-wash);
+      color: #087e71;
+      font-weight: 700;
+    }
+    .metric-change span:last-child { color: var(--muted); }
+
+    .chart-wrap { position: relative; height: 255px; margin-top: 34px; }
+    .grid-lines {
+      position: absolute;
+      inset: 0 0 30px;
+      background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(25% - 1px), var(--soft-line) 25%);
+      border-bottom: 1px solid var(--line);
+    }
+    .chart-svg { position: absolute; inset: 0 0 28px; width: 100%; height: calc(100% - 28px); overflow: visible; }
+    .chart-area { opacity: .12; }
+    .chart-line {
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 2.5;
+      vector-effect: non-scaling-stroke;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      stroke-dasharray: 900;
+      stroke-dashoffset: 900;
+      animation: draw 1.2s .25s ease forwards;
+    }
+    .chart-dot { fill: var(--accent); stroke: var(--paper); stroke-width: 4; }
+    .chart-labels {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      justify-content: space-between;
+      color: var(--quiet);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .tooltip {
+      position: absolute;
+      left: 69%;
+      top: 30px;
+      transform: translateX(-50%);
+      background: var(--white);
+      border: 1px solid var(--line);
+      padding: 9px 11px;
+      font-size: 11px;
+      box-shadow: 0 14px 28px rgba(12, 20, 16, .08);
+    }
+    .tooltip b { display: block; font-size: 13px; margin-top: 2px; }
+
+    .insight {
+      position: absolute;
+      left: clamp(20px, 9vw, 130px);
+      right: clamp(12px, 3vw, 46px);
+      bottom: 32px;
+      min-height: 66px;
+      padding: 13px 48px 13px 14px;
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 13px;
+      color: #fff;
+      background: rgba(16, 18, 17, .95);
+      box-shadow: 0 18px 45px rgba(0,0,0,.16);
+      animation: insightIn .7s .7s cubic-bezier(.2,.7,.2,1) both;
+    }
+    .insight.hidden { display: none; }
+    .insight-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: var(--ink);
+      font-weight: 800;
+    }
+    .insight-copy b { display: block; margin-bottom: 3px; font-size: 12px; }
+    .insight-copy span { color: #b9c0bc; font-size: 11px; line-height: 1.35; }
+    .insight-link { color: #fff; text-decoration: none; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .insight-close {
+      position: absolute;
+      right: 13px;
+      top: 12px;
+      border: 0;
+      color: #8e9691;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .side-panel { padding: 42px 0 34px clamp(28px, 3vw, 45px); }
+    .side-section { padding-bottom: 31px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+    .side-section:last-child { border-bottom: 0; margin-bottom: 0; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    .section-head h2 { margin: 0; font-size: 13px; font-weight: 700; }
+    .text-button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; }
+    .available { font-size: 34px; letter-spacing: -.045em; margin-bottom: 7px; font-variant-numeric: tabular-nums; }
+    .available-note { color: var(--muted); font-size: 11px; }
+    .fund-list { display: grid; gap: 20px; }
+    .fund-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+    .fund-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .fund-row:nth-child(2) .fund-dot { background: #111; }
+    .fund-row:nth-child(3) .fund-dot { background: #aab0ac; }
+    .fund-row b { display: block; font-size: 12px; margin-bottom: 2px; }
+    .fund-row span { color: var(--muted); font-size: 10px; }
+    .fund-row strong { font-size: 12px; font-variant-numeric: tabular-nums; }
+    .mini-bars { height: 78px; display: flex; align-items: end; gap: 5px; margin-top: 18px; }
+    .mini-bars i { flex: 1; min-width: 3px; background: #cfd4d0; transition: height .3s ease, background .2s ease; }
+    .mini-bars i:nth-child(5), .mini-bars i:nth-child(6), .mini-bars i:nth-child(12) { background: var(--accent); }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--line);
+    }
+    .summary-item { padding: 28px 28px 27px 0; }
+    .summary-item + .summary-item { padding-left: 28px; border-left: 1px solid var(--line); }
+    .summary-item span { display: block; color: var(--muted); font-size: 11px; margin-bottom: 11px; }
+    .summary-item strong { display: block; font-size: clamp(20px, 2.1vw, 30px); font-weight: 400; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .summary-item small { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; }
+    .summary-item small.up { color: var(--accent-strong); }
+
+    .activity { padding-top: 34px; }
+    .activity-head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 19px; }
+    .activity-head h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.025em; }
+    .activity-head p { margin: 0; color: var(--muted); font-size: 11px; }
+    .activity table { width: 100%; border-collapse: collapse; }
+    .activity th {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      color: var(--quiet);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-align: left;
+      text-transform: uppercase;
+    }
+    .activity td { padding: 15px 0; border-bottom: 1px solid var(--soft-line); font-size: 12px; }
+    .activity td:last-child, .activity th:last-child { text-align: right; }
+    .giver { display: flex; align-items: center; gap: 11px; }
+    .avatar {
+      width: 31px;
+      height: 31px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #e0e4e0;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .giver b { display: block; font-size: 12px; }
+    .giver span { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
+    .status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); }
+    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .ask-panel {
+      position: fixed;
+      z-index: 30;
+      top: 0;
+      right: 0;
+      width: min(440px, 100%);
+      height: 100svh;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      background: var(--dark);
+      color: #fff;
+      transform: translateX(102%);
+      transition: transform .45s cubic-bezier(.2,.75,.15,1);
+      box-shadow: -30px 0 70px rgba(0,0,0,.18);
+    }
+    .ask-panel.open { transform: translateX(0); }
+    .ask-top { display: flex; align-items: center; justify-content: space-between; }
+    .ask-top b { font-size: 15px; }
+    .ask-top button { border: 0; color: #aaa; background: transparent; cursor: pointer; font-size: 22px; }
+    .ask-intro { margin: 100px 0 0; max-width: 310px; font-size: 31px; line-height: 1.08; letter-spacing: -.045em; }
+    .ask-intro em { color: var(--accent); font-style: normal; }
+    .suggestions { margin-top: 38px; display: grid; gap: 1px; background: #303431; }
+    .suggestions button { border: 0; padding: 16px; color: #c8ceca; background: var(--dark); text-align: left; cursor: pointer; font-size: 12px; }
+    .suggestions button:hover { color: #fff; background: #171a18; }
+    .ask-input { margin-top: auto; display: grid; grid-template-columns: 1fr auto; gap: 10px; padding-top: 20px; border-top: 1px solid #303431; }
+    .ask-input input { border: 0; outline: 0; padding: 13px 0; color: #fff; background: transparent; }
+    .ask-input button { width: 44px; border: 0; background: var(--accent); cursor: pointer; font-weight: 800; }
+    .scrim { position: fixed; z-index: 20; inset: 0; background: rgba(0,0,0,.24); opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+    .scrim.show { opacity: 1; pointer-events: auto; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes insightIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+    @media (max-width: 1040px) {
+      .finance-grid { grid-template-columns: 1fr; }
+      .main-panel { border-right: 0; padding-right: 0; }
+      .side-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding-left: 0; border-top: 1px solid var(--line); }
+      .side-section { border: 0; margin: 0; padding: 28px 0; }
+      .summary-strip { grid-template-columns: repeat(2, 1fr); }
+      .summary-item:nth-child(3) { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); }
+      .summary-item:nth-child(4) { border-top: 1px solid var(--line); }
+    }
+
+    @media (max-width: 720px) {
+      .app { grid-template-columns: 1fr; padding-bottom: 72px; }
+      .rail {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        width: 100%;
+        height: 72px;
+        padding: 9px 16px;
+        flex-direction: row;
+      }
+      .mark { width: 30px; height: 32px; margin: 0 15px 0 0; }
+      .nav { display: flex; justify-content: space-around; }
+      .nav-button { width: 44px; height: 44px; }
+      .nav-button.active::before { left: 50%; top: -9px; width: 21px; height: 3px; transform: translateX(-50%); border-radius: 0 0 4px 4px; }
+      .nav-button:nth-child(n+5) { display: none; }
+      .rail-bottom { display: none; }
+      .topbar { height: 68px; }
+      .brandline span { display: none; }
+      .top-actions .icon-button { display: none; }
+      .primary-button { width: 43px; padding: 0; justify-content: center; }
+      .primary-button span { display: none; }
+      .page-head { display: block; min-height: 0; padding: 28px 0 19px; }
+      .range { margin-top: 20px; }
+      .finance-grid { min-height: 0; }
+      .main-panel { padding-top: 31px; padding-bottom: 116px; }
+      .hero-metric { font-size: 51px; }
+      .chart-wrap { height: 220px; }
+      .insight { left: 0; right: 0; bottom: 24px; grid-template-columns: 34px 1fr; }
+      .insight-link { display: none; }
+      .side-panel { grid-template-columns: 1fr; gap: 0; }
+      .side-section { border-bottom: 1px solid var(--line); }
+      .summary-strip { grid-template-columns: 1fr 1fr; }
+      .summary-item { padding: 22px 16px 22px 0; }
+      .summary-item + .summary-item { padding-left: 16px; }
+      .activity th:nth-child(2), .activity td:nth-child(2), .activity th:nth-child(3), .activity td:nth-child(3) { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="rail" aria-label="Primary navigation">
+      <svg class="mark" viewBox="0 0 472 496" fill="currentColor" aria-label="Churpay">
+        <rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/>
+      </svg>
+      <nav class="nav">
+        <button class="nav-button active" aria-label="Overview" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 13h6V4H4v9Zm10 7h6V4h-6v16ZM4 20h6v-3H4v3Z"/></svg></button>
+        <button class="nav-button" aria-label="Giving" title="Giving"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16v12H4zM8 7V5h8v2M8 13h8M12 10v6"/></svg></button>
+        <button class="nav-button" aria-label="Funds" title="Funds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16M6 8V5h12v3M6 8v10m4-10v10m4-10v10m4-10v10M4 19h16"/></svg></button>
+        <button class="nav-button" aria-label="Members" title="Members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-4 2.2-6 5.5-6s5.5 2 5.5 6M16 6a3 3 0 0 1 0 5.8M16 14c2.8 0 4.5 1.8 4.5 5"/></svg></button>
+        <button class="nav-button" aria-label="Calendar" title="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4m8-4v4"/></svg></button>
+        <button class="nav-button" aria-label="Reports" title="Reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10m7 10V4m7 16v-7"/></svg></button>
+      </nav>
+      <div class="rail-bottom"><span class="rail-status" title="All systems operational"></span><button class="profile-button" aria-label="Profile">JM</button></div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="brandline"><strong>churpay</strong><span>/</span><button class="church-switch">Grace Family Church</button></div>
+        <div class="top-actions">
+          <button class="icon-button" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></button>
+          <button class="primary-button" id="askOpen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg><span>Ask Churpay</span></button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page-head">
+          <div><p class="eyebrow">Financial overview · 01–31 May</p><h1>Your church, in focus.</h1></div>
+          <div class="range" aria-label="Reporting period"><button data-period="week">Week</button><button class="active" data-period="month">Month</button><button data-period="year">Year</button></div>
+        </section>
+
+        <section class="finance-grid">
+          <div class="main-panel">
+            <div class="metric-label">Total giving received</div>
+            <div class="hero-metric" id="heroMetric">R 248,900</div>
+            <div class="metric-change"><span class="gain" id="metricGain">+14.2%</span><span id="metricNote">compared with April</span></div>
+
+            <div class="chart-wrap" aria-label="Giving trend chart">
+              <div class="grid-lines"></div>
+              <svg class="chart-svg" viewBox="0 0 760 220" preserveAspectRatio="none" role="img" aria-label="Giving increased throughout May">
+                <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#14b8a6" stop-opacity="0"/></linearGradient></defs>
+                <path class="chart-area" id="chartArea" fill="url(#area)" d="M0 185 L50 175 L100 180 L150 156 L200 163 L250 135 L300 142 L350 110 L400 120 L450 94 L500 106 L550 65 L600 78 L650 38 L710 55 L760 22 L760 220 L0 220 Z"/>
+                <path class="chart-line" id="chartLine" d="M0 185 L50 175 L100 180 L150 156 L200 163 L250 135 L300 142 L350 110 L400 120 L450 94 L500 106 L550 65 L600 78 L650 38 L710 55 L760 22"/>
+                <circle class="chart-dot" id="chartDot" cx="650" cy="38" r="6"/>
+              </svg>
+              <div class="tooltip" id="tooltip"><span>Sunday, 24 May</span><b>R 62,480</b></div>
+              <div class="chart-labels"><span>01 May</span><span>08 May</span><span>15 May</span><span>22 May</span><span>31 May</span></div>
+            </div>
+
+            <div class="insight" id="insight">
+              <div class="insight-mark">✦</div>
+              <div class="insight-copy"><b>Giving momentum is strengthening</b><span>Sunday giving is 18% above your monthly average, led by recurring gifts.</span></div>
+              <a class="insight-link" href="#activity">See what changed →</a>
+              <button class="insight-close" id="insightClose" aria-label="Dismiss insight">×</button>
+            </div>
+          </div>
+
+          <aside class="side-panel">
+            <section class="side-section">
+              <div class="section-head"><h2>Available balance</h2><button class="text-button">View account →</button></div>
+              <div class="available">R 172,640</div><div class="available-note">Next payout · Monday, 3 June</div>
+            </section>
+            <section class="side-section">
+              <div class="section-head"><h2>Fund movement</h2><button class="text-button">All funds</button></div>
+              <div class="fund-list">
+                <div class="fund-row"><i class="fund-dot"></i><div><b>Tithes &amp; offering</b><span>56% of giving</span></div><strong>R 138,2k</strong></div>
+                <div class="fund-row"><i class="fund-dot"></i><div><b>Building fund</b><span>25% of giving</span></div><strong>R 61,4k</strong></div>
+                <div class="fund-row"><i class="fund-dot"></i><div><b>Missions</b><span>6% of giving</span></div><strong>R 14,5k</strong></div>
+              </div>
+            </section>
+            <section class="side-section">
+              <div class="section-head"><h2>Giving pulse</h2><span class="text-button">Last 14 days</span></div>
+              <div class="mini-bars" aria-hidden="true"><i style="height:30%"></i><i style="height:42%"></i><i style="height:37%"></i><i style="height:51%"></i><i style="height:74%"></i><i style="height:92%"></i><i style="height:40%"></i><i style="height:54%"></i><i style="height:46%"></i><i style="height:66%"></i><i style="height:58%"></i><i style="height:84%"></i><i style="height:62%"></i><i style="height:72%"></i></div>
+            </section>
+          </aside>
+        </section>
+
+        <section class="summary-strip" aria-label="Key giving metrics">
+          <div class="summary-item"><span>Active givers</span><strong>412</strong><small class="up">23 joined this month</small></div>
+          <div class="summary-item"><span>Recurring giving</span><strong>R 96,400</strong><small class="up">8 new commitments</small></div>
+          <div class="summary-item"><span>Average gift</span><strong>R 604</strong><small>Across all giving methods</small></div>
+          <div class="summary-item"><span>Processing</span><strong>99.4%</strong><small>Successful transactions</small></div>
+        </section>
+
+        <section class="activity" id="activity">
+          <div class="activity-head"><div><h2>Recent giving</h2><p>Verified transactions across every giving channel.</p></div><button class="text-button">View all transactions →</button></div>
+          <table>
+            <thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th>Status</th><th>Amount</th></tr></thead>
+            <tbody>
+              <tr><td><div class="giver"><i class="avatar">TN</i><div><b>Thando N.</b><span>Today · 09:42</span></div></div></td><td>Tithes &amp; offering</td><td>Instant EFT</td><td><span class="status">Received</span></td><td class="amount">R 2,500</td></tr>
+              <tr><td><div class="giver"><i class="avatar">LM</i><div><b>Lerato M.</b><span>Today · 08:17</span></div></div></td><td>Building fund</td><td>Card</td><td><span class="status">Received</span></td><td class="amount">R 1,200</td></tr>
+              <tr><td><div class="giver"><i class="avatar">SK</i><div><b>Sipho K.</b><span>Yesterday · 18:31</span></div></div></td><td>Missions</td><td>Recurring</td><td><span class="status">Received</span></td><td class="amount">R 850</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <aside class="ask-panel" id="askPanel" aria-hidden="true">
+    <div class="ask-top"><b>✦ Ask Churpay</b><button id="askClose" aria-label="Close">×</button></div>
+    <p class="ask-intro">Turn church finances into <em>clear next steps.</em></p>
+    <div class="suggestions"><button>Why did giving increase this month?</button><button>Which fund needs attention?</button><button>Prepare a May finance summary</button></div>
+    <div class="ask-input"><input aria-label="Ask Churpay" placeholder="Ask about your finances…" /><button aria-label="Send">→</button></div>
+  </aside>
+
+  <script>
+    const periods = {
+      week: { total: "R 71,840", gain: "+8.6%", note: "compared with last week", tip: "Sunday, 26 May", peak: "R 28,410" },
+      month: { total: "R 248,900", gain: "+14.2%", note: "compared with April", tip: "Sunday, 24 May", peak: "R 62,480" },
+      year: { total: "R 2,841,600", gain: "+21.4%", note: "compared with last year", tip: "December 2025", peak: "R 348,200" }
+    };
+
+    document.querySelectorAll(".range button").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".range button").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        const data = periods[button.dataset.period];
+        const metric = document.getElementById("heroMetric");
+        metric.style.animation = "none";
+        requestAnimationFrame(() => {
+          metric.textContent = data.total;
+          document.getElementById("metricGain").textContent = data.gain;
+          document.getElementById("metricNote").textContent = data.note;
+          document.getElementById("tooltip").innerHTML = `<span>${data.tip}</span><b>${data.peak}</b>`;
+          metric.style.animation = "rise .45s cubic-bezier(.2,.7,.2,1) both";
+        });
+      });
+    });
+
+    document.querySelectorAll(".nav-button").forEach(button => button.addEventListener("click", () => {
+      document.querySelectorAll(".nav-button").forEach(item => item.classList.remove("active"));
+      button.classList.add("active");
+    }));
+
+    document.getElementById("insightClose").addEventListener("click", () => document.getElementById("insight").classList.add("hidden"));
+
+    const panel = document.getElementById("askPanel");
+    const scrim = document.getElementById("scrim");
+    const setAsk = open => {
+      panel.classList.toggle("open", open);
+      scrim.classList.toggle("show", open);
+      panel.setAttribute("aria-hidden", String(!open));
+      if (open) setTimeout(() => panel.querySelector("input").focus(), 450);
+    };
+    document.getElementById("askOpen").addEventListener("click", () => setAsk(true));
+    document.getElementById("askClose").addEventListener("click", () => setAsk(false));
+    scrim.addEventListener("click", () => setAsk(false));
+    document.addEventListener("keydown", event => { if (event.key === "Escape") setAsk(false); });
+    document.querySelectorAll(".suggestions button").forEach(button => button.addEventListener("click", () => {
+      panel.querySelector("input").value = button.textContent;
+      panel.querySelector("input").focus();
+    }));
+  </script>
+</body>
+</html>

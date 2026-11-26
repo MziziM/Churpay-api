@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay · Design mockups</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight:900; font-display:swap; }
+:root{--ink:#0a0a0a;--teal:#09a895;--teal-ink:#057264;--teal-wash:#eafaf7;--muted:#5f7189;--line:#e9eef4;--line-strong:#dbe5f2;--paper:#f6f9fc;--font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;line-height:1.5;}
+a{text-decoration:none;color:inherit;}
+.wrap{max-width:880px;margin:0 auto;padding:60px 24px 80px;}
+.brand{display:flex;align-items:center;gap:11px;margin-bottom:34px;}
+.brand .mark{width:28px;height:29px;}.brand .word{font-weight:800;font-size:21px;letter-spacing:-.03em;}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);}
+h1{font-size:clamp(34px,5vw,52px);font-weight:900;letter-spacing:-.035em;line-height:1.0;margin:12px 0 0;}
+h1 .a{background:linear-gradient(180deg,transparent 62%,var(--teal-wash) 62%);}
+.lead{color:var(--muted);font-size:16px;margin:16px 0 0;max-width:54ch;}
+.list{margin-top:42px;display:flex;flex-direction:column;gap:14px;}
+.item{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;transition:.15s;}
+.item:hover{transform:translateY(-2px);box-shadow:0 18px 40px -26px rgba(10,30,60,.4);border-color:var(--line-strong);}
+.item .n{font-size:13px;font-weight:900;color:var(--teal-ink);width:24px;}
+.item .ic{width:46px;height:46px;border-radius:13px;background:var(--teal-wash);color:var(--teal-ink);display:grid;place-items:center;flex:none;}
+.item .t{flex:1;}
+.item .t b{font-size:16.5px;font-weight:800;letter-spacing:-.01em;}
+.item .t p{margin:3px 0 0;font-size:13px;color:var(--muted);}
+.item .go{color:var(--muted);}
+.tag{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--paper);color:var(--muted);border:1px solid var(--line);}
+.note{margin-top:40px;font-size:13px;color:var(--muted);background:#fff;border:1px solid var(--line);border-left:3px solid var(--teal);border-radius:12px;padding:16px 18px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><svg class="mark" viewBox="0 0 472 496" fill="#09a895"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg><span class="word">churpay</span></div>
+  <p class="eyebrow">Design review · May 2026</p>
+  <h1>Mockups for the surfaces<br>that felt <span class="a">generic.</span></h1>
+  <p class="lead">Static HTML, canonical stacked-bars brand, Codec Pro. Design only — Codex implements. Click through each.</p>
+
+  <div class="list">
+    <a class="item" href="/mockup-giving-checkout.html">
+      <span class="n">01</span>
+      <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+      <div class="t"><b>Giving checkout (web)</b><p>The core product — church header, amount, fund, SA pay methods, success/receipt.</p></div>
+      <span class="tag">Web</span>
+      <span class="go">→</span>
+    </a>
+    <a class="item" href="/mockup-app.html">
+      <span class="n">02</span>
+      <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
+      <div class="t"><b>Mobile app screens</b><p>Giver home, give, confirm, receipt — plus low-friction church payments onboarding.</p></div>
+      <span class="tag">App</span>
+      <span class="go">→</span>
+    </a>
+    <a class="item" href="/mockup-church-portal.html">
+      <span class="n">03</span>
+      <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg></span>
+      <div class="t"><b>Church admin portal</b><p>Overview dashboard — KPIs, giving trend, fund breakdown, live feed, payouts.</p></div>
+      <span class="tag">Portal</span>
+      <span class="go">→</span>
+    </a>
+    <a class="item" href="/mockup-member-portal.html">
+      <span class="n">04</span>
+      <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>
+      <div class="t"><b>Member portal + states</b><p>Giver dashboard, recurring, history, receipts — and reusable loading/empty/error states.</p></div>
+      <span class="tag">Web</span>
+      <span class="go">→</span>
+    </a>
+    <a class="item" href="/projects-redesign-mockup.html">
+      <span class="n">05</span>
+      <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>
+      <div class="t"><b>Projects page + giving modals</b><p>Editorial projects page, branded carousel, detail/give/share/thank-you modals.</p></div>
+      <span class="tag">Web</span>
+      <span class="go">→</span>
+    </a>
+  </div>
+
+  <div class="note"><b>Notes for the build:</b> all use the canonical stacked-bars mark, teal <code>#09a895</code> as accent only, Codec Pro, hairline borders and editorial type. Specs already written: <code>PROJECTS_REDESIGN_SPEC.md</code>, <code>PLATFORM_AUDIT.md</code>, <code>PAYMENTS_FAILOVER_PAYFAST.md</code>. Mockups, not production code.</div>
+</div>
+</body>
+</html>

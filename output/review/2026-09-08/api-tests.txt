@@ -1,0 +1,1073 @@
+
+> churpay-api@1.0.0 test
+> node --test tests/*.integration.test.mjs tests/*.unit.test.mjs
+
+TAP version 13
+# Subtest: admin roles land on the workspace while kiosk and pastor routing stay separate
+ok 1 - admin roles land on the workspace while kiosk and pastor routing stay separate
+  ---
+  duration_ms: 3.851542
+  ...
+# Subtest: workspace contains the approved five tabs and time hierarchy
+ok 2 - workspace contains the approved five tabs and time hierarchy
+  ---
+  duration_ms: 0.544458
+  ...
+# Subtest: legacy admin tools remain one tap deeper
+ok 3 - legacy admin tools remain one tap deeper
+  ---
+  duration_ms: 1.2105
+  ...
+# Subtest: last Sunday metrics are shared by pastor and admin surfaces
+ok 4 - last Sunday metrics are shared by pastor and admin surfaces
+  ---
+  duration_ms: 0.059708
+  ...
+# Subtest: payout and tablet status depend on real optional sources
+ok 5 - payout and tablet status depend on real optional sources
+  ---
+  duration_ms: 0.130333
+  ...
+# Subtest: beta transaction displays prefer the donation amount over the amount charged
+ok 6 - beta transaction displays prefer the donation amount over the amount charged
+  ---
+  duration_ms: 1.938333
+  ...
+# Subtest: beta giving surfaces consistently use the donation amount helper
+ok 7 - beta giving surfaces consistently use the donation amount helper
+  ---
+  duration_ms: 0.6585
+  ...
+# Subtest: admin beta logs out after 30 minutes without user activity
+ok 8 - admin beta logs out after 30 minutes without user activity
+  ---
+  duration_ms: 1.504417
+  ...
+# Subtest: admin beta checks expiry before recording resumed activity
+ok 9 - admin beta checks expiry before recording resumed activity
+  ---
+  duration_ms: 0.139916
+  ...
+# Subtest: admin beta synchronizes inactivity and logout across tabs
+ok 10 - admin beta synchronizes inactivity and logout across tabs
+  ---
+  duration_ms: 0.166792
+  ...
+# Subtest: successful admin login starts a fresh inactivity window before returning to beta
+ok 11 - successful admin login starts a fresh inactivity window before returning to beta
+  ---
+  duration_ms: 2.022667
+  ...
+# Subtest: beta inactivity logout clears the expired shared timestamp
+ok 12 - beta inactivity logout clears the expired shared timestamp
+  ---
+  duration_ms: 0.143875
+  ...
+# Subtest: admin shell cache-busts the current admin script
+ok 13 - admin shell cache-busts the current admin script
+  ---
+  duration_ms: 0.087125
+  ...
+# Subtest: Beta Home and Church Life expose New Converts
+ok 14 - Beta Home and Church Life expose New Converts
+  ---
+  duration_ms: 1.092583
+  ...
+# Subtest: Beta monthly New Converts count uses the recorded decision date
+ok 15 - Beta monthly New Converts count uses the recorded decision date
+  ---
+  duration_ms: 1.056209
+  ...
+# Subtest: Beta People summary tile shows the linked New Convert profile count
+ok 16 - Beta People summary tile shows the linked New Convert profile count
+  ---
+  duration_ms: 0.169208
+  ...
+# Subtest: Beta labels convert profiles and offers a confirmed delete action
+ok 17 - Beta labels convert profiles and offers a confirmed delete action
+  ---
+  duration_ms: 0.445125
+  ...
+# Subtest: member deletion also removes linked New Converts follow-ups
+ok 18 - member deletion also removes linked New Converts follow-ups
+  ---
+  duration_ms: 27.701708
+  ...
+# Subtest: Beta inline scripts compile
+ok 19 - Beta inline scripts compile
+  ---
+  duration_ms: 8.35475
+  ...
+# Subtest: beta notifications use semantic Tabler icons instead of a repeated filled bell
+ok 20 - beta notifications use semantic Tabler icons instead of a repeated filled bell
+  ---
+  duration_ms: 2.844791
+  ...
+# Subtest: beta notification icon colours communicate state with restrained tones
+ok 21 - beta notification icon colours communicate state with restrained tones
+  ---
+  duration_ms: 0.302625
+  ...
+# Subtest: Beta applies portal tab and subscription access before rendering
+ok 22 - Beta applies portal tab and subscription access before rendering
+  ---
+  duration_ms: 1.163875
+  ...
+# Subtest: Beta blocks direct navigation and actions outside portal access
+ok 23 - Beta blocks direct navigation and actions outside portal access
+  ---
+  duration_ms: 1.154584
+  ...
+# Subtest: Beta notifications use the server feed and keep the header badge as a red dot
+ok 24 - Beta notifications use the server feed and keep the header badge as a red dot
+  ---
+  duration_ms: 0.733791
+  ...
+# Subtest: Beta exposes the Classic finance lifecycle controls
+ok 25 - Beta exposes the Classic finance lifecycle controls
+  ---
+  duration_ms: 1.231875
+  ...
+# Subtest: Beta exposes deep church-life, forms, and project lifecycle controls
+ok 26 - Beta exposes deep church-life, forms, and project lifecycle controls
+  ---
+  duration_ms: 1.809334
+  ...
+# Subtest: Beta exposes secondary Classic finance maintenance and reporting controls
+ok 27 - Beta exposes secondary Classic finance maintenance and reporting controls
+  ---
+  duration_ms: 1.146375
+  ...
+# Subtest: Beta exposes the remaining Classic operations and setup workflows
+ok 28 - Beta exposes the remaining Classic operations and setup workflows
+  ---
+  duration_ms: 0.642541
+  ...
+# Subtest: Beta People attendance chart uses attendance records rather than member join dates
+ok 29 - Beta People attendance chart uses attendance records rather than member join dates
+  ---
+  duration_ms: 0.256041
+  ...
+# Subtest: Beta statement upload does not ask for a default giving fund
+ok 30 - Beta statement upload does not ask for a default giving fund
+  ---
+  duration_ms: 0.805667
+  ...
+# Subtest: Beta action pages do not show generic live-action pills
+ok 31 - Beta action pages do not show generic live-action pills
+  ---
+  duration_ms: 1.009583
+  ...
+# Subtest: Beta statement import classifies rows before posting
+ok 32 - Beta statement import classifies rows before posting
+  ---
+  duration_ms: 2.11625
+  ...
+# Subtest: Beta statement import provides row-level review and exclusion before posting
+ok 33 - Beta statement import provides row-level review and exclusion before posting
+  ---
+  duration_ms: 0.891834
+  ...
+# Subtest: Statement import API accepts batches without a top-level fund
+ok 34 - Statement import API accepts batches without a top-level fund
+  ---
+  duration_ms: 0.850917
+  ...
+# Subtest: Statement income is matched before unmatched credits are posted
+ok 35 - Statement income is matched before unmatched credits are posted
+  ---
+  duration_ms: 0.928167
+  ...
+# Subtest: monthly budget preparation carries forward approved lines and suggests missing categories
+ok 36 - monthly budget preparation carries forward approved lines and suggests missing categories
+  ---
+  duration_ms: 5.077625
+  ...
+# Subtest: budget edits remain drafts until a church admin approves the month
+ok 37 - budget edits remain drafts until a church admin approves the month
+  ---
+  duration_ms: 2.4145
+  ...
+# Subtest: Classic and Beta budget portals prepare, approve, and print monthly budgets
+ok 38 - Classic and Beta budget portals prepare, approve, and print monthly budgets
+  ---
+  duration_ms: 2.827084
+  ...
+# Subtest: board budget document includes income, reserves, assumptions, identity, and approval governance
+ok 39 - board budget document includes income, reserves, assumptions, identity, and approval governance
+  ---
+  duration_ms: 1.705875
+  ...
+# Subtest: classic budget data never shadows the browser document object
+ok 40 - classic budget data never shadows the browser document object
+  ---
+  duration_ms: 2.784417
+  ...
+# Subtest: Beta budget document matches the Classic governance and identity content
+ok 41 - Beta budget document matches the Classic governance and identity content
+  ---
+  duration_ms: 2.950125
+  ...
+# Subtest: Classic board details use a grouped responsive layout and planned budget allocation pie
+ok 42 - Classic board details use a grouped responsive layout and planned budget allocation pie
+  ---
+  duration_ms: 2.183708
+  ...
+# Subtest: classic admin promotes the beta portal with a reversible action
+ok 43 - classic admin promotes the beta portal with a reversible action
+  ---
+  duration_ms: 0.8355
+  ...
+# Subtest: beta preview is responsive and respects reduced motion
+ok 44 - beta preview is responsive and respects reduced motion
+  ---
+  duration_ms: 3.755916
+  ...
+# Subtest: beta preview is enabled by default but remains configurable
+ok 45 - beta preview is enabled by default but remains configurable
+  ---
+  duration_ms: 2.683292
+  ...
+# Subtest: dismissal lasts only until the Classic page is refreshed
+ok 46 - dismissal lasts only until the Classic page is refreshed
+  ---
+  duration_ms: 1.335042
+  ...
+# Subtest: Home and Church Life expose actionable new-convert stats
+ok 47 - Home and Church Life expose actionable new-convert stats
+  ---
+  duration_ms: 2.0405
+  ...
+# Subtest: new-convert stats open a focused Care queue
+ok 48 - new-convert stats open a focused Care queue
+  ---
+  duration_ms: 1.164083
+  ...
+# Subtest: Classic People exposes new converts and can move them into Members
+ok 49 - Classic People exposes new converts and can move them into Members
+  ---
+  duration_ms: 2.30775
+  ...
+# Subtest: actionable stat cards keep keyboard focus and responsive grids
+ok 50 - actionable stat cards keep keyboard focus and responsive grids
+  ---
+  duration_ms: 0.651875
+  ...
+# Subtest: authenticated session profile reads do not consume the login rate limit
+ok 51 - authenticated session profile reads do not consume the login rate limit
+  ---
+  duration_ms: 2.707333
+  ...
+# Subtest: only verified token identities are treated as authenticated
+ok 52 - only verified token identities are treated as authenticated
+  ---
+  duration_ms: 0.203584
+  ...
+# Subtest: classic and beta admin register the same stable service-worker URL
+ok 53 - classic and beta admin register the same stable service-worker URL
+  ---
+  duration_ms: 13.607959
+  ...
+# Subtest: Anchor church trials use six calendar months and clamp month-end dates
+ok 54 - Anchor church trials use six calendar months and clamp month-end dates
+  ---
+  duration_ms: 1.548041
+  ...
+# Subtest: standard trials retain day-based behavior
+ok 55 - standard trials retain day-based behavior
+  ---
+  duration_ms: 0.165834
+  ...
+# Subtest: Super approval exposes and protects the Anchor trial entitlement
+ok 56 - Super approval exposes and protects the Anchor trial entitlement
+  ---
+  duration_ms: 9.726083
+  ...
+# Subtest: auth integration skipped (set TEST_BASE_URL)
+ok 57 - auth integration skipped (set TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 1.230292
+  ...
+# Subtest: cash deposit candidates are approved complete service counts that are not already deposited
+ok 58 - cash deposit candidates are approved complete service counts that are not already deposited
+  ---
+  duration_ms: 8.103625
+  ...
+# Subtest: creating a deposit with cashCountIds links every count payment intent once
+ok 59 - creating a deposit with cashCountIds links every count payment intent once
+  ---
+  duration_ms: 0.543375
+  ...
+# Subtest: admin portal selects approved counts and sends explicit count IDs instead of date auto-match
+ok 60 - admin portal selects approved counts and sends explicit count IDs instead of date auto-match
+  ---
+  duration_ms: 7.361958
+  ...
+# Subtest: cash deposit rows expose their service-count provenance and variance
+ok 61 - cash deposit rows expose their service-count provenance and variance
+  ---
+  duration_ms: 1.415459
+  ...
+# Subtest: cash giving integration skipped (set TEST_BASE_URL)
+ok 62 - cash giving integration skipped (set TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 0.675625
+  ...
+# DB SSL: {
+#   insecure: false,
+#   hasCA: false,
+#   strictTLS: false,
+#   usingSystemCAStore: false,
+#   appRole: 'all',
+#   host: '127.0.0.1',
+#   port: '1',
+#   poolMax: 20,
+#   poolIdleTimeoutMillis: 30000,
+#   poolConnectionTimeoutMillis: 100,
+#   poolMaxUses: 7500
+# }
+# Subtest: CHUR AI defaults to the Luna model
+ok 63 - CHUR AI defaults to the Luna model
+  ---
+  duration_ms: 2.850542
+  ...
+# Subtest: CHUR AI extracts text from Responses API message items
+ok 64 - CHUR AI extracts text from Responses API message items
+  ---
+  duration_ms: 0.166416
+  ...
+# Subtest: CHUR AI bounds and validates conversation history
+ok 65 - CHUR AI bounds and validates conversation history
+  ---
+  duration_ms: 0.525833
+  ...
+# Subtest: admin beta replaces visible search with CHUR AI
+ok 66 - admin beta replaces visible search with CHUR AI
+  ---
+  duration_ms: 0.190167
+  ...
+# Subtest: church donor integration skipped (set TEST_CHURCH_DONORS_INTEGRATION_ENABLED=1 with DATABASE_URL)
+ok 67 - church donor integration skipped (set TEST_CHURCH_DONORS_INTEGRATION_ENABLED=1 with DATABASE_URL) # SKIP
+  ---
+  duration_ms: 0.51575
+  ...
+# Subtest: cash counters require distinct members and personal 4-digit PINs
+ok 68 - cash counters require distinct members and personal 4-digit PINs
+  ---
+  duration_ms: 1.042083
+  ...
+# Subtest: cash-count entries are positive cents and unique by fund
+ok 69 - cash-count entries are positive cents and unique by fund
+  ---
+  duration_ms: 0.415666
+  ...
+# Subtest: ordinary members can receive counter-only access without becoming staff
+ok 70 - ordinary members can receive counter-only access without becoming staff
+  ---
+  duration_ms: 0.390334
+  ...
+# Subtest: new converts retain member tag and receive new_convert tag
+ok 71 - new converts retain member tag and receive new_convert tag
+  ---
+  duration_ms: 0.455291
+  ...
+# Subtest: timezone-less church service time is interpreted in Johannesburg
+ok 72 - timezone-less church service time is interpreted in Johannesburg
+  ---
+  duration_ms: 46.383958
+  ...
+# Subtest: explicit service timezone is preserved
+ok 73 - explicit service timezone is preserved
+  ---
+  duration_ms: 0.108209
+  ...
+# Subtest: invalid church service time is rejected
+ok 74 - invalid church service time is rejected
+  ---
+  duration_ms: 1.275083
+  ...
+# Subtest: church admins can archive only an approved project owned by their church
+ok 75 - church admins can archive only an approved project owned by their church
+  ---
+  duration_ms: 2.917792
+  ...
+# Subtest: approved projects expose a confirmed archive action in the church portal
+ok 76 - approved projects expose a confirmed archive action in the church portal
+  ---
+  duration_ms: 2.316375
+  ...
+# Subtest: archived projects cannot receive public project gifts, while the standalone shop remains independent
+ok 77 - archived projects cannot receive public project gifts, while the standalone shop remains independent
+  ---
+  duration_ms: 0.610416
+  ...
+# Subtest: the project write-cycle smoke test archives through the church admin API
+ok 78 - the project write-cycle smoke test archives through the church admin API
+  ---
+  duration_ms: 0.076709
+  ...
+# Subtest: normalizes valid weekly service times and removes duplicates
+ok 79 - normalizes valid weekly service times and removes duplicates
+  ---
+  duration_ms: 1.518291
+  ...
+# Subtest: requires at least one active auto-created service
+ok 80 - requires at least one active auto-created service
+  ---
+  duration_ms: 0.358916
+  ...
+# Subtest: onboarding and Admin Setup both capture the church schedule
+ok 81 - onboarding and Admin Setup both capture the church schedule
+  ---
+  duration_ms: 2.625084
+  ...
+# Subtest: approval copies onboarding times into church-scoped settings
+ok 82 - approval copies onboarding times into church-scoped settings
+  ---
+  duration_ms: 0.290416
+  ...
+# Subtest: service automation reads each church schedule and has no global time fallback
+ok 83 - service automation reads each church schedule and has no global time fallback
+  ---
+  duration_ms: 0.145708
+  ...
+# Subtest: date-of-birth permissions integration skipped (set TEST_BASE_URL)
+ok 84 - date-of-birth permissions integration skipped (set TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 0.699917
+  ...
+# Subtest: device usernames are normalized and constrained
+ok 85 - device usernames are normalized and constrained
+  ---
+  duration_ms: 1.504375
+  ...
+# Subtest: device PINs contain four to six digits
+ok 86 - device PINs contain four to six digits
+  ---
+  duration_ms: 0.124625
+  ...
+# Subtest: church settings and shared sign-in expose username and PIN access
+ok 87 - church settings and shared sign-in expose username and PIN access
+  ---
+  duration_ms: 15.599083
+  ...
+# Subtest: giving links integration skipped (set TEST_BASE_URL)
+ok 88 - giving links integration skipped (set TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 0.799916
+  ...
+# Subtest: Growth renewal retries are scheduled three and six days after failure
+ok 89 - Growth renewal retries are scheduled three and six days after failure
+  ---
+  duration_ms: 1.865875
+  ...
+# Subtest: Growth renewal retry references are deterministic per cycle and attempt
+ok 90 - Growth renewal retry references are deterministic per cycle and attempt
+  ---
+  duration_ms: 0.428333
+  ...
+# Subtest: identity claim integration skipped (set TEST_IDENTITY_CLAIM_INTEGRATION_ENABLED=1 with DATABASE_URL and TEST_BASE_URL)
+ok 91 - identity claim integration skipped (set TEST_IDENTITY_CLAIM_INTEGRATION_ENABLED=1 with DATABASE_URL and TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 0.602083
+  ...
+# Subtest: hosted giving keeps the native frequency choices without duplicate member copy
+ok 92 - hosted giving keeps the native frequency choices without duplicate member copy
+  ---
+  duration_ms: 5.957375
+  ...
+# Subtest: hosted giving preserves saved cards while leaving new payment-method choice to Paystack
+ok 93 - hosted giving preserves saved cards while leaving new payment-method choice to Paystack
+  ---
+  duration_ms: 7.021792
+  ...
+# Subtest: signed-in member identity remains linked when giving to another church
+ok 94 - signed-in member identity remains linked when giving to another church
+  ---
+  duration_ms: 4.0365
+  ...
+# Subtest: members can list and cancel recurring gifts made to other churches
+ok 95 - members can list and cancel recurring gifts made to other churches
+  ---
+  duration_ms: 11.786083
+  ...
+# Subtest: hosted giving uses the same light and dark colour tokens as Android
+ok 96 - hosted giving uses the same light and dark colour tokens as Android
+  ---
+  duration_ms: 4.369375
+  ...
+# Subtest: iOS Paystack returns are registered as Churpay universal links
+ok 97 - iOS Paystack returns are registered as Churpay universal links
+  ---
+  duration_ms: 6.590917
+  ...
+# Subtest: Paystack completion never forces the member to the website
+ok 98 - Paystack completion never forces the member to the website
+  ---
+  duration_ms: 12.013333
+  ...
+# Subtest: public checkout returns through Paystack and the app opens the receipt flow
+ok 99 - public checkout returns through Paystack and the app opens the receipt flow
+  ---
+  duration_ms: 10.12275
+  ...
+# Subtest: iOS profile photos use the system picker without broad library permission
+ok 100 - iOS profile photos use the system picker without broad library permission
+  ---
+  duration_ms: 12.547666
+  ...
+# Subtest: member profile photo selection persists immediately
+ok 101 - member profile photo selection persists immediately
+  ---
+  duration_ms: 6.156
+  ...
+# Subtest: iOS restores a persisted member session before requesting a giving handoff
+ok 102 - iOS restores a persisted member session before requesting a giving handoff
+  ---
+  duration_ms: 14.959958
+  ...
+# Subtest: hosted giving page consumes and forwards the iOS member handoff token
+ok 103 - hosted giving page consumes and forwards the iOS member handoff token
+  ---
+  duration_ms: 3.539667
+  ...
+# Subtest: hosted giving page preserves member handoff across internal giving navigation
+ok 104 - hosted giving page preserves member handoff across internal giving navigation
+  ---
+  duration_ms: 1.140208
+  ...
+# Subtest: explicit anonymous giving clears all member identity fields
+ok 105 - explicit anonymous giving clears all member identity fields
+  ---
+  duration_ms: 2.078333
+  ...
+# Subtest: join codes increment based on onboarding requests too (GCCOC-00001 -> GCCOC-00002)
+ok 106 - join codes increment based on onboarding requests too (GCCOC-00001 -> GCCOC-00002)
+  ---
+  duration_ms: 1.142375
+  ...
+# Subtest: join codes take the highest existing sequence across churches + onboarding requests
+ok 107 - join codes take the highest existing sequence across churches + onboarding requests
+  ---
+  duration_ms: 0.10425
+  ...
+# Subtest: desired join code is rejected if already used in onboarding requests
+ok 108 - desired join code is rejected if already used in onboarding requests
+  ---
+  duration_ms: 0.123
+  ...
+# Subtest: cash-count endpoint verifies both personal PIN hashes
+ok 109 - cash-count endpoint verifies both personal PIN hashes
+  ---
+  duration_ms: 3.013542
+  ...
+# Subtest: cash-count money enters the existing review queue as PREPARED, never confirmed
+ok 110 - cash-count money enters the existing review queue as PREPARED, never confirmed
+  ---
+  duration_ms: 0.544125
+  ...
+# Subtest: cash review rows expose recorder and witness attribution
+ok 111 - cash review rows expose recorder and witness attribution
+  ---
+  duration_ms: 0.828875
+  ...
+# Subtest: admin workspace has a direct pending cash-count feed
+ok 112 - admin workspace has a direct pending cash-count feed
+  ---
+  duration_ms: 0.590792
+  ...
+# Subtest: device accounts are explicitly blocked from cash confirmation
+ok 113 - device accounts are explicitly blocked from cash confirmation
+  ---
+  duration_ms: 0.069959
+  ...
+# Subtest: counter-only PIN access can be assigned to any personal church member
+ok 114 - counter-only PIN access can be assigned to any personal church member
+  ---
+  duration_ms: 0.673041
+  ...
+# Subtest: kiosk can list only counters whose PIN access was approved by an admin
+ok 115 - kiosk can list only counters whose PIN access was approved by an admin
+  ---
+  duration_ms: 0.744125
+  ...
+# Subtest: registration accepts the new-convert flag and creates a NEW_CONVERTS follow-up
+ok 116 - registration accepts the new-convert flag and creates a NEW_CONVERTS follow-up
+  ---
+  duration_ms: 4.086875
+  ...
+# Subtest: minimal kiosk registration requires only a full name
+ok 117 - minimal kiosk registration requires only a full name
+  ---
+  duration_ms: 0.910583
+  ...
+# Subtest: siblings can share one short pickup code
+ok 118 - siblings can share one short pickup code
+  ---
+  duration_ms: 5.270625
+  ...
+# Subtest: pickup verification returns every open child on the same code
+ok 119 - pickup verification returns every open child on the same code
+  ---
+  duration_ms: 1.727334
+  ...
+# Subtest: legacy 12-character pickup codes remain valid during rollout
+ok 120 - legacy 12-character pickup codes remain valid during rollout
+  ---
+  duration_ms: 0.124625
+  ...
+# Subtest: kiosk redesign includes the eight approved operational states
+ok 121 - kiosk redesign includes the eight approved operational states
+  ---
+  duration_ms: 0.548334
+  ...
+# Subtest: kiosk money surface records envelope intent and excludes terminal/cash-received controls
+ok 122 - kiosk money surface records envelope intent and excludes terminal/cash-received controls
+  ---
+  duration_ms: 1.885667
+  ...
+# Subtest: staff desk branches remain separate from the kiosk component
+ok 123 - staff desk branches remain separate from the kiosk component
+  ---
+  duration_ms: 1.314292
+  ...
+# Subtest: kiosk redesign feature flag is declared inside the admin check-ins screen
+ok 124 - kiosk redesign feature flag is declared inside the admin check-ins screen
+  ---
+  duration_ms: 1.578834
+  ...
+# Subtest: kiosk design system keeps large type and touch targets
+ok 125 - kiosk design system keeps large type and touch targets
+  ---
+  duration_ms: 0.666667
+  ...
+# Subtest: kiosk header uses the Churpay wordmark and registration errors remain visible
+ok 126 - kiosk header uses the Churpay wordmark and registration errors remain visible
+  ---
+  duration_ms: 0.374375
+  ...
+# Subtest: cash-count success remains visible until the operator dismisses the receipt
+ok 127 - cash-count success remains visible until the operator dismisses the receipt
+  ---
+  duration_ms: 0.093
+  ...
+# Subtest: door kiosk keeps cash count as an allowed parent mode
+ok 128 - door kiosk keeps cash count as an allowed parent mode
+  ---
+  duration_ms: 0.151333
+  ...
+# Subtest: visitor registration awaits submission and exposes the result
+ok 129 - visitor registration awaits submission and exposes the result
+  ---
+  duration_ms: 0.308959
+  ...
+# Subtest: visitor registration keeps required and optional details explicit
+ok 130 - visitor registration keeps required and optional details explicit
+  ---
+  duration_ms: 0.280833
+  ...
+# Subtest: door kiosk records usher check-ins without a tap selector
+ok 131 - door kiosk records usher check-ins without a tap selector
+  ---
+  duration_ms: 0.233
+  ...
+# Subtest: offering counter access remains managed in the Admin Portal
+ok 132 - offering counter access remains managed in the Admin Portal
+  ---
+  duration_ms: 0.18575
+  ...
+# Subtest: offering verification uses an on-screen keypad for approved counters
+ok 133 - offering verification uses an on-screen keypad for approved counters
+  ---
+  duration_ms: 0.051834
+  ...
+# Subtest: kiosk device login is not followed by a second tablet-lock PIN
+ok 134 - kiosk device login is not followed by a second tablet-lock PIN
+  ---
+  duration_ms: 1.643958
+  ...
+# Subtest: operational buttons navigate directly without an intermediate home screen
+ok 135 - operational buttons navigate directly without an intermediate home screen
+  ---
+  duration_ms: 0.502541
+  ...
+# Subtest: kiosk actions stay hidden behind one Menu button
+ok 136 - kiosk actions stay hidden behind one Menu button
+  ---
+  duration_ms: 0.200917
+  ...
+# Subtest: door and admin QR surfaces use the real service check-in link
+ok 137 - door and admin QR surfaces use the real service check-in link
+  ---
+  duration_ms: 0.540667
+  ...
+# Subtest: pickup verifies guardian before the explicit release action
+ok 138 - pickup verifies guardian before the explicit release action
+  ---
+  duration_ms: 0.479083
+  ...
+# Subtest: pickup code boxes focus a full-size text input
+ok 139 - pickup code boxes focus a full-size text input
+  ---
+  duration_ms: 0.095334
+  ...
+# Subtest: iOS and Android use the same native giving flow
+not ok 140 - iOS and Android use the same native giving flow
+  ---
+  duration_ms: 10.914875
+  location: '/Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api/tests/member-giving-platform-parity.unit.test.mjs:7:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /name="Give"\s+component=\{GiveScreen\}/. Input:
+    
+    [Large source-code assertion dump omitted; failure and following test results retained.]
+# Subtest: native giving exposes the same frequency choices on both platforms
+ok 141 - native giving exposes the same frequency choices on both platforms
+  ---
+  duration_ms: 11.672375
+  ...
+# Subtest: multi-campus DB integration skipped (set TEST_MULTICAMPUS_INTEGRATION_ENABLED=1 and DATABASE_URL)
+ok 142 - multi-campus DB integration skipped (set TEST_MULTICAMPUS_INTEGRATION_ENABLED=1 and DATABASE_URL) # SKIP
+  ---
+  duration_ms: 0.538666
+  ...
+# Subtest: live check-in does not duplicate the earlier Sunday service reminder
+ok 143 - live check-in does not duplicate the earlier Sunday service reminder
+  ---
+  duration_ms: 0.584541
+  ...
+# Subtest: only one notification scheduler can run at a time
+ok 144 - only one notification scheduler can run at a time
+  ---
+  duration_ms: 0.108625
+  ...
+# Subtest: jobs with explicit external delivery do not enqueue a second WhatsApp send
+ok 145 - jobs with explicit external delivery do not enqueue a second WhatsApp send
+  ---
+  duration_ms: 0.076542
+  ...
+# Subtest: admin service form sends an explicit Johannesburg offset
+ok 146 - admin service form sends an explicit Johannesburg offset
+  ---
+  duration_ms: 0.082417
+  ...
+# Subtest: notifications integration skipped (set TEST_BASE_URL)
+ok 147 - notifications integration skipped (set TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 0.503917
+  ...
+# Subtest: password reset integration skipped (set TEST_BASE_URL)
+ok 148 - password reset integration skipped (set TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 0.4955
+  ...
+# Subtest: pastor main tabs use the approved week, Sunday, and month hierarchy
+ok 149 - pastor main tabs use the approved week, Sunday, and month hierarchy
+  ---
+  duration_ms: 0.888334
+  ...
+# Subtest: pastor navigation is oversight-only and does not expose service management
+ok 150 - pastor navigation is oversight-only and does not expose service management
+  ---
+  duration_ms: 0.454125
+  ...
+# Subtest: care shows only current-month messages and comms has no filter chips
+ok 151 - care shows only current-month messages and comms has no filter chips
+  ---
+  duration_ms: 0.137666
+  ...
+# Subtest: pastor home shows profile-tag converts this month and service converts last Sunday
+ok 152 - pastor home shows profile-tag converts this month and service converts last Sunday
+  ---
+  duration_ms: 0.701459
+  ...
+# Subtest: pastor finance is summary-only while care, comms, and refresh remain wired
+ok 153 - pastor finance is summary-only while care, comms, and refresh remain wired
+  ---
+  duration_ms: 2.190166
+  ...
+# Subtest: payfast ITN integration skipped (set TEST_BASE_URL, TEST_JOIN_CODE, TEST_ITN_ENABLED=1)
+ok 154 - payfast ITN integration skipped (set TEST_BASE_URL, TEST_JOIN_CODE, TEST_ITN_ENABLED=1) # SKIP
+  ---
+  duration_ms: 0.507833
+  ...
+# DB SSL: {
+#   insecure: false,
+#   hasCA: false,
+#   strictTLS: false,
+#   usingSystemCAStore: false,
+#   appRole: 'all',
+#   host: '127.0.0.1',
+#   port: '1',
+#   poolMax: 20,
+#   poolIdleTimeoutMillis: 30000,
+#   poolConnectionTimeoutMillis: 100,
+#   poolMaxUses: 7500
+# }
+# Subtest: one-time checkout prefers lower-cost EFT when Paystack enables it
+ok 155 - one-time checkout prefers lower-cost EFT when Paystack enables it
+  ---
+  duration_ms: 2.268292
+  ...
+# Subtest: card remains explicitly selectable for saved and recurring payment paths
+ok 156 - card remains explicitly selectable for saved and recurring payment paths
+  ---
+  duration_ms: 1.165042
+  ...
+# Subtest: PayShap stays unavailable until a provider is connected
+ok 157 - PayShap stays unavailable until a provider is connected
+  ---
+  duration_ms: 0.301208
+  ...
+# Subtest: Admin and workspace logins share the church-led split sign-in shell
+ok 158 - Admin and workspace logins share the church-led split sign-in shell
+  ---
+  duration_ms: 2.07425
+  ...
+# Subtest: Support login keeps its own context and recovery details
+ok 159 - Support login keeps its own context and recovery details
+  ---
+  duration_ms: 0.733458
+  ...
+# Subtest: project shop uses the in-app confirmation dialog
+ok 160 - project shop uses the in-app confirmation dialog
+  ---
+  duration_ms: 3.321875
+  ...
+# Subtest: project shop items can be edited through the existing update route
+ok 161 - project shop items can be edited through the existing update route
+  ---
+  duration_ms: 0.267542
+  ...
+# Subtest: preview opens the exact item in direct shop mode
+ok 162 - preview opens the exact item in direct shop mode
+  ---
+  duration_ms: 0.355708
+  ...
+# Subtest: approved projects can be previewed and edited in place
+ok 163 - approved projects can be previewed and edited in place
+  ---
+  duration_ms: 2.113
+  ...
+# Subtest: shop products are separated from project pages
+ok 164 - shop products are separated from project pages
+  ---
+  duration_ms: 0.221667
+  ...
+# Subtest: project shop requires one photo and supports up to three
+ok 165 - project shop requires one photo and supports up to three
+  ---
+  duration_ms: 0.6445
+  ...
+# Subtest: public shop preview includes a product photo gallery
+ok 166 - public shop preview includes a product photo gallery
+  ---
+  duration_ms: 0.122958
+  ...
+# Subtest: shop checkout uses a wide two-column desktop layout and a compact mobile sheet
+ok 167 - shop checkout uses a wide two-column desktop layout and a compact mobile sheet
+  ---
+  duration_ms: 0.187542
+  ...
+# Subtest: public shop displays every size with its remaining stock
+ok 168 - public shop displays every size with its remaining stock
+  ---
+  duration_ms: 0.195791
+  ...
+# Subtest: shop stock parser preserves XL and XXL size labels
+ok 169 - shop stock parser preserves XL and XXL size labels
+  ---
+  duration_ms: 0.687875
+  ...
+# Subtest: fundraising shop has a standalone workspace under Projects
+ok 170 - fundraising shop has a standalone workspace under Projects
+  ---
+  duration_ms: 0.315958
+  ...
+# Subtest: fundraising shop is also a standalone public website destination
+ok 171 - fundraising shop is also a standalone public website destination
+  ---
+  duration_ms: 0.239
+  ...
+# Subtest: standalone shop stores products and orders against funds, not projects
+ok 172 - standalone shop stores products and orders against funds, not projects
+  ---
+  duration_ms: 3.189666
+  ...
+# Subtest: shop calculates the final customer price from the church-entered price
+ok 173 - shop calculates the final customer price from the church-entered price
+  ---
+  duration_ms: 0.594041
+  ...
+# Subtest: public give integration skipped (set TEST_BASE_URL and TEST_JOIN_CODE)
+ok 174 - public give integration skipped (set TEST_BASE_URL and TEST_JOIN_CODE) # SKIP
+  ---
+  duration_ms: 0.561167
+  ...
+# Subtest: public giving matches one existing church member by canonical email or phone
+ok 175 - public giving matches one existing church member by canonical email or phone
+  ---
+  duration_ms: 0.889291
+  ...
+# Subtest: public giving refuses ambiguous contact matches
+ok 176 - public giving refuses ambiguous contact matches
+  ---
+  duration_ms: 0.777375
+  ...
+# Subtest: South African local and international phone forms produce equivalent variants
+ok 177 - South African local and international phone forms produce equivalent variants
+  ---
+  duration_ms: 0.211625
+  ...
+# Subtest: linked members are not duplicated in the external donor table
+ok 178 - linked members are not duplicated in the external donor table
+  ---
+  duration_ms: 1.929459
+  ...
+# Subtest: public giving identifies the Churpay fee without implying provider fees are included
+ok 179 - public giving identifies the Churpay fee without implying provider fees are included
+  ---
+  duration_ms: 0.5575
+  ...
+# Subtest: public giving leaves the one-time payment choice to Paystack
+ok 180 - public giving leaves the one-time payment choice to Paystack
+  ---
+  duration_ms: 0.123334
+  ...
+# Subtest: public giving keeps PayShap disabled until a provider reports it available
+ok 181 - public giving keeps PayShap disabled until a provider reports it available
+  ---
+  duration_ms: 0.4895
+  ...
+# Subtest: public giving prevents unintended iOS input and keypad zoom
+ok 182 - public giving prevents unintended iOS input and keypad zoom
+  ---
+  duration_ms: 0.643125
+  ...
+# Subtest: a paid Paystack event is treated as collected
+ok 183 - a paid Paystack event is treated as collected
+  ---
+  duration_ms: 1.763667
+  ...
+# Subtest: already-paid cycle never charges again
+ok 184 - already-paid cycle never charges again
+  ---
+  duration_ms: 0.25325
+  ...
+# Subtest: pending cycle that Paystack already collected is applied, not charged
+ok 185 - pending cycle that Paystack already collected is applied, not charged
+  ---
+  duration_ms: 0.163458
+  ...
+# Subtest: failed apply still does not charge while Paystack says paid
+ok 186 - failed apply still does not charge while Paystack says paid
+  ---
+  duration_ms: 0.133
+  ...
+# Subtest: pending cycle waits when verify is inconclusive
+ok 187 - pending cycle waits when verify is inconclusive
+  ---
+  duration_ms: 0.835417
+  ...
+# Subtest: declined charge may create a new authorization for the same cycle
+ok 188 - declined charge may create a new authorization for the same cycle
+  ---
+  duration_ms: 0.103083
+  ...
+# Subtest: first attempt with no existing intent may charge
+ok 189 - first attempt with no existing intent may charge
+  ---
+  duration_ms: 0.057167
+  ...
+# Subtest: recurring givings integration skipped (set TEST_BASE_URL)
+ok 190 - recurring givings integration skipped (set TEST_BASE_URL) # SKIP
+  ---
+  duration_ms: 0.651292
+  ...
+# DB SSL: {
+#   insecure: false,
+#   hasCA: false,
+#   strictTLS: false,
+#   usingSystemCAStore: false,
+#   appRole: 'all',
+#   host: '127.0.0.1',
+#   port: '1',
+#   poolMax: 20,
+#   poolIdleTimeoutMillis: 30000,
+#   poolConnectionTimeoutMillis: 100,
+#   poolMaxUses: 7500
+# }
+# Subtest: missing donor tax reference is a SARS field 414 warning, not an export blocker
+ok 191 - missing donor tax reference is a SARS field 414 warning, not an export blocker
+  ---
+  duration_ms: 1.0505
+  ...
+# Subtest: missing donor identity remains a blocking IT3(d) issue
+ok 192 - missing donor identity remains a blocking IT3(d) issue
+  ---
+  duration_ms: 4.773541
+  ...
+# Subtest: BRS PSV export writes header, body links, trailer count, and MD5 hash
+ok 193 - BRS PSV export writes header, body links, trailer count, and MD5 hash
+  ---
+  duration_ms: 1.729833
+  ...
+# Subtest: settlement KYB accepts church account holder names
+ok 194 - settlement KYB accepts church account holder names
+  ---
+  duration_ms: 1.45375
+  ...
+# Subtest: settlement KYB rejects personal account holder names
+ok 195 - settlement KYB rejects personal account holder names
+  ---
+  duration_ms: 0.169125
+  ...
+# Subtest: settlement KYB requires an account holder name
+ok 196 - settlement KYB requires an account holder name
+  ---
+  duration_ms: 0.0615
+  ...
+# Subtest: statements integration skipped (set TEST_BASE_URL, TEST_ADMIN_IDENTIFIER, TEST_ADMIN_PASSWORD)
+ok 197 - statements integration skipped (set TEST_BASE_URL, TEST_ADMIN_IDENTIFIER, TEST_ADMIN_PASSWORD) # SKIP
+  ---
+  duration_ms: 0.505333
+  ...
+# Subtest: subscription audit keeps member UUID actors
+ok 198 - subscription audit keeps member UUID actors
+  ---
+  duration_ms: 0.670916
+  ...
+# Subtest: subscription audit drops super-admin emails instead of failing the transaction
+ok 199 - subscription audit drops super-admin emails instead of failing the transaction
+  ---
+  duration_ms: 0.094375
+  ...
+# Subtest: subscription hardening DB integration skipped (set TEST_SUBSCRIPTION_INTEGRATION_ENABLED=1 and DATABASE_URL)
+ok 200 - subscription hardening DB integration skipped (set TEST_SUBSCRIPTION_INTEGRATION_ENABLED=1 and DATABASE_URL) # SKIP
+  ---
+  duration_ms: 1.657209
+  ...
+# Subtest: subscription hardening API integration skipped (set TEST_SUBSCRIPTION_API_ENABLED=1 with TEST_BASE_URL/TEST_LOCKED_MEMBER_TOKEN/TEST_JOIN_CODE/TEST_FUND_CODE)
+ok 201 - subscription hardening API integration skipped (set TEST_SUBSCRIPTION_API_ENABLED=1 with TEST_BASE_URL/TEST_LOCKED_MEMBER_TOKEN/TEST_JOIN_CODE/TEST_FUND_CODE) # SKIP
+  ---
+  duration_ms: 0.050125
+  ...
+# Subtest: super dashboard integration skipped (set TEST_BASE_URL, TEST_SUPER_IDENTIFIER, TEST_SUPER_PASSWORD)
+ok 202 - super dashboard integration skipped (set TEST_BASE_URL, TEST_SUPER_IDENTIFIER, TEST_SUPER_PASSWORD) # SKIP
+  ---
+  duration_ms: 0.542292
+  ...
+# Subtest: volunteer governance DB integration skipped (set TEST_VOLUNTEER_GOVERNANCE_INTEGRATION_ENABLED=1 and DATABASE_URL)
+ok 203 - volunteer governance DB integration skipped (set TEST_VOLUNTEER_GOVERNANCE_INTEGRATION_ENABLED=1 and DATABASE_URL) # SKIP
+  ---
+  duration_ms: 0.500041
+  ...
+1..203
+# tests 203
+# suites 0
+# pass 185
+# fail 1
+# cancelled 0
+# skipped 17
+# todo 0
+# duration_ms 850.869458

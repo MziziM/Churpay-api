@@ -1,0 +1,29 @@
+{
+  "heading": {
+    "ancestors": [
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "class": "project-panel",
+        "image": "none",
+        "tag": "DIV"
+      },
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "class": "card summary-card",
+        "image": "none",
+        "tag": "ASIDE"
+      },
+      {
+        "background": "rgb(0, 0, 0)",
+        "class": "project-mode",
+        "image": "linear-gradient(rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.96) 48%, rgb(248, 250, 252) 100%), none",
+        "tag": "BODY"
+      }
+    ],
+    "font": "54px",
+    "foreground": "rgb(255, 255, 255)"
+  },
+  "height": 863,
+  "url": "https://api.churpay.com/g/NLT-00002?fund=2027-church-launch&project=church-plant-in-daveyton-5acc48",
+  "width": 736
+}

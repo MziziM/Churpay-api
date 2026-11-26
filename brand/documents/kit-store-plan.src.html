@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churpay Kit Store</title>
+<style>
+{{PORTAL_CSS}}
+/* only what the portal has no piece for: product photos in a card, and the plan's stacked cost bar */
+html{scroll-behavior:smooth}
+.plan-sec,#overview{scroll-margin-top:16px}
+.plan-sec{margin-top:26px}
+.shop{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.kit-card{display:grid;gap:6px;align-content:start}
+.kit-photo{width:100%;height:150px;object-fit:cover;border-radius:16px;display:block;margin:2px 0 6px}
+.kit-buy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.kit-buy b{font-size:18px;font-weight:600}
+.qr-mini{width:46px;height:46px}
+.cost-bar{display:flex;height:30px;border-radius:10px;overflow:hidden;font-size:11.5px;font-weight:500;margin-top:12px}
+.cost-bar i{display:grid;place-items:center;color:#fff;font-style:normal;white-space:nowrap;overflow:hidden}
+.photo-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.photo-pair figure{margin:0;position:relative}
+.photo-pair img{width:100%;height:190px;object-fit:cover;border-radius:22px;display:block}
+.photo-pair figcaption{position:absolute;left:12px;bottom:12px;background:var(--card);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:500}
+.section-tabs{overflow-x:auto;scrollbar-width:none}.section-tabs button{flex:0 0 auto}
+.plan-fine{font-size:12px;color:var(--muted);margin:10px 4px 0;max-width:90ch}
+@media (max-width:1100px){.shop{grid-template-columns:1fr}.shop-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.shop-grid,.photo-pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="sunset">
+<div id="sunsetSprite">{{PORTAL_SPRITE}}</div>
+<div class="nova">
+<aside class="rail" aria-label="Portal"><button type="button" aria-label="Search"><span class="ri"><i class="ti ti-search"></i></span><span class="rl">Search</span></button><button type="button" aria-label="Notifications"><span class="ri"><i class="ti ti-bell"></i></span><span class="rl">Alerts</span></button><button type="button" aria-label="CHUR AI"><span class="ri"><i class="ti ti-sparkles"></i></span><span class="rl">Ask AI</span></button><button type="button" aria-label="Theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button><span class="gap"></span><button type="button" aria-label="Classic admin"><span class="ri"><i class="ti ti-arrow-back-up"></i></span><span class="rl">Classic</span></button><button type="button" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button></aside>
+<main class="nv-main"><div class="wrap">
+<div class="nv-top"><a class="nv-wordmark" aria-label="Churpay"><img class="light" src="{{PUBLIC:assets/brand/churpay-wordmark.png}}" alt="Churpay"></a><nav class="nav" role="tablist">
+  <button type="button"><i class="ti ti-home"></i> Home</button>
+  <button type="button"><i class="ti ti-wallet"></i> Finance</button>
+  <button type="button"><i class="ti ti-users"></i> People</button>
+  <button type="button"><i class="ti ti-building-church"></i> Church Life</button>
+  <button type="button" class="active"><i class="ti ti-shopping-bag"></i> Store</button>
+  <button type="button"><i class="ti ti-adjustments"></i> Admin</button>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Plan · 12 Oct 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Proposal · nothing built yet</span></div></div></div>
+
+<section class="panel has-sunset sunset-landing active" data-panel="store">
+  <div class="greet sun"><div><h1>Store</h1><p>Kit Store plan · prices checked 12 October 2026 · R18 to the US dollar · Churpay is not VAT-registered</p>
+    <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><div><b>Kits for Sunday, printed with the church's own QR</b><span>Own brand from China · printed per church in South Africa · 4 decisions for you</span></div><button type="button" class="chip" data-go="decisions">See decisions</button></div></div>
+    <div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-greeter"/></svg></div></div>
+
+  <div class="section-tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" class="active sunset-on" data-go="overview"><span class="ci"><i class="ti ti-chart-line"></i></span><span class="qa-label">Overview</span></button>
+    <button type="button" data-go="shop"><span class="ci"><i class="ti ti-shopping-bag"></i></span><span class="qa-label">The store</span></button>
+    <button type="button" data-go="kits"><span class="ci"><i class="ti ti-package"></i></span><span class="qa-label">Kits and margins</span><b class="sunset-count">8</b></button>
+    <button type="button" data-go="suppliers"><span class="ci"><i class="ti ti-truck"></i></span><span class="qa-label">Suppliers</span><b class="sunset-count">15</b></button>
+    <button type="button" data-go="landed"><span class="ci"><i class="ti ti-ship"></i></span><span class="qa-label">China landed cost</span></button>
+    <button type="button" data-go="brand"><span class="ci"><i class="ti ti-certificate"></i></span><span class="qa-label">Our own brand</span><b class="sunset-count">10</b></button>
+    <button type="button" data-go="money"><span class="ci"><i class="ti ti-report-analytics"></i></span><span class="qa-label">Money</span></button>
+    <button type="button" data-go="not"><span class="ci"><i class="ti ti-ban"></i></span><span class="qa-label">Not yet</span></button>
+  </div>
+
+  <section class="card beta-guide" aria-label="What this is for"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><div class="bg-body"><b>Store: everything a church needs for Sunday</b><p>Churpay already knows each church's name, logo and giving link, so every stand, card and banner comes pre-filled. The church never sends us artwork. This page is the plan; nothing is built.</p></div><div class="bg-actions"><button type="button" class="btn primary" data-go="shop">See the store</button><button type="button" class="btn ghost" data-go="money">The money</button></div></section>
+
+  <!-- ===== OVERVIEW ===== -->
+  <div class="sunset-overview" id="overview">
+    <div class="sunset-page-head"><div><h3>Plan overview</h3><p>Start-up money, the 2027 base case and what each kit earns.</p></div><div class="acts"><button type="button" class="chip" data-go="suppliers">Suppliers</button><button type="button" class="chip" data-go="brand">Own brand steps</button></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Money to start</h3><div class="sub">First own-brand order, landed in Johannesburg</div><div class="ic"><span class="ic-go" data-go="money"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Money</em></span></div>
+        <div class="close-num"><b class="num">R220k</b><span>order R175 900 · samples, inspection, boxes · 10% buffer</span></div>
+        <div class="rails">
+          <div><div class="h"><b>Full first order</b><span class="num">R220 000</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+          <div><div class="h"><b>Lean: no floor stands or bags</b><span class="num">R120 000</span></div><div class="bricks sm"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div><div class="h"><b>Local only, made to order</b><span class="num">R0</span></div><div class="bricks sm"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        </div></section>
+      <section class="card"><h3>2027, base case</h3><div class="sub">About 1 in 3 new churches buys a kit</div><div class="ic"><span class="ic-go" data-go="money"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Three cases</em></span></div>
+        <div class="close-num"><b class="num">R2.0m</b><span>store sales · about 880 new churches in the 2027 cost plan</span></div>
+        <div class="kpis two"><div><span>Gross profit</span><b class="num">R868k</b></div><div><span>We keep</span><b class="num">R455k</b></div></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>Start-up money back</b><small>About 5 months after launch · 10 in the low case</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Base</em></div>
+        </div></section>
+      <section class="card"><h3>What each kit earns</h3><div class="sub">Gross margin, before card fees, courier and the rep</div><div class="ic"><span class="ic-go" data-go="kits"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Kits</em></span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Label rolls · 83%</b><small>Landed R66 · sold R390 · every month</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Best</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Giving, Welcome, Cash kits · 44–50%</b><small>Own brand plus local printing</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Good</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Check-in kiosk · 22%</b><small>The iPad is most of the cost</small></span><em class="stw wait"><i class="ti ti-clock"></i>Thin</em></div>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- ===== THE STORE ===== -->
+  <div class="plan-sec" id="shop">
+    <div class="sunset-page-head"><div><h3>What the church sees</h3><p>A new Store tab in the admin portal. Photos show the kind of product, not our branded version yet.</p></div><div class="acts"><button type="button" class="chip">My orders</button></div></div>
+    <div class="shop">
+      <div class="shop-grid">
+        <section class="card kit-card"><img class="kit-photo" src="{{IMG:kit-qrstand}}" alt="A QR stand on a counter"><h3>Giving Kit</h3><div class="sub">5 tap + QR stands, pull-up banner, 500 giving cards</div><div class="kit-buy"><b class="num">R2 790</b><button class="btn primary" type="button">Add</button></div></section>
+        <section class="card kit-card"><img class="kit-photo" src="{{IMG:kit-lanyard}}" alt="Printed lanyards"><h3>Welcome Kit</h3><div class="sub">20 volunteer lanyards, 500 welcome cards, welcome stand</div><div class="kit-buy"><b class="num">R1 590</b><button class="btn primary" type="button">Add</button></div></section>
+        <section class="card kit-card"><img class="kit-photo" src="{{IMG:kit-bags}}" alt="An offering bag in a service"><h3>Cash Sunday Kit</h3><div class="sub">2 offering bags, 100 numbered cash bags, count sheets</div><div class="kit-buy"><b class="num">R990</b><button class="btn primary" type="button">Add</button></div></section>
+        <section class="card kit-card"><img class="kit-photo" src="{{IMG:kit-kiosk}}" alt="An iPad kiosk"><h3>Children's check-in kiosk</h3><div class="sub">iPad, Churpay floor stand, Brother label printer</div><div class="kit-buy"><b class="num">R16 900</b><button class="btn primary" type="button">Add</button></div></section>
+        <section class="card kit-card"><img class="kit-photo" src="{{IMG:kit-printer}}" alt="A Brother label printer"><h3>Churpay label rolls</h3><div class="sub">800 labels, the size the kiosk prints · monthly</div><div class="kit-buy"><b class="num">R390</b><button class="btn primary" type="button">Add</button></div></section>
+        <section class="card kit-card"><img class="kit-photo" src="{{IMG:kit-banner}}" alt="A pull-up banner stand"><h3>"Give here" pull-up banner</h3><div class="sub">850 × 2000 mm, the church's QR and logo</div><div class="kit-buy"><b class="num">R1 490</b><button class="btn primary" type="button">Add</button></div></section>
+      </div>
+      <section class="card"><h3>Your order</h3><div class="sub">Grace Family Church · printed with your logo and giving QR</div>
+        <div class="rows">
+          <div><svg class="qr-mini" viewBox="0 0 21 21" aria-hidden="true"><path fill="#141B22" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0zM2 2v3h3V2zM16 2v3h3V2zM2 16v3h3v-3zM9 0h2v2H9zM9 3h1v3H9zM11 5h2v2h-2zM8 8h3v1H8zM13 8h2v3h-2zM16 9h3v2h-3zM9 10h2v2H9zM8 13h2v2H8zM11 12h3v2h-3zM15 13h2v2h-2zM18 13h3v1h-3zM9 16h3v2H9zM13 16h2v3h-2zM16 17h2v2h-2zM19 16h2v5h-2zM9 19h3v2H9zM0 9h2v2H0zM3 8h3v2H3zM5 11h2v2H5z"/></svg><span><b>Your card preview</b><small>Logo, giving QR and a tap-to-give chip</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Ready</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Giving Kit</b><small>1 × R2 790</small></span><em class="stw new">R2 790</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>Label rolls × 2</b><small>Every month</small></span><em class="stw new"><i class="ti ti-repeat"></i>R780</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>Courier to the church</b><small>3–5 working days · printed items 5–7</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Free</em></div>
+        </div>
+        <div class="close-num"><b class="num">R3 570</b><span>total</span></div>
+        <button class="btn primary block" type="button">Pay by card</button>
+        <button class="btn ghost block" type="button" style="margin-top:8px">Get an EFT invoice</button>
+      </section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>How an order runs</h3><div class="sub">From the church's click to the box at the door</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Church orders in the portal</b><small>QR, logo and name filled in automatically; they see the card exactly as it prints</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Step 1</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Pays by card or EFT invoice</b><small>Card through Churpay's own Paystack account, never the church's giving payouts</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Step 2</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>Lands in the owner portal as a Store order</b><small>Print the cards locally, pick stock, book the courier, add tracking; the church sees each step</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Step 3</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>Courier, or the rep delivers</b><small>Kiosks go with the rep, who sets them up (R950 setup, as in the Church Kit catalogue)</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Step 4</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b>Labels reorder themselves</b><small>The kiosk counts every label it prints, so Churpay offers "Send 2 more rolls" before Sunday. Nobody else can do this</small></span><em class="stw new"><i class="ti ti-sparkles"></i>Only us</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== KITS ===== -->
+  <div class="plan-sec" id="kits">
+    <div class="sunset-page-head"><div><h3>Kits and margins</h3><p>What the church pays, what it costs us landed, and what we keep after card fees (3.5%), courier, packaging (R15) and the rep's 10% of gross profit.</p></div></div>
+    <section class="card"><h3>Every line</h3><div class="sub">No VAT added while Churpay is not registered</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="Kits and margins">
+        <thead><tr><th>Item</th><th class="r">Price</th><th class="r">Cost</th><th class="r">Gross profit</th><th class="r">Gross</th><th class="r">Selling costs</th><th class="r">We keep</th><th class="r">Net</th></tr></thead>
+        <tbody>
+          <tr><td>Giving Kit</td><td class="r">R2 790</td><td class="r">R1 550</td><td class="r">R1 240</td><td class="r">44%</td><td class="r">R417</td><td class="r">R823</td><td class="r">30%</td></tr>
+          <tr><td>Welcome Kit</td><td class="r">R1 590</td><td class="r">R826</td><td class="r">R764</td><td class="r">48%</td><td class="r">R267</td><td class="r">R497</td><td class="r">31%</td></tr>
+          <tr><td>Cash Sunday Kit</td><td class="r">R990</td><td class="r">R497</td><td class="r">R493</td><td class="r">50%</td><td class="r">R219</td><td class="r">R274</td><td class="r">28%</td></tr>
+          <tr><td>Extra giving stands (5) · also the free first pack, now ≈ R250 to us instead of ≈ R400</td><td class="r">R790</td><td class="r">R250</td><td class="r">R540</td><td class="r">68%</td><td class="r">R217</td><td class="r">R323</td><td class="r">41%</td></tr>
+          <tr><td>Label roll · 2 rolls share one Pargo parcel</td><td class="r">R390</td><td class="r">R66</td><td class="r">R324</td><td class="r">83%</td><td class="r">R111</td><td class="r">R213</td><td class="r">55%</td></tr>
+          <tr><td>Check-in kiosk, floor · our stand replaces Avansa (R1 109 vs R1 699)</td><td class="r">R16 900</td><td class="r">R13 110</td><td class="r">R3 790</td><td class="r">22%</td><td class="r">R1 366</td><td class="r">R2 424</td><td class="r">14%</td></tr>
+          <tr><td>Pull-up banner alone · local, made to order</td><td class="r">R1 490</td><td class="r">≈ R850</td><td class="r">R640</td><td class="r">43%</td><td class="r">R281</td><td class="r">R359</td><td class="r">24%</td></tr>
+          <tr><td>500 printed cards alone · local digital print</td><td class="r">R890</td><td class="r">≈ R450</td><td class="r">R440</td><td class="r">49%</td><td class="r">R210</td><td class="r">R230</td><td class="r">26%</td></tr>
+        </tbody></table></div>
+      <p class="plan-fine">Courier: R120 small box, R150 banner, R180 kit with banner, R380 floor stand. EFT orders save the 3.5%.</p>
+    </section>
+  </div>
+
+  <!-- ===== SUPPLIERS ===== -->
+  <div class="plan-sec" id="suppliers">
+    <div class="sunset-page-head"><div><h3>Suppliers</h3><p>Found on 12 October 2026. Listed prices only: each needs a written quote and a sample before we order.</p></div></div>
+    <div class="photo-pair">
+      <figure><img src="{{IMG:kit-container}}" alt="Shipping containers"><figcaption>China · own brand, bulk, by sea</figcaption></figure>
+      <figure><img src="{{IMG:kit-boxes}}" alt="A box being packed"><figcaption>South Africa · printed per church, fast</figcaption></figure>
+    </div>
+    <section class="card"><h3>China · own-brand stock</h3><div class="sub">Alibaba Verified suppliers with Trade Assurance</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="China suppliers">
+        <thead><tr><th>Item</th><th>Supplier</th><th class="r">Price seen</th><th class="r">Min. order</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Lockable tablet floor stand</td><td>Ningbo Evertop · 15 years</td><td class="r">$30–40</td><td class="r">50</td><td>Main option; Churpay logo on the base, fits iPad A16 and Galaxy Tab A 11"</td></tr>
+          <tr><td>Lockable tablet floor stand</td><td>Xiamen Maken</td><td class="r">$35.50–40.80</td><td class="r">50</td><td>Second quote</td></tr>
+          <tr><td>Lockable tablet floor stand</td><td>Dongguan Goochain</td><td class="r">$33.80–35.80</td><td class="r">1</td><td>Buy one sample here first</td></tr>
+          <tr><td>Acrylic tap + QR stand (NFC chip)</td><td>Made-in-China / Alibaba factories</td><td class="r">$0.70–1.80</td><td class="r">100</td><td>Blank chip so we write each church's link; plan uses $1.50</td></tr>
+          <tr><td>Custom PVC tap stand</td><td>GoToTags (US)</td><td class="r">from $2.82</td><td class="r">100</td><td>Fallback · 3 weeks</td></tr>
+          <tr><td>Label rolls, DK-11209 size</td><td>Alibaba label factories</td><td class="r">≈ $2–3 est.</td><td class="r">≈ 500</td><td>Retail compatible ≈ $8.70 (Inkstation); must pass our QL-820NWB test</td></tr>
+          <tr><td>Offering bags with handle</td><td>Alibaba church-supply makers</td><td class="r">≈ $3–5 est.</td><td class="r">≈ 100</td><td>Same bags $34–40 at Lifeway (US)</td></tr>
+          <tr><td>Lanyards + badge holders</td><td>Alibaba promo factories</td><td class="r">≈ $0.30–0.50</td><td class="r">500</td><td>Or Amrod locally for small runs</td></tr>
+          <tr><td>Numbered tamper-evident cash bags</td><td>Alibaba security packaging</td><td class="r">≈ $0.05–0.10</td><td class="r">5 000+</td><td>US retail ≈ $0.37 a bag</td></tr>
+        </tbody></table></div></section>
+    <section class="card" style="margin-top:14px"><h3>South Africa · printed per church, small runs, hardware</h3><div class="sub">Fast, low minimums, no import</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="South African suppliers">
+        <thead><tr><th>Item</th><th>Supplier</th><th class="r">Price seen</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Acrylic stands and signs</td><td>Moriah Plastics, Newlands JHB · 011 477 2186</td><td class="r">On request</td><td>Laser-cut Perspex since 1998; local backup and one-offs</td></tr>
+          <tr><td>Lanyards</td><td>Amrod (made in SA) · The Promo Group</td><td class="r">Sample from R11.39</td><td>Minimum 100; covers the gap while China stock ships</td></tr>
+          <tr><td>Pull-up banners</td><td>printex and local printers (PriceCheck)</td><td class="r">R976–R2 271</td><td>Retail; ask for trade price at 20+ a month</td></tr>
+          <tr><td>Cards, envelopes, count sheets</td><td>Local digital printer, Johannesburg</td><td class="r">≈ R450 / 500</td><td>3 quotes; printed from a file Churpay makes per church</td></tr>
+          <tr><td>Tablet stands (current)</td><td>Avansa · Taunton Tech</td><td class="r">R919–R1 699</td><td>Until our own stand arrives</td></tr>
+          <tr><td>iPads, Brother printers</td><td>iStore, HiFi Corp · Brother SA, Mustek</td><td class="r">Church Kit catalogue</td><td>Never our brand on these</td></tr>
+        </tbody></table></div></section>
+  </div>
+
+  <!-- ===== LANDED ===== -->
+  <div class="plan-sec" id="landed">
+    <div class="sunset-page-head"><div><h3>China landed cost</h3><p>Freight, duty, import VAT (we can't claim it back while unregistered), clearing and the truck from Durban.</p></div></div>
+    <div class="nv-grid hy3">
+      <section class="card"><h3>One tap + QR stand</h3><div class="sub">$1.50 at the factory becomes R42 in Johannesburg</div>
+        <div class="close-num"><b class="num">R42</b><span>landed · factory R27</span></div>
+        <div class="cost-bar" role="img" aria-label="Factory R27, duty R5.40, VAT R5.26, freight R2.20, clearing R2.30"><i style="width:64%;background:#087F73">Factory R27</i><i style="width:12.8%;background:#E08A3C">Duty</i><i style="width:12.5%;background:#C0583A">VAT</i><i style="width:5.2%;background:#3A4452"></i><i style="width:5.5%;background:#9AA3AD"></i></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Customs duty ≈ 20% · R5.40</b><small>Plastic articles; textiles often 40%</small></span><em class="stw wait"><i class="ti ti-clock"></i>Agent confirms</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Import VAT 15% · R5.26</b><small>Claimable once VAT-registered</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Not claimable</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>Freight, clearing, truck · R4.50</b><small>Sea R2 200/m³ · R8 500 per shipment shared by value</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Small</em></div>
+        </div></section>
+      <section class="card" style="grid-column:span 2"><h3>First order · one shared sea shipment</h3><div class="sub">About 6.3 m³ · $5 890 at the factory = R106 000</div>
+        <div class="page-table-wrap beta-app-list"><table aria-label="First China order">
+          <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Factory</th><th class="r">Duty</th><th class="r">Landed each</th><th class="r">Line</th></tr></thead>
+          <tbody>
+            <tr><td>Tap + QR stands</td><td class="r">500</td><td class="r">$1.50</td><td class="r">20%</td><td class="r">R42</td><td class="r">R21 100</td></tr>
+            <tr><td>Floor stands</td><td class="r">50</td><td class="r">$35.00</td><td class="r">20%</td><td class="r">R1 109</td><td class="r">R55 400</td></tr>
+            <tr><td>Label rolls</td><td class="r">600</td><td class="r">$2.40</td><td class="r">20%</td><td class="r">R66</td><td class="r">R39 400</td></tr>
+            <tr><td>Lanyards + holders</td><td class="r">1 000</td><td class="r">$0.45</td><td class="r">40%</td><td class="r">R14</td><td class="r">R14 300</td></tr>
+            <tr><td>Offering bags</td><td class="r">200</td><td class="r">$4.00</td><td class="r">40%</td><td class="r">R132</td><td class="r">R26 400</td></tr>
+            <tr><td>Cash bags</td><td class="r">10 000</td><td class="r">$0.07</td><td class="r">20%</td><td class="r">R1.93</td><td class="r">R19 300</td></tr>
+            <tr><td><b>Total landed</b></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"><b>R175 900</b></td></tr>
+          </tbody></table></div>
+        <p class="plan-fine">Clearing R3 500, port and documents R2 000, Durban → Johannesburg R3 000, insurance 0.5%. Duty rates are planning guesses until the clearing agent confirms each tariff code. Every R1 the rand weakens adds about R6 000.</p></section>
+    </div>
+  </div>
+
+  <!-- ===== OWN BRAND ===== -->
+  <div class="plan-sec" id="brand">
+    <div class="sunset-page-head"><div><h3>Our own brand, step by step</h3><p>Chinese New Year is 6 February 2027 and factories close for 3–4 weeks. Pay by early December for stock in March; otherwise about May.</p></div></div>
+    <section class="card"><h3>Ten steps</h3><div class="sub">October 2026 to March 2027</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>1 · Open the store with local, made-to-order kits</b><small>No stock, no risk: local acrylic, printers, Amrod lanyards. Shows what churches buy</small></span><em class="stw new"><i class="ti ti-calendar"></i>Nov 2026</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>2 · Protect the name</b><small>If not done: Churpay trade mark at CIPC for printed matter, bags and retail · about R590 a class</small></span><em class="stw new"><i class="ti ti-calendar"></i>Oct</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>3 · Brand pack for factories</b><small>Vector logo from the Canva master, the teal as a Pantone number, box design, insert card</small></span><em class="stw new"><i class="ti ti-calendar"></i>Oct</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-chat"/></svg><span><b>4 · Quotes from 5–8 factories per item</b><small>Same questions to all: price at our quantity, minimum, logo method, setup fee, sample, lead time</small></span><em class="stw new"><i class="ti ti-calendar"></i>Oct–Nov</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-tools"/></svg><span><b>5 · Samples from the best 2–3 · about R9 000</b><small>Labels print and scan on our QL-820NWB · chip opens the giving page on iPhone and Android · stand holds an iPad A16</small></span><em class="stw new"><i class="ti ti-calendar"></i>Nov</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>6 · Register Churpay as an importer</b><small>SARS customs client number through RLA on eFiling; required since 11 May 2026; free, takes weeks</small></span><em class="stw new"><i class="ti ti-calendar"></i>Nov</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>7 · Agree the order in writing</b><small>Trade Assurance: 30% deposit, 70% after inspection</small></span><em class="stw wait"><i class="ti ti-clock"></i>Early Dec</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>8 · Inspect before it ships · about $300</b><small>QIMA or similar checks the goods against the approved samples</small></span><em class="stw new"><i class="ti ti-calendar"></i>Jan 2027</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-car"/></svg><span><b>9 · Sea to Durban, clear customs, truck to Johannesburg</b><small>Shared container (LCL), 36–48 days</small></span><em class="stw new"><i class="ti ti-calendar"></i>Jan–Mar</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>10 · Receive, check, store, switch the store over</b><small>Our own product photos in the store; reorder when 8 weeks of stock are left</small></span><em class="stw new"><i class="ti ti-calendar"></i>Mar 2027</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== MONEY ===== -->
+  <div class="plan-sec" id="money">
+    <div class="sunset-page-head"><div><h3>Every number we need</h3><p>Start-up, running costs and 2027 in three cases.</p></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>Money to start</h3><div class="sub">Paid before the first sale</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>First China order, landed</b><small>6 items, one sea shipment</small></span><em class="stw new">R175 900</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>Samples, inspection, logo setup</b><small>R9 000 · R5 400 · R4 500</small></span><em class="stw new">R18 900</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Boxes, inserts, trade mark</b><small>R6 000 · R1 800</small></span><em class="stw new">R7 800</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Buffer for rand and duty</b><small>About 10%</small></span><em class="stw new">R17 400</em></div>
+        </div>
+        <div class="close-num"><b class="num">R220k</b><span>total</span></div></section>
+      <section class="card"><h3>Running costs a year</h3><div class="sub">Grow only with orders</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-house"/></svg><span><b>Storage</b><small>Garage first; small unit later</small></span><em class="stw new">R0–R30k</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Part-time packer</b><small>Above about 60 orders a month</small></span><em class="stw new">R0–R72k</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Reorders</b><small>About a third of each sale goes back into stock</small></span><em class="stw ok">From sales</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Store in the portal</b><small>Built by us</small></span><em class="stw ok">R0</em></div>
+        </div></section>
+      <section class="card"><h3>First order's worth</h3><div class="sub">If all of it sells</div>
+        <div class="close-num"><b class="num">R540k</b><span>about 3 × what it costs to land</span></div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-qr"/></svg><span><b>600 label rolls</b><small>The biggest share, and it repeats</small></span><em class="stw ok">R234 000</em></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-stand"/></svg><span><b>50 floor stands</b><small>R590 cheaper than Avansa on each kiosk</small></span><em class="stw ok">R29 500 saved</em></div>
+        </div></section>
+    </div>
+    <section class="card" style="margin-top:14px"><h3>2027 in three cases</h3><div class="sub">New churches from the 2027 cost plan · kiosks add sales but little profit</div>
+      <div class="page-table-wrap beta-app-list"><table aria-label="2027 cases">
+        <thead><tr><th>Case</th><th>Assumes</th><th class="r">Sales</th><th class="r">Gross profit</th><th class="r">After selling costs</th><th class="r">After running costs</th><th class="r">Money back</th></tr></thead>
+        <tbody>
+          <tr><td>Low</td><td>Half the base</td><td class="r">R1.0m</td><td class="r">R436k</td><td class="r">R280k</td><td class="r">R250k</td><td class="r">≈ 10 months</td></tr>
+          <tr><td>Base</td><td>264 Giving · 132 Welcome · 176 Cash · 120 stand packs · 35 kiosks · 480 rolls</td><td class="r">R2.0m</td><td class="r">R868k</td><td class="r">R557k</td><td class="r">R455k</td><td class="r">≈ 5 months</td></tr>
+          <tr><td>High</td><td>1.5 × the base</td><td class="r">R3.0m</td><td class="r">R1.30m</td><td class="r">R834k</td><td class="r">R730k</td><td class="r">≈ 3–4 months</td></tr>
+        </tbody></table></div></section>
+    <section class="card" style="margin-top:14px"><h3>Things that change the numbers</h3><div class="sub">Keep these in view</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>VAT registration comes in 2027</b><small>Store sales plus subscriptions pass the compulsory limit (it was R1m; a 2025 budget proposal raises it; the accountant confirms). Then we add 15% to store prices but claim back import VAT, about 12% off every China cost</small></span><em class="stw wait"><i class="ti ti-clock"></i>Accountant</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>Store money stays apart from giving</b><small>Churpay's own Paystack account, so "we never hold your money" stays true</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Rule</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Reps earn on the store</b><small>10% of gross profit, as for hardware: about R124 on a Giving Kit, R32 on a label roll</small></span><em class="stw ok"><i class="ti ti-circle-check-filled"></i>Rule</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== NOT YET ===== -->
+  <div class="plan-sec" id="not">
+    <div class="sunset-page-head"><div><h3>Not in the first order</h3><p>Things that look tempting but carry rules or risk.</p></div></div>
+    <section class="card"><h3>Left out, on purpose</h3><div class="sub">Revisit after the first order sells</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-laptop"/></svg><span><b>Our own-brand tablets or label printers</b><small>Wi-Fi or Bluetooth needs ICASA type approval: about R6 526 per model, lab reports and the maker's permission to rebrand. The kiosk also prints only to Brother. Keep reselling Apple, Samsung and Brother</small></span><em class="stw late"><i class="ti ti-alert-circle"></i>No</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-candle"/></svg><span><b>Prefilled communion cups</b><small>No SA supplier found; US boxes ≈ $69 per 250. Importing counts as food (health permits, labelling). Later, through a local distributor</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Later</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>Big stock of slow sellers</b><small>The first order sells through in 6–9 months in the base case; reorder only what sold</small></span><em class="stw off"><i class="ti ti-circle-minus"></i>Later</em></div>
+      </div></section>
+  </div>
+
+  <!-- ===== DECISIONS ===== -->
+  <div class="plan-sec" id="decisions">
+    <div class="sunset-page-head"><div><h3>Decisions for you</h3><p>Nothing gets built until these are answered.</p></div></div>
+    <section class="card"><h3>Four questions</h3><div class="sub">Reply in chat</div>
+      <div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-gift"/></svg><span><b>1 · Open the local, no-stock store now?</b><small>Store tab in the admin portal and Store orders in the owner portal; local suppliers only; no money upfront</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>2 · How big a first China order?</b><small>Full ≈ R220 000 · lean ≈ R120 000 · or wait for what sells locally</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>3 · Whose name on the products?</b><small>"Churpay" on everything, or the church's name in front with a small Churpay mark on the back</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cal"/></svg><span><b>4 · Aim for the early-December deadline?</b><small>Stock in March 2027 instead of about May</small></span><em class="stw wait"><i class="ti ti-clock"></i>Waiting</em></div>
+      </div></section>
+    <p class="plan-fine">Photos from Wikimedia Commons: offering bags (CC0); lanyards by the UnixMiB community (CC0); roll-up stand by Largus (public domain); QR counter stand by Chainwit. (CC BY 4.0); label printer by TaurusEmerald (CC BY-SA 4.0); iPad kiosk by Paulo O (CC BY 2.0); containers by AgainErick (CC BY-SA 4.0); packing by Meanwell Packaging (CC BY 2.0). Prices from Alibaba, Made-in-China, GoToTags, Inkstation, Lifeway, PriceCheck, Amrod, The Promo Group, Moriah Plastics, SARS, ICASA and China–SA freight forwarders' 2026 rate pages. Amounts are rounded estimates until written quotes arrive.</p>
+  </div>
+</section>
+<p class="foot">Churpay · Kit Store plan · October 2026</p>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(!b)return;var t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".section-tabs button").forEach(function(x){x.classList.toggle("active",x.dataset.go===b.dataset.go);x.classList.toggle("sunset-on",x.dataset.go===b.dataset.go)})});</script>
+</div></main>
+</div>
+</body>
+</html>
