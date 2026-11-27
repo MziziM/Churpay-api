@@ -25,7 +25,7 @@ export function pastorWelcomeParts({ pastorName, churchName, email, link }) {
     subject: `Your pastor profile at ${church} is ready`,
     recipientName: first,
     headline: "Choose your password",
-    intro: `${church} is on Churpay, and your own pastor profile is ready. Choose a password to sign in to the Churpay app and the admin portal.`,
+    intro: `${church} is on Churpay, and your own pastor profile is ready. Choose a password to sign in to the Churpay app.`,
     statusPill: "Pastor profile",
     details: [["Church", church], ["Sign in with", email]],
     notes: [
