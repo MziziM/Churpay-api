@@ -2471,7 +2471,7 @@ body.giving-off [data-money],body.giving-off [data-record-giving]{display:none!i
 .cal-poster:focus-visible img{outline:2px solid var(--teal);outline-offset:2px}
 .cal-m{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:14px;align-items:start;margin:0 0 14px}
 .cal-m .cal-m-day{margin:0}
-.cal-days{display:grid;grid-template-columns:repeat(7,1fr);margin-top:12px}
+.cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:12px}
 .cal-days>em{font-style:normal;text-align:center;color:var(--faint);font-size:11.5px;font-weight:500;padding:0 0 4px}
 .cal-day{height:46px;border:0;background:none;padding:0;margin:0;display:flex;align-items:center;justify-content:center;font:inherit;cursor:pointer}
 .cal-day span{width:38px;height:38px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;line-height:1;color:var(--ink)}
@@ -2483,6 +2483,9 @@ body.giving-off [data-money],body.giving-off [data-record-giving]{display:none!i
 .cal-day:focus-visible span{outline:2px solid var(--teal);outline-offset:2px}
 .cal .nv-grid.hy .rows>div.cal-activity{cursor:pointer}
 .fld.cal-photo.cal-all-poster .cal-photo-prev{width:150px;height:190px;border-radius:14px}
-@media (max-width:900px){.cal-m{grid-template-columns:1fr}}
+@media (max-width:900px){.cal-m{grid-template-columns:minmax(0,1fr)}}
 .cal-poster-illo{width:150px;height:190px;border-radius:14px;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
 .cal-poster-illo svg{width:96px;height:90px;display:block}
+/* On a phone a table that is wider than the screen scrolls inside its own box; it used to push the whole page
+   sideways (People, 320 wide, found 2026-11-27). Tables stay tables; nothing else about them changes. */
+@media (max-width:640px){:is(.panel.has-sunset,.beta-full-panel) .page-table-wrap.beta-app-list{overflow-x:auto!important;-webkit-overflow-scrolling:touch;max-width:100%}}

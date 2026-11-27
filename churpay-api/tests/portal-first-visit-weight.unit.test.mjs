@@ -75,3 +75,12 @@ test("the Figtree file is the real font, not the accented-letters piece", () => 
   assert.ok(bytes > 40 * 1024 && bytes < 90 * 1024, "Figtree-Variable.woff2 is " + bytes + " bytes");
   assert.match(read("scripts/build-figtree.py"), /MAX_DRIFT = 4/);
 });
+
+// Found 2026-11-27 at 320 wide: the People table pushed the whole page sideways, and the calendar sat 4 px over.
+test("on a phone a wide table scrolls in its own box and the calendar keeps to the screen", () => {
+  const css = read("public/admin/beta-sunset.css");
+  assert.match(css, /@media \(max-width:640px\)\{:is\(\.panel\.has-sunset,\.beta-full-panel\) \.page-table-wrap\.beta-app-list\{overflow-x:auto!important/);
+  assert.match(css, /@media \(max-width:900px\)\{\.cal-m\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(css, /\.cal-days\{display:grid;grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
+  assert.equal(size("public/assets/fonts/Figtree-Variable.woff2"), size("../churpay-site/public/assets/fonts/Figtree-Variable.woff2"), "the website carries the same real Figtree");
+});
