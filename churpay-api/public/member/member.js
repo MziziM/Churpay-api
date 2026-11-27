@@ -124,6 +124,8 @@ const pageOffsets = {};
 function signOut() {
   generation++;
   authAttempt++;
+  // signing out ends this sign-in on the server too, not only in this browser
+  try { if (token) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + token }, keepalive: true }).catch(function () {}); } catch (_err) {}
   token = "";
   profile = null;
   sessionStorage.removeItem(key);

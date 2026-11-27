@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
+import crypto from "node:crypto";
 import { db } from "./db.js";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -437,7 +438,29 @@ async function loadActiveTokenMember(memberId) {
   return db.oneOrNone("select * from members where id=$1 limit 1", [id]);
 }
 
-export async function loadValidSessionMember(payload) {
+// Signing out ends that one sign-in on the server (2026-11-27 break test: after Sign out the key still opened the
+// church's data, and could be renewed for 30 days). Only the key's fingerprint is kept. Other devices stay signed in.
+const tokenFingerprint = (token) => crypto.createHash("sha256").update(String(token || "").trim()).digest("hex");
+export async function signOutToken(token) {
+  const raw = String(token || "").trim();
+  if (!raw) return false;
+  let payload;
+  try { payload = jwt.verify(raw, JWT_SECRET, { ignoreExpiration: true }); } catch { return false; }
+  const issued = Number(payload?.iat || 0) || Math.floor(Date.now() / 1000);
+  const until = new Date(Math.max(issued + REFRESH_WINDOW_DAYS * 86400, Number(payload?.exp || 0)) * 1000 + 86400000);
+  await db.none("insert into signed_out_tokens (token_hash, expires_at) values ($1, $2) on conflict (token_hash) do nothing", [tokenFingerprint(raw), until]);
+  if (Math.random() < 0.02) db.none("delete from signed_out_tokens where expires_at < now()").catch(() => {});
+  return true;
+}
+export async function isTokenSignedOut(token) {
+  const raw = String(token || "").trim();
+  if (!raw) return false;
+  try { return Boolean(await db.oneOrNone("select 1 from signed_out_tokens where token_hash = $1", [tokenFingerprint(raw)])); }
+  catch (err) { if (err?.code === "42P01") return false; throw err; } // table not there yet: nothing has been signed out
+}
+
+export async function loadValidSessionMember(payload, token = "") {
+  if (token && (await isTokenSignedOut(token))) return null;
   const member = await loadActiveTokenMember(payload?.id);
   if (!member || member.deleted_at) return null;
   // Existing tokens without a version work only until the first security change.
@@ -451,7 +474,7 @@ export async function requireAuth(req, res, next) {
     if (!token) return res.status(401).json({ error: "Missing token" });
     const payload = jwt.verify(token, JWT_SECRET);
     if (!payload || !payload.id) return res.status(401).json({ error: "Unauthorized" });
-    const activeMember = await loadValidSessionMember(payload);
+    const activeMember = await loadValidSessionMember(payload, token);
     if (!activeMember) return res.status(401).json({ error: "Your session has ended. Please sign in again.", code: "SESSION_REVOKED" });
     const organizationId = activeMember.organization_id || activeMember.church_id || null;
     req.user = {
@@ -547,8 +570,13 @@ function authenticateSuperRequest(req, res, next, { allowSales = false, allowedR
       return res.status(403).json({ error: "Forbidden" });
     }
     req.superAdmin = payload;
-    attachSuperMutationAudit(req, res);
-    return next();
+    // Signed out in the browser means signed out here. If the lookup itself cannot run (no database), the key's own
+    // checks above still stand, and the route behind this needs the database anyway.
+    return isTokenSignedOut(token).catch(() => false).then((out) => {
+      if (out) return res.status(401).json({ error: "Your session has ended. Please sign in again.", code: "SESSION_REVOKED" });
+      attachSuperMutationAudit(req, res);
+      return next();
+    });
   } catch (e) {
     return res.status(401).json({ error: "Unauthorized" });
   }

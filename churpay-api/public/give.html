@@ -2006,6 +2006,21 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       var memberHandoffContext = null;
       var givingFrequency = "once";
 
+      // The browser's own words for a dropped connection ("Failed to fetch", "Load failed") mean nothing to a giver.
+      function plainFailure(err, fallback) {
+        var message = err && err.message ? String(err.message) : "";
+        if (!message) return fallback;
+        if (/failed to fetch|load failed|networkerror|network request failed/i.test(message)) return "No internet connection";
+        return message;
+      }
+      // The page cannot take a gift (wrong church code, nothing loaded): say so where the church's name would be,
+      // not only under the form, and do not offer to pay.
+      function pageUnavailable(message) {
+        showError(message);
+        setStatus("");
+        if (subtitleNode) subtitleNode.textContent = message;
+        if (typeof payBtn !== "undefined" && payBtn) payBtn.disabled = true;
+      }
       function showError(message) {
         showSuccess("");
         if (!message) {
@@ -2761,8 +2776,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         var pageSearch = new URLSearchParams(window.location.search);
         var returnProject = pageSearch.get("returnProject") || pageSearch.get("projectBack") || "";
         if (!context.church || !context.fund) {
-          showError("This church or fund is not available.");
-          setStatus("");
+          pageUnavailable("This church or fund is not available.");
           return;
         }
 
@@ -3019,7 +3033,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             if (!checkoutUrl) throw new Error("Checkout URL missing");
             window.location.assign(checkoutUrl);
           } catch (err) {
-            showError((err && err.message ? err.message : "Could not confirm payment") + ". If you already approved a payment, check its status before trying again.");
+            showError(plainFailure(err, "Could not confirm payment") + ". If you already approved a payment, check its status before trying again.");
             setStatus("");
             payBtn.disabled = false;
             updateMethodUi();
@@ -3475,8 +3489,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         });
       } else {
         init().catch(function (err) {
-          showError(err && err.message ? err.message : "Failed to load page");
-          setStatus("");
+          pageUnavailable(plainFailure(err, "This page could not be loaded"));
         });
       }
     })();

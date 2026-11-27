@@ -26890,6 +26890,8 @@
     const silent = !!options?.silent;
     stopInactivityWatch();
     classicWorkspaces?.close();
+    // signing out ends this sign-in on the server too, not only in this browser
+    try { if (state.token) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + state.token }, keepalive: true }).catch(function () {}); } catch (_err) {}
     setToken("");
     state.profile = null;
     state.church = null;

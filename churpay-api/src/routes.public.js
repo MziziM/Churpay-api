@@ -1,4 +1,5 @@
 import { recordError } from "./error-tracking.js";
+import { cleanCashAmount, claimCashGiftTap, answerRepeatedCashTap } from "./cash-gift-taps.js";
 import { publicGiftBranchId } from "./church-branches.js";
 import { buildSubscriptionInvoicePdf, getSubscriptionInvoice, verifySubscriptionInvoiceToken } from "./subscription-invoices.js";
 import express from "express";
@@ -6644,7 +6645,7 @@ router.post("/give/cash-givings", async (req, res) => {
     const projectSlugInput = normalize(req.body?.projectSlug).toLowerCase();
     const notes = normalize(req.body?.notes).slice(0, 500);
     const channel = "web";
-    const amount = parseAmount(req.body?.amount);
+    const amount = cleanCashAmount(req.body?.amount);
     const serviceDate = parseIsoDate(req.body?.serviceDate) || currentOrNextSundayIsoDate();
 
     if (!joinCode || !payerName || !payerPhone || !amount) {
@@ -6721,6 +6722,8 @@ router.post("/give/cash-givings", async (req, res) => {
       return res.status(err?.status || 400).json({ error: err.message || "Project is no longer available for giving" });
     }
 
+    const tap = await claimCashGiftTap(db, ["web", payerPhone, church.id, fundId || fundCode, projectIdInput || projectSlugInput, amount, serviceDate]);
+    if (!tap.first) return answerRepeatedCashTap(db, res, tap);
     const pricing = buildCashFeeBreakdown(amount);
     if (publicGivingQuoteChanged(req.body, pricing)) {
       return res.status(409).json({error:"The fee changed. Review the updated total before continuing.",code:"GIVING_QUOTE_CHANGED"});
@@ -6785,6 +6788,7 @@ router.post("/give/cash-givings", async (req, res) => {
       ]
     );
 
+    await tap.done(intent.id);
     const txRow = await db.one(
       `
       insert into transactions (

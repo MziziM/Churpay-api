@@ -27,7 +27,20 @@ export function cleanImageDataUrl(value, max = LOOK_IMAGE_MAX_LENGTH) {
   const raw = String(value || "").trim();
   if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(raw)) throw fail(400, "Use a JPG, PNG or WebP picture.");
   if (raw.length > max) throw fail(413, "That picture is too large. Use one under 1 MB.");
+  // the label alone proves nothing: a text file called a JPG was saved as a poster (2026-11-27 break test)
+  if (!looksLikePicture(raw)) throw fail(400, "Use a JPG, PNG or WebP picture.");
   return raw;
+}
+
+/** The first bytes say what a file is: JPEG FF D8 FF, PNG 89 50 4E 47, WebP RIFF....WEBP. */
+export function looksLikePicture(dataUrl) {
+  const text = String(dataUrl || "");
+  const b64 = text.slice(text.indexOf(",") + 1).replace(/\s+/g, "").slice(0, 24);
+  const head = Buffer.from(b64, "base64");
+  if (head.length < 12) return false;
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return true;
+  if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return true;
+  return head.toString("latin1", 0, 4) === "RIFF" && head.toString("latin1", 8, 12) === "WEBP";
 }
 
 export function parseImageDataUrl(value) {

@@ -1019,6 +1019,9 @@
     }
     function redirectToAdminLogin(){
       stopBetaInactivityWatch();
+      // signing out ends this sign-in on the server too, not only in this browser
+      var endingToken = live.token || getStoredToken();
+      try { if (endingToken) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + endingToken }, keepalive: true }).catch(function () {}); } catch (_err) {}
       live.token = '';
       try{
         window.localStorage.removeItem(TOKEN_KEY);

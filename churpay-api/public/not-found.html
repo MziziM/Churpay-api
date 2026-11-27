@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Page not found | Churpay</title>
+  <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
+  <style>
+    /* The public pages' look (feedback.html, church-login-email.html): paper, the website's bar on top, a light
+       headline with its last words bold, one white card. No new pieces. */
+    @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+    :root{
+      --bg:#F4F5F3;--card:#FFFFFF;--line:#E1E4E1;--ink:#121514;--muted:#5B6360;
+      --teal-deep:#067A6C;--action:#121514;--on-action:#FFFFFF;
+      --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    }
+    @media (prefers-color-scheme:dark){:root{color-scheme:dark;
+      --bg:#0E0F11;--card:#17191C;--line:rgba(255,255,255,.1);--ink:rgba(255,255,255,.92);--muted:rgba(255,255,255,.6);
+      --teal-deep:#5FD3C0;--action:#E8ECEF;--on-action:#111827}}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+    .wrap{max-width:480px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));display:grid;gap:14px}
+    .hd{display:flex;justify-content:space-between;align-items:center;padding:6px 0 14px;border-bottom:1px solid var(--line)}
+    .hd img{height:22px;width:auto;display:block}
+    @media (prefers-color-scheme:dark){.hd img{filter:invert(1) hue-rotate(180deg) brightness(1.3)}}
+    .intro{padding:10px 0 4px}
+    h1{margin:0;font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.1;text-wrap:balance}
+    h1 b{font-weight:600}
+    .done{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px}
+    .done p{color:var(--muted);font-size:15px;line-height:1.5;margin:0}
+    .done a{display:inline-flex;align-items:center;height:44px;padding:0 20px;margin-top:14px;border-radius:999px;background:var(--action);color:var(--on-action);font-size:15px;font-weight:600;text-decoration:none}
+    .done a:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
+    @media (min-width:860px){
+      .wrap{max-width:760px;padding-top:44px;gap:20px}
+      .hd{padding-bottom:18px}
+      .hd img{height:26px}
+      h1{font-size:48px}
+      .intro{padding:22px 0 6px}
+      .done{padding:26px 28px}
+      .done p{font-size:16px}
+    }
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hd"><img src="/assets/brand/churpay-wordmark.png?v=20260926a" alt="Churpay" /></header>
+  <section class="intro">
+    <h1>This page <b>cannot be found</b></h1>
+  </section>
+  <section class="done">
+    <p>Check the address and try again.</p>
+    <a href="https://www.churpay.com/">Go to churpay.com</a>
+  </section>
+</main>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { normalizeMemberGender, saveMemberGender as saveMemberGenderOn } from "./member-gender.js";
+import { cleanCashAmount, claimCashGiftTap, answerRepeatedCashTap } from "./cash-gift-taps.js";
 import { moreDetailsOf, saveMoreDetails } from "./move-profile-fields.js";
 import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
@@ -18982,7 +18983,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
     const flow = typeof req.body?.flow === "string" ? req.body.flow.trim().toLowerCase() : "";
     const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 500) : null;
     const channel = typeof req.body?.channel === "string" && req.body.channel.trim() ? req.body.channel.trim() : "member_app";
-    const amountRaw = Number(req.body?.amount);
+    const amountRaw = cleanCashAmount(req.body?.amount);
     const anonymousGiving = readAnonymousGiving(req.body);
     const serviceDate =
       typeof req.body?.serviceDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.serviceDate.trim())
@@ -18990,7 +18991,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         : currentOrNextSundayIsoDate();
 
     if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
-    if (!Number.isFinite(amountRaw) || amountRaw <= 0) return res.status(400).json({ error: "Invalid amount" });
+    if (!amountRaw) return res.status(400).json({ error: "Invalid amount" });
     if (!member?.phone && !member?.email) {
       return res.status(400).json({ error: "Add a phone or email to your profile to give to another church." });
     }
@@ -19059,6 +19060,8 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
     if (!fund.active) return res.status(400).json({ error: "Fund is inactive" });
 
     const desiredStatus = flow === "prepared" ? "PREPARED" : "RECORDED";
+    const tap = await claimCashGiftTap(db, ["visitor", member.id, recipientChurch.id, fundIdInput || fundCodeInput, amountRaw, serviceDate, flow, anonymousGiving]);
+    if (!tap.first) return answerRepeatedCashTap(db, res, tap);
     const pricing = buildCashFeeBreakdown(amountRaw);
     const payerFields = buildMemberGivingPayerFields(member, "donor", anonymousGiving);
     const reference = makeCashReference();
@@ -19126,6 +19129,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
       ]
     );
 
+    await tap.done(intent.id);
     const txRow = await db.one(
       `
       insert into transactions (
@@ -57746,8 +57750,8 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
     let { fundId, amount, flow, serviceDate, notes, channel = "app" } = req.body || {};
     const anonymousGiving = readAnonymousGiving(req.body);
 
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) {
+    const amt = cleanCashAmount(amount);
+    if (!amt) {
       return res.status(400).json({ error: "Invalid amount" });
     }
 
@@ -57784,6 +57788,8 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
       return res.status(500).json({ error: "Internal server error" });
     }
 
+    const tap = await claimCashGiftTap(db, ["member", member.id, churchId, fundId, amt, isoServiceDate, desiredStatus, anonymousGiving]);
+    if (!tap.first) return answerRepeatedCashTap(db, res, tap);
     const pricing = buildCashFeeBreakdown(amt);
     const payerFields = buildMemberGivingPayerFields(member, "member", anonymousGiving);
     const reference = makeCashReference();
@@ -57836,6 +57842,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
       ]
     );
 
+    await tap.done(intent.id);
     const txRow = await db.one(
       `
       insert into transactions (

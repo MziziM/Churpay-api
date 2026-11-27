@@ -14,6 +14,7 @@ import {
   signUserToken,
   verifyRefreshableUserToken,
   loadValidSessionMember,
+  signOutToken,
 } from "./auth.js";
 import { ensureUniqueJoinCode, normalizeJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
@@ -2480,7 +2481,7 @@ router.post("/refresh", async (req, res) => {
       });
     }
 
-    if (!(await loadValidSessionMember(payload))) {
+    if (!(await loadValidSessionMember(payload, presented))) {
       return res.status(401).json({ error: "Your session has ended. Please sign in again.", code: "SESSION_REVOKED" });
     }
     const member = await fetchMember(payload.id);
@@ -2498,6 +2499,17 @@ router.post("/refresh", async (req, res) => {
     console.error("[auth/refresh]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
+});
+
+// Sign out: ends this one sign-in on the server. Always answers ok, so a sign-out never fails on screen.
+router.post("/logout", async (req, res) => {
+  try {
+    const bearer = String(req.headers["authorization"] || "").replace(/^bearer\s+/i, "").trim();
+    await signOutToken(bearer || (typeof req.body?.token === "string" ? req.body.token : ""));
+  } catch (err) {
+    console.error("[auth/logout]", err?.message || err);
+  }
+  return res.json({ ok: true });
 });
 
 // Ends all older sessions and returns a replacement for the device making this request.
@@ -2559,7 +2571,6 @@ router.post("/register", async (req, res) => {
     const registerProfileInput = normalizeRegisterProfileInput(req.body || {});
     const pwd = typeof password === "string" ? password : "";
 
-    if (!pwd || pwd.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
     if (!rawPhoneInput) return res.status(400).json({ error: "Phone is required" });
     if (!normalizedPhone) return res.status(400).json({ error: "Enter a valid phone number" });
     if (!rawEmailInput) return res.status(400).json({ error: "Email is required" });
@@ -2567,6 +2578,8 @@ router.post("/register", async (req, res) => {
     if (!rawEmailConfirmInput) return res.status(400).json({ error: "Email confirmation is required" });
     if (!normalizedEmailConfirm) return res.status(400).json({ error: "Enter a valid confirmation email address" });
     if (normalizedEmail !== normalizedEmailConfirm) return res.status(400).json({ error: "Email addresses do not match" });
+    if (!pwd || pwd.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+    if (requestedFullName.length > 120) return res.status(400).json({ error: "That name is too long. Use 120 characters or fewer." });
     if (!requestedJoinCode) return res.status(400).json({ error: "Join code is required" });
     if (!didAcceptTerms) return res.status(400).json({ error: "You must accept the Terms and Conditions to create an account." });
     if (!didAcceptCookies) {
@@ -4096,6 +4109,9 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
     let idx = 1;
     const membersColumns = await getMembersTableColumns();
 
+    if (typeof fullName === "string" && fullName.trim().length > 120) {
+      return res.status(400).json({ error: "That name is too long. Use 120 characters or fewer." });
+    }
     if (typeof fullName === "string" && fullName.trim()) {
       updates.push(`full_name = $${idx++}`);
       params.push(fullName.trim());

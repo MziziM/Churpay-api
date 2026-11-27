@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import path from "path";
 import { readFile, stat as fsStat } from "node:fs/promises";
+import { readFileSync as readNotFoundPageFile } from "node:fs";
 import cors from "cors";
 import compression from "compression";
 import jwt from "jsonwebtoken";
@@ -2168,13 +2169,26 @@ if (superRoutesEnabled) {
 app.use("/api/passkeys", createPasskeysRouter());
 app.use("/webhooks", webhooks);
 
-// 404 catch-all for API routes.
-app.use((req, res) => {
-  res.status(404).json({ error: "Not found" });
-});
+// 404 catch-all. A person who opens a page that is not there gets a page, not raw data (2026-11-27 break test);
+// the apps and the portals' own requests still get the short answer they read.
+let notFoundPage = null;
+function answerNotFound(req, res) {
+  const wantsPage = req.method === "GET" && !/^\/(api|webhooks|auth)(\/|$)/.test(req.path || "") && String(req.headers?.accept || "").includes("text/html");
+  if (!wantsPage) return res.status(404).json({ error: "Not found" });
+  try {
+    if (notFoundPage === null) notFoundPage = readNotFoundPageFile(new URL("../public/not-found.html", import.meta.url), "utf8");
+    return res.status(404).type("html").send(notFoundPage);
+  } catch (_err) {
+    return res.status(404).json({ error: "Not found" });
+  }
+}
+app.use(answerNotFound);
 
 // Global error handler.
 app.use((err, req, res, next) => {
+  // an address that cannot be read (a broken % code) is a page that is not there, not a crash
+  if (err instanceof URIError || /Failed to decode param/i.test(String(err?.message || ""))) return answerNotFound(req, res);
+  if (err?.type === "entity.too.large" || Number(err?.status) === 413) return res.status(413).json({ error: "That is too large to send." });
   console.error("[server] unhandled error:", err?.message || err);
   res.status(err.status || 500).json({ error: "Internal server error" });
 });
