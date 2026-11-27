@@ -25,14 +25,20 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
   <link rel="manifest" href="/admin/manifest.webmanifest?v=20260930mark" />
   <!-- Codec Pro is local now (see @font-face below). -->
-  <link rel="preload" href="/admin/fonts/CodecPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/admin/fonts/CodecPro-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/CodecPro-Regular-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/CodecPro-ExtraBold-latin.woff2" as="font" type="font/woff2" crossorigin />
   <style>
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-News.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
+    /* the everyday characters come from small files (scripts/build-codec-subset.py); the full files above only for the rest */
+    @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Regular-latin.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+    @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-News-latin.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+    @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Bold-latin.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+    @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraBold-latin.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+    @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Heavy-latin.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
   <link rel="stylesheet" href="/admin/planning.css?v=20260908classic1" />
@@ -45,7 +51,10 @@
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
         var adminSwRefreshing = false;
+        // a first visit has no worker yet: when it takes over there is nothing newer to load, so do not reload
+        var adminSwHadController = !!navigator.serviceWorker.controller;
         navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (!adminSwHadController) { adminSwHadController = true; return; }
           if (adminSwRefreshing) return;
           adminSwRefreshing = true;
           window.location.reload();

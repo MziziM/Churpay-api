@@ -16379,7 +16379,11 @@
 	    if('serviceWorker' in navigator){
 	      window.addEventListener('load', function(){
 	        var betaSwRefreshing = false;
+	        // A first visit has no worker yet: when it takes over, the page already on screen is the newest one, so
+	        // loading it all a second time only costs the visitor every file and every request again (2026-11-27).
+	        var betaSwHadController = !!navigator.serviceWorker.controller;
 	        navigator.serviceWorker.addEventListener('controllerchange', function(){
+	          if(!betaSwHadController){ betaSwHadController = true; return; }
 	          if(betaSwRefreshing) return;
 	          betaSwRefreshing = true;
 	          window.location.reload();

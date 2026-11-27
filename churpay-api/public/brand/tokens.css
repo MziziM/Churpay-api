@@ -4,7 +4,13 @@
 @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
 @font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
-
+/*codec-latin:start*/
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Regular-latin.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-News-latin.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Bold-latin.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraBold-latin.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Heavy-latin.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; unicode-range: U+20-7E,U+A0-BD,U+BF-FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2264-2265; }
+/*codec-latin:end*/
 /* brand/tokens.css - CSS variables derived from tokens.js */
 :root {
   --font: "Figtree", "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
