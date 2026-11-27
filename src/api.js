@@ -462,10 +462,8 @@ export async function setBiometricEnabled(enabled) {
 // the session is wiped as before. Returns true when a locked copy was kept.
 export async function lockSessionForBiometricUnlock() {
   const biometricOn = await getBiometricEnabled().catch(() => false);
-  if (!biometricOn) {
-    await setSessionToken(null);
-    return false;
-  }
+  // no fingerprint or Face ID to lock behind: the caller signs out fully (logout() also ends the key on the server)
+  if (!biometricOn) return false;
   cachedToken = null;
   await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]).catch(() => {});
   return true;
@@ -757,7 +755,17 @@ export function confirmPasswordReset({ identifier, code, token, newPassword, new
   return request("/auth/password-reset/confirm", { method: "POST", body, auth: false });
 }
 
+// Signing out ends this sign-in on the server too, not only on this phone (2026-11-27 break test: a key kept
+// working after Sign out). The phone is signed out even when the server cannot be reached.
 export async function logout() {
+  const ending = String(cachedToken || "").trim();
+  if (ending) {
+    try {
+      await request("/auth/logout", { method: "POST", auth: false, timeoutMs: 5000, headers: { Authorization: `Bearer ${ending}` } });
+    } catch (_err) {
+      // offline or slow: the key is still removed from this phone below
+    }
+  }
   await setSessionToken(null);
 }
 

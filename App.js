@@ -5024,8 +5024,9 @@ function AuthProvider({ children }) {
     [refreshProfile, refreshUnreadNotificationCount, saveCachedProfile]
   );
 
-  // keepBiometricSession: the away-timeout and the Log out button lock the session behind Face ID / fingerprint instead
-  // of deleting it (founder 2026-10-12); invalid sessions, sign-out-everywhere and account deletion still wipe it.
+  // keepBiometricSession: the away-timeout locks the session behind Face ID / fingerprint instead of deleting it
+  // (founder 2026-10-12); the Log out button (since 2026-11-27), invalid sessions, sign-out-everywhere and account
+  // deletion wipe it, and the key is ended on the server.
   const logout = useCallback(async ({ keepBiometricSession = false } = {}) => {
     if (__DEV__) console.log("[auth] logout called", { keepBiometricSession });
     const pushToken = pushTokenRef.current;
@@ -15976,8 +15977,10 @@ function ProfileScreen({ navigation, route }) {
     finally { setLoading(false); }
   };
 
+  // The Log out button signs out for real: the key is ended on the server and removed from the phone, so the next
+  // sign-in asks for the password (founder 2026-11-27). Being away too long still only locks behind Face ID / fingerprint.
   const onLogout = async () => {
-    await logout({ keepBiometricSession: true });
+    await logout();
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 

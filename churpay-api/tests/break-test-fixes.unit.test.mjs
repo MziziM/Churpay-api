@@ -105,3 +105,15 @@ test("the give page says a wrong church code where the church's name would be, i
   assert.match(give, /return "No internet connection";/);
   assert.match(give, /showError\(plainFailure\(err, "Could not confirm payment"\) \+ "\. If you already approved a payment/);
 });
+
+// Founder 2026-11-27: "yes build it and show me". The app's Log out button ends the sign-in on the server and removes
+// the key from the phone; being away too long still only locks behind Face ID / fingerprint (founder 2026-10-12).
+test("the app's Log out signs out for real; the away-timeout still locks behind fingerprint", () => {
+  const api = read("../../src/api.js");
+  assert.match(api, /export async function logout\(\) \{\s+const ending = String\(cachedToken \|\| ""\)\.trim\(\);\s+if \(ending\) \{\s+try \{\s+await request\("\/auth\/logout", \{ method: "POST", auth: false, timeoutMs: 5000, headers: \{ Authorization: `Bearer \$\{ending\}` \} \}\);/);
+  assert.match(api, /\} catch \(_err\) \{[\s\S]{0,120}\}\s+\}\s+await setSessionToken\(null\);/, "the phone is signed out even when the server cannot be reached");
+  assert.match(api, /if \(!biometricOn\) return false;/);
+  const app = read("../../App.js");
+  assert.match(app, /const onLogout = async \(\) => \{\s+await logout\(\);\s+navigation\.reset/);
+  assert.match(app, /const handleAutoLogout = useCallback\(async \(\) => \{[\s\S]{0,500}await logout\(\{ keepBiometricSession: true \}\);/);
+});
