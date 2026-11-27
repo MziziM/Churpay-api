@@ -67,3 +67,11 @@ test("a first visit loads the page once: the worker taking over is not a reason 
   assert.match(app, /var betaSwHadController = !!navigator\.serviceWorker\.controller;\s+navigator\.serviceWorker\.addEventListener\('controllerchange', function\(\)\{\s+if\(!betaSwHadController\)\{ betaSwHadController = true; return; \}/);
   assert.match(read("public/admin/index.html"), /var adminSwHadController = !!navigator\.serviceWorker\.controller;[\s\S]{0,200}if \(!adminSwHadController\) \{ adminSwHadController = true; return; \}/);
 });
+
+// Founder 2026-11-27: "put real figtree". The file that shipped held only accented letters and the capital A (10 KB),
+// so every page was drawn in each device's own font. The real one is built by scripts/build-figtree.py.
+test("the Figtree file is the real font, not the accented-letters piece", () => {
+  const bytes = size("public/assets/fonts/Figtree-Variable.woff2");
+  assert.ok(bytes > 40 * 1024 && bytes < 90 * 1024, "Figtree-Variable.woff2 is " + bytes + " bytes");
+  assert.match(read("scripts/build-figtree.py"), /MAX_DRIFT = 4/);
+});
