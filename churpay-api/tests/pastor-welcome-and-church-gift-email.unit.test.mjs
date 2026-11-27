@@ -59,3 +59,36 @@ test("the church is emailed for every gift; an anonymous giver is never named", 
   assert.match(lib, /return parseEmailList\(\(office\.length \? office : rows\.map\(\(r\) => r\.email\)\)\.join\(","\)\);/);
   assert.match(lib, /\.filter\(\(email\) => email !== giver\)/);
 });
+
+// Founder 2026-11-27 (Faith Tabernacle): the pastor's email given at sign-up was held by the church's sign-in, so the
+// pastor's own profile was made without it. Once it is free, the profile takes it and the link goes there.
+test("a pastor's profile with no email takes the sign-up email when it is free", async () => {
+  const { pastorSignupEmail, sendPastorWelcome } = await import("../src/pastor-welcome-email.js");
+  const fake = ({ member, others = 0, holder = null, writes = [] }) => ({
+    writes,
+    oneOrNone: async (sql) => (/from members m join churches c/.test(sql) ? member : /pending_email/.test(sql) && !/join churches/.test(sql) ? holder : member),
+    one: async () => ({ n: others }),
+    none: async (sql, args) => { writes.push([sql, args]); },
+  });
+  const m = { id: "p1", church_id: "c1", email: null, signup_email: "pastor@example.test" };
+  assert.deepEqual(await pastorSignupEmail(fake({ member: m }), "p1"), { email: "pastor@example.test", why: "" });
+  assert.equal((await pastorSignupEmail(fake({ member: { ...m, email: "x@example.test" } }), "p1")).email, null);
+  assert.equal((await pastorSignupEmail(fake({ member: { ...m, signup_email: null } }), "p1")).why, "No pastor email on the church's sign-up");
+  assert.equal((await pastorSignupEmail(fake({ member: m, others: 1 }), "p1")).why, "More than one pastor here has no email");
+  assert.equal((await pastorSignupEmail(fake({ member: m, holder: { full_name: "Faith admin" } }), "p1")).why, "The sign-up email is still used by Faith admin");
+  assert.equal((await pastorSignupEmail(fake({ member: null }), "p1")).why, "Not found");
+
+  // sending saves the address on the profile first, then writes to it
+  const state = { id: "p1", church_id: "c1", email: null, signup_email: "pastor@example.test", role: "pastor", full_name: "Dr Ray Billa", church_name: "Faith Tabernacle" };
+  const sent = [];
+  const db = {
+    oneOrNone: async (sql) => (/pending_email/.test(sql) && !/join churches/.test(sql) ? null : { ...state }),
+    one: async () => ({ n: 0 }),
+    none: async (sql, args) => { if (/set email = \$2/.test(sql)) state.email = args[1]; },
+  };
+  const out = await sendPastorWelcome(db, "p1", { send: async (mail) => { sent.push(mail); } });
+  assert.deepEqual([out.sent, out.to, sent[0].to], [true, "pastor@example.test", "pastor@example.test"]);
+
+  const logins = fs.readFileSync(new URL("../src/church-logins.js", import.meta.url), "utf8");
+  assert.match(logins, /lower\(nullif\(trim\(c\.pastor_email\), ''\)\) = lower\(\$2\)`, \[done\.churchId, done\.email\]\)\s+\.then\(\(rows\) => Promise\.all\(rows\.map\(\(r\) => sendPastorWelcome\(db, r\.id\)\)\)\)/);
+});

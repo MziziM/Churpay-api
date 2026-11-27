@@ -5,7 +5,7 @@
 //   ssh churpay-jnb "cd /var/www/churpay/repo/churpay-api && node --env-file=/etc/churpay/churpay-api.env scripts/ops/send-pastor-welcome.mjs 'saint'"
 //   ssh churpay-jnb "cd /var/www/churpay/repo/churpay-api && node --env-file=/etc/churpay/churpay-api.env scripts/ops/send-pastor-welcome.mjs 'saint' --send"
 import { db } from "../../src/db.js";
-import { pastorNeedsWelcome, sendPastorWelcome } from "../../src/pastor-welcome-email.js";
+import { pastorNeedsWelcome, pastorSignupEmail, sendPastorWelcome } from "../../src/pastor-welcome-email.js";
 
 const args = process.argv.slice(2);
 const send = args.includes("--send");
@@ -23,9 +23,16 @@ const rows = await db.any(
 if (!rows.length) { console.log("No pastor found."); process.exit(0); }
 let sent = 0;
 for (const r of rows) {
+  // no email on the profile: the one the church gave for the pastor at sign-up is used, if it is free
+  let why = "";
+  if (!String(r.email || "").trim()) {
+    const found = await pastorSignupEmail(db, r.id);
+    if (found.email) { r.email = found.email; r.fromSignup = true; } else why = found.why;
+  }
   const need = pastorNeedsWelcome(r);
+  if (!need.ok && why && need.why === "No email on the profile") need.why += " (" + why + ")";
   if (!need.ok) { console.log(`-  ${r.full_name} · ${r.church} · not written to: ${need.why}`); continue; }
-  if (!send) { console.log(`→  ${r.full_name} · ${r.church} · would be emailed at ${r.email}`); continue; }
+  if (!send) { console.log(`→  ${r.full_name} · ${r.church} · would be emailed at ${r.email}${r.fromSignup ? " (from the sign-up form; saved to the profile when sent)" : ""}`); continue; }
   const out = await sendPastorWelcome(db, r.id).catch((err) => ({ sent: false, why: err?.message || String(err) }));
   console.log(out.sent ? `✓  ${r.full_name} · ${r.church} · emailed at ${out.to}` : `!  ${r.full_name} · ${r.church} · NOT sent: ${out.why}`);
   if (out.sent) sent += 1;

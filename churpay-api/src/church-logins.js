@@ -7,6 +7,7 @@
 // Nobody types a password for anyone: the church's email gets a link to set it, which also proves the church reads
 // that inbox. Handing it to someone else resets the password, ends every session and removes passkeys.
 import crypto from "node:crypto";
+import { sendPastorWelcome } from "./pastor-welcome-email.js";
 import bcrypt from "bcryptjs";
 import { createVerificationChallenge } from "./email-verification.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
@@ -189,6 +190,16 @@ export function createChurchLoginEmailPublicRouter({ db, express }) {
       if (done.taken) return res.status(409).json({ error: "That email now belongs to another Churpay account. Ask your church to choose a different address." });
       try { await sendEmail({ to: done.email, ...buildBrandedInfoEmail(emailChangedNoticeParts({ churchName: done.churchName, oldEmail: done.email, newEmail: done.newEmail })) }); }
       catch (err) { console.error("[public/church-login-email] notice to the old address failed", err?.message || err); }
+      // The old address may be the pastor's own, given at sign-up: it is free now, so the pastor's profile takes it
+      // and the pastor is emailed the link to choose a password (founder 2026-11-27). Never in the way of the change.
+      db.any(
+        `select m.id from members m join churches c on c.id = m.church_id
+          where m.church_id = $1 and m.deleted_at is null and lower(coalesce(m.role, '')) = 'pastor'
+            and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE') and coalesce(trim(m.email), '') = ''
+            and lower(nullif(trim(c.pastor_email), '')) = lower($2)`, [done.churchId, done.email])
+        .then((rows) => Promise.all(rows.map((r) => sendPastorWelcome(db, r.id))))
+        .then((out) => { for (const r of out) if (!r.sent) console.log("[public/church-login-email] pastor welcome not sent:", r.why); })
+        .catch((err) => console.error("[public/church-login-email] pastor welcome", err?.message || err));
       return res.json({ ok: true, churchName: done.churchName, newEmail: done.newEmail });
     } catch (err) {
       if (err?.code === "23505") return res.status(409).json({ error: "That email now belongs to another Churpay account. Ask your church to choose a different address." });
