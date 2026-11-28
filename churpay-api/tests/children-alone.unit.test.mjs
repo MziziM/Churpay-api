@@ -159,7 +159,8 @@ test("a child who has a parent but came alone this week is checked in as came-al
   for (const kept of ["Walk-in pickup needs a supervisor", "not allowed to collect this child", "if is_parent then return new", "Collector permissions must be reviewed", "not approved for this child"]) assert.ok(sql.includes(kept), kept);
   const main = read("src/routes.payments.js");
   // only a saved child, and never with an adult who brought them
-  assert.match(main, /householdChildId && !droppedOffByMemberPk && toBoolean\(req\.body\?\.cameAlone\) === true,/);
+  // (always a yes or no: the bare `&&` left it empty for a child not saved yet and the check-in failed, 21–28 Nov)
+  assert.match(main, /Boolean\(householdChildId && !droppedOffByMemberPk && toBoolean\(req\.body\?\.cameAlone\) === true\),/);
   // the parent is told at check-in and when the child goes home
   assert.match(main, /came on their own and was checked in/);
   assert.match(main, /const title = leftAlone \? "Child went home" : "Child picked up";/);
