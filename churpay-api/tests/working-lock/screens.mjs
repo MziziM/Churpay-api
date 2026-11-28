@@ -45,6 +45,7 @@ async function page(browser, base, width) {
   const p = await ctx.newPage();
   const origin = new URL(base).origin;
   p._log = [];
+  p._host = new URL(base).host;
   p._busy = 0;
   // nothing leaves this Mac: a page that is hard-wired to the live address gets no answer
   await ctx.route("**/*", (route) => (route.request().url().startsWith(origin) || /^(data|blob|about):/.test(route.request().url()) ? route.continue() : route.abort()));
@@ -70,6 +71,7 @@ async function settle(p, least = 500) {
 
 async function shot(p) {
   const s = await p.evaluate(SNAP).catch((err) => ({ text: "", bad: ["page did not answer: " + String(err.message).slice(0, 80)], sideways: false, open: 0 }));
+  s.text = s.text.split(p._host).join("<here>"); // each copy shows its own address in links
   const log = [...new Set(p._log)].sort();
   p._log.length = 0;
   return { ...s, log };

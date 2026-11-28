@@ -6,6 +6,10 @@ import crypto from "node:crypto";
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const STAMP = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?/g;
 
+// in files (CSV, pages) made after the saves: a new record's reference (CASH-2292E60D07CF6ADE) and its written-out time
+const REFERENCE = /\b[A-Z]{2,8}-[0-9A-F]{8,}\b/g;
+const LONG_DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d{2} \d{4} \d{2}:\d{2}:\d{2} GMT[^,"\n<]*/g;
+
 /** The fields of an answer and their kinds, without the values: {a: number, b: [ {c: string} ]}. */
 export function shapeOf(value, depth = 0) {
   if (value === null || value === undefined) return "null";
@@ -61,7 +65,7 @@ export function digest({ status, type, text }, { masked = false } = {}) {
   const out = { status, kind };
   if (status === 0) return { ...out, kind: "none" };
   if (kind === "file") return out;
-  let body = masked ? String(text).replace(UUID, "<id>").replace(STAMP, "<time>") : String(text);
+  let body = masked ? String(text).replace(UUID, "<id>").replace(STAMP, "<time>").replace(REFERENCE, "<ref>").replace(LONG_DATE, "<time>") : String(text);
   if (kind === "json") {
     try {
       const parsed = JSON.parse(text);

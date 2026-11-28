@@ -151,6 +151,7 @@ const soft = (text) => text
   .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<id>")
   .replace(/(file:\/\/)?\/[^\s"\\]*\/churpay-api\//g, "<code>/");
 const bothFail = new Map();
+const flowLog = [];
 
 /** Asks both copies each call and returns the differences. Reads are asked twice before a difference counts. */
 async function compare(bases, tokens, calls, { concurrency = 6, masked = false, values = true, recheck = true } = {}) {
@@ -326,10 +327,16 @@ async function main() {
         const call = async (role, method, address, body) => {
           const who = Object.keys(tokens).find((w) => w === role) || Object.keys(tokens).find((w) => w.startsWith(role));
           if (!who) return;
-          const found = await compare(bases, tokens, [{ who, method, path: address.split("?")[0], url: address, body }], { concurrency: 1, masked: true, values: method === "GET", recheck: false });
-          for (const f of found) differences.push({ ...f, flow: flow.name });
+          const one = { who, method, path: address.split("?")[0], url: address, body };
+          const [b, a] = (await Promise.all([ask(bases.before, one, tokens[who]), ask(bases.after, one, tokens[who])])).map((r, n) => { one[n ? "new" : "live"] = r; return digest(r, { masked: true }); });
+          tally.calls += 1;
+          if (a.status >= 200 && a.status < 300) tally.ok += 1;
+          flowLog.push(`  ${who} ${method} ${one.path}: live ${b.status}, new ${a.status}${a.status >= 400 ? "  " + one.new.text.slice(0, 120) : ""}`);
+          const kind = difference(b, a, { values: method === "GET" });
+          if (kind) { keep(one, [one.live, one.new]); differences.push({ who, method, address: one.path, url: address, kind: a.status >= 500 && b.status < 500 ? "failing" : kind, was: b.status, now: a.status, flow: flow.name }); }
         };
-        await flow.run({ church, ids }, call);
+        const one = async (sql, params = []) => Object.values((await clients.before.query(sql, params)).rows[0] || {})[0] ?? null;
+        await flow.run({ church, ids, one }, call);
       }
       const savers = SAVE_ROLES.flatMap((r) => matching(tokens, [r]).slice(0, r === "usher" ? 2 : 1));
       const writes = [...bodyCalls(churchRoutes, ids, "write").calls, ...pathCalls(churchRoutes, ids, church.id, ["POST", "PUT", "PATCH"])];
@@ -373,6 +380,7 @@ async function main() {
     report.push("", `CHANGED AND NOT ANNOUNCED: ${bad.length}`, ...bad);
     report.push("", `Changed as announced in expected-changes.txt: ${meant.length}`, ...meant);
     if (verdict.stale.length) report.push("", `Lines in expected-changes.txt that name nothing (remove them): ${verdict.stale.length}`, ...verdict.stale.map((l) => `  line ${l.line}: ${l.raw}`));
+    if (flowLog.length) report.push("", "Sunday flows (each real save, on the live code and on the new code):", ...flowLog);
     report.push("", `Failing on the live code and the new code alike (not caused by this change): ${bothFail.size}`, ...[...bothFail].slice(0, 60).map(([k, v]) => `  ${k}  [${[...v].join(", ")}]`));
 
     const pass = !bad.length && !verdict.stale.length;
