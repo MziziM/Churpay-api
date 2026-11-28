@@ -279,7 +279,7 @@
       '<div class="cal-error" hidden></div><div class="mf"><button type="button" class="btn ghost sm" data-pu-close>Cancel</button><span class="sp"></span><button type="submit" class="chip dark">Send for approval</button></div>');
     var form = $('form', wrap);
     function total() {
-      var m = parseFloat(String(form.monthlyLimit.value).replace(/\s/g, '').replace(',', '.')) || 0;
+      var m = (window.betaReadMoney ? window.betaReadMoney(form.monthlyLimit.value) : parseFloat(form.monthlyLimit.value)) || 0;
       var a = form.startsOn.value.split('-').map(Number), b = form.endsOn.value.split('-').map(Number);
       var months = a.length === 3 && b.length === 3 ? Math.max(0, (b[0] - a[0]) * 12 + (b[1] - a[1]) + 1) : 0;
       $('[data-so-total]', wrap).textContent = m && months ? 'Up to ' + rand(m * months) + ' over ' + months + ' month' + (months === 1 ? '' : 's') + '. It is approved by that total.' : '';

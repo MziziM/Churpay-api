@@ -1,6 +1,7 @@
 // Purchase, step 1 (founder 2026-10-27): ask to buy, quotes, approval by amount, the order sent to the supplier.
 // Money › Purchase in the portal (public/admin/beta-purchase.js). Rules in src/purchase-rules.js.
 // Included on Church+; a Growth church needs the Purchase add-on (R199 a month), which the owner switches on.
+import { readTypedMoney } from "./money-input.js";
 import express from "express";
 import crypto from "node:crypto";
 import { resolveChurchPlatformFeeConfig, normalizePlatformFeeTierCode } from "./platform-fees.js";
@@ -47,12 +48,8 @@ const cleanLink = (v) => {
   if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".") || url.href.length > 1000) throw fail(422, "That link does not look right. Copy it from the store's page.");
   return url.href;
 };
-const money = (v) => {
-  // typed money: a comma is the cents separator (feedback_sa_money_comma)
-  const s = String(v ?? "").trim().replace(/\s+/g, "").replace(/^R/i, "");
-  const n = Number(s.includes(",") && !s.includes(".") ? s.replace(",", ".") : s.replace(/,/g, ""));
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-};
+// typed money, read the same way in every box (src/money-input.js)
+const money = (v) => (String(v ?? "").trim() === "" ? 0 : readTypedMoney(v)); // an empty box is 0, as before
 const rand = (n) => "R" + Math.round(Number(n) || 0).toLocaleString("en-ZA").replace(/[\u00a0\u202f,]/g, " ");
 const randCents = (n) => {
   const [whole, cents] = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split(".");

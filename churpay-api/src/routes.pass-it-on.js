@@ -3,6 +3,7 @@
 // features). Pass it on: a church gives equipment it no longer uses to another church, free; the giving church chooses
 // who gets it and both asset registers update. Sound and camera: packs for churches that are starting, raised for with a
 // fund, approved by the pastor or treasurer and ordered from the dealer. Portal: admin/beta-pass-it-on.js, beta-gear.js.
+import { readTypedMoney } from "./money-input.js";
 import express from "express";
 import { REPORT_SQL } from "./pastor-reports.js";
 import { sendEmail } from "./email-delivery.js";
@@ -14,12 +15,8 @@ import {
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const clean = (v, max = 500) => String(v ?? "").trim().slice(0, max);
-const money = (v) => {
-  // typed money: a comma is the cents separator (feedback_sa_money_comma)
-  const s = String(v ?? "").trim().replace(/\s+/g, "").replace(/^R/i, "");
-  const n = Number(s.includes(",") && !s.includes(".") ? s.replace(",", ".") : s.replace(/,/g, ""));
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-};
+// typed money, read the same way in every box (src/money-input.js)
+const money = (v) => (String(v ?? "").trim() === "" ? 0 : readTypedMoney(v)); // an empty box is 0, as before
 const rand = (n) => "R" + Math.round(Number(n) || 0).toLocaleString("en-ZA").replace(/[  ,]/g, " ");
 const longDay = (d) => new Date(d).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

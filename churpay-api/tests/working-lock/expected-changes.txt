@@ -8,11 +8,4 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* POST /api/admin/church-life/broadcasts          # the second identical send within a minute answers "already sent" (200) instead of sending again (201) (finding 22)
-* GET /api/admin/church-life/broadcasts           # so the list holds one broadcast, not two
-# one broadcast fewer after the saves: one notice fewer for each member
-* GET /api/notifications
-* GET /api/notifications/unread-count
-* GET /api/admin/operations/reliability/notifications/outbox
-* GET /api/admin/operations/reliability/notifications/summary
-* GET /api/admin/messaging/usage
+* GET /api/admin/finance/recurring-expenses        # "1.500,50" is now R1 500,50, not R1,50 (finding 8)

@@ -65,3 +65,31 @@ test("the member's own WhatsApp switch wins over a yes kept on the church's prof
   const visiting = read("src/visiting-members.js");
   assert.match(visiting, /coalesce\(\(select whatsapp_opt_in from member_message_consent[^)]*\),\s+\(select whatsapp_consent from church_member_profiles/);
 });
+
+// 8: the same typed amount was saved differently depending on the box
+test("typed money is read the same way everywhere: the last comma or point is cents, three digits after one is thousands", async () => {
+  const { readTypedMoney } = await import("../src/money-input.js");
+  const cases = { "1.500,50": 1500.5, "1,500.50": 1500.5, "1 500,50": 1500.5, "1500,5": 1500.5, "1,5": 1.5, "0,5": 0.5, "10,00": 10, "1,500": 1500, "1.500": 1500, "1.500.000": 1500000, "R 2 000": 2000, "12.5": 12.5, "100": 100, "-50,25": -50.25 };
+  for (const [typed, amount] of Object.entries(cases)) assert.equal(readTypedMoney(typed), amount, typed);
+  for (const bad of ["abc", "", "12abc", "1e3", null, undefined]) assert.ok(Number.isNaN(readTypedMoney(bad)), String(bad));
+  assert.equal(readTypedMoney(2.125), 2.13, "a real number is not re-read as text");
+  assert.equal(readTypedMoney(12.5), 12.5);
+});
+
+test("the portal's reader and the API's reader agree, and no file keeps its own older copy", async () => {
+  const { readTypedMoney } = await import("../src/money-input.js");
+  const app = read("public/admin/beta-app.js");
+  const body = app.slice(app.indexOf("function readMoney(value){"), app.indexOf("window.betaReadMoney = readMoney;"));
+  const portal = new Function(`${body}; return readMoney;`)();
+  for (const typed of ["1.500,50", "1,500.50", "1 500,50", "1,5", "1,500", "1.500", "50,000", "0,5", "R1 250", "99", "7.5", "1.500.000"]) {
+    assert.equal(Math.round(portal(typed) * 100) / 100, readTypedMoney(typed), typed);
+  }
+  for (const file of ["src/routes.purchase.js", "src/routes.pass-it-on.js", "src/routes.finance-close.js"]) {
+    const text = read(file);
+    assert.match(text, /import \{ readTypedMoney \} from "\.\/money-input\.js";/, file);
+    assert.doesNotMatch(text, /includes\(","\) && !\w+\.includes\("\."\)/, `${file} keeps an older reader`);
+    assert.match(text, /String\(v \?\? ""\)\.trim\(\) === "" \? 0 : readTypedMoney\(v\)/, `${file}: an empty box is still 0`);
+  }
+  assert.match(read("public/admin/beta-ledger.js"), /window\.betaReadMoney \? window\.betaReadMoney\(v\)/);
+  assert.match(read("public/admin/beta-purchase.js"), /window\.betaReadMoney \? window\.betaReadMoney\(form\.monthlyLimit\.value\)/);
+});

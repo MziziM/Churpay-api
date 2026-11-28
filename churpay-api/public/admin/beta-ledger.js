@@ -25,7 +25,8 @@
   function row(icon, title, small, kind, word, attrs) { return '<div' + (attrs || '') + '>' + svg(icon) + '<span><b>' + esc(title) + '</b><small>' + esc(small) + '</small></span>' + stw(kind, word) + '</div>'; }
   function accounts() { return (state.data && state.data.accounts) || []; }
   function canEdit() { return !!(state.data && state.data.canEdit); }
-  function parseMoney(v) { var s = String(v == null ? '' : v).replace(/\s+/g, '').replace(/^R/i, ''); var n = Number(s.indexOf(',') >= 0 && s.indexOf('.') < 0 ? s.replace(',', '.') : s.replace(/,/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; }
+  // typed money, read the same way in every box (readMoney in beta-app.js)
+  function parseMoney(v) { var n = window.betaReadMoney ? window.betaReadMoney(v) : Number(v); return isFinite(n) ? Math.round(n * 100) / 100 : 0; }
 
   /* centred, never closed by a tap outside */
   function closeModal() { var m = document.getElementById('betaLedgerModal'); if (m) m.remove(); }

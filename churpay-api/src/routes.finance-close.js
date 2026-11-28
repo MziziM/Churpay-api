@@ -1,6 +1,7 @@
 // Closing the books and the accountant's account codes (finance gaps step 1, founder 2026-11-10).
 // Finance › Reports › "Close and export" in the portal (public/admin/beta-close.js). The journal file itself comes from
 // the accounting workbook (GET /admin/reports/accounting-workbook?format=journal&target=xero|sage|plain).
+import { readTypedMoney } from "./money-input.js";
 import express from "express";
 import { CHURPAY_ACCOUNTS, JOURNAL_TARGETS } from "./finance-close.js";
 import { readFinanceDocument } from "./document-reader.js";
@@ -130,12 +131,8 @@ export function createFinanceCloseRouter({ db, requireStaff }) {
 
   // ---- Step 2: money moved between funds, and the fund an expense was paid from ----
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const readMoney = (v) => {
-    // typed money: a comma is the cents separator (feedback_sa_money_comma)
-    const t = String(v ?? "").trim().replace(/\s+/g, "").replace(/^R/i, "");
-    const n = Number(t.includes(",") && !t.includes(".") ? t.replace(",", ".") : t.replace(/,/g, ""));
-    return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-  };
+  // typed money, read the same way in every box (src/money-input.js)
+  const readMoney = (v) => (String(v ?? "").trim() === "" ? 0 : readTypedMoney(v)); // an empty box is 0, as before
   const fundOf = async (t, churchId, id) => {
     if (!UUID.test(String(id || ""))) return null;
     return t.oneOrNone("select id, name, coalesce(restricted,false) as restricted, purpose from funds where id=$1 and church_id=$2", [id, churchId]);

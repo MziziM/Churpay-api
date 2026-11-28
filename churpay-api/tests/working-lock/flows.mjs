@@ -31,4 +31,13 @@ export const flows = [
       await call("admin", "GET", "/api/admin/church-life/broadcasts");
     },
   },
+  {
+    // finding 8: "1.500,50" was saved as R1,50 here and as R1 500,50 in Record expense
+    name: "typed money: 1.500,50 in a recurring expense is one thousand five hundred rand and fifty cents",
+    async run(_ctx, call) {
+      await call("admin", "POST", "/api/admin/finance/recurring-expenses", { payee: "Lock Landlord", category: "Rent", amount: "1.500,50", frequency: "MONTHLY", dayOfMonth: 1 });
+      await call("admin", "POST", "/api/admin/finance/recurring-expenses", { payee: "Lock Cleaner", category: "Cleaning", amount: "1 200,50", frequency: "MONTHLY", dayOfMonth: 1 });
+      await call("admin", "GET", "/api/admin/finance/recurring-expenses");
+    },
+  },
 ];
