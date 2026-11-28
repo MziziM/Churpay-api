@@ -40668,7 +40668,9 @@ router.post(
           pickupTokenQrPayload,
           droppedOffByMemberPk,
           // came alone today (founder 2026-11-21): only a saved child can carry it, and never with an adult who brought them
-          householdChildId && !droppedOffByMemberPk && toBoolean(req.body?.cameAlone) === true,
+          // always true or false: a child the church has not saved yet has no householdChildId, and the bare
+          // `&&` then handed the database an empty value for a column that must be yes or no (failed 21–28 Nov 2026)
+          Boolean(householdChildId && !droppedOffByMemberPk && toBoolean(req.body?.cameAlone) === true),
         ]
       );
 
