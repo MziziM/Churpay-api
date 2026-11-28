@@ -78,7 +78,12 @@
     var lockBtn = $('[data-close-lock]', wrap);
     if (lockBtn) lockBtn.addEventListener('click', function () {
       if (!form.until.value) return showError(wrap, new Error('Choose the last day to close.'));
-      save({ lockedUntil: form.until.value, note: form.note.value }, lockBtn, 'Books closed up to ' + day(form.until.value));
+      // ask first: the button says only "Close", and one click used to lock the church's books (2026-11-28 test round)
+      var until = form.until.value, note = form.note.value;
+      var ask = window.betaConfirm
+        ? window.betaConfirm('Nothing dated on or before ' + day(until) + ' can be changed after this. The books can be opened again here.', { title: 'Close the books up to ' + day(until) + '?', confirmText: 'Close the books' })
+        : Promise.resolve(true);
+      ask.then(function (yes) { if (yes) save({ lockedUntil: until, note: note }, lockBtn, 'Books closed up to ' + day(until)); });
     });
     var openBtn = $('[data-close-open]', wrap);
     if (openBtn) openBtn.addEventListener('click', function () {

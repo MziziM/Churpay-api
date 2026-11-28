@@ -128,3 +128,29 @@ test("households are for the admin, the pastor, the secretary and finance, and n
   assert.equal(routes.length, 10);
   for (const line of routes) assert.match(line, /requireStaff, requireAdminPortalTabsAny\("people", "dashboard"\), requireChurchHouseholdRole,/, line.slice(0, 70));
 });
+
+// 3: give page in dark mode: "Continue to pay" was white on near-white and typed details near-white on white
+test("on the give page the button's words and the detail boxes follow dark mode", () => {
+  const css = read("public/assets/brand/give-sunset.css");
+  assert.match(css, /\.btn,#payBtn,\.project-mode \.btn\{background:var\(--cp-action\)!important;color:var\(--cp-on-action,#fff\)!important;/);
+  assert.match(css, /\.field input,\.field select\{background:var\(--cp-surface,#fff\)!important;/);
+  assert.match(css, /--cp-action:#E8ECEF;--cp-on-action:#111827/, "dark mode: a pale button with dark words");
+  assert.doesNotMatch(css.slice(css.indexOf("@media not (prefers-color-scheme:dark)")).split("}")[0], /--cp-on-action/, "by day the words stay white");
+});
+
+// 4: an expired or wrong giving link kept "Loading", R 0.00 and a working pay button on screen
+test("a giving link that cannot take a gift says so and takes the pay form away", () => {
+  const page = read("public/giving-link.html");
+  assert.match(page, /function pageUnavailable\(message\) \{[\s\S]*document\.querySelector\("\.amount-panel"\), document\.getElementById\("payForm"\)\];[\s\S]*gone\[i\]\.hidden = true;[\s\S]*payBtn\.disabled = true;/);
+  assert.match(page, /\[hidden\] \{ display: none !important; \}/);
+  for (const words of ["Invalid link. Token is missing.", "This giving link is not available.", "This giving link is not active."]) assert.ok(page.includes(`pageUnavailable("${words}")`), words);
+  assert.match(page, /init\(\)\.catch\(function \(err\) \{\s+pageUnavailable\(/);
+  assert.match(page, /if \(\/\^\(localhost\|127\\\.0\\\.0\\\.1\|\\\[::1\\\]\)\$\/\.test\(location\.hostname\)\) return "";/, "a copy on this computer never calls the live system");
+});
+
+// 2: the button named "Close" locked the church's books in one click
+test("closing the books asks first, with the day in the question", () => {
+  const js = read("public/admin/beta-close.js");
+  assert.match(js, /window\.betaConfirm\('Nothing dated on or before ' \+ day\(until\) \+ ' can be changed after this\. The books can be opened again here\.', \{ title: 'Close the books up to ' \+ day\(until\) \+ '\?', confirmText: 'Close the books' \}\)/);
+  assert.match(js, /ask\.then\(function \(yes\) \{ if \(yes\) save\(\{ lockedUntil: until, note: note \}, lockBtn,/);
+});

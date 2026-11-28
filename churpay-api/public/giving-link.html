@@ -270,6 +270,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       transition: opacity .18s ease, transform .18s ease, box-shadow .18s ease;
     }
     .btn:hover { transform: translateY(-1px); box-shadow: 0 22px 42px rgba(9, 168, 149, .3); }
+    [hidden] { display: none !important; }
     .btn:disabled { cursor: not-allowed; opacity: .58; transform: none; box-shadow: none; }
     .status {
       min-height: 18px;
@@ -505,6 +506,18 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         statusNode.textContent = message || "";
       }
 
+      // The link cannot take a gift (expired, wrong, nothing loaded): say so where the church's name would be and
+      // take the amount and the pay form away. It used to keep "Loading", R 0.00 and a working pay button on screen.
+      function pageUnavailable(message) {
+        setStatus("");
+        showError("");
+        var subtitle = document.getElementById("subtitle");
+        if (subtitle) subtitle.textContent = message;
+        var gone = [document.querySelector(".church-identity"), document.querySelector(".amount-panel"), document.getElementById("payForm")];
+        for (var i = 0; i < gone.length; i++) if (gone[i]) gone[i].hidden = true;
+        payBtn.disabled = true;
+      }
+
       function parseJsonSafe(raw) {
         if (!raw) return null;
         try { return JSON.parse(raw); } catch (_) { return null; }
@@ -514,6 +527,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         if (window.CHURPAY_API_BASE && String(window.CHURPAY_API_BASE).trim()) {
           return String(window.CHURPAY_API_BASE).trim().replace(/\/+$/, "");
         }
+        // a copy running on this computer talks to itself, never to the live system
+        if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return "";
         return "https://api.churpay.com";
       }
 
@@ -590,19 +605,18 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         setStatus("Loading...");
         var token = getTokenFromPath();
         if (!token) {
-          showError("Invalid link. Token is missing.");
-          setStatus("");
+          pageUnavailable("Invalid link. Token is missing.");
           return;
         }
 
         var ctx = await loadContext(token);
         if (!ctx || !ctx.church || !ctx.fund) {
-          showError("This giving link is not available.");
+          pageUnavailable("This giving link is not available.");
           setStatus("");
           return;
         }
         if (String(ctx.status || "") !== "active") {
-          showError("This giving link is not active.");
+          pageUnavailable("This giving link is not active.");
           setStatus("");
           return;
         }
@@ -685,8 +699,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 
       amountInput.addEventListener("input", updateBreakdown);
       init().catch(function (err) {
-        showError(err && err.message ? err.message : "Failed to load");
-        setStatus("");
+        pageUnavailable(err && err.message && !/failed to fetch|load failed|networkerror/i.test(err.message) ? err.message : "This giving link is not available.");
       });
     })();
   </script>
