@@ -1,0 +1,12 @@
+# The working lock: changes we mean to make.
+#
+# Before a deploy, scripts/working-lock.mjs asks the live code and the new code the same questions on the same data.
+# Every answer that differs must be named here, in the same commit as the fix that causes it, or the deploy is refused.
+# A line that names nothing is refused too, so this file empties itself once a fix is live.
+#
+#   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
+#   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
+#   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
+
+* POST /api/admin/church-life/children-check-ins   # child check-in works again for a child not saved yet (finding 1, failing since 21 Nov)
+* GET /api/admin/church-life/children-check-ins    # so the list after the check-ins now holds those children

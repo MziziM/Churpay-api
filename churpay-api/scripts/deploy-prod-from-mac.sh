@@ -126,6 +126,19 @@ if git -C "${LOCAL_API_DIR}" rev-parse --is-inside-work-tree >/dev/null 2>&1; th
   fi
 fi
 
+# The working lock (founder 2026-11-28: "protect what is working"): the live code and this commit were asked the same
+# questions on the same data and every difference was a meant one. scripts/working-lock.mjs writes the pass.
+if [[ "${SKIP_WORKING_LOCK:-0}" != "1" ]]; then
+  LOCK_HEAD="$(git -C "${LOCAL_API_DIR}" rev-parse HEAD 2>/dev/null || true)"
+  if ! grep -q "\"head\":\"${LOCK_HEAD}\"" "${LOCAL_API_DIR}/.working-lock/pass" 2>/dev/null; then
+    echo "[mac-deploy] refusing deploy: the working lock has not passed for this commit (${LOCK_HEAD:0:8})" >&2
+    echo "[mac-deploy] run: (cd ${LOCAL_API_DIR} && npm run lock)   then deploy again" >&2
+    echo "[mac-deploy] only if the lock itself cannot run on this Mac: SKIP_WORKING_LOCK=1" >&2
+    exit 1
+  fi
+  echo "[mac-deploy] working lock passed for ${LOCK_HEAD:0:8}"
+fi
+
 echo "[mac-deploy] local migration lint"
 npm --prefix "${LOCAL_API_DIR}" run -s migrate:lint
 

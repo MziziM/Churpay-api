@@ -60,6 +60,8 @@
     "rollback:prod": "bash scripts/rollback-prod.sh",
     "check:syntax": "node --check src/index.js && node --check src/routes.payments.js && node --check src/routes.public.js && node --check src/routes.receipts.js && node --check src/routes.super.js && node --check src/routes.webhooks.js && node --check src/payments/payment-gateway-factory.js",
     "test": "node --test tests/*.integration.test.mjs tests/*.unit.test.mjs",
+    "lock": "node scripts/working-lock.mjs",
+    "lock:quick": "node scripts/working-lock.mjs --quick",
     "smoke:admin-giving-reconciliation-guards-read": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-admin-giving-reconciliation-guards-read.mjs",
     "smoke:statement-import-guards-read": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-statement-import-guards-read.mjs",
     "smoke:expense-receipt-guards-live": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-expense-receipt-guards-live.mjs",
