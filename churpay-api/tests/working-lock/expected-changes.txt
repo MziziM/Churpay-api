@@ -15,3 +15,7 @@
 # founder 2026-11-28: the web give page asks for the email, it is not optional
 * SCREEN public/give@1440
 * SCREEN public/give@390
+* SCREEN public/give-bad-code@1440
+* SCREEN public/give-bad-code@390
+* GET /give                                       # the give page itself (email asked for)
+* GET /g/:joinCode
