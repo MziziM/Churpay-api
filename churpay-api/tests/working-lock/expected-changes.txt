@@ -8,3 +8,37 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
+# findings 5 and 6: gifts with the giver's name and the money summaries are for the admin, finance and the pastor
+comms GET /api/churches/:churchId/transactions
+kids_team GET /api/churches/:churchId/transactions
+secretary GET /api/churches/:churchId/transactions
+comms GET /api/pastor/finance/overview
+kids_team GET /api/pastor/finance/overview
+secretary GET /api/pastor/finance/overview
+teacher+DEVICE:KIDS GET /api/pastor/finance/overview
+usher+DEVICE:DOOR GET /api/pastor/finance/overview
+usher+DEVICE:VISITOR GET /api/pastor/finance/overview
+comms GET /api/admin/finance/in-out
+comms GET /api/admin/finance/branches
+kids_team GET /api/admin/finance/in-out
+kids_team GET /api/admin/finance/branches
+teacher+DEVICE:KIDS GET /api/admin/finance/in-out
+teacher+DEVICE:KIDS GET /api/admin/finance/branches
+usher+DEVICE:DOOR GET /api/admin/finance/in-out
+usher+DEVICE:DOOR GET /api/admin/finance/branches
+usher+DEVICE:VISITOR GET /api/admin/finance/in-out
+usher+DEVICE:VISITOR GET /api/admin/finance/branches
+# finding 7: households are for the admin, the pastor, the secretary and finance; never a tablet
+comms * /api/admin/households*
+kids_team * /api/admin/households*
+teacher+DEVICE:KIDS * /api/admin/households*
+usher+DEVICE:DOOR * /api/admin/households*
+usher+DEVICE:VISITOR * /api/admin/households*
+# on the live code the tablets' and kids team's plain saves made, changed and deleted households; now they cannot,
+# so the lists that show households hold different records after the saves
+admin * /api/admin/households/workspace
+admin+OFFICE * /api/admin/households/workspace
+finance+OFFICE * /api/admin/households/workspace
+pastor * /api/admin/households/workspace
+* GET /api/admin/church-life/member-profiles
+* GET /api/admin/reports/pastor
