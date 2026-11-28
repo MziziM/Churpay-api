@@ -8,4 +8,3 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* GET /api/admin/finance/recurring-expenses        # "1.500,50" is now R1 500,50, not R1,50 (finding 8)

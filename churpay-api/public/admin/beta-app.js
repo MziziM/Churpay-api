@@ -12488,19 +12488,30 @@
         });
       },
       exportTransactions:function(){
-        return downloadAuthenticatedText('/api/admin/dashboard/transactions/export' + buildQuery({ limit:5000 }), 'transactions-' + isoTodayLocal() + '.csv', 'text/csv;charset=utf-8').then(function(){
+        return downloadAuthenticatedText('/api/admin/dashboard/transactions/export' + buildQuery({ limit:50000 }), 'transactions-' + isoTodayLocal() + '.csv', 'text/csv;charset=utf-8').then(function(){
           return { message:'Transactions CSV downloaded.', refresh:false };
         });
       },
       exportMembers:function(payload){
         var type = String(payload.profileType || 'ALL').trim().toUpperCase();
-        var rows = arrayOf(live.profiles).filter(function(row){
-          if(type === 'MEMBER') return !profileIsVisitor(row);
-          if(type === 'VISITOR') return profileIsVisitor(row);
-          return true;
+        // every person, not only the first page on screen: the file used to stop at 120 people with no warning
+        var all = [], PAGE = 300;
+        function nextPage(offset){
+          return apiRequest('/api/admin/church-life/member-profiles' + buildQuery({ limit:PAGE, offset:offset })).then(function(data){
+            var rows = arrayOf(data && data.profiles);
+            all = all.concat(rows);
+            if(rows.length === PAGE && offset + PAGE < 200000) return nextPage(offset + PAGE);
+          });
+        }
+        return nextPage(0).then(function(){
+          var rows = all.filter(function(row){
+            if(type === 'MEMBER') return !profileIsVisitor(row);
+            if(type === 'VISITOR') return profileIsVisitor(row);
+            return true;
+          });
+          exportPeopleCsv(rows, (type === 'VISITOR' ? 'visitors' : type === 'MEMBER' ? 'members' : 'people') + '-' + isoTodayLocal() + '.csv');
+          return { message:'People CSV downloaded.', refresh:false };
         });
-        exportPeopleCsv(rows, (type === 'VISITOR' ? 'visitors' : type === 'MEMBER' ? 'members' : 'people') + '-' + isoTodayLocal() + '.csv');
-        return { message:'People CSV downloaded.', refresh:false };
       },
       importMembersPreview:function(payload){
         return memberImportPayload(payload).then(function(body){

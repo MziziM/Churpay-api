@@ -21029,7 +21029,7 @@ router.get(
           limit 1
         ) donor on true
         order by d.total_amount desc, d.donor_name asc
-        limit 500
+        limit 5000 -- was 500: a church with more givers saw only the biggest 500, and totals for those only
         `,
         [churchId, STATEMENT_DEFAULT_STATUSES, period.periodStart, period.periodEndExclusive, taxYear]
       );
@@ -55962,7 +55962,8 @@ router.get(
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
 
-    const maxRows = Math.min(Math.max(Number(req.query.limit || 5000), 1), 10000);
+    // every gift, up to 50,000: the download used to hold only the newest 5,000, with no note
+    const maxRows = Math.min(Math.max(Number(req.query.limit || 50000), 1), 50000);
     const fundId = req.query.fundId || null;
     const channel = req.query.channel || null;
     const status = req.query.status || null;
@@ -56121,7 +56122,8 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
 
-    const maxRows = Math.min(Math.max(Number(req.query.limit || 20000), 1), 50000);
+    // as many gifts as the totals count: the file used to stop at 20,000 while its totals covered the whole period
+    const maxRows = Math.min(Math.max(Number(req.query.limit || 50000), 1), 50000);
     const fundId = req.query.fundId || null;
     const channel = req.query.channel || null;
     const status = req.query.status || null;

@@ -93,3 +93,18 @@ test("the portal's reader and the API's reader agree, and no file keeps its own 
   assert.match(read("public/admin/beta-ledger.js"), /window\.betaReadMoney \? window\.betaReadMoney\(v\)/);
   assert.match(read("public/admin/beta-purchase.js"), /window\.betaReadMoney \? window\.betaReadMoney\(form\.monthlyLimit\.value\)/);
 });
+
+// 11–14: downloads that silently left things out
+test("downloads hold everything: every person, every gift up to 50,000, and up to 5,000 givers on the 18A list", () => {
+  const app = read("public/admin/beta-app.js");
+  const people = app.slice(app.indexOf("exportMembers:function(payload){"), app.indexOf("importMembersPreview:function(payload){"));
+  assert.match(people, /function nextPage\(offset\)\{[\s\S]*member-profiles' \+ buildQuery\(\{ limit:PAGE, offset:offset \}\)[\s\S]*if\(rows\.length === PAGE && offset \+ PAGE < 200000\) return nextPage\(offset \+ PAGE\);/);
+  assert.doesNotMatch(people, /arrayOf\(live\.profiles\)/, "the file is not built from the first page on screen");
+  assert.match(app, /transactions\/export' \+ buildQuery\(\{ limit:50000 \}\)/);
+  const main = read("src/routes.payments.js");
+  const tx = main.slice(main.indexOf('  "/admin/dashboard/transactions/export",\n  requireStaff,'));
+  assert.match(tx.slice(0, 700), /Number\(req\.query\.limit \|\| 50000\), 1\), 50000\)/);
+  const st = main.slice(main.indexOf('router.get("/admin/statements/export"'));
+  assert.match(st.slice(0, 600), /Number\(req\.query\.limit \|\| 50000\), 1\), 50000\)/);
+  assert.match(main, /order by d\.total_amount desc, d\.donor_name asc\s+limit 5000 --/);
+});
