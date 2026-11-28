@@ -10,3 +10,12 @@
 
 * POST /api/admin/church-life/children-check-ins   # child check-in works again for a child not saved yet (finding 1, failing since 21 Nov)
 * GET /api/admin/church-life/children-check-ins    # so the list after the check-ins now holds those children
+# the lists and counts that include those children, read after the check-ins (attendance, live check-ins, children lists)
+* GET /api/admin/church-life/check-ins/live
+* GET /api/admin/church-life/services
+* GET /api/admin/operations/attendance
+* GET /api/admin/operations/overview
+* GET /api/admin/church-life/household/children
+* GET /api/admin/church-life/children-household
+* GET /api/admin/church-life/children/check-ins
+* GET /api/admin/children/emergency-roster

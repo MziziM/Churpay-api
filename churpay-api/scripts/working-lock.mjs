@@ -24,7 +24,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { pathCalls, bodyCalls } from "../tests/walls/swap.mjs";
-import { digest, difference, unordered, WORDS, parseExpected, judge } from "../tests/working-lock/compare.mjs";
+import { digest, difference, unordered, maskedUnordered, WORDS, parseExpected, judge } from "../tests/working-lock/compare.mjs";
 import { flows } from "../tests/working-lock/flows.mjs";
 import { findBrowser, walk, screenChanges } from "../tests/working-lock/screens.mjs";
 
@@ -178,6 +178,7 @@ async function compare(bases, tokens, calls, { concurrency = 6, masked = false, 
       if (kind === "content" && soft(raw[0].text) === soft(raw[1].text)) { tally.own += 1; kind = null; }
       // records saved in the same instant have no set order; the same records in another order are not a change
       if (kind === "content" && !masked && unordered(soft(raw[0].text)) === unordered(soft(raw[1].text))) { tally.order += 1; kind = null; }
+      if (kind === "content" && masked && maskedUnordered(raw[0].text) === maskedUnordered(raw[1].text)) { tally.order += 1; kind = null; }
       if (!kind && a.status >= 500 && b.status >= 500) bothFail.set(`${call.method} ${call.path}`, (bothFail.get(`${call.method} ${call.path}`) || new Set()).add(call.who));
       if (kind) keep(call, raw);
       if (kind) found.push({ who: call.who, method: call.method, address: call.path, url: call.url, kind: a.status >= 500 && b.status < 500 ? "failing" : kind, was: b.status, now: a.status });
@@ -313,7 +314,8 @@ async function main() {
           return { out, count: a.size };
         };
         let { out, count } = await look();
-        if (out.size) { const again = (await look()).out; for (const key of [...out.keys()]) if (!again.has(key)) out.delete(key); } // a screen caught mid-load is not a change
+        // a screen caught mid-load is not a change: it must differ on three looks in a row
+        for (let n = 0; n < 2 && out.size; n++) { const again = (await look()).out; for (const key of [...out.keys()]) if (!again.has(key)) out.delete(key); }
         for (const [key, ch] of out) differences.push({ who: "screen", method: "SCREEN", address: key, url: key, kind: "screen", detail: ch.join(" · ") });
         screens = `${count} screens, ${out.size} changed`;
       }

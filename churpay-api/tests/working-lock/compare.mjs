@@ -149,3 +149,8 @@ export function unordered(text) {
   };
   try { return JSON.stringify(sort(JSON.parse(text))); } catch { return String(text).split("\n").sort().join("\n"); }
 }
+
+/** After the saves: the answer with ids, times, references and words taken out, and every list sorted. */
+export function maskedUnordered(text) {
+  try { return unordered(JSON.stringify(skeleton(JSON.parse(text)))); } catch { return unordered(String(text).replace(UUID, "<id>").replace(STAMP, "<time>").replace(REFERENCE, "<ref>").replace(LONG_DATE, "<time>")); }
+}
