@@ -11,3 +11,7 @@
 # finding 4: a giving link that cannot take a gift says so and shows no pay form
 * SCREEN public/giving-link-bad@1440
 * SCREEN public/giving-link-bad@390
+* GET /l/:token                                   # the giving-link page itself (it says so when a link cannot take a gift; email is asked for)
+# founder 2026-11-28: the web give page asks for the email, it is not optional
+* SCREEN public/give@1440
+* SCREEN public/give@390

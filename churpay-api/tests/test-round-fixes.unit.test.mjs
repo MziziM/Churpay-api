@@ -154,3 +154,14 @@ test("closing the books asks first, with the day in the question", () => {
   assert.match(js, /window\.betaConfirm\('Nothing dated on or before ' \+ day\(until\) \+ ' can be changed after this\. The books can be opened again here\.', \{ title: 'Close the books up to ' \+ day\(until\) \+ '\?', confirmText: 'Close the books' \}\)/);
   assert.match(js, /ask\.then\(function \(yes\) \{ if \(yes\) save\(\{ lockedUntil: until, note: note \}, lockBtn,/);
 });
+
+// Founder 2026-11-28: "regarding give on web we cant say email is optional while paystack requires it"
+test("the web give page and the giving-link page ask for the email; neither calls it optional", () => {
+  const give = read("public/give.html");
+  assert.match(give, /<span>Email \(required\)<\/span>\s+<input id="payerEmail" type="email" autocomplete="email" required \/>/);
+  assert.doesNotMatch(give, /Email \(optional\)/);
+  assert.match(give, /showError\("Full name, phone number and email are required\."\);/);
+  const link = read("public/giving-link.html");
+  assert.match(link, /<span>Email<\/span>\s+<input id="payerEmail" type="email" autocomplete="email" placeholder="your@email\.com" required \/>/);
+  assert.doesNotMatch(link, /Email optional/);
+});

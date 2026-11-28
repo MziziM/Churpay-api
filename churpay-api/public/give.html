@@ -1777,8 +1777,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             </label>
 
             <label class="field">
-              <span>Email (optional)</span>
-              <input id="payerEmail" type="email" autocomplete="email" />
+              <span>Email (required)</span>
+              <input id="payerEmail" type="email" autocomplete="email" required />
             </label>
           </div>
 
@@ -2945,8 +2945,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             return;
           }
           var anonymous = !!anonymousInput.checked;
-          if (!anonymous && !memberHandoffActive && (!payerNameInput.value.trim() || !payerPhoneInput.value.trim())) {
-            showError("Full name and phone number are required.");
+          // the email is required too (founder 2026-11-28: "we cant say email is optional while paystack requires it"):
+          // without it the gift went to Paystack under a Churpay stand-in address and the giver got no receipt
+          if (!anonymous && !memberHandoffActive && (!payerNameInput.value.trim() || !payerPhoneInput.value.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmailInput.value.trim()))) {
+            showError("Full name, phone number and email are required.");
             return;
           }
 
