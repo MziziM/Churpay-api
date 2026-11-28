@@ -1,5 +1,6 @@
 import { normalizeMemberGender, saveMemberGender as saveMemberGenderOn } from "./member-gender.js";
 import { cleanCashAmount, claimCashGiftTap, answerRepeatedCashTap } from "./cash-gift-taps.js";
+import { claimOnce } from "./repeat-guard.js";
 import { moreDetailsOf, saveMoreDetails } from "./move-profile-fields.js";
 import { closeTasksChurpayFollows, recordVisitorKeepInTouch } from "./visitor-followups.js";
 import { buildPastorReport, reportAccess, reportPeriod } from "./pastor-reports.js";
@@ -45353,6 +45354,7 @@ router.post(
   requireChurchGrowthActive,
   requireChurchLifePermission("broadcasts.write"),
   async (req, res) => {
+    let sendClaim = null;
     try {
       const churchId = requireChurch(req, res);
       if (!churchId) return;
@@ -45463,10 +45465,7 @@ router.post(
       }
 
       const idempotencyKey = String(req.body?.idempotencyKey || dataJson.idempotencyKey || "").trim().slice(0, 120);
-      if (idempotencyKey) {
-        const existing = await db.oneOrNone(
-          `
-          select
+      const BROADCAST_COLUMNS = `
             id,
             church_id as "churchId",
             segment_key as "segmentKey",
@@ -45480,34 +45479,43 @@ router.post(
             failed_count as "failedCount",
             created_by as "createdBy",
             created_at as "createdAt",
-            sent_at as "sentAt"
-          from church_broadcasts
-          where church_id=$1 and idempotency_key=$2 and created_at >= now() - interval '5 minutes'
-          order by created_at desc
-          limit 1
-          `,
+            sent_at as "sentAt"`;
+      const answerAlreadySent = (existing) => res.status(200).json({
+        ok: true,
+        duplicate: true,
+        broadcast: normalizeChurchBroadcastRow(existing),
+        summary: {
+          audienceCount: Number(existing.audienceCount || 0),
+          sentCount: Number(existing.sentCount || 0),
+          failedCount: Number(existing.failedCount || 0),
+        },
+        recipients: [],
+        meta: { recipientReturned: 0, recipientTotal: 0, recipientLimit: 0 },
+        resolved: {
+          templateId: template?.id || null,
+          audienceId: audiencePreset?.id || null,
+          segmentKey,
+          segmentTag: segmentKey === "TAG" ? segmentTag : null,
+        },
+      });
+      if (idempotencyKey) {
+        const existing = await db.oneOrNone(
+          `select ${BROADCAST_COLUMNS} from church_broadcasts
+            where church_id=$1 and idempotency_key=$2 and created_at >= now() - interval '5 minutes'
+            order by created_at desc limit 1`,
           [churchId, idempotencyKey]
         );
-        if (existing) {
-          return res.status(200).json({
-            ok: true,
-            duplicate: true,
-            broadcast: normalizeChurchBroadcastRow(existing),
-            summary: {
-              audienceCount: Number(existing.audienceCount || 0),
-              sentCount: Number(existing.sentCount || 0),
-              failedCount: Number(existing.failedCount || 0),
-            },
-            recipients: [],
-            meta: { recipientReturned: 0, recipientTotal: 0, recipientLimit: 0 },
-            resolved: {
-              templateId: template?.id || null,
-              audienceId: audiencePreset?.id || null,
-              segmentKey,
-              segmentTag: segmentKey === "TAG" ? segmentTag : null,
-            },
-          });
-        }
+        if (existing) return answerAlreadySent(existing);
+      }
+      // One broadcast per click: the portal makes a new key for every click, so a double click got past the check
+      // above and every member was messaged twice. The same person sending the same words to the same people inside
+      // a minute is the same send.
+      sendClaim = await claimOnce(db, "broadcast", [churchId, req.user?.id, segmentKey, segmentKey === "TAG" ? segmentTag : "", title, body, preferredChannels.join(","), messageTemplateKey], { seconds: 60 });
+      if (!sendClaim.first) {
+        const firstId = await sendClaim.result();
+        const existing = firstId ? await db.oneOrNone(`select ${BROADCAST_COLUMNS} from church_broadcasts where church_id=$1 and id=$2`, [churchId, firstId]) : null;
+        if (existing) return answerAlreadySent(existing);
+        return res.status(409).json({ error: "This broadcast is already being sent. Check Broadcasts before sending it again.", code: "BROADCAST_REPEATED" });
       }
 
       const audienceResult = await listChurchBroadcastAudience({
@@ -45559,6 +45567,7 @@ router.post(
         `,
         [churchId, segmentKey, segmentKey === "TAG" ? segmentTag : null, title, body, JSON.stringify(dataJson), recipients.length, req.user?.id || null, idempotencyKey || null]
       );
+      await sendClaim.done(broadcastRow.id);
 
       const channelBreakdown = { whatsapp: 0, sms: 0, inApp: 0, failed: 0 };
       const recipientRows = [];
@@ -45672,6 +45681,7 @@ router.post(
         },
       });
     } catch (err) {
+      if (sendClaim?.first) await sendClaim.release(); // nothing was saved: the person may try again at once
       if (err?.code === "42P01" || err?.code === "42703") {
         return res
           .status(503)

@@ -8,14 +8,5 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* POST /api/admin/church-life/children-check-ins   # child check-in works again for a child not saved yet (finding 1, failing since 21 Nov)
-* GET /api/admin/church-life/children-check-ins    # so the list after the check-ins now holds those children
-# the lists and counts that include those children, read after the check-ins (attendance, live check-ins, children lists)
-* GET /api/admin/church-life/check-ins/live
-* GET /api/admin/church-life/services
-* GET /api/admin/operations/attendance
-* GET /api/admin/operations/overview
-* GET /api/admin/church-life/household/children
-* GET /api/admin/church-life/children-household
-* GET /api/admin/church-life/children/check-ins
-* GET /api/admin/children/emergency-roster
+* POST /api/admin/church-life/broadcasts          # the second identical send within a minute answers "already sent" (200) instead of sending again (201) (finding 22)
+* GET /api/admin/church-life/broadcasts           # so the list holds one broadcast, not two

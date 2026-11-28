@@ -231,8 +231,8 @@ export function createVisitingMembersRouter({ db, requireAuth, usher, helpers })
       const reach = await db.one(
         `select
            exists (select 1 from push_tokens pt where pt.member_id = $1 and pt.revoked_at is null) as "hasPush",
-           (coalesce((select whatsapp_consent from church_member_profiles where member_pk = $1 and church_id = $2 limit 1), false)
-             or coalesce((select whatsapp_opt_in from member_message_consent where member_id = $1 and church_id = $2 limit 1), false)) as "whatsApp"`,
+           coalesce((select whatsapp_opt_in from member_message_consent where member_id = $1 and church_id = $2 limit 1),
+                    (select whatsapp_consent from church_member_profiles where member_pk = $1 and church_id = $2 limit 1), false) as "whatsApp"`,
         [person.id, person.church_id]
       );
       // the member's home church pays for the message, within its monthly WhatsApp/SMS cap

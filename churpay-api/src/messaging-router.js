@@ -69,7 +69,8 @@ async function loadMember(churchId, memberPk) {
       m.phone,
       m.email,
       coalesce(p.whatsapp_number, m.phone) as "whatsappNumber",
-      (coalesce(p.whatsapp_consent, false) or coalesce(mmc.whatsapp_opt_in, false)) as "whatsappConsent",
+      -- the member's own switch wins: a yes once given at the visitor desk must not outlive "off" in the app
+      (case when mmc.member_id is not null then mmc.whatsapp_opt_in else coalesce(p.whatsapp_consent, false) end) as "whatsappConsent",
       exists (
         select 1 from push_tokens pt
         where pt.member_id = m.id and pt.revoked_at is null

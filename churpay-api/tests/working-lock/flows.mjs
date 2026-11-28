@@ -21,4 +21,14 @@ export const flows = [
       await call("admin", "GET", `/api/admin/church-life/children-check-ins?serviceId=${serviceId}`);
     },
   },
+  {
+    // finding 22: a double click sent a broadcast twice
+    name: "broadcast: the same message sent twice in a row goes out once",
+    async run(_ctx, call) {
+      const body = { title: "Lock broadcast", body: "Service starts at nine.", segmentKey: "ALL_MEMBERS", channels: ["IN_APP"] };
+      await call("admin", "POST", "/api/admin/church-life/broadcasts", { ...body, idempotencyKey: "lock-click-1" });
+      await call("admin", "POST", "/api/admin/church-life/broadcasts", { ...body, idempotencyKey: "lock-click-2" });
+      await call("admin", "GET", "/api/admin/church-life/broadcasts");
+    },
+  },
 ];
