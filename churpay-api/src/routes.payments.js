@@ -1249,6 +1249,15 @@ function requireChurchMoneyRole(req, res, next) {
   return res.status(403).json({ error: "Giving records are for the admin, finance and the pastor.", code: "MONEY_ROLE" });
 }
 
+// Households hold home addresses and family links (2026-11-28 test round: every kiosk tablet, the kids team, comms and
+// group leaders could read them all, and create, change, merge and delete households). They are for the people who
+// keep the church's records: the admin, the pastor, the secretary and finance. Never a tablet sign-in.
+const CHURCH_HOUSEHOLD_ROLES = new Set(["admin", "super", "pastor", "secretary", "finance"]);
+function requireChurchHouseholdRole(req, res, next) {
+  if (!isKioskAccount(req.user) && CHURCH_HOUSEHOLD_ROLES.has(normalizeChurchStaffRole(req.user?.role))) return next();
+  return res.status(403).json({ error: "Households are for the admin, the pastor, the secretary and finance.", code: "HOUSEHOLD_ROLE" });
+}
+
 async function getAdminPortalAccess({ role, churchId }) {
   const normalizedRole = normalizeChurchStaffRole(role);
   const cacheKey = `${churchId}|${normalizedRole}`;
@@ -17682,7 +17691,9 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       .trim()
       .toLowerCase() === "me";
     const role = normalizeChurchStaffRole(req.user?.role);
-    const canViewChurchWideTransactions = isChurchStaffRole(role);
+    // every gift with the giver's name: the admin, finance and the pastor only (the secretary, kids team, comms,
+    // group leaders and prayer team leads used to get the whole list)
+    const canViewChurchWideTransactions = CHURCH_MONEY_ROLES.has(role);
     if (!isMeRoute && !canViewChurchWideTransactions) {
       return res.status(403).json({ error: "Forbidden" });
     }
@@ -23714,6 +23725,7 @@ router.get(
   "/pastor/finance/overview",
   requireChurchLifeStaff,
   requireChurchGrowthActive,
+  requireChurchMoneyRole, // giving per month and expenses with payee names: not for tablets, the kids team or comms
   async (req, res) => {
     try {
       const churchId = requireChurch(req, res);
@@ -38960,7 +38972,7 @@ async function adminHouseholdsPayload(churchId) {
   return { households, suggestions, noHome, meta: { count: households.filter((h) => h.status === "CONFIRMED").length, suggested: suggestions.length } };
 }
 
-router.get("/admin/households/workspace", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.get("/admin/households/workspace", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -38980,7 +38992,7 @@ router.get("/admin/households/workspace", requireStaff, requireAdminPortalTabsAn
 // Staff search for a person to put into a household. The office already holds the directory, so this one
 // matches on name, member number or phone and says where each person already sits. Queried on demand rather
 // than shipped inside the workspace payload, which would mean sending a big church's whole roll on every load.
-router.get("/admin/households/people", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.get("/admin/households/people", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39032,7 +39044,7 @@ router.get("/admin/households/people", requireStaff, requireAdminPortalTabsAny("
   }
 });
 
-router.post("/admin/households/reconcile", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.post("/admin/households/reconcile", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39045,7 +39057,7 @@ router.post("/admin/households/reconcile", requireStaff, requireAdminPortalTabsA
   }
 });
 
-router.post("/admin/households", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.post("/admin/households", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39072,7 +39084,7 @@ router.post("/admin/households", requireStaff, requireAdminPortalTabsAny("people
   }
 });
 
-router.patch("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.patch("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39103,7 +39115,7 @@ router.patch("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("p
   }
 });
 
-router.delete("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.delete("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39117,7 +39129,7 @@ router.delete("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("
   }
 });
 
-router.post("/admin/households/:id/members", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.post("/admin/households/:id/members", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39142,7 +39154,7 @@ router.post("/admin/households/:id/members", requireStaff, requireAdminPortalTab
   }
 });
 
-router.patch("/admin/households/:id/members/:memberPk", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.patch("/admin/households/:id/members/:memberPk", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39167,7 +39179,7 @@ router.patch("/admin/households/:id/members/:memberPk", requireStaff, requireAdm
   }
 });
 
-router.delete("/admin/households/:id/members/:memberPk", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.delete("/admin/households/:id/members/:memberPk", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -39182,7 +39194,7 @@ router.delete("/admin/households/:id/members/:memberPk", requireStaff, requireAd
   }
 });
 
-router.post("/admin/households/merge", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+router.post("/admin/households/merge", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), requireChurchHouseholdRole, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
@@ -45192,7 +45204,7 @@ router.post("/admin/messaging/packs/verify", requireAdmin, async (req, res) => {
 // graph in book/finance"). The same rules as the per-branch figures below: gifts as the Finance totals count them plus
 // other income; spending that counts (payroll left out) plus paid pay runs. One branch with ?campusId=, and a person
 // limited to some branches sees only theirs.
-router.get("/admin/finance/in-out", requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), async (req, res) => {
+router.get("/admin/finance/in-out", requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), requireChurchMoneyRole, async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
@@ -45270,7 +45282,7 @@ router.get("/admin/finance/in-out", requireStaff, requireAdminPortalTabsAny("das
 // Money in and out per branch (branches stage 1): gifts by the same rules as the Finance totals, other income,
 // approved spending (payroll left out and counted from payslips instead, by each employee's branch).
 // Money without a branch counts at the main branch.
-router.get("/admin/finance/branches", requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), async (req, res) => {
+router.get("/admin/finance/branches", requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), requireChurchMoneyRole, async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;

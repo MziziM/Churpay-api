@@ -108,3 +108,23 @@ test("downloads hold everything: every person, every gift up to 50,000, and up t
   assert.match(st.slice(0, 600), /Number\(req\.query\.limit \|\| 50000\), 1\), 50000\)/);
   assert.match(main, /order by d\.total_amount desc, d\.donor_name asc\s+limit 5000 --/);
 });
+
+// 5, 6, 7: sign-ins that saw too much inside their own church
+test("gifts with the giver's name and the money summaries are for the admin, finance and the pastor", () => {
+  const main = read("src/routes.payments.js");
+  assert.match(main, /const canViewChurchWideTransactions = CHURCH_MONEY_ROLES\.has\(role\);/);
+  assert.doesNotMatch(main, /const canViewChurchWideTransactions = isChurchStaffRole\(role\);/);
+  assert.match(main, /"\/pastor\/finance\/overview",\s+requireChurchLifeStaff,\s+requireChurchGrowthActive,\s+requireChurchMoneyRole,/);
+  for (const route of ["/admin/finance/in-out", "/admin/finance/branches"]) {
+    assert.ok(main.includes(`router.get("${route}", requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), requireChurchMoneyRole,`), route);
+  }
+});
+
+test("households are for the admin, the pastor, the secretary and finance, and never a tablet sign-in", () => {
+  const main = read("src/routes.payments.js");
+  assert.match(main, /const CHURCH_HOUSEHOLD_ROLES = new Set\(\["admin", "super", "pastor", "secretary", "finance"\]\);/);
+  assert.match(main, /if \(!isKioskAccount\(req\.user\) && CHURCH_HOUSEHOLD_ROLES\.has\(normalizeChurchStaffRole\(req\.user\?\.role\)\)\) return next\(\);/);
+  const routes = main.match(/router\.(get|post|patch|delete)\("\/admin\/households[^"]*",[^\n]*/g) || [];
+  assert.equal(routes.length, 10);
+  for (const line of routes) assert.match(line, /requireStaff, requireAdminPortalTabsAny\("people", "dashboard"\), requireChurchHouseholdRole,/, line.slice(0, 70));
+});
