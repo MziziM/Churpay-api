@@ -33,7 +33,7 @@ test("after the saves, new ids and times are not a change but a figure or a miss
   assert.equal(difference(a, b), null);
   assert.equal(difference(a, masked({ rows: [{ id: "x", at: "y", amount: 150, name: "Lock" }] })), "content");
   assert.equal(difference(a, masked({ rows: [] })), "content");
-  assert.deepEqual(skeleton({ n: "12,50", when: 1795000000000, word: "abc" }), { n: "12,50", when: "t", word: "s" });
+  assert.deepEqual(skeleton({ n: "12,50", when: 1795000000000, word: "abc", code: "4821" }), { n: "12,50", when: "t", word: "s", code: "s" });
 });
 
 test("the same records in another order are equal once sorted", () => {

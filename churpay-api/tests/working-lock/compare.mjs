@@ -85,7 +85,8 @@ export function digest({ status, type, text }, { masked = false } = {}) {
 export function skeleton(value) {
   if (Array.isArray(value)) return value.map(skeleton);
   if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((k) => [k, skeleton(value[k])]));
-  if (typeof value === "string") return /^-?\d+([.,]\d+)?$/.test(value) ? value : "s";
+  // money written as text ("100.00") is a figure; a whole number as text is a phone number or a new pick-up code
+  if (typeof value === "string") return /^-?\d+[.,]\d+$/.test(value) ? value : "s";
   if (typeof value === "number") return Math.abs(value) > 1e11 ? "t" : value;
   return value;
 }
