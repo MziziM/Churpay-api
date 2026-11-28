@@ -54,6 +54,8 @@ async function page(browser, base, width) {
   p.on("requestfailed", done);
   p.on("console", (m) => { if (m.type() === "error" && !/ERR_FAILED|ERR_BLOCKED|net::/.test(m.text())) p._log.push("error: " + m.text().replace(origin, "").slice(0, 200)); });
   p.on("pageerror", (e) => p._log.push("crash: " + String(e.message).slice(0, 200)));
+  // a live-updates line stays open for good; it must not count as "still loading"
+  p.on("response", (r) => { if (/event-stream/.test(r.headers()["content-type"] || "")) p._busy = Math.max(0, p._busy - 1); });
   p.on("response", (r) => { if (r.url().startsWith(origin) && r.status() >= 400) p._log.push(`${r.request().method()} ${new URL(r.url()).pathname} -> ${r.status()}`); });
   p.on("dialog", (d) => d.dismiss().catch(() => {}));
   return p;
