@@ -135,7 +135,10 @@ async function ask(base, call, token) {
     if (/event-stream/.test(type)) { ctl.abort(); return { status: res.status, type: "application/octet-stream", text: "" }; }
     // each copy names its own address in links; that is not a difference
     const here = new URL(base).host;
-    return { status: res.status, type, text: (await res.text()).slice(0, 4_000_000).split(here).join("<here>").split(encodeURIComponent(here)).join("<here>") };
+    let text = (await res.text()).slice(0, 4_000_000).split(here).join("<here>").split(encodeURIComponent(here)).join("<here>");
+    // a page names each script with a stamp made from the script's content; a changed script is seen on the screens, not here
+    if (/html/.test(type)) text = text.replace(/\?v=[0-9a-zA-Z_-]+/g, "?v=");
+    return { status: res.status, type, text };
   } catch (err) {
     return { status: 0, type: "", text: String(err?.message || err) };
   } finally {
@@ -145,6 +148,7 @@ async function ask(base, call, token) {
 
 const tally = { calls: 0, ok: 0, moves: 0, flaky: 0, own: 0, order: 0 };
 // lists that are the test run's own log: their fields are compared, not their content
+const OWN_LOG_SCREEN = /^owner\/9\/8-tab-3@/;
 const OWN_LOG = /\/app-errors$|\/audit-logs$/;
 const soft = (text) => text
   .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?/g, (m) => (Date.parse(m) >= started - 60000 ? "<now>" : m))
@@ -310,7 +314,11 @@ async function main() {
         const look = async () => {
           const [b, a] = await Promise.all([walk(chromium, bases.before, opts), walk(chromium, bases.after, opts)]);
           const out = new Map();
-          for (const key of new Set([...b.keys(), ...a.keys()])) { const ch = screenChanges(b.get(key), a.get(key)); if (ch.length) out.set(key, ch); }
+          for (const key of new Set([...b.keys(), ...a.keys()])) {
+            let ch = screenChanges(b.get(key), a.get(key));
+            if (OWN_LOG_SCREEN.test(key)) ch = ch.filter((line) => !line.startsWith("words changed")); // the owner's error list shows this run's own errors
+            if (ch.length) out.set(key, ch);
+          }
           return { out, count: a.size };
         };
         let { out, count } = await look();
