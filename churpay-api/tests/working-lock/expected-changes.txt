@@ -10,4 +10,6 @@
 
 # founder 2026-12-01: an EFT on the statement can be linked to the member who gave
 * GET /api/admin/statement-inbox                   # the answer now also lists the member each money-in line names
-* GET /api/admin/people/*                          # so the linked gift shows on that member's record
+* GET /api/admin/people/*                          # so the linked gift shows on that member's record (and in the duplicates list's totals)
+* GET /api/admin/donors                            # ... and in the givers list and the transactions download, under their name
+* GET /api/admin/dashboard/transactions/export

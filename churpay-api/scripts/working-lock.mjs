@@ -346,7 +346,7 @@ async function main() {
         const call = async (role, method, address, body) => {
           const who = Object.keys(tokens).find((w) => w === role) || Object.keys(tokens).find((w) => w.startsWith(role));
           if (!who) return;
-          const one = { who, method, path: String(address).split("?")[0], url: String(address), body };
+          const one = { who, method, path: String(address).split("?")[0].replace(/\u00a7pair\d+\u00a7/g, ":id"), url: String(address), body };
           const forSide = (side) => ({ ...one, url: Pair.fill(one.url, side), body: body === undefined ? undefined : JSON.parse(Pair.fill(JSON.stringify(body), side)) });
           const [b, a] = (await Promise.all([ask(bases.before, forSide("before"), tokens[who]), ask(bases.after, forSide("after"), tokens[who])])).map((r, n) => { one[n ? "new" : "live"] = r; return digest(r, { masked: true }); });
           tally.calls += 1;
