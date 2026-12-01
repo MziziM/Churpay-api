@@ -6750,11 +6750,30 @@ const CodeBoxes = ({ value = "", onChange, inputRef, autoFocus = true }) => {
   const ownRef = useRef(null);
   const ref = inputRef || ownRef;
   const codeDigits = String(value || "");
+  // Android (a member, 2026-12-01: "when i click on the blocks ... it doesn't respond"): inside a pop-up the boxes
+  // asked for the keyboard before the pop-up was on screen. The phone then counted the hidden box as already in use,
+  // so the keyboard never came up and a tap, which only asked for the same thing again, did nothing.
+  // Now Android asks once the pop-up has settled, and a tap lets go of the box first so the keyboard always opens.
+  const openKeyboard = useCallback(() => {
+    const input = ref.current;
+    if (!input) return;
+    if (Platform.OS === "android" && input.isFocused?.()) {
+      input.blur?.();
+      setTimeout(() => ref.current?.focus?.(), 60);
+      return;
+    }
+    input.focus?.();
+  }, [ref]);
+  useEffect(() => {
+    if (!autoFocus || Platform.OS !== "android") return undefined;
+    const timer = setTimeout(openKeyboard, 450);
+    return () => clearTimeout(timer);
+  }, [autoFocus, openKeyboard]);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Enter the 6-digit code"
-      onPress={() => ref.current?.focus?.()}
+      onPress={openKeyboard}
       style={{ flexDirection: "row", justifyContent: "center", gap: ui(8) }}
     >
       {Array.from({ length: 6 }).map((_, index) => {
@@ -6776,7 +6795,7 @@ const CodeBoxes = ({ value = "", onChange, inputRef, autoFocus = true }) => {
         textContentType="oneTimeCode"
         autoComplete="sms-otp"
         maxLength={6}
-        autoFocus={autoFocus}
+        autoFocus={autoFocus && Platform.OS !== "android"}
         caretHidden
         style={{ position: "absolute", opacity: 0, width: ui(1), height: ui(1) }}
       />
