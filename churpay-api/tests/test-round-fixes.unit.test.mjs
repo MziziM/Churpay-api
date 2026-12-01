@@ -195,12 +195,24 @@ test("a wide owner window's header keeps to the same edges as the content under 
 // Founder 2026-12-01: "fix the favicon of portals to be the same size as of website"
 test("every page uses the website's own tab icon files", () => {
   const same = (a, b) => assert.ok(fs.readFileSync(new URL(`../${a}`, import.meta.url)).equals(fs.readFileSync(new URL(`../${b}`, import.meta.url))), `${a} is the website's file`);
-  same("public/favicon-32.png", "../churpay-site/public/favicon-32.png");
+  same("public/assets/brand/favicon-32.png", "../churpay-site/public/favicon-32.png");
   same("public/favicon.png", "../churpay-site/public/favicon.png");
   same("public/apple-touch-icon.png", "../churpay-site/public/apple-touch-icon.png");
   for (const page of ["public/admin/beta.html", "public/admin/index.html", "public/super/beta.html", "public/super/login/index.html", "public/give.html", "public/member/index.html"]) {
     const html = read(page);
-    assert.match(html, /<link rel="icon" href="\/favicon-32\.png\?v=4" sizes="32x32" type="image\/png" \/>/, page);
+    assert.match(html, /<link rel="icon" href="\/assets\/brand\/favicon-32\.png\?v=4" sizes="32x32" type="image\/png" \/>/, page);
     assert.doesNotMatch(html, /favicon\.ico\?v=20260915icon2/, page);
+  }
+});
+
+// 2026-12-01: the first try put the icon at /favicon-32.png. The live web server only passes on the root files it
+// lists by name, so the file answered "not found" on live although it worked on the test copy.
+test("an icon a page names sits where the live web server passes it on", () => {
+  const nginx = read("deploy/nginx.churpay-api.conf");
+  const named = new Set(Array.from(nginx.matchAll(/location = (\/[^\s{]+)/g), (m) => m[1]));
+  for (const page of ["public/admin/beta.html", "public/super/beta.html", "public/give.html", "public/member/index.html", "public/not-found.html"]) {
+    for (const m of read(page).matchAll(/<link[^>]+rel="(?:icon|apple-touch-icon)"[^>]*href="([^"?]+)/g)) {
+      assert.ok(/^\/(assets|admin|super|brand)\//.test(m[1]) || named.has(m[1]), `${page}: ${m[1]} is not passed on by the live web server`);
+    }
   }
 });
