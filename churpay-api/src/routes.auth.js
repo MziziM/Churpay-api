@@ -1572,8 +1572,8 @@ async function issueMemberPasswordReset(member) {
     statusPill: "Password Reset",
     details: [["Email", recipientEmail]],
     notes: ["If you did not request this reset, you can ignore this email."],
-    actionLabel: "Open Churpay",
-    actionUrl: normalizePublicApiBase(),
+    // no button: the person types the code in the app they already have open. "Open Churpay" pointed at an address
+    // with no page and answered "404" (founder 2026-12-01: "do we need for every email as it confuses people")
     webBaseUrl: normalizePublicApiBase(),
   });
 

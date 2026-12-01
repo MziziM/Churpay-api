@@ -225,3 +225,17 @@ test("the church portal's Notifications header keeps to the list's edges, and a 
   assert.match(css, /\.notif-tools \[hidden\]\{display:none!important\}/);
   assert.match(read("public/admin/beta.html"), /<button id="notificationDigestBack" class="btn ghost" type="button" hidden>All notifications<\/button><button id="notificationDigestPage" class="btn ghost" type="button" hidden><\/button>/);
 });
+
+// Founder 2026-12-01, on the password reset email: "open churpay gives us error 404 do we need for every email as it
+// confuses people". A code email has nothing to open: the person types the code where they already are.
+test("the two code emails carry no button, and no email button points at the bare API address", () => {
+  const auth = read("src/routes.auth.js");
+  const reset = auth.slice(auth.indexOf('subject: "Reset your Churpay password"'), auth.indexOf('subject: "Reset your Churpay password"') + 900);
+  assert.doesNotMatch(reset, /actionLabel|actionUrl/);
+  const twoFactor = read("src/login-two-factor.js");
+  const signIn = twoFactor.slice(twoFactor.indexOf('headline: "Sign-In Security Check"'), twoFactor.indexOf('headline: "Sign-In Security Check"') + 700);
+  assert.doesNotMatch(signIn, /actionLabel|actionUrl/);
+  for (const file of fs.readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith(".js"))) {
+    assert.doesNotMatch(read(`src/${file}`), /actionUrl:\s*normalizePublicApiBase\(\),/, `${file}: a button to an address with no page`);
+  }
+});

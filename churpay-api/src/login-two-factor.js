@@ -216,8 +216,7 @@ export async function issueLoginTwoFactorChallenge({ role, memberId = null, iden
     statusPill: `${roleLabel(normalizedRole)} 2FA`,
     details: [["Role", roleLabel(normalizedRole)]],
     notes: ["If you did not request this code, ignore this email."],
-    actionLabel: "Open Churpay",
-    actionUrl: "https://churpay.com",
+    // no button: the code is typed on the sign-in page already open; "Open Churpay" only opened the website
   });
 
   const delivery = await sendEmail({ to: normalizedEmail, ...emailPayload });
