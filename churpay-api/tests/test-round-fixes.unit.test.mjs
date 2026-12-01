@@ -191,3 +191,16 @@ test("a wide owner window's header keeps to the same edges as the content under 
   assert.match(css, /body \.beta-modal\.beta-form-modal\.sales-crm-wide > \.beta-form-modal__head\{padding-left:20px!important;padding-right:20px!important\}/);
   assert.match(css, /\.sales-crm-wide \.sales-crm-modal-body\{[^}]*padding:16px 20px 20px!important/);
 });
+
+// Founder 2026-12-01: "fix the favicon of portals to be the same size as of website"
+test("every page uses the website's own tab icon files", () => {
+  const same = (a, b) => assert.ok(fs.readFileSync(new URL(`../${a}`, import.meta.url)).equals(fs.readFileSync(new URL(`../${b}`, import.meta.url))), `${a} is the website's file`);
+  same("public/favicon-32.png", "../churpay-site/public/favicon-32.png");
+  same("public/favicon.png", "../churpay-site/public/favicon.png");
+  same("public/apple-touch-icon.png", "../churpay-site/public/apple-touch-icon.png");
+  for (const page of ["public/admin/beta.html", "public/admin/index.html", "public/super/beta.html", "public/super/login/index.html", "public/give.html", "public/member/index.html"]) {
+    const html = read(page);
+    assert.match(html, /<link rel="icon" href="\/favicon-32\.png\?v=4" sizes="32x32" type="image\/png" \/>/, page);
+    assert.doesNotMatch(html, /favicon\.ico\?v=20260915icon2/, page);
+  }
+});
