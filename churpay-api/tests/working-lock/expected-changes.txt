@@ -7,7 +7,3 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
-
-# 2026-12-01: pledges made at the same moment had no fixed order, so the first twenty differed from one ask to the next
-* GET /api/admin/pledges                           # the same twenty every time now (tie broken by id)
-* SCREEN church/giving/pledges*                    # ... so the pledges page lists the same twenty too
