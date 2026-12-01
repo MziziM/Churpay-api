@@ -146,6 +146,15 @@ async function ask(base, call, token) {
   }
 }
 
+/** One value per copy; in a request it stands as a marker that is swapped for that copy's own value. */
+class Pair {
+  static all = [];
+  constructor(before, after) { this.before = before; this.after = after; this.mark = `\u00a7pair${Pair.all.length}\u00a7`; Pair.all.push(this); }
+  toString() { return this.mark; }
+  toJSON() { return this.mark; }
+  static fill(text, side) { let out = String(text); for (const p of Pair.all) out = out.split(p.mark).join(String(p[side])); return out; }
+}
+
 const tally = { calls: 0, ok: 0, moves: 0, flaky: 0, own: 0, order: 0 };
 // lists that are the test run's own log: their fields are compared, not their content
 const OWN_LOG_SCREEN = /^owner\/9\/8-tab-3@/;
@@ -337,15 +346,23 @@ async function main() {
         const call = async (role, method, address, body) => {
           const who = Object.keys(tokens).find((w) => w === role) || Object.keys(tokens).find((w) => w.startsWith(role));
           if (!who) return;
-          const one = { who, method, path: address.split("?")[0], url: address, body };
-          const [b, a] = (await Promise.all([ask(bases.before, one, tokens[who]), ask(bases.after, one, tokens[who])])).map((r, n) => { one[n ? "new" : "live"] = r; return digest(r, { masked: true }); });
+          const one = { who, method, path: String(address).split("?")[0], url: String(address), body };
+          const forSide = (side) => ({ ...one, url: Pair.fill(one.url, side), body: body === undefined ? undefined : JSON.parse(Pair.fill(JSON.stringify(body), side)) });
+          const [b, a] = (await Promise.all([ask(bases.before, forSide("before"), tokens[who]), ask(bases.after, forSide("after"), tokens[who])])).map((r, n) => { one[n ? "new" : "live"] = r; return digest(r, { masked: true }); });
           tally.calls += 1;
           if (a.status >= 200 && a.status < 300) tally.ok += 1;
           flowLog.push(`  ${who} ${method} ${one.path}: live ${b.status}, new ${a.status}${a.status >= 400 ? "  " + one.new.text.slice(0, 120) : ""}`);
           const kind = difference(b, a, { values: method === "GET" });
           if (kind) { keep(one, [one.live, one.new]); differences.push({ who, method, address: one.path, url: address, kind: a.status >= 500 && b.status < 500 ? "failing" : kind, was: b.status, now: a.status, flow: flow.name }); }
         };
-        const one = async (sql, params = []) => Object.values((await clients.before.query(sql, params)).rows[0] || {})[0] ?? null;
+        // A value read from each copy. The copies hold the same records, but a record either copy made during this
+        // run (next Sunday's service, made when a list is first read) has its own id in each: the flow gets one
+        // stand-in, and every request is sent with that copy's own value.
+        const one = async (sql, params = []) => {
+          const vals = [];
+          for (const side of ["before", "after"]) vals.push(Object.values((await clients[side].query(sql, params.map((x) => (x instanceof Pair ? x[side] : x)))).rows[0] || {})[0] ?? null);
+          return vals[0] === null || vals[1] === null ? null : new Pair(vals[0], vals[1]);
+        };
         await flow.run({ church, ids, one }, call);
       }
       const savers = SAVE_ROLES.flatMap((r) => matching(tokens, [r]).slice(0, r === "usher" ? 2 : 1));

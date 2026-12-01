@@ -168,7 +168,7 @@ test("the web give page and the giving-link page ask for the email; neither call
 
 // 2026-12-01: Expo answered 503 for under a minute; three tries inside 45 seconds gave one push up for good
 test("a notification is tried five times over about half an hour before it is given up", async () => {
-  const { outboxRetryDelayMs } = await import("../src/notification-jobs.js");
+  const { outboxRetryDelayMs } = await import("../src/outbox-retry.js");
   assert.deepEqual([1, 2, 3, 4, 5, 9].map((n) => outboxRetryDelayMs(60000, n) / 60000), [1, 3, 9, 18, 18, 18]);
   assert.equal(outboxRetryDelayMs(60000, 0), 60000);
   const jobs = read("src/notification-jobs.js");

@@ -1,3 +1,4 @@
+import { outboxRetryDelayMs } from "./outbox-retry.js";
 import { db } from "./db.js";
 import { runServingUnansweredReminders } from "./serving-reminders.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
@@ -1572,12 +1573,6 @@ async function recordDeliveryEvent({
     if (err?.code === "42P01" || err?.code === "42703") return;
     throw err;
   }
-}
-
-/** The wait before the next try: 1, 3, 9 then 18 times the base (1, 3, 9 and 18 minutes at the default). */
-export function outboxRetryDelayMs(baseMs, attemptCount) {
-  const steps = [1, 3, 9, 18];
-  return baseMs * steps[Math.min(steps.length, Math.max(1, Math.trunc(Number(attemptCount) || 1))) - 1];
 }
 
 export async function runNotificationOutboxBatch() {
